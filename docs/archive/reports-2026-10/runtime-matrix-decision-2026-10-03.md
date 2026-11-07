@@ -1,7 +1,7 @@
 # TOPEMS 运行时服务依赖矩阵定案记录（2026-10-03）
 
 > 收官批次②③产物：runtime 矩阵定案 + 上线检查单收口附卷。
-> 关联：[D2 调用环消除决策](./decision-d2-call-cycle-elimination.md)、[实施总览 R3](./implementation-overview-2026-10-03.md)、`scripts/arch/service_topology.py`、矩阵 CSV 位于 `docs/architecture/service-topology/`。
+> 关联：[D2 调用环消除决策](../../architecture/decision-d2-call-cycle-elimination.md)、[实施总览 R3](../misc/implementation-overview-2026-10-03.md)、`scripts/arch/service_topology.py`、矩阵 CSV 位于 `docs/architecture/service-topology/`。
 
 ---
 

@@ -750,11 +750,11 @@ python3 -m topems_cli db migrate
 | 文档 | 路径 | 说明 |
 |------|------|------|
 | **Code Wiki 百科** | [docs/architecture/code-wiki.md](docs/architecture/code-wiki.md) | **核心文档** — 全面的项目百科，架构/模块/依赖/部署全覆盖 |
-| **当前任务 TODO** | [docs/project/TODO.md](docs/project/TODO.md) | **唯一真相源** — 版本基线、待办进度、验收数字 |
+| **当前任务 TODO** | [TODO.md](TODO.md) | **唯一真相源** — 并行工作流与批次状态（`docs/project/TODO.md` 为 V516 旧版，已归档标注，勿据此排期） |
 | **系统架构总览** | [docs/architecture/overview.md](docs/architecture/overview.md) | 分层架构、服务配置表（28/28）、技术栈 |
 | **OpenAPI 规范** | [docs/api/openapi.yaml](docs/api/openapi.yaml) | 完整 OpenAPI 3.0 规范 |
 | **用户操作手册** | [docs/user-guide/UserManual.md](docs/user-guide/UserManual.md) | 16 模块用户操作指南 |
-| **数据库设计** | [docs/architecture/database.md](docs/architecture/database.md) | Schema 划分、表结构规范 |
+| **数据库设计** | [docs/database/database-design.md](docs/database/database-design.md) | Schema 划分、表结构规范 |
 | **标准端口分配** | [docs/architecture/ports.md](docs/architecture/ports.md) | 28 服务端口唯一真相源 |
 | **WebSocket 规范** | [docs/developer/standards/websocket-path-mapping.md](docs/developer/standards/websocket-path-mapping.md) | WebSocket 连接路径映射规范 |
 | **导航架构规范** | [docs/design/navigation-architecture.md](docs/design/navigation-architecture.md) | 四层导航模型、12 类导航元素、UI 视觉标准 |
@@ -819,7 +819,7 @@ python3 -m topems_cli db migrate
 - **API 调用**: 查看 [API 文档索引](docs/api/README.md) 或 [OpenAPI 规范](docs/api/openapi.yaml)
 - **系统使用**: 查看 [用户操作手册](docs/user-guide/UserManual.md)
 - **插件开发**: 查看 [插件 API](docs/api/plugins-api.md) 与 [Code Wiki 插件架构章节](docs/architecture/code-wiki.md)
-- **数据库设计**: 查看 [数据库设计文档](docs/architecture/database.md)
+- **数据库设计**: 查看 [数据库设计文档](docs/database/database-design.md)
 
 ## 🤖 AI 与向量搜索
 
@@ -930,5 +930,5 @@ MIT License
 
 **最后更新**: 2026-09-05
 **版本**: v5.15.0 (正式版)
-**内部迭代**: V478（见 [docs/project/TODO.md](docs/project/TODO.md) 版本章节）
+**内部迭代**: V478（历史版本见 [docs/project/TODO.md](docs/project/TODO.md) 归档日志，现行待办见 [TODO.md](TODO.md)）
 **文档版本**: v5.2

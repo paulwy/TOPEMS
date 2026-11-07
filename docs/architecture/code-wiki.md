@@ -171,7 +171,7 @@
 │  Rust Crates:  shared-core  shared-db  shared-auth               │
 │                shared-bootstrap  shared-event  shared-ai         │
 │                shared-service-client  shared-observability       │
-│  TS Packages:  shared-types  shared-utils  shared-constants      │
+│  TS Packages:  shared-types  shared-utils                        │
 │                shared-components  shared-hooks  tokens           │
 └──────────────────────────────┬───────────────────────────────────┘
                                │
@@ -340,7 +340,6 @@ pnpm-workspace.yaml
 ├── packages/                   # 共享 TS 包
 │   ├── shared-types/           # API 类型定义（OpenAPI 生成 + 手动）
 │   ├── shared-utils/           # 工具函数（日期/字符串/存储/i18n/校验）
-│   ├── shared-constants/       # 共享常量（颜色/标签/超时/数字）
 │   ├── shared-components/      # 共享 UI 组件（DataTable/FormField 等）
 │   ├── shared-hooks/           # 共享 Hooks（useCrud/useDebounce/useIntersectionObserver）
 │   └── tokens/                 # Design Tokens（颜色/间距/渐变/字体）
@@ -848,7 +847,6 @@ shared-event ──► shared-core, shared-db
 apps/web (topems-portal)
   ├── @topems/shared-types        # 类型定义
   ├── @topems/shared-utils        # 工具函数
-  ├── @topems/shared-constants    # 常量
   ├── @topems/shared-components   # UI 组件
   ├── @topems/shared-hooks        # Hooks
   └── @topems/tokens              # Design Tokens

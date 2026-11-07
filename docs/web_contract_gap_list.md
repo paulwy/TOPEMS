@@ -26,7 +26,7 @@
 > integration sync 表列漂移修复后，真实 token 暴露 32 项被掩盖的 FAIL
 > （2 路由缺失 + 30 handler 500，跨 12 模块：qms/ehs/pm/pdm/lims/mes/wms/finance/portal/
 > workflow/core-mdm/erp-plugin，多为表列漂移或未处理空查询）。已登记 KNOWN 豁免，
-> 按模块分批诊断核销（处置记录见 `docs/契约缺口阶段二核销处置记录-2026-10-30.md` 第 10 节）。
+> 按模块分批诊断核销（处置记录见 `docs/archive/misc/契约缺口阶段二核销处置记录-2026-10-30.md` 第 10 节）。
 > - **批一 qms 8 项**（提交 `c748db91a`）：qa 表漂移归位 + tenant_id/404 处理，已核销。
 > - **批二 10 项**（提交 `9c8670b94`/`89a572cb5`）：pdm/lims 表漂移归位、ehs 缺列、
 >   lims/mes/workflow/unified-core 列与类型修复，已核销。

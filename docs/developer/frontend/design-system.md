@@ -72,7 +72,7 @@ Layer 1 (Single Source of Truth)
       │    apps/web/src/index.css       ← CSS 自定义属性（由 generate-tokens.ts 从 tokens.ts 生成）
       │
       └──→ Layer 3
-           packages/shared-constants/src/colors.ts  ← TS 常量（由 generate-tokens.ts 从 tokens.ts 生成）
+           packages/tokens/src/runtime-constants.ts  ← 运行时数值常量（原 shared-constants 已迁移删除）
 ```
 
 ### 各层职责
@@ -81,7 +81,7 @@ Layer 1 (Single Source of Truth)
 |------|------|------|--------|
 | Layer 1 | `apps/web/src/theme/tokens.ts` | TypeScript 对象 | Layer 2、Layer 3 的生成来源 |
 | Layer 2 | `apps/web/src/index.css` | CSS `:root` 自定义属性 | 前端组件（`var(--xxx)`） |
-| Layer 3 | `packages/shared-constants/src/colors.ts` | TypeScript `const` | 后端/跨应用运行时使用 |
+| Layer 3 | `packages/tokens/src/runtime-constants.ts` | TypeScript `const` | 跨应用运行时数值常量（超时/数值等，非颜色） |
 
 ### 自动同步
 

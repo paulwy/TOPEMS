@@ -5,13 +5,17 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 
 本文档中心按**读者角色**分层组织，帮助你快速找到所需文档。
 
-## 文档统计
+## 文档统计（2026-11-07 实测）
 
 | 指标 | 数值 |
 |------|------|
-| Markdown 文档总数 | **387** |
-| 一级目录 | 22 个 |
-| 归档历史文档 | 126 份 |
+| Markdown 文档总数 | **590** |
+| 一级目录 | **24 个** |
+| 归档目录 | `archive/` 共 162 个文件，其中 129 篇 Markdown |
+| 模块文档 | `modules/` 23 篇（business 17 + core 6）+ 索引 1 篇 |
+
+> 复核命令：`find docs -name '*.md' | wc -l`、`find docs -mindepth 1 -maxdepth 1 -type d | wc -l`。
+> 详细盘点（各目录篇数、最近更新、过时/重复文档结论）见 [docs-inventory-2026-11-07.md](./quality/docs-inventory-2026-11-07.md)。
 
 ---
 
@@ -34,9 +38,9 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | └ developer/standards/ | 跨端技术标准 | 架构标准、API/WebSocket 路径、迁移命名、日期类型、缓存键、MCP 标准 |
 | └ developer/ 根级 | 专题文档 | [git-workflow.md](./developer/git-workflow.md)、[monolith.md](./developer/monolith.md)、[event-design-guide.md](./developer/event-design-guide.md)、[lefthook-guide.md](./developer/lefthook-guide.md) |
 | [architecture/](./architecture/) | 系统架构 | [overview.md](./architecture/overview.md)、[modular-monolith-design.md](./architecture/modular-monolith-design.md)、[event-driven.md](./architecture/event-driven.md)、[ports.md](./architecture/ports.md) |
-| [database/](./database/) | 数据库 | [database-design.md](./database/database-design.md)、RLS 覆盖率报告、库表拆分与合并方案 |
-| [api/](./api/) | API 文档 | 按模块划分的 API_*.md（ERP/CRM/HRM/MES/WMS/QMS 等 28 份）、[api-error-codes.md](./api/api-error-codes.md)、OpenAPI YAML |
-| [modules/](./modules/) | 业务模块规格 | business/（15 个业务模块）、core/（AI、BI 等核心模块） |
+| [database/](./database/) | 数据库 | [database-design.md](./database/database-design.md)、[database-primary-instance.md](./database/database-primary-instance.md)、RLS 覆盖率报告、库表拆分与合并方案 |
+| [api/](./api/) | API 文档 | 按模块划分的 API_*.md（含 ERP/CRM/HRM/MES/WMS/QMS 等 21 份模块文档）、[api-error-codes.md](./api/api-error-codes.md)、OpenAPI YAML |
+| [modules/](./modules/) | 业务模块规格 | business/（17 个业务模块）、core/（AI、BI、Unified Core 等核心模块） |
 
 ### 运维人员
 
@@ -48,7 +52,7 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | [performance/](./performance/) | 性能 | [performance-testing-best-practices.md](./performance/performance-testing-best-practices.md)、[optimization-guide.md](./performance/optimization-guide.md)、benchmarks/ |
 | [deploy/](./deploy/) | 部署方案 | [container-strategy.md](./deploy/container-strategy.md)（容器策略）、[windows-deployment.md](./deploy/windows-deployment.md)（WSL2）、[nginx-prod-first-deploy-runbook.md](./deploy/nginx-prod-first-deploy-runbook.md)、[mobile-eas-build-runbook.md](./deploy/mobile-eas-build-runbook.md)（Mobile EAS 原生构建） |
 | [audit/](./audit/) | 审计记录 | 审计报告与凭证轮换指引（带日期报告已归档至 `archive/reports-2026-10/`） |
-| [quality/](./quality/) | 质量与协作 | 架构分析报告、[git-collab-guide.md](./quality/git-collab-guide.md)、TRAE 隔离说明 |
+| [quality/](./quality/) | 质量与协作 | 架构分析报告、[git-collab-guide.md](./quality/git-collab-guide.md)、TRAE 隔离说明、[docs-inventory-2026-11-07.md](./quality/docs-inventory-2026-11-07.md) |
 
 ### 最终用户
 
@@ -60,7 +64,7 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 
 | 目录 | 说明 | 关键文档 |
 |------|------|----------|
-| [project/](./project/) | 项目管理 | [TODO.md](./project/TODO.md)、[roadmap.md](./project/roadmap.md)、[release-governance.md](./project/release-governance.md)、[go-live-checklist.md](./project/go-live-checklist.md)、[project-acceptance-checklist.md](./project/project-acceptance-checklist.md) |
+| [project/](./project/) | 项目管理（历史归档） | [roadmap.md](./project/roadmap.md)、[release-governance.md](./project/release-governance.md)、[go-live-checklist.md](./project/go-live-checklist.md)、[project-acceptance-checklist.md](./project/project-acceptance-checklist.md)；`project/TODO.md` 为 V516 旧版，已归档标注，**现行任务真相源为仓库根 [TODO.md](../TODO.md)** |
 | [reports/](./reports/) | 报告与评估 | [README.md](./reports/README.md)（审计/注册表/历史报告统一索引） |
 | [changelog/](./changelog/) | 变更记录 | [CHANGELOG.md](./changelog/CHANGELOG.md)、版本发布说明 |
 
@@ -82,10 +86,12 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | 目录 | 说明 |
 |------|------|
 | [archive/](./archive/) | 已完成的计划与历史文档 |
-| └ archive/superpowers/ | 已执行完毕的 Superpowers 计划与规格 |
+| └ archive/misc/ | 其他归档文档（旧版评估报告、泛化指南、交付总结、一次性报告；2026-11-07 新增 11 篇） |
+| └ archive/reports-2026-10/ | 2026-10 阶段报告（含 2026-11-07 迁入的 local-ci 报告） |
 | └ archive/roadmap-history/ | 历史路线图快照与周报 |
 | └ archive/ui-migration/ | UI v3 迁移全套文档（指南、FAQ、测试清单） |
-| └ archive/misc/ | 其他归档文档（旧版评估报告、泛化指南、交付总结等） |
+| └ archive/superpowers/ | 已执行完毕的计划与规格 |
+| └ archive/project-management-2026-08/ | 2026-08 项目管理归档 |
 
 ---
 
@@ -99,9 +105,10 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | 排查线上故障 | [admin/troubleshooting-cheatsheet.md](./admin/troubleshooting-cheatsheet.md) |
 | 做生产部署 | [admin/PRODUCTION_DEPLOYMENT_CHECKLIST.md](./admin/PRODUCTION_DEPLOYMENT_CHECKLIST.md) |
 | 了解业务功能怎么用 | [user-guide/UserManual.md](./user-guide/UserManual.md) |
-| 看当前版本待办 | [project/TODO.md](./project/TODO.md) |
+| 看当前版本待办 | 仓库根 [TODO.md](../TODO.md)（`project/TODO.md` 已归档） |
 | 查历史评估结论 | [reports/README.md](./reports/README.md) |
+| 查模块文档缺口 | [modules/README.md](./modules/README.md#覆盖缺口2026-11-07-盘点) |
 
 ---
 
-*本文档由 TOPEMS 团队维护，最后更新：2026-09-26*
+*本文档由 TOPEMS 团队维护，最后更新：2026-11-07*

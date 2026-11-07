@@ -27,7 +27,7 @@
 > - **阶段 0（D1–D5 决策）** 全部落盘；**阶段 1（T1 构建链 / T2 文档漂移 / T3 boundary 门禁）** 全绿；**阶段 2（U1–U12 + U12b + U3b）** 全部完成。
 > - **unified-core 瘦身已终态**（上文 2026-10-02 块「灰度下架进行中」作废）：23 个业务镜像模块删除、独立模式 24 条业务投影路由停挂、跨业务 schema 直读清零（U1 `89351e062`/`dea650b55`/`4a41df997`/`2ace368f3`）。
 > - **阶段 3 状态**：R1 全量门禁基线（`f7c3d687d`/`470a37392`）与 R2 六链路回归（`38232be15`）已记录；本快照为 R3 文档对齐闭环；**R4 灰度上线待启动**。
-> - **闭环总览**：73 条架构发现终态对照、残留待办（含 R2 回归）、未 push 提交清单见 [`implementation-overview-2026-10-03.md`](./implementation-overview-2026-10-03.md)。
+> - **闭环总览**：73 条架构发现终态对照、残留待办（含 R2 回归）、未 push 提交清单见 [`implementation-overview-2026-10-03.md`](../archive/misc/implementation-overview-2026-10-03.md)（已归档）。
 > - **最后核对日期：2026-10-03**。
 
 ## 概述
@@ -514,7 +514,7 @@ ai (8013) ←→ unified-core (8000, doc/flow 智能审批)
 | plugin_rs | rd | 研发管理 |
 | ... | ... | 各业务模块独立 Schema |
 
-> 📐 **Schema 命名校准（对齐代码现状 2026-10-02，F-40）**：上表 `plugin_erp`/`plugin_hrm`/`plugin_qms` 等为历史插件命名；实际 `database/migrations/000_create_schemas.sql:15-57` **裸名与 plugin_* 两套并存**，而各服务代码 `SEARCH_PATH` 实际用**裸名**（如 `erp, public`、`finance, public`），非 `plugin_erp`。详见 [database.md](./database.md) Schema 附录校准。
+> 📐 **Schema 命名校准（对齐代码现状 2026-10-02，F-40）**：上表 `plugin_erp`/`plugin_hrm`/`plugin_qms` 等为历史插件命名；实际 `database/migrations/000_create_schemas.sql:15-57` **裸名与 plugin_* 两套并存**，而各服务代码 `SEARCH_PATH` 实际用**裸名**（如 `erp, public`、`finance, public`），非 `plugin_erp`。详见 [database-design.md](../database/database-design.md) Schema 附录校准。
 
 ### 数据库扩展
 
@@ -639,7 +639,7 @@ cp .env.example .env
 
 - [架构规范标准（`./standards.md` 已不可达） - 架构与命名规范
 - [Code Wiki 项目百科](./code-wiki.md) - **核心文档** — 全面的项目百科
-- [数据库设计](./database.md) - 数据库 Schema 设计
+- [数据库设计](../database/database-design.md) - 数据库 Schema 设计
 - [标准端口分配（唯一真相源）](./ports.md) - 28 服务端口配置说明
 - [API 路径标准化](../developer/standards/api-path-standardization.md) - 统一 API 路径前缀规范
 - [事件驱动架构](./event-driven.md) - 事件总线与发布订阅机制
