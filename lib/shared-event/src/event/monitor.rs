@@ -75,7 +75,7 @@ impl EventMonitor {
         *metrics.events_by_type.entry(type_str).or_insert(0) += 1;
         metrics.last_event_time = event.occurred_at;
         let metrics_json = serde_json::to_string(&*metrics)?;
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
         let _: () = redis::cmd("SET")
             .arg(format!("{}:current", METRICS_KEY_PREFIX))
             .arg(&metrics_json)
@@ -98,7 +98,7 @@ impl EventMonitor {
         metrics.avg_processing_time_ms = metrics.processing_times.iter().sum::<u64>() as f64
             / metrics.processing_times.len() as f64;
         let metrics_json = serde_json::to_string(&*metrics)?;
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
         let _: () = redis::cmd("SET")
             .arg(format!("{}:current", METRICS_KEY_PREFIX))
             .arg(&metrics_json)
@@ -112,7 +112,7 @@ impl EventMonitor {
         let type_str = format!("{:?}", event.event_type);
         *metrics.errors_by_type.entry(type_str).or_insert(0) += 1;
         let metrics_json = serde_json::to_string(&*metrics)?;
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
         let _: () = redis::cmd("SET")
             .arg(format!("{}:current", METRICS_KEY_PREFIX))
             .arg(&metrics_json)
@@ -130,7 +130,7 @@ impl EventMonitor {
     }
 
     pub async fn get_metrics_from_redis(&self) -> EventResult<Option<EventMetrics>> {
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
         let result: Option<String> = redis::cmd("GET")
             .arg(format!("{}:current", METRICS_KEY_PREFIX))
             .query_async(&mut con)

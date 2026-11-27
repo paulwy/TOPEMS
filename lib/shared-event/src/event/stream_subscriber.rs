@@ -235,7 +235,7 @@ impl StreamEventSubscriber {
 
     /// 确保消费者组存在
     async fn ensure_consumer_group(&self, stream_key: &str) -> EventResult<()> {
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
 
         // 尝试创建消费者组，如果已存在则忽略错误
         let result: Result<String, _> = redis::cmd("XGROUP")
@@ -526,7 +526,7 @@ impl StreamEventSubscriber {
 
     /// ACK 消息
     async fn ack_message(&self, stream_key: &str, message_id: &str) -> EventResult<()> {
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
 
         let _: () = redis::cmd("XACK")
             .arg(stream_key)
@@ -546,7 +546,7 @@ impl StreamEventSubscriber {
     /// 获取消息的重试计数
     async fn get_retry_count(&self, stream_key: &str, message_id: &str) -> EventResult<usize> {
         let retry_key = format!("{}:retry:{}", stream_key, message_id);
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
 
         let count: Option<usize> = redis::cmd("GET")
             .arg(&retry_key)
@@ -559,7 +559,7 @@ impl StreamEventSubscriber {
     /// 增加消息的重试计数
     async fn increment_retry_count(&self, stream_key: &str, message_id: &str) -> EventResult<()> {
         let retry_key = format!("{}:retry:{}", stream_key, message_id);
-        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+        let mut con = crate::event::redis_conn(&self.redis_client).await?;
 
         let _: () = redis::cmd("INCR")
             .arg(&retry_key)
@@ -913,7 +913,7 @@ impl StreamEventSubscriber {
         for event_type in self.handlers.keys() {
             let stream_key = self.stream_key(event_type);
 
-            let mut con = self.redis_client.get_multiplexed_async_connection().await?;
+            let mut con = crate::event::redis_conn(&self.redis_client).await?;
 
             // 查看待处理消息列表
             let result: Result<Vec<(String, String, i64, i64)>, _> = redis::cmd("XPENDING")
