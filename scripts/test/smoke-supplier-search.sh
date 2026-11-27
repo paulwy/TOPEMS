@@ -90,6 +90,31 @@ lag="$("${RC[@]}" XINFO GROUPS "$STREAM" 2>/dev/null | paste - - | grep -w lag |
 [[ "${pending:-0}" == "0" ]] && pass "pending = 0" || fail "pending = ${pending:-?}"
 [[ "${lag:-0}" == "0" ]] && pass "lag = 0" || fail "lag = ${lag:-?}"
 
+echo "== 6. 供应商列表接口字段"
+LIST="$(curl -s --max-time 15 -H "Authorization: Bearer ${EMS_TOKEN}" -H "x-tenant-id: ${TENANT}" \
+  "${GW}/api/master-data/suppliers?page=1&page_size=50")"
+echo "$LIST" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+items = ((d.get("data") or {}).get("items")) or []
+print("  INFO  列表返回 %d 条" % len(items))
+if not items:
+    print("  FAIL  供应商列表 0 条")
+    sys.exit(1)
+domain = {"AAA", "AA", "A", "BBB", "BB"}
+bad = [i for i in items if i.get("credit_rating") not in domain]
+if bad:
+    print("  FAIL  %d 条信用等级越域：%s → %r"
+          % (len(bad), bad[0].get("supplier_no"), bad[0].get("credit_rating")))
+    sys.exit(1)
+nocat = [i for i in items if not (i.get("category") or i.get("category_code"))]
+if nocat:
+    print("  FAIL  %d 条缺分类：%s" % (len(nocat), nocat[0].get("supplier_no")))
+    sys.exit(1)
+print("  PASS  信用等级均在域内、分类字段齐全（示例：%s → %s / %s）"
+      % (items[0].get("supplier_no"), items[0].get("category"), items[0].get("credit_rating")))
+' || FAIL=$((FAIL + 1))
+
 echo
 if (( FAIL == 0 )); then
   echo "SMOKE OK"
