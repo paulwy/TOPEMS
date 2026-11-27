@@ -69,7 +69,7 @@ async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot
     let mut scope = scoped_db.scope_read_system().await.ok()?;
     let row = sqlx::query(
         r#"SELECT s.id, s.tenant_id, s.supplier_no, s.name,
-                  COALESCE(d.name_zh, s.category, s.category_code) AS category,
+                  COALESCE(d.name_zh, s.category, s.category_code, '未分类') AS category,
                   s.category_code, s.credit_rating,
                   s.contact_person, s.phone, s.email, s.address, s.status, s.updated_at
            FROM master_data.mdm_suppliers s
@@ -184,7 +184,7 @@ pub async fn searchable_snapshot(
 
     let rows = match sqlx::query(
         r#"SELECT s.id, s.tenant_id, s.supplier_no, s.name,
-                  COALESCE(d.name_zh, s.category, s.category_code) AS category,
+                  COALESCE(d.name_zh, s.category, s.category_code, '未分类') AS category,
                   s.category_code, s.credit_rating,
                   s.contact_person, s.phone, s.email, s.address, s.status, s.updated_at
            FROM master_data.mdm_suppliers s
