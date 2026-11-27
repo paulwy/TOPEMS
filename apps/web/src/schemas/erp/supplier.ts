@@ -32,6 +32,7 @@ export const supplierSchema: EntitySchema = {
     {
       field: 'category_code',
       queryKey: ['dictionary', 'supplierCategory'],
+      dictionaryKey: 'supplierCategory',
       loader: async () => {
         const res = await masterDataSupplierCategoriesApi.list();
         if (!res.success || !Array.isArray(res.data)) return [];
@@ -65,9 +66,12 @@ export const supplierSchema: EntitySchema = {
       // options 由 dynamicOptions 从 mdm 字典注入；不选合法（category_code 留空）
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 50 }],
-      renderCell: (row: Record<string, unknown>) => {
-        const code = row.category_code;
-        const fallback = (row.category as string) || '';
+      // 必须保留第二参数：toColumnDef 以 renderCell.length 判断签名，
+      // 单参数会被当成「只收字段值」，此时拿到的是 category_code 字符串本身而非整行，
+      // 分类列会恒定渲染 '-'。
+      renderCell: (row: Record<string, unknown>, _index?: number) => {
+        const code = row?.category_code;
+        const fallback = (row?.category as string) || '';
         if (!code) return fallback || '-';
         return getNameZhSync('supplierCategory', code, fallback) || fallback || '-';
       },
