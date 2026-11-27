@@ -54,6 +54,10 @@ struct ProjectionRow {
     address: Option<String>,
     status: Option<String>,
     remark: Option<String>,
+    /// 供应商分类（MDM 权威源）；其他实体为 NULL
+    category: Option<String>,
+    /// 供应商信用等级；其他实体为 NULL
+    credit_rating: Option<String>,
 }
 
 /// 公共数据归属：投影表 `tenant_id NOT NULL DEFAULT 零租户`，超管创建的公共行（erp 侧 NULL 归属）
@@ -83,7 +87,8 @@ async fn query_projection(
 ) -> Vec<ProjectionRow> {
     let kw = like_pattern(keyword, match_all);
     match sqlx::query_as::<_, ProjectionRow>(
-        r#"SELECT entity_id, name, contact_person, contact_phone, email, address, status, remark
+        r#"SELECT entity_id, name, contact_person, contact_phone, email, address, status, remark,
+                  category, credit_rating
            FROM public.search_entity_projections
            WHERE entity_type = $1
              AND (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::UUID OR tenant_id = $4::UUID)
@@ -91,6 +96,7 @@ async fn query_projection(
                 $5::BOOL
                 OR name ILIKE $2 OR contact_person ILIKE $2 OR contact_phone ILIKE $2
                 OR email ILIKE $2 OR address ILIKE $2 OR status ILIKE $2 OR remark ILIKE $2
+                OR category ILIKE $2 OR credit_rating ILIKE $2
              )
            ORDER BY source_updated_at DESC NULLS LAST
            LIMIT $3"#,
@@ -295,6 +301,12 @@ async fn search_suppliers(
             let mut desc_parts: Vec<String> = Vec::new();
             if let Some(code) = r.remark.as_ref().filter(|v| !v.trim().is_empty()) {
                 desc_parts.push(format!("编码 {}", code));
+            }
+            if let Some(cat) = r.category.as_ref().filter(|v| !v.trim().is_empty()) {
+                desc_parts.push(format!("分类 {}", cat));
+            }
+            if let Some(cr) = r.credit_rating.as_ref().filter(|v| !v.trim().is_empty()) {
+                desc_parts.push(format!("信用 {}", cr));
             }
             if let Some(cp) = r.contact_person.as_ref().filter(|v| !v.trim().is_empty()) {
                 desc_parts.push(cp.clone());

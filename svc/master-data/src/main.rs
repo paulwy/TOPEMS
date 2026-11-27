@@ -24,7 +24,7 @@ async fn main() -> anyhow::Result<()> {
         port: 8090,
         port_env_var: Some("MASTER_DATA_PORT"),
         max_db_connections: 10,
-        enable_events: false,
+        enable_events: true,
         enable_rls: true,
         enable_request_context: true,
         api_prefix: "/api/master-data",
@@ -51,6 +51,8 @@ async fn main() -> anyhow::Result<()> {
         auth_state: ctx.auth_state.clone(),
         metrics: Arc::clone(&ctx.metrics),
         start_time: ctx.start_time,
+        system_pool: ctx.db.clone(),
+        event_publisher: ctx.event_publisher.clone(),
     };
 
     // 无状态公共路由（/、/api、/api/info）—— 交给 build_application 的顶层 Router<()>
@@ -102,6 +104,15 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(async move {
         modules::master_plugin::auto_register_to_core(core_url.as_deref()).await;
     });
+
+    // 搜索投影事件重试中继（Redis 抖动时被丢的事件在 ZSET 到期后重发）。
+    {
+        let relay_db = ctx.db.clone();
+        let relay_pub = ctx.event_publisher.clone();
+        tokio::spawn(async move {
+            modules::searchable_projection::retry_due_events(&relay_db, &relay_pub).await;
+        });
+    }
 
     // B10 优雅退出钩子：SIGTERM/Ctrl+C 到达后、进程退出前再全量 flush 一次，
     // 兜底 3s ticker 窗口内未落库的快照（HTTP 写已由 flush_on_write 中间件同步落库）。

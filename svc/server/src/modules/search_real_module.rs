@@ -80,6 +80,7 @@ impl SearchRealModule {
                         if topems_search::projection::backfill_projections_with(
                             &backfill_db,
                             &erp_base,
+                            &erp_base,
                             &token,
                         )
                         .await

@@ -523,6 +523,9 @@ pub async fn create_supplier(
             let mut payload = payload;
             payload.tenant_id = tenant_id;
             spawn_mdm_to_downstream(db, payload, SyncOp::Create);
+            if let Ok(uid) = Uuid::parse_str(&s.id) {
+                defer_searchable_emit(&state, uid);
+            }
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::Internal("创建供应商失败".to_string())),
@@ -683,11 +686,31 @@ pub async fn update_supplier(
                 tenant_id,
             };
             spawn_mdm_to_downstream(db, payload, SyncOp::Update);
+            if let Ok(uid) = Uuid::parse_str(&s.id) {
+                defer_searchable_emit(&state, uid);
+            }
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::NotFound("供应商不存在".to_string())),
         Err(e) => ApiResponse::from(map_write_error(e, "更新供应商")),
     }
+}
+
+
+/// 登记「请求事务提交后」发布供应商可搜索快照事件。
+///
+/// MDM 写路径复用请求级 RLS 事务（中间件在 2xx 后统一提交），因此不能在 handler 内
+/// 直接读快照（此时未提交，读到的是旧行）；用 `defer_post_commit` 把发布推迟到提交成功之后，
+/// 事务回滚/非 2xx 时整队丢弃，不会产生幻影事件。
+fn defer_searchable_emit(state: &AppState, supplier_id: Uuid) {
+    let db = state.system_pool.clone();
+    let publisher = state.event_publisher.clone();
+    topems_shared_auth::middleware::tenant::defer_post_commit(Box::new(move || {
+        Box::pin(async move {
+            crate::modules::searchable_projection::emit_after_commit(&db, &publisher, supplier_id)
+                .await;
+        })
+    }));
 }
 
 /// DELETE /api/master-data/suppliers/:id —— 软删（只置 deleted_at，绝不物理删除）。
@@ -755,6 +778,7 @@ pub async fn delete_supplier(
                 tenant_id,
             };
             spawn_mdm_to_downstream(db, payload, SyncOp::Delete);
+            defer_searchable_emit(&state, id);
             api_success("删除成功".to_string())
         }
         Ok(None) => ApiResponse::from(TopemsError::NotFound("供应商不存在".to_string())),
