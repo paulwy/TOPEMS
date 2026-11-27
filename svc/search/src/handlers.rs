@@ -279,6 +279,43 @@ async fn search_materials(
         .collect()
 }
 
+
+/// 供应商（erp.suppliers 投影，entity_type = "supplier"）。
+/// 投影里 remark 复用为供应商编码；Web 端只有供应商列表页 `/erp/supplier-management`。
+async fn search_suppliers(
+    conn: &mut ScopedTxn<'_>,
+    keyword: &str,
+    limit: i64,
+    match_all: bool,
+) -> Vec<SearchResult> {
+    let rows = query_projection(&mut *conn, "supplier", keyword, limit, match_all).await;
+
+    rows.into_iter()
+        .map(|r| {
+            let mut desc_parts: Vec<String> = Vec::new();
+            if let Some(code) = r.remark.as_ref().filter(|v| !v.trim().is_empty()) {
+                desc_parts.push(format!("编码 {}", code));
+            }
+            if let Some(cp) = r.contact_person.as_ref().filter(|v| !v.trim().is_empty()) {
+                desc_parts.push(cp.clone());
+            }
+            if let Some(status) = r.status.as_ref().filter(|v| !v.trim().is_empty()) {
+                desc_parts.push(status.clone());
+            }
+            SearchResult {
+                id: r.entity_id.to_string(),
+                title: r.name.unwrap_or_default(),
+                description: if desc_parts.is_empty() { None } else { Some(desc_parts.join(" | ")) },
+                module: "supplier".to_string(),
+                path: "/erp/supplier-management".to_string(),
+                type_name: "供应商".to_string(),
+                relevance: None,
+                snippet: None,
+            }
+        })
+        .collect()
+}
+
 /// 类别检索：关键词本身就是模块名/模块别称时，直接列出该模块的（租户内）最近数据，
 /// 而不是拿"物料"两个字去做 ILIKE 文本匹配（那儿命中率几乎为零）。
 fn category_of(keyword: &str) -> Option<&'static str> {
@@ -290,6 +327,7 @@ fn category_of(keyword: &str) -> Option<&'static str> {
             "product"
         }
         "文档" | "文件" | "附件" | "document" | "documents" | "file" | "files" => "document",
+        "供应商" | "供应商管理" | "供货商" | "厂商" | "supplier" | "suppliers" => "supplier",
         "用户" | "用户管理" | "员工" | "人员" | "user" | "users" => "user",
         _ => return None,
     };
@@ -400,6 +438,13 @@ pub(crate) async fn search_all(
     if should_search("product") {
         results.extend(
             search_materials(&mut *conn, keyword, module_limit("product"), category_hits("product"))
+                .await,
+        );
+    }
+
+    if should_search("supplier") {
+        results.extend(
+            search_suppliers(&mut *conn, keyword, module_limit("supplier"), category_hits("supplier"))
                 .await,
         );
     }

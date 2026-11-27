@@ -102,6 +102,36 @@ async fn fetch_snapshot_with_tenant(
                 None => (None, None),
             }
         }
+        "supplier" => {
+            // 供应商（erp.suppliers）：contact_person/phone/address 均为真实列，
+            // 投影里 remark 复用为供应商编码（与物料把 code 放 contact_person 的口径区分开）。
+            let row = sqlx::query(
+                "SELECT id, tenant_id, group_company_id, code, name, contact_person, contact_phone, email, address, status, updated_at
+                 FROM erp.suppliers WHERE id = $1 AND deleted_at IS NULL",
+            )
+            .bind(entity_id)
+            .fetch_optional(&mut *scope)
+            .await
+            .ok()
+            .flatten();
+            match row {
+                Some(r) => {
+                    let snap = Snapshot {
+                        company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
+                        name: r.try_get::<String, _>("name").ok(),
+                        contact_person: r.try_get::<String, _>("contact_person").ok(),
+                        contact_phone: r.try_get::<String, _>("contact_phone").ok(),
+                        email: r.try_get::<String, _>("email").ok(),
+                        address: r.try_get::<String, _>("address").ok(),
+                        status: r.try_get::<String, _>("status").ok(),
+                        remark: r.try_get::<String, _>("code").ok(),
+                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+                    };
+                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
+                }
+                None => (None, None),
+            }
+        }
         "sales_order" | "purchase_order" => {
             let table = if entity_type == "sales_order" {
                 "erp.sales_orders"
@@ -368,6 +398,33 @@ pub async fn searchable_snapshot(
                 address: r.try_get::<String, _>("specification").ok(),
                 status: r.try_get::<String, _>("status").ok(),
                 remark: r.try_get::<String, _>("description").ok(),
+                source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+            });
+        }
+    }
+
+    // suppliers
+    if let Ok(rows) = sqlx::query(
+        "SELECT id, tenant_id, group_company_id, code, name, contact_person, contact_phone, email, address, status, updated_at
+         FROM erp.suppliers WHERE deleted_at IS NULL",
+    )
+    .fetch_all(&mut scope)
+    .await
+    {
+        for r in rows {
+            out.push(SearchableEntityChangedPayload {
+                entity_type: "supplier".to_string(),
+                entity_id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
+                tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+                company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
+                op: "upsert".to_string(),
+                name: r.try_get::<String, _>("name").ok(),
+                contact_person: r.try_get::<String, _>("contact_person").ok(),
+                contact_phone: r.try_get::<String, _>("contact_phone").ok(),
+                email: r.try_get::<String, _>("email").ok(),
+                address: r.try_get::<String, _>("address").ok(),
+                status: r.try_get::<String, _>("status").ok(),
+                remark: r.try_get::<String, _>("code").ok(),
                 source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
             });
         }

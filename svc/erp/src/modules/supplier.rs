@@ -286,6 +286,14 @@ pub async fn create_supplier(
                     return ApiResponse::server_error("事务提交失败");
                 }
             }
+            // 供应商纳入全局检索：commit 后发布 SearchableEntityChanged
+            crate::modules::searchable_projection::emit_after_commit(
+                &state.system_pool,
+                &state.event_publisher,
+                "supplier",
+                supplier.id,
+            )
+            .await;
             ApiResponse::success(supplier, "创建供应商成功")
         }
 
@@ -358,6 +366,13 @@ pub async fn update_supplier(
                     return ApiResponse::server_error("事务提交失败");
                 }
             }
+            crate::modules::searchable_projection::emit_after_commit(
+                &state.system_pool,
+                &state.event_publisher,
+                "supplier",
+                supplier.id,
+            )
+            .await;
             ApiResponse::success(supplier, "更新供应商成功")
         }
 
@@ -413,6 +428,13 @@ pub async fn delete_supplier(
                     return ApiResponse::server_error("事务提交失败");
                 }
             }
+            crate::modules::searchable_projection::emit_after_commit(
+                &state.system_pool,
+                &state.event_publisher,
+                "supplier",
+                id,
+            )
+            .await;
             ApiResponse::success("删除成功".to_string(), "删除供应商成功")
         }
         Ok(_) => ApiResponse::from(TopemsError::ResourceNotFound("供应商不存在".to_string())),
