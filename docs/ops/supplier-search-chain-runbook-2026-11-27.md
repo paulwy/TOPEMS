@@ -1,0 +1,109 @@
+# 供应商检索链路运维手册（2026-11-27）
+
+> 覆盖：供应商主数据 → 检索投影 → 全局搜索 → 前端列表/⌘K 的整条链路。
+> 适用范围：本机 `topems` 库与网关 `:8099`；生产同构。
+
+## 1. 链路与权威源
+
+```
+master_data.mdm_suppliers（权威，288 家在册）
+   │  commit 后 defer_post_commit 发布 SearchableEntityChanged（entity_type="supplier"）
+   ▼
+Redis Stream  topems:stream:events:SearchableEntityChanged
+   │  组 search-group / 消费者 search-consumer（搜服务启动时创建）
+   ▼
+public.search_entity_projections（投影表，supplier 287 行 @业务租户 …0001）
+   │  ILIKE 检索 + 类型/模块过滤
+   ▼
+GET /api/search（网关 8099 → 搜服务 8082）→ 前端 ⌘K 与列表页
+```
+
+- **供应商只由 master-data 生产**。erp 侧 supplier 单实体分支与 3 处 `emit_after_commit` 已删除；erp 快照端点仍供物料/客户/订单。
+- 启动对账：搜服务启动时调 `GET /api/erp/internal/searchable-snapshot` 与 `GET /api/master-data/internal/searchable-snapshot`，upsert 全量（幂等）。
+- 新增/修改供应商无需手工同步；**只有投影与主数据不一致时才需要重启搜服务触发 backfill**。
+
+## 2. 关键对象
+
+| 对象 | 说明 |
+| --- | --- |
+| `master_data.mdm_suppliers.credit_rating` | 信用等级，域 `AAA/AA/A/BBB/BB`，默认 `A`，带 `chk_mdm_suppliers_credit_rating` |
+| `master_data.mdm_supplier_categories` | 分类字典（`code → name_zh`），现只有 `raw_material → 原材料` |
+| `master_data.mdm_supplier_credit_rating_bak_20261127` | 信用等级回填前的原值备份（288 行，可整表回滚） |
+| `public.search_entity_projections` | 投影表，含 `category` / `credit_rating` 两列（supplier 专用） |
+| `public.search_entity_tombstones` | 删除墓碑，保证「删除不被旧 upsert 复活」；启动时清 7 天前记录 |
+
+描述串格式：`编码 X | 分类 Y | 信用 Z | 联系人 | 状态`；分类回落顺序 `category_code/category → 字典 name_zh → 原值 → 未分类`。
+
+## 3. 常用运维动作
+
+**核对投影与主数据行数**
+
+```bash
+# owner 口令取自 .env 的 MIGRATE_URL
+PGPASSWORD=$(grep -E "^MIGRATE_URL" .env | sed -E 's#.*topems_owner:([^@]*)@.*#\1#') \
+psql -h 127.0.0.1 -U topems_owner -d topems -c "
+SELECT tenant_id, count(*) FROM public.search_entity_projections WHERE entity_type='supplier' GROUP BY 1;"
+```
+
+当前基线值：`…0000 → 1`（公共行）、`…0001 → 287`。
+
+**强制全量重同步**（投影与主数据不一致时）
+
+```bash
+SQLX_CHECK_SKIP=1 ./scripts/topems.sh restart search --force
+# 启动日志里看 backfill 前后差距与 upsert 条数
+```
+
+**手工拉快照（只读核对）**
+
+```bash
+curl -s -H "Authorization: Bearer $(cat /tmp/ems_token4.txt)" \
+  -H "x-tenant-id: 00000000-0000-0000-0000-000000000000" \
+  http://127.0.0.1:8090/api/master-data/internal/searchable-snapshot | head -c 400
+```
+
+**检索验证**
+
+```bash
+curl -s -H "Authorization: Bearer $(cat /tmp/ems_token4.txt)" \
+  -H "x-tenant-id: 00000000-0000-0000-0000-000000000001" \
+  "http://127.0.0.1:8099/api/search?keyword=供应商"
+```
+
+**事件流健康**
+
+```bash
+redis-cli -a "$(cat /tmp/redispass)" --no-auth-warning \
+  XINFO GROUPS topems:stream:events:SearchableEntityChanged
+redis-cli -a "$(cat /tmp/redispass)" --no-auth-warning \
+  XINFO CONSUMERS topems:stream:events:SearchableEntityChanged search-group
+```
+
+`lag=0`、组内只有 `search-consumer` 一个活跃消费者即为健康。
+
+## 4. 口径（改动前必须先读）
+
+- **零租户 = 公共行**：`tenant_id = 0000…0000` 的投影行对所有业务租户可见（`20261126130000_search_projection_public_rows.sql` 显式放行，对齐 erp `tenant_id IS NULL` 语义）。跨租户搜到公共主数据**不是越权**，不要"修"。
+- **`total` 被 limit 截断**：`svc/search/src/handlers.rs` 中 `total = results.len()`。搜「供应商」实际命中 287、接口回 `total=20`。前端 `useGlobalSearch` 与 `GlobalSearchBar` 都不消费该字段，故当前无表现影响，保持既有口径。
+- **删除要先落墓碑**：`delete` 事件先写 `search_entity_tombstones` 再删行，且只删 `source_updated_at` 不晚于墓碑的行；upsert 遇到更新的墓碑直接丢弃，`ON CONFLICT` 要求 `source_updated_at` 不回退。不要绕过墓碑直接 DELETE 投影。
+
+## 5. 排障清单（搜不到供应商时按序查）
+
+1. **主数据有没有**：`mdm_suppliers` 在册行数、是否软删。
+2. **投影有没有**：按 `entity_key` 查投影行；有则看描述串字段是否正确。
+3. **事件有没有进**：`XINFO GROUPS` 看 `last-delivered-id` 与 `lag`；`XPENDING` 看积压。
+4. **消费者身份**：同一 `search-group` 下若出现多个 consumer（尤其来自别的 worktree/旧二进制），消息会被瓜分——曾导致删除事件被旧代码吃掉。处置：确认所有实例跑的是本仓 `target/release/topems-search`，清掉陈旧 consumer 后重启。
+5. **二进制批次**：`ls -l target/release/topems-search` 时间戳是否晚于最近提交；`SQLX_CHECK_SKIP=1 cargo build --release -p topems-search` 后再重启。
+
+## 6. 回滚
+
+| 场景 | 动作 |
+| --- | --- |
+| 信用等级数据要还原 | `UPDATE master_data.mdm_suppliers s SET credit_rating = b.credit_rating FROM master_data.mdm_supplier_credit_rating_bak_20261127 b WHERE s.id=b.id` |
+| 投影额外列/墓碑表回退 | 依次执行 `database/rollback/20261127251000_*`、`20261127250000_*`、`20261127253000_*`、`20261127252000_*.rollback.sql` |
+| 前端默认值回退 | `apps/web/src/schemas/erp/supplier.ts` 的 `credit_rating.defaultValue` 与 `useDynamicOptions` 的 `dictionaryKey` 预热 |
+
+## 7. 相关迁移
+
+`20261127250000_search_projection_supplier_extra.sql`、`20261127251000_search_projection_tombstones.sql`、`20261127252000_supplier_credit_rating_backfill.sql`、`20261127253000_supplier_credit_rating_domain.sql`（均已提交并在账本）。
+空库/新环境重建走 `scripts/migration/rebuild-from-baseline.sh`（见 `database/migration-debt-register.md` 第 5 节 E-05），**不要**跑 909 笔全链重放。
