@@ -332,6 +332,30 @@ pub struct UpdateSupplierRequest {
     pub lead_time_days: Option<i32>,
 }
 
+/// 信用等级取值域（与前端 credit_rating options、DB CHECK 约束三处对齐）。
+const CREDIT_RATING_VALUES: [&str; 5] = ["AAA", "AA", "A", "BBB", "BB"];
+
+/// 新建时未填信用等级的默认档位。选 A 而不是最高档：默认值只是「未评级」的占位，
+/// 给 AAA 会让新建供应商看起来都已过最高评级，与实际不符。
+const CREDIT_RATING_DEFAULT: &str = "A";
+
+/// 规范化并校验信用等级：去空白、大写；缺失/空串返回 None。
+/// 非法取值直接 400，不落库（避免出现 'aa'、'AAA ' 这类脏值）。
+fn normalize_credit_rating(input: Option<&str>) -> Result<Option<String>, TopemsError> {
+    let raw = match input {
+        Some(v) if !v.trim().is_empty() => v.trim().to_ascii_uppercase(),
+        _ => return Ok(None),
+    };
+    if !CREDIT_RATING_VALUES.contains(&raw.as_str()) {
+        return Err(TopemsError::ValidationFailed(format!(
+            "无效的信用等级 '{}'，可选值：{}",
+            raw,
+            CREDIT_RATING_VALUES.join(" / ")
+        )));
+    }
+    Ok(Some(raw))
+}
+
 /// 校验 category_code 在字典表中存在且启用；不存在则返回 400。
 /// 若 category_code 为 None（请求没给），直接放行——允许写入但留 NULL，不在 Rust 里硬编码中英文映射。
 async fn validate_category_code(
@@ -419,6 +443,13 @@ pub async fn create_supplier(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "low".to_string());
 
+    // 信用等级：非法值 400；未填落默认档，避免新建供应商的「信用等级」列长期为空
+    let credit_rating = match normalize_credit_rating(req.credit_rating.as_deref()) {
+        Ok(Some(v)) => v,
+        Ok(None) => CREDIT_RATING_DEFAULT.to_string(),
+        Err(e) => return ApiResponse::from(e),
+    };
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("缺少请求事务上下文".to_string()));
@@ -472,7 +503,7 @@ pub async fn create_supplier(
     .bind(&req.phone)
     .bind(&req.email)
     .bind(&req.website)
-    .bind(&req.credit_rating)
+    .bind(&credit_rating)
     .bind(&req.bank_name)
     .bind(&req.bank_account)
     .bind(&req.remarks)
@@ -574,6 +605,11 @@ pub async fn update_supplier(
             ));
         }
     }
+    // 信用等级：给了就校验（非法 400）；没给/空串表示不改，SQL 侧 COALESCE 保留原值
+    let credit_rating = match normalize_credit_rating(req.credit_rating.as_deref()) {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -611,7 +647,7 @@ pub async fn update_supplier(
              phone = COALESCE($11, phone),
              email = COALESCE($12, email),
              website = COALESCE($13, website),
-             credit_rating = COALESCE($14, credit_rating),
+             credit_rating = COALESCE($14, credit_rating, 'A'),
              bank_name = COALESCE($15, bank_name),
              bank_account = COALESCE($16, bank_account),
              remarks = COALESCE($17, remarks),
@@ -639,7 +675,7 @@ pub async fn update_supplier(
     .bind(req.phone)
     .bind(req.email)
     .bind(req.website)
-    .bind(req.credit_rating)
+    .bind(&credit_rating)
     .bind(req.bank_name)
     .bind(req.bank_account)
     .bind(req.remarks)
