@@ -21,7 +21,9 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: TICKET_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/ticket/DashboardPage'), 'DashboardPage'),
   module: 'ticket',
-  title: i18n.t('ticket.nav.ticket-dashboard'),
+  get title() {
+    return i18n.t('ticket.nav.ticket-dashboard');
+  },
   titleKey: 'ticket.nav.ticket-dashboard',
   code: 'ticket-dashboard',
   requiredPermissions: ['ticket:dashboard:read'],
@@ -35,7 +37,9 @@ const ticketCenterRoute: RouteConfigV2<TicketCenterPageProps> = {
   element: lazyWithRetry(() => import('@/components/ticket/TicketCenterPage'), 'TicketCenterPage'),
   module: 'ticket',
   code: 'ticket-center',
-  title: i18n.t('ticket.nav.ticket-center'),
+  get title() {
+    return i18n.t('ticket.nav.ticket-center');
+  },
   titleKey: 'ticket.nav.ticket-center',
   template: 'list',
   group: 'business',
@@ -45,7 +49,9 @@ const ticketCenterRoute: RouteConfigV2<TicketCenterPageProps> = {
 
 export const ticketModuleConfig: RouteModuleConfig = {
   code: 'ticket',
-  name: i18n.t('shared.config.ticket_name'),
+  get name() {
+    return i18n.t('shared.config.ticket_name');
+  },
   nameKey: 'shared.config.ticket_name',
   icon: 'Ticket',
   path: TICKET_PATHS.root,
@@ -53,14 +59,18 @@ export const ticketModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 6,
-  description: i18n.t('ticket.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ticket.nav.module_name_desc');
+  },
   permission: 'ticket:dashboard:read',
   routes: [dashboardRoute, ticketCenterRoute],
 };
 
 export const ticketNavConfig: ModuleNavConfig = {
   code: 'ticket',
-  name: i18n.t('ticket.nav.module_name'),
+  get name() {
+    return i18n.t('ticket.nav.module_name');
+  },
   nameKey: 'ticket.nav.module_name',
   icon: 'Ticket',
   path: TICKET_PATHS.root,
@@ -69,11 +79,15 @@ export const ticketNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 6,
-  description: i18n.t('ticket.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ticket.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'ticket-dashboard',
-      label: i18n.t('ticket.nav.ticket-dashboard'),
+      get label() {
+        return i18n.t('ticket.nav.ticket-dashboard');
+      },
       labelKey: 'ticket.nav.ticket-dashboard',
       icon: 'LayoutDashboard',
       path: TICKET_PATHS.dashboard,
@@ -81,11 +95,15 @@ export const ticketNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('ticket.nav.ticket-dashboard_desc'),
+      get description() {
+        return i18n.t('ticket.nav.ticket-dashboard_desc');
+      },
     },
     {
       code: 'ticket-center',
-      label: i18n.t('ticket.nav.ticket-center'),
+      get label() {
+        return i18n.t('ticket.nav.ticket-center');
+      },
       labelKey: 'ticket.nav.ticket-center',
       icon: 'Ticket',
       path: TICKET_PATHS.center,
@@ -93,7 +111,9 @@ export const ticketNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('ticket.nav.ticket-center_desc'),
+      get description() {
+        return i18n.t('ticket.nav.ticket-center_desc');
+      },
     },
   ],
 };

@@ -64,7 +64,9 @@ const workflowDashboardRoute: RouteConfigV2<WorkflowDashboardPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-dashboard',
-  title: i18n.t('workflow.nav.workflow-dashboard'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-dashboard');
+  },
   titleKey: 'workflow.nav.workflow-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -80,7 +82,9 @@ const workflowDefinitionsRoute: RouteConfigV2<WorkflowDefinitionsPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-definitions',
-  title: i18n.t('workflow.nav.workflow-definitions'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-definitions');
+  },
   titleKey: 'workflow.nav.workflow-definitions',
   template: 'list',
   group: 'process',
@@ -96,7 +100,9 @@ const workflowDesignerRoute: RouteConfigV2<WorkflowDesignerPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-designer',
-  title: i18n.t('workflow.nav.workflow-designer'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-designer');
+  },
   titleKey: 'workflow.nav.workflow-designer',
   template: 'form',
   group: 'process',
@@ -112,7 +118,9 @@ const workflowVersionHistoryRoute: RouteConfigV2<WorkflowVersionHistoryPageProps
   ),
   module: 'workflow',
   code: 'workflow-version-history',
-  title: i18n.t('workflow.nav.workflow-version-history'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-version-history');
+  },
   titleKey: 'workflow.nav.workflow-version-history',
   template: 'list',
   group: 'process',
@@ -128,7 +136,9 @@ const workflowInstancesRoute: RouteConfigV2<WorkflowInstancesPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-instances',
-  title: i18n.t('workflow.nav.workflow-instances'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-instances');
+  },
   titleKey: 'workflow.nav.workflow-instances',
   template: 'list',
   group: 'process',
@@ -144,7 +154,9 @@ const workflowInstanceDetailRoute: RouteConfigV2<WorkflowInstanceDetailPageProps
   ),
   module: 'workflow',
   code: 'workflow-instance-detail',
-  title: i18n.t('workflow.nav.workflow-instance-detail'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-instance-detail');
+  },
   titleKey: 'workflow.nav.workflow-instance-detail',
   template: 'detail',
   group: 'process',
@@ -160,7 +172,9 @@ const workflowApprovalsRoute: RouteConfigV2<WorkflowApprovalsPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-approvals',
-  title: i18n.t('workflow.nav.workflow-approvals'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-approvals');
+  },
   titleKey: 'workflow.nav.workflow-approvals',
   template: 'list',
   group: 'process',
@@ -176,7 +190,9 @@ const workflowApprovalDetailRoute: RouteConfigV2<WorkflowApprovalDetailPageProps
   ),
   module: 'workflow',
   code: 'workflow-approval-detail',
-  title: i18n.t('workflow.nav.workflow-approval-detail'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-approval-detail');
+  },
   titleKey: 'workflow.nav.workflow-approval-detail',
   template: 'detail',
   group: 'business',
@@ -192,7 +208,9 @@ const workflowNotificationCenterRoute: RouteConfigV2<WorkflowNotificationCenterP
   ),
   module: 'workflow',
   code: 'workflow-notification-center',
-  title: i18n.t('workflow.nav.workflow-notification-center'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-notification-center');
+  },
   titleKey: 'workflow.nav.workflow-notification-center',
   template: 'list',
   group: 'process',
@@ -208,7 +226,9 @@ const workflowMonitorRoute: RouteConfigV2<WorkflowMonitorPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-monitor',
-  title: i18n.t('workflow.nav.workflow-monitor'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-monitor');
+  },
   titleKey: 'workflow.nav.workflow-monitor',
   template: 'stats',
   group: 'analytics',
@@ -224,7 +244,9 @@ const workflowStatisticsRoute: RouteConfigV2<WorkflowStatisticsPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-statistics',
-  title: i18n.t('workflow.nav.workflow-statistics'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-statistics');
+  },
   titleKey: 'workflow.nav.workflow-statistics',
   template: 'stats',
   group: 'analytics',
@@ -240,7 +262,9 @@ const workflowTemplateRoute: RouteConfigV2<WorkflowTemplatePageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-templates',
-  title: i18n.t('workflow.nav.workflow-templates'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-templates');
+  },
   titleKey: 'workflow.nav.workflow-templates',
   template: 'list',
   group: 'setting',
@@ -256,7 +280,9 @@ const workflowSettingsRoute: RouteConfigV2<WorkflowSettingsPageProps> = {
   ),
   module: 'workflow',
   code: 'workflow-settings',
-  title: i18n.t('workflow.nav.workflow-settings'),
+  get title() {
+    return i18n.t('workflow.nav.workflow-settings');
+  },
   titleKey: 'workflow.nav.workflow-settings',
   template: 'settings',
   group: 'setting',
@@ -267,7 +293,9 @@ const workflowSettingsRoute: RouteConfigV2<WorkflowSettingsPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const workflowModuleConfig: RouteModuleConfig = {
   code: 'workflow',
-  name: i18n.t('shared.config.workflow_name'),
+  get name() {
+    return i18n.t('shared.config.workflow_name');
+  },
   nameKey: 'shared.config.workflow_name',
   icon: 'Workflow',
   path: WORKFLOW_PATHS.root,
@@ -275,7 +303,9 @@ export const workflowModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 2,
-  description: i18n.t('workflow.nav.module_name_desc'),
+  get description() {
+    return i18n.t('workflow.nav.module_name_desc');
+  },
   permission: 'workflow:dashboard:read',
   routes: [
     workflowDashboardRoute,
@@ -297,7 +327,9 @@ export const workflowModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const workflowNavConfig: ModuleNavConfig = {
   code: 'workflow',
-  name: i18n.t('workflow.nav.module_name'),
+  get name() {
+    return i18n.t('workflow.nav.module_name');
+  },
   nameKey: 'workflow.nav.module_name',
   icon: 'Workflow',
   path: WORKFLOW_PATHS.root,
@@ -306,11 +338,15 @@ export const workflowNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 2,
-  description: i18n.t('workflow.nav.module_name_desc'),
+  get description() {
+    return i18n.t('workflow.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'workflow-dashboard',
-      label: i18n.t('workflow.nav.workflow-dashboard'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-dashboard');
+      },
       labelKey: 'workflow.nav.workflow-dashboard',
       icon: 'LayoutDashboard',
       path: WORKFLOW_PATHS.dashboard,
@@ -318,11 +354,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('workflow.nav.workflow-dashboard_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-dashboard_desc');
+      },
     },
     {
       code: 'workflow-definitions',
-      label: i18n.t('workflow.nav.workflow-definitions'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-definitions');
+      },
       labelKey: 'workflow.nav.workflow-definitions',
       icon: 'FileCode',
       path: WORKFLOW_PATHS.definitions,
@@ -330,22 +370,30 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('workflow.nav.workflow-definitions_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-definitions_desc');
+      },
     },
     {
       code: 'workflow-designer',
-      label: i18n.t('workflow.nav.workflow-designer'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-designer');
+      },
       labelKey: 'workflow.nav.workflow-designer',
       icon: 'Pencil',
       path: WORKFLOW_PATHS.designer,
       permission: 'workflow:definition:write',
       order: 2,
       group: 'process',
-      description: i18n.t('workflow.nav.workflow-designer_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-designer_desc');
+      },
     },
     {
       code: 'workflow-version-history',
-      label: i18n.t('workflow.nav.workflow-version-history'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-version-history');
+      },
       labelKey: 'workflow.nav.workflow-version-history',
       icon: 'History',
       path: WORKFLOW_PATHS.versionHistory,
@@ -353,11 +401,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('workflow.nav.workflow-version-history_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-version-history_desc');
+      },
     },
     {
       code: 'workflow-instances',
-      label: i18n.t('workflow.nav.workflow-instances'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-instances');
+      },
       labelKey: 'workflow.nav.workflow-instances',
       icon: 'PlaySquare',
       path: WORKFLOW_PATHS.instances,
@@ -365,11 +417,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('workflow.nav.workflow-instances_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-instances_desc');
+      },
     },
     {
       code: 'workflow-approvals',
-      label: i18n.t('workflow.nav.workflow-approvals'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-approvals');
+      },
       labelKey: 'workflow.nav.workflow-approvals',
       icon: 'CheckSquare',
       path: WORKFLOW_PATHS.approvals,
@@ -377,11 +433,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('workflow.nav.workflow-approvals_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-approvals_desc');
+      },
     },
     {
       code: 'workflow-notification-center',
-      label: i18n.t('workflow.nav.workflow-notification-center'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-notification-center');
+      },
       labelKey: 'workflow.nav.workflow-notification-center',
       icon: 'Bell',
       path: WORKFLOW_PATHS.notificationCenter,
@@ -389,22 +449,30 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('workflow.nav.workflow-notification-center_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-notification-center_desc');
+      },
     },
     {
       code: 'workflow-monitor',
-      label: i18n.t('workflow.nav.workflow-monitor'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-monitor');
+      },
       labelKey: 'workflow.nav.workflow-monitor',
       icon: 'Activity',
       path: WORKFLOW_PATHS.monitor,
       permission: 'workflow:monitor:read',
       order: 1,
       group: 'analytics',
-      description: i18n.t('workflow.nav.workflow-monitor_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-monitor_desc');
+      },
     },
     {
       code: 'workflow-statistics',
-      label: i18n.t('workflow.nav.workflow-statistics'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-statistics');
+      },
       labelKey: 'workflow.nav.workflow-statistics',
       icon: 'BarChart3',
       path: WORKFLOW_PATHS.statistics,
@@ -412,11 +480,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('workflow.nav.workflow-statistics_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-statistics_desc');
+      },
     },
     {
       code: 'workflow-templates',
-      label: i18n.t('workflow.nav.workflow-templates'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-templates');
+      },
       labelKey: 'workflow.nav.workflow-templates',
       icon: 'Layers',
       path: WORKFLOW_PATHS.templates,
@@ -424,11 +496,15 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('workflow.nav.workflow-templates_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-templates_desc');
+      },
     },
     {
       code: 'workflow-settings',
-      label: i18n.t('workflow.nav.workflow-settings'),
+      get label() {
+        return i18n.t('workflow.nav.workflow-settings');
+      },
       labelKey: 'workflow.nav.workflow-settings',
       icon: 'Settings',
       path: WORKFLOW_PATHS.settings,
@@ -436,7 +512,9 @@ export const workflowNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('workflow.nav.workflow-settings_desc'),
+      get description() {
+        return i18n.t('workflow.nav.workflow-settings_desc');
+      },
     },
   ],
 };

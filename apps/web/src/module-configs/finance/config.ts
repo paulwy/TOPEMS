@@ -202,7 +202,9 @@ interface FinanceReportsPageProps {
 }
 export const financeModuleConfig: RouteModuleConfig = {
   code: 'finance',
-  name: i18n.t('shared.config.finance_name'),
+  get name() {
+    return i18n.t('shared.config.finance_name');
+  },
   nameKey: 'shared.config.finance_name',
   icon: 'Wallet',
   path: FINANCE_PATHS.root,
@@ -210,7 +212,9 @@ export const financeModuleConfig: RouteModuleConfig = {
   suite: 'finance',
   status: 'online',
   order: 8,
-  description: i18n.t('finance.nav.module_name_desc'),
+  get description() {
+    return i18n.t('finance.nav.module_name_desc');
+  },
   permission: 'finance:dashboard:read',
   routes: [
     {
@@ -221,7 +225,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-dashboard',
-      title: i18n.t('finance.nav.finance-dashboard'),
+      get title() {
+        return i18n.t('finance.nav.finance-dashboard');
+      },
       titleKey: 'finance.nav.finance-dashboard',
       template: 'dashboard',
       group: 'overview',
@@ -236,7 +242,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-ledger',
-      title: i18n.t('finance.nav.finance-ledger'),
+      get title() {
+        return i18n.t('finance.nav.finance-ledger');
+      },
       titleKey: 'finance.nav.finance-ledger',
       template: 'list',
       group: 'business',
@@ -251,7 +259,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-accounts',
-      title: i18n.t('finance.nav.finance-ledger'),
+      get title() {
+        return i18n.t('finance.nav.finance-ledger');
+      },
       titleKey: 'finance.nav.finance-ledger',
       template: 'list',
       group: 'business',
@@ -266,7 +276,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-vouchers',
-      title: i18n.t('finance.nav.finance-vouchers'),
+      get title() {
+        return i18n.t('finance.nav.finance-vouchers');
+      },
       titleKey: 'finance.nav.finance-vouchers',
       template: 'list',
       group: 'business',
@@ -281,7 +293,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-voucher-create',
-      title: i18n.t('finance.nav.finance-voucher-create'),
+      get title() {
+        return i18n.t('finance.nav.finance-voucher-create');
+      },
       titleKey: 'finance.nav.finance-voucher-create',
       template: 'form',
       group: 'business',
@@ -298,7 +312,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-voucher-detail',
-      title: i18n.t('finance.nav.finance-voucher-detail'),
+      get title() {
+        return i18n.t('finance.nav.finance-voucher-detail');
+      },
       titleKey: 'finance.nav.finance-voucher-detail',
       template: 'detail',
       group: 'business',
@@ -313,7 +329,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-receivable-payable',
-      title: i18n.t('finance.nav.finance-receivable-payable'),
+      get title() {
+        return i18n.t('finance.nav.finance-receivable-payable');
+      },
       titleKey: 'finance.nav.finance-receivable-payable',
       template: 'list',
       group: 'business',
@@ -328,7 +346,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-receipts',
-      title: i18n.t('finance.nav.finance-receipts'),
+      get title() {
+        return i18n.t('finance.nav.finance-receipts');
+      },
       titleKey: 'finance.nav.finance-receipts',
       template: 'list',
       group: 'business',
@@ -343,7 +363,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-payments',
-      title: i18n.t('finance.nav.finance-payments'),
+      get title() {
+        return i18n.t('finance.nav.finance-payments');
+      },
       titleKey: 'finance.nav.finance-payments',
       template: 'list',
       group: 'business',
@@ -358,7 +380,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-approval-config',
-      title: i18n.t('finance.nav.finance-approval-config'),
+      get title() {
+        return i18n.t('finance.nav.finance-approval-config');
+      },
       titleKey: 'finance.nav.finance-approval-config',
       template: 'list',
       group: 'setting',
@@ -373,7 +397,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-invoices',
-      title: i18n.t('finance.nav.finance-invoices'),
+      get title() {
+        return i18n.t('finance.nav.finance-invoices');
+      },
       titleKey: 'finance.nav.finance-invoices',
       template: 'list',
       group: 'master',
@@ -385,7 +411,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/finance/FinanceTaxPage'), 'FinanceTaxPage'),
       module: 'finance',
       code: 'finance-tax',
-      title: i18n.t('finance.nav.finance-tax'),
+      get title() {
+        return i18n.t('finance.nav.finance-tax');
+      },
       titleKey: 'finance.nav.finance-tax',
       template: 'list',
       group: 'business',
@@ -400,7 +428,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-currency',
-      title: i18n.t('finance.nav.finance-currency'),
+      get title() {
+        return i18n.t('finance.nav.finance-currency');
+      },
       titleKey: 'finance.nav.finance-currency',
       template: 'list',
       group: 'master',
@@ -415,7 +445,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-period',
-      title: i18n.t('finance.nav.finance-period'),
+      get title() {
+        return i18n.t('finance.nav.finance-period');
+      },
       titleKey: 'finance.nav.finance-period',
       template: 'list',
       group: 'master',
@@ -430,7 +462,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-expense',
-      title: i18n.t('finance.nav.finance-expense'),
+      get title() {
+        return i18n.t('finance.nav.finance-expense');
+      },
       titleKey: 'finance.nav.finance-expense',
       template: 'list',
       group: 'master',
@@ -445,7 +479,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-expense-approval',
-      title: i18n.t('finance.nav.finance-expense-approval'),
+      get title() {
+        return i18n.t('finance.nav.finance-expense-approval');
+      },
       titleKey: 'finance.nav.finance-expense-approval',
       template: 'wizard',
       group: 'setting',
@@ -464,7 +500,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-cost',
-      title: i18n.t('finance.nav.finance-cost'),
+      get title() {
+        return i18n.t('finance.nav.finance-cost');
+      },
       titleKey: 'finance.nav.finance-cost',
       template: 'list',
       group: 'business',
@@ -479,7 +517,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-assets',
-      title: i18n.t('finance.nav.finance-assets'),
+      get title() {
+        return i18n.t('finance.nav.finance-assets');
+      },
       titleKey: 'finance.nav.finance-assets',
       template: 'list',
       group: 'business',
@@ -494,7 +534,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-budget',
-      title: i18n.t('finance.nav.finance-budget'),
+      get title() {
+        return i18n.t('finance.nav.finance-budget');
+      },
       titleKey: 'finance.nav.finance-budget',
       template: 'list',
       group: 'business',
@@ -509,7 +551,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-budget-detail',
-      title: i18n.t('finance.nav.finance-budget-detail'),
+      get title() {
+        return i18n.t('finance.nav.finance-budget-detail');
+      },
       titleKey: 'finance.nav.finance-budget-detail',
       template: 'detail',
       group: 'business',
@@ -524,7 +568,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-opening-balance',
-      title: i18n.t('finance.nav.finance-opening-balance'),
+      get title() {
+        return i18n.t('finance.nav.finance-opening-balance');
+      },
       titleKey: 'finance.nav.finance-opening-balance',
       template: 'form',
       group: 'business',
@@ -539,7 +585,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-consolidation',
-      title: i18n.t('finance.nav.finance-consolidation'),
+      get title() {
+        return i18n.t('finance.nav.finance-consolidation');
+      },
       titleKey: 'finance.nav.finance-consolidation',
       template: 'list',
       group: 'analytics',
@@ -554,7 +602,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-consolidation-reports',
-      title: i18n.t('finance.nav.finance-consolidation-reports'),
+      get title() {
+        return i18n.t('finance.nav.finance-consolidation-reports');
+      },
       titleKey: 'finance.nav.finance-consolidation-reports',
       template: 'stats',
       group: 'analytics',
@@ -569,7 +619,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-reports',
-      title: i18n.t('finance.nav.finance-reports'),
+      get title() {
+        return i18n.t('finance.nav.finance-reports');
+      },
       titleKey: 'finance.nav.finance-reports',
       template: 'stats',
       group: 'analytics',
@@ -584,7 +636,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-account-balance-report',
-      title: i18n.t('finance.nav.finance-account-balance-report'),
+      get title() {
+        return i18n.t('finance.nav.finance-account-balance-report');
+      },
       titleKey: 'finance.nav.finance-account-balance-report',
       template: 'list',
       group: 'analytics',
@@ -599,7 +653,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-balance-sheet-report',
-      title: i18n.t('finance.nav.finance-balance-sheet-report'),
+      get title() {
+        return i18n.t('finance.nav.finance-balance-sheet-report');
+      },
       titleKey: 'finance.nav.finance-balance-sheet-report',
       template: 'list',
       group: 'analytics',
@@ -614,7 +670,9 @@ export const financeModuleConfig: RouteModuleConfig = {
       ),
       module: 'finance',
       code: 'finance-income-statement-report',
-      title: i18n.t('finance.nav.finance-income-statement-report'),
+      get title() {
+        return i18n.t('finance.nav.finance-income-statement-report');
+      },
       titleKey: 'finance.nav.finance-income-statement-report',
       template: 'list',
       group: 'analytics',
@@ -627,7 +685,9 @@ export const financeModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const financeNavConfig: ModuleNavConfig = {
   code: 'finance',
-  name: i18n.t('finance.nav.module_name'),
+  get name() {
+    return i18n.t('finance.nav.module_name');
+  },
   nameKey: 'finance.nav.module_name',
   icon: 'Wallet',
   path: FINANCE_PATHS.root,
@@ -636,11 +696,15 @@ export const financeNavConfig: ModuleNavConfig = {
   suite: 'finance',
   status: 'online',
   order: 8,
-  description: i18n.t('finance.nav.module_name_desc'),
+  get description() {
+    return i18n.t('finance.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'finance-dashboard',
-      label: i18n.t('finance.nav.finance-dashboard'),
+      get label() {
+        return i18n.t('finance.nav.finance-dashboard');
+      },
       labelKey: 'finance.nav.finance-dashboard',
       icon: 'LayoutDashboard',
       path: FINANCE_PATHS.dashboard,
@@ -648,11 +712,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('finance.nav.finance-dashboard_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-dashboard_desc');
+      },
     },
     {
       code: 'finance-vouchers',
-      label: i18n.t('finance.nav.finance-vouchers'),
+      get label() {
+        return i18n.t('finance.nav.finance-vouchers');
+      },
       labelKey: 'finance.nav.finance-vouchers',
       icon: 'FileText',
       path: FINANCE_PATHS.vouchers,
@@ -660,55 +728,75 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('finance.nav.finance-vouchers_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-vouchers_desc');
+      },
     },
     {
       code: 'finance-ledger',
-      label: i18n.t('finance.nav.finance-ledger'),
+      get label() {
+        return i18n.t('finance.nav.finance-ledger');
+      },
       labelKey: 'finance.nav.finance-ledger',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.ledger,
       permission: 'finance:ledger:read',
       order: 2,
       group: 'business',
-      description: i18n.t('finance.nav.finance-ledger_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-ledger_desc');
+      },
     },
     {
       code: 'finance-receivable-payable',
-      label: i18n.t('finance.nav.finance-receivable-payable'),
+      get label() {
+        return i18n.t('finance.nav.finance-receivable-payable');
+      },
       labelKey: 'finance.nav.finance-receivable-payable',
       icon: 'TrendingUp',
       path: FINANCE_PATHS.receivablePayable,
       permission: 'finance:receivable_payable:read',
       order: 3,
       group: 'business',
-      description: i18n.t('finance.nav.finance-receivable-payable_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-receivable-payable_desc');
+      },
     },
     {
       code: 'finance-receipts',
-      label: i18n.t('finance.nav.finance-receipts'),
+      get label() {
+        return i18n.t('finance.nav.finance-receipts');
+      },
       labelKey: 'finance.nav.finance-receipts',
       icon: 'ArrowDownCircle',
       path: FINANCE_PATHS.receipts,
       permission: 'finance:receipt:read',
       order: 4,
       group: 'business',
-      description: i18n.t('finance.nav.finance-receipts_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-receipts_desc');
+      },
     },
     {
       code: 'finance-payments',
-      label: i18n.t('finance.nav.finance-payments'),
+      get label() {
+        return i18n.t('finance.nav.finance-payments');
+      },
       labelKey: 'finance.nav.finance-payments',
       icon: 'ArrowUpCircle',
       path: FINANCE_PATHS.payments,
       permission: 'finance:payment:read',
       order: 5,
       group: 'business',
-      description: i18n.t('finance.nav.finance-payments_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-payments_desc');
+      },
     },
     {
       code: 'finance-approval-config',
-      label: i18n.t('finance.nav.finance-approval-config'),
+      get label() {
+        return i18n.t('finance.nav.finance-approval-config');
+      },
       labelKey: 'finance.nav.finance-approval-config',
       icon: 'Settings',
       path: FINANCE_PATHS.approvalConfig,
@@ -716,11 +804,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-approval-config_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-approval-config_desc');
+      },
     },
     {
       code: 'finance-invoices',
-      label: i18n.t('finance.nav.finance-invoices'),
+      get label() {
+        return i18n.t('finance.nav.finance-invoices');
+      },
       labelKey: 'finance.nav.finance-invoices',
       icon: 'FileText',
       path: FINANCE_PATHS.invoices,
@@ -728,11 +820,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-invoices_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-invoices_desc');
+      },
     },
     {
       code: 'finance-expense',
-      label: i18n.t('finance.nav.finance-expense'),
+      get label() {
+        return i18n.t('finance.nav.finance-expense');
+      },
       labelKey: 'finance.nav.finance-expense',
       icon: 'CreditCard',
       path: FINANCE_PATHS.expense,
@@ -740,11 +836,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-expense_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-expense_desc');
+      },
     },
     {
       code: 'finance-expense-approval',
-      label: i18n.t('finance.nav.finance-expense-approval'),
+      get label() {
+        return i18n.t('finance.nav.finance-expense-approval');
+      },
       labelKey: 'finance.nav.finance-expense-approval',
       icon: 'ClipboardList',
       path: FINANCE_PATHS.expenseApproval,
@@ -752,11 +852,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-expense-approval_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-expense-approval_desc');
+      },
     },
     {
       code: 'finance-budget',
-      label: i18n.t('finance.nav.finance-budget'),
+      get label() {
+        return i18n.t('finance.nav.finance-budget');
+      },
       labelKey: 'finance.nav.finance-budget',
       icon: 'PieChart',
       path: FINANCE_PATHS.budget,
@@ -764,11 +868,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-budget_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-budget_desc');
+      },
     },
     {
       code: 'finance-assets',
-      label: i18n.t('finance.nav.finance-assets'),
+      get label() {
+        return i18n.t('finance.nav.finance-assets');
+      },
       labelKey: 'finance.nav.finance-assets',
       icon: 'Briefcase',
       path: FINANCE_PATHS.assets,
@@ -776,11 +884,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-assets_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-assets_desc');
+      },
     },
     {
       code: 'finance-tax',
-      label: i18n.t('finance.nav.finance-tax'),
+      get label() {
+        return i18n.t('finance.nav.finance-tax');
+      },
       labelKey: 'finance.nav.finance-tax',
       icon: 'FileCheck',
       path: FINANCE_PATHS.tax,
@@ -788,11 +900,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-tax_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-tax_desc');
+      },
     },
     {
       code: 'finance-cost',
-      label: i18n.t('finance.nav.finance-cost'),
+      get label() {
+        return i18n.t('finance.nav.finance-cost');
+      },
       labelKey: 'finance.nav.finance-cost',
       icon: 'BarChart3',
       path: FINANCE_PATHS.cost,
@@ -800,11 +916,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-cost_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-cost_desc');
+      },
     },
     {
       code: 'finance-reports',
-      label: i18n.t('finance.nav.finance-reports'),
+      get label() {
+        return i18n.t('finance.nav.finance-reports');
+      },
       labelKey: 'finance.nav.finance-reports',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.reports,
@@ -812,11 +932,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('finance.nav.finance-reports_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-reports_desc');
+      },
     },
     {
       code: 'finance-account-balance-report',
-      label: i18n.t('finance.nav.finance-account-balance-report'),
+      get label() {
+        return i18n.t('finance.nav.finance-account-balance-report');
+      },
       labelKey: 'finance.nav.finance-account-balance-report',
       icon: 'Table',
       path: FINANCE_PATHS.accountBalanceReport,
@@ -824,11 +948,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: true,
-      description: i18n.t('finance.nav.finance-account-balance-report_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-account-balance-report_desc');
+      },
     },
     {
       code: 'finance-balance-sheet-report',
-      label: i18n.t('finance.nav.finance-balance-sheet-report'),
+      get label() {
+        return i18n.t('finance.nav.finance-balance-sheet-report');
+      },
       labelKey: 'finance.nav.finance-balance-sheet-report',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.balanceSheetReport,
@@ -836,11 +964,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: true,
-      description: i18n.t('finance.nav.finance-balance-sheet-report_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-balance-sheet-report_desc');
+      },
     },
     {
       code: 'finance-income-statement-report',
-      label: i18n.t('finance.nav.finance-income-statement-report'),
+      get label() {
+        return i18n.t('finance.nav.finance-income-statement-report');
+      },
       labelKey: 'finance.nav.finance-income-statement-report',
       icon: 'TrendingUp',
       path: FINANCE_PATHS.incomeStatementReport,
@@ -848,11 +980,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'analytics',
       showInSidebar: true,
-      description: i18n.t('finance.nav.finance-income-statement-report_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-income-statement-report_desc');
+      },
     },
     {
       code: 'finance-opening-balance',
-      label: i18n.t('finance.nav.finance-opening-balance'),
+      get label() {
+        return i18n.t('finance.nav.finance-opening-balance');
+      },
       labelKey: 'finance.nav.finance-opening-balance',
       icon: 'CircleDot',
       path: FINANCE_PATHS.openingBalance,
@@ -860,11 +996,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-opening-balance_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-opening-balance_desc');
+      },
     },
     {
       code: 'finance-consolidation',
-      label: i18n.t('finance.nav.finance-consolidation'),
+      get label() {
+        return i18n.t('finance.nav.finance-consolidation');
+      },
       labelKey: 'finance.nav.finance-consolidation',
       icon: 'Layers',
       path: FINANCE_PATHS.consolidation,
@@ -872,11 +1012,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-consolidation_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-consolidation_desc');
+      },
     },
     {
       code: 'finance-consolidation-reports',
-      label: i18n.t('finance.nav.finance-consolidation-reports'),
+      get label() {
+        return i18n.t('finance.nav.finance-consolidation-reports');
+      },
       labelKey: 'finance.nav.finance-consolidation-reports',
       icon: 'FileSpreadsheet',
       path: FINANCE_PATHS.consolidationReports,
@@ -884,11 +1028,15 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-consolidation-reports_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-consolidation-reports_desc');
+      },
     },
     {
       code: 'finance-budget-detail',
-      label: i18n.t('finance.nav.finance-budget-detail'),
+      get label() {
+        return i18n.t('finance.nav.finance-budget-detail');
+      },
       labelKey: 'finance.nav.finance-budget-detail',
       icon: 'PieChart',
       path: FINANCE_PATHS.budgetDetail,
@@ -896,7 +1044,9 @@ export const financeNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('finance.nav.finance-budget-detail_desc'),
+      get description() {
+        return i18n.t('finance.nav.finance-budget-detail_desc');
+      },
     },
   ],
 };

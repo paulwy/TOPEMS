@@ -69,7 +69,9 @@ const integrationDashboardRoute: RouteConfigV2<IntegrationDashboardPageProps> = 
   ),
   module: 'integration',
   code: 'integration-dashboard',
-  title: i18n.t('integration.nav.integration-dashboard'),
+  get title() {
+    return i18n.t('integration.nav.integration-dashboard');
+  },
   titleKey: 'integration.nav.integration-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -85,7 +87,9 @@ const integrationConnectionsRoute: RouteConfigV2<IntegrationConnectionsPageProps
   ),
   module: 'integration',
   code: 'integration-connections',
-  title: i18n.t('integration.nav.integration-connections'),
+  get title() {
+    return i18n.t('integration.nav.integration-connections');
+  },
   titleKey: 'integration.nav.integration-connections',
   template: 'list',
   group: 'master',
@@ -101,7 +105,9 @@ const integrationMappingsRoute: RouteConfigV2<IntegrationMappingsPageProps> = {
   ),
   module: 'integration',
   code: 'integration-mappings',
-  title: i18n.t('integration.nav.integration-mappings'),
+  get title() {
+    return i18n.t('integration.nav.integration-mappings');
+  },
   titleKey: 'integration.nav.integration-mappings',
   template: 'list',
   group: 'master',
@@ -117,7 +123,9 @@ const integrationEventsRoute: RouteConfigV2<IntegrationEventsPageProps> = {
   ),
   module: 'integration',
   code: 'integration-events',
-  title: i18n.t('integration.nav.integration-events'),
+  get title() {
+    return i18n.t('integration.nav.integration-events');
+  },
   titleKey: 'integration.nav.integration-events',
   template: 'list',
   group: 'analytics',
@@ -133,7 +141,9 @@ const integrationErpOverviewRoute: RouteConfigV2<IntegrationErpOverviewPageProps
   ),
   module: 'integration',
   code: 'integration-erp',
-  title: i18n.t('integration.nav.integration-erp'),
+  get title() {
+    return i18n.t('integration.nav.integration-erp');
+  },
   titleKey: 'integration.nav.integration-erp',
   template: 'detail',
   group: 'process',
@@ -149,7 +159,9 @@ const integrationLimsQmsRoute: RouteConfigV2<IntegrationLimsQmsPageProps> = {
   ),
   module: 'integration',
   code: 'integration-lims-qms',
-  title: i18n.t('integration.nav.integration-lims-qms'),
+  get title() {
+    return i18n.t('integration.nav.integration-lims-qms');
+  },
   titleKey: 'integration.nav.integration-lims-qms',
   template: 'detail',
   group: 'process',
@@ -165,7 +177,9 @@ const integrationMesErpRoute: RouteConfigV2<IntegrationMesErpPageProps> = {
   ),
   module: 'integration',
   code: 'integration-mes-erp',
-  title: i18n.t('integration.nav.integration-mes-erp'),
+  get title() {
+    return i18n.t('integration.nav.integration-mes-erp');
+  },
   titleKey: 'integration.nav.integration-mes-erp',
   template: 'detail',
   group: 'process',
@@ -181,7 +195,9 @@ const integrationWmsScmRoute: RouteConfigV2<IntegrationWmsScmPageProps> = {
   ),
   module: 'integration',
   code: 'integration-wms-scm',
-  title: i18n.t('integration.nav.integration-wms-scm'),
+  get title() {
+    return i18n.t('integration.nav.integration-wms-scm');
+  },
   titleKey: 'integration.nav.integration-wms-scm',
   template: 'detail',
   group: 'process',
@@ -197,7 +213,9 @@ const integrationSettingsRoute: RouteConfigV2<IntegrationSettingsPageProps> = {
   ),
   module: 'integration',
   code: 'integration-settings',
-  title: i18n.t('integration.nav.integration-settings'),
+  get title() {
+    return i18n.t('integration.nav.integration-settings');
+  },
   titleKey: 'integration.nav.integration-settings',
   template: 'settings',
   group: 'setting',
@@ -208,7 +226,9 @@ const integrationSettingsRoute: RouteConfigV2<IntegrationSettingsPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const integrationModuleConfig: RouteModuleConfig = {
   code: 'integration',
-  name: i18n.t('shared.config.integration_name'),
+  get name() {
+    return i18n.t('shared.config.integration_name');
+  },
   nameKey: 'shared.config.integration_name',
   icon: 'Plug',
   path: INTEGRATION_PATHS.root,
@@ -216,7 +236,9 @@ export const integrationModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 6,
-  description: i18n.t('integration.nav.module_name_desc'),
+  get description() {
+    return i18n.t('integration.nav.module_name_desc');
+  },
   permission: 'integration:dashboard:read',
   routes: [
     integrationDashboardRoute,
@@ -234,7 +256,9 @@ export const integrationModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const integrationNavConfig: ModuleNavConfig = {
   code: 'integration',
-  name: i18n.t('integration.nav.module_name'),
+  get name() {
+    return i18n.t('integration.nav.module_name');
+  },
   nameKey: 'integration.nav.module_name',
   icon: 'Plug',
   path: INTEGRATION_PATHS.root,
@@ -243,11 +267,15 @@ export const integrationNavConfig: ModuleNavConfig = {
   suite: 'platform',
   status: 'online',
   order: 6,
-  description: i18n.t('integration.nav.module_name_desc'),
+  get description() {
+    return i18n.t('integration.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'integration-dashboard',
-      label: i18n.t('integration.nav.integration-dashboard'),
+      get label() {
+        return i18n.t('integration.nav.integration-dashboard');
+      },
       labelKey: 'integration.nav.integration-dashboard',
       icon: 'LayoutDashboard',
       path: INTEGRATION_PATHS.dashboard,
@@ -255,11 +283,15 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('integration.nav.integration-dashboard_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-dashboard_desc');
+      },
     },
     {
       code: 'integration-connections',
-      label: i18n.t('integration.nav.integration-connections'),
+      get label() {
+        return i18n.t('integration.nav.integration-connections');
+      },
       labelKey: 'integration.nav.integration-connections',
       icon: 'Plug',
       path: INTEGRATION_PATHS.connections,
@@ -267,22 +299,30 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      description: i18n.t('integration.nav.integration-connections_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-connections_desc');
+      },
     },
     {
       code: 'integration-mappings',
-      label: i18n.t('integration.nav.integration-mappings'),
+      get label() {
+        return i18n.t('integration.nav.integration-mappings');
+      },
       labelKey: 'integration.nav.integration-mappings',
       icon: 'GitMerge',
       path: INTEGRATION_PATHS.mappings,
       permission: 'integration:mapping:read',
       order: 2,
       group: 'master',
-      description: i18n.t('integration.nav.integration-mappings_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-mappings_desc');
+      },
     },
     {
       code: 'integration-events',
-      label: i18n.t('integration.nav.integration-events'),
+      get label() {
+        return i18n.t('integration.nav.integration-events');
+      },
       labelKey: 'integration.nav.integration-events',
       icon: 'Activity',
       path: INTEGRATION_PATHS.events,
@@ -290,22 +330,30 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('integration.nav.integration-events_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-events_desc');
+      },
     },
     {
       code: 'integration-erp',
-      label: i18n.t('integration.nav.integration-erp'),
+      get label() {
+        return i18n.t('integration.nav.integration-erp');
+      },
       labelKey: 'integration.nav.integration-erp',
       icon: 'Building2',
       path: INTEGRATION_PATHS.erpOverview,
       permission: 'integration:erp:read',
       order: 1,
       group: 'process',
-      description: i18n.t('integration.nav.integration-erp_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-erp_desc');
+      },
     },
     {
       code: 'integration-lims-qms',
-      label: i18n.t('integration.nav.integration-lims-qms'),
+      get label() {
+        return i18n.t('integration.nav.integration-lims-qms');
+      },
       labelKey: 'integration.nav.integration-lims-qms',
       icon: 'FlaskConical',
       path: INTEGRATION_PATHS.limsQms,
@@ -313,11 +361,15 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('integration.nav.integration-lims-qms_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-lims-qms_desc');
+      },
     },
     {
       code: 'integration-mes-erp',
-      label: i18n.t('integration.nav.integration-mes-erp'),
+      get label() {
+        return i18n.t('integration.nav.integration-mes-erp');
+      },
       labelKey: 'integration.nav.integration-mes-erp',
       icon: 'Factory',
       path: INTEGRATION_PATHS.mesErp,
@@ -325,11 +377,15 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('integration.nav.integration-mes-erp_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-mes-erp_desc');
+      },
     },
     {
       code: 'integration-wms-scm',
-      label: i18n.t('integration.nav.integration-wms-scm'),
+      get label() {
+        return i18n.t('integration.nav.integration-wms-scm');
+      },
       labelKey: 'integration.nav.integration-wms-scm',
       icon: 'Warehouse',
       path: INTEGRATION_PATHS.wmsScm,
@@ -337,11 +393,15 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('integration.nav.integration-wms-scm_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-wms-scm_desc');
+      },
     },
     {
       code: 'integration-settings',
-      label: i18n.t('integration.nav.integration-settings'),
+      get label() {
+        return i18n.t('integration.nav.integration-settings');
+      },
       labelKey: 'integration.nav.integration-settings',
       icon: 'Settings',
       path: INTEGRATION_PATHS.settings,
@@ -349,7 +409,9 @@ export const integrationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('integration.nav.integration-settings_desc'),
+      get description() {
+        return i18n.t('integration.nav.integration-settings_desc');
+      },
     },
   ],
 };

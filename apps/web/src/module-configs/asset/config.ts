@@ -57,7 +57,9 @@ export const ASSET_PATHS = {
 
 export const assetModuleConfig: RouteModuleConfig = {
   code: 'asset',
-  name: i18n.t('shared.config.asset_name'),
+  get name() {
+    return i18n.t('shared.config.asset_name');
+  },
   nameKey: 'shared.config.asset_name',
   icon: 'Package',
   path: ASSET_PATHS.root,
@@ -65,14 +67,18 @@ export const assetModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 91,
-  description: i18n.t('asset.nav.module_name_desc'),
+  get description() {
+    return i18n.t('asset.nav.module_name_desc');
+  },
   permission: 'asset:list:read',
   routes: [
     {
       path: ASSET_PATHS.dashboard,
       element: lazyWithRetry(() => import('@/components/asset/DashboardPage'), 'DashboardPage'),
       module: 'asset',
-      title: i18n.t('asset.nav.asset-dashboard'),
+      get title() {
+        return i18n.t('asset.nav.asset-dashboard');
+      },
       titleKey: 'asset.nav.asset-dashboard',
       code: 'asset-dashboard',
       requiredPermissions: ['asset:dashboard:read'],
@@ -85,7 +91,9 @@ export const assetModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/asset/AssetListPage'), 'AssetListPage'),
       module: 'asset',
       code: 'asset-list',
-      title: i18n.t('asset.nav.asset-list'),
+      get title() {
+        return i18n.t('asset.nav.asset-list');
+      },
       titleKey: 'asset.nav.asset-list',
       template: 'list',
       group: 'business',
@@ -100,7 +108,9 @@ export const assetModuleConfig: RouteModuleConfig = {
       ),
       module: 'asset',
       code: 'asset-categories',
-      title: i18n.t('asset.nav.asset-categories'),
+      get title() {
+        return i18n.t('asset.nav.asset-categories');
+      },
       titleKey: 'asset.nav.asset-categories',
       template: 'list',
       group: 'master',
@@ -115,7 +125,9 @@ export const assetModuleConfig: RouteModuleConfig = {
       ),
       module: 'asset',
       code: 'asset-depreciation',
-      title: i18n.t('asset.nav.asset-depreciation'),
+      get title() {
+        return i18n.t('asset.nav.asset-depreciation');
+      },
       titleKey: 'asset.nav.asset-depreciation',
       template: 'form',
       group: 'analytics',
@@ -127,7 +139,9 @@ export const assetModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/asset/TransferPage'), 'TransferPage'),
       module: 'asset',
       code: 'asset-transfers',
-      title: i18n.t('asset.nav.asset-transfers'),
+      get title() {
+        return i18n.t('asset.nav.asset-transfers');
+      },
       titleKey: 'asset.nav.asset-transfers',
       template: 'form',
       group: 'process',
@@ -139,7 +153,9 @@ export const assetModuleConfig: RouteModuleConfig = {
 
 export const assetNavConfig: ModuleNavConfig = {
   code: 'asset',
-  name: i18n.t('asset.nav.module_name'),
+  get name() {
+    return i18n.t('asset.nav.module_name');
+  },
   nameKey: 'asset.nav.module_name',
   icon: 'Package',
   path: ASSET_PATHS.root,
@@ -149,7 +165,9 @@ export const assetNavConfig: ModuleNavConfig = {
   navItems: [
     {
       code: 'asset-dashboard',
-      label: i18n.t('asset.nav.asset-dashboard'),
+      get label() {
+        return i18n.t('asset.nav.asset-dashboard');
+      },
       labelKey: 'asset.nav.asset-dashboard',
       icon: 'LayoutDashboard',
       path: ASSET_PATHS.dashboard,
@@ -157,11 +175,15 @@ export const assetNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('asset.nav.asset-dashboard_desc'),
+      get description() {
+        return i18n.t('asset.nav.asset-dashboard_desc');
+      },
     },
     {
       code: 'asset-list',
-      label: i18n.t('asset.nav.asset-list'),
+      get label() {
+        return i18n.t('asset.nav.asset-list');
+      },
       labelKey: 'asset.nav.asset-list',
       path: ASSET_PATHS.list,
       permission: 'asset:list:read',
@@ -170,7 +192,9 @@ export const assetNavConfig: ModuleNavConfig = {
     },
     {
       code: 'asset-categories',
-      label: i18n.t('asset.nav.asset-categories'),
+      get label() {
+        return i18n.t('asset.nav.asset-categories');
+      },
       labelKey: 'asset.nav.asset-categories',
       path: ASSET_PATHS.categories,
       permission: 'asset:category:read',
@@ -179,7 +203,9 @@ export const assetNavConfig: ModuleNavConfig = {
     },
     {
       code: 'asset-depreciation',
-      label: i18n.t('asset.nav.asset-depreciation'),
+      get label() {
+        return i18n.t('asset.nav.asset-depreciation');
+      },
       labelKey: 'asset.nav.asset-depreciation',
       path: ASSET_PATHS.depreciation,
       permission: 'asset:depreciation:read',
@@ -188,7 +214,9 @@ export const assetNavConfig: ModuleNavConfig = {
     },
     {
       code: 'asset-transfers',
-      label: i18n.t('asset.nav.asset-transfers'),
+      get label() {
+        return i18n.t('asset.nav.asset-transfers');
+      },
       labelKey: 'asset.nav.asset-transfers',
       path: ASSET_PATHS.transfers,
       permission: 'asset:transfer:read',

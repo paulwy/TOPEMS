@@ -48,7 +48,9 @@ const dataAssetCatalogRoute: RouteConfigV2<DataAssetCatalogPageProps> = {
   ),
   module: 'master',
   code: 'master-data-asset-catalog',
-  title: i18n.t('master.dataAssetCatalog'),
+  get title() {
+    return i18n.t('master.dataAssetCatalog');
+  },
   titleKey: 'master.dataAssetCatalog',
   template: 'list',
   group: 'master',
@@ -64,7 +66,9 @@ const schemaRegistryRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-schema-registry',
-  title: i18n.t('master.schemaRegistry'),
+  get title() {
+    return i18n.t('master.schemaRegistry');
+  },
   titleKey: 'master.schemaRegistry',
   template: 'list',
   group: 'master',
@@ -80,7 +84,9 @@ const lineageAnalyticsRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-lineage-analytics',
-  title: i18n.t('master.lineageAnalytics'),
+  get title() {
+    return i18n.t('master.lineageAnalytics');
+  },
   titleKey: 'master.lineageAnalytics',
   template: 'list',
   group: 'master',
@@ -93,7 +99,9 @@ const aiGovernanceRoute: RouteConfigV2<Record<string, never>> = {
   element: lazyWithRetry(() => import('@/components/master/AiGovernancePage'), 'AiGovernancePage'),
   module: 'master',
   code: 'master-ai-governance',
-  title: i18n.t('master.aiGovernance'),
+  get title() {
+    return i18n.t('master.aiGovernance');
+  },
   titleKey: 'master.aiGovernance',
   template: 'list',
   group: 'master',
@@ -109,7 +117,9 @@ const commercialRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-commercial',
-  title: i18n.t('master.commercial'),
+  get title() {
+    return i18n.t('master.commercial');
+  },
   titleKey: 'master.commercial',
   template: 'list',
   group: 'master',
@@ -124,7 +134,9 @@ const publicMasterDataRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-public-master-data',
-  title: i18n.t('master.publicMasterData'),
+  get title() {
+    return i18n.t('master.publicMasterData');
+  },
   titleKey: 'master.publicMasterData',
   template: 'list',
   group: 'master',
@@ -139,7 +151,9 @@ const disasterRecoveryRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-disaster-recovery',
-  title: i18n.t('master.disasterRecovery'),
+  get title() {
+    return i18n.t('master.disasterRecovery');
+  },
   titleKey: 'master.disasterRecovery',
   template: 'list',
   group: 'master',
@@ -154,7 +168,9 @@ const semanticSearchRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-semantic-search',
-  title: i18n.t('master.semanticSearch'),
+  get title() {
+    return i18n.t('master.semanticSearch');
+  },
   titleKey: 'master.semanticSearch',
   template: 'list',
   group: 'master',
@@ -169,7 +185,9 @@ const knowledgeGraphRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-knowledge-graph',
-  title: i18n.t('master.knowledgeGraph'),
+  get title() {
+    return i18n.t('master.knowledgeGraph');
+  },
   titleKey: 'master.knowledgeGraph',
   template: 'list',
   group: 'master',
@@ -184,7 +202,9 @@ const qualityRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-quality',
-  title: i18n.t('master.quality'),
+  get title() {
+    return i18n.t('master.quality');
+  },
   titleKey: 'master.quality',
   template: 'list',
   group: 'master',
@@ -199,7 +219,9 @@ const closedLoopRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-closed-loop',
-  title: i18n.t('master.closedLoop.title'),
+  get title() {
+    return i18n.t('master.closedLoop.title');
+  },
   titleKey: 'master.closedLoop.title',
   template: 'list',
   group: 'master',
@@ -215,7 +237,9 @@ const governanceRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-governance',
-  title: i18n.t('master.governance'),
+  get title() {
+    return i18n.t('master.governance');
+  },
   titleKey: 'master.governance',
   template: 'list',
   group: 'master',
@@ -230,7 +254,9 @@ const versioningRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'master',
   code: 'master-versioning',
-  title: i18n.t('master.versioning'),
+  get title() {
+    return i18n.t('master.versioning');
+  },
   titleKey: 'master.versioning',
   template: 'list',
   group: 'master',
@@ -240,7 +266,9 @@ const versioningRoute: RouteConfigV2<Record<string, never>> = {
 
 export const masterModuleConfig: RouteModuleConfig = {
   code: 'master',
-  name: i18n.t('master.moduleName'),
+  get name() {
+    return i18n.t('master.moduleName');
+  },
   nameKey: 'master.moduleName',
   icon: 'Database',
   path: MASTER_PATHS.root,
@@ -248,7 +276,9 @@ export const masterModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 95,
-  description: i18n.t('master.module_desc'),
+  get description() {
+    return i18n.t('master.module_desc');
+  },
   permission: 'master-data:data-asset:read',
   routes: [
     dataAssetCatalogRoute,
@@ -270,7 +300,9 @@ export const masterModuleConfig: RouteModuleConfig = {
 // ---- 导航菜单配置 ----
 export const masterNavConfig: ModuleNavConfig = {
   code: 'master',
-  name: i18n.t('master.moduleName'),
+  get name() {
+    return i18n.t('master.moduleName');
+  },
   nameKey: 'master.moduleName',
   icon: 'Database',
   path: MASTER_PATHS.root,
@@ -280,7 +312,9 @@ export const masterNavConfig: ModuleNavConfig = {
   navItems: [
     {
       code: 'master-data-asset-catalog',
-      label: i18n.t('master.dataAssetCatalog'),
+      get label() {
+        return i18n.t('master.dataAssetCatalog');
+      },
       labelKey: 'master.dataAssetCatalog',
       icon: 'Database',
       path: MASTER_PATHS.dataAssetCatalog,
@@ -288,11 +322,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.data_asset_catalog.desc'),
+      get description() {
+        return i18n.t('master.data_asset_catalog.desc');
+      },
     },
     {
       code: 'master-schema-registry',
-      label: i18n.t('master.schemaRegistry'),
+      get label() {
+        return i18n.t('master.schemaRegistry');
+      },
       labelKey: 'master.schemaRegistry',
       icon: 'Database',
       path: MASTER_PATHS.schemaRegistry,
@@ -300,11 +338,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.schema_registry.desc'),
+      get description() {
+        return i18n.t('master.schema_registry.desc');
+      },
     },
     {
       code: 'master-lineage-analytics',
-      label: i18n.t('master.lineageAnalytics'),
+      get label() {
+        return i18n.t('master.lineageAnalytics');
+      },
       labelKey: 'master.lineageAnalytics',
       icon: 'AccountTree',
       path: MASTER_PATHS.lineageAnalytics,
@@ -312,11 +354,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.lineage_analytics.desc'),
+      get description() {
+        return i18n.t('master.lineage_analytics.desc');
+      },
     },
     {
       code: 'master-ai-governance',
-      label: i18n.t('master.aiGovernance'),
+      get label() {
+        return i18n.t('master.aiGovernance');
+      },
       labelKey: 'master.aiGovernance',
       icon: 'AutoAwesome',
       path: MASTER_PATHS.aiGovernance,
@@ -324,11 +370,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.ai_governance.desc'),
+      get description() {
+        return i18n.t('master.ai_governance.desc');
+      },
     },
     {
       code: 'master-commercial',
-      label: i18n.t('master.commercial'),
+      get label() {
+        return i18n.t('master.commercial');
+      },
       labelKey: 'master.commercial',
       icon: 'Storefront',
       path: MASTER_PATHS.commercial,
@@ -336,11 +386,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.commercial.desc'),
+      get description() {
+        return i18n.t('master.commercial.desc');
+      },
     },
     {
       code: 'master-public-master-data',
-      label: i18n.t('master.publicMasterData'),
+      get label() {
+        return i18n.t('master.publicMasterData');
+      },
       labelKey: 'master.publicMasterData',
       icon: 'Boxes',
       path: MASTER_PATHS.publicMasterData,
@@ -348,11 +402,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.public_master_data.desc'),
+      get description() {
+        return i18n.t('master.public_master_data.desc');
+      },
     },
     {
       code: 'master-versioning',
-      label: i18n.t('master.versioning'),
+      get label() {
+        return i18n.t('master.versioning');
+      },
       labelKey: 'master.versioning',
       icon: 'History',
       path: MASTER_PATHS.versioning,
@@ -360,11 +418,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.versioning.desc'),
+      get description() {
+        return i18n.t('master.versioning.desc');
+      },
     },
     {
       code: 'master-governance',
-      label: i18n.t('master.governance'),
+      get label() {
+        return i18n.t('master.governance');
+      },
       labelKey: 'master.governance',
       icon: 'Gauge',
       path: MASTER_PATHS.governance,
@@ -372,11 +434,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.governance.desc'),
+      get description() {
+        return i18n.t('master.governance.desc');
+      },
     },
     {
       code: 'master-quality',
-      label: i18n.t('master.quality'),
+      get label() {
+        return i18n.t('master.quality');
+      },
       labelKey: 'master.quality',
       icon: 'ShieldCheck',
       path: MASTER_PATHS.quality,
@@ -384,11 +450,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.quality.desc'),
+      get description() {
+        return i18n.t('master.quality.desc');
+      },
     },
     {
       code: 'master-closed-loop',
-      label: i18n.t('master.closedLoop.title'),
+      get label() {
+        return i18n.t('master.closedLoop.title');
+      },
       labelKey: 'master.closedLoop.title',
       icon: 'RefreshCw',
       path: MASTER_PATHS.closedLoop,
@@ -396,11 +466,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.closedLoop.subtitle'),
+      get description() {
+        return i18n.t('master.closedLoop.subtitle');
+      },
     },
     {
       code: 'master-knowledge-graph',
-      label: i18n.t('master.knowledgeGraph'),
+      get label() {
+        return i18n.t('master.knowledgeGraph');
+      },
       labelKey: 'master.knowledgeGraph',
       icon: 'Network',
       path: MASTER_PATHS.knowledgeGraph,
@@ -408,11 +482,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.knowledgeGraph.desc'),
+      get description() {
+        return i18n.t('master.knowledgeGraph.desc');
+      },
     },
     {
       code: 'master-semantic-search',
-      label: i18n.t('master.semanticSearch'),
+      get label() {
+        return i18n.t('master.semanticSearch');
+      },
       labelKey: 'master.semanticSearch',
       icon: 'Search',
       path: MASTER_PATHS.semanticSearch,
@@ -420,11 +498,15 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.semanticSearch.desc'),
+      get description() {
+        return i18n.t('master.semanticSearch.desc');
+      },
     },
     {
       code: 'master-disaster-recovery',
-      label: i18n.t('master.disasterRecovery'),
+      get label() {
+        return i18n.t('master.disasterRecovery');
+      },
       labelKey: 'master.disasterRecovery',
       icon: 'LifeBuoy',
       path: MASTER_PATHS.disasterRecovery,
@@ -432,7 +514,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.disasterRecovery.desc'),
+      get description() {
+        return i18n.t('master.disasterRecovery.desc');
+      },
     },
   ],
 };

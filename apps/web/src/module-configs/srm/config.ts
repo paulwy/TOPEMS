@@ -104,7 +104,9 @@ export const SRM_PATHS = {
 // ---- 路由配置（供路由系统使用） ----
 export const srmModuleConfig: RouteModuleConfig = {
   code: 'srm',
-  name: i18n.t('shared.config.srm_name'),
+  get name() {
+    return i18n.t('shared.config.srm_name');
+  },
   nameKey: 'shared.config.srm_name',
   icon: 'Users',
   path: SRM_PATHS.root,
@@ -112,14 +114,18 @@ export const srmModuleConfig: RouteModuleConfig = {
   suite: 'supply',
   status: 'online',
   order: 14,
-  description: i18n.t('srm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('srm.nav.module_name_desc');
+  },
   permission: 'srm:dashboard:read',
   routes: [
     {
       path: SRM_PATHS.dashboard,
       element: lazyWithRetry(() => import('@/components/srm/SrmDashboardPage'), 'SrmDashboardPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-dashboard'),
+      get title() {
+        return i18n.t('srm.nav.srm-dashboard');
+      },
       titleKey: 'srm.nav.srm-dashboard',
       code: 'srm-dashboard',
       requiredPermissions: ['srm:dashboard:read'],
@@ -131,7 +137,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.supplier,
       element: lazyWithRetry(() => import('@/components/srm/SrmSupplierPage'), 'SrmSupplierPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-supplier'),
+      get title() {
+        return i18n.t('srm.nav.srm-supplier');
+      },
       titleKey: 'srm.nav.srm-supplier',
       code: 'srm-supplier',
       requiredPermissions: ['srm:supplier:read', 'srm:dashboard:read'],
@@ -146,7 +154,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmSupplierDetailPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-supplier-detail'),
+      get title() {
+        return i18n.t('srm.nav.srm-supplier-detail');
+      },
       titleKey: 'srm.nav.srm-supplier-detail',
       code: 'srm-supplier-detail',
       requiredPermissions: ['srm:supplier:read', 'srm:dashboard:read'],
@@ -158,7 +168,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.category,
       element: lazyWithRetry(() => import('@/components/srm/SrmCategoryPage'), 'SrmCategoryPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-category'),
+      get title() {
+        return i18n.t('srm.nav.srm-category');
+      },
       titleKey: 'srm.nav.srm-category',
       code: 'srm-category',
       requiredPermissions: ['srm:category:read', 'srm:dashboard:read'],
@@ -173,7 +185,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmSupplierProductPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-product'),
+      get title() {
+        return i18n.t('srm.nav.srm-product');
+      },
       titleKey: 'srm.nav.srm-product',
       code: 'srm-product',
       requiredPermissions: ['srm:product:read', 'srm:dashboard:read'],
@@ -185,7 +199,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.contract,
       element: lazyWithRetry(() => import('@/components/srm/SrmContractPage'), 'SrmContractPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-contract'),
+      get title() {
+        return i18n.t('srm.nav.srm-contract');
+      },
       titleKey: 'srm.nav.srm-contract',
       code: 'srm-contract',
       requiredPermissions: ['srm:contract:read', 'srm:dashboard:read'],
@@ -200,7 +216,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmContractDetailPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-contract-detail'),
+      get title() {
+        return i18n.t('srm.nav.srm-contract-detail');
+      },
       titleKey: 'srm.nav.srm-contract-detail',
       code: 'srm-contract-detail',
       requiredPermissions: ['srm:contract:read', 'srm:dashboard:read'],
@@ -212,7 +230,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.order,
       element: lazyWithRetry(() => import('@/components/srm/SrmOrderPage'), 'SrmOrderPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-order'),
+      get title() {
+        return i18n.t('srm.nav.srm-order');
+      },
       titleKey: 'srm.nav.srm-order',
       code: 'srm-order',
       requiredPermissions: ['srm:order:read', 'srm:dashboard:read'],
@@ -227,7 +247,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmEvaluationPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-evaluation'),
+      get title() {
+        return i18n.t('srm.nav.srm-evaluation');
+      },
       titleKey: 'srm.nav.srm-evaluation',
       code: 'srm-evaluation',
       requiredPermissions: ['srm:evaluation:read', 'srm:dashboard:read'],
@@ -242,7 +264,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmPerformancePage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-performance'),
+      get title() {
+        return i18n.t('srm.nav.srm-performance');
+      },
       titleKey: 'srm.nav.srm-performance',
       code: 'srm-performance',
       requiredPermissions: ['srm:performance:read', 'srm:dashboard:read'],
@@ -257,7 +281,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SrmScoringDimensionPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-scoring-dimension'),
+      get title() {
+        return i18n.t('srm.nav.srm-scoring-dimension');
+      },
       titleKey: 'srm.nav.srm-scoring-dimension',
       code: 'srm-scoring-dimension',
       requiredPermissions: ['srm:evaluation:read', 'srm:dashboard:read'],
@@ -272,7 +298,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'InquiryQuotationPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-inquiry'),
+      get title() {
+        return i18n.t('srm.nav.srm-inquiry');
+      },
       titleKey: 'srm.nav.srm-inquiry',
       code: 'srm-inquiry',
       requiredPermissions: ['srm:inquiry:read', 'srm:dashboard:read'],
@@ -284,7 +312,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.bidding,
       element: lazyWithRetry(() => import('@/components/srm/BiddingPage'), 'BiddingPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-bidding'),
+      get title() {
+        return i18n.t('srm.nav.srm-bidding');
+      },
       titleKey: 'srm.nav.srm-bidding',
       code: 'srm-bidding',
       requiredPermissions: ['srm:bidding:read', 'srm:dashboard:read'],
@@ -296,7 +326,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.finance,
       element: lazyWithRetry(() => import('@/components/srm/SrmFinancePage'), 'SrmFinancePage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-finance'),
+      get title() {
+        return i18n.t('srm.nav.srm-finance');
+      },
       titleKey: 'srm.nav.srm-finance',
       code: 'srm-finance',
       requiredPermissions: ['srm:finance:read', 'srm:dashboard:read'],
@@ -311,7 +343,9 @@ export const srmModuleConfig: RouteModuleConfig = {
         'SupplierPortalPage'
       ),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-portal'),
+      get title() {
+        return i18n.t('srm.nav.srm-portal');
+      },
       titleKey: 'srm.nav.srm-portal',
       code: 'srm-portal',
       requiredPermissions: ['srm:portal:read', 'srm:dashboard:read'],
@@ -323,7 +357,9 @@ export const srmModuleConfig: RouteModuleConfig = {
       path: SRM_PATHS.quotation,
       element: lazyWithRetry(() => import('@/components/srm/SrmQuotationPage'), 'SrmQuotationPage'),
       module: 'srm',
-      title: i18n.t('srm.nav.srm-quotation'),
+      get title() {
+        return i18n.t('srm.nav.srm-quotation');
+      },
       titleKey: 'srm.nav.srm-quotation',
       code: 'srm-quotation',
       requiredPermissions: ['srm:quotation:read', 'srm:dashboard:read'],
@@ -337,7 +373,9 @@ export const srmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const srmNavConfig: ModuleNavConfig = {
   code: 'srm',
-  name: i18n.t('srm.nav.module_name'),
+  get name() {
+    return i18n.t('srm.nav.module_name');
+  },
   nameKey: 'srm.nav.module_name',
   icon: 'Users',
   path: SRM_PATHS.root,
@@ -346,11 +384,15 @@ export const srmNavConfig: ModuleNavConfig = {
   suite: 'supply',
   status: 'online',
   order: 14,
-  description: i18n.t('srm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('srm.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'srm-dashboard',
-      label: i18n.t('srm.nav.srm-dashboard'),
+      get label() {
+        return i18n.t('srm.nav.srm-dashboard');
+      },
       labelKey: 'srm.nav.srm-dashboard',
       icon: 'LayoutDashboard',
       path: SRM_PATHS.dashboard,
@@ -358,11 +400,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('srm.nav.srm-dashboard_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-dashboard_desc');
+      },
     },
     {
       code: 'srm-supplier',
-      label: i18n.t('srm.nav.srm-supplier'),
+      get label() {
+        return i18n.t('srm.nav.srm-supplier');
+      },
       labelKey: 'srm.nav.srm-supplier',
       icon: 'Building2',
       path: SRM_PATHS.supplier,
@@ -370,11 +416,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      description: i18n.t('srm.nav.srm-supplier_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-supplier_desc');
+      },
     },
     {
       code: 'srm-category',
-      label: i18n.t('srm.nav.srm-category'),
+      get label() {
+        return i18n.t('srm.nav.srm-category');
+      },
       labelKey: 'srm.nav.srm-category',
       icon: 'Tags',
       path: SRM_PATHS.category,
@@ -382,11 +432,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-category_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-category_desc');
+      },
     },
     {
       code: 'srm-product',
-      label: i18n.t('srm.nav.srm-product'),
+      get label() {
+        return i18n.t('srm.nav.srm-product');
+      },
       labelKey: 'srm.nav.srm-product',
       icon: 'Package',
       path: SRM_PATHS.product,
@@ -394,11 +448,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-product_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-product_desc');
+      },
     },
     {
       code: 'srm-contract',
-      label: i18n.t('srm.nav.srm-contract'),
+      get label() {
+        return i18n.t('srm.nav.srm-contract');
+      },
       labelKey: 'srm.nav.srm-contract',
       icon: 'FileCheck',
       path: SRM_PATHS.contract,
@@ -410,11 +468,15 @@ export const srmNavConfig: ModuleNavConfig = {
       // srm 供应商合同（srm.supplier_contracts）为同语义冗余台账，侧边栏隐藏重复入口；
       // 路由/权限/页签保留可直达；后端数据整合（合并至 scm 主表）见 TODO P4/P5。
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-contract_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-contract_desc');
+      },
     },
     {
       code: 'srm-order',
-      label: i18n.t('srm.nav.srm-order'),
+      get label() {
+        return i18n.t('srm.nav.srm-order');
+      },
       labelKey: 'srm.nav.srm-order',
       icon: 'ShoppingCart',
       path: SRM_PATHS.order,
@@ -426,22 +488,30 @@ export const srmNavConfig: ModuleNavConfig = {
       // srm 采购订单（srm.purchase_orders）为供应商视角同语义冗余表，侧边栏隐藏重复入口；
       // 路由/权限/页签保留可直达；后端数据整合（合并至 scm 主表）见 TODO P4/P5。
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-order_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-order_desc');
+      },
     },
     {
       code: 'srm-evaluation',
-      label: i18n.t('srm.nav.srm-evaluation'),
+      get label() {
+        return i18n.t('srm.nav.srm-evaluation');
+      },
       labelKey: 'srm.nav.srm-evaluation',
       icon: 'Star',
       path: SRM_PATHS.evaluation,
       permission: 'srm:evaluation:read',
       order: 1,
       group: 'analytics',
-      description: i18n.t('srm.nav.srm-evaluation_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-evaluation_desc');
+      },
     },
     {
       code: 'srm-performance',
-      label: i18n.t('srm.nav.srm-performance'),
+      get label() {
+        return i18n.t('srm.nav.srm-performance');
+      },
       labelKey: 'srm.nav.srm-performance',
       icon: 'TrendingUp',
       path: SRM_PATHS.performance,
@@ -449,11 +519,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-performance_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-performance_desc');
+      },
     },
     {
       code: 'srm-scoring-dimension',
-      label: i18n.t('srm.nav.srm-scoring-dimension'),
+      get label() {
+        return i18n.t('srm.nav.srm-scoring-dimension');
+      },
       labelKey: 'srm.nav.srm-scoring-dimension',
       icon: 'Target',
       path: SRM_PATHS.scoringDimension,
@@ -461,33 +535,45 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-scoring-dimension_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-scoring-dimension_desc');
+      },
     },
     {
       code: 'srm-inquiry',
-      label: i18n.t('srm.nav.srm-inquiry'),
+      get label() {
+        return i18n.t('srm.nav.srm-inquiry');
+      },
       labelKey: 'srm.nav.srm-inquiry',
       icon: 'MessageSquareQuote',
       path: SRM_PATHS.inquiry,
       permission: 'srm:inquiry:read',
       order: 1,
       group: 'process',
-      description: i18n.t('srm.nav.srm-inquiry_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-inquiry_desc');
+      },
     },
     {
       code: 'srm-bidding',
-      label: i18n.t('srm.nav.srm-bidding'),
+      get label() {
+        return i18n.t('srm.nav.srm-bidding');
+      },
       labelKey: 'srm.nav.srm-bidding',
       icon: 'Award',
       path: SRM_PATHS.bidding,
       permission: 'srm:bidding:read',
       order: 2,
       group: 'process',
-      description: i18n.t('srm.nav.srm-bidding_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-bidding_desc');
+      },
     },
     {
       code: 'srm-quotation',
-      label: i18n.t('srm.nav.srm-quotation'),
+      get label() {
+        return i18n.t('srm.nav.srm-quotation');
+      },
       labelKey: 'srm.nav.srm-quotation',
       icon: 'FileText',
       path: SRM_PATHS.quotation,
@@ -495,11 +581,15 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-quotation_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-quotation_desc');
+      },
     },
     {
       code: 'srm-finance',
-      label: i18n.t('srm.nav.srm-finance'),
+      get label() {
+        return i18n.t('srm.nav.srm-finance');
+      },
       labelKey: 'srm.nav.srm-finance',
       icon: 'Wallet',
       path: SRM_PATHS.finance,
@@ -507,18 +597,24 @@ export const srmNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('srm.nav.srm-finance_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-finance_desc');
+      },
     },
     {
       code: 'srm-portal',
-      label: i18n.t('srm.nav.srm-portal'),
+      get label() {
+        return i18n.t('srm.nav.srm-portal');
+      },
       labelKey: 'srm.nav.srm-portal',
       icon: 'ExternalLink',
       path: SRM_PATHS.portal,
       permission: 'srm:portal:read',
       order: 7,
       group: 'master',
-      description: i18n.t('srm.nav.srm-portal_desc'),
+      get description() {
+        return i18n.t('srm.nav.srm-portal_desc');
+      },
     },
   ],
 };

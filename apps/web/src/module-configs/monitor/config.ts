@@ -82,7 +82,9 @@ export const MONITOR_PATHS = {
 // ---- 路由配置（供路由系统使用） ----
 export const monitorModuleConfig: RouteModuleConfig = {
   code: 'monitor',
-  name: i18n.t('shared.config.monitor_name'),
+  get name() {
+    return i18n.t('shared.config.monitor_name');
+  },
   nameKey: 'shared.config.monitor_name',
   icon: 'Activity',
   path: MONITOR_PATHS.root,
@@ -90,7 +92,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 5,
-  description: i18n.t('monitor.nav.module_name_desc'),
+  get description() {
+    return i18n.t('monitor.nav.module_name_desc');
+  },
   permission: 'monitor:dashboard:read',
   routes: [
     {
@@ -101,7 +105,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-dashboard',
-      title: i18n.t('monitor.nav.monitor-dashboard'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-dashboard');
+      },
       titleKey: 'monitor.nav.monitor-dashboard',
       template: 'dashboard',
       group: 'overview',
@@ -116,7 +122,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-alerts',
-      title: i18n.t('monitor.nav.monitor-alerts'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-alerts');
+      },
       titleKey: 'monitor.nav.monitor-alerts',
       template: 'list',
       group: 'process',
@@ -131,7 +139,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-alert-history',
-      title: i18n.t('monitor.nav.monitor-alert-history'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-alert-history');
+      },
       titleKey: 'monitor.nav.monitor-alert-history',
       template: 'list',
       group: 'business',
@@ -146,7 +156,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-rules',
-      title: i18n.t('monitor.nav.monitor-rules'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-rules');
+      },
       titleKey: 'monitor.nav.monitor-rules',
       template: 'list',
       group: 'setting',
@@ -161,7 +173,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-metrics',
-      title: i18n.t('monitor.nav.monitor-metrics'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-metrics');
+      },
       titleKey: 'monitor.nav.monitor-metrics',
       template: 'stats',
       group: 'analytics',
@@ -176,7 +190,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-logs',
-      title: i18n.t('monitor.nav.monitor-logs'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-logs');
+      },
       titleKey: 'monitor.nav.monitor-logs',
       template: 'list',
       group: 'analytics',
@@ -191,7 +207,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
       ),
       module: 'monitor',
       code: 'monitor-settings',
-      title: i18n.t('monitor.nav.monitor-settings'),
+      get title() {
+        return i18n.t('monitor.nav.monitor-settings');
+      },
       titleKey: 'monitor.nav.monitor-settings',
       template: 'settings',
       group: 'setting',
@@ -204,7 +222,9 @@ export const monitorModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const monitorNavConfig: ModuleNavConfig = {
   code: 'monitor',
-  name: i18n.t('monitor.nav.module_name'),
+  get name() {
+    return i18n.t('monitor.nav.module_name');
+  },
   nameKey: 'monitor.nav.module_name',
   icon: 'Activity',
   path: MONITOR_PATHS.root,
@@ -213,11 +233,15 @@ export const monitorNavConfig: ModuleNavConfig = {
   suite: 'platform',
   status: 'online',
   order: 5,
-  description: i18n.t('monitor.nav.module_name_desc'),
+  get description() {
+    return i18n.t('monitor.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'monitor-dashboard',
-      label: i18n.t('monitor.nav.monitor-dashboard'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-dashboard');
+      },
       labelKey: 'monitor.nav.monitor-dashboard',
       icon: 'LayoutDashboard',
       path: MONITOR_PATHS.dashboard,
@@ -225,11 +249,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('monitor.nav.monitor-dashboard_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-dashboard_desc');
+      },
     },
     {
       code: 'monitor-alerts',
-      label: i18n.t('monitor.nav.monitor-alerts'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-alerts');
+      },
       labelKey: 'monitor.nav.monitor-alerts',
       icon: 'AlertTriangle',
       path: MONITOR_PATHS.alerts,
@@ -237,11 +265,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('monitor.nav.monitor-alerts_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-alerts_desc');
+      },
     },
     {
       code: 'monitor-alert-history',
-      label: i18n.t('monitor.nav.monitor-alert-history'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-alert-history');
+      },
       labelKey: 'monitor.nav.monitor-alert-history',
       icon: 'History',
       path: MONITOR_PATHS.alertHistory,
@@ -249,11 +281,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('monitor.nav.monitor-alert-history_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-alert-history_desc');
+      },
     },
     {
       code: 'monitor-rules',
-      label: i18n.t('monitor.nav.monitor-rules'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-rules');
+      },
       labelKey: 'monitor.nav.monitor-rules',
       icon: 'Settings',
       path: MONITOR_PATHS.rules,
@@ -261,11 +297,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('monitor.nav.monitor-rules_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-rules_desc');
+      },
     },
     {
       code: 'monitor-metrics',
-      label: i18n.t('monitor.nav.monitor-metrics'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-metrics');
+      },
       labelKey: 'monitor.nav.monitor-metrics',
       icon: 'BarChart3',
       path: MONITOR_PATHS.metrics,
@@ -273,11 +313,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('monitor.nav.monitor-metrics_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-metrics_desc');
+      },
     },
     {
       code: 'monitor-logs',
-      label: i18n.t('monitor.nav.monitor-logs'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-logs');
+      },
       labelKey: 'monitor.nav.monitor-logs',
       icon: 'FileText',
       path: MONITOR_PATHS.logs,
@@ -285,11 +329,15 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('monitor.nav.monitor-logs_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-logs_desc');
+      },
     },
     {
       code: 'monitor-settings',
-      label: i18n.t('monitor.nav.monitor-settings'),
+      get label() {
+        return i18n.t('monitor.nav.monitor-settings');
+      },
       labelKey: 'monitor.nav.monitor-settings',
       icon: 'Settings',
       path: MONITOR_PATHS.settings,
@@ -297,7 +345,9 @@ export const monitorNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('monitor.nav.monitor-settings_desc'),
+      get description() {
+        return i18n.t('monitor.nav.monitor-settings_desc');
+      },
     },
   ],
 };

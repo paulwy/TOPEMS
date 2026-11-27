@@ -565,7 +565,9 @@ interface QmsFmeaDetailPageProps {
 // ---- 路由配置（供路由系统使用） ----
 export const qmsModuleConfig: RouteModuleConfig = {
   code: 'qms',
-  name: i18n.t('shared.config.qms_name'),
+  get name() {
+    return i18n.t('shared.config.qms_name');
+  },
   nameKey: 'shared.config.qms_name',
   icon: 'Shield',
   path: QMS_PATHS.root,
@@ -573,7 +575,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
   suite: 'quality',
   status: 'online',
   order: 9,
-  description: i18n.t('qms.nav.module_name_desc'),
+  get description() {
+    return i18n.t('qms.nav.module_name_desc');
+  },
   permission: 'qms:dashboard:read',
   routes: [
     {
@@ -584,7 +588,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-inspection-standard',
-      title: i18n.t('qms.nav.qms-inspection-standard'),
+      get title() {
+        return i18n.t('qms.nav.qms-inspection-standard');
+      },
       titleKey: 'qms.nav.qms-inspection-standard',
       template: 'list',
       group: 'master',
@@ -596,7 +602,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/qms/QmsDashboardPage'), 'QmsDashboardPage'),
       module: 'qms',
       code: 'qms-dashboard',
-      title: i18n.t('qms.nav.qms-dashboard'),
+      get title() {
+        return i18n.t('qms.nav.qms-dashboard');
+      },
       titleKey: 'qms.nav.qms-dashboard',
       template: 'dashboard',
       group: 'overview',
@@ -611,7 +619,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-inspection',
-      title: i18n.t('qms.nav.qms-inspection'),
+      get title() {
+        return i18n.t('qms.nav.qms-inspection');
+      },
       titleKey: 'qms.nav.qms-inspection',
       template: 'list',
       group: 'process',
@@ -626,7 +636,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-quality-control',
-      title: i18n.t('qms.nav.qms-quality-control'),
+      get title() {
+        return i18n.t('qms.nav.qms-quality-control');
+      },
       titleKey: 'qms.nav.qms-quality-control',
       template: 'list',
       group: 'process',
@@ -641,7 +653,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-nonconformance',
-      title: i18n.t('qms.nav.qms-nonconformance'),
+      get title() {
+        return i18n.t('qms.nav.qms-nonconformance');
+      },
       titleKey: 'qms.nav.qms-nonconformance',
       template: 'list',
       group: 'business',
@@ -656,7 +670,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-corrective-actions',
-      title: i18n.t('qms.nav.qms-corrective-actions'),
+      get title() {
+        return i18n.t('qms.nav.qms-corrective-actions');
+      },
       titleKey: 'qms.nav.qms-corrective-actions',
       template: 'list',
       group: 'business',
@@ -671,7 +687,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-audit-management',
-      title: i18n.t('qms.nav.qms-audit-management'),
+      get title() {
+        return i18n.t('qms.nav.qms-audit-management');
+      },
       titleKey: 'qms.nav.qms-audit-management',
       template: 'list',
       group: 'process',
@@ -686,7 +704,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-eight-d',
-      title: i18n.t('qms.nav.qms-eight-d'),
+      get title() {
+        return i18n.t('qms.nav.qms-eight-d');
+      },
       titleKey: 'qms.nav.qms-eight-d',
       template: 'list',
       group: 'business',
@@ -701,7 +721,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-audit',
-      title: i18n.t('qms.nav.qms-audit'),
+      get title() {
+        return i18n.t('qms.nav.qms-audit');
+      },
       titleKey: 'qms.nav.qms-audit',
       template: 'list',
       group: 'process',
@@ -716,7 +738,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-standards',
-      title: i18n.t('qms.nav.qms-standards'),
+      get title() {
+        return i18n.t('qms.nav.qms-standards');
+      },
       titleKey: 'qms.nav.qms-standards',
       template: 'list',
       group: 'master',
@@ -731,7 +755,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-standard-detail',
-      title: i18n.t('qms.nav.qms-standard-detail'),
+      get title() {
+        return i18n.t('qms.nav.qms-standard-detail');
+      },
       titleKey: 'qms.nav.qms-standard-detail',
       template: 'detail',
       group: 'business',
@@ -743,7 +769,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/qms/QmsApqpPage'), 'QmsApqpPage'),
       module: 'qms',
       code: 'qms-apqp',
-      title: i18n.t('qms.nav.qms-apqp'),
+      get title() {
+        return i18n.t('qms.nav.qms-apqp');
+      },
       titleKey: 'qms.nav.qms-apqp',
       template: 'list',
       group: 'process',
@@ -755,7 +783,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/qms/QmsFmeaPage'), 'QmsFmeaPage'),
       module: 'qms',
       code: 'qms-fmea',
-      title: i18n.t('qms.nav.qms-fmea'),
+      get title() {
+        return i18n.t('qms.nav.qms-fmea');
+      },
       titleKey: 'qms.nav.qms-fmea',
       template: 'list',
       group: 'process',
@@ -767,7 +797,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/qms/QmsSpcPage'), 'QmsSpcPage'),
       module: 'qms',
       code: 'qms-spc',
-      title: i18n.t('qms.nav.qms-spc'),
+      get title() {
+        return i18n.t('qms.nav.qms-spc');
+      },
       titleKey: 'qms.nav.qms-spc',
       template: 'stats',
       group: 'analytics',
@@ -779,7 +811,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/qms/QmsEightDPage'), 'QmsEightDPage'),
       module: 'qms',
       code: 'qms-eightd',
-      title: i18n.t('qms.nav.qms-eightd'),
+      get title() {
+        return i18n.t('qms.nav.qms-eightd');
+      },
       titleKey: 'qms.nav.qms-eightd',
       template: 'list',
       group: 'process',
@@ -794,7 +828,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-quality-cost',
-      title: i18n.t('qms.nav.qms-quality-cost'),
+      get title() {
+        return i18n.t('qms.nav.qms-quality-cost');
+      },
       titleKey: 'qms.nav.qms-quality-cost',
       template: 'stats',
       group: 'analytics',
@@ -810,7 +846,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-quality-trend',
-      title: i18n.t('qms.nav.qms-quality-trend'),
+      get title() {
+        return i18n.t('qms.nav.qms-quality-trend');
+      },
       titleKey: 'qms.nav.qms-quality-trend',
       template: 'stats',
       group: 'analytics',
@@ -825,7 +863,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-defect-pareto',
-      title: i18n.t('qms.nav.qms-defect-pareto'),
+      get title() {
+        return i18n.t('qms.nav.qms-defect-pareto');
+      },
       titleKey: 'qms.nav.qms-defect-pareto',
       template: 'stats',
       group: 'analytics',
@@ -840,7 +880,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-cost-analysis',
-      title: i18n.t('qms.nav.qms-cost-analysis'),
+      get title() {
+        return i18n.t('qms.nav.qms-cost-analysis');
+      },
       titleKey: 'qms.nav.qms-cost-analysis',
       template: 'stats',
       group: 'analytics',
@@ -855,7 +897,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-spc-control-chart',
-      title: i18n.t('qms.nav.qms-spc-control-chart'),
+      get title() {
+        return i18n.t('qms.nav.qms-spc-control-chart');
+      },
       titleKey: 'qms.nav.qms-spc-control-chart',
       template: 'stats',
       group: 'analytics',
@@ -870,7 +914,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-fmea-risk-matrix',
-      title: i18n.t('qms.nav.qms-fmea-risk-matrix'),
+      get title() {
+        return i18n.t('qms.nav.qms-fmea-risk-matrix');
+      },
       titleKey: 'qms.nav.qms-fmea-risk-matrix',
       template: 'stats',
       group: 'analytics',
@@ -885,7 +931,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-audit-compliance',
-      title: i18n.t('qms.nav.qms-audit-compliance'),
+      get title() {
+        return i18n.t('qms.nav.qms-audit-compliance');
+      },
       titleKey: 'qms.nav.qms-audit-compliance',
       template: 'stats',
       group: 'analytics',
@@ -901,7 +949,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-inspection-detail',
-      title: i18n.t('qms.nav.qms-inspection-detail'),
+      get title() {
+        return i18n.t('qms.nav.qms-inspection-detail');
+      },
       titleKey: 'qms.nav.qms-inspection-detail',
       template: 'detail',
       group: 'business',
@@ -916,7 +966,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-issue-detail',
-      title: i18n.t('qms.nav.qms-issue-detail'),
+      get title() {
+        return i18n.t('qms.nav.qms-issue-detail');
+      },
       titleKey: 'qms.nav.qms-issue-detail',
       template: 'detail',
       group: 'business',
@@ -931,7 +983,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-audit-plan-detail',
-      title: i18n.t('qms.nav.qms-audit-plan-detail'),
+      get title() {
+        return i18n.t('qms.nav.qms-audit-plan-detail');
+      },
       titleKey: 'qms.nav.qms-audit-plan-detail',
       template: 'detail',
       group: 'business',
@@ -946,7 +1000,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-eightd-detail',
-      title: i18n.t('shared.config.8d_7'),
+      get title() {
+        return i18n.t('shared.config.8d_7');
+      },
       titleKey: 'shared.config.8d_7',
       template: 'detail',
       group: 'business',
@@ -961,7 +1017,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-apqp-detail',
-      title: i18n.t('shared.config.apqp_8'),
+      get title() {
+        return i18n.t('shared.config.apqp_8');
+      },
       titleKey: 'shared.config.apqp_8',
       template: 'detail',
       group: 'business',
@@ -976,7 +1034,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
       ),
       module: 'qms',
       code: 'qms-fmea-detail',
-      title: i18n.t('shared.config.fmea_9'),
+      get title() {
+        return i18n.t('shared.config.fmea_9');
+      },
       titleKey: 'shared.config.fmea_9',
       template: 'detail',
       group: 'business',
@@ -989,7 +1049,9 @@ export const qmsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const qmsNavConfig: ModuleNavConfig = {
   code: 'qms',
-  name: i18n.t('qms.nav.module_name'),
+  get name() {
+    return i18n.t('qms.nav.module_name');
+  },
   nameKey: 'qms.nav.module_name',
   icon: 'Shield',
   path: QMS_PATHS.root,
@@ -998,11 +1060,15 @@ export const qmsNavConfig: ModuleNavConfig = {
   suite: 'quality',
   status: 'online',
   order: 9,
-  description: i18n.t('qms.nav.module_name_desc'),
+  get description() {
+    return i18n.t('qms.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'qms-dashboard',
-      label: i18n.t('qms.nav.qms-dashboard'),
+      get label() {
+        return i18n.t('qms.nav.qms-dashboard');
+      },
       labelKey: 'qms.nav.qms-dashboard',
       icon: 'LayoutDashboard',
       path: QMS_PATHS.dashboard,
@@ -1010,11 +1076,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('qms.nav.qms-dashboard_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-dashboard_desc');
+      },
     },
     {
       code: 'qms-inspection',
-      label: i18n.t('qms.nav.qms-inspection'),
+      get label() {
+        return i18n.t('qms.nav.qms-inspection');
+      },
       labelKey: 'qms.nav.qms-inspection',
       icon: 'CheckSquare',
       path: QMS_PATHS.inspection,
@@ -1022,11 +1092,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('qms.nav.qms-inspection_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-inspection_desc');
+      },
     },
     {
       code: 'qms-quality-control',
-      label: i18n.t('qms.nav.qms-quality-control'),
+      get label() {
+        return i18n.t('qms.nav.qms-quality-control');
+      },
       labelKey: 'qms.nav.qms-quality-control',
       icon: 'ClipboardList',
       path: QMS_PATHS.qualityControl,
@@ -1034,55 +1108,75 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-quality-control_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-quality-control_desc');
+      },
     },
     {
       code: 'qms-nonconformance',
-      label: i18n.t('qms.nav.qms-nonconformance'),
+      get label() {
+        return i18n.t('qms.nav.qms-nonconformance');
+      },
       labelKey: 'qms.nav.qms-nonconformance',
       icon: 'XCircle',
       path: QMS_PATHS.nonconformance,
       permission: 'qms:nonconformance:read',
       order: 3,
       group: 'business',
-      description: i18n.t('qms.nav.qms-nonconformance_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-nonconformance_desc');
+      },
     },
     {
       code: 'qms-corrective-actions',
-      label: i18n.t('qms.nav.qms-corrective-actions'),
+      get label() {
+        return i18n.t('qms.nav.qms-corrective-actions');
+      },
       labelKey: 'qms.nav.qms-corrective-actions',
       icon: 'Wrench',
       path: QMS_PATHS.correctiveActions,
       permission: 'qms:action:read',
       order: 3,
       group: 'business',
-      description: i18n.t('qms.nav.qms-corrective-actions_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-corrective-actions_desc');
+      },
     },
     {
       code: 'qms-standards',
-      label: i18n.t('qms.nav.qms-standards'),
+      get label() {
+        return i18n.t('qms.nav.qms-standards');
+      },
       labelKey: 'qms.nav.qms-standards',
       icon: 'FileText',
       path: QMS_PATHS.standards,
       permission: 'qms:standard:read',
       order: 4,
       group: 'master',
-      description: i18n.t('qms.nav.qms-standards_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-standards_desc');
+      },
     },
     {
       code: 'qms-audit-management',
-      label: i18n.t('qms.nav.qms-audit-management'),
+      get label() {
+        return i18n.t('qms.nav.qms-audit-management');
+      },
       labelKey: 'qms.nav.qms-audit-management',
       icon: 'SearchCheck',
       path: QMS_PATHS.auditManagement,
       permission: 'qms:audit:read',
       order: 3,
       group: 'process',
-      description: i18n.t('qms.nav.qms-audit-management_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-audit-management_desc');
+      },
     },
     {
       code: 'qms-apqp',
-      label: i18n.t('qms.nav.qms-apqp'),
+      get label() {
+        return i18n.t('qms.nav.qms-apqp');
+      },
       labelKey: 'qms.nav.qms-apqp',
       icon: 'BookOpen',
       path: QMS_PATHS.apqp,
@@ -1090,11 +1184,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-apqp_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-apqp_desc');
+      },
     },
     {
       code: 'qms-fmea',
-      label: i18n.t('qms.nav.qms-fmea'),
+      get label() {
+        return i18n.t('qms.nav.qms-fmea');
+      },
       labelKey: 'qms.nav.qms-fmea',
       icon: 'AlertTriangle',
       path: QMS_PATHS.fmea,
@@ -1102,22 +1200,30 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-fmea_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-fmea_desc');
+      },
     },
     {
       code: 'qms-eightd',
-      label: i18n.t('qms.nav.qms-eightd'),
+      get label() {
+        return i18n.t('qms.nav.qms-eightd');
+      },
       labelKey: 'qms.nav.qms-eightd',
       icon: 'FileCheck',
       path: QMS_PATHS.eightd,
       permission: 'qms:eightd:read',
       order: 6,
       group: 'process',
-      description: i18n.t('qms.nav.qms-eightd_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-eightd_desc');
+      },
     },
     {
       code: 'qms-spc',
-      label: i18n.t('qms.nav.qms-spc'),
+      get label() {
+        return i18n.t('qms.nav.qms-spc');
+      },
       labelKey: 'qms.nav.qms-spc',
       icon: 'TrendingUp',
       path: QMS_PATHS.spc,
@@ -1125,11 +1231,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-spc_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-spc_desc');
+      },
     },
     {
       code: 'qms-quality-cost',
-      label: i18n.t('qms.nav.qms-quality-cost'),
+      get label() {
+        return i18n.t('qms.nav.qms-quality-cost');
+      },
       labelKey: 'qms.nav.qms-quality-cost',
       icon: 'Wallet',
       path: QMS_PATHS.qualityCost,
@@ -1138,12 +1248,16 @@ export const qmsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-quality-cost_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-quality-cost_desc');
+      },
     },
     // ---- BI 分析页导航（6 个） ----
     {
       code: 'qms-quality-trend',
-      label: i18n.t('qms.nav.qms-quality-trend'),
+      get label() {
+        return i18n.t('qms.nav.qms-quality-trend');
+      },
       labelKey: 'qms.nav.qms-quality-trend',
       icon: 'LineChart',
       path: QMS_PATHS.qualityTrend,
@@ -1151,11 +1265,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-quality-trend_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-quality-trend_desc');
+      },
     },
     {
       code: 'qms-defect-pareto',
-      label: i18n.t('qms.nav.qms-defect-pareto'),
+      get label() {
+        return i18n.t('qms.nav.qms-defect-pareto');
+      },
       labelKey: 'qms.nav.qms-defect-pareto',
       icon: 'BarChart3',
       path: QMS_PATHS.defectPareto,
@@ -1163,11 +1281,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-defect-pareto_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-defect-pareto_desc');
+      },
     },
     {
       code: 'qms-cost-analysis',
-      label: i18n.t('qms.nav.qms-cost-analysis'),
+      get label() {
+        return i18n.t('qms.nav.qms-cost-analysis');
+      },
       labelKey: 'qms.nav.qms-cost-analysis',
       icon: 'PieChart',
       path: QMS_PATHS.costAnalysis,
@@ -1175,11 +1297,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-cost-analysis_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-cost-analysis_desc');
+      },
     },
     {
       code: 'qms-spc-control-chart',
-      label: i18n.t('qms.nav.qms-spc-control-chart'),
+      get label() {
+        return i18n.t('qms.nav.qms-spc-control-chart');
+      },
       labelKey: 'qms.nav.qms-spc-control-chart',
       icon: 'Activity',
       path: QMS_PATHS.spcControlChart,
@@ -1187,11 +1313,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-spc-control-chart_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-spc-control-chart_desc');
+      },
     },
     {
       code: 'qms-fmea-risk-matrix',
-      label: i18n.t('qms.nav.qms-fmea-risk-matrix'),
+      get label() {
+        return i18n.t('qms.nav.qms-fmea-risk-matrix');
+      },
       labelKey: 'qms.nav.qms-fmea-risk-matrix',
       icon: 'Grid3x3',
       path: QMS_PATHS.fmeaRiskMatrix,
@@ -1199,11 +1329,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-fmea-risk-matrix_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-fmea-risk-matrix_desc');
+      },
     },
     {
       code: 'qms-inspection-standard',
-      label: i18n.t('qms.nav.qms-inspection-standard'),
+      get label() {
+        return i18n.t('qms.nav.qms-inspection-standard');
+      },
       labelKey: 'qms.nav.qms-inspection-standard',
       icon: 'ClipboardList',
       path: QMS_PATHS.inspectionStandard,
@@ -1211,11 +1345,15 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-inspection-standard_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-inspection-standard_desc');
+      },
     },
     {
       code: 'qms-audit-compliance',
-      label: i18n.t('qms.nav.qms-audit-compliance'),
+      get label() {
+        return i18n.t('qms.nav.qms-audit-compliance');
+      },
       labelKey: 'qms.nav.qms-audit-compliance',
       icon: 'ShieldCheck',
       path: QMS_PATHS.auditCompliance,
@@ -1223,7 +1361,9 @@ export const qmsNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('qms.nav.qms-audit-compliance_desc'),
+      get description() {
+        return i18n.t('qms.nav.qms-audit-compliance_desc');
+      },
     },
   ],
 };

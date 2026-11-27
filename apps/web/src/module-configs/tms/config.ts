@@ -108,7 +108,9 @@ const tmsDashboardRoute: RouteConfigV2<TmsDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/TmsDashboardPage'), 'TmsDashboardPage'),
   module: 'tms',
   code: 'tms-dashboard',
-  title: i18n.t('tms.nav.tms-dashboard'),
+  get title() {
+    return i18n.t('tms.nav.tms-dashboard');
+  },
   titleKey: 'tms.nav.tms-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -124,7 +126,9 @@ const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
   ),
   module: 'tms',
   code: 'tms-vehicles',
-  title: i18n.t('tms.nav.tms-vehicles'),
+  get title() {
+    return i18n.t('tms.nav.tms-vehicles');
+  },
   titleKey: 'tms.nav.tms-vehicles',
   template: 'list',
   group: 'master',
@@ -140,7 +144,9 @@ const driverManagementRoute: RouteConfigV2<DriverManagementPageProps> = {
   ),
   module: 'tms',
   code: 'tms-drivers',
-  title: i18n.t('tms.nav.tms-drivers'),
+  get title() {
+    return i18n.t('tms.nav.tms-drivers');
+  },
   titleKey: 'tms.nav.tms-drivers',
   template: 'list',
   group: 'master',
@@ -156,7 +162,9 @@ const carrierManagementRoute: RouteConfigV2<CarrierManagementPageProps> = {
   ),
   module: 'tms',
   code: 'tms-carriers',
-  title: i18n.t('tms.nav.tms-carriers'),
+  get title() {
+    return i18n.t('tms.nav.tms-carriers');
+  },
   titleKey: 'tms.nav.tms-carriers',
   template: 'list',
   group: 'master',
@@ -172,7 +180,9 @@ const routeManagementRoute: RouteConfigV2<RouteManagementPageProps> = {
   ),
   module: 'tms',
   code: 'tms-routes',
-  title: i18n.t('tms.nav.tms-routes'),
+  get title() {
+    return i18n.t('tms.nav.tms-routes');
+  },
   titleKey: 'tms.nav.tms-routes',
   template: 'list',
   group: 'master',
@@ -188,7 +198,9 @@ const shipmentManagementRoute: RouteConfigV2<ShipmentManagementPageProps> = {
   ),
   module: 'tms',
   code: 'tms-shipments',
-  title: i18n.t('tms.nav.tms-shipments'),
+  get title() {
+    return i18n.t('tms.nav.tms-shipments');
+  },
   titleKey: 'tms.nav.tms-shipments',
   template: 'list',
   group: 'business',
@@ -204,7 +216,9 @@ const shipmentTrendRoute: RouteConfigV2<ShipmentTrendPageProps> = {
   ),
   module: 'tms',
   code: 'tms-shipment-trend',
-  title: i18n.t('tms.nav.tms-shipment-trend'),
+  get title() {
+    return i18n.t('tms.nav.tms-shipment-trend');
+  },
   titleKey: 'tms.nav.tms-shipment-trend',
   template: 'stats',
   group: 'analytics',
@@ -220,7 +234,9 @@ const vehicleUtilizationRoute: RouteConfigV2<VehicleUtilizationPageProps> = {
   ),
   module: 'tms',
   code: 'tms-vehicle-utilization',
-  title: i18n.t('tms.nav.tms-vehicle-utilization'),
+  get title() {
+    return i18n.t('tms.nav.tms-vehicle-utilization');
+  },
   titleKey: 'tms.nav.tms-vehicle-utilization',
   template: 'stats',
   group: 'analytics',
@@ -236,7 +252,9 @@ const driverPerformanceRoute: RouteConfigV2<DriverPerformancePageProps> = {
   ),
   module: 'tms',
   code: 'tms-driver-performance',
-  title: i18n.t('tms.nav.tms-driver-performance'),
+  get title() {
+    return i18n.t('tms.nav.tms-driver-performance');
+  },
   titleKey: 'tms.nav.tms-driver-performance',
   template: 'stats',
   group: 'analytics',
@@ -252,7 +270,9 @@ const carrierPerformanceRoute: RouteConfigV2<CarrierPerformancePageProps> = {
   ),
   module: 'tms',
   code: 'tms-carrier-performance',
-  title: i18n.t('tms.nav.tms-carrier-performance'),
+  get title() {
+    return i18n.t('tms.nav.tms-carrier-performance');
+  },
   titleKey: 'tms.nav.tms-carrier-performance',
   template: 'stats',
   group: 'analytics',
@@ -268,7 +288,9 @@ const routeEfficiencyRoute: RouteConfigV2<RouteEfficiencyPageProps> = {
   ),
   module: 'tms',
   code: 'tms-route-efficiency',
-  title: i18n.t('tms.nav.tms-route-efficiency'),
+  get title() {
+    return i18n.t('tms.nav.tms-route-efficiency');
+  },
   titleKey: 'tms.nav.tms-route-efficiency',
   template: 'stats',
   group: 'analytics',
@@ -284,7 +306,9 @@ const freightCostRoute: RouteConfigV2<FreightCostPageProps> = {
   ),
   module: 'tms',
   code: 'tms-freight-cost',
-  title: i18n.t('tms.nav.tms-freight-cost'),
+  get title() {
+    return i18n.t('tms.nav.tms-freight-cost');
+  },
   titleKey: 'tms.nav.tms-freight-cost',
   template: 'stats',
   group: 'analytics',
@@ -297,7 +321,9 @@ const shipmentDetailRoute: RouteConfigV2<ShipmentDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/ShipmentDetailPage'), 'ShipmentDetailPage'),
   module: 'tms',
   code: 'tms-shipment-detail',
-  title: i18n.t('tms.nav.tms-shipment-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-shipment-detail');
+  },
   titleKey: 'tms.nav.tms-shipment-detail',
   template: 'detail',
   group: 'business',
@@ -310,7 +336,9 @@ const vehicleDetailRoute: RouteConfigV2<VehicleDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/VehicleDetailPage'), 'VehicleDetailPage'),
   module: 'tms',
   code: 'tms-vehicle-detail',
-  title: i18n.t('tms.nav.tms-vehicle-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-vehicle-detail');
+  },
   titleKey: 'tms.nav.tms-vehicle-detail',
   template: 'detail',
   group: 'master',
@@ -323,7 +351,9 @@ const driverDetailRoute: RouteConfigV2<DriverDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/DriverDetailPage'), 'DriverDetailPage'),
   module: 'tms',
   code: 'tms-driver-detail',
-  title: i18n.t('tms.nav.tms-driver-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-driver-detail');
+  },
   titleKey: 'tms.nav.tms-driver-detail',
   template: 'detail',
   group: 'master',
@@ -336,7 +366,9 @@ const carrierDetailRoute: RouteConfigV2<CarrierDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/CarrierDetailPage'), 'CarrierDetailPage'),
   module: 'tms',
   code: 'tms-carrier-detail',
-  title: i18n.t('tms.nav.tms-carrier-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-carrier-detail');
+  },
   titleKey: 'tms.nav.tms-carrier-detail',
   template: 'detail',
   group: 'master',
@@ -349,7 +381,9 @@ const routeDetailRoute: RouteConfigV2<RouteDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/tms/RouteDetailPage'), 'RouteDetailPage'),
   module: 'tms',
   code: 'tms-route-detail',
-  title: i18n.t('tms.nav.tms-route-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-route-detail');
+  },
   titleKey: 'tms.nav.tms-route-detail',
   template: 'detail',
   group: 'master',
@@ -365,7 +399,9 @@ const transportPlanDetailRoute: RouteConfigV2<TransportPlanDetailPageProps> = {
   ),
   module: 'tms',
   code: 'tms-transport-plan-detail',
-  title: i18n.t('tms.nav.tms-transport-plan-detail'),
+  get title() {
+    return i18n.t('tms.nav.tms-transport-plan-detail');
+  },
   titleKey: 'tms.nav.tms-transport-plan-detail',
   template: 'detail',
   group: 'business',
@@ -376,7 +412,9 @@ const transportPlanDetailRoute: RouteConfigV2<TransportPlanDetailPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const tmsModuleConfig: RouteModuleConfig = {
   code: 'tms',
-  name: i18n.t('shared.config.tms_name'),
+  get name() {
+    return i18n.t('shared.config.tms_name');
+  },
   nameKey: 'shared.config.tms_name',
   icon: 'Truck',
   path: TMS_PATHS.root,
@@ -384,7 +422,9 @@ export const tmsModuleConfig: RouteModuleConfig = {
   suite: 'supply',
   status: 'online',
   order: 11,
-  description: i18n.t('tms.nav.module_name_desc'),
+  get description() {
+    return i18n.t('tms.nav.module_name_desc');
+  },
   permission: 'tms:module:read',
   routes: [
     tmsDashboardRoute,
@@ -411,7 +451,9 @@ export const tmsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const tmsNavConfig: ModuleNavConfig = {
   code: 'tms',
-  name: i18n.t('tms.nav.module_name'),
+  get name() {
+    return i18n.t('tms.nav.module_name');
+  },
   nameKey: 'tms.nav.module_name',
   icon: 'Truck',
   path: TMS_PATHS.root,
@@ -420,11 +462,15 @@ export const tmsNavConfig: ModuleNavConfig = {
   suite: 'supply',
   status: 'online',
   order: 11,
-  description: i18n.t('tms.nav.module_name_desc'),
+  get description() {
+    return i18n.t('tms.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'tms-dashboard',
-      label: i18n.t('tms.nav.tms-dashboard'),
+      get label() {
+        return i18n.t('tms.nav.tms-dashboard');
+      },
       labelKey: 'tms.nav.tms-dashboard',
       icon: 'LayoutDashboard',
       path: TMS_PATHS.dashboard,
@@ -432,55 +478,75 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('tms.nav.tms-dashboard_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-dashboard_desc');
+      },
     },
     {
       code: 'tms-vehicles',
-      label: i18n.t('tms.nav.tms-vehicles'),
+      get label() {
+        return i18n.t('tms.nav.tms-vehicles');
+      },
       labelKey: 'tms.nav.tms-vehicles',
       icon: 'Truck',
       path: TMS_PATHS.vehicles,
       permission: 'tms:vehicle:read',
       order: 1,
       group: 'master',
-      description: i18n.t('tms.nav.tms-vehicles_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-vehicles_desc');
+      },
     },
     {
       code: 'tms-drivers',
-      label: i18n.t('tms.nav.tms-drivers'),
+      get label() {
+        return i18n.t('tms.nav.tms-drivers');
+      },
       labelKey: 'tms.nav.tms-drivers',
       icon: 'Users',
       path: TMS_PATHS.drivers,
       permission: 'tms:driver:read',
       order: 2,
       group: 'master',
-      description: i18n.t('tms.nav.tms-drivers_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-drivers_desc');
+      },
     },
     {
       code: 'tms-carriers',
-      label: i18n.t('tms.nav.tms-carriers'),
+      get label() {
+        return i18n.t('tms.nav.tms-carriers');
+      },
       labelKey: 'tms.nav.tms-carriers',
       icon: 'Building',
       path: TMS_PATHS.carriers,
       permission: 'tms:carrier:read',
       order: 3,
       group: 'master',
-      description: i18n.t('tms.nav.tms-carriers_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-carriers_desc');
+      },
     },
     {
       code: 'tms-routes',
-      label: i18n.t('tms.nav.tms-routes'),
+      get label() {
+        return i18n.t('tms.nav.tms-routes');
+      },
       labelKey: 'tms.nav.tms-routes',
       icon: 'Route',
       path: TMS_PATHS.routes,
       permission: 'tms:route:read',
       order: 4,
       group: 'master',
-      description: i18n.t('tms.nav.tms-routes_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-routes_desc');
+      },
     },
     {
       code: 'tms-shipments',
-      label: i18n.t('tms.nav.tms-shipments'),
+      get label() {
+        return i18n.t('tms.nav.tms-shipments');
+      },
       labelKey: 'tms.nav.tms-shipments',
       icon: 'Package',
       path: TMS_PATHS.shipments,
@@ -488,11 +554,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('tms.nav.tms-shipments_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-shipments_desc');
+      },
     },
     {
       code: 'tms-shipment-trend',
-      label: i18n.t('tms.nav.tms-shipment-trend'),
+      get label() {
+        return i18n.t('tms.nav.tms-shipment-trend');
+      },
       labelKey: 'tms.nav.tms-shipment-trend',
       icon: 'TrendingUp',
       path: TMS_PATHS.shipmentTrend,
@@ -500,11 +570,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-dashboard_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-dashboard_desc');
+      },
     },
     {
       code: 'tms-vehicle-utilization',
-      label: i18n.t('tms.nav.tms-vehicle-utilization'),
+      get label() {
+        return i18n.t('tms.nav.tms-vehicle-utilization');
+      },
       labelKey: 'tms.nav.tms-vehicle-utilization',
       icon: 'Gauge',
       path: TMS_PATHS.vehicleUtilization,
@@ -512,11 +586,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-vehicles_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-vehicles_desc');
+      },
     },
     {
       code: 'tms-driver-performance',
-      label: i18n.t('tms.nav.tms-driver-performance'),
+      get label() {
+        return i18n.t('tms.nav.tms-driver-performance');
+      },
       labelKey: 'tms.nav.tms-driver-performance',
       icon: 'UserCheck',
       path: TMS_PATHS.driverPerformance,
@@ -524,11 +602,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-drivers_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-drivers_desc');
+      },
     },
     {
       code: 'tms-carrier-performance',
-      label: i18n.t('tms.nav.tms-carrier-performance'),
+      get label() {
+        return i18n.t('tms.nav.tms-carrier-performance');
+      },
       labelKey: 'tms.nav.tms-carrier-performance',
       icon: 'Building2',
       path: TMS_PATHS.carrierPerformance,
@@ -536,11 +618,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-carriers_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-carriers_desc');
+      },
     },
     {
       code: 'tms-route-efficiency',
-      label: i18n.t('tms.nav.tms-route-efficiency'),
+      get label() {
+        return i18n.t('tms.nav.tms-route-efficiency');
+      },
       labelKey: 'tms.nav.tms-route-efficiency',
       icon: 'Map',
       path: TMS_PATHS.routeEfficiency,
@@ -548,11 +634,15 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-routes_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-routes_desc');
+      },
     },
     {
       code: 'tms-freight-cost',
-      label: i18n.t('tms.nav.tms-freight-cost'),
+      get label() {
+        return i18n.t('tms.nav.tms-freight-cost');
+      },
       labelKey: 'tms.nav.tms-freight-cost',
       icon: 'DollarSign',
       path: TMS_PATHS.freightCost,
@@ -560,7 +650,9 @@ export const tmsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('tms.nav.tms-shipments_desc'),
+      get description() {
+        return i18n.t('tms.nav.tms-shipments_desc');
+      },
     },
   ],
 };
