@@ -70,3 +70,17 @@ Idempotency 不变 → 102。**这是文件增长带来的自然放大，不是�
 3. 基线刷新：任何新增迁移都会让 Missing down、Multi-responsibility 数字自然增长；
    刷新本文件第 0 节时写清「文件数 + 日期」，避免把增长误读为退化。
 4. 严禁把本文件内容写入 `database/checksums.txt`，也不要为「让数字好看」而修改既有迁移或 checksums。
+
+## 5. E- 空库重放实测（2026-11-27）
+
+> 本节记录 **2026-11-27 在本机做的一次真实空库全量重放实测**，只登记不整改。
+> 环境：`CREATE DATABASE topems_verify_20261127 OWNER topems_owner`（超级用户 `air` 经 unix socket 建库），
+> 以 `topems_owner` 执行 `sqlx migrate run --source database/migrations`（活动链 909 个文件）。
+
+| ID | 现象 | 证据 | 结论 | 建议 |
+| --- | --- | --- | --- | --- |
+| E-01 | 首跑在 `20260831190850` 处失败：`type "public.vector" does not exist` | `000_create_schemas.sql:70-76` 的 `CREATE EXTENSION vector` 包在 `EXCEPTION WHEN OTHERS` 里，迁移账号非超管时被静默跳过（只 RAISE NOTICE） | **非文件缺陷，是建库前置**：`vector`/`pg_trgm`/`pgcrypto`/`btree_gin`/`uuid-ossp` 需由超级用户预装，`scripts/migrate-verify-empty.sh:104-111` 已有同口径提示 | 新环境建库流程里加一步「超管预装扩展」，再跑链 |
+| E-02 | 预装扩展后推进到 `20260911000004`：`unrecognized configuration parameter "app.tenant_id"` | 现网 `topems` 库在 `pg_db_role_setting` 里有 `app.tenant_id=00000000-...0000`（库级 GUC）；新库没有 | **非文件缺陷，是建库前置**：RLS 策略与部分迁移直接读该 GUC | 建库流程里加 `ALTER DATABASE <db> SET app.tenant_id = '00000000-0000-0000-0000-000000000000'`（`scripts/mes_guard.sh:165` 有同类写法） |
+| E-03 | 补上 GUC 后推进到 `20261005000004`：`relation "public.qa_lab_tasks" does not exist`（累计已应用 300/909，最后成功版本 `20261005000003`） | ① `20260921000100_lims_samples_cleanup.sql` **只补建 `public.qa_lab_samples`**，全文无 `qa_lab_tasks`；② `20261003000002_u3b_qa_lab_skeleton_cleanup.sql` 把 `qms.qa_lab_tasks`、`lims.qa_lab_tasks` 两张骨架表 `DROP TABLE IF EXISTS`；③ `20261005000004_lims_qa_lab_fk_repoint.sql` 要把 5 个 lims FK 指向「唯一事实标准表 public.qa_lab_tasks」——但活动链里**没有任何迁移创建它**；现网库里它有，是历史遗留对象（`to_regclass('public.qa_lab_tasks')` 在 `topems` 库有值） | **真实链缺陷（属 U3b 收尾遗留）**：链假定「生产已有对象」，空库重放必断。与第 3 节 W-03 的「已以新版本并入 20261005000004」相关但没解决表的创建方 | 按 A2 规则不得修改已应用文件：需新增一笔版本号落在 `20261003000002` 与 `20261005000004` 之间的迁移，带 `IF EXISTS`/`to_regclass` 守卫地补建 `public.qa_lab_tasks` 骨架（列结构须取自生产 dump，不得臆造）；落地前需确认限流/排序不触发现网 checksum 问题 |
+
+**这条线的现实影响**：本机 `topems` 库账本 736 行、磁盘 909 文件，账本有磁盘无 4 笔、磁盘有账本无 177 笔，且这 177 笔的 checksum 与账本任何一行都不相同（不是单纯改名）。因此「用空库重放取代本机半迁移库」这条路径**当前不可行**，必须先过 E-01/E-02 两个前置、修掉 E-03。在此之前，本机继续按「手工执行 SQL + 明确记账」的方式跑，不执行 `sqlx migrate run`。
