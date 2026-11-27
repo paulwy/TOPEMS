@@ -101,7 +101,10 @@ if (( WITH_DATA == 1 )); then
   gunzip -c "$BASE_DIR/$DATA_FILE" | grep -Ev '^(COMMENT ON EXTENSION |SET transaction_timeout = )' | psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -q -v ON_ERROR_STOP=1
 fi
 
-ACT_TABLES="$(psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -tA -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')")"
+# 表数口径：pg_dump 对扩展成员表只输出 CREATE EXTENSION（不输出 CREATE TABLE），
+# 但恢复后这些表会由扩展自身创建（如 postgis 的 public.spatial_ref_sys）。
+# 因此计数必须排除 extension-owned 对象，否则会稳定多出 1 张（spatial_ref_sys）。
+ACT_TABLES="$(psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -tA -c "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e')")"
 ACT_LEDGER="$(psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -tA -c "SELECT count(*) FROM _sqlx_migrations WHERE success")"
 ACT_ANCHOR="$(psql -h "$PGHOST" -U "$PGUSER" -d "$DB" -tA -c "SELECT max(version) FROM _sqlx_migrations WHERE success")"
 
