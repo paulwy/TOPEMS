@@ -68,9 +68,15 @@ async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot
     let scoped_db = topems_shared_db::scope::Db::new(db.clone(), "master_data, public, shared");
     let mut scope = scoped_db.scope_read_system().await.ok()?;
     let row = sqlx::query(
-        r#"SELECT id, tenant_id, supplier_no, name, category, category_code, credit_rating,
-                  contact_person, phone, email, address, status, updated_at
-           FROM master_data.mdm_suppliers WHERE id = $1 AND deleted_at IS NULL"#,
+        r#"SELECT s.id, s.tenant_id, s.supplier_no, s.name,
+                  COALESCE(d.name_zh, s.category, s.category_code) AS category,
+                  s.category_code, s.credit_rating,
+                  s.contact_person, s.phone, s.email, s.address, s.status, s.updated_at
+           FROM master_data.mdm_suppliers s
+           LEFT JOIN master_data.mdm_supplier_categories d
+                  ON d.code = COALESCE(s.category_code, s.category)
+                 AND d.deleted_at IS NULL
+           WHERE s.id = $1 AND s.deleted_at IS NULL"#,
     )
     .bind(entity_id)
     .fetch_optional(&mut scope)
@@ -82,10 +88,7 @@ async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot
         tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
         name: row.try_get::<String, _>("name").ok(),
         supplier_no: row.try_get::<String, _>("supplier_no").ok(),
-        category: row
-            .try_get::<String, _>("category")
-            .ok()
-            .or_else(|| row.try_get::<String, _>("category_code").ok()),
+        category: row.try_get::<String, _>("category").ok(),
         credit_rating: row.try_get::<String, _>("credit_rating").ok(),
         contact_person: row.try_get::<String, _>("contact_person").ok(),
         phone: row.try_get::<String, _>("phone").ok(),
@@ -180,9 +183,15 @@ pub async fn searchable_snapshot(
     };
 
     let rows = match sqlx::query(
-        r#"SELECT id, tenant_id, supplier_no, name, category, category_code, credit_rating,
-                  contact_person, phone, email, address, status, updated_at
-           FROM master_data.mdm_suppliers WHERE deleted_at IS NULL"#,
+        r#"SELECT s.id, s.tenant_id, s.supplier_no, s.name,
+                  COALESCE(d.name_zh, s.category, s.category_code) AS category,
+                  s.category_code, s.credit_rating,
+                  s.contact_person, s.phone, s.email, s.address, s.status, s.updated_at
+           FROM master_data.mdm_suppliers s
+           LEFT JOIN master_data.mdm_supplier_categories d
+                  ON d.code = COALESCE(s.category_code, s.category)
+                 AND d.deleted_at IS NULL
+           WHERE s.deleted_at IS NULL"#,
     )
     .fetch_all(&mut scope)
     .await
@@ -201,10 +210,7 @@ pub async fn searchable_snapshot(
             tenant_id: row.try_get::<Option<Uuid>, _>("tenant_id").ok().flatten(),
             name: row.try_get::<String, _>("name").ok(),
             supplier_no: row.try_get::<String, _>("supplier_no").ok(),
-            category: row
-                .try_get::<String, _>("category")
-                .ok()
-                .or_else(|| row.try_get::<String, _>("category_code").ok()),
+            category: row.try_get::<String, _>("category").ok(),
             credit_rating: row.try_get::<String, _>("credit_rating").ok(),
             contact_person: row.try_get::<String, _>("contact_person").ok(),
             phone: row.try_get::<String, _>("phone").ok(),
