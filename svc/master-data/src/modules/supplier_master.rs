@@ -824,3 +824,57 @@ pub async fn delete_supplier(
         }
     }
 }
+
+#[cfg(test)]
+mod credit_rating_tests {
+    use super::*;
+
+    #[test]
+    fn default_is_a_member_of_values() {
+        assert!(CREDIT_RATING_VALUES.contains(&CREDIT_RATING_DEFAULT));
+        // 默认值必须是中性档：给 AAA 会让未评级供应商看起来已过最高评级
+        assert_eq!(CREDIT_RATING_DEFAULT, "A");
+    }
+
+    #[test]
+    fn missing_or_blank_returns_none() {
+        assert!(normalize_credit_rating(None).unwrap().is_none());
+        assert!(normalize_credit_rating(Some("")).unwrap().is_none());
+        assert!(normalize_credit_rating(Some("   ")).unwrap().is_none());
+    }
+
+    #[test]
+    fn trims_and_upcases_valid_values() {
+        for v in CREDIT_RATING_VALUES {
+            assert_eq!(
+                normalize_credit_rating(Some(v)).unwrap().as_deref(),
+                Some(v)
+            );
+        }
+        assert_eq!(
+            normalize_credit_rating(Some("aaa")).unwrap().as_deref(),
+            Some("AAA")
+        );
+        assert_eq!(
+            normalize_credit_rating(Some(" bb ")).unwrap().as_deref(),
+            Some("BB")
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_values_with_actionable_message() {
+        for bad in ["XYZ", "a+", "AA-", "aaa a"] {
+            let err = normalize_credit_rating(Some(bad)).unwrap_err();
+            match err {
+                TopemsError::ValidationFailed(msg) => {
+                    assert!(msg.contains("无效的信用等级"), "msg={msg}");
+                    // 回显可选值，前端/调用方无需查文档
+                    for v in CREDIT_RATING_VALUES {
+                        assert!(msg.contains(v), "msg 缺少可选值 {v}: {msg}");
+                    }
+                }
+                other => panic!("期望 ValidationFailed，实际 {other:?}"),
+            }
+        }
+    }
+}
