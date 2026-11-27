@@ -233,4 +233,9 @@ export function useDictionary<T extends DictionaryItem = DictionaryItem>(
   };
 }
 
+/** 仅测试用：清空模块级同步缓存，避免用例间互相污染 */
+export function clearDictionaryCacheForTest(): void {
+  dictionaryCache.clear();
+}
+
 export default useDictionary;
