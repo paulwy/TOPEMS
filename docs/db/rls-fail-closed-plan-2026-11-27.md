@@ -163,3 +163,29 @@ after scopes       : ("<null>", "off")
   其中 wave1/wave2 走 `--apply-deferred`。
 - 23 条 skip 的后续处置需业务确认：6+1 张表的 `tenant_id` 为空行归属、平台共享策略是否改为显式只读白名单。
 - 第五波之后的存量结构问题：`public.search_recent` 等表缺 `tenant_id` 列，两端结构未收敛。
+
+## 10. 收口终局（2026-11-29）：旁路 23 → 8
+
+### 10.1 拍板口径（对 23 条残留分类处置）
+| 类别 | 表 | 处置 | 理由 |
+| --- | --- | --- | --- |
+| 业务表公有行读策略 | erp 5 张（customers / materials / purchase_orders / sales_orders / suppliers） | 断言「无 NULL 且无零 UUID 行」后 **DROP 策略** | B2 已把全局行归到默认租户，公有行可见语义已无数据支撑 |
+| 业务文档空租户行 | doc_service.files / templates | NULL → 默认租户，**整条策略收紧** | 文档属业务数据，必须归属租户 |
+| 平台目录/主数据 | iam.permissions、mail.templates、public.core_faqs / core_guides / core_migration_history / core_permissions / core_role_permissions / tenants | 拆成 **全局只读 SELECT（USING true）+ 租户严格 FOR ALL（USING/WITH CHECK 都要求本租户或 rls_system）** | 目录对所有租户可读，但写只能落在自己租户；表达式不再出现 `tenant_id IS NULL`，形态门禁无需扩白名单 |
+| 平台全局只读 | finance 2、mobile.sync_policies、pm.project_type_configs、public.core_menu_groups / core_menus / core_roles / core_tenants | **保持不动** | FOR SELECT + 已在 `check-rls-policy-shape.sh` 的 `GLOBAL_READ_TABLES` 白名单内，属设计内 |
+
+### 10.2 迁移与演练
+- `20261128005800_rls_catalog_write_guard_and_null_backfill`：克隆库 **废弃 5 条 + 拆分/收紧 10 张表、0 跳过**；
+  全库旁路 **23 → 8**；回滚按快照还原 15 条策略，往返 **8 → 23 → 8**。
+- `20261128005900_public_search_recent_tenant_column`：`public.search_recent` 缺列时补 `tenant_id` + 回填 + `SET NOT NULL`
+  （relkind / 列存在性双守卫；生产端此前因缺列只能整表豁免）。
+- dev 投放后：残差 **8 条**，全部为白名单内 `rls_global_read`；`/health`、登录、`/api/core/iam/users`、`/api/core/menus` 全 200。
+
+### 10.3 语义验收（克隆库，`topems_app`）
+- 目录表无 GUC 可读：`public.core_role_permissions` 6948 行、`public.core_faqs` 24 行；
+- 跨租户写入被拒：无 GUC 向 `public.core_faqs` 插零 UUID 行 → `new row violates row-level security policy`；
+- 业务表仍 fail-closed：无 GUC 查 `mes.production_orders` = 0 行，本租户 GUC = 自有行，`rls_system='on'` = 全量。
+
+### 10.4 剩余
+- 生产仍不可达（`xingzhai-mini:22` 超时）：B2 + wave1~6 + 结构迁移一条未投。
+- 8 条 `rls_global_read` 属长期设计态；若将来要改为「目录按租户可见」，需业务先定义租户级目录。
