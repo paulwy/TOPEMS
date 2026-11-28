@@ -19,6 +19,7 @@ use utoipa::OpenApi;
         crate::modules::monitor::alert_evaluator::get_metric_snapshot,
         // metrics (system / database / performance)
         crate::modules::monitor::metrics::get_system_metrics,
+        crate::modules::monitor::metrics::get_system_metrics_history,
         crate::modules::monitor::metrics::get_database_metrics,
         crate::modules::monitor::metrics::get_api_performance,
         crate::modules::monitor::metrics::get_performance_trend,

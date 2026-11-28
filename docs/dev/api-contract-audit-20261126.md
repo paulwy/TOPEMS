@@ -1315,3 +1315,41 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - **iam 1**：`POST /auth/sessions/revoke-all` —— Claims 里没有 session id 声明，无法精确定位"当前会话"，含当前会话的全量注销会把调用方一起踢掉，不静默做。
 
 **live 与文档的一致性说明**：本机 8099 跑的是**本地工作树**构建的二进制（因为 mainline 二进制 + 本机 dev 库有 schema 漂移，见第 58 轮），其内嵌 spec 仍是 3810；与文档 3816 的差异就是上面这 8 条 mainline 新增操作中的 6 条（labor shifts POST 等）。要做到 live=文档，前提是先决定 dev 库是否前向迁移（仓库 `scripts/migration/apply-forward.sh` 只接受 version > 账本 max；本机账本 max 已是 `20261128005900`，剩下 178 条 pending 全是**历史版本**，只能逐条 `--apply-deferred` 补投，其中混着 test/5433 定向迁移，不宜盲跑）。
+
+## 第 60 轮 · doc 34 条从桩到真实现（spec 3816 → 3837，缺口 41 → 7）
+
+**前置判断**：doc 34 条此前一律是 `*_stub` 返回 404「待上游支持」。本轮按「真实存储 + 真实业务规则」落地，不用别名糊。关键结构发现：`doc` schema 下那 4 张同名表（documents / document_versions / folders / templates）是遗留空壳，真实业务数据在 `public.core_doc_*`；`DocumentService` 用 `tenant_txn()` + `set_config('app.tenant_id', …)` 走 RLS。新表因此全部建在 `public` 并沿用 `core_doc_*` 前缀与同一 RLS 口径（ENABLE + FORCE + `app.rls_system` 旁路）。
+
+**迁移 2 条**：
+- `20261128160000_doc_collab_comment_share_lock.sql`：`core_doc_document_collaborators` / `core_doc_document_comments` / `core_doc_document_shares`；`core_doc_documents` 加 `locked_by/locked_at/lock_expires_at`；`core_doc_document_versions` 加 `published_at/published_by`。
+- `20261128170000_doc_template_governance_workspaces.sql`：`core_doc_template_versions` / `core_doc_template_approvals` / `core_doc_template_assignments` / `core_doc_template_dependencies` / `core_doc_workspaces` / `core_doc_workspace_items`，全部带 `tenant_id` + 软删 + 唯一键 + RLS。
+
+**实现分两层**：
+- 文档协作 8 条：`handlers.rs` 内把 stub 换成真实现（协作者 upsert、评论增改、分享链接、版本发布/取消发布、版本 diff、编辑锁）。`LockOutcome` 三态（Granted / DocumentNotFound / LockedBy），锁默认 15 分钟，他人持锁返 409。diff 抽成 `pub fn line_delta(a, b)`，按行多重集差分，文档与模板共用。
+- 模板治理 + 工作区 26 条：新建 `services/governance.rs`（`DocGovernanceService`）+ `governance_handlers.rs`（28 个 handler，均带完整 `#[utoipa::path]`），`create_routes()` 改为指向 `gov::*`。口径：版本链只有一条 `active`，激活/回滚都会把同模板其他版本置 `archived` 并把内容回写 `core_doc_templates`；审批通过即自动激活该版本，提交人不能自审（403）；依赖拒绝自依赖与二节点环；`render` 做 `{{字段}}` 替换并回 `missing_fields`。
+
+**spec 回填**：worktree 基于 `origin/main`，`openapi-gen` 重生成后按 **operation 级并集**合并（gen 只吐 3699 path，整份替换会回退），paths **3816 → 3836**（+34 ops：20 条新 path、14 条补 method）。
+
+**顺带修掉 3 条上游新增前端调用**（origin/main 前端比本机树新，不在原 41 条基线）：
+- `PUT /api/finance/reconciliation/items/diff/batch` → 后端只有 POST，改 `writeOps.ts` 为 POST。
+- `POST /api/finance/voucher-templates/{template_id}/export` → 字面量占位符 + 方法错，改为 `GET /voucher-templates/${templateId}/export`。
+- `GET /api/monitor/metrics/history` → handler `get_system_metrics_history` 有注解但没登记，在 `svc/monitor/src/openapi.rs` 补登记。
+
+**实测（live 8099，admin）**：文档链路建→协作者→评论建改→更新生 v2→diff(1,1)→publish/unpublish→lock 全 200；工作区 create/get/update/list 200，`restore/{item_id}` 对不在回收站的条目正确 404；模板链路建模板→v1 自动 active→建 v2→改 changelog→activate→`diff?against=1`（added 1、`line:3 行3新增`）→compare→审批自审 403「不能审批自己提交的模板」→cancel→assignments→usage→clone/duplicate/export/render/dependencies/toggle-status/fork/rollback 全 200。过程中修掉两处真缺陷：`create_share` 因 `RETURNING` 第 2 列是 UUID 却按 String 解码而 500（元组改 `(Uuid, Uuid, String, …)`）；模板 diff 方向反（改为 `line_delta(&b, &a)`，b 为基准版本）。
+
+**结果**：spec **3837 paths**（live 与文档一致）；契约缺口 **41 → 7**（mobile 4 / ehs 2 / iam 1），doc / finance / monitor 全清零。剩余 7 条仍是「无数据模型 / 无 session 维度」的如实缺口，不伪装。
+
+## 第 61 轮 · 冒烟 FAIL 5 → 0（列类型漂移 + 反编造 503 口径）
+
+**5 条失败分两类**：
+
+1. **列类型漂移（真 bug，均在本轮修掉）**：DB 列是自定义枚举或 NUMERIC，而 Rust 侧按 `String` / `f64` 解码，只在有数据时才炸。
+   - `GET /api/finance/reports/voucher-statistics`：`finance.core_finance_vouchers.status` 是枚举 `voucher_status` → SQL 改 `status::text`。
+   - `GET /api/mes/aps/schedule/bottleneck-analysis` / `optimization-report`：`AVG(EXTRACT(...))`、`COUNT(*) * 8.0 * 5.0`、`COALESCE(SUM(quantity*0.1),0)` 在 PG 里返回 NUMERIC → 全部显式 `::double precision`（共 5 处）。
+   - `GET /api/wms/inventory/low-stock`：SELECT 列清单与 `inventory_row_to_json` 不匹配（缺 `max_quantity`、`status`、`created_at`、`updated_at`；`wms.inventory` 没有 `status` 列而是 `quality_status`）。补齐列并写 `quality_status as status`。**空表时映射不执行所以一直绿**，与第 58 轮 pm 合同是同一类「空库绿」缺陷。
+
+2. **反编造口径被误判**：`GET /api/mes/cost/forecast` 返回 503「成本预测未接入…不返回编造预测」，spec 里本就登记 503。冒烟把一切 5xx 判 FAIL，导致这条正确的产品口径长期挂红。改为：503 且响应体显式含「未接入」→ SOFT（与既有的 stub / 池打满 DEGRADED 同性质，属口径而非故障）。
+
+**结果**：全量冒烟 **1385 条 OK=1288 SOFT=96 FAIL=0 SKIP=1 DEGRADED=0，判定 OK**（历史基线 1379 条 FAIL=0）。契约复跑仍 **7 缺口**；`spec-superset-check --base origin/main` 判定 **无回退**（丢失 path 0 / method 0），并列出本轮新增的 35 条操作。
+
+**仍未动的**：`handlers.rs` 中被 `gov::*` 取代的 28 个旧 `*_stub` 定义保留（不参与注册、不影响 spec，属整洁度遗留）；剩余 7 条缺口待产品口径。

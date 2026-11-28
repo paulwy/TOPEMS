@@ -148,7 +148,10 @@ async function probeOnce(token, item) {
     }
     // 连接池打满属容量信号，不是接口逻辑坏了：单独标 DEGRADED，进汇总不进退出码
     const poolStarved = r.status === 503 && /数据库繁忙/.test(msg);
-    if (r.status >= 500 && r.status !== 501) verdict = poolStarved ? 'DEGRADED' : 'FAIL';
+    // 503 且响应体显式声明「未接入」= 反编造口径（spec 已登记 503），不是接口坏了
+    const notImplemented = r.status === 503 && /未接入/.test(msg);
+    if (notImplemented) verdict = 'SOFT';
+    else if (r.status >= 500 && r.status !== 501) verdict = poolStarved ? 'DEGRADED' : 'FAIL';
     else if (r.status === 401) verdict = 'SKIP';
     else if (r.status === 404 && (/接口不存在/.test(msg) || /路径/.test(msg))) verdict = 'FAIL';
     else if (r.status >= 400) verdict = 'SOFT';

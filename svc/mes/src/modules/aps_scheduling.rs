@@ -1497,7 +1497,7 @@ pub async fn get_optimization_report(
     // 计算平均交付周期
     let avg_lead_time: Option<f64> = match sqlx::query_scalar(
         r#"
-        SELECT AVG(EXTRACT(EPOCH FROM (COALESCE(actual_end_date, NOW()) - created_at)) / 3600)
+        SELECT (AVG(EXTRACT(EPOCH FROM (COALESCE(actual_end_date, NOW()) - created_at)) / 3600))::double precision
         FROM mes.production_orders
         WHERE status IN ('completed', 'in_progress')
           AND tenant_id = $1::uuid
@@ -1600,10 +1600,10 @@ pub async fn get_optimization_report(
     // 排程窗口（决定「负载率」的分母）。没有窗口就算不出利用率，宁可给 0 也不编造。
     let schedule_window_hours: f64 = match sqlx::query_scalar(
         r#"
-        SELECT COALESCE(
+        SELECT (COALESCE(
                  EXTRACT(EPOCH FROM (MAX(planned_end_time) - MIN(planned_start_time))) / 3600,
                  0
-               )
+               ))::double precision
         FROM mes.production_schedules
         WHERE status = ANY($2::text[])
           AND tenant_id = $1::uuid
@@ -1827,7 +1827,7 @@ pub async fn get_bottleneck_analysis(
 
     let avg_cycle: Option<f64> = match sqlx::query_scalar(
         r#"
-        SELECT AVG(EXTRACT(EPOCH FROM (COALESCE(actual_end_date, NOW()) - actual_start_date)) / 3600)
+        SELECT (AVG(EXTRACT(EPOCH FROM (COALESCE(actual_end_date, NOW()) - actual_start_date)) / 3600))::double precision
         FROM mes.production_orders
         WHERE status = 'completed' AND actual_start_date IS NOT NULL
           AND tenant_id = $1::uuid
@@ -1847,7 +1847,7 @@ pub async fn get_bottleneck_analysis(
     // 产能 vs 需求
     let total_capacity = match sqlx::query_scalar::<_, f64>(
         r#"
-        SELECT COUNT(*) * 8.0 * 5.0 as capacity_hours
+        SELECT (COUNT(*) * 8.0 * 5.0)::double precision as capacity_hours
         FROM mes.work_stations
         WHERE status = 'active'
           AND tenant_id = $1::uuid
@@ -1866,7 +1866,7 @@ pub async fn get_bottleneck_analysis(
 
     let total_demand = match sqlx::query_scalar::<_, f64>(
         r#"
-        SELECT COALESCE(SUM(quantity * 0.1), 0) as demand_hours
+        SELECT (COALESCE(SUM(quantity * 0.1), 0))::double precision as demand_hours
         FROM mes.production_orders
         WHERE status IN ('pending', 'released')
           AND tenant_id = $1::uuid

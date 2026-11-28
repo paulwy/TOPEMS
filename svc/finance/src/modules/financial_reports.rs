@@ -2975,7 +2975,7 @@ pub async fn get_voucher_statistics(
     };
     let rows: Vec<(String, i64, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
-        r#"SELECT status,
+        r#"SELECT status::text AS status,
                   COUNT(*) as count,
                   COALESCE(SUM(total_debit), 0) as total_amount
            FROM finance.core_finance_vouchers
