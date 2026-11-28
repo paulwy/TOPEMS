@@ -3370,6 +3370,12 @@ pending_forward_patches:
     destructive_scan: "无 DROP/UPDATE/DELETE；ALTER POLICY 重写判定表达式，改前快照 archive.rls_policy_before_20261127"
     note: "刻意豁免 *_public_read / rls_platform_read / rls_global_read / *_platform_maintain 四类平台共享策略；有 NULL 行的 34 张表与 fail-open 方言（current_setting(app.tenant_id,true) IS NULL）另批；rollback 从快照表原样还原"
   # ===== 2026-11-27：B 组业务表 tenant_id 回填 + NOT NULL + 旁路收紧 =====
+  - version: "20261128005000"
+    file: "database/migrations/20261128005000_zero_tenant_business_backfill.sql"
+    status: prepared
+    effect: "fail-closed 前的数据归一化（B2）：白名单业务 schema + public 层业务表中 tenant_id 为零 UUID 的行归属默认租户（00000000-…-0001）；平台目录/日志/字典类表按正则排除保持零 UUID。克隆库演练 61 张表 / 26324 行归一化，0 失败；单表唯一键/CHECK 冲突仅 NOTICE 跳过并登记"
+    destructive_scan: "仅 UPDATE tenant_id（零 UUID → 默认租户）；改前整行 jsonb 快照 archive.rls_zero_tenant_backfill_before_20261129；无 DELETE/TRUNCATE/DROP"
+    note: "必须排在 wave1/wave2 投放之前或同批；rollback 按快照做“除 tenant_id 外整行内容比对”回退（快照表保留不删）"
   - version: "20261127270000"
     file: "database/migrations/20261127270000_rls_failclose_wave2_crm_qms_finance_hrm.sql"
     status: prepared
