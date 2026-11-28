@@ -83,6 +83,25 @@ fail_stop() {
   exit 1
 }
 
+preflight() {
+  echo "== 前置检查"
+  local env_file="$REPO_ROOT/.env"
+  if [ ! -f "$env_file" ]; then
+    echo "!! 缺少 $env_file，无法确认租户上下文开关" >&2; exit 2
+  fi
+  if ! grep -qE '^TOPEMS_RLS_CTX=(1|true)$' "$env_file"; then
+    echo "!! .env 未开启 TOPEMS_RLS_CTX=1。策略收口后旧二进制会把业务表读成 0 行。" >&2
+    echo "   先发布新二进制：bash scripts/deploy/build-prod-mac.sh build && bash scripts/deploy/build-prod-mac.sh deploy" >&2
+    exit 2
+  fi
+  echo "   TOPEMS_RLS_CTX=1 已配置"
+  local code; code="$(curl -s -o /dev/null -w '%{http_code}' -m 8 "$HEALTH_URL" || true)"
+  if [ "$code" != "200" ]; then
+    echo "!! health 非 200（${code:-000}），服务未就绪，停止" >&2; exit 2
+  fi
+  echo "   health 200"
+}
+
 verify() {
   echo "== 验收"
   local code; code="$(curl -s -o /dev/null -w '%{http_code}' -m 10 "$HEALTH_URL" || true)"
@@ -104,6 +123,7 @@ case "$MODE" in
     verify
     ;;
   *)
+    preflight
     print_plan
     read -r -p "确认按上述顺序投放？输入 YES 继续：" ok
     [ "$ok" = "YES" ] || { echo "已取消"; exit 1; }
