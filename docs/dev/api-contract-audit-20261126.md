@@ -1281,3 +1281,15 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **结果**：finance/migration 全部 **0 缺口**；spec 3809 → **3810**（并把 upstream 新增的 `PUT /api/mes/anomaly/rules/{rule_id}` 从 origin 取回归并，避免超集回退）；全量缺口 43 → **36**；全量冒烟 1379 条 `OK=1285 SOFT=93 FAIL=0 SKIP=1`；超集 `丢失 path 0 / 丢失 method 0`。
 
 **当前剩余全部为"需产品/架构口径"的如实缺口**：doc 34（模板审批/版本/克隆导出/文档锁/评论协作者/工作区 CRUD 与回收站）、mobile 4、ehs 2、iam 1（`POST /auth/sessions/revoke-all`：token 里没有 session id 声明，无法精确"注销其他会话"；含当前会话的全量注销会直接踢掉调用方，不静默做）、master 1（501）、wms 1（`POST /labor/shifts` 无班次模型）。
+
+## 第 58 轮 · 冒烟回归：pm 合同列表 `ColumnNotFound`（1 FAIL → 0）
+
+**现象**：全量冒烟在 pm 模块出现 `GET /api/pm/contracts` 500 `获取合同列表失败`，服务端日志 `no column found for name: tenant_id`，补上后又变成 `no column found for name: deleted_at`。
+
+**根因**：`Contract`（`svc/pm/src/models/contract.rs`）是 `#[derive(FromRow)]`，字段里有 `tenant_id: Option<Uuid>` 和 `deleted_at: Option<DateTime<Utc>>`，但三处 `query_as::<_, Contract>` 的 SELECT 列清单（列表、按 ID、按项目）都没取这两列。**空表时映射不执行、接口照样 200**，所以这个缺陷长期被"空库绿"掩盖；一旦冒烟里先 `POST /api/pm/contracts` 建了数据，列表立刻 500 —— 属于原生 main 上的运行时缺陷。
+
+**修复**：三处 SELECT 统一补 `tenant_id, deleted_at`（列表 / `WHERE id = $1` / `WHERE project_id = $1`）。实测 `GET /api/pm/contracts` 200 返回真实合同行。
+
+**结果**：全量冒烟 1379 条 `OK=1285 SOFT=93 FAIL=0 SKIP=1`，回归闸恢复绿。
+
+**环境告诫（重要）**：本轮验证时对比过"用 origin/main 源码重编译的二进制 + 本机 dev 库"这一组合——会一次性冒出 11 条 500（`mes.anomaly_rules` 表不存在、`pm.contracts` 列漂移、erp/hrm 员工列表等），根因是本机 dev 库相对仓库还有 **178 个 pending 迁移**。即**二进制不内嵌迁移，换 main 源码构建必须先决定是否 `scripts/migration/apply-forward.sh` 前向迁移**；在没拍板前，本机跑的是"本地工作树构建 + 现有 dev 库"的组合（FAIL=0）。这条不做静默迁移，留待决策。
