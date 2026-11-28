@@ -3370,6 +3370,12 @@ pending_forward_patches:
     destructive_scan: "无 DROP/UPDATE/DELETE；ALTER POLICY 重写判定表达式，改前快照 archive.rls_policy_before_20261127"
     note: "刻意豁免 *_public_read / rls_platform_read / rls_global_read / *_platform_maintain 四类平台共享策略；有 NULL 行的 34 张表与 fail-open 方言（current_setting(app.tenant_id,true) IS NULL）另批；rollback 从快照表原样还原"
   # ===== 2026-11-27：B 组业务表 tenant_id 回填 + NOT NULL + 旁路收紧 =====
+  - version: "20261128005700"
+    file: "database/migrations/20261128005700_rls_failclose_wave5_iam_core.sql"
+    status: prepared
+    effect: "RLS fail-closed 第五波（身份底座）：iam / core 两 schema，克隆库演练收紧 52 条、跳过 1 条（表内仍有 NULL 行）、0 失败；登录链路已走 scope_read_system，验收 login/users/health 均正常"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；快照 archive.rls_failclose_before_20261127（batch=WAVE5）；无 DELETE/DROP"
+    note: "必须在新二进制（含 scope_read_system 登录通道）+ TOPEMS_RLS_CTX=1 之后投放；回滚按快照 DROP+CREATE"
   - version: "20261128005600"
     file: "database/migrations/20261128005600_rls_failclose_wave4_rest.sql"
     status: prepared
