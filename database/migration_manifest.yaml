@@ -3370,6 +3370,12 @@ pending_forward_patches:
     destructive_scan: "无 DROP/UPDATE/DELETE；ALTER POLICY 重写判定表达式，改前快照 archive.rls_policy_before_20261127"
     note: "刻意豁免 *_public_read / rls_platform_read / rls_global_read / *_platform_maintain 四类平台共享策略；有 NULL 行的 34 张表与 fail-open 方言（current_setting(app.tenant_id,true) IS NULL）另批；rollback 从快照表原样还原"
   # ===== 2026-11-27：B 组业务表 tenant_id 回填 + NOT NULL + 旁路收紧 =====
+  - version: "20261128005500"
+    file: "database/migrations/20261128005500_rls_failclose_wave3_public.sql"
+    status: prepared
+    effect: "RLS fail-closed 第三波（public 层）：与 wave1/2 同规则剥离 4 类全开方言并统一前缀 app.rls_system；克隆库 topems_fc 演练收紧 90 条、跳过 10 条（6 张表仍有 tenant_id 为空行、4 条平台共享策略）、0 失败"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；改前快照 archive.rls_failclose_before_20261127（batch=WAVE3），无 DELETE/DROP"
+    note: "必须排在 B2 归一化之后；回滚按快照 DROP+CREATE 还原（克隆库已验证 90 条往返、public 残留旁路回到 100 条）"
   - version: "20261128005000"
     file: "database/migrations/20261128005000_zero_tenant_business_backfill.sql"
     status: prepared
