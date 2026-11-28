@@ -79,7 +79,8 @@ n0001="$(proj "SELECT count(*) FROM public.search_entity_projections WHERE entit
 [[ "$n0001" == "287" ]] && pass "业务租户（…0001）供应商投影 = 287" || fail "业务租户供应商投影 = ${n0001:-<空>}（期望 287）"
 
 echo "== 5. 事件流"
-RP="$(cat /tmp/redispass 2>/dev/null)"
+# 口令从 .env 的 REDIS_URL 取（redis://:<pass>@host:port），不依赖 /tmp 下的临时文件
+RP="$(grep -E '^REDIS_URL' .env 2>/dev/null | sed -E 's#.*redis://[^:]*:([^@]*)@.*#\1#' | head -1)"
 RC=(redis-cli -a "$RP" --no-auth-warning)
 STREAM="topems:stream:events:SearchableEntityChanged"
 GROUP="search-group"

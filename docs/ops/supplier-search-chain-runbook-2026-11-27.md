@@ -81,9 +81,9 @@ curl -s -H "Authorization: Bearer $(cat /tmp/ems_token4.txt)" \
 **事件流健康**
 
 ```bash
-redis-cli -a "$(cat /tmp/redispass)" --no-auth-warning \
+redis-cli -a "$(grep -E '^REDIS_URL' .env | sed -E 's#.*redis://[^:]*:([^@]*)@.*#\1#')" --no-auth-warning \
   XINFO GROUPS topems:stream:events:SearchableEntityChanged
-redis-cli -a "$(cat /tmp/redispass)" --no-auth-warning \
+redis-cli -a "$(grep -E '^REDIS_URL' .env | sed -E 's#.*redis://[^:]*:([^@]*)@.*#\1#')" --no-auth-warning \
   XINFO CONSUMERS topems:stream:events:SearchableEntityChanged search-group
 ```
 
