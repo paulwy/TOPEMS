@@ -10,6 +10,7 @@ use topems_shared_service_client::service_client::{api::crm_api::CrmApi, TypedSe
 /// 客户列表（前端 GET /customer）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:customer:read"])),
     path = "/api/mobile/customers",
     tag = "mobile",
     responses(
@@ -37,6 +38,7 @@ pub async fn list_customers(
 /// 客户详情（前端 GET /customer/{id}）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:customer:read"])),
     path = "/api/mobile/customers/{id}",
     tag = "mobile",
     responses(
@@ -62,8 +64,10 @@ pub async fn get_customer(
 }
 
 /// 新建客户（前端 POST /customer）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/customers",
     tag = "mobile",
     responses(
@@ -92,8 +96,10 @@ pub async fn create_customer(
 }
 
 /// 更新客户（前端 PUT /customer/{id}）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     put,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/customers/{id}",
     tag = "mobile",
     responses(
@@ -122,8 +128,10 @@ pub async fn update_customer(
 }
 
 /// 删除客户（前端 DELETE /customer/{id}）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     delete,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/customers/{id}",
     tag = "mobile",
     responses(

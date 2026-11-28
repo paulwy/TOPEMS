@@ -275,8 +275,10 @@ pub async fn get_meeting(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/meetings",
     tag = "mobile",
     responses(
@@ -346,8 +348,10 @@ pub async fn create_meeting(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     put,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/meetings/{id}",
     tag = "mobile",
     responses(
@@ -417,8 +421,10 @@ pub async fn update_meeting(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     delete,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/meetings/{id}",
     tag = "mobile",
     responses(
@@ -1025,8 +1031,10 @@ pub async fn remove_event_attendee(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/calendar/events",
     tag = "mobile",
     responses(
@@ -1163,8 +1171,10 @@ pub async fn update_calendar_event(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     delete,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/calendar/events/{id}",
     tag = "mobile",
     responses(
@@ -1332,8 +1342,10 @@ pub async fn get_oa_task(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/tasks",
     tag = "mobile",
     responses(
@@ -1401,8 +1413,10 @@ pub async fn create_oa_task(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     put,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/tasks/{id}",
     tag = "mobile",
     responses(
@@ -1472,8 +1486,10 @@ pub async fn update_oa_task(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     delete,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/tasks/{id}",
     tag = "mobile",
     responses(

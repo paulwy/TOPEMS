@@ -83,8 +83,10 @@ pub async fn get_production_order(
 // 保留 start/complete：`pauseOrder` 同族页面真实在用。
 
 /// 开始生产订单（前端 POST /production/orders/{id}/start → MES PUT /orders/{id}/start）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/production/orders/{id}/start",
     tag = "mobile",
     responses(
@@ -111,8 +113,10 @@ pub async fn start_production_order(
 }
 
 /// 完成生产订单（前端 POST /production/orders/{id}/complete → MES PUT /orders/{id}/complete）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/production/orders/{id}/complete",
     tag = "mobile",
     responses(
@@ -238,8 +242,10 @@ pub async fn list_work_reports(
     }
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/production/work-reports",
     tag = "mobile",
     responses(

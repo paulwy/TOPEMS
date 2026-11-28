@@ -160,6 +160,7 @@ pub fn sort_task_titles_by_priority_str(titles: &[(String, String)]) -> Vec<(Str
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:task:read"])),
     path = "/api/mobile/mobile-tasks",
     tag = "mobile",
     responses(
@@ -296,8 +297,10 @@ pub async fn get_task(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/mobile-tasks",
     tag = "mobile",
     responses(
@@ -517,8 +520,10 @@ pub async fn update_task(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     put,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/mobile-tasks/{id}/status",
     tag = "mobile",
     responses(

@@ -80,10 +80,17 @@ fn audit_and_risk_write_routers_require_module_admin() {
             read.contains(&format!("require_permission(\"{read_code}\")")),
             "{name} 读块必须挂 {read_code}"
         );
-        // 字典里没有 audit/risk 的写码 → 写门统一用模块管理员（finance:admin）
+        // 字典里没有 audit/risk 的细粒度写码 → 写门统一用管理员码 `finance:admin`。
+        // B382：此前这里断言的是 `require_module_write("finance")`，但模块级 write 门只要求
+        // 任一 finance 写权限（如 finance:account:update），与 utoipa 注解的「仅管理员」不符，
+        // 等于把「文档说 admin、运行时放行普通写角色」钉成了契约。现改为真 admin 门。
         assert!(
-            write.contains("require_module_write(\"finance\")"),
-            "{name} 写块必须挂 require_module_write(\"finance\")"
+            write.contains("require_permission(\"finance:admin\")"),
+            "{name} 写块必须挂 require_permission(\"finance:admin\")"
+        );
+        assert!(
+            !write.contains("require_module_write(\"finance\")"),
+            "{name} 写块不得退回模块级 write 门（会放行非管理员）"
         );
     }
 }

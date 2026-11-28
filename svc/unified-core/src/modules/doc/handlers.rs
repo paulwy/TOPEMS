@@ -7,7 +7,9 @@ use uuid::Uuid;
 
 use super::governance_handlers as gov;
 use super::models::*;
-use super::services::{DocumentService, FolderService, LockOutcome, RestoreVersionResult, TemplateService};
+use super::services::{
+    DocumentService, FolderService, LockOutcome, RestoreVersionResult, TemplateService,
+};
 use crate::middleware::permission::require_permission;
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
@@ -1346,7 +1348,14 @@ pub async fn create_comment(
         .to_string();
     let service = DocumentService::new(state.pool.clone());
     match service
-        .create_comment(tenant_id, document_id, author_id, &author_name, parent_id, &content)
+        .create_comment(
+            tenant_id,
+            document_id,
+            author_id,
+            &author_name,
+            parent_id,
+            &content,
+        )
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "创建成功"),
@@ -1655,10 +1664,9 @@ pub async fn acquire_lock(
     {
         Ok(LockOutcome::Granted(value)) => ApiResponse::success(value, "加锁成功"),
         Ok(LockOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),
-        Ok(LockOutcome::LockedBy(who)) => ApiResponse::conflict(&format!(
-            "文档已被 {} 锁定，请稍后重试或联系其解锁",
-            who
-        )),
+        Ok(LockOutcome::LockedBy(who)) => {
+            ApiResponse::conflict(&format!("文档已被 {} 锁定，请稍后重试或联系其解锁", who))
+        }
         Err(e) => ApiResponse::from(TopemsError::internal("acquire_lock", e)),
     }
 }

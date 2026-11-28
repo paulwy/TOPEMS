@@ -55,9 +55,17 @@ impl DocGovernanceService {
 
     pub async fn list_workspaces(&self, tenant_id: Uuid) -> Result<Vec<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let rows: Vec<(Uuid, String, Option<String>, Option<String>, Option<String>, DateTime<Utc>, DateTime<Utc>, i64)> =
-            sqlx::query_as(
-                r#"
+        let rows: Vec<(
+            Uuid,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            DateTime<Utc>,
+            i64,
+        )> = sqlx::query_as(
+            r#"
                 SELECT w.id, w.name, w.description, w.owner, w.color, w.created_at, w.updated_at,
                        (SELECT COUNT(*) FROM public.core_doc_workspace_items i
                          WHERE i.workspace_id = w.id AND i.deleted_at IS NULL) AS item_count
@@ -65,19 +73,21 @@ impl DocGovernanceService {
                  WHERE w.deleted_at IS NULL
                  ORDER BY w.created_at DESC
                 "#,
-            )
-            .fetch_all(&mut *tx)
-            .await?;
+        )
+        .fetch_all(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(rows
             .into_iter()
-            .map(|(id, name, description, owner, color, created_at, updated_at, item_count)| {
-                serde_json::json!({
-                    "id": id, "name": name, "description": description, "owner": owner,
-                    "color": color, "item_count": item_count,
-                    "created_at": created_at, "updated_at": updated_at,
-                })
-            })
+            .map(
+                |(id, name, description, owner, color, created_at, updated_at, item_count)| {
+                    serde_json::json!({
+                        "id": id, "name": name, "description": description, "owner": owner,
+                        "color": color, "item_count": item_count,
+                        "created_at": created_at, "updated_at": updated_at,
+                    })
+                },
+            )
             .collect())
     }
 
@@ -118,17 +128,24 @@ impl DocGovernanceService {
         workspace_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(Uuid, String, Option<String>, Option<String>, Option<String>, DateTime<Utc>, DateTime<Utc>)> =
-            sqlx::query_as(
-                r#"
+        let row: Option<(
+            Uuid,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
                 SELECT id, name, description, owner, color, created_at, updated_at
                   FROM public.core_doc_workspaces
                  WHERE id = $1 AND deleted_at IS NULL
                 "#,
-            )
-            .bind(workspace_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(workspace_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let items: Vec<(String, Uuid, String)> = sqlx::query_as(
             r#"
             SELECT i.item_type, i.item_id, COALESCE(d.title, d.file_name, '') AS title
@@ -162,9 +179,15 @@ impl DocGovernanceService {
         color: Option<String>,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(Uuid, String, Option<String>, Option<String>, DateTime<Utc>, DateTime<Utc>)> =
-            sqlx::query_as(
-                r#"
+        let row: Option<(
+            Uuid,
+            String,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
                 UPDATE public.core_doc_workspaces
                    SET name = COALESCE($2, name),
                        description = COALESCE($3, description),
@@ -173,20 +196,22 @@ impl DocGovernanceService {
                  WHERE id = $1 AND deleted_at IS NULL
                 RETURNING id, name, description, color, created_at, updated_at
                 "#,
-            )
-            .bind(workspace_id)
-            .bind(name)
-            .bind(description)
-            .bind(color)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(workspace_id)
+        .bind(name)
+        .bind(description)
+        .bind(color)
+        .fetch_optional(&mut *tx)
+        .await?;
         tx.commit().await?;
-        Ok(row.map(|(id, name, description, color, created_at, updated_at)| {
-            serde_json::json!({
-                "id": id, "name": name, "description": description, "color": color,
-                "created_at": created_at, "updated_at": updated_at,
-            })
-        }))
+        Ok(
+            row.map(|(id, name, description, color, created_at, updated_at)| {
+                serde_json::json!({
+                    "id": id, "name": name, "description": description, "color": color,
+                    "created_at": created_at, "updated_at": updated_at,
+                })
+            }),
+        )
     }
 
     /// 从工作区回收站恢复条目：清掉条目的软删标记，并同步恢复被删除的文档。
@@ -242,19 +267,27 @@ impl DocGovernanceService {
             tx.commit().await?;
             return Ok(None);
         }
-        let rows: Vec<(Uuid, i32, String, Option<String>, String, Option<String>, DateTime<Utc>, Option<DateTime<Utc>>)> =
-            sqlx::query_as(
-                r#"
+        let rows: Vec<(
+            Uuid,
+            i32,
+            String,
+            Option<String>,
+            String,
+            Option<String>,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+        )> = sqlx::query_as(
+            r#"
                 SELECT id, version, COALESCE(status, 'draft'), changelog, COALESCE(content, ''),
                        created_by, created_at, activated_at
                   FROM public.core_doc_template_versions
                  WHERE template_id = $1 AND deleted_at IS NULL
                  ORDER BY version DESC
                 "#,
-            )
-            .bind(template_id)
-            .fetch_all(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .fetch_all(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(Some(rows
             .into_iter()
@@ -275,19 +308,30 @@ impl DocGovernanceService {
         version: i32,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(Uuid, i32, String, Option<String>, Option<String>, Option<String>, Option<serde_json::Value>, Option<String>, Option<String>, DateTime<Utc>, Option<DateTime<Utc>>)> =
-            sqlx::query_as(
-                r#"
+        let row: Option<(
+            Uuid,
+            i32,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<serde_json::Value>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+        )> = sqlx::query_as(
+            r#"
                 SELECT id, version, COALESCE(status, 'draft'), changelog, content, content_type,
                        fields, created_by, name, created_at, activated_at
                   FROM public.core_doc_template_versions
                  WHERE template_id = $1 AND version = $2 AND deleted_at IS NULL
                 "#,
-            )
-            .bind(template_id)
-            .bind(version)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .bind(version)
+        .fetch_optional(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(row.map(|r| {
             serde_json::json!({
@@ -311,14 +355,18 @@ impl DocGovernanceService {
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let tpl: Option<(String, Option<String>, Option<String>, Option<serde_json::Value>)> =
-            sqlx::query_as(
-                "SELECT name, content, content_type, fields FROM public.core_doc_templates \
+        let tpl: Option<(
+            String,
+            Option<String>,
+            Option<String>,
+            Option<serde_json::Value>,
+        )> = sqlx::query_as(
+            "SELECT name, content, content_type, fields FROM public.core_doc_templates \
                  WHERE id = $1 AND deleted_at IS NULL",
-            )
-            .bind(template_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let Some((tpl_name, tpl_content, tpl_content_type, tpl_fields)) = tpl else {
             tx.commit().await?;
             return Ok(None);
@@ -425,16 +473,20 @@ impl DocGovernanceService {
         version: i32,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(String, Option<String>, Option<String>, Option<serde_json::Value>)> =
-            sqlx::query_as(
-                "SELECT COALESCE(name, ''), content, content_type, fields \
+        let row: Option<(
+            String,
+            Option<String>,
+            Option<String>,
+            Option<serde_json::Value>,
+        )> = sqlx::query_as(
+            "SELECT COALESCE(name, ''), content, content_type, fields \
                    FROM public.core_doc_template_versions \
                   WHERE template_id = $1 AND version = $2 AND deleted_at IS NULL",
-            )
-            .bind(template_id)
-            .bind(version)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .bind(version)
+        .fetch_optional(&mut *tx)
+        .await?;
         let Some((name, content, content_type, fields)) = row else {
             tx.commit().await?;
             return Ok(None);
@@ -508,7 +560,11 @@ impl DocGovernanceService {
         };
         let new_id = Uuid::new_v4();
         let new_name = name.unwrap_or_else(|| {
-            format!("{}（fork v{}）", src_name.unwrap_or_else(|| "未命名模板".into()), version)
+            format!(
+                "{}（fork v{}）",
+                src_name.unwrap_or_else(|| "未命名模板".into()),
+                version
+            )
         });
         sqlx::query(
             r#"
@@ -584,8 +640,14 @@ impl DocGovernanceService {
         .fetch_all(&mut *tx)
         .await?;
         tx.commit().await?;
-        let a = rows.iter().find(|(v, _)| *v == version).map(|(_, c)| c.clone());
-        let b = rows.iter().find(|(v, _)| *v == other).map(|(_, c)| c.clone());
+        let a = rows
+            .iter()
+            .find(|(v, _)| *v == version)
+            .map(|(_, c)| c.clone());
+        let b = rows
+            .iter()
+            .find(|(v, _)| *v == other)
+            .map(|(_, c)| c.clone());
         let (Some(a), Some(b)) = (a, b) else {
             return Ok(None);
         };
@@ -632,13 +694,15 @@ impl DocGovernanceService {
                 .await?;
                 hit
             }
-            None => sqlx::query_scalar(
-                "SELECT COALESCE(MAX(version), 0) FROM public.core_doc_template_versions \
+            None => {
+                sqlx::query_scalar(
+                    "SELECT COALESCE(MAX(version), 0) FROM public.core_doc_template_versions \
                  WHERE template_id = $1 AND deleted_at IS NULL",
-            )
-            .bind(template_id)
-            .fetch_optional(&mut *tx)
-            .await?,
+                )
+                .bind(template_id)
+                .fetch_optional(&mut *tx)
+                .await?
+            }
         };
         let Some(version) = target.filter(|v| *v > 0) else {
             tx.commit().await?;
@@ -686,18 +750,29 @@ impl DocGovernanceService {
         approval_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(Uuid, Uuid, i32, String, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, DateTime<Utc>, Option<DateTime<Utc>>)> =
-            sqlx::query_as(
-                r#"
+        let row: Option<(
+            Uuid,
+            Uuid,
+            i32,
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            DateTime<Utc>,
+            Option<DateTime<Utc>>,
+        )> = sqlx::query_as(
+            r#"
                 SELECT id, template_id, version, status, submitter, submitter_name, comment,
                        reviewer, review_comment, created_at, decided_at
                   FROM public.core_doc_template_approvals
                  WHERE id = $1 AND deleted_at IS NULL
                 "#,
-            )
-            .bind(approval_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(approval_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(row.map(|r| {
             serde_json::json!({
@@ -912,14 +987,20 @@ impl DocGovernanceService {
         created_by: &str,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let src: Option<(String, Option<String>, Option<String>, Option<String>, Option<String>, Option<serde_json::Value>)> =
-            sqlx::query_as(
-                "SELECT name, category, description, content, content_type, fields \
+        let src: Option<(
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<serde_json::Value>,
+        )> = sqlx::query_as(
+            "SELECT name, category, description, content, content_type, fields \
                    FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
-            )
-            .bind(template_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         let Some((src_name, category, description, content, content_type, fields)) = src else {
             tx.commit().await?;
             return Ok(None);
@@ -975,28 +1056,36 @@ impl DocGovernanceService {
         template_id: Uuid,
     ) -> Result<Option<serde_json::Value>> {
         let mut tx = self.tenant_txn(tenant_id).await?;
-        let row: Option<(String, Option<String>, Option<String>, Option<String>, Option<serde_json::Value>, Option<String>)> =
-            sqlx::query_as(
-                "SELECT name, category, description, content, fields, content_type \
+        let row: Option<(
+            String,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<serde_json::Value>,
+            Option<String>,
+        )> = sqlx::query_as(
+            "SELECT name, category, description, content, fields, content_type \
                    FROM public.core_doc_templates WHERE id = $1 AND deleted_at IS NULL",
-            )
-            .bind(template_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+        )
+        .bind(template_id)
+        .fetch_optional(&mut *tx)
+        .await?;
         tx.commit().await?;
-        Ok(row.map(|(name, category, description, content, fields, content_type)| {
-            serde_json::json!({
-                "template_id": template_id,
-                "name": name,
-                "category": category,
-                "description": description,
-                "content_type": content_type.clone().unwrap_or_else(|| "html".to_string()),
-                "content": content,
-                "fields": fields,
-                "exported_at": Utc::now(),
-                "format": "topems-template-v1",
-            })
-        }))
+        Ok(row.map(
+            |(name, category, description, content, fields, content_type)| {
+                serde_json::json!({
+                    "template_id": template_id,
+                    "name": name,
+                    "category": category,
+                    "description": description,
+                    "content_type": content_type.clone().unwrap_or_else(|| "html".to_string()),
+                    "content": content,
+                    "fields": fields,
+                    "exported_at": Utc::now(),
+                    "format": "topems-template-v1",
+                })
+            },
+        ))
     }
 
     /// 渲染：把 `{{字段名}}` 按 `data` 替换。缺失字段保留占位符并在 `missing` 里列出。

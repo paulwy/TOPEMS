@@ -989,6 +989,7 @@ async fn list_patrol_records(
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:scan:read"])),
     path = "/api/mobile/scan-records",
     tag = "mobile",
     responses(
@@ -1036,8 +1037,10 @@ async fn list_scan_records(
     )
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/scan-records",
     tag = "mobile",
     responses(
@@ -1080,6 +1083,7 @@ async fn create_scan_record(
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:photos:read"])),
     path = "/api/mobile/photo-evidences",
     tag = "mobile",
     responses(
@@ -1125,8 +1129,10 @@ async fn list_photo_evidences(
     )
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/photo-evidences",
     tag = "mobile",
     responses(
@@ -1169,6 +1175,7 @@ async fn create_photo_evidence(
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:media:read"])),
     path = "/api/mobile/audio-recordings",
     tag = "mobile",
     responses(
@@ -1214,8 +1221,10 @@ async fn list_audio_recordings(
     )
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/audio-recordings",
     tag = "mobile",
     responses(
@@ -1258,6 +1267,7 @@ async fn create_audio_recording(
 
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:media:read"])),
     path = "/api/mobile/video-recordings",
     tag = "mobile",
     responses(
@@ -1303,8 +1313,10 @@ async fn list_video_recordings(
     )
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/video-recordings",
     tag = "mobile",
     responses(

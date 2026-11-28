@@ -1389,6 +1389,7 @@ pub async fn get_risk_alerts_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
@@ -1453,6 +1454,7 @@ async fn resolve_alert_handler(
 
 // --- Fraud ---
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -1516,6 +1518,7 @@ pub struct UpdateFraudRuleRequest {
     pub enabled: Option<bool>,
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
@@ -1588,6 +1591,7 @@ pub async fn get_fraud_score_handler(
 
 // --- Compliance ---
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -1695,6 +1699,7 @@ pub async fn get_compliance_status_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -1721,6 +1726,7 @@ pub async fn create_workflow_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
@@ -1863,8 +1869,10 @@ pub fn create_routes() -> Router<AppState> {
             "/finance-v54/compliance/workflow/{id}/advance",
             axum::routing::put(advance_workflow_handler),
         )
+        // 写 = finance:admin（与 utoipa 注解一致）：此前挂的是模块级 write 门（require_module_write），
+        // 任何 finance 写角色都能确认风险预警、给交易打分、改反欺诈阈值、推进合规工作流。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_module_write("finance"),
+            topems_shared_auth::middleware::require_permission("finance:admin"),
         ));
 
     read_routes.merge(write_routes)
