@@ -282,17 +282,51 @@ export const adaptQualityCostToFrontend = (backend: QualityCostBackend): Quality
   updatedAt: backend.updated_at ?? '',
 });
 
+/**
+ * QMS 的 CrudPage 提交前已经跑过 `toApiPayload`（camelCase → snake_case），
+ * 而这一层的 adapt*ToBackend 读的是 camelCase。若直接二次映射，所有字段都会变
+ * undefined（表现为新建 422、只有 amount/department 这类同名键能过）。
+ * 这里把 snake_case 键补一份 camelCase 别名，让两套适配器都能读到值。
+ */
+export function normalizeAdapterInput<T>(data: T): T {
+  if (data === null || typeof data !== 'object') return data;
+  const src = data as Record<string, unknown>;
+  const out: Record<string, unknown> = { ...src };
+  for (const [key, value] of Object.entries(src)) {
+    if (!key.includes('_')) continue;
+    const camel = key.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase());
+    if (out[camel] === undefined) out[camel] = value;
+  }
+  return out as T;
+}
+
 export const adaptQualityCostToBackend = (
-  frontend: CreateQualityCostRequest
-): CreateQualityCostRequestBackend => ({
-  cost_category: frontend.costCategory,
-  cost_type: frontend.costType,
-  amount: frontend.amount,
-  department: frontend.department,
-  description: frontend.description,
-  related_issue_id: frontend.relatedOrderNo,
-  incurred_date: frontend.occurrenceDate,
-});
+  frontend: CreateQualityCostRequest | Record<string, unknown>
+): CreateQualityCostRequestBackend => {
+  // CrudPage 在调 API 前已跑过 toApiPayload（camelCase → snake_case），
+  // 这里必须两种口味都认，否则二次映射会把字段全丢成 undefined（422）。
+  const src = frontend as unknown as Record<string, unknown>;
+  const pick = (...keys: string[]): unknown => {
+    for (const key of keys) {
+      const value = src[key];
+      if (value !== undefined && value !== null && value !== '') return value;
+    }
+    return undefined;
+  };
+  return {
+    cost_category: String(pick('cost_category', 'costCategory') ?? ''),
+    cost_type: pick('cost_type', 'costType') as string | undefined,
+    amount: Number(pick('amount') ?? 0),
+    department: pick('department') as string | undefined,
+    description: pick('description') as string | undefined,
+    related_issue_id: pick('related_issue_id', 'related_order_no', 'relatedOrderNo') as
+      | string
+      | undefined,
+    incurred_date: pick('incurred_date', 'occurrence_date', 'occurrenceDate') as
+      | string
+      | undefined,
+  };
+};
 
 export const adaptCostStatisticsToFrontend = (backend: CostStatisticsBackend): CostStatistics => ({
   totalCost: backend.total_cost,

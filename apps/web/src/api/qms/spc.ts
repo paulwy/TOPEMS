@@ -16,6 +16,7 @@ import {
   adaptSpcDataPointToFrontend,
   adaptSpcDataPointToBackend,
   adaptControlLimitsToFrontend,
+  normalizeAdapterInput,
 } from './adapters';
 
 export const spcApi = {
@@ -41,7 +42,7 @@ export const spcApi = {
   createSpcChart: async (
     data: CreateSpcChartRequest
   ): Promise<ApiResponse<SpcChart | undefined>> => {
-    const backendData = adaptSpcChartToBackend(data);
+    const backendData = adaptSpcChartToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<SpcChartBackend>('/spc/charts', backendData);
     if (!response.data || !response.data.id || !data.dataPoints?.length) {
       return {

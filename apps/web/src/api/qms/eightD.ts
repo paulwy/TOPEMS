@@ -12,6 +12,7 @@ import {
   adaptEightDReportToFrontend,
   adaptEightDReportToBackend,
   adaptEightDAuditLogToFrontend,
+  normalizeAdapterInput,
 } from './adapters';
 
 // API 不可用时的降级 mock（qms 服务停止等场景），避免页面空白/报错
@@ -133,7 +134,7 @@ export const eightDApi = {
   createEightDReport: async (
     data: CreateEightDReportRequest
   ): Promise<ApiResponse<EightDReport | undefined>> => {
-    const backendData = adaptEightDReportToBackend(data);
+    const backendData = adaptEightDReportToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<EightDReportBackend>('/eightd', backendData);
     return {
       ...response,

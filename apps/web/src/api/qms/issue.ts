@@ -7,7 +7,7 @@ import type {
   UpdateQualityIssueRequestBackend,
   QmsPaginatedResponse,
 } from './types';
-import { adaptIssueToFrontend, adaptIssueToBackend } from './adapters';
+import { adaptIssueToFrontend, adaptIssueToBackend, normalizeAdapterInput } from './adapters';
 
 export const issueApi = {
   listIssues: async (): Promise<ApiResponse<QualityIssue[]>> => {
@@ -29,7 +29,7 @@ export const issueApi = {
   createIssue: async (
     data: CreateQualityIssueRequest
   ): Promise<ApiResponse<QualityIssue | undefined>> => {
-    const backendData = adaptIssueToBackend(data);
+    const backendData = adaptIssueToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<QualityIssueBackend>('/issues', backendData);
     return {
       ...response,

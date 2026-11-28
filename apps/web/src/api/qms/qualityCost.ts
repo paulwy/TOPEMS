@@ -47,15 +47,10 @@ export const qualityCostApi = {
     id: string,
     data: Partial<CreateQualityCostRequest>
   ): Promise<ApiResponse<QualityCost | undefined>> => {
-    const backendData: UpdateQualityCostRequestBackend = {
-      cost_category: data.costCategory,
-      cost_type: data.costType,
-      amount: data.amount,
-      department: data.department,
-      description: data.description,
-      related_issue_id: data.relatedOrderNo,
-      incurred_date: data.occurrenceDate,
-    };
+    // 复用 create 的映射（兼容 CrudPage 已转好的 snake_case）
+    const backendData: UpdateQualityCostRequestBackend = adaptQualityCostToBackend(
+      data as unknown as Record<string, unknown>
+    ) as UpdateQualityCostRequestBackend;
     const response = await apiClient.qms.put<QualityCostBackend>(
       `/quality-costs/${id}`,
       backendData

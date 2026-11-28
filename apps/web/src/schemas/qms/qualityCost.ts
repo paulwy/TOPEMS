@@ -159,6 +159,7 @@ export const qualityCostSchema: EntitySchema = {
       label: i18n.t('qms.quality_cost.k29'),
       type: 'select',
       hideInForm: true,
+      showInList: false,
       defaultValue: 'pending',
       options: {
         type: 'static',
@@ -232,11 +233,6 @@ export const qualityCostSchema: EntitySchema = {
         defaultValue: 'all',
       },
     ],
-    statusBadge: {
-      field: 'status',
-      colorMap: costStatusColorMap,
-      labelMap: costStatusLabelMap,
-    },
   },
 
   formSections: [
