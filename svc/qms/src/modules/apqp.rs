@@ -967,34 +967,41 @@ pub async fn list_apqp_tasks(
     let mut sql = String::from(
         "SELECT id::TEXT, tenant_id::TEXT, project_id::TEXT, phase_id::TEXT, task_name, description, task_type, deliverable, status, assignee, due_date, completed_at, sort_order, created_at, updated_at FROM qms.qa_apqp_tasks WHERE 1=1",
     );
-    let mut params: Vec<String> = Vec::new();
-
+    // project_id / phase_id 是 uuid 列：原来把参数当 String 绑定，
+    // Postgres 报 `operator does not exist: uuid = text`（列表 500）。
+    // 这里改成按类型直接 bind（Uuid 绑 uuid、String 绑 text），占位符顺序与 bind 顺序一致。
+    let mut n = 0usize;
     if project_id.is_some() {
-        sql.push_str(" AND project_id = $");
-        params.push(project_id.unwrap_or_default().to_string());
-        sql.push_str(&params.len().to_string());
+        n += 1;
+        sql.push_str(&format!(" AND project_id = ${n}"));
     }
     if phase_id.is_some() {
-        sql.push_str(" AND phase_id = $");
-        params.push(phase_id.unwrap_or_default().to_string());
-        sql.push_str(&params.len().to_string());
+        n += 1;
+        sql.push_str(&format!(" AND phase_id = ${n}"));
     }
-    if let Some(st) = &query.status {
-        sql.push_str(" AND status = $");
-        params.push(st.clone());
-        sql.push_str(&params.len().to_string());
+    if query.status.is_some() {
+        n += 1;
+        sql.push_str(&format!(" AND status = ${n}"));
     }
-    if let Some(assignee) = &query.assignee {
-        sql.push_str(" AND assignee = $");
-        params.push(assignee.clone());
-        sql.push_str(&params.len().to_string());
+    if query.assignee.is_some() {
+        n += 1;
+        sql.push_str(&format!(" AND assignee = ${n}"));
     }
 
     sql.push_str(" ORDER BY sort_order ASC, created_at DESC");
 
     let mut query_builder = sqlx::query_as::<_, ApqpTask>(sqlx::AssertSqlSafe(sql));
-    for param in &params {
-        query_builder = query_builder.bind(param);
+    if let Some(pid) = project_id {
+        query_builder = query_builder.bind(pid);
+    }
+    if let Some(fid) = phase_id {
+        query_builder = query_builder.bind(fid);
+    }
+    if let Some(st) = &query.status {
+        query_builder = query_builder.bind(st);
+    }
+    if let Some(assignee) = &query.assignee {
+        query_builder = query_builder.bind(assignee);
     }
 
     let tasks = query_builder.fetch_all(&mut scope).await;
