@@ -1,8 +1,57 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
+import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
+import type { NestedTableConfig } from '@/schema-dsl/schemaExtensions';
+import { loadSrmSupplierOptions } from '@/schemas/dynamicLoaders';
 import i18n from '@/i18n';
 
-export const paymentSchema: EntitySchema = {
+/** 付款明细子表（对应后端 PaymentItemRequest，必须有至少一行且金额合计 = 总金额） */
+const paymentItemsFields: NestedTableConfig['fields'] = [
+  {
+    name: 'invoice_no',
+    label: i18n.t('finance.payment.item.invoice_no'),
+    type: 'text',
+    listWidth: 160,
+  },
+  {
+    name: 'payable_amount',
+    label: i18n.t('finance.payment.item.payable_amount'),
+    type: 'number',
+    required: true,
+    defaultValue: 0,
+    listWidth: 130,
+  },
+  {
+    name: 'payment_amount',
+    label: i18n.t('finance.payment.item.payment_amount'),
+    type: 'number',
+    required: true,
+    defaultValue: 0,
+    listWidth: 130,
+  },
+  {
+    name: 'remark',
+    label: i18n.t('finance.payment.item.remark'),
+    type: 'text',
+    listWidth: 200,
+  },
+];
+
+const paymentItemsTable: NestedTableConfig = {
+  field: 'items',
+  title: i18n.t('finance.payment.items_title'),
+  columns: columnsFromFields(paymentItemsFields),
+  fields: paymentItemsFields,
+  allowAdd: true,
+  allowEdit: true,
+  allowDelete: true,
+  addButtonText: i18n.t('finance.payment.item.add'),
+  rowKeyField: 'id',
+  minRows: 1,
+  validate: (rows) => (rows.length === 0 ? i18n.t('finance.payment.items_required') : null),
+};
+
+export const paymentSchema: EntitySchema & { nestedTables: NestedTableConfig[] } = {
   entity: 'financePayment',
   title: i18n.t('finance.payment.k0'),
 
@@ -14,20 +63,32 @@ export const paymentSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'finance:payment',
 
+  // 批 12：supplier_id 为 uuid 外键，改供应商下拉（原 counterparty_id 裸文本无对应字段）
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['srm', 'suppliers', 'forPayment'],
+      loader: loadSrmSupplierOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'payment_no',
       label: i18n.t('finance.payment.k1'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
+      // 批 12：后端 create_payment 自动生成单号，表单不再采集
+      hideInForm: true,
       listWidth: 140,
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'payment_type',
+      // 后端字段名 payment_method（原 payment_type 无处落库）
+      name: 'payment_method',
       label: i18n.t('finance.payment.k2'),
       type: 'select',
+      required: true,
       defaultValue: 'bank_transfer',
       options: {
         type: 'static',
@@ -41,20 +102,24 @@ export const paymentSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'counterparty_id',
-      label: i18n.t('finance.payment.id_7'),
-      type: 'text',
-      listWidth: 100,
+      // 后端 supplier_id（原 counterparty_id 无对应列）
+      name: 'supplier_id',
+      label: i18n.t('finance.payment.k8'),
+      type: 'select',
+      listWidth: 140,
       showInList: false,
     },
     {
-      name: 'counterparty_name',
+      // 由页面适配器按 supplier_id 反查名称回填
+      name: 'supplier_name',
       label: i18n.t('finance.payment.k8'),
       type: 'text',
+      hideInForm: true,
       listWidth: 140,
     },
     {
-      name: 'amount',
+      // 后端 total_amount；页面适配器按明细 payment_amount 合计回填
+      name: 'total_amount',
       label: i18n.t('finance.payment.k9'),
       type: 'number',
       required: true,
@@ -65,9 +130,25 @@ export const paymentSchema: EntitySchema = {
         return React.createElement(
           'span',
           { style },
-          `¥${((row.amount as number) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
+          `¥${((row.total_amount as number) || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
         );
       },
+    },
+    {
+      name: 'currency',
+      label: i18n.t('finance.payment.currency'),
+      type: 'select',
+      defaultValue: 'CNY',
+      options: {
+        type: 'static',
+        options: [
+          { value: 'CNY', label: 'CNY' },
+          { value: 'USD', label: 'USD' },
+          { value: 'EUR', label: 'EUR' },
+        ],
+      },
+      listWidth: 80,
+      showInList: false,
     },
     {
       name: 'payment_date',
@@ -76,11 +157,26 @@ export const paymentSchema: EntitySchema = {
       listWidth: 120,
     },
     {
+      // 后端 bank_account_no（原 bank_account 无处落库）
+      name: 'bank_account_no',
+      label: i18n.t('finance.payment.k17'),
+      type: 'text',
+      listWidth: 140,
+    },
+    {
+      name: 'bank_name',
+      label: i18n.t('finance.payment.bank_name'),
+      type: 'text',
+      listWidth: 140,
+      showInList: false,
+    },
+    {
       name: 'status',
       label: i18n.t('finance.payment.k11'),
       type: 'select',
       defaultValue: 'draft',
       readonly: true,
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -95,13 +191,8 @@ export const paymentSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'bank_account',
-      label: i18n.t('finance.payment.k17'),
-      type: 'text',
-      listWidth: 140,
-    },
-    {
-      name: 'description',
+      // 后端 remark（原 description 无处落库）
+      name: 'remark',
       label: i18n.t('finance.payment.k18'),
       type: 'textarea',
       listWidth: 150,
@@ -109,16 +200,18 @@ export const paymentSchema: EntitySchema = {
     },
   ],
 
+  nestedTables: [paymentItemsTable],
+
   list: {
     columns: [
       'payment_no',
-      'payment_type',
-      'counterparty_name',
-      'amount',
+      'payment_method',
+      'supplier_name',
+      'total_amount',
       'payment_date',
       'status',
     ],
-    searchFields: ['payment_no', 'counterparty_name'],
+    searchFields: ['payment_no', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -141,7 +234,7 @@ export const paymentSchema: EntitySchema = {
     },
     filters: [
       {
-        id: 'payment_type',
+        id: 'payment_method',
         label: i18n.t('finance.payment.k24'),
         type: 'select',
         options: [
@@ -169,20 +262,20 @@ export const paymentSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create', 'edit', 'detail', 'delete'],
+  actions: ['create', 'edit', 'detail'],
 
   formSections: [
     {
       title: i18n.t('finance.payment.k37'),
-      fields: ['payment_no', 'payment_type', 'counterparty_id'],
+      fields: ['payment_method', 'supplier_id', 'currency'],
     },
     {
       title: i18n.t('finance.payment.k38'),
-      fields: ['amount', 'payment_date', 'bank_account'],
+      fields: ['total_amount', 'payment_date', 'bank_account_no', 'bank_name'],
     },
     {
       title: i18n.t('finance.payment.k39'),
-      fields: ['status', 'description'],
+      fields: ['remark'],
     },
   ],
 

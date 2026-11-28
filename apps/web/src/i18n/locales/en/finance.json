@@ -3346,5 +3346,14 @@
   "finance.finance_expense_page.pay_success": "Payment recorded",
   "finance.finance_expense_page.pay_failed": "Payment failed",
   "finance.finance_expense_page.pay_missing_id": "Missing record id, cannot pay",
-  "finance.nav.finance-account-balance-report_desc": "Query account balance by company and period"
+  "finance.nav.finance-account-balance-report_desc": "Query account balance by company and period",
+  "finance.payment.items_title": "Payment Items",
+  "finance.payment.item.invoice_no": "Invoice No.",
+  "finance.payment.item.payable_amount": "Payable Amount",
+  "finance.payment.item.payment_amount": "Payment Amount",
+  "finance.payment.item.remark": "Remark",
+  "finance.payment.item.add": "Add Item",
+  "finance.payment.items_required": "Please add at least one payment item",
+  "finance.payment.currency": "Currency",
+  "finance.payment.bank_name": "Bank Name"
 }
