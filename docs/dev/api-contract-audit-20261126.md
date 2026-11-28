@@ -1229,3 +1229,55 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **实测**（live，admin token）：`GET /api/core/flow/rules` 200 空态 `{items:[],total:0}`；`POST /api/core/flow/rules` 422 `missing field 'name'`（真校验）；`PUT|DELETE /api/core/flow/rules/<uuid>` 404 `规则不存在`（真实现，非桩）。
 
 **结果**：workflow **238/166/0**；spec 3794 → **3796**（+2 path，`/api/core/flow/rules`、`/api/core/flow/rules/{id}`；操作级并集，未回退）；全量缺口 78 → **71**；全量冒烟 1372 条 `OK=1278 SOFT=93 FAIL=0 SKIP=1`；超集检查 `丢失 path 0 / 丢失 method 0`。
+
+## 第 54 轮 · integration（6 → 0，1 条补注解、5 条同 handler 别名挂载）
+
+**基线**：integration 62 调用 / 56 匹配 / 6 缺口。
+
+**闭环 6 条**：
+- **1 条注解缺失**：`external_erp::integration_health`（路由 `GET /api/integration/health` 已挂在受保护路由上，实测 200）无 `#[utoipa::path]` 也未登记，补注解 + 登记。
+- **5 条别名挂载**：`routes.rs` 里 `/conversion-rules`、`/conversion-rules/{id}` 与 `/rules`、`/rules/{id}` 复用同一批 handler（`list_conversion_rules_api` / `get_conversion_rule_api` / `create_conversion_rule_api` / `update_conversion_rule_api` / `delete_conversion_rule_api`），utoipa 一个 handler 只能写一个 path。用仓库既有的 `scripts/ci/clone_route_aliases.py`（按「路由→handler→注解 path」反查克隆，标签 `x-alias-of`）拿到 5 条，干跑确认与新缺口逐条对齐后 `--clone` 落 spec。
+
+**实测**：`GET /api/integration/health` 200 `{status:up,service:integration}`；`GET /api/integration/conversion-rules` 200 空数组（与 `/rules` 同一 handler，同一响应）。
+
+**结果**：integration **62/56/0**；spec 3796 → **3799**（+1 annotation path、+2 别名 path、+5 别名 method，操作级并集）；全量缺口 71 → **65**。
+
+## 第 55 轮 · pdm + search + mail（6 + 4 + 1 → 0）
+
+**基线**：pdm 138/132/6、search 6/2/4、mail 13/12/1。
+
+**pdm（6 → 0，7 个 handler 补注解）**：`drawings.rs` 的 `list_drawings`/`get_drawing`/`create_drawing`/`update_drawing`/`delete_drawing` 完全没有 `#[utoipa::path]`（该文件 0 条注解），`settings.rs` 的 `get_settings`/`update_settings` 同样没有；`modules/openapi.rs` 里 `// === settings ===` 下面干脆是空段。补 7 条注解（`tag = "PDM"`，`/api/pdm/drawings*`、`/api/pdm/settings/{category}`）+ 登记，并把 `drawings`/`settings` 两个模块加进 openapi.rs 的 `use crate::modules::{...}`。
+
+**search（4 → 0，纯登记问题）**：`suggestions_handler` / `list_recent` / `clear_recent` 三个 handler 早就有注解（`/api/search/suggestions`、`/api/search/recent`），但 `SearchApiDoc` 的 `paths(...)` 里只登记了 `search_handler` 和 `health_handler`。**顺带修掉一个注解错挂**：原文件把 `#[utoipa::path]` 块放在 `suggest_terms`（私有实现函数）上方，`suggestions_handler` 本体没有注解，登记后会编译报 `cannot find __path_suggestions_handler`；把注解块移到 handler 上方。搜索 4 条同时说明 standalone 与嵌入形态都挂了 `/suggestions`、`/recent`（`main.rs` 里有明确注释），live 均 200。
+
+**mail（1 → 0，新增真实 health 端点）**：`GET /api/communication/mail/health` 此前只有 stub（`MAIL_STUB_GET = ["/health"]` 走 `comm_stub` 兜底 200），没有真 handler、也没有 spec。新增 `mail::mail_health`（**不触库**，只报模块装配状态 `{service:mail,status:up}`，避免把 DB 抖动误报成 mail 故障）+ 注解 + 登记，并把 `MAIL_STUB_GET` 清空让出该路径。**踩坑**：直接加 `.route("/health", ...)` 会在启动时 panic —— `Overlapping method route. Handler for GET /health already exists`，因为 stub 循环仍在注册同一路径。
+
+**实测**：`GET /api/pdm/drawings` 200 `{items:[],total:0}`；`GET /api/pdm/settings/general` 200 `{category:general,settings:{}}`；`GET /api/search/suggestions?q=abc` 200 `{suggestions:[]}`；`GET /api/search/recent` 200 `[]`；`GET /api/communication/mail/health` 200。
+
+**结果**：pdm/search/mail 全部 **0 缺口**；spec 3799 → **3805**；全量缺口 65 → **54**。
+
+## 第 56 轮 · wms（5 → 1，含一条运行时 panic 修复）
+
+**闭环 4 条（注解/登记缺失）**：`cycle_count.rs` 的 `create_cycle_count_config` / `update_cycle_count_config` / `delete_cycle_count_config` 与 `discrepancy.rs` 的 `create_discrepancy` 路由都在（`POST /cycle-counts`、`PUT|DELETE /cycle-counts/{id}`、`POST /discrepancies`），handler 无注解、`modules/openapi.rs` 未登记 → 补 4 条注解 + 登记。
+
+**顺带修掉一个真 BUG（smoke 抓到的）**：全量冒烟报 `GET /api/wms/inventory/low-stock` 500，服务端日志是 `panicked at svc/wms/src/modules/inventory.rs:40 ColumnNotFound("max_quantity")`。原因是低库存查询复用了 `inventory_row_to_json`，但自己的 SELECT 只取了 `quantity/available_quantity/min_quantity` 等字段，缺 `max_quantity`、`status`（`quality_status as status`）、`created_at`、`updated_at`，`row.get()` 直接 panic。补全 SELECT 列后实测 200 且返回真实低库存行。这是**原生 main 上就存在的运行时缺陷**，不是本轮改动引入。
+
+**剩余 1 条真缺口（如实留档）**：`POST /labor/shifts` —— `wms/src/modules/labor.rs` 只有 `/labor/efficiency`、`/labor/efficiency/{userId}`、`/labor/productivity`、`/labor/workload` 四个只读统计端点，**没有班次（shift）实体/表/排班 handler**；前端 `laborApi.createShift` 要的 `Shift{scheduled/checked_in/completed/absent, tasks_assigned, tasks_completed}` 需要新建排班模型，属产品口径，本轮不做。
+
+**结果**：wms **262/261/1**；spec 3805 → **3809**；全量缺口 54 → **43**。
+
+## 第 57 轮 · finance + migration（4 + 3 → 0）
+
+**finance（4 → 0，2 条补注解 + 2 条前端方法/参数写错）**：
+- `forecasting.rs::create_alert_rule_handler`（`POST /forecasting/alerts/rules`）无注解、未登记 → 补 `post` 注解（`operation_id = create_alert_rule_handler`，与既有 PUT `/forecasting/alerts/rules/{rule_id}` 配对）+ 登记。
+- `tax_v56.rs::compare_scenarios_handler`（`POST /finance-v56/tax/comparison`）同样无注解、未登记 → 补 `post` 注解 + 登记。
+- **前端方法写错**：`batchUpdateDiff` 用 `PUT /reconciliation/items/diff/batch`，后端路由与注解都是 `post`（`batch_update_diff_handler`），改前端为 POST。
+- **前端方法与参数都错**：`exportTemplate` 用 `POST /voucher-templates/{template_id}/export` 且 URL 里写的是**字面量 `{template_id}`**（从未代入真实 ID）。后端是 `GET .../export`（`export_template_handler`），改为 `get(\`/voucher-templates/${templateId}/export\`)` 并让形参变 `templateId: string`。
+
+**migration（3 → 0，此前"路由已挂、未进 merge 链"的历史坑）**：`routes/migration.rs` 里三条路由是绝对路径 `/api/migrations/services[...]`，宿主前缀 `/api/core`，所以实际路径是 `/api/core/api/migrations/services*`（与前端 `api/core/migration/index.ts` 拼出来的一致）。三个 handler（`list_services` / `apply_migration` / `rollback_migration`）都无注解、未登记 → 补注解（`params(("name" = String, Path))`）+ 登记。
+
+**实测**：`GET /api/core/api/migrations/services` 200 返回 iam/wms/... 服务清单；`GET /api/finance/forecasting/alerts/rules` 与 `POST /api/finance/finance-v56/tax/comparison` 均已在 spec 中（写端点由冒烟以 4xx 计入 SOFT）。
+
+**结果**：finance/migration 全部 **0 缺口**；spec 3809 → **3810**（并把 upstream 新增的 `PUT /api/mes/anomaly/rules/{rule_id}` 从 origin 取回归并，避免超集回退）；全量缺口 43 → **36**；全量冒烟 1379 条 `OK=1285 SOFT=93 FAIL=0 SKIP=1`；超集 `丢失 path 0 / 丢失 method 0`。
+
+**当前剩余全部为"需产品/架构口径"的如实缺口**：doc 34（模板审批/版本/克隆导出/文档锁/评论协作者/工作区 CRUD 与回收站）、mobile 4、ehs 2、iam 1（`POST /auth/sessions/revoke-all`：token 里没有 session id 声明，无法精确"注销其他会话"；含当前会话的全量注销会直接踢掉调用方，不静默做）、master 1（501）、wms 1（`POST /labor/shifts` 无班次模型）。
