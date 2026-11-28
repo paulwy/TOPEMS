@@ -3,7 +3,7 @@
 use axum::{
     extract::{Query, State},
     http::HeaderMap,
-    routing::{delete, get, post},
+    routing::{delete, get},
     Extension, Json, Router,
 };
 use chrono::{DateTime, Utc};

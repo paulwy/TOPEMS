@@ -282,6 +282,7 @@
   "mes.anomaly_detection_page.k59": "启用此规则",
   "mes.anomaly_detection_page.k60": "取消",
   "mes.anomaly_detection_page.k61": "保存",
+  "mes.anomaly_detection_page.k62": "阈值必须是有效数字",
   "mes.energy_management_page.k0": "数据已刷新",
   "mes.energy_management_page.k1": "成功",
   "mes.energy_management_page.k2": "报告导出成功",
