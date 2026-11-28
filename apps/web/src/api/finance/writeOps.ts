@@ -47,7 +47,7 @@ export const financeWriteApi = {
   batchUpdateDiff: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.put('/reconciliation/items/diff/batch', data ?? {}),
+    apiClient.finance.post('/reconciliation/items/diff/batch', data ?? {}),
   createAlertRule: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -63,9 +63,9 @@ export const financeWriteApi = {
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/approvals/approve', data ?? {}),
   exportTemplate: async (
-    data?: Record<string, unknown>
+    templateId: string
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.post('/voucher-templates/{template_id}/export', data ?? {}),
+    apiClient.finance.get(`/voucher-templates/${templateId}/export`),
   importVouchers: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

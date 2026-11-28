@@ -87,6 +87,9 @@ pub struct Permission {
     ),
     paths(
         // backfill: 路由已挂、此前未登记
+        crate::modules::migration::handlers::list_services,
+        crate::modules::migration::handlers::apply_migration,
+        crate::modules::migration::handlers::rollback_migration,
         crate::modules::iam::auth::delete_session,
         crate::modules::iam::auth::get_password_policy,
         crate::modules::iam::auth::get_security_settings,
