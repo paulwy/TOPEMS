@@ -922,9 +922,10 @@ pub async fn list_low_stock_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, min_quantity, reorder_point, warehouse_id, location_id,
-               batch_number, expiry_date, total_value
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, min_quantity, max_quantity, reorder_point,
+               quality_status as status, warehouse_id, location_id,
+               batch_number, expiry_date, total_value, created_at, updated_at
         FROM wms.inventory
         WHERE (min_quantity IS NOT NULL AND quantity <= min_quantity)
            OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)
