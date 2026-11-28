@@ -256,6 +256,11 @@ pub struct Permission {
         crate::modules::file::manage::get_file_stats,
         crate::modules::file::manage::export_files,
         crate::modules::flow::variable::get_global_variables,
+        crate::modules::flow::rule::list_rules,
+        crate::modules::flow::rule::get_rule,
+        crate::modules::flow::rule::create_rule,
+        crate::modules::flow::rule::update_rule,
+        crate::modules::flow::rule::delete_rule,
         crate::modules::flow::rule::batch_update_rules,
         // ===== Core tenant（租户管理全家桶，真实现但此前零注解零登记）=====
         crate::modules::tenant::handlers::activate_module,

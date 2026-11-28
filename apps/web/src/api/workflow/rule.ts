@@ -39,7 +39,7 @@ export const ruleApi = {
   },
 
   batchUpdate: (data: { rules: WorkflowRule[] }) => {
-    return apiClient.workflow.post('/rules/batch', data);
+    return apiClient.workflow.post('/rules/batch-update', data);
   },
 
   testRule: (id: string, data: Record<string, unknown>) => {

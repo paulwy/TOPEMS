@@ -1215,3 +1215,17 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - `GET /sync-records/{id}/details`：表 `ehs.qa_ehs_sync_records` 只有单条记录（payload/response/error_msg），**没有明细子表**；"明细列表"要么新建表、要么把 payload 展开假造多条，后者属于造假，不做。
 
 **结果**：ehs **262/259/2**；spec 3793 → **3794**（+5 方法、+1 path）；全量缺口 83 → **81**。
+
+## 第 53 轮 · workflow（7 → 0，5 条补注解补登记、2 条前端路径名写错）
+
+**基线**：workflow 238 调用 / 166 匹配 / 7 缺口。后端真身在 `svc/unified-core/src/modules/flow/*`，路由集中写在 `svc/unified-core/src/routes/flow.rs`，spec 前缀 `/api/core/flow`。
+
+**闭环 5 条（后端注解/登记缺失，路由与实现都在）**：`GET /rules`、`GET /rules/{id}`、`POST /rules`、`PUT /rules/{id}`、`DELETE /rules/{id}` —— `flow/rule.rs` 的 `list_rules` / `get_rule` / `create_rule` / `update_rule` / `delete_rule` 五个 CRUD handler **完全没有 `#[utoipa::path]`**，且 `modules/openapi.rs` 只登记了同类文件里的 `batch_update_rules` / `get_rules_by_workflow` / `get_rules_by_node` / `get_rules_by_type` / `activate_rule` / `deactivate_rule`。本轮给 5 个 handler 补注解（`tag = "flow-rule"`）并登记；顺带踩到 `CreateRuleRequest` / `UpdateRuleRequest` 只有 `#[derive(Debug, Deserialize)]`，`request_body` 引用会编译失败，补 `ToSchema`（文件里本来就有 `use utoipa::ToSchema;`，重复 import 会报 `E0252`）。
+
+**闭环 2 条（前端路径名写错，后端真名不同）**：
+- `apps/web/src/api/workflow/rule.ts`：`POST /rules/batch` → `POST /rules/batch-update`（后端路由与 `BatchUpdateRulesRequest` 早就在，请求体 `{ rules: WorkflowRule[] }` 与前端一致）。
+- `apps/web/src/api/workflow/definition.ts`：`POST /workflows/import`（后端没有这个路由）→ `POST /templates/import`；同时把形参从 `FormData` 改成 `Record<string, unknown>`，因为 `flow/template.rs::import_template` 收的是 `Json<serde_json::Value>`，原写法即使路径对了也会在运行时被 415 挡掉。
+
+**实测**（live，admin token）：`GET /api/core/flow/rules` 200 空态 `{items:[],total:0}`；`POST /api/core/flow/rules` 422 `missing field 'name'`（真校验）；`PUT|DELETE /api/core/flow/rules/<uuid>` 404 `规则不存在`（真实现，非桩）。
+
+**结果**：workflow **238/166/0**；spec 3794 → **3796**（+2 path，`/api/core/flow/rules`、`/api/core/flow/rules/{id}`；操作级并集，未回退）；全量缺口 78 → **71**；全量冒烟 1372 条 `OK=1278 SOFT=93 FAIL=0 SKIP=1`；超集检查 `丢失 path 0 / 丢失 method 0`。

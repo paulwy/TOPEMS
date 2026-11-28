@@ -89,7 +89,7 @@ pub struct RuleListQuery {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct CreateRuleRequest {
     pub name: String,
     pub workflow_id: Option<Uuid>,
@@ -102,7 +102,7 @@ pub struct CreateRuleRequest {
     pub description: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateRuleRequest {
     pub name: Option<String>,
     pub workflow_id: Option<Uuid>,
@@ -120,6 +120,13 @@ pub struct BatchUpdateRulesRequest {
     pub rules: Vec<WorkflowRule>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["flow:rule:read"])),
+    path = "/api/core/flow/rules",
+    tag = "flow-rule",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_rules(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -203,6 +210,16 @@ pub async fn list_rules(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["flow:rule:read"])),
+    path = "/api/core/flow/rules/{id}",
+    params(
+        ("id" = String, Path, description = "规则 ID")
+    ),
+    tag = "flow-rule",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_rule(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -242,6 +259,14 @@ pub async fn get_rule(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["flow:rule:read"])),
+    path = "/api/core/flow/rules",
+    request_body = CreateRuleRequest,
+    tag = "flow-rule",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_rule(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -303,6 +328,17 @@ pub async fn create_rule(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["flow:rule:read"])),
+    path = "/api/core/flow/rules/{id}",
+    params(
+        ("id" = String, Path, description = "规则 ID")
+    ),
+    request_body = UpdateRuleRequest,
+    tag = "flow-rule",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_rule(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -363,6 +399,16 @@ pub async fn update_rule(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["flow:rule:read"])),
+    path = "/api/core/flow/rules/{id}",
+    params(
+        ("id" = String, Path, description = "规则 ID")
+    ),
+    tag = "flow-rule",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_rule(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
