@@ -17,7 +17,10 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/environment", get(list_environment_overview).post(create_record))
+        .route(
+            "/environment",
+            get(list_environment_overview).post(create_record),
+        )
         .route(
             "/environment/monitors",
             get(list_environment_monitors).post(create_record),

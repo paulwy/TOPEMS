@@ -1800,7 +1800,7 @@
   "mobile.mobile_quality_page.error_report": "Failed to report defect, please retry",
   "mobile.mobile_quality_page.error_update_task": "Failed to update task status, please retry",
   "mobile.mobile_home_page.todo_tasks": "Pending tasks",
-  "mobile.mobile_home_page.todo_approvals": "Pending approvals",
+  "mobile.mobile_home_page.todo_approvals": "Pending Approval",
   "mobile.mobile_home_page.todo_count": "{{count}} item(s)",
   "mobile.mobile_home_page.no_todo": "No pending items",
   "mobile.mobile_home_page.no_activity": "No activity yet",

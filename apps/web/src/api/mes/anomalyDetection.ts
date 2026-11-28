@@ -106,9 +106,9 @@ export const anomalyDetectionApi = {
     return apiClient.mes.get(`/anomaly/rules/${ruleId}`);
   },
 
-  /** 更新预警规则 */
-  updateRule: async (req: UpdateRuleRequest): Promise<ApiResponse<unknown>> => {
-    return apiClient.mes.put('/anomaly/rules', req);
+  /** 更新预警规则（按规则 ID 落库，保存后下一次扫描生效） */
+  updateRule: async (ruleId: string, req: UpdateRuleRequest): Promise<ApiResponse<AnomalyRule>> => {
+    return apiClient.mes.put(`/anomaly/rules/${ruleId}`, req);
   },
 
   /** 手动触发异常扫描 */

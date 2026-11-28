@@ -282,6 +282,7 @@
   "mes.anomaly_detection_page.k59": "Enable This Rule",
   "mes.anomaly_detection_page.k60": "Cancel",
   "mes.anomaly_detection_page.k61": "Save",
+  "mes.anomaly_detection_page.k62": "Thresholds must be valid numbers",
   "mes.energy_management_page.k0": "Data refreshed",
   "mes.energy_management_page.k1": "Success",
   "mes.energy_management_page.k2": "Report exported successfully",
