@@ -103,7 +103,7 @@ pub struct AnomalyQueryParams {
     pub status: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 pub struct UpdateRuleRequest {
     pub warning_threshold: Option<f64>,
     pub critical_threshold: Option<f64>,
@@ -120,11 +120,11 @@ pub fn create_routes() -> Router<AppState> {
             "/anomaly/equipment/{equipment_id}",
             get(get_equipment_anomalies),
         )
+        .route("/anomaly/rules", get(list_anomaly_rules))
         .route(
-            "/anomaly/rules",
-            get(list_anomaly_rules).put(update_anomaly_rule),
+            "/anomaly/rules/{rule_id}",
+            get(get_anomaly_rule).put(update_anomaly_rule),
         )
-        .route("/anomaly/rules/{rule_id}", get(get_anomaly_rule))
         .route("/anomaly/scan", post(trigger_anomaly_scan))
         .route("/anomaly/trend", get(get_anomaly_trend))
         // APV-4: 异常处置审批端点
@@ -179,21 +179,28 @@ pub async fn list_anomaly_alerts(
     };
 
     // 并行检测各类异常
-    let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id).await {
+    let rules = match load_rule_set(&mut scope, tenant_id).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+        }
+    };
+    let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("设备异常检测失败: {e}");
             return ApiResponse::server_error(&format!("设备异常检测失败: {e}"));
         }
     };
-    let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id).await {
+    let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("质量异常检测失败: {e}");
             return ApiResponse::server_error(&format!("质量异常检测失败: {e}"));
         }
     };
-    let production_alerts = match detect_production_anomalies(&mut scope, tenant_id).await {
+    let production_alerts = match detect_production_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("生产异常检测失败: {e}");
@@ -278,7 +285,14 @@ pub async fn get_anomaly_summary(
         }
     };
 
-    let all_alerts = match collect_all_alerts(&mut scope, tenant_id).await {
+    let rules = match load_rule_set(&mut scope, tenant_id).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+        }
+    };
+    let all_alerts = match collect_all_alerts(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("异常检测失败: {e}");
@@ -376,7 +390,14 @@ pub async fn get_equipment_anomalies(
         }
     };
 
-    let all_alerts = match collect_all_alerts(&mut scope, get_tenant_id(&claims)).await {
+    let rules = match load_rule_set(&mut scope, get_tenant_id(&claims)).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+        }
+    };
+    let all_alerts = match collect_all_alerts(&mut scope, get_tenant_id(&claims), &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("异常检测失败: {e}");
@@ -403,11 +424,27 @@ pub async fn get_equipment_anomalies(
     tag = "AnomalyDetection"
 )]
 pub async fn list_anomaly_rules(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<AnomalyRule>> {
-    let rules = default_rules();
-    ApiResponse::success(rules, "预警规则列表获取成功")
+    let tenant_id = get_tenant_id(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立事务作用域失败: {}", e);
+            return ApiResponse::server_error("读取预警规则失败");
+        }
+    };
+    match load_effective_rules(&mut scope, tenant_id).await {
+        Ok(rules) => ApiResponse::success(rules, "预警规则列表获取成功"),
+        Err(e) => ApiResponse::server_error(&e),
+    }
 }
 
 /// 获取单个预警规则
@@ -425,11 +462,28 @@ pub async fn list_anomaly_rules(
     tag = "AnomalyDetection"
 )]
 pub async fn get_anomaly_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
     axum::extract::Path(rule_id): axum::extract::Path<String>,
 ) -> ApiResponse<AnomalyRule> {
-    let rules = default_rules();
+    let tenant_id = get_tenant_id(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立事务作用域失败: {}", e);
+            return ApiResponse::server_error("读取预警规则失败");
+        }
+    };
+    let rules = match load_effective_rules(&mut scope, tenant_id).await {
+        Ok(rules) => rules,
+        Err(e) => return ApiResponse::server_error(&e),
+    };
     if let Some(rule) = rules.into_iter().find(|r| r.id == rule_id) {
         ApiResponse::success(rule, "预警规则获取成功")
     } else {
@@ -437,39 +491,103 @@ pub async fn get_anomaly_rule(
     }
 }
 
-/// 更新预警规则
+/// 更新预警规则（按 rule_id 落库，写入后立即生效于下一次扫描）
 #[utoipa::path(
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["mes:anomaly:write"])),
     put,
-    path = "/anomaly/rules",
-    tag = "mes",
-    responses((status = 200, description = "OK"))
+    path = "/anomaly/rules/{rule_id}",
+    params(
+        ("rule_id" = String, Path, description = "规则ID")
+    ),
+    request_body = UpdateRuleRequest,
+    tag = "AnomalyDetection",
+    responses(
+        (status = 200, description = "规则已保存", body = serde_json::Value),
+        (status = 400, description = "阈值非法"),
+        (status = 404, description = "规则不存在")
+    )
 )]
 pub async fn update_anomaly_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(rule_id): axum::extract::Path<String>,
     Json(req): Json<UpdateRuleRequest>,
-) -> ApiResponse<serde_json::Value> {
-    // 实际项目中应持久化到数据库
-    let mut updated_fields = serde_json::Map::new();
-    if let Some(v) = req.warning_threshold {
-        updated_fields.insert("warning_threshold".into(), v.into());
-    }
-    if let Some(v) = req.critical_threshold {
-        updated_fields.insert("critical_threshold".into(), v.into());
-    }
-    if let Some(v) = req.enabled {
-        updated_fields.insert("enabled".into(), v.into());
+) -> ApiResponse<AnomalyRule> {
+    let tenant_id = get_tenant_id(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立事务作用域失败: {}", e);
+            return ApiResponse::server_error("保存预警规则失败");
+        }
+    };
+
+    // 只在「内置已定义」的规则上写：不允许凭空造规则名
+    let Some(base) = default_rules().into_iter().find(|r| r.id == rule_id) else {
+        return ApiResponse::not_found(&format!("预警规则 {} 不存在", rule_id));
+    };
+    let persisted = match load_persisted_rules(&mut scope, tenant_id).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::server_error(&e),
+    };
+    let current = persisted
+        .iter()
+        .find(|p| p.id == rule_id)
+        .cloned()
+        .unwrap_or_else(|| base.clone());
+
+    let warning = req.warning_threshold.unwrap_or(current.warning_threshold);
+    let critical = req.critical_threshold.unwrap_or(current.critical_threshold);
+    let enabled = req.enabled.unwrap_or(current.enabled);
+    if let Err(msg) = validate_thresholds(&base, warning, critical) {
+        return ApiResponse::bad_request(&msg);
     }
 
-    tracing::info!("预警规则更新: {:?}", updated_fields);
+    let saved = sqlx::query(
+        r#"
+        INSERT INTO mes.anomaly_rules
+            (tenant_id, rule_id, rule_type, metric_name,
+             warning_threshold, critical_threshold, window_size, enabled, description, updated_at)
+        VALUES ($1::uuid, $2, $3, $4, $5::float8, $6::float8, $7, $8, $9, NOW())
+        ON CONFLICT (tenant_id, rule_id) DO UPDATE SET
+            warning_threshold = EXCLUDED.warning_threshold,
+            critical_threshold = EXCLUDED.critical_threshold,
+            window_size = EXCLUDED.window_size,
+            enabled = EXCLUDED.enabled,
+            updated_at = NOW()
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(&base.id)
+    .bind(&base.rule_type)
+    .bind(&base.metric_name)
+    .bind(warning)
+    .bind(critical)
+    .bind(base.window_size)
+    .bind(enabled)
+    .bind(&base.description)
+    .execute(&mut scope)
+    .await;
+
+    if let Err(e) = saved {
+        tracing::error!("保存预警规则失败: {e}");
+        return ApiResponse::server_error(&format!("保存预警规则失败: {e}"));
+    }
 
     ApiResponse::success(
-        serde_json::json!({
-            "updated": true,
-            "fields": updated_fields,
-        }),
-        "预警规则更新成功",
+        AnomalyRule {
+            warning_threshold: warning,
+            critical_threshold: critical,
+            enabled,
+            ..base
+        },
+        "预警规则已保存，下一次扫描起生效",
     )
 }
 
@@ -505,21 +623,28 @@ pub async fn trigger_anomaly_scan(
         }
     };
 
-    let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id).await {
+    let rules = match load_rule_set(&mut scope, tenant_id).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("读取预警规则失败: {e}");
+            return ApiResponse::server_error(&format!("读取预警规则失败: {e}"));
+        }
+    };
+    let equipment_alerts = match detect_equipment_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("设备异常检测失败: {e}");
             return ApiResponse::server_error(&format!("设备异常检测失败: {e}"));
         }
     };
-    let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id).await {
+    let quality_alerts = match detect_quality_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("质量异常检测失败: {e}");
             return ApiResponse::server_error(&format!("质量异常检测失败: {e}"));
         }
     };
-    let production_alerts = match detect_production_anomalies(&mut scope, tenant_id).await {
+    let production_alerts = match detect_production_anomalies(&mut scope, tenant_id, &rules).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("生产异常检测失败: {e}");
@@ -609,11 +734,12 @@ pub async fn get_anomaly_trend(
 async fn collect_all_alerts(
     scope: &mut ScopedTxn<'_>,
     tenant_id: uuid::Uuid,
+    rules: &AnomalyRuleSet,
 ) -> Result<Vec<AnomalyAlert>, String> {
     let mut alerts = Vec::new();
-    alerts.extend(detect_equipment_anomalies(scope, tenant_id).await?);
-    alerts.extend(detect_quality_anomalies(scope, tenant_id).await?);
-    alerts.extend(detect_production_anomalies(scope, tenant_id).await?);
+    alerts.extend(detect_equipment_anomalies(scope, tenant_id, rules).await?);
+    alerts.extend(detect_quality_anomalies(scope, tenant_id, rules).await?);
+    alerts.extend(detect_production_anomalies(scope, tenant_id, rules).await?);
     Ok(alerts)
 }
 
@@ -623,6 +749,7 @@ async fn collect_all_alerts(
 async fn detect_equipment_anomalies(
     scope: &mut ScopedTxn<'_>,
     tenant_id: uuid::Uuid,
+    rules: &AnomalyRuleSet,
 ) -> Result<Vec<AnomalyAlert>, String> {
     let mut alerts = Vec::new();
     let mut failures: Vec<String> = Vec::new();
@@ -667,23 +794,28 @@ async fn detect_equipment_anomalies(
         let vib_v = vibration.unwrap_or(f64::NAN);
         let noise_v = noise.unwrap_or(f64::NAN);
 
-        // 即时阈值检测
-        if temp_v > 80.0 {
-            let severity = if temp_v > 95.0 { "critical" } else { "warning" };
+        // 即时阈值检测（阈值取自租户规则，未配置即用内置默认）
+        let temp_rule = rules.thresholds("temperature");
+        if temp_rule.enabled && temp_v > temp_rule.warning_threshold {
+            let severity = if temp_v > temp_rule.critical_threshold {
+                "critical"
+            } else {
+                "warning"
+            };
             alerts.push(AnomalyAlert {
                 id: format!("equip_overheat_{}_{}", eq_id, Utc::now().timestamp()),
                 anomaly_type: "equipment_overheat".to_string(),
                 severity: severity.to_string(),
                 title: format!("设备 {} 温度异常", eq_name),
                 description: format!(
-                    "设备 {} 当前温度 {:.1}°C，超出安全阈值 80°C",
-                    eq_name, temp_v
+                    "设备 {} 当前温度 {:.1}°C，超出警戒阈值 {:.1}°C",
+                    eq_name, temp_v, temp_rule.warning_threshold
                 ),
                 source_id: eq_id.to_string(),
                 source_name: eq_name.clone(),
                 metric_name: "temperature".to_string(),
                 metric_value: temp_v,
-                threshold_value: 80.0,
+                threshold_value: temp_rule.warning_threshold,
                 trend: "rising".to_string(),
                 detected_at: Utc::now(),
                 status: if status == "abnormal" {
@@ -696,22 +828,27 @@ async fn detect_equipment_anomalies(
             });
         }
 
-        if vib_v > 7.0 {
-            let severity = if vib_v > 10.0 { "critical" } else { "warning" };
+        let vib_rule = rules.thresholds("vibration");
+        if vib_rule.enabled && vib_v > vib_rule.warning_threshold {
+            let severity = if vib_v > vib_rule.critical_threshold {
+                "critical"
+            } else {
+                "warning"
+            };
             alerts.push(AnomalyAlert {
                 id: format!("equip_vibration_{}_{}", eq_id, Utc::now().timestamp()),
                 anomaly_type: "equipment_vibration".to_string(),
                 severity: severity.to_string(),
                 title: format!("设备 {} 振动异常", eq_name),
                 description: format!(
-                    "设备 {} 振动值 {:.2}mm/s，超出安全阈值 7.0mm/s",
-                    eq_name, vib_v
+                    "设备 {} 振动值 {:.2}mm/s，超出警戒阈值 {:.2}mm/s",
+                    eq_name, vib_v, vib_rule.warning_threshold
                 ),
                 source_id: eq_id.to_string(),
                 source_name: eq_name.clone(),
                 metric_name: "vibration".to_string(),
                 metric_value: vib_v,
-                threshold_value: 7.0,
+                threshold_value: vib_rule.warning_threshold,
                 trend: "rising".to_string(),
                 detected_at: Utc::now(),
                 status: "detected".to_string(),
@@ -719,8 +856,9 @@ async fn detect_equipment_anomalies(
             });
         }
 
-        if noise_v > 85.0 {
-            let severity = if noise_v > 95.0 {
+        let noise_rule = rules.thresholds("noise_level");
+        if noise_rule.enabled && noise_v > noise_rule.warning_threshold {
+            let severity = if noise_v > noise_rule.critical_threshold {
                 "critical"
             } else {
                 "warning"
@@ -731,14 +869,14 @@ async fn detect_equipment_anomalies(
                 severity: severity.to_string(),
                 title: format!("设备 {} 噪音异常", eq_name),
                 description: format!(
-                    "设备 {} 噪音值 {:.1}dB，超出安全阈值 85dB",
-                    eq_name, noise_v
+                    "设备 {} 噪音值 {:.1}dB，超出警戒阈值 {:.1}dB",
+                    eq_name, noise_v, noise_rule.warning_threshold
                 ),
                 source_id: eq_id.to_string(),
                 source_name: eq_name.clone(),
                 metric_name: "noise_level".to_string(),
                 metric_value: noise_v,
-                threshold_value: 85.0,
+                threshold_value: noise_rule.warning_threshold,
                 trend: "stable".to_string(),
                 detected_at: Utc::now(),
                 status: "detected".to_string(),
@@ -818,9 +956,11 @@ async fn detect_equipment_anomalies(
         }
     }
 
-    // 2. 基于设备 OEE 下降检测
-    let rows = match sqlx::query(
-        r#"
+    // 2. 基于设备 OEE 下降检测（警戒线取自租户规则）
+    let oee_rule = rules.thresholds("oee");
+    let rows = if oee_rule.enabled {
+        match sqlx::query(
+            r#"
         SELECT e.id, e.equipment_code AS equipment_no, e.equipment_name AS name,
                AVG(eo.oee)::numeric as avg_oee,
                MAX(eo.oee) as max_oee,
@@ -831,19 +971,23 @@ async fn detect_equipment_anomalies(
         WHERE eo.record_date >= CURRENT_DATE - INTERVAL '30 days'
           AND eo.tenant_id = $1::uuid
         GROUP BY e.id, e.equipment_code, e.equipment_name
-        HAVING AVG(eo.oee) < 0.60
+        HAVING AVG(eo.oee) < $2::float8
         "#,
-    )
-    .bind(tenant_id)
-    .fetch_all(&mut *scope)
-    .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!("设备 OEE 查询失败: {e}");
-            failures.push(format!("设备 OEE 查询失败: {e}"));
-            Vec::new()
+        )
+        .bind(tenant_id)
+        .bind(oee_rule.warning_threshold)
+        .fetch_all(&mut *scope)
+        .await
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::error!("设备 OEE 查询失败: {e}");
+                failures.push(format!("设备 OEE 查询失败: {e}"));
+                Vec::new()
+            }
         }
+    } else {
+        Vec::new()
     };
     for row in rows {
         let eq_id: uuid::Uuid = row.get("id");
@@ -855,7 +999,7 @@ async fn detect_equipment_anomalies(
             .map_err(|e| format!("数值解析失败: {e}"))?;
         let record_count: i64 = row.get("record_count");
 
-        let severity = if avg_oee < 0.40 {
+        let severity = if avg_oee < oee_rule.critical_threshold {
             "critical"
         } else {
             "warning"
@@ -866,16 +1010,17 @@ async fn detect_equipment_anomalies(
             severity: severity.to_string(),
             title: format!("设备 {} OEE 偏低", eq_name),
             description: format!(
-                "设备 {} 近 30 天平均 OEE 为 {:.1}%，低于 60% 警戒线（共 {} 条记录）",
+                "设备 {} 近 30 天平均 OEE 为 {:.1}%，低于 {:.1}% 警戒线（共 {} 条记录）",
                 eq_name,
                 avg_oee * 100.0,
+                oee_rule.warning_threshold * 100.0,
                 record_count
             ),
             source_id: eq_id.to_string(),
             source_name: eq_name,
             metric_name: "oee".to_string(),
             metric_value: avg_oee,
-            threshold_value: 0.60,
+            threshold_value: oee_rule.warning_threshold,
             trend: "stable".to_string(),
             detected_at: Utc::now(),
             status: "detected".to_string(),
@@ -955,13 +1100,16 @@ async fn detect_equipment_anomalies(
 async fn detect_quality_anomalies(
     scope: &mut ScopedTxn<'_>,
     tenant_id: uuid::Uuid,
+    rules: &AnomalyRuleSet,
 ) -> Result<Vec<AnomalyAlert>, String> {
     let mut alerts = Vec::new();
     let mut failures: Vec<String> = Vec::new();
 
-    // 1. 基于质量记录检测缺陷率异常
-    let rows = match sqlx::query(
-        r#"
+    // 1. 基于质量记录检测缺陷率异常（警戒线取自租户规则）
+    let defect_rule = rules.thresholds("defect_rate");
+    let rows = if defect_rule.enabled {
+        match sqlx::query(
+            r#"
         SELECT order_no, product_name,
                SUM(quantity) as total_qty,
                SUM(defective_quantity) as total_defective,
@@ -973,19 +1121,23 @@ async fn detect_quality_anomalies(
                    WHERE po.id = qr.order_id AND po.tenant_id = $1::uuid
                )
         GROUP BY order_no, product_name
-        HAVING SUM(quantity) > 0 AND SUM(defective_quantity)::float / SUM(quantity) > 0.05
+        HAVING SUM(quantity) > 0 AND SUM(defective_quantity)::float / SUM(quantity) > $2::float8
         "#,
-    )
-    .bind(tenant_id)
-    .fetch_all(&mut *scope)
-    .await
-    {
-        Ok(rows) => rows,
-        Err(e) => {
-            tracing::error!("质量缺陷率查询失败: {e}");
-            failures.push(format!("质量缺陷率查询失败: {e}"));
-            Vec::new()
+        )
+        .bind(tenant_id)
+        .bind(defect_rule.warning_threshold)
+        .fetch_all(&mut *scope)
+        .await
+        {
+            Ok(rows) => rows,
+            Err(e) => {
+                tracing::error!("质量缺陷率查询失败: {e}");
+                failures.push(format!("质量缺陷率查询失败: {e}"));
+                Vec::new()
+            }
         }
+    } else {
+        Vec::new()
     };
     for row in rows {
         let order_no: Option<String> = row.get("order_no");
@@ -1008,7 +1160,7 @@ async fn detect_quality_anomalies(
             0.0
         };
 
-        let severity = if defect_rate > 0.10 {
+        let severity = if defect_rate > defect_rule.critical_threshold {
             "critical"
         } else {
             "warning"
@@ -1036,7 +1188,7 @@ async fn detect_quality_anomalies(
             source_name,
             metric_name: "defect_rate".to_string(),
             metric_value: defect_rate,
-            threshold_value: 0.05,
+            threshold_value: defect_rule.warning_threshold,
             trend: "stable".to_string(),
             detected_at: Utc::now(),
             status: "detected".to_string(),
@@ -1121,9 +1273,15 @@ async fn detect_quality_anomalies(
 async fn detect_production_anomalies(
     scope: &mut ScopedTxn<'_>,
     tenant_id: uuid::Uuid,
+    rules: &AnomalyRuleSet,
 ) -> Result<Vec<AnomalyAlert>, String> {
     let mut alerts = Vec::new();
     let mut failures: Vec<String> = Vec::new();
+    let delay_rule = rules.thresholds("delay_days");
+    let stagnation_rule = rules.thresholds("stagnation_hours");
+    // 阈值是 f64（可能来自设置页），窗口参数必须转成整小时；上限已被 validate_thresholds 拦过
+    #[allow(clippy::cast_possible_truncation)]
+    let stagnation_window_hours = stagnation_rule.warning_threshold.round().max(1.0) as i64;
 
     // 1. 基于生产订单延期检测
     let rows = match sqlx::query(
@@ -1170,8 +1328,8 @@ async fn detect_production_anomalies(
             0
         };
 
-        if days_delay > 0 {
-            let severity = if days_delay > 7 {
+        if delay_rule.enabled && days_delay as f64 > delay_rule.warning_threshold {
+            let severity = if days_delay as f64 > delay_rule.critical_threshold {
                 "critical"
             } else {
                 "warning"
@@ -1195,7 +1353,7 @@ async fn detect_production_anomalies(
                 source_name: format!("订单 {}", order_no),
                 metric_name: "delay_days".to_string(),
                 metric_value: days_delay as f64,
-                threshold_value: 0.0,
+                threshold_value: delay_rule.warning_threshold,
                 trend: "rising".to_string(),
                 detected_at: Utc::now(),
                 status: "detected".to_string(),
@@ -1214,7 +1372,7 @@ async fn detect_production_anomalies(
         LEFT JOIN mes.work_stations ws ON ws.id = w.current_work_station_id
         WHERE w.status = 'in_progress'
           AND w.start_time IS NOT NULL
-          AND w.start_time < NOW() - INTERVAL '48 hours'
+          AND w.start_time < NOW() - ($2 || ' hours')::interval
           AND EXISTS (
                    SELECT 1 FROM mes.production_orders po
                    WHERE po.id = w.order_id AND po.tenant_id = $1::uuid
@@ -1222,6 +1380,7 @@ async fn detect_production_anomalies(
         "#,
     )
     .bind(tenant_id)
+    .bind(stagnation_window_hours)
     .fetch_all(&mut *scope)
     .await
     {
@@ -1270,7 +1429,7 @@ async fn detect_production_anomalies(
             source_name: format!("WIP {}", wip_no),
             metric_name: "stagnation_hours".to_string(),
             metric_value: hours_stuck as f64,
-            threshold_value: 48.0,
+            threshold_value: stagnation_rule.warning_threshold,
             trend: "stable".to_string(),
             detected_at: Utc::now(),
             status: "detected".to_string(),
@@ -1399,6 +1558,155 @@ async fn get_recent_anomaly_trend_days(
     }
 
     Ok(result)
+}
+
+/// 租户级阈值快照：`mes.anomaly_rules` 里有行就用行上的值，没有就回落内置默认。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RuleThresholds {
+    pub warning_threshold: f64,
+    pub critical_threshold: f64,
+    pub window_size: i32,
+    pub enabled: bool,
+}
+
+/// 一次扫描期间复用的规则视图（按 `metric_name` 索引）。
+#[derive(Debug, Clone)]
+pub struct AnomalyRuleSet {
+    by_metric: HashMap<String, RuleThresholds>,
+}
+
+impl AnomalyRuleSet {
+    pub fn from_rules(rules: &[AnomalyRule]) -> Self {
+        let by_metric = rules
+            .iter()
+            .map(|r| {
+                (
+                    r.metric_name.clone(),
+                    RuleThresholds {
+                        warning_threshold: r.warning_threshold,
+                        critical_threshold: r.critical_threshold,
+                        window_size: r.window_size,
+                        enabled: r.enabled,
+                    },
+                )
+            })
+            .collect();
+        Self { by_metric }
+    }
+
+    /// 未登记的指标按「未配置」处理：阈值为 NaN（比较恒假，不产生告警），
+    /// 绝不回落到 0 把一个不存在的指标判成越限。
+    pub fn thresholds(&self, metric: &str) -> RuleThresholds {
+        self.by_metric
+            .get(metric)
+            .copied()
+            .unwrap_or(RuleThresholds {
+                warning_threshold: f64::NAN,
+                critical_threshold: f64::NAN,
+                window_size: 1,
+                enabled: true,
+            })
+    }
+
+    pub fn is_enabled(&self, metric: &str) -> bool {
+        self.thresholds(metric).enabled
+    }
+}
+
+/// 读租户落在 `mes.anomaly_rules` 的规则行（不做任何默认值填充）。
+async fn load_persisted_rules(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: uuid::Uuid,
+) -> Result<Vec<AnomalyRule>, String> {
+    let rows = sqlx::query(
+        r#"
+        SELECT rule_id, rule_type, metric_name,
+               warning_threshold::float8 AS warning_threshold,
+               critical_threshold::float8 AS critical_threshold,
+               window_size, enabled, description
+        FROM mes.anomaly_rules
+        WHERE tenant_id = $1::uuid
+        "#,
+    )
+    .bind(tenant_id)
+    .fetch_all(&mut *scope)
+    .await
+    .map_err(|e| format!("读取预警规则失败: {e}"))?;
+
+    Ok(rows
+        .into_iter()
+        .map(|row| AnomalyRule {
+            id: row.get("rule_id"),
+            rule_type: row.get("rule_type"),
+            metric_name: row.get("metric_name"),
+            warning_threshold: row.get("warning_threshold"),
+            critical_threshold: row.get("critical_threshold"),
+            window_size: row.get("window_size"),
+            enabled: row.get("enabled"),
+            description: row.get("description"),
+        })
+        .collect())
+}
+
+/// 内置规则 + 租户落库值（按 rule_id 覆盖）→ 调用方看到的是"当前生效值"。
+fn merge_rules(defaults: Vec<AnomalyRule>, persisted: &[AnomalyRule]) -> Vec<AnomalyRule> {
+    defaults
+        .into_iter()
+        .map(|mut rule| {
+            if let Some(row) = persisted.iter().find(|p| p.id == rule.id) {
+                rule.warning_threshold = row.warning_threshold;
+                rule.critical_threshold = row.critical_threshold;
+                rule.window_size = row.window_size;
+                rule.enabled = row.enabled;
+            }
+            rule
+        })
+        .collect()
+}
+
+async fn load_effective_rules(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: uuid::Uuid,
+) -> Result<Vec<AnomalyRule>, String> {
+    let persisted = load_persisted_rules(scope, tenant_id).await?;
+    Ok(merge_rules(default_rules(), &persisted))
+}
+
+async fn load_rule_set(
+    scope: &mut ScopedTxn<'_>,
+    tenant_id: uuid::Uuid,
+) -> Result<AnomalyRuleSet, String> {
+    let rules = load_effective_rules(scope, tenant_id).await?;
+    Ok(AnomalyRuleSet::from_rules(&rules))
+}
+
+/// 校验一条规则的阈值方向与取值范围，并返回生效后的 (warning, critical)。
+fn validate_thresholds(rule: &AnomalyRule, warning: f64, critical: f64) -> Result<(), String> {
+    if !warning.is_finite() || !critical.is_finite() {
+        return Err("阈值必须是有限数值".to_string());
+    }
+    if warning == critical {
+        return Err("警戒阈值与严重阈值不能相同".to_string());
+    }
+    // OEE / 缺陷率是比率，越界即配置错误；其余是物理量，必须为正
+    if matches!(rule.metric_name.as_str(), "oee" | "defect_rate") {
+        for (name, v) in [("警戒", warning), ("严重", critical)] {
+            if !(0.0..=1.0).contains(&v) {
+                return Err(format!("{name}阈值必须在 0~1 之间（比率口径）"));
+            }
+        }
+    } else if warning <= 0.0 || critical <= 0.0 {
+        return Err("阈值必须大于 0".to_string());
+    }
+    // 越大越坏 vs 越小越坏
+    if rule.metric_name == "oee" {
+        if critical >= warning {
+            return Err("OEE 是越低越坏：严重阈值必须小于警戒阈值".to_string());
+        }
+    } else if critical <= warning {
+        return Err("严重阈值必须大于警戒阈值".to_string());
+    }
+    Ok(())
 }
 
 /// 默认预警规则
@@ -1718,6 +2026,62 @@ mod tests {
     }
 
     // ---- default_rules ----
+    #[test]
+    fn merge_rules_overrides_only_matching_ids() {
+        let defaults = default_rules();
+        let mut persisted = defaults[0].clone();
+        persisted.warning_threshold = 70.0;
+        persisted.critical_threshold = 88.0;
+        persisted.enabled = false;
+        // 未登记 rule_id 的行不得污染默认清单
+        let stranger = AnomalyRule {
+            id: "rule_not_exists".to_string(),
+            ..defaults[0].clone()
+        };
+        let merged = merge_rules(defaults.clone(), &[persisted, stranger]);
+
+        assert_eq!(merged.len(), defaults.len());
+        assert_eq!(merged[0].warning_threshold, 70.0);
+        assert_eq!(merged[0].critical_threshold, 88.0);
+        assert!(!merged[0].enabled);
+        assert_eq!(merged[1].warning_threshold, defaults[1].warning_threshold);
+    }
+
+    #[test]
+    fn validate_thresholds_rejects_inverted_and_out_of_range() {
+        let temp = default_rules()
+            .into_iter()
+            .find(|r| r.metric_name == "temperature")
+            .expect("temperature rule");
+        assert!(validate_thresholds(&temp, 80.0, 95.0).is_ok());
+        assert!(validate_thresholds(&temp, 95.0, 80.0).is_err());
+        assert!(validate_thresholds(&temp, 80.0, 80.0).is_err());
+        assert!(validate_thresholds(&temp, 0.0, 95.0).is_err());
+        assert!(validate_thresholds(&temp, f64::NAN, 95.0).is_err());
+        assert!(validate_thresholds(&temp, f64::INFINITY, 95.0).is_err());
+
+        // OEE 越低越坏，方向相反
+        let oee = default_rules()
+            .into_iter()
+            .find(|r| r.metric_name == "oee")
+            .expect("oee rule");
+        assert!(validate_thresholds(&oee, 0.60, 0.40).is_ok());
+        assert!(validate_thresholds(&oee, 0.40, 0.60).is_err());
+        // 比率口径超出 0~1 即配置错误
+        assert!(validate_thresholds(&oee, 1.5, 0.40).is_err());
+    }
+
+    #[test]
+    fn rule_set_never_invents_thresholds_for_unknown_metric() {
+        let rules = AnomalyRuleSet::from_rules(&default_rules());
+        assert_eq!(rules.thresholds("temperature").warning_threshold, 80.0);
+        let unknown = rules.thresholds("metric_not_configured");
+        assert!(unknown.warning_threshold.is_nan());
+        assert!(unknown.critical_threshold.is_nan());
+        // NaN 比较恒假：未配置的指标绝不产出告警
+        assert!(unknown.warning_threshold.partial_cmp(&100.0).is_none());
+    }
+
     #[test]
     fn default_rules_non_empty() {
         let rules = default_rules();

@@ -2446,7 +2446,7 @@
   "wms.policy.threshold.value_desc": "Alerts fire when quantity falls below this value",
   "wms.policy.threshold.severity": "Severity",
   "wms.policy.threshold.severity_desc": "Severity badge in the alert list",
-  "wms.policy.threshold.severity_info": "Info",
+  "wms.policy.threshold.severity_info": "Tip",
   "wms.policy.threshold.severity_warning": "Warning",
   "wms.policy.threshold.severity_critical": "Critical",
   "wms.policy.threshold.enabled": "Enable rule",
