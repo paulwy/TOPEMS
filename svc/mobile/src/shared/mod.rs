@@ -987,6 +987,16 @@ async fn list_patrol_records(
     )
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/mobile/scan-records",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 async fn list_scan_records(
     State(state): State<AppState>,
@@ -1068,6 +1078,16 @@ async fn create_scan_record(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/mobile/photo-evidences",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_photo_evidences(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1147,6 +1167,16 @@ async fn create_photo_evidence(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/mobile/audio-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_audio_recordings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1226,6 +1256,16 @@ async fn create_audio_recording(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/mobile/video-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_video_recordings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -158,6 +158,16 @@ pub fn sort_task_titles_by_priority_str(titles: &[(String, String)]) -> Vec<(Str
     entries
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/mobile/mobile-tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_all_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,

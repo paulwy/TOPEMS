@@ -1180,3 +1180,20 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
    - `orchestration.rs::create_plan_handler` 同样无注解——补 `post` 注解，path 用该文件全前缀风格 `/api/portal/orchestration/plan`，`request_body = CreatePlanRequest`（该 struct 已 `ToSchema`），并登记进 `openapi.rs`。
 
 **结果**：portal **122/122/0**；spec 3792 → **3793**（`/help/faqs/{id}` 的 delete 并入既有路径，新增 `/orchestration/plan`）；全量缺口 98 → **88**。
+
+---
+
+## 第 51 轮 · mobile（9 → 4，闭环 5 条，剩余 4 条如实留缺口）
+
+**基线**：mobile 151 调用 / 142 匹配 / 9 缺口。mobile 的 OpenAPI 在 `svc/mobile/src/services/openapi.rs`（`MobileApiDoc`），路由挂在 `svc/mobile/src/shared/mod.rs::build_protected_routes`。
+
+**已闭环 5 条（真实路由存在但没注解/没登记）**：`GET /scan-records`、`/photo-evidences`、`/audio-recordings`、`/video-recordings`（四个 handler 在 `shared/mod.rs` 里是私有 `async fn`，按该文件既有惯例把 `#[utoipa::path]` 直接挂在 handler 上方）、`GET /mobile-tasks`（`modules/task.rs::get_all_tasks`）。五条实测都是 200 且返回真实空态（`{"items":[],"total":0}`），登记进 `MobileApiDoc` 后 spec 3793 不变（method 级新增 5 条）。
+
+**契约工具的一个盲区（已实测确认，记录备查）**：`GET /approvals/templates`、`/approvals/delegations`、`/approvals/my-approvals` 在工具里被判"匹配"，实际是命中了 `GET /approvals/{id}` 的**模板变量当通配符**——live 打过去是 `400 Invalid URL: Cannot parse id with value 'templates'`。也就是说 `{id}` 这类占位符会把任意字面量段吸住，工具按正则匹配时无法区分，这类"假匹配"需要按 live 探测结果人工补记。
+
+**剩余 4 条真缺口（未做假通）**：
+- `POST /approvals/templates`、`POST /approvals/delegations`：后端 `modules/approval.rs` 只有任务维度的 `list/get/approve/reject/delegate`，**没有审批模板与委托规则的数据模型/表**；`contract_fallback.rs` 的历史记录也写明这批"前端零调用时双向删除"过，当前前端重新加回来了，但后端能力未立项。
+- `POST /inventory/stocktake`（建盘点任务）：WMS 侧真身是 `POST /api/wms/stock-takes`，但请求体要 `stock_take_number`（必填）+ `warehouse_id`/`location_id`（UUID），前端传的是 `title`/`warehouse`（名称字符串）/`item_ids`/`due_date`，**口径不一致**；直接转发会 422，靠生成流水号、丢仓库名硬凑属于造假数据，故不做。
+- `POST /production/orders/{id}/pause`：`modules/contract_fallback.rs` 的 503 桩（MES 无 pause 动作），按"写操作绝不假成功"保留 503，不进 spec。
+
+**结果**：mobile **151/147/4**；spec 方法级 +5（path 数 3793 不变）；全量缺口 88 → **83**（工具口径），另有 3 条 `{id}` 假匹配需产品侧另行立项。
