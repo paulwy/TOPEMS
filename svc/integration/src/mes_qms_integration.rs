@@ -1100,6 +1100,12 @@ async fn execute_sync_by_type(
 
 // ==================== Event Handlers ====================
 
+/// MES 生产完成 → 自动触发 QMS 质检。
+///
+/// 现状（B381 核实）：`QmsInspectionCompleted` 等 7 类业务事件已由
+/// `event_handlers::handle_business_event` → `qms_lims_ehs::dispatch` 走 HTTP 编排接管，
+/// 本函数**当前没有订阅者**，保留为可直接调用的编排入口（含同步记录重试链）。
+/// 一旦接线：失败必须 `Err` 上抛，不能只打日志再 `Ok(())`。
 pub async fn handle_mes_production_completed(
     db: &Db,
     tenant_id: Uuid,
@@ -1130,10 +1136,13 @@ pub async fn handle_mes_production_completed(
         .scope_for_tenant(tenant_id)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("建立作用域失败: {}", e)))?;
-    match trigger_qms_inspection(&mut scope, tenant_id, mes_url, qms_url, &req).await {
-        Ok(_) => info!("自动触发质检成功 - 记录ID: {}", record_id),
-        Err(e) => error!("自动触发质检失败 - 记录ID: {}, 错误: {}", record_id, e),
+    if let Err(e) = trigger_qms_inspection(&mut scope, tenant_id, mes_url, qms_url, &req).await {
+        // 失败即上抛：不提交、让作用域 drop 回滚，避免「打一行日志 + commit + Ok(())」
+        // 把失败吞成事件处理成功（事件总线会因此不重试、同步记录也会被写成已同步）。
+        error!("自动触发质检失败 - 记录ID: {}, 错误: {}", record_id, e);
+        return Err(e);
     }
+    info!("自动触发质检成功 - 记录ID: {}", record_id);
     scope
         .commit()
         .await
@@ -1142,6 +1151,7 @@ pub async fn handle_mes_production_completed(
     Ok(())
 }
 
+/// QMS 质检完成 → 自动回传 MES（见 `handle_mes_production_completed` 的现状说明）。
 pub async fn handle_qms_inspection_completed(
     db: &Db,
     tenant_id: Uuid,
@@ -1175,13 +1185,16 @@ pub async fn handle_qms_inspection_completed(
         .scope_for_tenant(tenant_id)
         .await
         .map_err(|e| TopemsError::DatabaseQuery(format!("建立作用域失败: {}", e)))?;
-    match sync_quality_result_to_mes(&mut scope, tenant_id, mes_url, qms_url, &req).await {
-        Ok(_) => info!("质检结果自动回传成功 - 质检ID: {}", inspection_id),
-        Err(e) => error!(
+    if let Err(e) = sync_quality_result_to_mes(&mut scope, tenant_id, mes_url, qms_url, &req).await
+    {
+        // 同上：回传失败必须显形（Err），不得先 commit 再回 Ok(())。
+        error!(
             "质检结果自动回传失败 - 质检ID: {}, 错误: {}",
             inspection_id, e
-        ),
+        );
+        return Err(e);
     }
+    info!("质检结果自动回传成功 - 质检ID: {}", inspection_id);
     scope
         .commit()
         .await
