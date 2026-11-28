@@ -3443,3 +3443,15 @@ pending_forward_patches:
     effect: "新建 mes.anomaly_rules（tenant_id + rule_id 主键、阈值/窗口/启用/描述列）并挂 FORCE RLS；异常检测阈值由字面量改按租户读取"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 主键 DO 块 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "配套代码：GET/PUT /api/mes/anomaly/rules 与三个检测器读规则；登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128160000"
+    file: "database/migrations/20261128160000_doc_collab_comment_share_lock.sql"
+    status: to_apply
+    effect: "DOC 协作面补齐：新建 core_doc_document_collaborators / core_doc_document_comments / core_doc_document_shares（均带 tenant_id + 软删 + RLS），文档锁与版本发布态落在既有 documents/versions 行上"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push；待对应批次投放后改 applied"
+  - version: "20261128170000"
+    file: "database/migrations/20261128170000_doc_template_governance_workspaces.sql"
+    status: to_apply
+    effect: "DOC 模板治理 + 工作区：新建 core_doc_template_versions / _approvals / _assignments / _dependencies 与 core_doc_workspaces / core_doc_workspace_items，替换前端 doc 侧 404 stub 与空数组"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
