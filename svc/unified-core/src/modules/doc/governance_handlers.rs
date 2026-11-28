@@ -376,7 +376,9 @@ pub async fn rollback_template_version(
         .await
     {
         Ok(Some(mut value)) => {
-            value["rolled_back"] = serde_json::json!(true);
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("rolled_back".to_string(), serde_json::json!(true));
+            }
             ApiResponse::success(value, "回滚成功")
         }
         Ok(None) => ApiResponse::not_found("版本不存在"),
@@ -483,8 +485,11 @@ pub async fn compare_template_versions(
     let (Some(a), Some(b)) = (version_a, version_b) else {
         return ApiResponse::bad_request("需要 version_a 与 version_b");
     };
+    let (Ok(a), Ok(b)) = (i32::try_from(a), i32::try_from(b)) else {
+        return ApiResponse::bad_request("版本号超出范围");
+    };
     match service(&state)
-        .diff_template_versions(tenant_id, template_id, b as i32, Some(a as i32))
+        .diff_template_versions(tenant_id, template_id, b, Some(a))
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "对比成功"),
@@ -516,10 +521,13 @@ pub async fn create_approval(
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let version = body
-        .get("version")
-        .and_then(|v| v.as_i64())
-        .map(|v| v as i32);
+    let version = match body.get("version").and_then(|v| v.as_i64()) {
+        Some(raw) => match i32::try_from(raw) {
+            Ok(v) => Some(v),
+            Err(_) => return ApiResponse::bad_request("version 超出范围"),
+        },
+        None => None,
+    };
     match service(&state)
         .create_approval(
             tenant_id,

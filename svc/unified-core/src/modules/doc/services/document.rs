@@ -884,7 +884,9 @@ impl DocumentService {
         }
 
         tx.commit().await?;
-        let (locked_by, locked_at, lock_expires_at) = row.unwrap();
+        let Some((locked_by, locked_at, lock_expires_at)) = row else {
+            return Ok(LockOutcome::DocumentNotFound);
+        };
         Ok(LockOutcome::Granted(serde_json::json!({
             "document_id": document_id,
             "locked": true,
@@ -908,15 +910,19 @@ pub fn line_delta(a: &str, b: &str) -> (Vec<serde_json::Value>, Vec<serde_json::
         let hit = b_lines
             .iter()
             .enumerate()
-            .find(|(j, cand)| !used[*j] && *cand == line)
+            .find(|(j, cand)| !used.get(*j).copied().unwrap_or(false) && *cand == line)
             .map(|(j, _)| j);
         match hit {
-            Some(j) => used[j] = true,
+            Some(j) => {
+                if let Some(flag) = used.get_mut(j) {
+                    *flag = true;
+                }
+            }
             None => removed.push(serde_json::json!({ "line": i + 1, "content": line })),
         }
     }
     for (j, line) in b_lines.iter().enumerate() {
-        if !used[j] {
+        if !used.get(j).copied().unwrap_or(true) {
             added.push(serde_json::json!({ "line": j + 1, "content": line }));
         }
     }
