@@ -123,3 +123,43 @@ after scopes       : ("<null>", "off")
 - 第 1 步失败面：连接池 hook 抛错会导致全站取连接失败 → 必须 `if let Err` 记日志而非中断，先灰度 dev 全端点冒烟。
 - 第 2 步失败面：漏掉某些表的前端/任务读写 → 每波迁移配 rollback（按快照还原表达式），并跑 login + 各模块列表冒烟。
 - 生产：策略收口与代码同批发布，先 dev 冒烟 24h，再 prod；prod 当前仅 15 条旁路策略（平台菜单 + 0 行表），改造风险远小于 dev。
+
+## 9. 执行结果（2026-11-28/29，dev 完成收口）
+
+### 9.1 数据归一化 B2（`20261128005000_zero_tenant_business_backfill`）
+- 版本号说明：原 `20261127280000` 因 14 位时间戳「小时位 28」非法被命名门禁拦下，且 dev 账本水位已到
+  `20261127253000`，最终定为 `20261128005000`（提交 `a6b3fe9eb`）。
+- 白名单：23 个业务 schema + `public`；按正则排除平台目录/日志/字典（`core_*`、`audit_logs`、`*_dict_*`、
+  `search_*`、`tenants`、`navigation_menu` 等）。
+- 单表冲突（唯一键 / CHECK）只 `NOTICE` 跳过并登记，不中断整批；整行 jsonb 快照
+  `archive.rls_zero_tenant_backfill_before_20261129`；两条后置断言（白名单内零 UUID 行必须为 0、快照落盘）。
+- 演练：克隆库首轮 58 表 / 26302 行，纳入 public 后 3 表 / 22 行（累计 26324 行）；dev 实投快照 **15336 行**，
+  `crm.customers` 零 UUID 行归零。
+- 回滚：按「除 tenant_id 外整行内容比对」还原，克隆库正反向往返验证通过。
+
+### 9.2 五波策略收口（版本与结果）
+| 波次 | 版本 | 范围 | 克隆库演练 | dev 投放 |
+| --- | --- | --- | --- | --- |
+| wave1 | `20261127260000` | mes / erp | 收紧 39、跳过 5、0 失败 | 补投成功 |
+| wave2 | `20261127270000` | crm / qms / finance / hrm | 收紧 140、跳过 2、0 失败 | 补投成功 |
+| wave3 | `20261128005500` | public | 收紧 90、跳过 10、0 失败 | 成功 |
+| wave4 | `20261128005600` | master_data/flow/rs/gis/doc/bi/tms/portal/ticket/unified_core/lims/mobile/pdm/doc_service/communication/mail/pm/plugin_* | 收紧 143、跳过 5、0 失败 | 成功 |
+| wave5 | `20261128005700` | iam / core | 收紧 52、跳过 1、0 失败 | 成功 |
+
+- wave1/wave2 因版本号低于 B2 水位，dev 改走 `--apply-deferred <ver> --ticket RLS-FAILCLOSE-20261127` 补投入口。
+- 每波均配 `database/rollback/` 同名回滚（按快照 `DROP + CREATE` 还原），克隆库均做过往返验证。
+- 语义务实：`topems_app` 无 GUC → 0 行；本租户 GUC → 自有行；`app.rls_system='on'` → 全量。
+
+### 9.3 dev 收口后现状
+- 全库「未设 GUC 即全开」旁路：**487 → 23 条**，且 23 条全部是登记在案的 skip：
+  `public` 10（6 表仍有 NULL 行 + 4 条平台共享策略）、`erp` 5、`finance` 2、`doc_service` 2、
+  `iam` 1 / `mail` 1 / `mobile` 1 / `pm` 1（表内仍有 NULL 行）。
+- 功能验收：`/health` 200、admin 登录 200、`/api/core/iam/users` 200、`/api/core/menus` 200；
+  无租户头访问返回 `400 缺少租户上下文`（上下文链路在线）。
+- 身份底座（iam / core）已可收口：登录与令牌刷新链路走 `scope_read_system()` 系统通道，不依赖策略空分支。
+
+### 9.4 待办
+- 生产：`xingzhai-mini` 长时间不可达（22 端口超时），B2 + wave1~5 一条都未投；可达后按同序补投，
+  其中 wave1/wave2 走 `--apply-deferred`。
+- 23 条 skip 的后续处置需业务确认：6+1 张表的 `tenant_id` 为空行归属、平台共享策略是否改为显式只读白名单。
+- 第五波之后的存量结构问题：`public.search_recent` 等表缺 `tenant_id` 列，两端结构未收敛。
