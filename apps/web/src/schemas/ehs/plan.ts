@@ -25,13 +25,15 @@ export const planSchema: EntitySchema = {
       listWidth: 140,
     },
     {
-      name: 'plan_name',
+      // 批 11：后端 CreatePlanRequest.title（alias name），原 plan_name 会 422
+      name: 'title',
       label: i18n.t('ehs.plan.k3'),
       type: 'text',
       required: true,
       listWidth: 180,
     },
     {
+      // 后端字段 category（alias plan_type）
       name: 'plan_type',
       label: i18n.t('ehs.plan.k4'),
       type: 'select',
@@ -54,27 +56,33 @@ export const planSchema: EntitySchema = {
       label: i18n.t('ehs.plan.k10'),
       type: 'text',
       showInList: false,
+      // 批 11：后端 ehs 预案表无 department_id 列（写入被丢弃），表单不再采集
+      hideInForm: true,
     },
     {
-      name: 'department_name',
+      // 后端 responsible_dept 为自由文本列，原 department_name 无处落库
+      name: 'responsible_dept',
       label: i18n.t('ehs.plan.k11'),
       type: 'text',
       showInList: false,
     },
     {
-      name: 'responsible',
+      // 后端 responsible_person
+      name: 'responsible_person',
       label: i18n.t('ehs.plan.k12'),
       type: 'text',
       listWidth: 120,
     },
     {
-      name: 'start_date',
+      // 后端 effective_date（date 列）
+      name: 'effective_date',
       label: i18n.t('ehs.plan.k13'),
       type: 'date',
       listWidth: 120,
     },
     {
-      name: 'end_date',
+      // 后端 expiry_date（date 列）
+      name: 'expiry_date',
       label: i18n.t('ehs.plan.k14'),
       type: 'date',
       listWidth: 120,
@@ -84,13 +92,14 @@ export const planSchema: EntitySchema = {
       label: i18n.t('ehs.plan.k15'),
       type: 'select',
       defaultValue: 'planned',
+      // 批 11：EmergencyPlanStatus 只认 draft/planned/ongoing/completed/cancelled
       options: {
         type: 'static',
         options: [
+          { value: 'draft', label: i18n.t('ehs.plan.k16') },
           { value: 'planned', label: i18n.t('ehs.plan.k16') },
-          { value: 'in_progress', label: i18n.t('ehs.plan.k17') },
+          { value: 'ongoing', label: i18n.t('ehs.plan.k17') },
           { value: 'completed', label: i18n.t('ehs.plan.k18') },
-          { value: 'delayed', label: i18n.t('ehs.plan.k19') },
           { value: 'cancelled', label: i18n.t('ehs.plan.k20') },
         ],
       },
@@ -101,6 +110,8 @@ export const planSchema: EntitySchema = {
       label: i18n.t('ehs.plan.k21'),
       type: 'number',
       listWidth: 100,
+      // 批 11：后端无 progress 列，表单不再采集
+      hideInForm: true,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         return React.createElement('span', null, `${row.progress || 0}%`);
       },
@@ -116,29 +127,29 @@ export const planSchema: EntitySchema = {
   list: {
     columns: [
       'plan_no',
-      'plan_name',
+      'title',
       'plan_type',
-      'responsible',
-      'start_date',
-      'end_date',
+      'responsible_person',
+      'effective_date',
+      'expiry_date',
       'status',
     ],
-    searchFields: ['plan_no', 'plan_name'],
+    searchFields: ['plan_no', 'title'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
+        draft: 'default',
         planned: 'default',
-        in_progress: 'primary',
+        ongoing: 'primary',
         completed: 'success',
-        delayed: 'warning',
         cancelled: 'error',
       },
       labelMap: {
+        draft: i18n.t('ehs.plan.k16'),
         planned: i18n.t('ehs.plan.k23'),
-        in_progress: i18n.t('ehs.plan.k24'),
+        ongoing: i18n.t('ehs.plan.k24'),
         completed: i18n.t('ehs.plan.k25'),
-        delayed: i18n.t('ehs.plan.k26'),
         cancelled: i18n.t('ehs.plan.k27'),
       },
     },
@@ -163,9 +174,8 @@ export const planSchema: EntitySchema = {
         options: [
           { label: i18n.t('ehs.plan.k36'), value: 'all' },
           { label: i18n.t('ehs.plan.k37'), value: 'planned' },
-          { label: i18n.t('ehs.plan.k38'), value: 'in_progress' },
+          { label: i18n.t('ehs.plan.k38'), value: 'ongoing' },
           { label: i18n.t('ehs.plan.k39'), value: 'completed' },
-          { label: i18n.t('ehs.plan.k40'), value: 'delayed' },
           { label: i18n.t('ehs.plan.k41'), value: 'cancelled' },
         ],
       },
@@ -177,15 +187,15 @@ export const planSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('ehs.plan.k42'),
-      fields: ['plan_no', 'plan_name', 'plan_type', 'department_id'],
+      fields: ['plan_no', 'title', 'plan_type'],
     },
     {
       title: i18n.t('ehs.plan.k43'),
-      fields: ['responsible', 'start_date', 'end_date'],
+      fields: ['responsible_dept', 'responsible_person', 'effective_date', 'expiry_date'],
     },
     {
       title: i18n.t('ehs.plan.k44'),
-      fields: ['status', 'progress', 'description'],
+      fields: ['status', 'description'],
     },
   ],
 

@@ -228,3 +228,12 @@ export async function loadPdmProductOptions(): Promise<SelectOption[]> {
     'product_no',
   ]);
 }
+
+/** HRM 公司（hrm.companies）：期初余额 company_id 等公司外键 */
+export async function loadHrmCompanyOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.hrm.get('/companies?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'companies']), [
+    'name',
+    'short_name',
+  ]);
+}

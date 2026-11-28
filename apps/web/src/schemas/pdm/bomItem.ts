@@ -66,6 +66,7 @@ export const bomItemSchema: EntitySchema = {
     },
     {
       name: 'unit_price',
+      hideInForm: true,
       label: i18n.t('pdm.bom_item.k12'),
       type: 'number',
       defaultValue: 0,
@@ -74,33 +75,37 @@ export const bomItemSchema: EntitySchema = {
     },
     {
       name: 'total_price',
+      hideInForm: true,
       label: i18n.t('pdm.bom_item.k13'),
       type: 'number',
       readonly: true,
       listWidth: 100,
       align: 'right',
-      hideInForm: true,
     },
     {
       name: 'item_no',
+      hideInForm: true,
       label: i18n.t('pdm.bom_item.k14'),
       type: 'text',
       showInList: false,
     },
     {
       name: 'bom_version_id',
+      hideInForm: true,
       label: i18n.t('shared.bom_item.bomid_1'),
       type: 'text',
       showInList: false,
     },
     {
       name: 'product_id',
+      hideInForm: true,
       label: i18n.t('pdm.bom_item.id_15'),
       type: 'text',
       showInList: false,
     },
     {
       name: 'is_alternative',
+      hideInForm: true,
       label: i18n.t('pdm.bom_item.k16'),
       type: 'switch',
       defaultValue: false,
@@ -150,15 +155,11 @@ export const bomItemSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('pdm.bom_item.k21'),
-      fields: ['part_number', 'part_name', 'level', 'item_no'],
+      fields: ['part_number', 'part_name', 'level'],
     },
     {
       title: i18n.t('pdm.bom_item.k22'),
-      fields: ['quantity', 'unit', 'unit_price', 'is_alternative'],
-    },
-    {
-      title: i18n.t('pdm.bom_item.k23'),
-      fields: ['bom_version_id', 'product_id'],
+      fields: ['quantity', 'unit'],
     },
     {
       title: i18n.t('pdm.bom_item.k24'),
