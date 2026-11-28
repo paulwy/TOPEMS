@@ -1653,5 +1653,6 @@
   "pm.project_type_config.saveSuccess": "保存成功",
   "pm.project_type_config.saveFailed": "保存失败",
   "pm.project_type_config.deleteSuccess": "删除成功",
-  "pm.project_type_config.deleteFailed": "删除失败"
+  "pm.project_type_config.deleteFailed": "删除失败",
+  "pm.contract.project_id": "关联项目"
 }

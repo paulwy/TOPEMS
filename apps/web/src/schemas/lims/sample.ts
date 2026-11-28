@@ -30,7 +30,8 @@ export const sampleSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'name',
+      // 批 13：后端 CreateSampleRequest 字段为 sample_name（原名 name 会 422）
+      name: 'sample_name',
       label: i18n.t('lims.sample.k3'),
       type: 'text',
       required: true,
@@ -39,6 +40,7 @@ export const sampleSchema: EntitySchema = {
     },
     {
       name: 'description',
+      hideInForm: true,
       label: i18n.t('lims.sample.k4'),
       type: 'textarea',
       listWidth: 180,
@@ -46,6 +48,7 @@ export const sampleSchema: EntitySchema = {
     },
     {
       name: 'status',
+      hideInForm: true,
       label: i18n.t('lims.sample.k5'),
       type: 'select',
       defaultValue: i18n.t('lims.sample.k6'),
@@ -66,6 +69,7 @@ export const sampleSchema: EntitySchema = {
     },
     {
       name: 'received_date',
+      hideInForm: true,
       label: i18n.t('lims.sample.k21'),
       type: 'date',
       listWidth: 130,
@@ -99,18 +103,21 @@ export const sampleSchema: EntitySchema = {
     },
     {
       name: 'location',
+      hideInForm: true,
       label: i18n.t('lims.sample.k26'),
       type: 'text',
       listWidth: 120,
     },
     {
       name: 'responsible_person',
+      hideInForm: true,
       label: i18n.t('lims.sample.k27'),
       type: 'text',
       listWidth: 100,
     },
     {
       name: 'storage_condition',
+      hideInForm: true,
       label: i18n.t('lims.sample.k28'),
       type: 'text',
       showInList: false,
@@ -118,8 +125,8 @@ export const sampleSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['sample_no', 'name', 'description', 'status', 'received_date', 'location'],
-    searchFields: ['sample_no', 'name'],
+    columns: ['sample_no', 'sample_name', 'description', 'status', 'received_date', 'location'],
+    searchFields: ['sample_no', 'sample_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -166,15 +173,11 @@ export const sampleSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('lims.sample.k52'),
-      fields: ['name', 'description', 'sample_type', 'source'],
-    },
-    {
-      title: i18n.t('lims.sample.k53'),
-      fields: ['status', 'received_date'],
+      fields: ['sample_name', 'description', 'sample_type', 'source'],
     },
     {
       title: i18n.t('lims.sample.k54'),
-      fields: ['quantity', 'unit', 'storage_condition', 'location', 'responsible_person'],
+      fields: ['quantity', 'unit'],
     },
   ],
 

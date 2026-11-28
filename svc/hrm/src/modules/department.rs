@@ -181,11 +181,13 @@ pub async fn create_department(
     let tenant_id = req.tenant_id.unwrap_or(claims_tenant);
     let org_id = req.org_id.unwrap_or(claims_tenant);
 
+    // 批 13：organization_id 为 NOT NULL 且无默认值，原插入忽略了该列 → 23502/500；
+    // 组织与租户同源（历史数据 organization_id = tenant_id），故 organization_id 复用 $3。
     let result = sqlx::query_as::<_, Department>(
         only_own_schema_query!("hrm", r#"
         INSERT INTO hrm.departments (
-            id, tenant_id, org_id, name, code, parent_id, manager_id, description, status, created_at, updated_at, name_en
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'active', $9, $10, $11)
+            id, tenant_id, organization_id, org_id, name, code, parent_id, manager_id, description, status, created_at, updated_at, name_en
+        ) VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, 'active', $9, $10, $11)
         RETURNING id, tenant_id, org_id,
                   CASE WHEN $12 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
                   code, parent_id, manager_id, description, status, created_at, updated_at

@@ -237,3 +237,12 @@ export async function loadHrmCompanyOptions(): Promise<SelectOption[]> {
     'short_name',
   ]);
 }
+
+/** PM 项目（pm.projects） */
+export async function loadPmProjectOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.pm.get('/projects?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'projects']), [
+    'name',
+    'code',
+  ]);
+}
