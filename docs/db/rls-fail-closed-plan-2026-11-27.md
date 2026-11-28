@@ -189,3 +189,11 @@ after scopes       : ("<null>", "off")
 ### 10.4 剩余
 - 生产仍不可达（`xingzhai-mini:22` 超时）：B2 + wave1~6 + 结构迁移一条未投。
 - 8 条 `rls_global_read` 属长期设计态；若将来要改为「目录按租户可见」，需业务先定义租户级目录。
+
+### 10.5 生产一键发布脚本
+- `scripts/migration/deploy-rls-failclosed-prod.sh`（新增）：
+  - `--plan` 只读打印：账本水位 + 每个版本「已应用 / 补投 / 正向」判定；
+  - 默认模式：按 B2 → wave1/2（补投）→ wave3~5 → wave6（带 `--allow-destructive`）→ 5900 依次投放，
+    每步失败即 `fail_stop` 并打印对应回滚文件；
+  - `--verify`：health / 登录 / 零 UUID 残留 / 旁路条数四项验收；
+  - 已在 dev 上验证 `--plan` 与 `--verify` 两种模式输出正确（8 条版本全部识别为已应用，health 200、login OK、旁路 8）。
