@@ -1197,3 +1197,21 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - `POST /production/orders/{id}/pause`：`modules/contract_fallback.rs` 的 503 桩（MES 无 pause 动作），按"写操作绝不假成功"保留 503，不进 spec。
 
 **结果**：mobile **151/147/4**；spec 方法级 +5（path 数 3793 不变）；全量缺口 88 → **83**（工具口径），另有 3 条 `{id}` 假匹配需产品侧另行立项。
+
+---
+
+## 第 52 轮 · ehs（7 → 2，闭环 5 条，2 条如实留缺口）
+
+**基线**：ehs 262 调用 / 254 匹配 / 7 缺口（外加 1 条 `probe` 阶段确认的 404）。
+
+**闭环 5 条**：
+- **4 条一跳别名挂载**（路由已挂、语义与既有 handler 完全一致，只是缺自己的注解）：`GET /environmental-compliance/assessments`（≡ `/evaluations`）、`GET /drills`（≡ `/drills/records`）、`GET /environment/monitors`（≡ `/environment/records`）、`GET /environment`（≡ `/environment/records`）。做法是加 4 个瘦包装 `list_assessments` / `list_drills` / `list_environment_monitors` / `list_environment_overview` 直接委托原 handler，**并把 create_routes 的两条 route 改指向包装**，避免"spec 写的 operation 与运行时 handler 不是同一个"。
+- **1 条真实现**：`GET /checks/plans/{plan_id}/items` 此前只有 POST（建检查项），没有列表读取。这轮补 `safety::list_plan_items`：查真表 `ehs.qa_ehs_inspection_items`，按 tenant 双模式（有租户 `tenant_id = $2::uuid`、超管无租户）过滤 `deleted_at IS NULL`，`ORDER BY order_num ASC, created_at ASC`，返回与创建接口同一批字段（id/plan_id/item_no/title/category/description/standard/order_num/created_at/updated_at），route 上 `get(list_plan_items).post(create_plan_item)` 双挂。
+
+**踩坑（值得记）**：`#[utoipa::path]` 生成的是 `__path_<fn名>` 常量，我第一版把新包装写在"原 handler 的注解块"和"原 handler 之间"，导致原注解挂到了新包装上（编译报 `__path_xxx defined multiple times` + `cannot find __path_xxx`）。正确姿势是**把包装整块插到原注解块之前**，不能插在注解和它修饰的函数中间。
+
+**剩余 2 条真缺口（未做假通）**：
+- `GET /environment/indicators`：后端只有监测点表 `ehs.qa_ehs_environment_monitors`（monitor_type/standard_value/warning_threshold/unit 等），**没有独立"环境指标"实体**；前端要的是指标维度（名称/单位/限值/状态）另一套分页结构。把监测点映射成指标属于换名不换义，不做。
+- `GET /sync-records/{id}/details`：表 `ehs.qa_ehs_sync_records` 只有单条记录（payload/response/error_msg），**没有明细子表**；"明细列表"要么新建表、要么把 payload 展开假造多条，后者属于造假，不做。
+
+**结果**：ehs **262/259/2**；spec 3793 → **3794**（+5 方法、+1 path）；全量缺口 83 → **81**。

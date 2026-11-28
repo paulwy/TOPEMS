@@ -73,6 +73,8 @@ fn _detailed_health() {}
         super::accident::create_review,
         // === environment ===
         super::environment::list_records,
+        super::environment::list_environment_overview,
+        super::environment::list_environment_monitors,
         super::environment::create_record,
         // === training ===
         super::training::list_trainings,
@@ -114,6 +116,7 @@ fn _detailed_health() {}
         super::emergency_drill::list_drill_plans,
         super::emergency_drill::create_drill_plan,
         super::emergency_drill::list_drill_records,
+        super::emergency_drill::list_drills,
         super::emergency_drill::create_drill_record,
         super::emergency_drill::get_drill_record,
         super::emergency_drill::update_drill_record,
@@ -172,6 +175,7 @@ fn _detailed_health() {}
         super::environmental_compliance::create_regulation,
         super::environmental_compliance::list_regulation_categories,
         super::environmental_compliance::list_evaluations,
+        super::environmental_compliance::list_assessments,
         super::environmental_compliance::create_evaluation,
         super::environmental_compliance::get_evaluation,
         super::environmental_compliance::update_evaluation,
@@ -243,6 +247,7 @@ fn _detailed_health() {}
         super::occupational_health::delete_health_record,
         super::risk::update_assessment,
         super::safety::create_plan_item,
+        super::safety::list_plan_items,
         super::safety::delete_plan_item,
         super::safety::get_plan_db,
         super::safety::update_plan_db,

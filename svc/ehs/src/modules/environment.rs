@@ -17,10 +17,10 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/environment", get(list_records).post(create_record))
+        .route("/environment", get(list_environment_overview).post(create_record))
         .route(
             "/environment/monitors",
-            get(list_records).post(create_record),
+            get(list_environment_monitors).post(create_record),
         )
         .route(
             "/environment/monitors/{id}",
@@ -58,6 +58,38 @@ pub struct EnvironmentMonitor {
     pub created_by: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
+}
+
+/// GET /environment —— 前端环境监测总览入口（与 /environment/records 同源，返回监测点全量）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_environment_overview(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<EnvironmentMonitor>> {
+    list_records(State(state), Extension(claims), headers).await
+}
+
+/// GET /environment/monitors —— 前端监测点列表入口（与 /environment/records 同源）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment/monitors",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_environment_monitors(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<EnvironmentMonitor>> {
+    list_records(State(state), Extension(claims), headers).await
 }
 
 #[utoipa::path(
