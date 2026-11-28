@@ -1229,3 +1229,89 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **实测**（live，admin token）：`GET /api/core/flow/rules` 200 空态 `{items:[],total:0}`；`POST /api/core/flow/rules` 422 `missing field 'name'`（真校验）；`PUT|DELETE /api/core/flow/rules/<uuid>` 404 `规则不存在`（真实现，非桩）。
 
 **结果**：workflow **238/166/0**；spec 3794 → **3796**（+2 path，`/api/core/flow/rules`、`/api/core/flow/rules/{id}`；操作级并集，未回退）；全量缺口 78 → **71**；全量冒烟 1372 条 `OK=1278 SOFT=93 FAIL=0 SKIP=1`；超集检查 `丢失 path 0 / 丢失 method 0`。
+
+## 第 54 轮 · integration（6 → 0，1 条补注解、5 条同 handler 别名挂载）
+
+**基线**：integration 62 调用 / 56 匹配 / 6 缺口。
+
+**闭环 6 条**：
+- **1 条注解缺失**：`external_erp::integration_health`（路由 `GET /api/integration/health` 已挂在受保护路由上，实测 200）无 `#[utoipa::path]` 也未登记，补注解 + 登记。
+- **5 条别名挂载**：`routes.rs` 里 `/conversion-rules`、`/conversion-rules/{id}` 与 `/rules`、`/rules/{id}` 复用同一批 handler（`list_conversion_rules_api` / `get_conversion_rule_api` / `create_conversion_rule_api` / `update_conversion_rule_api` / `delete_conversion_rule_api`），utoipa 一个 handler 只能写一个 path。用仓库既有的 `scripts/ci/clone_route_aliases.py`（按「路由→handler→注解 path」反查克隆，标签 `x-alias-of`）拿到 5 条，干跑确认与新缺口逐条对齐后 `--clone` 落 spec。
+
+**实测**：`GET /api/integration/health` 200 `{status:up,service:integration}`；`GET /api/integration/conversion-rules` 200 空数组（与 `/rules` 同一 handler，同一响应）。
+
+**结果**：integration **62/56/0**；spec 3796 → **3799**（+1 annotation path、+2 别名 path、+5 别名 method，操作级并集）；全量缺口 71 → **65**。
+
+## 第 55 轮 · pdm + search + mail（6 + 4 + 1 → 0）
+
+**基线**：pdm 138/132/6、search 6/2/4、mail 13/12/1。
+
+**pdm（6 → 0，7 个 handler 补注解）**：`drawings.rs` 的 `list_drawings`/`get_drawing`/`create_drawing`/`update_drawing`/`delete_drawing` 完全没有 `#[utoipa::path]`（该文件 0 条注解），`settings.rs` 的 `get_settings`/`update_settings` 同样没有；`modules/openapi.rs` 里 `// === settings ===` 下面干脆是空段。补 7 条注解（`tag = "PDM"`，`/api/pdm/drawings*`、`/api/pdm/settings/{category}`）+ 登记，并把 `drawings`/`settings` 两个模块加进 openapi.rs 的 `use crate::modules::{...}`。
+
+**search（4 → 0，纯登记问题）**：`suggestions_handler` / `list_recent` / `clear_recent` 三个 handler 早就有注解（`/api/search/suggestions`、`/api/search/recent`），但 `SearchApiDoc` 的 `paths(...)` 里只登记了 `search_handler` 和 `health_handler`。**顺带修掉一个注解错挂**：原文件把 `#[utoipa::path]` 块放在 `suggest_terms`（私有实现函数）上方，`suggestions_handler` 本体没有注解，登记后会编译报 `cannot find __path_suggestions_handler`；把注解块移到 handler 上方。搜索 4 条同时说明 standalone 与嵌入形态都挂了 `/suggestions`、`/recent`（`main.rs` 里有明确注释），live 均 200。
+
+**mail（1 → 0，新增真实 health 端点）**：`GET /api/communication/mail/health` 此前只有 stub（`MAIL_STUB_GET = ["/health"]` 走 `comm_stub` 兜底 200），没有真 handler、也没有 spec。新增 `mail::mail_health`（**不触库**，只报模块装配状态 `{service:mail,status:up}`，避免把 DB 抖动误报成 mail 故障）+ 注解 + 登记，并把 `MAIL_STUB_GET` 清空让出该路径。**踩坑**：直接加 `.route("/health", ...)` 会在启动时 panic —— `Overlapping method route. Handler for GET /health already exists`，因为 stub 循环仍在注册同一路径。
+
+**实测**：`GET /api/pdm/drawings` 200 `{items:[],total:0}`；`GET /api/pdm/settings/general` 200 `{category:general,settings:{}}`；`GET /api/search/suggestions?q=abc` 200 `{suggestions:[]}`；`GET /api/search/recent` 200 `[]`；`GET /api/communication/mail/health` 200。
+
+**结果**：pdm/search/mail 全部 **0 缺口**；spec 3799 → **3805**；全量缺口 65 → **54**。
+
+## 第 56 轮 · wms（5 → 1，含一条运行时 panic 修复）
+
+**闭环 4 条（注解/登记缺失）**：`cycle_count.rs` 的 `create_cycle_count_config` / `update_cycle_count_config` / `delete_cycle_count_config` 与 `discrepancy.rs` 的 `create_discrepancy` 路由都在（`POST /cycle-counts`、`PUT|DELETE /cycle-counts/{id}`、`POST /discrepancies`），handler 无注解、`modules/openapi.rs` 未登记 → 补 4 条注解 + 登记。
+
+**顺带修掉一个真 BUG（smoke 抓到的）**：全量冒烟报 `GET /api/wms/inventory/low-stock` 500，服务端日志是 `panicked at svc/wms/src/modules/inventory.rs:40 ColumnNotFound("max_quantity")`。原因是低库存查询复用了 `inventory_row_to_json`，但自己的 SELECT 只取了 `quantity/available_quantity/min_quantity` 等字段，缺 `max_quantity`、`status`（`quality_status as status`）、`created_at`、`updated_at`，`row.get()` 直接 panic。补全 SELECT 列后实测 200 且返回真实低库存行。这是**原生 main 上就存在的运行时缺陷**，不是本轮改动引入。
+
+**剩余 1 条真缺口（如实留档）**：`POST /labor/shifts` —— `wms/src/modules/labor.rs` 只有 `/labor/efficiency`、`/labor/efficiency/{userId}`、`/labor/productivity`、`/labor/workload` 四个只读统计端点，**没有班次（shift）实体/表/排班 handler**；前端 `laborApi.createShift` 要的 `Shift{scheduled/checked_in/completed/absent, tasks_assigned, tasks_completed}` 需要新建排班模型，属产品口径，本轮不做。
+
+**结果**：wms **262/261/1**；spec 3805 → **3809**；全量缺口 54 → **43**。
+
+## 第 57 轮 · finance + migration（4 + 3 → 0）
+
+**finance（4 → 0，2 条补注解 + 2 条前端方法/参数写错）**：
+- `forecasting.rs::create_alert_rule_handler`（`POST /forecasting/alerts/rules`）无注解、未登记 → 补 `post` 注解（`operation_id = create_alert_rule_handler`，与既有 PUT `/forecasting/alerts/rules/{rule_id}` 配对）+ 登记。
+- `tax_v56.rs::compare_scenarios_handler`（`POST /finance-v56/tax/comparison`）同样无注解、未登记 → 补 `post` 注解 + 登记。
+- **前端方法写错**：`batchUpdateDiff` 用 `PUT /reconciliation/items/diff/batch`，后端路由与注解都是 `post`（`batch_update_diff_handler`），改前端为 POST。
+- **前端方法与参数都错**：`exportTemplate` 用 `POST /voucher-templates/{template_id}/export` 且 URL 里写的是**字面量 `{template_id}`**（从未代入真实 ID）。后端是 `GET .../export`（`export_template_handler`），改为 `get(\`/voucher-templates/${templateId}/export\`)` 并让形参变 `templateId: string`。
+
+**migration（3 → 0，此前"路由已挂、未进 merge 链"的历史坑）**：`routes/migration.rs` 里三条路由是绝对路径 `/api/migrations/services[...]`，宿主前缀 `/api/core`，所以实际路径是 `/api/core/api/migrations/services*`（与前端 `api/core/migration/index.ts` 拼出来的一致）。三个 handler（`list_services` / `apply_migration` / `rollback_migration`）都无注解、未登记 → 补注解（`params(("name" = String, Path))`）+ 登记。
+
+**实测**：`GET /api/core/api/migrations/services` 200 返回 iam/wms/... 服务清单；`GET /api/finance/forecasting/alerts/rules` 与 `POST /api/finance/finance-v56/tax/comparison` 均已在 spec 中（写端点由冒烟以 4xx 计入 SOFT）。
+
+**结果**：finance/migration 全部 **0 缺口**；spec 3809 → **3810**（并把 upstream 新增的 `PUT /api/mes/anomaly/rules/{rule_id}` 从 origin 取回归并，避免超集回退）；全量缺口 43 → **36**；全量冒烟 1379 条 `OK=1285 SOFT=93 FAIL=0 SKIP=1`；超集 `丢失 path 0 / 丢失 method 0`。
+
+**当前剩余全部为"需产品/架构口径"的如实缺口**：doc 34（模板审批/版本/克隆导出/文档锁/评论协作者/工作区 CRUD 与回收站）、mobile 4、ehs 2、iam 1（`POST /auth/sessions/revoke-all`：token 里没有 session id 声明，无法精确"注销其他会话"；含当前会话的全量注销会直接踢掉调用方，不静默做）、master 1（501）、wms 1（`POST /labor/shifts` 无班次模型）。
+
+## 第 58 轮 · 冒烟回归：pm 合同列表 `ColumnNotFound`（1 FAIL → 0）
+
+**现象**：全量冒烟在 pm 模块出现 `GET /api/pm/contracts` 500 `获取合同列表失败`，服务端日志 `no column found for name: tenant_id`，补上后又变成 `no column found for name: deleted_at`。
+
+**根因**：`Contract`（`svc/pm/src/models/contract.rs`）是 `#[derive(FromRow)]`，字段里有 `tenant_id: Option<Uuid>` 和 `deleted_at: Option<DateTime<Utc>>`，但三处 `query_as::<_, Contract>` 的 SELECT 列清单（列表、按 ID、按项目）都没取这两列。**空表时映射不执行、接口照样 200**，所以这个缺陷长期被"空库绿"掩盖；一旦冒烟里先 `POST /api/pm/contracts` 建了数据，列表立刻 500 —— 属于原生 main 上的运行时缺陷。
+
+**修复**：三处 SELECT 统一补 `tenant_id, deleted_at`（列表 / `WHERE id = $1` / `WHERE project_id = $1`）。实测 `GET /api/pm/contracts` 200 返回真实合同行。
+
+**结果**：全量冒烟 1379 条 `OK=1285 SOFT=93 FAIL=0 SKIP=1`，回归闸恢复绿。
+
+**环境告诫（重要）**：本轮验证时对比过"用 origin/main 源码重编译的二进制 + 本机 dev 库"这一组合——会一次性冒出 11 条 500（`mes.anomaly_rules` 表不存在、`pm.contracts` 列漂移、erp/hrm 员工列表等），根因是本机 dev 库相对仓库还有 **178 个 pending 迁移**。即**二进制不内嵌迁移，换 main 源码构建必须先决定是否 `scripts/migration/apply-forward.sh` 前向迁移**；在没拍板前，本机跑的是"本地工作树构建 + 现有 dev 库"的组合（FAIL=0）。这条不做静默迁移，留待决策。
+
+## 第 59 轮 · 用 mainline 源码重生成 spec 对齐（spec 3810 → 3816，缺口 43 → 41）
+
+**为什么要重生成**：前 54–58 轮的 spec 是用**本地工作树**的 `openapi-gen` 生成的，而本地树落后 origin/main 很多（工作区 700+ 条脏改动）。直接后果是「缺口数字被高估」：例如 `POST /api/wms/labor/shifts` 在 mainline 里路由与 `create_labor_shift`（真写库，表 `wms.labor_shifts` 早就有迁移 `20260918000025_create_wms_labor_shifts.sql`）都在，本地树里连 handler 都没有。
+
+**做法**：`git worktree add --detach /tmp/wt_main origin/main` 出干净树，用 mainline 源码重建 `openapi-gen`（release），生成后按 **operation 级并集**合进现有 spec（gen 是修剪式生成，不能整份替换），再删掉所有含 `*` 的坏路径。
+
+**并集新增 8 条操作（全部来自 mainline，历史 spec 缺失）**：
+- `POST /api/master-data/mdm-v57/graph/embeddings`（`semantic_v57::compute_embeddings`，master 的 1 条缺口随之清零）
+- `GET|PUT /api/mobile/app-settings`、`PUT /api/mobile/user/settings`
+- `GET|PUT /api/wms/settings/{cycle-count,inventory-threshold,picking-sequence,slotting}`
+- `POST /api/wms/labor/shifts` —— `create_labor_shift` 在 mainline 里**没有注解也没登记**，本轮补 `#[utoipa::path(post, path = "/labor/shifts")]` + 登记（`CreateShiftRequest` 只有 `Deserialize`，所以不写 `request_body`，避免再补 `ToSchema`）。
+
+**结果**：spec **3810 → 3816**；缺口 **43 → 41**（wms 1→0、master 1→0）；剩余 `doc 34 / mobile 4 / ehs 2 / iam 1`。
+
+**剩余 41 条的性质（本轮已逐条核过 mainline 源，不是"注解漏写"）**：
+- **doc 34**：mainline 里这些路由全在，但 handler 是 `*_stub`，返回 `ApiResponse::not_found("…待上游支持")`。注释里明写"待上游支持"，属产品口径（模板治理要不要真存储），不做 404 伪装成闭环。
+- **mobile 4**：`POST /approvals/templates`、`POST /approvals/delegations` 无数据模型（mainline 只有 `/approvals`、`/approvals/{id}/delegate` 等，没有"审批模板"和"委托规则"实体）；`POST /mobile/inventory/stocktake` 只有 GET 注解、无建盘点任务 handler（且前端传 `title`/`warehouse` 名称，WMS `POST /api/wms/stock-takes` 要 `stock_take_number`+仓库 UUID，口径不一致）；`POST /production/orders/{id}/pause` 挂在 `contract_fallback.rs::mutate_unavailable`，是 503 桩。
+- **ehs 2**：无独立"环境指标"实体（只有监测点表）、同步记录无明细子表。
+- **iam 1**：`POST /auth/sessions/revoke-all` —— Claims 里没有 session id 声明，无法精确定位"当前会话"，含当前会话的全量注销会把调用方一起踢掉，不静默做。
+
+**live 与文档的一致性说明**：本机 8099 跑的是**本地工作树**构建的二进制（因为 mainline 二进制 + 本机 dev 库有 schema 漂移，见第 58 轮），其内嵌 spec 仍是 3810；与文档 3816 的差异就是上面这 8 条 mainline 新增操作中的 6 条（labor shifts POST 等）。要做到 live=文档，前提是先决定 dev 库是否前向迁移（仓库 `scripts/migration/apply-forward.sh` 只接受 version > 账本 max；本机账本 max 已是 `20261128005900`，剩下 178 条 pending 全是**历史版本**，只能逐条 `--apply-deferred` 补投，其中混着 test/5433 定向迁移，不宜盲跑）。

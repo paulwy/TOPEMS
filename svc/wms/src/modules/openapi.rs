@@ -205,6 +205,7 @@ pub struct OutboundOrder {
         crate::modules::labor::labor_workload,
         crate::modules::labor::labor_performance_dashboard,
         crate::modules::labor::list_labor_shifts,
+        crate::modules::labor::create_labor_shift,
         crate::modules::picking::get_picking_list,
         crate::modules::picking::picking_statistics,
         crate::modules::picking::picking_strategies,
