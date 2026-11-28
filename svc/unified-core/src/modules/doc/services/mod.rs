@@ -4,6 +4,6 @@ mod governance;
 pub mod template;
 
 pub use document::{DocumentService, LockOutcome, RestoreVersionResult};
-pub use governance::{DecideOutcome, DocGovernanceService};
 pub use folder::FolderService;
+pub use governance::{DecideOutcome, DocGovernanceService};
 pub use template::TemplateService;

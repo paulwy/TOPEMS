@@ -197,7 +197,10 @@ pub async fn list_template_versions(
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).list_template_versions(tenant_id, template_id).await {
+    match service(&state)
+        .list_template_versions(tenant_id, template_id)
+        .await
+    {
         Ok(Some(rows)) => ApiResponse::success(rows, "查询成功"),
         Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.list_template_versions", e)),
@@ -405,7 +408,13 @@ pub async fn fork_template_version(
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match service(&state)
-        .fork_template_version(tenant_id, template_id, version, str_field(&body, "name"), &claims.username)
+        .fork_template_version(
+            tenant_id,
+            template_id,
+            version,
+            str_field(&body, "name"),
+            &claims.username,
+        )
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "fork 成功"),
@@ -507,7 +516,10 @@ pub async fn create_approval(
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let version = body.get("version").and_then(|v| v.as_i64()).map(|v| v as i32);
+    let version = body
+        .get("version")
+        .and_then(|v| v.as_i64())
+        .map(|v| v as i32);
     match service(&state)
         .create_approval(
             tenant_id,
@@ -546,7 +558,13 @@ pub async fn submit_template(
     Path(template_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    create_approval(State(state), Extension(claims), Path(template_id), Json(body)).await
+    create_approval(
+        State(state),
+        Extension(claims),
+        Path(template_id),
+        Json(body),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -600,9 +618,7 @@ async fn decide(
         Ok(DecideOutcome::NotPending(status)) => {
             ApiResponse::bad_request(&format!("审批单已是 {status} 状态，不能重复处理"))
         }
-        Ok(DecideOutcome::Forbidden) => {
-            ApiResponse::forbidden("不能审批自己提交的模板")
-        }
+        Ok(DecideOutcome::Forbidden) => ApiResponse::forbidden("不能审批自己提交的模板"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.decide_approval", e)),
     }
 }
@@ -628,7 +644,14 @@ pub async fn approve_approval(
     Path(approval_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    decide(state, claims, approval_id, true, str_field(&body, "comment")).await
+    decide(
+        state,
+        claims,
+        approval_id,
+        true,
+        str_field(&body, "comment"),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -652,7 +675,14 @@ pub async fn reject_approval(
     Path(approval_id): Path<Uuid>,
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    decide(state, claims, approval_id, false, str_field(&body, "comment")).await
+    decide(
+        state,
+        claims,
+        approval_id,
+        false,
+        str_field(&body, "comment"),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -780,7 +810,12 @@ pub async fn clone_template(
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match service(&state)
-        .clone_template(tenant_id, template_id, str_field(&body, "name"), &claims.username)
+        .clone_template(
+            tenant_id,
+            template_id,
+            str_field(&body, "name"),
+            &claims.username,
+        )
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "克隆成功"),
@@ -810,7 +845,12 @@ pub async fn duplicate_template(
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     match service(&state)
-        .clone_template(tenant_id, template_id, str_field(&body, "name"), &claims.username)
+        .clone_template(
+            tenant_id,
+            template_id,
+            str_field(&body, "name"),
+            &claims.username,
+        )
         .await
     {
         Ok(Some(value)) => ApiResponse::success(value, "复制成功"),
@@ -837,7 +877,10 @@ pub async fn export_template(
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    match service(&state).export_template(tenant_id, template_id).await {
+    match service(&state)
+        .export_template(tenant_id, template_id)
+        .await
+    {
         Ok(Some(value)) => ApiResponse::success(value, "导出成功"),
         Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("doc.export_template", e)),
