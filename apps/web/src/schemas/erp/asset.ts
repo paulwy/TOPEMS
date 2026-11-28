@@ -4,6 +4,7 @@
 
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 export const assetSchema: EntitySchema = {
   entity: 'asset',
@@ -17,6 +18,15 @@ export const assetSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'erp:asset',
+
+  // 批 10：responsible_id 为 uuid 外键，改员工下拉
+  dynamicOptions: [
+    {
+      field: 'responsible_id',
+      queryKey: ['hrm', 'employees', 'forErpAsset'],
+      loader: loadHrmEmployeeOptions,
+    },
+  ],
 
   fields: [
     {
@@ -88,7 +98,7 @@ export const assetSchema: EntitySchema = {
     {
       name: 'responsible_id',
       label: i18n.t('schema:erp.asset.responsible_id.label'),
-      type: 'text',
+      type: 'select',
       showInList: false,
     },
     {

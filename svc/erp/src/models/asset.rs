@@ -7,7 +7,7 @@ use sqlx::FromRow;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::uuid_helpers::option_uuid;
+use super::uuid_helpers::{option_date_time, option_uuid};
 
 /// Decimal 序列化为 JSON 数字而非字符串（rust_decimal 默认 serde 输出字符串，
 /// 前端数字运算/统计会因类型变化崩溃；DB numeric 精度不受影响）。
@@ -88,6 +88,7 @@ pub struct CreateAssetRequest {
     pub category: Option<String>,
     pub brand: Option<String>,
     pub model: Option<String>,
+    #[serde(default, with = "option_date_time")]
     pub purchase_date: Option<DateTime<Utc>>,
     pub purchase_amount: Option<Decimal>,
     pub location: Option<String>,
@@ -110,6 +111,7 @@ pub struct UpdateAssetRequest {
     pub category: Option<String>,
     pub brand: Option<String>,
     pub model: Option<String>,
+    #[serde(default, with = "option_date_time")]
     pub purchase_date: Option<DateTime<Utc>>,
     pub purchase_amount: Option<Decimal>,
     pub location: Option<String>,

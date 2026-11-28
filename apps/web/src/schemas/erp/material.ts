@@ -25,7 +25,7 @@ export const materialSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'material_code',
+      name: 'code',
       label: i18n.t('schema:erp.material.material_code.label'),
       type: 'text',
       required: true,
@@ -35,7 +35,7 @@ export const materialSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'material_name',
+      name: 'name',
       label: i18n.t('schema:erp.material.material_name.label'),
       type: 'text',
       required: true,
@@ -54,6 +54,7 @@ export const materialSchema: EntitySchema = {
       name: 'category',
       label: i18n.t('schema:erp.material.category.label'),
       type: 'select',
+      required: true,
       options: {
         type: 'static',
         options: [
@@ -86,6 +87,7 @@ export const materialSchema: EntitySchema = {
       name: 'unit',
       label: i18n.t('schema:erp.material.unit.label'),
       type: 'text',
+      required: true,
       listWidth: 80,
       validation: [{ type: 'maxLength', value: 20 }],
     },
@@ -106,6 +108,7 @@ export const materialSchema: EntitySchema = {
       type: 'text',
       showInList: false,
       showInDetail: false,
+      hideInForm: true,
     },
     {
       name: 'supplier_name',
@@ -160,8 +163,8 @@ export const materialSchema: EntitySchema = {
 
   list: {
     columns: [
-      'material_code',
-      'material_name',
+      'code',
+      'name',
       'specification',
       'category',
       'unit',
@@ -169,7 +172,7 @@ export const materialSchema: EntitySchema = {
       'supplier_name',
       'status',
     ],
-    searchFields: ['material_code', 'material_name', 'barcode'],
+    searchFields: ['code', 'name', 'barcode'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -232,7 +235,7 @@ export const materialSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('schema:erp.material.section.0.title'),
-      fields: ['material_code', 'material_name', 'specification', 'category', 'unit'],
+      fields: ['code', 'name', 'specification', 'category', 'unit'],
     },
     {
       title: i18n.t('schema:erp.material.section.1.title'),

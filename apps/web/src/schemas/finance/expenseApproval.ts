@@ -13,6 +13,7 @@ import type { EntitySchema } from '@/schema-dsl';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import type { NestedTableConfig, WizardConfig } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
+import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 // ============ 费用明细子表配置 ============
 
@@ -155,6 +156,20 @@ export const expenseApprovalSchema: EntitySchema & {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'finance:expense_approval',
 
+  // 批 10：employee_id / approver_id 都是 uuid（后端按 Uuid 解析），改员工下拉
+  dynamicOptions: [
+    {
+      field: 'employee_id',
+      queryKey: ['hrm', 'employees', 'forExpenseApproval'],
+      loader: loadHrmEmployeeOptions,
+    },
+    {
+      field: 'approver_id',
+      queryKey: ['hrm', 'employees', 'forExpenseApprovalApprover'],
+      loader: loadHrmEmployeeOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'expense_no',
@@ -168,7 +183,7 @@ export const expenseApprovalSchema: EntitySchema & {
     {
       name: 'employee_id',
       label: i18n.t('finance.expense_approval.id_33'),
-      type: 'text',
+      type: 'select',
       required: true,
       listWidth: 120,
     },
@@ -252,7 +267,7 @@ export const expenseApprovalSchema: EntitySchema & {
     {
       name: 'approver_id',
       label: i18n.t('finance.expense_approval.id_50'),
-      type: 'text',
+      type: 'select',
       showInList: false,
     },
     {

@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 export const occupationalDiseaseSchema: EntitySchema = {
   entity: 'ehsOccupationalDiseaseCase',
@@ -13,6 +14,15 @@ export const occupationalDiseaseSchema: EntitySchema = {
 
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'ehs:occupational_disease',
+
+  // 批 10：employee_id 为员工外键，改员工下拉（此前为裸文本，落库为无效字串）
+  dynamicOptions: [
+    {
+      field: 'employee_id',
+      queryKey: ['hrm', 'employees', 'forEhs'],
+      loader: loadHrmEmployeeOptions,
+    },
+  ],
 
   fields: [
     {
@@ -40,7 +50,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
     {
       name: 'employee_id',
       label: i18n.t('ehs.occupational_disease.k4'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
       showInList: false,
       validation: [{ type: 'maxLength', value: 64 }],

@@ -5,6 +5,8 @@ use sqlx::FromRow;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use super::uuid_helpers::option_date_time;
+
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize, ToSchema)]
 pub struct Material {
     pub id: Uuid,
@@ -211,6 +213,7 @@ pub struct CreateInventoryRequest {
     pub quantity: f64,
     pub unit_price: Option<f64>,
     pub batch_no: Option<String>,
+    #[serde(default, with = "option_date_time")]
     pub expire_date: Option<DateTime<Utc>>,
     pub status: Option<String>,
 }
@@ -222,6 +225,7 @@ pub struct UpdateInventoryRequest {
     pub quantity: Option<f64>,
     pub unit_price: Option<f64>,
     pub batch_no: Option<String>,
+    #[serde(default, with = "option_date_time")]
     pub expire_date: Option<DateTime<Utc>>,
     pub status: Option<String>,
 }

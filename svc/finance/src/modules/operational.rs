@@ -10,7 +10,7 @@ use axum::{
     extract::{Extension, Json, Path, Query, State},
     Router,
 };
-use chrono::Utc;
+use chrono::{TimeZone, Utc};
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -18,6 +18,24 @@ use uuid::Uuid;
 
 /// 从 JSON 请求体解析金额为 Decimal：优先字符串精确解析，回退数值 f64 保留；缺省 ZERO。
 /// 落库保持 numeric 精度，避免 f64 尾差。
+/// 兼容三种日期口径：RFC3339 / `YYYY-MM-DD HH:MM:SS` / `YYYY-MM-DD`（前端 date 字段只发日期）
+fn parse_flexible_date(raw: &str) -> Option<chrono::DateTime<Utc>> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(raw) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
+        return Some(Utc.from_utc_datetime(&naive));
+    }
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        return Some(Utc.from_utc_datetime(&date.and_hms_opt(0, 0, 0)?));
+    }
+    None
+}
+
 fn amount_decimal(req: &Value, key: &str) -> Decimal {
     req.get(key)
         .and_then(|v| v.as_str())
@@ -256,11 +274,7 @@ pub async fn create_expense(
     .bind(
         req.get("expense_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(parse_flexible_date),
     )
     .bind(
         req.get("receipt_count")

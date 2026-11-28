@@ -1,6 +1,7 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadSrmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 export const orderSchema: EntitySchema = {
   entity: 'srmOrder',
@@ -14,6 +15,15 @@ export const orderSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'srm:order',
+
+  // 批 10：supplier_id 为 uuid 外键（裸文本会触发「供应商ID格式错误」）
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['srm', 'suppliers', 'forOrder'],
+      loader: loadSrmSupplierOptions,
+    },
+  ],
 
   fields: [
     {
@@ -29,7 +39,7 @@ export const orderSchema: EntitySchema = {
     {
       name: 'supplier_id',
       label: i18n.t('srm.order.id_3'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
     },
     {

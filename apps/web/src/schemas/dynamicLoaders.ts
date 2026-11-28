@@ -201,3 +201,30 @@ export async function loadWmsWarehouseOptions(): Promise<SelectOption[]> {
     'code',
   ]);
 }
+
+/** HRM 部门（hrm.departments）：报销/预算等部门外键 */
+export async function loadHrmDepartmentOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.hrm.get('/departments?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'departments']), [
+    'name',
+    'code',
+  ]);
+}
+
+/** ERP 物料（erp.materials）：库存/库存调整的 material_id 外键 */
+export async function loadErpMaterialOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.erp.get('/materials?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'materials']), [
+    'name',
+    'code',
+  ]);
+}
+
+/** PDM 产品（pdm.products）：BOM / 批次 / 配方的 product_id 外键 */
+export async function loadPdmProductOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.pdm.get('/products?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['products', 'items']), [
+    'name',
+    'product_no',
+  ]);
+}
