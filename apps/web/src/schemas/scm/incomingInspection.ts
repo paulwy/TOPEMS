@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadScmIncomingNoticeOptions } from '@/schemas/dynamicLoaders';
 
 /**
  * 来料检验（incoming_inspections）Schema
@@ -19,6 +20,15 @@ export const incomingInspectionSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'scm:incoming_inspection',
+
+  // 批 14：notice_id 为必填 uuid 外键，改来料通知下拉（原裸文本提交 422）
+  dynamicOptions: [
+    {
+      field: 'notice_id',
+      queryKey: ['scm', 'incoming-notices', 'forInspection'],
+      loader: loadScmIncomingNoticeOptions,
+    },
+  ],
 
   fields: [
     {
@@ -40,7 +50,7 @@ export const incomingInspectionSchema: EntitySchema = {
     {
       name: 'notice_id',
       label: i18n.t('scm.incoming_inspection.k28'),
-      type: 'text',
+      type: 'select',
       required: true,
       hideInList: true,
       readonlyOnEdit: true,
@@ -108,6 +118,7 @@ export const incomingInspectionSchema: EntitySchema = {
       sortable: true,
       align: 'right',
       listWidth: 100,
+      hideInForm: true,
     },
     {
       name: 'failed_quantity',
@@ -117,6 +128,7 @@ export const incomingInspectionSchema: EntitySchema = {
       sortable: true,
       align: 'right',
       listWidth: 100,
+      hideInForm: true,
     },
     {
       name: 'sampling_quantity',
@@ -141,6 +153,7 @@ export const incomingInspectionSchema: EntitySchema = {
       sortable: true,
       listWidth: 110,
       readonlyOnEdit: true,
+      hideInForm: true,
     },
     {
       name: 'inspector_name',
@@ -149,6 +162,7 @@ export const incomingInspectionSchema: EntitySchema = {
       listWidth: 110,
       readonlyOnEdit: true,
       validation: [{ type: 'maxLength', value: 100 }],
+      hideInForm: true,
     },
     {
       name: 'status',
@@ -165,6 +179,7 @@ export const incomingInspectionSchema: EntitySchema = {
           { label: i18n.t('scm.incoming_inspection.k19'), value: 'failed' },
         ],
       },
+      hideInForm: true,
     },
     {
       name: 'remarks',
@@ -216,10 +231,6 @@ export const incomingInspectionSchema: EntitySchema = {
     {
       title: i18n.t('scm.incoming_inspection.k23'),
       fields: ['unit', 'batch_number', 'inspected_quantity', 'sampling_quantity', 'remarks'],
-    },
-    {
-      title: i18n.t('scm.incoming_inspection.k24'),
-      fields: ['passed_quantity', 'failed_quantity', 'status', 'inspection_date', 'inspector_name'],
     },
   ],
 

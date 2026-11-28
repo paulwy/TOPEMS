@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 export const purchaseOrderSchema: EntitySchema = {
   entity: 'purchaseOrder',
@@ -13,6 +14,15 @@ export const purchaseOrderSchema: EntitySchema = {
 
   // 批 16：写权限资源前缀（DB 实查存在三动作码）
   permissionResource: 'scm:purchase_order',
+
+  // 批 14：supplier_id 为 uuid 外键，改供应商下拉
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['scm', 'suppliers', 'forPurchaseOrder'],
+      loader: loadScmSupplierOptions,
+    },
+  ],
 
   fields: [
     {
@@ -29,7 +39,7 @@ export const purchaseOrderSchema: EntitySchema = {
     {
       name: 'supplier_id',
       label: i18n.t('scm.purchase_order.k10'),
-      type: 'text',
+      type: 'select',
       listWidth: 160,
     },
     {
@@ -44,6 +54,7 @@ export const purchaseOrderSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('scm.purchase_order.k13'),
       type: 'select',
+      hideInForm: true,
       defaultValue: 'draft',
       options: {
         type: 'static',
@@ -63,6 +74,7 @@ export const purchaseOrderSchema: EntitySchema = {
       name: 'order_date',
       label: i18n.t('scm.purchase_order.k20'),
       type: 'date',
+      valueFormat: 'iso-datetime',
       required: true,
       sortable: true,
       listWidth: 120,
@@ -72,6 +84,7 @@ export const purchaseOrderSchema: EntitySchema = {
       name: 'delivery_date',
       label: i18n.t('scm.purchase_order.k21'),
       type: 'date',
+      valueFormat: 'iso-datetime',
       sortable: true,
       listWidth: 120,
     },

@@ -270,35 +270,28 @@ export const adaptControlLimitsToFrontend = (
 export const adaptQualityCostToFrontend = (backend: QualityCostBackend): QualityCost => ({
   id: backend.id,
   costNo: backend.cost_no,
-  costType: backend.cost_type,
+  costType: backend.cost_type ?? '',
   costCategory: backend.cost_category,
-  amount: backend.amount,
-  currency: backend.currency,
-  occurrenceDate: backend.occurrence_date,
-  department: backend.department,
-  relatedOrderNo: backend.related_order_no,
-  description: backend.description,
-  responsiblePerson: backend.responsible_person,
-  status: backend.status,
-  createdBy: backend.created_by,
-  createdAt: backend.created_at,
-  updatedAt: backend.updated_at,
+  amount: Number(backend.amount ?? 0),
+  occurrenceDate: backend.incurred_date ?? '',
+  department: backend.department ?? '',
+  relatedOrderNo: backend.related_issue_id ?? '',
+  description: backend.description ?? '',
+  createdBy: backend.created_by ?? '',
+  createdAt: backend.created_at ?? '',
+  updatedAt: backend.updated_at ?? '',
 });
 
 export const adaptQualityCostToBackend = (
   frontend: CreateQualityCostRequest
 ): CreateQualityCostRequestBackend => ({
-  cost_no: frontend.costNo,
-  cost_type: frontend.costType,
   cost_category: frontend.costCategory,
+  cost_type: frontend.costType,
   amount: frontend.amount,
-  currency: frontend.currency,
-  occurrence_date: frontend.occurrenceDate,
   department: frontend.department,
-  related_order_no: frontend.relatedOrderNo,
   description: frontend.description,
-  responsible_person: frontend.responsiblePerson,
-  status: frontend.status,
+  related_issue_id: frontend.relatedOrderNo,
+  incurred_date: frontend.occurrenceDate,
 });
 
 export const adaptCostStatisticsToFrontend = (backend: CostStatisticsBackend): CostStatistics => ({

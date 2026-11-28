@@ -807,47 +807,39 @@ export interface ControlLimitsResult {
 // ============================================
 export interface QualityCostBackend {
   id: string;
+  tenant_id?: string;
   cost_no: string;
-  cost_type: string;
   cost_category: string;
-  amount: number;
-  currency?: string;
-  occurrence_date: string;
-  department?: string;
-  related_order_no?: string;
-  description?: string;
-  responsible_person?: string;
-  status: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
+  cost_type?: string | null;
+  amount: number | string;
+  department?: string | null;
+  description?: string | null;
+  related_issue_id?: string | null;
+  incurred_date?: string | null;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface CreateQualityCostRequestBackend {
-  cost_no: string;
-  cost_type: string;
   cost_category: string;
+  cost_type?: string;
   amount: number;
-  currency?: string;
-  occurrence_date: string;
   department?: string;
-  related_order_no?: string;
   description?: string;
-  responsible_person?: string;
-  status?: string;
+  related_issue_id?: string;
+  incurred_date?: string;
+  created_by?: string;
 }
 
 export interface UpdateQualityCostRequestBackend {
-  cost_type?: string;
   cost_category?: string;
+  cost_type?: string;
   amount?: number;
-  currency?: string;
-  occurrence_date?: string;
   department?: string;
-  related_order_no?: string;
   description?: string;
-  responsible_person?: string;
-  status?: string;
+  related_issue_id?: string;
+  incurred_date?: string;
 }
 
 export interface CostStatisticsBackend {
@@ -877,13 +869,15 @@ export interface QualityCost {
   costType: string;
   costCategory: string;
   amount: number;
+  /** 后端无币种列（成本统一按人民币记账），保留字段仅供展示兼容 */
   currency?: string;
   occurrenceDate: string;
   department?: string;
   relatedOrderNo?: string;
   description?: string;
   responsiblePerson?: string;
-  status: string;
+  /** 后端 qa_quality_costs 无状态列，列表徽章留空 */
+  status?: string;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;

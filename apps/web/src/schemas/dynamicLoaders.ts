@@ -246,3 +246,12 @@ export async function loadPmProjectOptions(): Promise<SelectOption[]> {
     'code',
   ]);
 }
+
+/** SCM 来料通知（scm.incoming_notices）：来料检验必须挂在一张通知上 */
+export async function loadScmIncomingNoticeOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.scm.get('/incoming-notices?page=1&page_size=200');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['notices', 'items']), [
+    'notice_number',
+    'notice_no',
+  ]);
+}

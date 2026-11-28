@@ -721,6 +721,7 @@
   "scm.purchase_requisition.k7": "Purchase Application",
   "scm.purchase_requisition.k8": "Manage purchase application forms, including request creation, approval flow, conversion, etc.",
   "scm.purchase_requisition.k9": "Application Number",
+  "scm.purchase_requisition.request_date": "Request Date",
   "scm.purchase_requisition.k10": "Title",
   "scm.purchase_requisition.k11": "Applicant",
   "scm.purchase_requisition.k12": "Department",

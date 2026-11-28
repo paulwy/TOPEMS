@@ -6,6 +6,39 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use utoipa::ToSchema;
 
+/// 批 14：前端日期控件留空时会发空字符串，`Option<NaiveDate>` 裸反序列化会 422。
+/// 空串/纯空白一律按 None 处理，只接受 `YYYY-MM-DD`。
+pub mod option_naive_date {
+    use chrono::NaiveDate;
+    use serde::{Deserialize, Deserializer};
+
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<NaiveDate>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let raw = Option::<String>::deserialize(deserializer)?;
+        let Some(raw) = raw else { return Ok(None) };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Ok(None);
+        }
+        NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
+            .map(Some)
+            .map_err(|e| serde::de::Error::custom(format!("无法解析日期 {trimmed}: {e}")))
+    }
+
+    #[allow(dead_code)]
+    pub fn serialize<S>(value: &Option<NaiveDate>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        match value {
+            Some(d) => serializer.serialize_str(&d.format("%Y-%m-%d").to_string()),
+            None => serializer.serialize_none(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct QualityCostQuery {
     pub page: Option<i64>,
@@ -49,6 +82,7 @@ pub struct CreateQualityCostRequest {
     pub department: Option<String>,
     pub description: Option<String>,
     pub related_issue_id: Option<String>,
+    #[serde(default, with = "option_naive_date")]
     pub incurred_date: Option<NaiveDate>,
     pub created_by: Option<String>,
 }
@@ -61,6 +95,7 @@ pub struct UpdateQualityCostRequest {
     pub department: Option<String>,
     pub description: Option<String>,
     pub related_issue_id: Option<String>,
+    #[serde(default, with = "option_naive_date")]
     pub incurred_date: Option<NaiveDate>,
 }
 

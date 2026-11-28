@@ -50,6 +50,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'costNo',
       label: i18n.t('qms.quality_cost.k9'),
       type: 'text',
+      hideInForm: true,
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
@@ -112,6 +113,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'currency',
       label: i18n.t('qms.quality_cost.k18'),
       type: 'select',
+      hideInForm: true,
       defaultValue: 'CNY',
       options: {
         type: 'static',
@@ -148,6 +150,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'responsiblePerson',
       label: i18n.t('qms.quality_cost.k27'),
       type: 'text',
+      hideInForm: true,
       showInList: false,
       placeholder: i18n.t('qms.quality_cost.k28'),
     },
@@ -155,6 +158,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('qms.quality_cost.k29'),
       type: 'select',
+      hideInForm: true,
       defaultValue: 'pending',
       options: {
         type: 'static',
@@ -190,6 +194,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'created_at',
       label: i18n.t('qms.quality_cost.k35'),
       type: 'date',
+      hideInForm: true,
       readonly: true,
       showInList: false,
       sortable: true,
@@ -237,11 +242,11 @@ export const qualityCostSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('qms.quality_cost.k48'),
-      fields: ['costNo', 'costType', 'costCategory', 'amount', 'currency'],
+      fields: ['costType', 'costCategory', 'amount'],
     },
     {
       title: i18n.t('qms.quality_cost.k49'),
-      fields: ['occurrenceDate', 'department', 'relatedOrderNo', 'responsiblePerson', 'status'],
+      fields: ['occurrenceDate', 'department', 'relatedOrderNo'],
     },
     {
       title: i18n.t('qms.quality_cost.k50'),

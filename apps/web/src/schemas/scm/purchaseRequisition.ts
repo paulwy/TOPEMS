@@ -1,52 +1,7 @@
 import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
-import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
-
-const itemFields = [
-  {
-    name: 'line_no',
-    label: i18n.t('scm.purchase_requisition.k0'),
-    type: 'number' as const,
-    listWidth: 80,
-  },
-  {
-    name: 'material_code',
-    label: i18n.t('scm.purchase_requisition.k1'),
-    type: 'text' as const,
-    listWidth: 140,
-  },
-  {
-    name: 'material_name',
-    label: i18n.t('scm.purchase_requisition.k2'),
-    type: 'text' as const,
-    listWidth: 160,
-  },
-  {
-    name: 'qty',
-    label: i18n.t('scm.purchase_requisition.k3'),
-    type: 'number' as const,
-    listWidth: 100,
-  },
-  {
-    name: 'unit',
-    label: i18n.t('scm.purchase_requisition.k4'),
-    type: 'text' as const,
-    listWidth: 80,
-  },
-  {
-    name: 'price',
-    label: i18n.t('scm.purchase_requisition.k5'),
-    type: 'number' as const,
-    listWidth: 100,
-  },
-  {
-    name: 'amount',
-    label: i18n.t('scm.purchase_requisition.k6'),
-    type: 'number' as const,
-    listWidth: 120,
-  },
-];
+import { loadHrmDepartmentOptions, loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   entity: 'purchaseRequisition',
@@ -61,13 +16,27 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   // 批 16：写权限资源前缀（DB 实查存在三动作码）
   permissionResource: 'scm:purchase_requisition',
 
+  // 批 14：applicant_id / department_id 为 uuid 外键，改人/部门下拉
+  dynamicOptions: [
+    {
+      field: 'applicant_id',
+      queryKey: ['hrm', 'employees', 'forRequisition'],
+      loader: loadHrmEmployeeOptions,
+    },
+    {
+      field: 'department_id',
+      queryKey: ['hrm', 'departments', 'forRequisition'],
+      loader: loadHrmDepartmentOptions,
+    },
+  ],
+
   fields: [
     {
-      name: 'req_no',
+      name: 'requisition_no',
       label: i18n.t('scm.purchase_requisition.k9'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
     },
@@ -80,22 +49,29 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
       validation: [{ type: 'maxLength', value: 200 }],
     },
     {
-      name: 'requester',
+      name: 'applicant_id',
       label: i18n.t('scm.purchase_requisition.k11'),
-      type: 'text',
-      listWidth: 100,
+      type: 'select',
+      listWidth: 160,
     },
     {
-      name: 'department',
+      name: 'department_id',
       label: i18n.t('scm.purchase_requisition.k12'),
-      type: 'text',
-      listWidth: 120,
+      type: 'select',
+      listWidth: 160,
     },
     {
-      name: 'reason',
+      name: 'remarks',
       label: i18n.t('scm.purchase_requisition.k13'),
       type: 'textarea',
       showInList: false,
+    },
+    {
+      name: 'request_date',
+      label: i18n.t('scm.purchase_requisition.request_date'),
+      type: 'date',
+      required: true,
+      listWidth: 120,
     },
     {
       name: 'priority',
@@ -136,8 +112,8 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   ],
 
   list: {
-    columns: ['req_no', 'title', 'requester', 'department', 'priority', 'status'],
-    searchFields: ['req_no', 'title', 'requester'],
+    columns: ['requisition_no', 'title', 'request_date', 'priority', 'status'],
+    searchFields: ['requisition_no', 'title'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -193,11 +169,11 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('scm.purchase_requisition.k46'),
-      fields: ['req_no', 'title', 'requester', 'department', 'priority', 'status'],
+      fields: ['title', 'request_date', 'applicant_id', 'department_id', 'priority', 'status'],
     },
     {
       title: i18n.t('scm.purchase_requisition.k47'),
-      fields: ['reason'],
+      fields: ['remarks'],
     },
   ],
 
@@ -205,21 +181,4 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   createTitle: i18n.t('scm.purchase_requisition.k48'),
   editTitle: i18n.t('scm.purchase_requisition.k49'),
   detailTitle: i18n.t('scm.purchase_requisition.k50'),
-
-  nestedTables: [
-    {
-      field: 'items',
-      title: i18n.t('scm.purchase_requisition.k51'),
-      columns: columnsFromFields(itemFields),
-      fields: itemFields,
-      allowAdd: true,
-      allowEdit: true,
-      allowDelete: true,
-      allowDuplicate: true,
-      addButtonText: i18n.t('scm.purchase_requisition.k52'),
-      rowKeyField: 'line_no',
-      minRows: 1,
-      formColCount: 2,
-    },
-  ],
 };

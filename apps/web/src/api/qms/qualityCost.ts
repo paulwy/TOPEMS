@@ -48,16 +48,13 @@ export const qualityCostApi = {
     data: Partial<CreateQualityCostRequest>
   ): Promise<ApiResponse<QualityCost | undefined>> => {
     const backendData: UpdateQualityCostRequestBackend = {
-      cost_type: data.costType,
       cost_category: data.costCategory,
+      cost_type: data.costType,
       amount: data.amount,
-      currency: data.currency,
-      occurrence_date: data.occurrenceDate,
       department: data.department,
-      related_order_no: data.relatedOrderNo,
       description: data.description,
-      responsible_person: data.responsiblePerson,
-      status: data.status,
+      related_issue_id: data.relatedOrderNo,
+      incurred_date: data.occurrenceDate,
     };
     const response = await apiClient.qms.put<QualityCostBackend>(
       `/quality-costs/${id}`,
