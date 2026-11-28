@@ -195,15 +195,49 @@ pub fn calculate_availability(total_requests: u64, error_count: u64) -> f64 {
     (success as f64 / total_requests as f64) * 100.0
 }
 
+/// GET /metrics/realtime —— 前端监控页实时轮询入口，复用系统指标采集。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:metric:read"])),
+    path = "/api/monitor/metrics/realtime",
+    tag = "metrics",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_realtime_metrics(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SystemMetricsResponse> {
+    get_system_metrics(State(state), Extension(claims)).await
+}
+
+/// GET /metrics/test-retry —— 前端 withRetry 探活入口（不改语义，复用系统指标）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:metric:read"])),
+    path = "/api/monitor/metrics/test-retry",
+    tag = "metrics",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_test_retry_metrics(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SystemMetricsResponse> {
+    get_system_metrics(State(state), Extension(claims)).await
+}
+
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/metrics", get(list_metrics))
         .route("/metrics/system", get(get_system_metrics))
         .route("/metrics/history", get(get_system_metrics_history))
         .route("/metrics/database", get(get_database_metrics))
-        // 前端监控页 /metrics/realtime 与 /metrics/test-retry（withRetry 探活）复用系统指标
-        .route("/metrics/realtime", get(get_system_metrics))
-        .route("/metrics/test-retry", get(get_system_metrics))
+        // 前端监控页 /metrics/realtime 与 /metrics/test-retry（withRetry 探活）：瘦包装转发系统指标
+        .route("/metrics/realtime", get(get_realtime_metrics))
+        .route("/metrics/test-retry", get(get_test_retry_metrics))
         .route("/performance/api", get(get_api_performance))
         .route("/performance/trend", get(get_performance_trend))
         .route("/performance/services", get(get_service_performance))

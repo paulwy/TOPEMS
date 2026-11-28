@@ -1133,3 +1133,21 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **处理**：按模块补登记 15 条：carrier 3（`/{id}/submit-qualification|approve|reject`）、driver 3、vehicle 3、shipment 3、optimization 3（`/assignments/plan`、`/routes/optimize`、`/freight/quote`）。
 
 **结果**：tms **52/52/0**；spec 3768 → **3783**；全量缺口 124 → **109**。
+
+---
+
+## 第 49 轮 · monitor（11 → 0）
+
+**基线**：monitor 132 调用 / 121 匹配 / 11 缺口。路由汇总在 `svc/monitor/src/modules/monitor/mod.rs::create_routes()`，真身 openapi 是 `svc/monitor/src/openapi.rs`（注解写全前缀 `/api/monitor/...` 风格）。
+
+**缺口分三类**：
+1. **纯登记缺失（5 条）**：`alerts` 的 4 个动作端点 `POST /alerts/{id}/acknowledge|resolve|escalate|dismiss`（对应 `acknowledge_alert`/`resolve_alert`/`escalate_alert`/`dismiss_alert`，注解早已写好且 path 与真实路由一致，但 `openapi.rs` 只登记了 8 个 alerts handler，漏了这 4 个）、`GET /metrics`（`list_metrics`，注解 `/api/monitor/metrics` 存在但未登记）。
+2. **一跳别名挂载（4 条）**：`GET /metrics/realtime`、`/metrics/test-retry` 在 `metrics.rs::create_routes()` 里与 `/metrics/system` 共用同一个 `get_system_metrics`（源码注释写明前端监控页与 withRetry 探活复用系统指标），但注解只有 `/api/monitor/metrics/system`；`GET /plugins/health`、`/plugins/info` 同理——实测 `/api/plugins/health|info` 与 `/api/monitor/plugins/health|info` **四个都返回 200**（插件注册中心与模块内各挂一份）。
+
+**处理**：
+- 不采用 spec 级 `x-alias-of` 糊过去，改为新增 4 个**瘦包装 handler**，语义不变、各自带自己的 `#[utoipa::path]`：
+  - `metrics::{get_realtime_metrics, get_test_retry_metrics}` → 直接委托 `get_system_metrics`；`create_routes` 两条 route 改指向新包装。
+  - `monitor_plugin::{monitor_plugin_health, monitor_plugin_info}` → 委托 `plugin_health_check` / `get_plugin_info`；`create_routes` 两条 route 改指向新包装。**旧注解 `/api/plugins/*` 保持不动**，否则 spec 会丢掉插件注册中心那份路径。
+- `svc/monitor/src/openapi.rs` 补登 9 条：4 个 alerts 动作 + `list_metrics` + 2 个 metrics 包装 + 2 个 plugin 包装。
+
+**结果**：monitor **132/132/0**；spec 3783 → **3792**（+9）；全量缺口 109 → **98**。

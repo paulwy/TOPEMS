@@ -55,6 +55,18 @@ use utoipa::OpenApi;
         crate::modules::monitor::alerts::resolve_alerts,
         crate::modules::monitor::alerts::get_alert_history,
         crate::modules::monitor::alerts::get_alert_timeline,
+        // alerts 单条动作（前端告警卡片按钮直连）
+        crate::modules::monitor::alerts::acknowledge_alert,
+        crate::modules::monitor::alerts::resolve_alert,
+        crate::modules::monitor::alerts::escalate_alert,
+        crate::modules::monitor::alerts::dismiss_alert,
+        // metrics 前端挂载点（/metrics 概览、realtime 轮询、withRetry 探活）
+        crate::modules::monitor::metrics::list_metrics,
+        crate::modules::monitor::metrics::get_realtime_metrics,
+        crate::modules::monitor::metrics::get_test_retry_metrics,
+        // 模块内挂载点 /api/monitor/plugins/*（与插件注册中心 /api/plugins/* 各一份）
+        crate::modules::monitor::monitor_plugin::monitor_plugin_health,
+        crate::modules::monitor::monitor_plugin::monitor_plugin_info,
         // alert rules
         crate::modules::monitor::alerts::list_rules,
         crate::modules::monitor::alerts::create_rule,
