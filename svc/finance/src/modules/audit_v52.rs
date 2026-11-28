@@ -1949,6 +1949,7 @@ pub async fn auto_audit_scheduler(db: Db) {
 
 // ==================== API Handlers ====================
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -2005,6 +2006,7 @@ pub async fn list_audit_rules_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     put,
@@ -2033,6 +2035,7 @@ pub async fn update_audit_rule_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     delete,
@@ -2116,6 +2119,7 @@ pub async fn get_audit_findings_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -2152,6 +2156,7 @@ pub async fn resolve_finding_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -2270,6 +2275,7 @@ pub async fn get_detection_summary_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -2365,6 +2371,7 @@ pub async fn get_alerts_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
 #[utoipa::path(
     security(("BearerAuth" = ["finance:admin"])),
     post,
@@ -2512,8 +2519,10 @@ pub fn create_routes() -> Router<AppState> {
             "/audit-v52/alerts/{id}/acknowledge",
             axum::routing::post(acknowledge_alert_handler),
         )
+        // 写 = finance:admin（与 utoipa 注解一致）：此前挂的是模块级 write 门（require_module_write），
+        // 任何持 finance 写权限的角色（如 finance:account:update）都能改审计规则、跑审计、处置发现。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_module_write("finance"),
+            topems_shared_auth::middleware::require_permission("finance:admin"),
         ));
 
     read_routes.merge(write_routes)

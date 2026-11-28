@@ -303,6 +303,7 @@ pub async fn get_today_attendance(
 /// 考勤统计（前端 GET /attendance/statistics → HRM 统计，上游未接入时降级空统计）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:attendance:read"])),
     path = "/api/mobile/attendance/statistics",
     tag = "mobile",
     responses(
@@ -344,6 +345,7 @@ pub async fn get_attendance_statistics(
 /// 班次列表（前端 GET /attendance/shifts → HRM 班次，上游未接入时降级空列表）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:attendance:read"])),
     path = "/api/mobile/attendance/shifts",
     tag = "mobile",
     responses(
@@ -655,8 +657,10 @@ pub async fn list_leave_applications(
     }
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/attendance/leaves",
     tag = "mobile",
     responses(

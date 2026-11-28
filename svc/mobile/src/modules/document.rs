@@ -70,6 +70,7 @@ pub struct CreateDocumentRequest {
 /// 文档列表（前端 GET /documents）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:document:read"])),
     path = "/api/mobile/documents",
     tag = "mobile",
     responses(
@@ -185,6 +186,7 @@ pub async fn get_document_categories() -> impl IntoResponse {
 /// 文档统计（前端 GET /documents/stats）—— 按状态/分类聚合当前用户可见文档。
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:document:read"])),
     path = "/api/mobile/documents/stats",
     tag = "mobile",
     responses(
@@ -273,6 +275,7 @@ pub async fn get_document_stats(
 /// 文档详情（前端 GET /documents/{id}）
 #[utoipa::path(
     get,
+    security(("BearerAuth" = ["mobile:document:read"])),
     path = "/api/mobile/documents/{id}",
     tag = "mobile",
     responses(
@@ -352,8 +355,10 @@ pub async fn get_document(
 }
 
 /// 新建文档（前端 POST /documents）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/documents",
     tag = "mobile",
     responses(
@@ -464,8 +469,10 @@ pub async fn create_document(
 }
 
 /// 更新文档（前端 PUT /documents/{id}）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     put,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/documents/{id}",
     tag = "mobile",
     responses(
@@ -563,8 +570,10 @@ pub async fn update_document(
 }
 
 /// 删除文档（前端 DELETE /documents/{id}）
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     delete,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/documents/{id}",
     tag = "mobile",
     responses(

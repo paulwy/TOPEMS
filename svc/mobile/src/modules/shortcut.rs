@@ -149,8 +149,10 @@ pub async fn get_shortcuts(
     __mobile_response
 }
 
+// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/shortcuts",
     tag = "mobile",
     responses(
