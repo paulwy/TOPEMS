@@ -8,9 +8,9 @@
 //! 的注解保留在各自模块中。
 
 use crate::modules::{
-    bom, change_notice, configuration, dashboard, document, document_version, material, pdm_plugin,
-    product, production_batch, production_formula, production_process, production_statistics,
-    production_step, project, version, workflow,
+    bom, change_notice, configuration, dashboard, document, document_version, drawings, material,
+    pdm_plugin, product, production_batch, production_formula, production_process,
+    production_statistics, production_step, project, settings, version, workflow,
 };
 use utoipa::OpenApi;
 
@@ -182,6 +182,14 @@ fn _detailed_health() {}
         workflow::get_workflow_instance,
         workflow::advance_workflow,
         // === settings ===
+        settings::get_settings,
+        settings::update_settings,
+        // === drawings（P2-11 独立图纸实体） ===
+        drawings::list_drawings,
+        drawings::get_drawing,
+        drawings::create_drawing,
+        drawings::update_drawing,
+        drawings::delete_drawing,
 
     ),
 )]

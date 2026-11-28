@@ -93,6 +93,7 @@ fn _health() {}
         crate::mail::mark_as_read,
         crate::notification::get_unread_count,
         crate::mail::get_stats,
+        crate::mail::mail_health,
         crate::mail::resend_emails,
         crate::im::get_room,
         crate::im::get_messages,
