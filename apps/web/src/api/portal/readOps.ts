@@ -32,7 +32,7 @@ export const portalReadApi = {
   resumeSubscription: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.post('/realtime-processing/subscription/{id}/resume', data ?? {}),
+    apiClient.portal.put('/realtime-processing/subscription/{id}/resume', data ?? {}),
   getStreamEvents: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.portal.get('/streaming-processing/stream/{id}/events'),
   getCompilationStats: async (): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -40,7 +40,7 @@ export const portalReadApi = {
   setConsistencyModel: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.post('/deep-federation/consistency/model', data ?? {}),
+    apiClient.portal.put('/deep-federation/consistency/model', data ?? {}),
   listPolicies: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.portal.get('/security-v1/policies'),
   createPlan: async (

@@ -1151,3 +1151,32 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - `svc/monitor/src/openapi.rs` 补登 9 条：4 个 alerts 动作 + `list_metrics` + 2 个 metrics 包装 + 2 个 plugin 包装。
 
 **结果**：monitor **132/132/0**；spec 3783 → **3792**（+9）；全量缺口 109 → **98**。
+
+---
+
+## 第 50 轮 · portal（10 → 0，其中 8 条是前端 HTTP 方法写错，2 条是后端注解/登记缺失）
+
+**基线**：portal 122 调用 / 112 匹配 / 10 缺口。portal 路由组装在 `svc/portal/src/embedded.rs`，真身 openapi 是 `svc/portal/src/openapi.rs`。
+
+**取证（live 逐条打方法）**：10 条里 8 条后端路径存在、只是方法不同，前端写错了动词；用错的方法实测返回 405，用对的方法返回 400/422（参数校验），说明路由真实存在：
+
+| 缺口（前端写的） | 后端真身（实测） |
+| --- | --- |
+| `POST /realtime-processing/subscription/{id}/resume` | **PUT** 同路径 |
+| `POST /deep-federation/consistency/model` | **PUT** |
+| `PUT /deployment-manager/config/{id}/activate` | **POST** |
+| `PUT /deployment-manager/rollback/{id}/auto` | **POST** |
+| `DELETE /deployment-manager/rollback/{id}/disable` | **POST** |
+| `PUT /ai-ops/routing/load/{id}` | **POST** |
+| `POST /subscription-manager/push/batch-window` | **PUT** |
+| `DELETE /streaming-processing/dedup/rule/{id}/disable` | **POST** |
+
+注意这 8 条里两边方法是**互相交叉**的（有的前端该用 PUT 用了 POST，有的该用 POST 用了 PUT/DELETE），不是单方向偏移，所以不能用统一规则批量改，必须逐条按后端路由表校准。
+
+**处理**：
+1. **前端改词**（8 条）：`apps/web/src/api/portal/{readOps,writeOps}.ts` 按上表把动词改成后端真身；`disableRollback` / `disableRule` 原本是无参 DELETE，改为 POST 后补 `data?: Record<string, unknown>` 形参并传 `data ?? {}`（POST 需要 body，否则 415/400）。
+2. **后端补注解 + 登记**（2 条真缺口）：
+   - `help/faq.rs::delete_faq` 完全没有 `#[utoipa::path]`——补 `delete` 注解，path 用文件内一致的相对写法 `/help/faqs/{id}`（生成器补 `/api/portal` 前缀），并登记进 `openapi.rs`。
+   - `orchestration.rs::create_plan_handler` 同样无注解——补 `post` 注解，path 用该文件全前缀风格 `/api/portal/orchestration/plan`，`request_body = CreatePlanRequest`（该 struct 已 `ToSchema`），并登记进 `openapi.rs`。
+
+**结果**：portal **122/122/0**；spec 3792 → **3793**（`/help/faqs/{id}` 的 delete 并入既有路径，新增 `/orchestration/plan`）；全量缺口 98 → **88**。
