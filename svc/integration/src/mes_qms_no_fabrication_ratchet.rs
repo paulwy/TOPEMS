@@ -62,3 +62,31 @@ fn handlers_surface_service_unavailable_not_500() {
     );
     require(HANDLERS, "ApiResponse::from(e)", "handlers/mes_qms.rs");
 }
+
+#[test]
+fn event_handlers_never_swallow_sync_failures() {
+    // B381：两个事件入口曾写成「match 里 Err 只 error! 一行 → 照常 commit → Ok(())」，
+    // 让对端失败变成「事件处理成功」，事件总线不重试、同步记录照写已同步。
+    forbid(
+        SOURCE,
+        "Err(e) => error!(\"自动触发质检失败",
+        "mes_qms_integration.rs",
+    );
+    forbid(
+        SOURCE,
+        "Err(e) => error!(\n            \"质检结果自动回传失败",
+        "mes_qms_integration.rs",
+    );
+    let bubbled = SOURCE.matches("return Err(e);").count();
+    assert!(
+        bubbled >= 2,
+        "两个事件入口都必须把失败上抛（实际 return Err(e) 出现 {bubbled} 次）"
+    );
+    // 成功路径保持在 commit 之后，不能为了「显形」把成功日志一起删掉
+    require(SOURCE, "info!(\"自动触发质检成功", "mes_qms_integration.rs");
+    require(
+        SOURCE,
+        "info!(\"质检结果自动回传成功",
+        "mes_qms_integration.rs",
+    );
+}
