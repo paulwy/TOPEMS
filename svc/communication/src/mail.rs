@@ -1331,21 +1331,6 @@ pub fn get_queue_stats() -> serde_json::Value {
 
 // ===== 缺口#10: mail stats / resend =====
 
-/// GET /api/communication/mail/health —— 邮件模块健康探测（前端 mailApi.health 使用）
-/// 不触库：只报模块自身装配状态，避免把 DB 抖动误报成 mail 服务故障。
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["mail:read"])),
-    path = "/api/communication/mail/health",
-    tag = "email",
-    responses(
-        (status = 200, description = "Mail module health", body = serde_json::Value)
-    )
-)]
-pub async fn mail_health() -> Json<serde_json::Value> {
-    Json(serde_json::json!({"service": "mail", "status": "up"}))
-}
-
 /// GET /mail/emails/stats
 #[utoipa::path(
     get,

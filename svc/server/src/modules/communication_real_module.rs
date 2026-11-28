@@ -201,8 +201,7 @@ const IM_STUB_DELETE: &[&str] = &[
 ];
 
 // ===== 邮件子域兜底路径 =====
-// /health 已由真实 handler `mail::mail_health` 承载（原 stub 会与之 method route 冲突）
-const MAIL_STUB_GET: &[&str] = &[];
+const MAIL_STUB_GET: &[&str] = &["/health"];
 
 /// 真实 Communication 模块：持有完整业务路由
 pub struct CommunicationRealModule {
@@ -555,8 +554,7 @@ impl CommunicationRealModule {
                 .route("/emails", post(mail::send_email))
                 .route("/emails/{id}", get(mail::get_email))
                 .route("/emails/{id}/read", post(mail::mark_as_read))
-                .route("/emails/stats", get(mail::get_stats))
-                .route("/health", get(mail::mail_health));
+                .route("/emails/stats", get(mail::get_stats));
             for p in MAIL_STUB_GET {
                 r = r.route(p, get(comm_stub));
             }

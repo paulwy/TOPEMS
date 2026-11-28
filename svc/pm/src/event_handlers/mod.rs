@@ -77,7 +77,6 @@ impl PmEventHandlers {
         );
 
         let employee_id: Uuid;
-        let employee_name: Option<String>;
 
         match event.event_type {
             EventType::HrmEmployeeCreated => {
@@ -85,10 +84,9 @@ impl PmEventHandlers {
                     TopemsError::ValidationFailed(format!("解析员工创建事件 payload 失败: {}", e))
                 })?;
                 employee_id = payload.employee_id;
-                employee_name = Some(payload.name);
                 tracing::debug!(
                     "[pm] 员工创建: {} ({})，刷新相关项目成员缓存",
-                    employee_name.as_deref().unwrap_or(""),
+                    payload.name,
                     employee_id
                 );
             }
@@ -97,8 +95,6 @@ impl PmEventHandlers {
                     TopemsError::ValidationFailed(format!("解析员工更新事件 payload 失败: {}", e))
                 })?;
                 employee_id = payload.employee_id;
-                employee_name = None;
-                let _ = employee_name;
                 tracing::debug!(
                     "[pm] 员工更新: {}，更新字段: {:?}，刷新相关项目成员缓存",
                     employee_id,

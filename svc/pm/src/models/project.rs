@@ -5,52 +5,6 @@ use sqlx::FromRow;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-/// 批 13：前端日期控件只发 `YYYY-MM-DD`，后端 `DateTime<Utc>` 直接反序列化会 422。
-/// 兼容 RFC3339 / `YYYY-MM-DD HH:MM:SS` / `YYYY-MM-DD` 三种口径。
-pub mod option_datetime {
-    use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
-    use serde::{Deserialize, Deserializer};
-
-    fn parse(raw: &str) -> Option<DateTime<Utc>> {
-        if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
-            return Some(dt.with_timezone(&Utc));
-        }
-        if let Ok(naive) = NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
-            return Some(Utc.from_utc_datetime(&naive));
-        }
-        if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-            return Some(Utc.from_utc_datetime(&date.and_hms_opt(0, 0, 0)?));
-        }
-        None
-    }
-
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw = Option::<String>::deserialize(deserializer)?;
-        let Some(raw) = raw else { return Ok(None) };
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return Ok(None);
-        }
-        parse(trimmed)
-            .map(Some)
-            .ok_or_else(|| serde::de::Error::custom(format!("无法解析日期时间: {trimmed}")))
-    }
-
-    #[allow(dead_code)]
-    pub fn serialize<S>(value: &Option<DateTime<Utc>>, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match value {
-            Some(dt) => serializer.serialize_str(&dt.to_rfc3339()),
-            None => serializer.serialize_none(),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ProjectStatus {
@@ -201,9 +155,7 @@ pub struct CreateProjectRequest {
     pub description: Option<String>,
     pub project_type: String,
     pub leader: Option<String>,
-    #[serde(default, with = "option_datetime")]
     pub start_date: Option<DateTime<Utc>>,
-    #[serde(default, with = "option_datetime")]
     pub end_date: Option<DateTime<Utc>>,
     pub budget: Option<Decimal>,
     pub project_config: Option<serde_json::Value>,
@@ -227,7 +179,6 @@ pub struct UpdateProjectRequest {
     pub description: Option<String>,
     pub status: Option<String>,
     pub leader: Option<String>,
-    #[serde(default, with = "option_datetime")]
     pub end_date: Option<DateTime<Utc>>,
     pub budget: Option<Decimal>,
     pub progress: Option<i32>,

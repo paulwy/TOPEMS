@@ -28,52 +28,6 @@ use crate::shared::permission::{check_permission, ModulePermission};
 use crate::AppState;
 use topems_shared_core::response::ApiResponse;
 
-/// 批 13：前端日期控件只发 `YYYY-MM-DD`，`DateTime<Utc>` 裸反序列化会 422。
-/// 兼容 RFC3339 / `YYYY-MM-DD HH:MM:SS` / `YYYY-MM-DD`。
-pub mod option_datetime {
-    use chrono::{DateTime, NaiveDate, NaiveDateTime, TimeZone, Utc};
-    use serde::{Deserialize, Deserializer};
-
-    fn parse(raw: &str) -> Option<DateTime<Utc>> {
-        if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
-            return Some(dt.with_timezone(&Utc));
-        }
-        if let Ok(naive) = NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
-            return Some(Utc.from_utc_datetime(&naive));
-        }
-        if let Ok(date) = NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
-            return Some(Utc.from_utc_datetime(&date.and_hms_opt(0, 0, 0)?));
-        }
-        None
-    }
-
-    pub fn deserialize<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        let raw = Option::<String>::deserialize(deserializer)?;
-        let Some(raw) = raw else { return Ok(None) };
-        let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            return Ok(None);
-        }
-        parse(trimmed)
-            .map(Some)
-            .ok_or_else(|| serde::de::Error::custom(format!("无法解析日期时间: {trimmed}")))
-    }
-
-    #[allow(dead_code)]
-    pub fn serialize<S>(value: &Option<DateTime<Utc>>, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        match value {
-            Some(dt) => serializer.serialize_str(&dt.to_rfc3339()),
-            None => serializer.serialize_none(),
-        }
-    }
-}
-
 /// v1.85 内部调用放行：无认证（claims.sub 为空，如 mobile service client 直连）
 /// 的请求跳过权限检查，有 token 的请求仍走 check_permission（Web 端防线保留）。
 async fn check_perm_or_internal<T>(
@@ -174,9 +128,7 @@ pub struct CreateProductionOrderRequest {
     pub product_name: String,
     pub product_code: String,
     pub quantity: f64,
-    #[serde(default, with = "option_datetime")]
     pub planned_start_date: Option<DateTime<Utc>>,
-    #[serde(default, with = "option_datetime")]
     pub planned_end_date: Option<DateTime<Utc>>,
     pub workshop_id: Option<Uuid>,
     pub notes: Option<String>,
@@ -187,9 +139,7 @@ pub struct UpdateProductionOrderRequest {
     pub product_name: Option<String>,
     pub product_code: Option<String>,
     pub quantity: Option<f64>,
-    #[serde(default, with = "option_datetime")]
     pub planned_start_date: Option<DateTime<Utc>>,
-    #[serde(default, with = "option_datetime")]
     pub planned_end_date: Option<DateTime<Utc>>,
     pub workshop_id: Option<Uuid>,
     pub notes: Option<String>,

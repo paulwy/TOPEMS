@@ -310,16 +310,6 @@ async fn fetch_stock_take_org(
 }
 
 /// 创建差异处理记录
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["wms:read"])),
-    path = "/discrepancies",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "wms"
-)]
 pub async fn create_discrepancy(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

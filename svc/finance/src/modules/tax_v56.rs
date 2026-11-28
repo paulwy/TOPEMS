@@ -2156,19 +2156,6 @@ pub async fn get_suggestions_handler(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["finance:read"])),
-    path = "/finance-v56/tax/comparison",
-    responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 500, description = "服务内部错误"),
-    ),
-    tag = "Finance Tax V56",
-    operation_id = "compare_scenarios_handler",
-)]
 async fn compare_scenarios_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

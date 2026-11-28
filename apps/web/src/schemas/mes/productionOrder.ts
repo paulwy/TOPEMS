@@ -67,7 +67,6 @@ export const productionOrderSchema: EntitySchema = {
     },
     {
       name: 'actual_start_date',
-      hideInForm: true,
       label: i18n.t('mes.production_order.k9'),
       type: 'datetime',
       listWidth: 130,
@@ -75,7 +74,6 @@ export const productionOrderSchema: EntitySchema = {
     },
     {
       name: 'actual_end_date',
-      hideInForm: true,
       label: i18n.t('mes.production_order.k10'),
       type: 'datetime',
       listWidth: 130,

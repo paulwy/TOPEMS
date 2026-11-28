@@ -1167,19 +1167,6 @@ pub async fn get_alert_summary_handler(
     ApiResponse::success(summary, "查询成功")
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["finance:update"])),
-    path = "/forecasting/alerts/rules",
-    responses(
-        (status = 200, description = "成功"),
-        (status = 400, description = "请求参数错误"),
-        (status = 401, description = "未授权"),
-        (status = 500, description = "服务内部错误"),
-    ),
-    tag = "Finance Forecasting",
-    operation_id = "create_alert_rule_handler",
-)]
 async fn create_alert_rule_handler(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,

@@ -5,16 +5,6 @@ use super::models::*;
 use super::service::MigrationServiceLayer;
 use crate::{AppState, CoreResponse};
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["system:migration"])),
-    path = "/api/core/api/migrations/services",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "Migration"
-)]
 pub async fn list_services(
     State(state): State<AppState>,
 ) -> Json<CoreResponse<Vec<MigrationService>>> {
@@ -50,19 +40,6 @@ pub async fn list_services(
     result
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:migration"])),
-    path = "/api/core/api/migrations/services/{name}/apply",
-    params(
-        ("name" = String, Path, description = "服务名（如 topems-core）")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "Migration"
-)]
 pub async fn apply_migration(
     State(state): State<AppState>,
     Path(service_name): Path<String>,
@@ -96,19 +73,6 @@ pub async fn apply_migration(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["system:migration"])),
-    path = "/api/core/api/migrations/services/{name}/rollback",
-    params(
-        ("name" = String, Path, description = "服务名（如 topems-core）")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "Migration"
-)]
 pub async fn rollback_migration(
     State(state): State<AppState>,
     Path(service_name): Path<String>,
