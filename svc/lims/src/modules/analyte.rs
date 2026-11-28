@@ -298,11 +298,10 @@ pub(crate) async fn create_analyte(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
     Json(req): Json<CreateAnalyteRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = ctx.tenant_id;
-    let _ = claims;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");

@@ -705,7 +705,7 @@ impl QAService {
             .execute(&mut scope)
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("写入 usage 日志失败: {}", e)))?;
-        let result = sqlx::query(only_own_schema_query!(
+        sqlx::query(only_own_schema_query!(
             "ai",
             r#"
             INSERT INTO ai.usage_logs (tenant_id, qa_id, user_name, status, duration_ms, tokens_in, tokens_out)
@@ -727,7 +727,6 @@ impl QAService {
             .commit()
             .await
             .map_err(|e| TopemsError::DatabaseQuery(format!("写入 usage 日志失败: {}", e)))?;
-        let _ = result;
         Ok(())
     }
 

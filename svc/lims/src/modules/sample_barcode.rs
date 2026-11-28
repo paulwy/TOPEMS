@@ -861,7 +861,11 @@ pub async fn scan_barcode(
         "transfer" => "样品流转",
         "destroy" => "样品销毁",
         "check" => "样品盘点",
-        _ => "未知操作",
+        other => {
+            return ApiResponse::bad_request(&format!(
+                "不支持的扫码类型: {other}（仅支持 receive/transfer/destroy/check）"
+            ))
+        }
     };
 
     let record_id = Uuid::new_v4();
@@ -912,7 +916,6 @@ pub async fn scan_barcode(
                 tracing::error!("[lims] 条码扫描登记事务提交失败: {}", e);
                 return ApiResponse::server_error("条码扫描登记失败");
             }
-            let _ = scan_type_name;
             ApiResponse::success(
                 BarcodeScanRecord {
                     id: r.get("id"),
@@ -926,7 +929,7 @@ pub async fn scan_barcode(
                     notes: r.get("notes"),
                     scanned_at: r.get("scanned_at"),
                 },
-                "条码扫描登记成功",
+                &format!("{scan_type_name}登记成功"),
             )
         }
         Err(e) => {

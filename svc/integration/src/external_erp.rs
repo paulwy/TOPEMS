@@ -2200,12 +2200,6 @@ pub async fn connection_sync_statistics(
 
 // ===== /health =====
 
-#[utoipa::path(
-    get,
-    path = "/api/integration/health",
-    tag = "Integration",
-    responses((status = 200, description = "integration 服务健康状态"))
-)]
 pub async fn integration_health() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(
         serde_json::json!({"status": "up", "service": "integration"}),

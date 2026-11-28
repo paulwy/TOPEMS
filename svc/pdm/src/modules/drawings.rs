@@ -85,16 +85,6 @@ fn tenant_opt_from_claims(claims: &Claims) -> Option<Uuid> {
         .and_then(|t| Uuid::parse_str(t).ok())
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["pdm:read"])),
-    path = "/api/pdm/drawings",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "PDM"
-)]
 pub async fn list_drawings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
@@ -184,16 +174,6 @@ pub async fn list_drawings(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["pdm:read"])),
-    path = "/api/pdm/drawings",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "PDM"
-)]
 pub async fn create_drawing(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
@@ -270,19 +250,6 @@ pub async fn create_drawing(
     }
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["pdm:read"])),
-    path = "/api/pdm/drawings/{id}",
-    params(
-        ("id" = String, Path, description = "图纸 ID")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "PDM"
-)]
 pub async fn get_drawing(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
@@ -336,19 +303,6 @@ pub async fn get_drawing(
     }
 }
 
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["pdm:read"])),
-    path = "/api/pdm/drawings/{id}",
-    params(
-        ("id" = String, Path, description = "图纸 ID")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "PDM"
-)]
 pub async fn update_drawing(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
@@ -422,19 +376,6 @@ pub async fn update_drawing(
     }
 }
 
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["pdm:read"])),
-    path = "/api/pdm/drawings/{id}",
-    params(
-        ("id" = String, Path, description = "图纸 ID")
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "服务内部错误")
-    ),
-    tag = "PDM"
-)]
 pub async fn delete_drawing(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,

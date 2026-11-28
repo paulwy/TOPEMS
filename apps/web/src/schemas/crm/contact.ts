@@ -3,7 +3,6 @@ import type { EntitySchema } from '@/schema-dsl';
 import { commonAuditSchema } from './_shared';
 import { approvalStatus } from './customer';
 import i18n from '@/i18n';
-import { loadCrmCustomerOptions } from '@/schemas/dynamicLoaders';
 
 const contactStatus = z.enum(['active', 'inactive', 'archived']);
 
@@ -54,15 +53,6 @@ export const contactSchema: EntitySchema<Contact> = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'crm:contact',
 
-  // 批 13：customerId 为 uuid 外键（裸文本会 500 外键冲突），改客户下拉
-  dynamicOptions: [
-    {
-      field: 'customerId',
-      queryKey: ['crm', 'customers', 'forContact'],
-      loader: loadCrmCustomerOptions,
-    },
-  ],
-
   fields: [
     {
       name: 'firstName',
@@ -103,7 +93,7 @@ export const contactSchema: EntitySchema<Contact> = {
     {
       name: 'customerId',
       label: i18n.t('shared.contact.id_7'),
-      type: 'select',
+      type: 'text',
       showInList: false,
       showInDetail: false,
     },

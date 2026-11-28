@@ -477,6 +477,16 @@ pub struct SuggestionsResponse {
     pub suggestions: Vec<String>,
 }
 
+/// GET /suggestions — 从 search_logs 聚合热门搜索词，支持按前缀过滤
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["search:read"])),
+    path = "/api/search/suggestions",
+    tag = "search",
+    responses(
+        (status = 200, description = "搜索建议"),
+    ),
+)]
 /// 搜索建议词聚合（供 HTTP handler 与 MCP 工具共用）：有前缀匹配历史搜索词 ILIKE，
 /// 无前缀返回最近 7 天热门搜索词；按频次排序。查询失败返回空列表（best-effort）。
 pub(crate) async fn suggest_terms(
@@ -520,15 +530,6 @@ pub(crate) async fn suggest_terms(
     }
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["search:read"])),
-    path = "/api/search/suggestions",
-    tag = "search",
-    responses(
-        (status = 200, description = "搜索建议"),
-    ),
-)]
 pub async fn suggestions_handler(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,

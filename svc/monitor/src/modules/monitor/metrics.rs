@@ -535,13 +535,11 @@ pub(crate) fn get_memory_usage() -> (f64, f64, f64, f64) {
 )]
 pub async fn get_api_performance(
     State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> ApiResponse<Vec<ApiPerformance>> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
     // 原先这里是 3 条写死的 demo 记录（/api/customers 125.5ms 等），会把「演示值」当成
     // 真实性能展示。真实来源应为网关 Prometheus 直方图聚合，接入前先返回空集，
     // 前端按空态渲染，不再展示编造数字。
-    let _ = tenant_id;
     let performances: Vec<ApiPerformance> = Vec::new();
 
     ApiResponse::success(performances, "获取API性能指标成功")
@@ -559,15 +557,11 @@ pub async fn get_api_performance(
 #[allow(clippy::as_conversions)]
 pub async fn get_performance_trend(
     State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Query(params): Query<PerformanceQueryParams>,
+    Extension(_claims): Extension<Claims>,
+    Query(_params): Query<PerformanceQueryParams>,
 ) -> ApiResponse<Vec<PerformanceTrend>> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let period = params.period.unwrap_or("24h".to_string());
-
     // 原实现按 sin(i) 造点（avg=100+sin*30、request_count=500+…），是纯编造曲线。
     // 真实趋势需从网关 Prometheus 按时间桶聚合，接入前返回空集。
-    let _ = (tenant_id, period);
     let trends: Vec<PerformanceTrend> = Vec::new();
 
     ApiResponse::success(trends, "获取性能趋势成功")
@@ -584,13 +578,10 @@ pub async fn get_performance_trend(
 )]
 pub async fn get_service_performance(
     State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> ApiResponse<Vec<ServicePerformance>> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-
     // 原实现为 16 条写死的服务指标（crm 125.5ms/99.95% 等）。真实数据需按服务
     // 从 Prometheus 指标聚合，接入前返回空集。
-    let _ = tenant_id;
     let services: Vec<ServicePerformance> = Vec::new();
 
     ApiResponse::success(services, "获取服务性能成功")
@@ -608,13 +599,10 @@ pub async fn get_service_performance(
 #[allow(clippy::as_conversions)]
 pub async fn get_performance_summary(
     State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
 ) -> ApiResponse<PerformanceSummary> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-
     // 原先 trends/慢查询/汇总值全是 sin 曲线与 public.demo_* 演示行，见 /performance/trend 说明。
     // 接入 Prometheus 聚合前一律空态，只保留真实可算的部分（此处无可算字段）。
-    let _ = tenant_id;
     let trends: Vec<PerformanceTrend> = Vec::new();
     let slow_queries: Vec<SlowQuery> = Vec::new();
     let summary = PerformanceSummary {

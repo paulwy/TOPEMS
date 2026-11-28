@@ -6147,7 +6147,7 @@ pub async fn list_batch_deliveries(
 pub async fn list_user_deliveries(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
     Path(user_id): Path<Uuid>,
     Query(query): Query<DeliveryQuery>,
 ) -> Json<serde_json::Value> {
@@ -6173,11 +6173,6 @@ pub async fn list_user_deliveries(
             }));
         }
     };
-    let current = match resolve_user_id(&claims) {
-        Ok(uid) => uid,
-        Err(v) => return Json(v),
-    };
-    let _ = current;
     paginated_deliveries(&mut scope, user_id, &query).await
 }
 

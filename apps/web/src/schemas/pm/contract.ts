@@ -1,6 +1,5 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
-import { loadPmProjectOptions } from '@/schemas/dynamicLoaders';
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
   draft: 'default',
@@ -56,24 +55,7 @@ export const contractSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'pm:contract',
 
-  // 批 13：project_id 为后端必填 uuid 外键，改项目下拉
-  dynamicOptions: [
-    {
-      field: 'project_id',
-      queryKey: ['pm', 'projects', 'forContract'],
-      loader: loadPmProjectOptions,
-    },
-  ],
-
   fields: [
-    {
-      name: 'project_id',
-      label: i18n.t('pm.contract.project_id'),
-      type: 'select',
-      required: true,
-      listWidth: 140,
-      showInList: false,
-    },
     {
       name: 'contract_name',
       label: i18n.t('shared.contract.k18'),
@@ -224,7 +206,7 @@ export const contractSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.contract.k35'),
-      fields: ['project_id', 'contract_name', 'contractNo', 'contract_type', 'status'],
+      fields: ['contract_name', 'contractNo', 'contract_type', 'status'],
     },
     {
       title: i18n.t('shared.contract.k36'),

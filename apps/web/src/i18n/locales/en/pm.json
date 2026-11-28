@@ -2291,6 +2291,5 @@
   "pm.project_type_config.saveSuccess": "Saved successfully",
   "pm.project_type_config.saveFailed": "Failed to save",
   "pm.project_type_config.deleteSuccess": "Deleted successfully",
-  "pm.project_type_config.deleteFailed": "Delete failed",
-  "pm.contract.project_id": "Related Project"
+  "pm.project_type_config.deleteFailed": "Delete failed"
 }
