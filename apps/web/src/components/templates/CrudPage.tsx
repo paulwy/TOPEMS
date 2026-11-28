@@ -1120,7 +1120,22 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 onComplete={async () => {
                   // A-09：await 真实结果，失败时不关弹窗、保留输入
                   try {
-                    await createMutation.mutateAsync(wizardValues as Partial<T>);
+                    const created = await createMutation.mutateAsync(wizardValues as Partial<T>);
+                    // 向导里的子表（FMEA 失效模式等）不在主表请求里，
+                    // 主表拿到 id 后由各子表自己的 submit 钩子逐表落库。
+                    const parentId = String(
+                      (created as unknown as { id?: string; data?: { id?: string } })?.data?.id ??
+                        (created as unknown as { id?: string })?.id ??
+                        ''
+                    );
+                    if (parentId) {
+                      for (const nt of extensions.nestedTables ?? []) {
+                        const rows = (wizardValues[nt.field] as Record<string, unknown>[]) || [];
+                        if (nt.submit && rows.length > 0) {
+                          await nt.submit(parentId, rows);
+                        }
+                      }
+                    }
                     setCreateOpen(false);
                     setWizardValues({});
                   } catch {

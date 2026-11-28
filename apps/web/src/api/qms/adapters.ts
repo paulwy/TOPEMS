@@ -468,6 +468,9 @@ export const adaptFmeaAnalysisToFrontend = (backend: FmeaAnalysisBackend): FmeaA
 export const adaptFmeaAnalysisToBackend = (
   frontend: CreateFmeaAnalysisRequest
 ): CreateFmeaAnalysisRequestBackend => ({
+  // 后端 qms CreateFmeaRequest 只认 title（fmea_no 由后端生成），
+  // 前端表单主字段叫 fmeaName —— 不映射就会出现 missing field `title` 422
+  title: frontend.fmeaName,
   fmea_no: frontend.fmeaNo,
   fmea_name: frontend.fmeaName,
   fmea_type: frontend.fmeaType,
@@ -513,15 +516,18 @@ export const adaptFmeaItemToBackend = (
   frontend: Omit<FmeaItem, 'id' | 'rpn' | 'rpnRevised' | 'createdAt' | 'updatedAt'>
 ): CreateFmeaItemRequestBackend => ({
   fmea_id: frontend.fmeaId,
+  // 后端 CreateFmeaItemRequest.component 必填（NOT NULL 语义的零件/工序），
+  // 前端原来没有该字段 → 422 missing field `component`
+  component: frontend.component || frontend.functionDescription || frontend.itemNo || '通用',
   item_no: frontend.itemNo,
   function_description: frontend.functionDescription,
   failure_mode: frontend.failureMode,
   failure_effect: frontend.failureEffect,
-  severity: frontend.severity,
+  severity: Number(frontend.severity ?? 0),
   failure_cause: frontend.failureCause,
-  occurrence: frontend.occurrence,
+  occurrence: Number(frontend.occurrence ?? 0),
   current_controls: frontend.currentControls,
-  detection: frontend.detection,
+  detection: Number(frontend.detection ?? 0),
   recommended_actions: frontend.recommendedActions,
   responsibility: frontend.responsibility,
   target_date: frontend.targetDate,

@@ -1157,8 +1157,10 @@ export interface FmeaAnalysisBackend {
 }
 
 export interface CreateFmeaAnalysisRequestBackend {
-  fmea_no: string;
-  fmea_name: string;
+  /** 后端 CreateFmeaRequest 必填：分析标题（前端 fmeaName 映射而来） */
+  title: string;
+  fmea_no?: string;
+  fmea_name?: string;
   fmea_type: string;
   product_id?: string;
   product_name?: string;
@@ -1215,6 +1217,8 @@ export interface FmeaItemBackend {
 
 export interface CreateFmeaItemRequestBackend {
   fmea_id: string;
+  /** 后端 CreateFmeaItemRequest.component 必填 */
+  component: string;
   item_no: string;
   function_description: string;
   failure_mode: string;
@@ -1300,6 +1304,8 @@ export interface CreateFmeaAnalysisRequest {
 export interface FmeaItem {
   id: string;
   fmeaId: string;
+  /** 零部件/工序（后端必填字段） */
+  component?: string;
   itemNo: string;
   functionDescription: string;
   failureMode: string;

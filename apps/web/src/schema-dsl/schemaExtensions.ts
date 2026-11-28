@@ -46,6 +46,12 @@ export interface NestedTableConfig {
   defaultExpanded?: boolean;
   /** 子表数据校验函数 */
   validate?: (rows: Record<string, unknown>[]) => string | null;
+  /**
+   * 子表提交钩子（仅 wizard 模式生效）。
+   * 向导完成、主表创建成功并拿到 parentId 后，CrudPage 会把该子表的行交给此函数落库。
+   * 未配置时子表数据只留在前端（旧行为），需要落库的页面必须提供。
+   */
+  submit?: (parentId: string, rows: Record<string, unknown>[]) => Promise<void>;
 }
 
 // ============ 树形结构配置 ============

@@ -5,6 +5,9 @@ import i18n from '@/i18n';
 
 const fmeaItemFields: NestedTableConfig['fields'] = [
   { name: 'itemNo', label: i18n.t('qms.fmea.k0'), type: 'text', listWidth: 80 },
+  // 后端 CreateFmeaItemRequest.component 必填；前端原来没有这个字段，
+  // 子表提交时必 422 missing field `component`
+  { name: 'component', label: i18n.t('qms.fmea.component'), type: 'text', required: true, listWidth: 120 },
   { name: 'functionDescription', label: i18n.t('qms.fmea.k1'), type: 'text', listWidth: 150 },
   {
     name: 'failureMode',
@@ -124,6 +127,29 @@ const fmeaItemsTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.fmea.k16'),
   rowKeyField: 'id',
   minRows: 0,
+  // 向导完成、FMEA 主表拿到 id 后把失效模式行批量写 /fmea-items
+  submit: async (fmeaId, rows) => {
+    const { fmeaApi } = await import('@/api/qms/fmea');
+    for (const row of rows) {
+      await fmeaApi.createFmeaItem({
+        fmeaId,
+        component: String(row.component ?? ''),
+        itemNo: String(row.itemNo ?? ''),
+        functionDescription: String(row.functionDescription ?? ''),
+        failureMode: String(row.failureMode ?? ''),
+        failureEffect: String(row.failureEffect ?? ''),
+        failureCause: String(row.failureCause ?? ''),
+        severity: Number(row.severity ?? 0),
+        occurrence: Number(row.occurrence ?? 0),
+        detection: Number(row.detection ?? 0),
+        currentControls: row.currentControls ? String(row.currentControls) : undefined,
+        recommendedActions: row.recommendedActions ? String(row.recommendedActions) : undefined,
+        responsibility: row.responsibility ? String(row.responsibility) : undefined,
+        targetDate: row.targetDate ? String(row.targetDate) : undefined,
+        status: row.status ? String(row.status) : 'pending',
+      } as Parameters<typeof fmeaApi.createFmeaItem>[0]);
+    }
+  },
 };
 
 const improvementActionsFields: NestedTableConfig['fields'] = [
