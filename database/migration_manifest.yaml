@@ -3455,3 +3455,9 @@ pending_forward_patches:
     effect: "DOC 模板治理 + 工作区：新建 core_doc_template_versions / _approvals / _assignments / _dependencies 与 core_doc_workspaces / core_doc_workspace_items，替换前端 doc 侧 404 stub 与空数组"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261129120000"
+    file: "database/migrations/20261129120000_mobile_status_constraint_drift.sql"
+    status: to_apply
+    effect: "修 mobile 状态约束漂移：归一遗留值（active→pending、inactive/archived→cancelled）后重建 ck_push_notifications_status_standard（pending/sent/failed/cancelled）与 ck_mobile_tasks_status_standard（canonical 五态），解决旧 dump 升级库上 POST /push/notifications、/broadcast、POST /task 稳定 500"
+    destructive_scan: "DO 块 + to_regclass 守护 + UPDATE（带 WHERE）+ WHILE DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "配套棘轮 svc/mobile/src/status_constraint_ratchet.rs；旧库克隆实测冒烟 111/114 → 114/114"
