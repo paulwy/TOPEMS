@@ -17,6 +17,10 @@ import type { EntitySchema } from '@/schema-dsl';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import type { NestedTableConfig, WizardConfig } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
+import {
+  loadScmSupplierOptions,
+  loadScmSupplierOptionsBySearch,
+} from '@/schemas/dynamicLoaders';
 
 // ============ 物料明细子表配置（字段与 CreatePurchaseContractItemRequest 对齐） ============
 
@@ -104,7 +108,15 @@ const purchaseContractWizard: WizardConfig = {
       key: 'basic_info',
       title: i18n.t('scm.purchase_contract_wizard.k7'),
       description: i18n.t('scm.purchase_contract_wizard.k8'),
-      fields: ['contract_no', 'title', 'supplier_id', 'supplier_name', 'contract_type', 'currency'],
+      fields: [
+        'contract_no',
+        'title',
+        'supplier_id',
+        'contract_type',
+        'currency',
+        'effective_date',
+        'expiry_date',
+      ],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k9'),
       validate: (values) => {
         if (!values.contract_no) return i18n.t('scm.purchase_contract_wizard.k10');
@@ -117,7 +129,7 @@ const purchaseContractWizard: WizardConfig = {
       key: 'terms_and_items',
       title: i18n.t('scm.purchase_contract_wizard.k12'),
       description: i18n.t('scm.purchase_contract_wizard.k13'),
-      fields: ['payment_terms', 'delivery_terms', 'items'],
+      fields: ['payment_terms', 'delivery_terms', 'total_amount', 'items'],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k14'),
       validate: (values) => {
         if (!values.payment_terms) return i18n.t('scm.purchase_contract_wizard.k15');
@@ -162,6 +174,15 @@ export const purchaseContractWizardSchema: EntitySchema & {
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'scm:contract',
 
+  // 编辑态已选供应商要能回显名称：先全量预载，输入关键字再走后台搜索
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['scm', 'suppliers', 'forPurchaseContract'],
+      loader: loadScmSupplierOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'contract_no',
@@ -180,16 +201,20 @@ export const purchaseContractWizardSchema: EntitySchema & {
       listWidth: 180,
     },
     {
+      // T48：此前是纯文本，签合同必须手工粘贴供应商 UUID，实际不可用
       name: 'supplier_id',
       label: i18n.t('scm.purchase_contract_wizard.id_27'),
-      type: 'text',
+      type: 'autocomplete',
       required: true,
-      listWidth: 140,
+      showInList: false,
+      optionsAsync: loadScmSupplierOptionsBySearch,
     },
     {
+      // 列表展示供应商名称（后端以 supplier_id 查名，auth 不认手填值）
       name: 'supplier_name',
       label: i18n.t('scm.purchase_contract_wizard.k28'),
       type: 'text',
+      hideInForm: true,
       listWidth: 160,
     },
     {

@@ -49,6 +49,122 @@ async fn recalc_contract_total(
     .await
 }
 
+/// T48：详情载荷统一出口。
+///
+/// 合同头字段平铺在 `data` 顶层（前端详情/编辑按字段名直接取值），明细放 `items`，
+/// 同时保留 `contract` 子对象兼容既有调用方。此前详情返回 `{contract, items}`，
+/// 而前端详情弹窗是把 `data` 当扁平记录渲染的，导致所有字段显示为空。
+async fn load_contract_detail_json(
+    txn: &mut sqlx::PgConnection,
+    contract_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<serde_json::Value, TopemsError> {
+    let contract = sqlx::query_as::<_, PurchaseContract>(only_own_schema_query!(
+        "scm",
+        "SELECT * FROM scm.purchase_contracts WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+    ))
+    .bind(contract_id)
+    .bind(tenant_id)
+    .fetch_one(&mut *txn)
+    .await
+    .map_err(|e| match e {
+        sqlx::Error::RowNotFound => TopemsError::ResourceNotFound("采购合同不存在".to_string()),
+        other => {
+            tracing::error!("加载采购合同失败: {}", other);
+            TopemsError::Internal("加载采购合同失败".to_string())
+        }
+    })?;
+
+    let items = sqlx::query_as::<_, PurchaseContractItem>(only_own_schema_query!(
+        "scm",
+        "SELECT id, tenant_id, contract_id, line_number, product_code, product_name, specification, unit, quantity::float8, unit_price, amount, delivery_date, remarks, created_at FROM scm.purchase_contract_items WHERE contract_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid ORDER BY line_number"
+    ))
+    .bind(contract_id)
+    .bind(tenant_id)
+    .fetch_all(&mut *txn)
+    .await
+    .map_err(|e| {
+        tracing::error!("获取采购合同明细失败: {}", e);
+        TopemsError::Internal("获取采购合同明细失败".to_string())
+    })?;
+
+    let items_count = items.len();
+    let contract_value = serde_json::to_value(&contract).unwrap_or(serde_json::Value::Null);
+    let mut payload = contract_value.clone();
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert(
+            "items".to_string(),
+            serde_json::to_value(&items).unwrap_or(serde_json::Value::Null),
+        );
+        obj.insert("items_count".to_string(), serde_json::json!(items_count));
+        obj.insert(
+            "items_empty".to_string(),
+            serde_json::json!(items_count == 0),
+        );
+        obj.insert("contract".to_string(), contract_value);
+    }
+    Ok(payload)
+}
+
+/// T48：整单替换合同明细（旧的软删、新的按行号写入），供编辑合同使用。
+async fn replace_contract_items(
+    txn: &mut sqlx::PgConnection,
+    contract_id: Uuid,
+    tenant_id: Uuid,
+    items: &[crate::models::purchase_contract::CreatePurchaseContractItemRequest],
+) -> Result<(), TopemsError> {
+    if let Err(e) = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_contract_items SET deleted_at = NOW() WHERE contract_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+    ))
+    .bind(contract_id)
+    .bind(tenant_id)
+    .execute(&mut *txn)
+    .await
+    {
+        tracing::error!("清理旧合同明细失败: {}", e);
+        return Err(TopemsError::Internal("更新采购合同明细失败".to_string()));
+    }
+
+    for (idx, item_data) in items.iter().enumerate() {
+        let written = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            INSERT INTO scm.purchase_contract_items (
+                contract_id, line_number, product_code, product_name,
+                specification, unit, quantity, unit_price, amount,
+                delivery_date, remarks, tenant_id
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                      ROUND($7::numeric * COALESCE($8, 0), 2), $9::date, $10, $11)
+            "#
+        ))
+        .bind(contract_id)
+        .bind((idx + 1) as i32)
+        .bind(&item_data.product_code)
+        .bind(&item_data.product_name)
+        .bind(&item_data.specification)
+        .bind(&item_data.unit)
+        .bind(item_data.quantity)
+        .bind(item_data.unit_price)
+        .bind(item_data.delivery_date)
+        .bind(&item_data.remarks)
+        .bind(tenant_id)
+        .execute(&mut *txn)
+        .await;
+
+        if let Err(e) = written {
+            tracing::error!(
+                contract_id = %contract_id,
+                line_number = idx + 1,
+                "写入合同明细失败: {}",
+                e
+            );
+            return Err(TopemsError::Internal("更新采购合同明细失败".to_string()));
+        }
+    }
+    Ok(())
+}
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route(
@@ -196,7 +312,7 @@ pub async fn create_contract(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<CreatePurchaseContractRequest>,
-) -> ApiResponse<PurchaseContract> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -311,15 +427,28 @@ pub async fn create_contract(
             } else {
                 item
             };
+            // T48：创建后直接返回带明细的详情，前端保存后无需再拉一次
+            let detail = match load_contract_detail_json(txn, item.id, tenant_bind).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(item, "创建采购合同成功")
+            ApiResponse::success(detail, "创建采购合同成功")
         }
         Err(e) => {
+            // T48：合同编号冲突此前直接 500「内部服务器错误」，用户看不出是编号重复
+            if let sqlx::Error::Database(db_err) = &e {
+                if db_err.is_unique_violation() {
+                    return ApiResponse::from(TopemsError::ValidationFailed(
+                        "合同编号已存在，请换一个编号".to_string(),
+                    ));
+                }
+            }
             tracing::error!("创建采购合同失败: {}", e);
             ApiResponse::from(TopemsError::Internal("创建采购合同失败".to_string()))
         }
@@ -364,62 +493,10 @@ pub async fn get_contract(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let contract = sqlx::query_as::<_, PurchaseContract>(
-        only_own_schema_query!("scm", "SELECT id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at FROM scm.purchase_contracts WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"),
-    )
-    .bind(contract_id)
-    .bind(tenant_bind)
-    .fetch_one(&mut **txn)
-    .await;
-
-    match contract {
-        Ok(mut contract) => {
-            contract.approval_status = PurchaseContractApprovalStatus::normalize_option(
-                contract.approval_status.as_deref(),
-            )
-            .map(str::to_string);
-            // 明细查询失败不得再静默转空列表：错误必须显式报出。
-            let items = match sqlx::query_as::<_, PurchaseContractItem>(
-                only_own_schema_query!("scm", "SELECT id, tenant_id, contract_id, line_number, product_code, product_name, specification, unit, quantity::float8, unit_price, amount, delivery_date, remarks, created_at FROM scm.purchase_contract_items WHERE contract_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid ORDER BY line_number"),
-            )
-            .bind(contract_id)
-            .bind(tenant_bind)
-            .fetch_all(&mut **txn)
-            .await
-            {
-                Ok(rows) => rows,
-                Err(e) => {
-                    tracing::error!(
-                        target: "scm_contract",
-                        contract_id = %contract_id,
-                        "获取采购合同明细失败: {}",
-                        e
-                    );
-                    return ApiResponse::from(TopemsError::Internal(
-                        "获取采购合同明细失败".to_string(),
-                    ));
-                }
-            };
-            let items_count = items.len();
-
-            ApiResponse::success(
-                serde_json::json!({
-                    "contract": contract,
-                    "items": items,
-                    // 空明细必须有明确语义（而不是"没明细又没报错"）
-                    "items_count": items_count,
-                    "items_empty": items_count == 0,
-                }),
-                "获取采购合同成功",
-            )
-        }
-        Err(sqlx::Error::RowNotFound) => {
-            ApiResponse::from(TopemsError::ResourceNotFound("采购合同不存在".to_string()))
-        }
-        Err(e) => {
-            tracing::error!("获取采购合同失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("获取采购合同失败".to_string()))
-        }
+    // T48：统一走详情出口（合同头平铺 + items），修掉详情弹窗全空的问题
+    match load_contract_detail_json(txn, contract_id, tenant_bind).await {
+        Ok(detail) => ApiResponse::success(detail, "获取采购合同成功"),
+        Err(e) => ApiResponse::from(e),
     }
 }
 
@@ -447,7 +524,7 @@ pub async fn update_contract(
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<UpdatePurchaseContractRequest>,
-) -> ApiResponse<PurchaseContract> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -482,6 +559,41 @@ pub async fn update_contract(
             }
         },
     };
+
+    // T48：编辑守卫 —— 已提交/已审批/已签署的合同不允许再改金额和条款，
+    // 状态也只能通过 submit/approve/reject/cancel/terminate 等工作流动作变更。
+    let current_status = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "scm",
+        "SELECT status FROM scm.purchase_contracts WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+    ))
+    .bind(contract_id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(Some(status)) => status,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "采购合同不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("读取采购合同状态失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取采购合同状态失败".to_string()));
+        }
+    };
+    if !matches!(current_status.as_str(), "draft" | "rejected") {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "采购合同当前状态为 {current_status}，只有草稿或被驳回的合同可以编辑"
+        )));
+    }
+    if let Some(next) = status {
+        if next != current_status {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "采购合同状态只能通过提交审批/审批/驳回/终止/续签等操作变更".to_string(),
+            ));
+        }
+    }
     let contract = sqlx::query_as::<_, PurchaseContract>(only_own_schema_query!(
         "scm",
         r#"
@@ -529,76 +641,15 @@ pub async fn update_contract(
 
     match contract {
         Ok(item) => {
+            // T48：明细整单替换收敛到 helper（软删旧行，保留审计），避免硬删丢历史
             if let Some(items) = &data.items {
-                let cleared = sqlx::query(only_own_schema_query!(
-                    "scm",
-                    "DELETE FROM scm.purchase_contract_items WHERE contract_id = $1 AND tenant_id = $2::uuid"
-                ))
-                .bind(contract_id)
-                .bind(tenant_bind)
-                .execute(&mut **txn)
-                .await;
-
-                if let Err(e) = cleared {
-                    tracing::error!(
-                        target: "scm_contract",
-                        contract_id = %contract_id,
-                        "清理旧合同明细失败，回滚整个更新: {}",
-                        e
-                    );
+                if let Err(e) = replace_contract_items(txn, contract_id, tenant_bind, items).await {
                     if let Some(t) = guard.take() {
                         if let Err(re) = t.rollback().await {
                             tracing::error!(target: "scm_contract", "回滚请求事务失败: {}", re);
                         }
                     }
-                    return ApiResponse::from(TopemsError::Internal(
-                        "清理旧采购合同明细失败".to_string(),
-                    ));
-                }
-
-                for (idx, item_data) in items.iter().enumerate() {
-                    let written = sqlx::query(only_own_schema_query!(
-                        "scm",
-                        r#"
-                        INSERT INTO scm.purchase_contract_items (
-                            contract_id, line_number, product_code, product_name,
-                            specification, unit, quantity, unit_price, amount,
-                            delivery_date, remarks, tenant_id
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                                  ROUND($7::numeric * $8::numeric, 2), $9::date, $10, $11)
-                        "#
-                    ))
-                    .bind(contract_id)
-                    .bind((idx + 1) as i32)
-                    .bind(&item_data.product_code)
-                    .bind(&item_data.product_name)
-                    .bind(&item_data.specification)
-                    .bind(&item_data.unit)
-                    .bind(item_data.quantity)
-                    .bind(item_data.unit_price)
-                    .bind(item_data.delivery_date)
-                    .bind(&item_data.remarks)
-                    .bind(tenant_bind)
-                    .execute(&mut **txn)
-                    .await;
-
-                    if let Err(e) = written {
-                        tracing::error!(
-                            target: "scm_contract",
-                            contract_id = %contract_id,
-                            line_number = idx + 1,
-                            "写入合同明细失败，回滚整个更新: {}",
-                            e
-                        );
-                        if let Some(t) = guard.take() {
-                            if let Err(re) = t.rollback().await {
-                                tracing::error!(target: "scm_contract", "回滚请求事务失败: {}", re);
-                            }
-                        }
-                        return ApiResponse::from(TopemsError::Internal(
-                            "写入采购合同明细失败".to_string(),
-                        ));
-                    }
+                    return ApiResponse::from(e);
                 }
             }
             // 有明细时合同总额以明细金额为准
@@ -620,13 +671,17 @@ pub async fn update_contract(
             } else {
                 item
             };
+            let detail = match load_contract_detail_json(txn, item.id, tenant_bind).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(item, "更新采购合同成功")
+            ApiResponse::success(detail, "更新采购合同成功")
         }
         Err(sqlx::Error::RowNotFound) => {
             ApiResponse::from(TopemsError::ResourceNotFound("采购合同不存在".to_string()))
@@ -681,6 +736,35 @@ pub async fn delete_contract(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    // T48：审批中/已生效的合同不允许删除（此前任意状态都可删，签了的合同也能被抹掉）
+    let current_status = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "scm",
+        "SELECT status FROM scm.purchase_contracts WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+    ))
+    .bind(contract_id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await
+    {
+        Ok(Some(status)) => status,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "采购合同不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("读取采购合同状态失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("读取采购合同状态失败".to_string()));
+        }
+    };
+    if matches!(
+        current_status.as_str(),
+        "pending" | "reviewing" | "approved" | "signed"
+    ) {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "采购合同当前状态为 {current_status}，请先撤销/终止后再删除"
+        )));
+    }
     let result = sqlx::query(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_contracts SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
@@ -770,7 +854,7 @@ pub async fn submit_contract(
         Err(e) => return e.0,
     };
     let contract = sqlx::query_as::<_, PurchaseContract>(
-        only_own_schema_query!("scm", "UPDATE scm.purchase_contracts SET status = $1, remarks = COALESCE($2, remarks) WHERE id = $3 AND deleted_at IS NULL AND status = 'draft' AND tenant_id = $4::uuid RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at"),
+        only_own_schema_query!("scm", "UPDATE scm.purchase_contracts SET status = $1, remarks = COALESCE($2, remarks) WHERE id = $3 AND deleted_at IS NULL AND status IN ('draft', 'rejected') AND tenant_id = $4::uuid RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at"),
     )
     .bind(PurchaseContractStatus::Pending.as_db_str())
     .bind(remarks)
@@ -1070,7 +1154,7 @@ pub async fn terminate_contract(
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<serde_json::Value>,
-) -> ApiResponse<PurchaseContract> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1090,8 +1174,10 @@ pub async fn terminate_contract(
         }
     };
 
+    // T48：兼容 remarks 与 reason 两种入参（前端/外部调用写法不一）
     let remarks = data
         .get("remarks")
+        .or_else(|| data.get("reason"))
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
 
@@ -1111,13 +1197,17 @@ pub async fn terminate_contract(
 
     match contract {
         Ok(item) => {
+            let detail = match load_contract_detail_json(txn, item.id, tenant_bind).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(item, "终止采购合同成功")
+            ApiResponse::success(detail, "终止采购合同成功")
         }
         Err(sqlx::Error::RowNotFound) => ApiResponse::from(TopemsError::ValidationFailed(
             "采购合同状态不正确，无法终止".to_string(),
@@ -1147,7 +1237,8 @@ pub async fn renew_contract(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<PurchaseContract> {
+    body: Option<Json<serde_json::Value>>,
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1167,14 +1258,34 @@ pub async fn renew_contract(
         }
     };
 
+    // T48：续签可顺带延期（effective_date/expiry_date 可选，不传则沿用原期限）
+    let payload = body.as_ref().map(|Json(v)| v);
+    let effective_date = payload
+        .and_then(|v| v.get("effective_date"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let expiry_date = payload
+        .and_then(|v| v.get("expiry_date"))
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    if let (Some(eff), Some(exp)) = (effective_date.as_deref(), expiry_date.as_deref()) {
+        if exp < eff {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "续签合同的到期日不能早于生效日".to_string(),
+            ));
+        }
+    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
     };
     let contract = sqlx::query_as::<_, PurchaseContract>(
-        only_own_schema_query!("scm", "UPDATE scm.purchase_contracts SET status = $1 WHERE id = $2 AND deleted_at IS NULL AND status IN ('expired', 'terminated') AND tenant_id = $3::uuid RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at"),
+        only_own_schema_query!("scm", "UPDATE scm.purchase_contracts SET status = $1, effective_date = COALESCE($2::date, effective_date), expiry_date = COALESCE($3::date, expiry_date), approval_status = NULL, approver = NULL, approved_at = NULL, updated_at = now() WHERE id = $4 AND deleted_at IS NULL AND status IN ('expired', 'terminated') AND tenant_id = $5::uuid RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at"),
     )
     .bind(PurchaseContractStatus::Draft.as_db_str())
+    .bind(&effective_date)
+    .bind(&expiry_date)
     .bind(contract_id)
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
@@ -1182,13 +1293,17 @@ pub async fn renew_contract(
 
     match contract {
         Ok(item) => {
+            let detail = match load_contract_detail_json(txn, item.id, tenant_bind).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(item, "续签采购合同成功")
+            ApiResponse::success(detail, "续签采购合同成功")
         }
         Err(sqlx::Error::RowNotFound) => ApiResponse::from(TopemsError::ValidationFailed(
             "采购合同状态不正确，无法续签".to_string(),

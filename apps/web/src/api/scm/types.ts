@@ -1268,7 +1268,7 @@ export interface PurchaseRequisitionQueryParams extends PaginationParams {
 
 export interface PurchaseContract {
   id: string;
-  contractNo: string;
+  contract_no: string;
   title: string;
   contract_type: string;
   supplier_id: string;
@@ -1341,6 +1341,39 @@ export interface PurchaseContractQueryParams extends PaginationParams {
   contract_type?: string;
   start_date?: string;
   end_date?: string;
+}
+
+/** 合同明细行（后端 scm.purchase_contract_items） */
+export interface PurchaseContractItem {
+  id: string;
+  contract_id: string;
+  line_number: number;
+  product_code?: string | null;
+  product_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+  amount?: number | null;
+  delivery_date?: string | null;
+  remarks?: string | null;
+  created_at?: string;
+}
+
+/**
+ * 合同详情：T48 起后端把合同头字段平铺到顶层（详情弹窗/编辑按字段取值），
+ * 明细放 items；contract 键保留向后兼容。
+ */
+export interface PurchaseContractDetail extends PurchaseContract {
+  items?: PurchaseContractItem[];
+  items_count?: number;
+  items_empty?: boolean;
+  contract?: PurchaseContract;
+}
+
+export interface RenewPurchaseContractRequest {
+  effective_date?: string;
+  expiry_date?: string;
 }
 
 export interface SupplierAdmission {
