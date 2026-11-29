@@ -1,18 +1,32 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import styles from './EhsOccupationalDiseasePage.module.css';
-import { Box, Card, CardContent, Typography, Chip, useTheme } from '@mui/material';
-import { HeartPulse, CalendarCheck, AlertCircle, ClipboardList } from 'lucide-react';
+import { Box, Card, CardContent, Typography, Chip, useTheme, Tabs, Tab } from '@mui/material';
+import { HeartPulse, CalendarCheck, AlertCircle, ClipboardList, ShieldCheck } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
-import { occupationalDiseaseSchema } from '@/schemas/ehs';
+import {
+  occupationalDiseaseSchema,
+  hazardFactorSchema,
+  hazardDetectionRecordSchema,
+  protectionMeasureSchema,
+} from '@/schemas/ehs';
 import { ehsApi } from '@/api/ehs';
 import type {
   OccupationalDiseaseCase,
   CreateOccupationalDiseaseCaseRequest,
   UpdateOccupationalDiseaseCaseRequest,
+  HazardFactor,
+  CreateHazardFactorRequest,
+  UpdateHazardFactorRequest,
+  HazardDetectionRecord,
+  CreateHazardDetectionRecordRequest,
+  UpdateHazardDetectionRecordRequest,
+  ProtectionMeasure,
+  CreateProtectionMeasureRequest,
+  UpdateProtectionMeasureRequest,
 } from '@/api/ehs';
 import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
@@ -38,6 +52,60 @@ const occupationalDiseaseAdapter: CrudApiAdapter<OccupationalDiseaseCase> = {
   create: baseAdapter.create as unknown as CrudApiAdapter<OccupationalDiseaseCase>['create'],
   update: baseAdapter.update as unknown as CrudApiAdapter<OccupationalDiseaseCase>['update'],
   delete: baseAdapter.delete,
+};
+
+const hazardFactorBase = createCrudPageAdapter<
+  HazardFactor,
+  CreateHazardFactorRequest,
+  UpdateHazardFactorRequest
+>({
+  list: ehsApi.occupationalDiseases.listHazardFactors,
+  create: ehsApi.occupationalDiseases.createHazardFactor,
+  update: ehsApi.occupationalDiseases.updateHazardFactor,
+  delete: ehsApi.occupationalDiseases.deleteHazardFactor,
+});
+
+const hazardFactorAdapter: CrudApiAdapter<HazardFactor> = {
+  list: hazardFactorBase.list as unknown as CrudApiAdapter<HazardFactor>['list'],
+  create: hazardFactorBase.create as unknown as CrudApiAdapter<HazardFactor>['create'],
+  update: hazardFactorBase.update as unknown as CrudApiAdapter<HazardFactor>['update'],
+  delete: hazardFactorBase.delete,
+};
+
+const hazardDetectionBase = createCrudPageAdapter<
+  HazardDetectionRecord,
+  CreateHazardDetectionRecordRequest,
+  UpdateHazardDetectionRecordRequest
+>({
+  list: ehsApi.occupationalDiseases.listHazardDetectionRecords,
+  create: ehsApi.occupationalDiseases.createHazardDetectionRecord,
+  update: ehsApi.occupationalDiseases.updateHazardDetectionRecord,
+  delete: ehsApi.occupationalDiseases.deleteHazardDetectionRecord,
+});
+
+const hazardDetectionAdapter: CrudApiAdapter<HazardDetectionRecord> = {
+  list: hazardDetectionBase.list as unknown as CrudApiAdapter<HazardDetectionRecord>['list'],
+  create: hazardDetectionBase.create as unknown as CrudApiAdapter<HazardDetectionRecord>['create'],
+  update: hazardDetectionBase.update as unknown as CrudApiAdapter<HazardDetectionRecord>['update'],
+  delete: hazardDetectionBase.delete,
+};
+
+const protectionMeasureBase = createCrudPageAdapter<
+  ProtectionMeasure,
+  CreateProtectionMeasureRequest,
+  UpdateProtectionMeasureRequest
+>({
+  list: ehsApi.occupationalDiseases.listProtectionMeasures,
+  create: ehsApi.occupationalDiseases.createProtectionMeasure,
+  update: ehsApi.occupationalDiseases.updateProtectionMeasure,
+  delete: ehsApi.occupationalDiseases.deleteProtectionMeasure,
+});
+
+const protectionMeasureAdapter: CrudApiAdapter<ProtectionMeasure> = {
+  list: protectionMeasureBase.list as unknown as CrudApiAdapter<ProtectionMeasure>['list'],
+  create: protectionMeasureBase.create as unknown as CrudApiAdapter<ProtectionMeasure>['create'],
+  update: protectionMeasureBase.update as unknown as CrudApiAdapter<ProtectionMeasure>['update'],
+  delete: protectionMeasureBase.delete,
 };
 
 const statusColorMap: Record<string, { bg: string; color: string }> = {
@@ -86,6 +154,7 @@ function extractListData(response: unknown): OccupationalDiseaseCase[] {
 
 const EhsOccupationalDiseasePage: React.FC = () => {
   const theme = useTheme();
+  const [tab, setTab] = useState(0);
   const { data: casesResp } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.EHS_OCCUPATIONALDISEASES_STATS_BASE,
     queryFn: async () =>
@@ -468,14 +537,71 @@ const EhsOccupationalDiseasePage: React.FC = () => {
       }}
       maxWidth='xl'
     >
-      <CrudPage
-        schema={occupationalDiseaseSchema}
-        apiAdapter={occupationalDiseaseAdapter}
-        breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.ehs_occupational_disease_page.k9') }]}
-        headerContent={headerContent}
-        detailContent={detailContent}
-        detailMaxWidth='md'
-      />
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<HeartPulse className={styles.il1} />}
+          iconPosition='start'
+          label={i18n.t('ehs.ehs_occupational_disease_page.k9')}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<AlertCircle className={styles.il2} />}
+          iconPosition='start'
+          label={i18n.t('ehs.hazard_factor.k0')}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<ClipboardList className={styles.il3} />}
+          iconPosition='start'
+          label={i18n.t('ehs.hazard_detection.k0')}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<ShieldCheck className={styles.il4} />}
+          iconPosition='start'
+          label={i18n.t('ehs.protection_measure.k0')}
+        />
+      </Tabs>
+
+      {tab === 0 && (
+        <CrudPage
+          schema={occupationalDiseaseSchema}
+          apiAdapter={occupationalDiseaseAdapter}
+          breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.ehs_occupational_disease_page.k9') }]}
+          headerContent={headerContent}
+          detailContent={detailContent}
+          detailMaxWidth='md'
+        />
+      )}
+      {tab === 1 && (
+        <CrudPage
+          schema={hazardFactorSchema}
+          apiAdapter={hazardFactorAdapter}
+          breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.hazard_factor.k0') }]}
+          detailMaxWidth='md'
+        />
+      )}
+      {tab === 2 && (
+        <CrudPage
+          schema={hazardDetectionRecordSchema}
+          apiAdapter={hazardDetectionAdapter}
+          breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.hazard_detection.k0') }]}
+          detailMaxWidth='md'
+        />
+      )}
+      {tab === 3 && (
+        <CrudPage
+          schema={protectionMeasureSchema}
+          apiAdapter={protectionMeasureAdapter}
+          breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.protection_measure.k0') }]}
+          detailMaxWidth='md'
+        />
+      )}
     </PageContainer>
   );
 };

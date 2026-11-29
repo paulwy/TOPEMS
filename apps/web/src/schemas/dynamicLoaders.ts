@@ -294,3 +294,12 @@ export async function loadEhsCheckPlanOptions(): Promise<SelectOption[]> {
     'plan_no',
   ]);
 }
+
+/** 职业病危害因素下拉（检测记录关联 factor_id）。 */
+export async function loadEhsHazardFactorOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/occupational-diseases/factors');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'factors']), [
+    'name',
+    'factor_no',
+  ]);
+}

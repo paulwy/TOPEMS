@@ -15,3 +15,6 @@ export { healthCheckRecordSchema } from './healthCheckRecord';
 export { contraindicationSchema } from './contraindication';
 export { environmentMonitorSchema } from './environment';
 export { inspectionPlanSchema, inspectionRecordSchema } from './check';
+export { hazardFactorSchema } from './hazardFactor';
+export { hazardDetectionRecordSchema } from './hazardDetection';
+export { protectionMeasureSchema } from './protectionMeasure';

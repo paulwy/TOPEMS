@@ -20,6 +20,41 @@ import type {
   UpdateProtectionMeasureRequest,
 } from './types';
 
+/** 表单里的"多个值"输入框是单行文本，这里按中英文逗号/分号/换行拆成数组。 */
+function toStrArray(v: unknown): string[] {
+  if (Array.isArray(v)) {
+    return v.map((x) => String(x)).filter((x) => x.trim().length > 0);
+  }
+  if (typeof v === 'string') {
+    return v
+      .split(/[,，;；\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+/**
+ * 提交前整理 payload：
+ * - 数组列（sources / affected_positions / related_factors / related_positions）从文本拆成数组；
+ * - 数字列空串转 null，避免后端 Option<i32> 反序列化失败（「expected i32」422）。
+ */
+function normalizeOdsPayload<T extends Record<string, unknown>>(
+  payload: T,
+  arrayKeys: string[],
+  numberKeys: string[] = []
+): T {
+  const out: Record<string, unknown> = { ...payload };
+  for (const key of arrayKeys) {
+    if (key in out) out[key] = toStrArray(out[key]);
+  }
+  for (const key of numberKeys) {
+    if (out[key] === '' || out[key] === undefined) out[key] = null;
+    else if (typeof out[key] === 'string') out[key] = Number(out[key]);
+  }
+  return out as T;
+}
+
 export const occupationalDiseaseApi = {
   listHazardFactors: async (
     params?: HazardFactorListQueryParams
@@ -27,10 +62,9 @@ export const occupationalDiseaseApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
-    if (params?.type) queryParams.append('type', params.type);
-    if (params?.category) queryParams.append('category', params.category);
-    if (params?.hazardlevel) queryParams.append('hazardlevel', params.hazardlevel);
+    if (params?.keyword) queryParams.append('keyword', params.keyword);
+    if (params?.search) queryParams.append('keyword', params.search);
+    if (params?.factor_type) queryParams.append('factor_type', params.factor_type);
     if (params?.status) queryParams.append('status', params.status);
 
     return apiClient.ehs.get<PaginatedResponse<HazardFactor>>(
@@ -45,14 +79,28 @@ export const occupationalDiseaseApi = {
   createHazardFactor: async (
     data: CreateHazardFactorRequest
   ): Promise<ApiResponse<HazardFactor>> => {
-    return apiClient.ehs.post<HazardFactor>('/occupational-diseases/factors', data);
+    return apiClient.ehs.post<HazardFactor>(
+      '/occupational-diseases/factors',
+      normalizeOdsPayload(
+        data as unknown as Record<string, unknown>,
+        ['sources', 'affected_positions'],
+        ['affected_count']
+      )
+    );
   },
 
   updateHazardFactor: async (
     id: string,
     data: Partial<UpdateHazardFactorRequest>
   ): Promise<ApiResponse<HazardFactor>> => {
-    return apiClient.ehs.put<HazardFactor>(`/occupational-diseases/factors/${id}`, data);
+    return apiClient.ehs.put<HazardFactor>(
+      `/occupational-diseases/factors/${id}`,
+      normalizeOdsPayload(
+        data as unknown as Record<string, unknown>,
+        ['sources', 'affected_positions'],
+        ['affected_count']
+      )
+    );
   },
 
   deleteHazardFactor: async (id: string): Promise<ApiResponse<void>> => {
@@ -65,7 +113,8 @@ export const occupationalDiseaseApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
+    if (params?.keyword) queryParams.append('keyword', params.keyword);
+    if (params?.search) queryParams.append('keyword', params.search);
     if (params?.factor_id) queryParams.append('factor_id', params.factor_id);
     if (params?.result) queryParams.append('result', params.result);
     if (params?.start_date) queryParams.append('start_date', params.start_date);
@@ -149,9 +198,9 @@ export const occupationalDiseaseApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
-    if (params?.category) queryParams.append('category', params.category);
-    if (params?.factor_id) queryParams.append('factor_id', params.factor_id);
+    if (params?.keyword) queryParams.append('keyword', params.keyword);
+    if (params?.search) queryParams.append('keyword', params.search);
+    if (params?.measure_type) queryParams.append('measure_type', params.measure_type);
     if (params?.status) queryParams.append('status', params.status);
 
     return apiClient.ehs.get<PaginatedResponse<ProtectionMeasure>>(
@@ -168,7 +217,10 @@ export const occupationalDiseaseApi = {
   ): Promise<ApiResponse<ProtectionMeasure>> => {
     return apiClient.ehs.post<ProtectionMeasure>(
       '/occupational-diseases/protection-measures',
-      data
+      normalizeOdsPayload(data as unknown as Record<string, unknown>, [
+        'related_factors',
+        'related_positions',
+      ])
     );
   },
 
@@ -178,7 +230,10 @@ export const occupationalDiseaseApi = {
   ): Promise<ApiResponse<ProtectionMeasure>> => {
     return apiClient.ehs.put<ProtectionMeasure>(
       `/occupational-diseases/protection-measures/${id}`,
-      data
+      normalizeOdsPayload(data as unknown as Record<string, unknown>, [
+        'related_factors',
+        'related_positions',
+      ])
     );
   },
 

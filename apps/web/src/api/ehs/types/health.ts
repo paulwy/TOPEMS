@@ -268,15 +268,17 @@ export interface HazardFactor {
   id: string;
   factor_no: string;
   name: string;
-  category: string;
-  type: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type: string;
+  category: string | null;
   description: string | null;
-  hazardlevel: 'high' | 'medium' | 'low';
+  hazard_level: string | null;
   exposure_limit: string | null;
   unit: string | null;
-  protection_measures: string[] | null;
-  health_effects: string | null;
-  status: 'active' | 'inactive' | 'monitored';
+  sources: string[] | null;
+  affected_positions: string[] | null;
+  affected_count: number | null;
+  status: string;
+  remarks: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -284,18 +286,19 @@ export interface HazardFactor {
 export interface HazardDetectionRecord {
   id: string;
   record_no: string;
-  factor_id: string;
+  factor_id: string | null;
   factor_name: string;
-  detection_type: string;
-  location: string | null;
-  detection_date: string | null;
-  detection_value: number | null;
+  factor_type: string | null;
+  detect_point: string;
+  detect_date: string | null;
+  detect_agency: string | null;
+  detect_method: string | null;
+  concentration: string | null;
   unit: string | null;
-  standard_value: number | null;
-  exposure_time: number | null;
-  result: 'normal' | 'exceeded' | 'warning';
-  detection_method: string | null;
+  standard_value: string | null;
+  result: string;
   detector: string | null;
+  status: string;
   remarks: string | null;
   attachments: string[] | null;
   created_at: string;
@@ -331,73 +334,81 @@ export interface OccupationalDiseaseCase {
 export interface ProtectionMeasure {
   id: string;
   measure_no: string;
-  factor_id: string | null;
-  factor_name: string | null;
-  name: string;
-  category: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title: string;
+  measure_type: string;
   description: string | null;
-  target_hazards: string[] | null;
+  related_factors: string[] | null;
+  related_positions: string[] | null;
+  implementation_date: string | null;
+  status: string;
+  responsible_person: string | null;
   effectiveness: string | null;
-  responsible_department: string | null;
-  status: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  inspection_date: string | null;
+  remarks: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface CreateHazardFactorRequest {
   name: string;
-  category: string;
-  type: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type: string;
+  category?: string | null;
   description?: string | null;
-  hazardlevel?: 'high' | 'medium' | 'low';
+  hazard_level?: string | null;
   exposure_limit?: string | null;
   unit?: string | null;
-  protection_measures?: string[] | null;
-  health_effects?: string | null;
-  status?: 'active' | 'inactive' | 'monitored';
+  sources?: string[] | null;
+  affected_positions?: string[] | null;
+  affected_count?: number | null;
+  remarks?: string | null;
 }
 
 export interface UpdateHazardFactorRequest {
   name?: string;
-  category?: string;
-  type?: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type?: string;
+  category?: string | null;
   description?: string | null;
-  hazardlevel?: 'high' | 'medium' | 'low';
+  hazard_level?: string | null;
   exposure_limit?: string | null;
   unit?: string | null;
-  protection_measures?: string[] | null;
-  health_effects?: string | null;
-  status?: 'active' | 'inactive' | 'monitored';
+  sources?: string[] | null;
+  affected_positions?: string[] | null;
+  affected_count?: number | null;
+  status?: string;
+  remarks?: string | null;
 }
 
 export interface CreateHazardDetectionRecordRequest {
-  factor_id: string;
-  detection_type: string;
-  location?: string | null;
-  detection_date?: string | null;
-  detection_value: number;
+  factor_id?: string | null;
+  factor_name: string;
+  factor_type?: string | null;
+  detect_point: string;
+  detect_date?: string | null;
+  detect_agency?: string | null;
+  detect_method?: string | null;
+  concentration?: string | null;
   unit?: string | null;
-  standard_value?: number | null;
-  exposure_time?: number | null;
-  detection_method?: string | null;
+  standard_value?: string | null;
+  result?: string;
   detector?: string | null;
   remarks?: string | null;
-  attachments?: string[] | null;
 }
 
 export interface UpdateHazardDetectionRecordRequest {
-  detection_type?: string;
-  location?: string | null;
-  detection_date?: string | null;
-  detection_value?: number;
+  factor_id?: string | null;
+  factor_name?: string;
+  factor_type?: string | null;
+  detect_point?: string;
+  detect_date?: string | null;
+  detect_agency?: string | null;
+  detect_method?: string | null;
+  concentration?: string | null;
   unit?: string | null;
-  standard_value?: number | null;
-  exposure_time?: number | null;
-  result?: 'normal' | 'exceeded' | 'warning';
-  detection_method?: string | null;
+  standard_value?: string | null;
+  result?: string;
   detector?: string | null;
+  status?: string;
   remarks?: string | null;
-  attachments?: string[] | null;
 }
 
 export interface CreateOccupationalDiseaseCaseRequest {
@@ -443,34 +454,39 @@ export interface UpdateOccupationalDiseaseCaseRequest {
 }
 
 export interface CreateProtectionMeasureRequest {
-  factor_id?: string | null;
-  factor_name?: string | null;
-  name: string;
-  category: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title: string;
+  measure_type: string;
   description?: string | null;
-  target_hazards?: string[] | null;
+  related_factors?: string[] | null;
+  related_positions?: string[] | null;
+  implementation_date?: string | null;
+  responsible_person?: string | null;
   effectiveness?: string | null;
-  responsible_department?: string | null;
-  status?: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  remarks?: string | null;
 }
 
 export interface UpdateProtectionMeasureRequest {
-  name?: string;
-  category?: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title?: string;
+  measure_type?: string;
   description?: string | null;
-  target_hazards?: string[] | null;
+  related_factors?: string[] | null;
+  related_positions?: string[] | null;
+  implementation_date?: string | null;
+  status?: string;
+  responsible_person?: string | null;
   effectiveness?: string | null;
-  responsible_department?: string | null;
-  status?: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  inspection_date?: string | null;
+  remarks?: string | null;
 }
 
 export interface HazardFactorListQueryParams extends ListQueryParams {
-  type?: string;
-  category?: string;
-  hazardlevel?: string;
+  keyword?: string;
+  factor_type?: string;
+  status?: string;
 }
 
 export interface HazardDetectionRecordListQueryParams extends ListQueryParams {
+  keyword?: string;
   factor_id?: string;
   result?: string;
   start_date?: string;
@@ -485,7 +501,7 @@ export interface OccupationalDiseaseCaseListQueryParams extends ListQueryParams 
 }
 
 export interface ProtectionMeasureListQueryParams extends ListQueryParams {
-  category?: string;
-  factor_id?: string;
+  keyword?: string;
+  measure_type?: string;
   status?: string;
 }
