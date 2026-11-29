@@ -2154,6 +2154,6 @@
   "scm.purchase_requisition.k93": "Approve",
   "scm.purchase_requisition.k94": "Approved",
   "scm.purchase_requisition.k95": "Reject",
-  "scm.purchase_requisition.k96": "Action failed",
+  "scm.purchase_requisition.k96": "Operation failed",
   "scm.purchase_requisition.k97": "Rejected"
 }
