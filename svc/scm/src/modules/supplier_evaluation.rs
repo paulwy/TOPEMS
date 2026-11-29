@@ -43,7 +43,8 @@ fn resolve_overall_score(overall: Option<f64>, scores: [Option<f64>; 4]) -> Opti
     if vals.is_empty() {
         return None;
     }
-    let avg = vals.iter().sum::<f64>() / vals.len() as f64;
+    let count = f64::from(u32::try_from(vals.len()).unwrap_or(u32::MAX));
+    let avg = vals.iter().sum::<f64>() / count;
     Some((avg * 100.0).round() / 100.0)
 }
 

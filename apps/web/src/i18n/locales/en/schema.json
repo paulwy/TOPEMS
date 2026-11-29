@@ -2406,6 +2406,12 @@
       }
     }
   },
+  "erp.voucher.batchAction.batchSubmit.success": "Success",
+  "erp.voucher.batchAction.batchSubmit.fail": "Failed",
+  "erp.voucher.batchAction.batchSubmit.error": "Error",
+  "erp.voucher.batchAction.batchApprove.success": "Success",
+  "erp.voucher.batchAction.batchApprove.fail": "Failed",
+  "erp.voucher.batchAction.batchApprove.error": "Error",
   "schema": {
     "crud_page_adapter": {
       "k1": "Create failed",
@@ -2414,12 +2420,6 @@
       "k2": "Update failed"
     }
   },
-  "erp.voucher.batchAction.batchSubmit.success": "Success",
-  "erp.voucher.batchAction.batchSubmit.fail": "Failed",
-  "erp.voucher.batchAction.batchSubmit.error": "Error",
-  "erp.voucher.batchAction.batchApprove.success": "Success",
-  "erp.voucher.batchAction.batchApprove.fail": "Failed",
-  "erp.voucher.batchAction.batchApprove.error": "Error",
   "crud_page_adapter.k0": "Failed to load list",
   "crud_page_adapter.k1": "Create failed",
   "crud_page_adapter.k2": "Update failed",

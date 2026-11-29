@@ -1237,7 +1237,7 @@ pub async fn suggestion_to_requisition(
         .try_get::<String, _>("suggestion_number")
         .unwrap_or_default();
 
-    if !(qty > 0.0) {
+    if qty <= 0.0 || !qty.is_finite() {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "建议数量为 0，无需生成采购申请".to_string(),
         ));

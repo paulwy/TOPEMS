@@ -83,7 +83,10 @@ mod tests {
     fn supplier_evaluation_serde_roundtrip_full() {
         let e = SupplierEvaluation {
             id: fixed_uuid(),
+            evaluation_no: "EVAL-0001".to_string(),
             supplier_id: fixed_uuid(),
+            supplier_no: Some("SUP-001".to_string()),
+            supplier_name: Some("测试供应商".to_string()),
             evaluation_date: fixed_dt(),
             quality_score: Some(90.0),
             delivery_score: Some(85.0),
@@ -103,7 +106,10 @@ mod tests {
     fn supplier_evaluation_serde_roundtrip_minimal() {
         let e = SupplierEvaluation {
             id: fixed_uuid(),
+            evaluation_no: "EVAL-0001".to_string(),
             supplier_id: fixed_uuid(),
+            supplier_no: Some("SUP-001".to_string()),
+            supplier_name: Some("测试供应商".to_string()),
             evaluation_date: fixed_dt(),
             quality_score: None,
             delivery_score: None,
@@ -123,6 +129,7 @@ mod tests {
     fn supplier_evaluation_deserialize_from_json() {
         let raw = r#"{
             "id": "550e8400-e29b-41d4-a716-446655440000",
+            "evaluation_no": "EVAL-0001",
             "supplier_id": "550e8400-e29b-41d4-a716-446655440001",
             "evaluation_date": "2026-08-15T08:00:00Z",
             "quality_score": 80.0,
@@ -145,6 +152,7 @@ mod tests {
     #[test]
     fn create_supplier_evaluation_request_serde_roundtrip() {
         let req = CreateSupplierEvaluationRequest {
+            evaluation_no: Some("EVAL-0002".to_string()),
             supplier_id: fixed_uuid(),
             evaluation_date: fixed_dt(),
             quality_score: Some(80.0),
@@ -162,6 +170,7 @@ mod tests {
     #[test]
     fn create_supplier_evaluation_request_serde_minimal() {
         let req = CreateSupplierEvaluationRequest {
+            evaluation_no: None,
             supplier_id: fixed_uuid(),
             evaluation_date: fixed_dt(),
             quality_score: None,
@@ -210,7 +219,10 @@ mod tests {
     fn supplier_evaluation_clone_preserves_data() {
         let e = SupplierEvaluation {
             id: fixed_uuid(),
+            evaluation_no: "EVAL-0001".to_string(),
             supplier_id: fixed_uuid(),
+            supplier_no: Some("SUP-001".to_string()),
+            supplier_name: Some("测试供应商".to_string()),
             evaluation_date: fixed_dt(),
             quality_score: Some(90.0),
             delivery_score: Some(85.0),

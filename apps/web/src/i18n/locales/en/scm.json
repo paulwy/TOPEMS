@@ -390,7 +390,7 @@
   "scm.evaluation.k28": "Basic Information",
   "scm.evaluation.k29": "Score Details",
   "scm.evaluation.k30": "Comments",
-  "scm.evaluation.k31": "Leave blank to auto-generate",
+  "scm.evaluation.placeholder_no": "Leave blank to auto-generate",
   "scm.evaluation.k32": "Edit Evaluation Record",
   "scm.evaluation.k33": "Evaluation Details",
   "scm.evaluation.k34": "Leave blank to average the sub-scores",
@@ -1411,6 +1411,7 @@
       "k1": "Failed to create purchase detail",
       "k2": "Failed to update purchase detail",
       "k3": "Purchase details do not support deletion yet",
+      "k3": "Purchase details do not support deletion yet",
       "k4": "Purchase Detail Management"
     },
     "purchase_threshold_page": {
@@ -1613,6 +1614,7 @@
       "k13": "Edit Purchase Detail",
       "k14": "Purchase Detail Details",
       "k11": "Quantity and Amount",
+      "id_2": "Order ID",
       "id_2": "Order ID",
       "k3": "Product Code",
       "k4": "Product Name",

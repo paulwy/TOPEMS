@@ -30,7 +30,7 @@ export const evaluationSchema: EntitySchema = {
       label: i18n.t('scm.evaluation.k2'),
       type: 'text',
       // T44：编号不再强制手填（此前填了也会被后端丢弃），留空由后端生成 EVAL-xxxxxxxx
-      placeholder: i18n.t('scm.evaluation.k31'),
+      placeholder: i18n.t('scm.evaluation.placeholder_no'),
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 160,
