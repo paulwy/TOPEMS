@@ -154,6 +154,8 @@ jobs:
               - '.github/**'
               - 'scripts/**'
               - 'deploy/docker/**'
+              # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
+              - 'deny.toml'
             migration:
               - 'svc/**/migrations/**'
               # database 下除迁移 SQL 外，归档清单/基线/种子也直接决定 Up-Down-Up
