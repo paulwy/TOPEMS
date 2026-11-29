@@ -6,6 +6,7 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { loadLimsInstrumentOptions } from '@/schemas/dynamicLoaders';
 
 const getMaintenanceTypeOptions = () => [
   { value: 'routine', label: i18n.t('lims.instrument_maintenance.k0') },
@@ -87,6 +88,14 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
     // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
     permissionResource: 'lims:instrument',
 
+    dynamicOptions: [
+      {
+        field: 'instrument_id',
+        queryKey: ['lims', 'instruments', 'forMaintenance'],
+        loader: loadLimsInstrumentOptions,
+      },
+    ],
+
     fields: [
       {
         name: 'maintenance_type',
@@ -117,8 +126,11 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
       {
         name: 'performed_by',
         label: i18n.t('lims.instrument_maintenance.k14'),
+        // 后端 performed_by 是 uuid（操作人），由服务端取当前登录用户，
+        // 表单不再让用户填姓名，否则必然 500（uuid 解析失败）
         type: 'text',
-        required: true,
+        hideInForm: true,
+        showInList: true,
         listWidth: 100,
       },
       {
@@ -149,7 +161,9 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
       {
         name: 'instrument_id',
         label: i18n.t('lims.instrument_maintenance.id_18'),
-        type: 'text',
+        // 原来是手填 UUID 的文本框，用户填不出合法值 → 后端
+        // `instrument_id: UUID parsing failed` 422
+        type: 'select',
         showInList: false,
         required: true,
       },

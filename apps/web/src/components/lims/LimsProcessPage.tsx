@@ -45,9 +45,27 @@ const processAdapter: CrudApiAdapter<InspectionProcess> = {
     const total = (data.total as number) || items.length;
     return { data: items, total };
   },
-  create: async () => ({}) as InspectionProcess,
-  update: async () => ({}) as InspectionProcess,
-  delete: async () => {},
+  // 原先三个方法都是空壳（返回 {}），点新建看似成功、实际没有落库
+  create: async (data) => {
+    const res = await limsApi.processes.create(data as never);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || i18n.t('lims.lims_process_page.k0'));
+    }
+    return res.data as InspectionProcess;
+  },
+  update: async (id, data) => {
+    const res = await limsApi.processes.update(id, data as never);
+    if (!res.success || !res.data) {
+      throw new Error(res.message || i18n.t('lims.lims_process_page.k0'));
+    }
+    return res.data as InspectionProcess;
+  },
+  delete: async (id) => {
+    const res = await limsApi.processes.delete(id);
+    if (!res.success) {
+      throw new Error(res.message || i18n.t('lims.lims_process_page.k0'));
+    }
+  },
 };
 const LimsProcessPage: React.FC = () => {
   const theme = useTheme();

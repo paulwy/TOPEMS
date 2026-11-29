@@ -435,6 +435,11 @@ pub async fn create_method(
             )
         }
         Err(e) => {
+            if let sqlx::Error::Database(ref dbe) = e {
+                if dbe.constraint() == Some("qa_lims_test_methods_method_code_key") {
+                    return ApiResponse::bad_request("检测方法编号已存在，请更换后重试");
+                }
+            }
             tracing::error!("Failed to create test method: {}", e);
             ApiResponse::server_error("检测方法创建失败")
         }

@@ -24,7 +24,17 @@ export const sampleApi = {
 
   getSample: (id: string) => createCrudApi<Sample>('/samples').get(id),
 
-  createSample: (data: CreateSampleRequest) => createCrudApi<Sample>('/samples').create(data),
+  // 后端 CreateSampleRequest 必填 sample_name；前端表单叫 name，透传会 422
+  createSample: (data: CreateSampleRequest) => {
+    const src = data as unknown as Record<string, unknown>;
+    return createCrudApi<Sample>('/samples').create({
+      sample_name: (src.sample_name as string | undefined) ?? (src.name as string | undefined) ?? '',
+      sample_type: (src.sample_type as string | undefined) ?? undefined,
+      source: (src.source as string | undefined) ?? undefined,
+      quantity: (src.quantity as number | undefined) ?? undefined,
+      unit: (src.unit as string | undefined) ?? undefined,
+    } as unknown as Record<string, unknown>);
+  },
 
   updateSample: (id: string, data: UpdateSampleRequest) =>
     createCrudApi<Sample>('/samples').update(id, data),

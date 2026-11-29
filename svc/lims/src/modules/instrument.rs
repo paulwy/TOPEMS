@@ -34,7 +34,10 @@ pub fn create_routes() -> Router<AppState> {
             get(get_calibration_history),
         )
         .route("/instruments/{id}/maintenance", get(list_maintenance))
-        .route("/maintenance", post(create_maintenance))
+        .route(
+            "/maintenance",
+            get(list_all_maintenance).post(create_maintenance),
+        )
         .route(
             "/maintenance/{id}",
             put(update_maintenance).delete(delete_maintenance),
@@ -1134,6 +1137,86 @@ pub async fn list_maintenance(
     }
 }
 
+#[derive(Debug, Deserialize)]
+pub struct MaintenanceListQuery {
+    pub instrument_id: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+/// 全量维护记录（独立「仪器维护记录」页用；旧接口只挂在单台仪器下）
+pub async fn list_all_maintenance(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(ctx): Extension<TenantContext>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Query(q): axum::extract::Query<MaintenanceListQuery>,
+) -> ApiResponse<Vec<MaintenanceRecord>> {
+    let instrument_id: Option<Uuid> = match q.instrument_id.as_deref() {
+        Some(s) if !s.trim().is_empty() => match Uuid::parse_str(s.trim()) {
+            Ok(u) => Some(u),
+            Err(_) => return ApiResponse::bad_request("无效的仪器ID"),
+        },
+        _ => None,
+    };
+    let _tenant_id: Option<Uuid> = if claims.is_superuser {
+        None
+    } else {
+        Some(ctx.tenant_id)
+    };
+    let page = q.page.unwrap_or(1).max(1);
+    let page_size = q.page_size.unwrap_or(20).clamp(1, 500);
+    let offset = (page - 1) * page_size;
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("[lims] 获取维护记录读作用域创建失败: {}", e);
+            return ApiResponse::server_error("获取维护记录失败");
+        }
+    };
+    let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {MAINTENANCE_COLUMNS} FROM lims.maintenance_records WHERE ($1::uuid IS NULL OR instrument_id = $1) AND deleted_at IS NULL ORDER BY performed_at DESC NULLS LAST, created_at DESC LIMIT $2 OFFSET $3"
+    )))
+    .bind(instrument_id)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rows) => {
+            let records: Vec<MaintenanceRecord> = rows
+                .into_iter()
+                .map(|row| MaintenanceRecord {
+                    id: row.get("id"),
+                    instrument_id: row.get("instrument_id"),
+                    maintenance_type: row.get("maintenance_type"),
+                    description: row.get("description"),
+                    performed_by: row.get("performed_by"),
+                    performed_at: row.get("performed_at"),
+                    next_maintenance_date: row.get("next_maintenance_date"),
+                    cost: row.get("cost"),
+                    notes: row.get("notes"),
+                    created_at: row.get("created_at"),
+                })
+                .collect();
+            ApiResponse::success(records, "获取维护记录成功")
+        }
+        Err(e) => {
+            tracing::error!("Failed to fetch maintenance records: {}", e);
+            ApiResponse::server_error("获取维护记录失败")
+        }
+    }
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["lims:instrument:write"])),
@@ -1148,8 +1231,18 @@ pub async fn create_maintenance(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,
+    Extension(claims): Extension<Claims>,
     Json(req): Json<CreateMaintenanceRequest>,
 ) -> ApiResponse<MaintenanceRecord> {
+    // performed_by 是 uuid 列（NOT NULL），而表单填的是维护人姓名；
+    // 统一落当前登录用户，避免 `invalid input syntax for type uuid`
+    let performed_by = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => {
+            return ApiResponse::bad_request("无法识别当前操作人，请重新登录后重试");
+        }
+    };
+    let description = req.description.clone().unwrap_or_default();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -1165,13 +1258,13 @@ pub async fn create_maintenance(
     };
 
     let row = sqlx::query(
-        "INSERT INTO lims.maintenance_records (tenant_id, organization_id, instrument_id, maintenance_type, description, performed_by, performed_at, next_maintenance_date, cost, notes) VALUES ($1, $1, $2, $3, $4, $5::uuid, $6::TIMESTAMPTZ, $7::TIMESTAMPTZ, $8, $9) RETURNING id::TEXT, instrument_id::TEXT, maintenance_type, description, performed_by::TEXT, performed_at, next_maintenance_date, cost AS cost, notes, created_at",
+        "INSERT INTO lims.maintenance_records (tenant_id, organization_id, instrument_id, maintenance_type, description, performed_by, performed_at, next_maintenance_date, cost, notes) VALUES ($1, $1, $2, $3, $4, $5::uuid, COALESCE(NULLIF($6, '')::TIMESTAMPTZ, now()), NULLIF($7, '')::TIMESTAMPTZ, $8, $9) RETURNING id::TEXT, instrument_id::TEXT, maintenance_type, description, performed_by::TEXT, performed_at, next_maintenance_date, cost AS cost, notes, created_at",
     )
     .bind(ctx.tenant_id)
     .bind(req.instrument_id)
     .bind(&req.maintenance_type)
-    .bind(&req.description)
-    .bind(&req.performed_by)
+    .bind(&description)
+    .bind(performed_by)
     .bind(&req.performed_at)
     .bind(&req.next_maintenance_date)
     .bind(req.cost)

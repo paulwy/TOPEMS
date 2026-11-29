@@ -44,8 +44,9 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   const apiAdapter: CrudApiAdapter<MaintenanceRecord> = useMemo(
     () => ({
       list: async () => {
-        if (!id) return { data: [], total: 0 };
-        const res = await limsApi.listMaintenanceByInstrument(id);
+        // 该页挂在独立路由 /lims/instrument-maintenance（无 :id），
+        // 原先只有 /instruments/{id}/maintenance 导致列表恒空、新建必抛错
+        const res = await limsApi.listMaintenance(id ? { instrument_id: id } : {});
         if (res.success && res.data) {
           const data = Array.isArray(res.data)
             ? res.data
@@ -55,11 +56,14 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
         return { data: [], total: 0 };
       },
       create: async (data) => {
-        if (!id) throw new Error(i18n.t('lims.lims_instrument_maintenance_page.id_0'));
-        const res = await limsApi.createMaintenance({
+        const payload = {
           ...data,
-          instrument_id: id,
-        } as unknown as CreateMaintenanceRecordRequest);
+          instrument_id: (data as { instrument_id?: string }).instrument_id || id,
+        } as unknown as CreateMaintenanceRecordRequest;
+        if (!payload.instrument_id) {
+          throw new Error(i18n.t('lims.lims_instrument_maintenance_page.id_0'));
+        }
+        const res = await limsApi.createMaintenance(payload);
         if (!res.success || !res.data) {
           throw new Error(res.message || i18n.t('lims.lims_instrument_maintenance_page.k1'));
         }

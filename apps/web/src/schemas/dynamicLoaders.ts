@@ -174,6 +174,16 @@ export async function loadLimsSampleOptions(): Promise<SelectOption[]> {
   ]);
 }
 
+/** LIMS 仪器（lims.instruments）：仪器维护记录必须挂真实仪器 */
+export async function loadLimsInstrumentOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.lims.get('/instruments?page=1&page_size=200');
+  // 该接口 data 是裸数组，字段是 instrument_no / name（不是 code）
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'instruments']), [
+    'instrument_no',
+    'name',
+  ]);
+}
+
 /** CRM 客户（crm.customers）：退换货 / 互动 / 推荐都要挂客户 */
 export async function loadCrmCustomerOptions(): Promise<SelectOption[]> {
   const res = await crmCustomerApi.list({ page: 1, page_size: 200 });

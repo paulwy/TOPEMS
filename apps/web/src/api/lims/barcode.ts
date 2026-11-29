@@ -58,7 +58,14 @@ export const rfidTagApi = {
   },
 
   createRfidTag: async (data: CreateRfidTagRequest): Promise<ApiResponse<RfidTag>> => {
-    return apiClient.lims.post('/rfid-tags', data);
+    // 后端 CreateRfidTagRequest 必填 tag_id；前端表单主字段叫 barcode，
+    // 透传会 422 missing field `tag_id`
+    const src = data as unknown as Record<string, unknown>;
+    return apiClient.lims.post('/rfid-tags', {
+      tag_id: (src.tag_id as string | undefined) ?? (src.barcode as string | undefined) ?? '',
+      tag_type:
+        (src.tag_type as string | undefined) ?? (src.barcode_type as string | undefined) ?? undefined,
+    });
   },
 
   deleteRfidTag: async (id: string): Promise<ApiResponse<string>> => {
