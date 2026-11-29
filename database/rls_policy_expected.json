@@ -1202,6 +1202,24 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_detection_records",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_discharge_permits",
       "rls_enabled": true,
       "force_rls": true,
@@ -1598,6 +1616,24 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_health_abnormalities",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
+        }
+      ]
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_health_exam_plans",
       "rls_enabled": true,
       "force_rls": true,
@@ -1791,6 +1827,24 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_protection_measures",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)",
+          "with_check": "(tenant_id = (current_setting('app.tenant_id'::text, true))::uuid)"
         }
       ]
     },
