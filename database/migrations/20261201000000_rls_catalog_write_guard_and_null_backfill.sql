@@ -246,10 +246,15 @@ END $$;
 DO $$
 DECLARE n bigint;
 BEGIN
-    SELECT count(*) INTO n FROM doc_service.files WHERE tenant_id IS NULL;
-    IF n > 0 THEN RAISE EXCEPTION 'doc_service.files 仍有 % 行空租户', n; END IF;
-    SELECT count(*) INTO n FROM doc_service.templates WHERE tenant_id IS NULL;
-    IF n > 0 THEN RAISE EXCEPTION 'doc_service.templates 仍有 % 行空租户', n; END IF;
+    -- 生产无 doc_service schema（该模块仅部分环境存在），按存在性断言
+    IF to_regclass('doc_service.files') IS NOT NULL THEN
+        SELECT count(*) INTO n FROM doc_service.files WHERE tenant_id IS NULL;
+        IF n > 0 THEN RAISE EXCEPTION 'doc_service.files 仍有 % 行空租户', n; END IF;
+    END IF;
+    IF to_regclass('doc_service.templates') IS NOT NULL THEN
+        SELECT count(*) INTO n FROM doc_service.templates WHERE tenant_id IS NULL;
+        IF n > 0 THEN RAISE EXCEPTION 'doc_service.templates 仍有 % 行空租户', n; END IF;
+    END IF;
     RAISE NOTICE '后置断言通过：doc_service 文档表无空租户行';
 END $$;
 
