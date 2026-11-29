@@ -1516,5 +1516,13 @@
   "rd.nav.rd-formula-detail": "配方管理详情",
   "rd.rs_overview_page.builds_total": "构建总数",
   "rd.rs_overview_page.bug_severity": "缺陷严重度分布",
-  "rd.rs_overview_page.status_unknown": "未知"
+  "rd.rs_overview_page.status_unknown": "未知",
+  "rd.project.type_rd": "研发项目",
+  "rd.project.type_production": "生产项目",
+  "rd.project.type_design": "设计项目",
+  "rd.project.type_construction": "施工项目",
+  "rd.project.type_service": "服务项目",
+  "rd.material.status_active": "启用",
+  "rd.material.status_inactive": "停用",
+  "rd.material.status_discontinued": "已淘汰"
 }

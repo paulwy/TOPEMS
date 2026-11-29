@@ -134,7 +134,9 @@ export const getMilestoneSchema = (): EntitySchema => {
     editTitle: i18n.t('rd.milestone.k20'),
     detailTitle: i18n.t('rd.milestone.k21'),
 
-    actions: ['create', 'detail'],
+    // 里程碑列表实际读的是 rd builds（借构建记录当里程碑），
+  // 原来 create 硬编码 project_id:'default' 建一条假构建 —— 去掉入口。
+  actions: ['detail'],
 
     renderDetail: (row) => {
       const status = String(row.status ?? '');

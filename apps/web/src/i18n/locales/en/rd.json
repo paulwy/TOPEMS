@@ -2696,5 +2696,13 @@
   "rd.nav.rd-settings_desc": "Settings",
   "rd.rs_overview_page.builds_total": "Total builds",
   "rd.rs_overview_page.bug_severity": "Bug severity",
-  "rd.rs_overview_page.status_unknown": "Unknown"
+  "rd.rs_overview_page.status_unknown": "Unknown",
+  "rd.project.type_rd": "R&D Project",
+  "rd.project.type_production": "Production Project",
+  "rd.project.type_design": "Design Project",
+  "rd.project.type_construction": "Construction Project",
+  "rd.project.type_service": "Service Project",
+  "rd.material.status_active": "Active",
+  "rd.material.status_inactive": "Inactive",
+  "rd.material.status_discontinued": "Discontinued"
 }

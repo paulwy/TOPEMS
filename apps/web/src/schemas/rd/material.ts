@@ -86,6 +86,8 @@ export const materialSchema: EntitySchema = {
     },
     {
       name: 'stock_quantity',
+      // erp.materials 无该列，提交上去要么被忽略要么触发约束错误
+      hideInForm: true,
       label: i18n.t('rd.material.k9'),
       type: 'number',
       sortable: true,
@@ -101,6 +103,10 @@ export const materialSchema: EntitySchema = {
     {
       name: 'status',
       label: i18n.t('rd.material.k11'),
+      // 库存水平（充足/正常/偏低/不足）是按安全库存算出来的派生值，
+      // erp.materials.status 只接受 active/inactive/discontinued，
+      // 原来把这个下拉提交上去必 500
+      hideInForm: true,
       type: 'select',
       options: {
         type: 'static',
@@ -131,6 +137,8 @@ export const materialSchema: EntitySchema = {
     },
     {
       name: 'supplier',
+      // erp.materials 无该列，提交上去要么被忽略要么触发约束错误
+      hideInForm: true,
       label: i18n.t('rd.material.k17'),
       type: 'text',
       listWidth: 120,
@@ -138,18 +146,24 @@ export const materialSchema: EntitySchema = {
     },
     {
       name: 'min_stock',
+      // erp.materials 无该列，提交上去要么被忽略要么触发约束错误
+      hideInForm: true,
       label: i18n.t('rd.material.k18'),
       type: 'number',
       showInList: false,
     },
     {
       name: 'max_stock',
+      // erp.materials 无该列，提交上去要么被忽略要么触发约束错误
+      hideInForm: true,
       label: i18n.t('rd.material.k19'),
       type: 'number',
       showInList: false,
     },
     {
       name: 'location',
+      // erp.materials 无该列，提交上去要么被忽略要么触发约束错误
+      hideInForm: true,
       label: i18n.t('rd.material.k20'),
       type: 'text',
       listWidth: 120,

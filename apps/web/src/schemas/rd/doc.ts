@@ -172,5 +172,7 @@ export const docSchema: EntitySchema = {
   editTitle: i18n.t('rd.doc.k36'),
   detailTitle: i18n.t('rd.doc.k37'),
 
-  actions: ['create', 'edit', 'detail', 'delete'],
+  // 研发文档列表是从统计接口派生的视图，后端没有文档实体/写接口：
+  // 原来 create 是 `return data as Doc` 的空实现——点了"创建"弹窗关闭、列表毫无变化。
+  actions: ['detail'],
 };
