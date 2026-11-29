@@ -150,7 +150,10 @@ pub async fn list_orders(
             let mut sources: HashMap<Uuid, (Option<Uuid>, Option<String>, Option<Uuid>)> =
                 HashMap::new();
             if !ids.is_empty() {
-                if let Ok(rows) = sqlx::query_as::<_, (Uuid, i64)>(only_own_schema_query!(
+                // 明细分落两张表：purchase_order_items（询价转单 / 订单内新增）与
+                // purchase_items（采购明细页写入），行数必须两表累加，否则页面恒显 0；
+                // 查询失败不再静默吞掉，落 warn 便于定位
+                match sqlx::query_as::<_, (Uuid, i64)>(only_own_schema_query!(
                     "scm",
                     "SELECT order_id, COUNT(*) FROM scm.purchase_order_items \
                      WHERE order_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL \
@@ -161,9 +164,30 @@ pub async fn list_orders(
                 .fetch_all(&mut scope)
                 .await
                 {
-                    for (order_id, count) in rows {
-                        item_counts.insert(order_id, count);
+                    Ok(rows) => {
+                        for (order_id, count) in rows {
+                            *item_counts.entry(order_id).or_insert(0) += count;
+                        }
                     }
+                    Err(e) => tracing::warn!("统计订单明细行数失败(purchase_order_items): {}", e),
+                }
+                match sqlx::query_as::<_, (Uuid, i64)>(only_own_schema_query!(
+                    "scm",
+                    "SELECT order_id, COUNT(*) FROM scm.purchase_items \
+                     WHERE order_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL \
+                     GROUP BY order_id"
+                ))
+                .bind(&ids)
+                .bind(tenant_bind)
+                .fetch_all(&mut scope)
+                .await
+                {
+                    Ok(rows) => {
+                        for (order_id, count) in rows {
+                            *item_counts.entry(order_id).or_insert(0) += count;
+                        }
+                    }
+                    Err(e) => tracing::warn!("统计订单明细行数失败(purchase_items): {}", e),
                 }
                 if let Ok(rows) = sqlx::query_as::<
                     _,
