@@ -323,11 +323,10 @@ function toDictOptions(rows: Row[], valueKey: 'name' | 'code'): SelectOption[] {
     .filter((row) => row.status !== 'inactive')
     .map((row) => {
       const value = [row[valueKey], row.name, row.code].find(
-        (v) => typeof v === 'string' && v.trim(),
+        (v) => typeof v === 'string' && v.trim()
       ) as string | undefined;
       const label = [row.name, row.code].find((v) => typeof v === 'string' && v.trim()) as
-        | string
-        | undefined;
+        string | undefined;
       return value ? { value, label: label || value } : null;
     })
     .filter((o): o is SelectOption => o !== null);
@@ -344,7 +343,7 @@ export async function loadEhsRegulationCategories(): Promise<SelectOption[]> {
   const res = await apiClient.ehs.get('/environmental-compliance/regulations/categories');
   return toDictOptions(
     pickRows((res as { data?: unknown })?.data, ['items', 'categories']),
-    'code',
+    'code'
   );
 }
 
@@ -353,6 +352,6 @@ export async function loadEhsPlanCategories(): Promise<SelectOption[]> {
   const res = await apiClient.ehs.get('/emergency-plans/categories');
   return toDictOptions(
     pickRows((res as { data?: unknown })?.data, ['items', 'categories']),
-    'code',
+    'code'
   );
 }

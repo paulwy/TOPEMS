@@ -313,5 +313,4 @@ export const qmsApi = {
   },
 };
 
-
 export default qmsApi;

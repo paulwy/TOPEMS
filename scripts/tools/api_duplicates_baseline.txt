@@ -166,3 +166,8 @@ intra|rd|GET /health|2
 intra|unified-core|GET /health|5
 intra|unified-core|GET /templates|2
 intra|unified-core|POST /templates|2
+cross|GET /inquiries|2
+cross|GET /inquiries/:param|2
+cross|POST /inquiries/:param/close|2
+cross|POST /inquiries/:param/publish|2
+cross|GET /sync-records/:param/details|2

@@ -249,9 +249,7 @@
   "pages.wms_location_utilization_page.k9": "空置",
   "pages.wms_location_utilization_page.k10": "呆滞",
   "pages.wms_order_fulfillment_page.sla_0": "订单履约与 SLA 分析",
-  "pages.fifo_policy_page.k0": "出库批次顺序",
   "pages.fifo_policy_page.k1": "仓储管理 · 系统设置",
-  "pages.fifo_policy_page.k2": "出库批次顺序",
   "pages.inventory_cycle_page.k0": "盘点周期配置",
   "pages.inventory_cycle_page.k1": "仓储管理 · 系统设置",
   "pages.inventory_cycle_page.k2": "盘点周期配置",
@@ -4104,5 +4102,21 @@
   "pages.aps_config_page.desc": "控制 APS 排程策略（有限/无限产能）与计划展望范围",
   "pages.bom_version_policy_page.desc": "控制 BOM 版本编号规则、多版本并行与变更审批",
   "pages.quality_template_page.desc": "控制检验单默认检验类型与实测值强制要求",
-  "pages.equipment_threshold_page.desc": "控制 OEE 分级阈值与设备维保周期"
+  "pages.equipment_threshold_page.desc": "控制 OEE 分级阈值与设备维保周期",
+  "pages.qms_eight_d_page.step_d1": "D1 团队",
+  "pages.qms_eight_d_page.step_d3": "D3 围堵措施",
+  "pages.qms_eight_d_page.step_d4": "D4 根因分析",
+  "pages.qms_eight_d_page.step_d5": "D5 永久措施",
+  "pages.qms_eight_d_page.step_d6": "D6 效果验证",
+  "pages.qms_eight_d_page.step_d7": "D7 预防措施",
+  "pages.qms_eight_d_page.step_failed": "{{step}}提交失败：{{message}}",
+  "pages.qms_eight_d_page.d8_close_failed": "D8 关闭失败：{{message}}",
+  "pages.index.k42": "产品质量数据分析",
+  "pages.mobile_attendance_page.k3": "公司总部 · 北京市xxx区xxx路xxx号",
+  "pages": {
+    "fifo_policy_page": {
+      "k0": "Strategy",
+      "k2": "Strategy"
+    }
+  }
 }

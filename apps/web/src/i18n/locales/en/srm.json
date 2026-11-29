@@ -1528,5 +1528,8 @@
   "srm.nav.srm-quotation_desc": "Quotations",
   "srm.nav.srm-finance_desc": "Finance",
   "srm.nav.srm-portal_desc": "Portal",
-  "srm.subtitle": "Supplier Relationship Management"
+  "srm.subtitle": "Supplier Relationship Management",
+  "srm.finance.contract_title": "Contract Title",
+  "srm.finance.start_date": "Start Date",
+  "srm.finance.end_date": "End Date"
 }

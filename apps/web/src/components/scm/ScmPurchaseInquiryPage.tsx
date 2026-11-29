@@ -90,11 +90,7 @@ const ScmPurchaseInquiryPage: React.FC = () => {
         color: 'primary',
         show: (row) => (row as unknown as PurchaseInquiry).status === 'draft',
         onClick: (row) => {
-          void runAction(
-            String(row.id),
-            'publish',
-            i18n.t('scm.purchase_inquiry.k28')
-          );
+          void runAction(String(row.id), 'publish', i18n.t('scm.purchase_inquiry.k28'));
         },
       },
       {
@@ -122,7 +118,7 @@ const ScmPurchaseInquiryPage: React.FC = () => {
       },
     ],
     // runAction 只依赖 queryClient / addNotification，两者在组件生命周期内稳定
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [queryClient, addNotification]
   );
 

@@ -199,10 +199,7 @@ export const hazardousMaterialApi = {
     return apiClient.ehs.get<MSDS>(`/hazardous-materials/${materialId}/msds`);
   },
 
-  createMSDS: async (
-    materialId: string,
-    data: CreateMSDSRequest
-  ): Promise<ApiResponse<MSDS>> => {
+  createMSDS: async (materialId: string, data: CreateMSDSRequest): Promise<ApiResponse<MSDS>> => {
     return apiClient.ehs.post<MSDS>(`/hazardous-materials/${materialId}/msds`, data);
   },
 

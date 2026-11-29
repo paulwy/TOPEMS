@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgConnection};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::purchase_requisition_approval_status::PurchaseRequisitionApprovalStatus;
@@ -890,6 +891,13 @@ pub async fn convert_to_order(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
 
     // 锁住申请行，避免并发重复转单
     let requisition = sqlx::query_as::<_, PurchaseRequisition>(only_own_schema_query!(
@@ -900,7 +908,7 @@ pub async fn convert_to_order(
     ))
     .bind(requisition_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let requisition = match requisition {
@@ -915,7 +923,8 @@ pub async fn convert_to_order(
     };
 
     // 已转单：幂等返回既有订单（软删后可重新生成）
-    if let Some(existing) = load_requisition_order(txn, requisition_id, tenant_bind).await {
+    if let Some(existing) = load_requisition_order(&mut scope, requisition_id, tenant_bind).await {
+        drop(scope);
         if let Some(t) = guard.take() {
             if let Err(e) = t.commit().await {
                 tracing::error!("rls commit failed: {}", e);
@@ -961,7 +970,7 @@ pub async fn convert_to_order(
     let mut created: Option<(Uuid, String, Option<f64>)> = None;
     let mut last_error: Option<sqlx::Error> = None;
     for _ in 0..8 {
-        let po_no = match next_order_no(txn, tenant_bind, &day).await {
+        let po_no = match next_order_no(&mut scope, tenant_bind, &day).await {
             Ok(no) => no,
             Err(e) => {
                 tracing::error!("生成采购单号失败: {}", e);
@@ -985,7 +994,7 @@ pub async fn convert_to_order(
         .bind(requisition_id)
         .bind(None::<Uuid>)
         .bind(tenant_bind)
-        .fetch_one(&mut **txn)
+        .fetch_one(&mut scope)
         .await;
 
         match inserted {
@@ -996,8 +1005,9 @@ pub async fn convert_to_order(
             Err(e) if is_unique_violation(&e) => {
                 // 并发已建单 → 优先返回既有单
                 if let Some(existing) =
-                    load_requisition_order(txn, requisition_id, tenant_bind).await
+                    load_requisition_order(&mut scope, requisition_id, tenant_bind).await
                 {
+                    drop(scope);
                     if let Some(t) = guard.take() {
                         if let Err(e) = t.commit().await {
                             tracing::error!("rls commit failed: {}", e);
@@ -1047,7 +1057,7 @@ pub async fn convert_to_order(
     .bind(order_id)
     .bind(requisition_id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
     if let Err(e) = copied {
         tracing::error!("复制采购申请明细到订单失败: {}", e);
@@ -1068,7 +1078,7 @@ pub async fn convert_to_order(
          RETURNING po.total_amount::float8"
     ))
     .bind(order_id)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(total_amount);
 
@@ -1080,13 +1090,15 @@ pub async fn convert_to_order(
     .bind(PurchaseRequisitionStatus::Converted.as_db_str())
     .bind(requisition_id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     if let Err(e) = updated {
         tracing::error!("更新采购申请状态失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("更新采购申请状态失败".to_string()));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -1266,6 +1278,13 @@ pub async fn list_requisition_items(
         return ApiResponse::from(e);
     }
 
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
     let result = sqlx::query_as::<_, RequisitionItemRow>(only_own_schema_query!(
         "scm",
         r#"
@@ -1279,7 +1298,7 @@ pub async fn list_requisition_items(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -1335,6 +1354,14 @@ pub async fn create_requisition_item(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(e),
     };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
     if let Err(e) = ensure_requisition_items_editable(&status) {
         return ApiResponse::from(e);
     }
@@ -1364,7 +1391,7 @@ pub async fn create_requisition_item(
     .bind(req.unit_price)
     .bind(total)
     .bind(&req.remarks)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     let item = match inserted {
@@ -1372,6 +1399,7 @@ pub async fn create_requisition_item(
         Err(e) => return ApiResponse::from(TopemsError::internal("新增采购申请明细失败", e)),
     };
 
+    drop(scope);
     let requisition_total = match recalc_requisition_total(txn, id, tenant_bind).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("重算采购申请金额失败", e)),
@@ -1568,6 +1596,14 @@ pub async fn delete_requisition_item(
         Ok(s) => s,
         Err(e) => return ApiResponse::from(e),
     };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
     if let Err(e) = ensure_requisition_items_editable(&status) {
         return ApiResponse::from(e);
     }
@@ -1581,11 +1617,12 @@ pub async fn delete_requisition_item(
     .bind(item_id)
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     match deleted {
         Ok(Some(item_id)) => {
+            drop(scope);
             let requisition_total = match recalc_requisition_total(txn, id, tenant_bind).await {
                 Ok(v) => v,
                 Err(e) => {
@@ -1623,7 +1660,7 @@ fn is_unique_violation(error: &sqlx::Error) -> bool {
 }
 
 async fn next_order_no(
-    txn: &mut PgConnection,
+    txn: &mut ScopedTxn<'_>,
     tenant_id: Uuid,
     day: &str,
 ) -> Result<String, sqlx::Error> {
@@ -1649,7 +1686,7 @@ async fn next_order_no(
 }
 
 async fn load_requisition_order(
-    txn: &mut PgConnection,
+    txn: &mut ScopedTxn<'_>,
     requisition_id: Uuid,
     tenant_id: Uuid,
 ) -> Option<serde_json::Value> {

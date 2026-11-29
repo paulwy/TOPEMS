@@ -28,7 +28,8 @@ export const sampleApi = {
   createSample: (data: CreateSampleRequest) => {
     const src = data as unknown as Record<string, unknown>;
     return createCrudApi<Sample>('/samples').create({
-      sample_name: (src.sample_name as string | undefined) ?? (src.name as string | undefined) ?? '',
+      sample_name:
+        (src.sample_name as string | undefined) ?? (src.name as string | undefined) ?? '',
       sample_type: (src.sample_type as string | undefined) ?? undefined,
       source: (src.source as string | undefined) ?? undefined,
       quantity: (src.quantity as number | undefined) ?? undefined,

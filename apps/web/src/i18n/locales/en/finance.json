@@ -3351,7 +3351,7 @@
   "finance.payment.item.invoice_no": "Invoice No.",
   "finance.payment.item.payable_amount": "Payable Amount",
   "finance.payment.item.payment_amount": "Payment Amount",
-  "finance.payment.item.remark": "Remark",
+  "finance.payment.item.remark": "Remarks",
   "finance.payment.item.add": "Add Item",
   "finance.payment.items_required": "Please add at least one payment item",
   "finance.payment.currency": "Currency",
@@ -3359,5 +3359,16 @@
   "finance.receipt.k43": "Collected Amount",
   "finance.receipt.k44": "Currency",
   "finance.receipt.k45": "Invoice No.",
-  "finance.receipt.k46": "Reference No."
+  "finance.receipt.k46": "Reference No.",
+  "finance.nav.finance-balance-sheet-report_desc": "Statutory Balance Sheet",
+  "finance.nav.finance-income-statement-report_desc": "Statutory Income Statement",
+  "finance.voucher_create_page.aux_type": "Auxiliary Accounting",
+  "finance.voucher_create_page.aux_type_placeholder": "Type",
+  "finance.voucher_create_page.aux_object": "Auxiliary Accounting Object",
+  "finance.voucher_create_page.aux_object_placeholder": "Select object",
+  "finance.voucher_create_page.aux_customer": "Customer",
+  "finance.voucher_create_page.aux_supplier": "Supplier",
+  "finance.voucher_create_page.aux_project": "Project",
+  "finance.voucher_create_page.aux_department": "Department",
+  "finance.voucher_create_page.aux_employee": "Employee"
 }

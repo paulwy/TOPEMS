@@ -221,7 +221,9 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
       await load();
       onChanged?.();
     } catch (err) {
-      setFormError((err as { message?: string })?.message || i18n.t('scm.purchase_requisition.k81'));
+      setFormError(
+        (err as { message?: string })?.message || i18n.t('scm.purchase_requisition.k81')
+      );
     } finally {
       setSaving(false);
     }
@@ -260,7 +262,7 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
     props: { type?: string; width?: number | string } = {}
   ) => (
     <TextField
-      size="small"
+      size='small'
       label={i18n.t(labelKey)}
       value={form[key]}
       type={props.type ?? 'text'}
@@ -274,46 +276,69 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
     : '';
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="md" fullWidth>
+    <Dialog
+      open={open}
+      onClose={saving ? undefined : onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Typography variant="h6">{i18n.t('scm.purchase_requisition.k65')}</Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant='h6'>{i18n.t('scm.purchase_requisition.k65')}</Typography>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {requisitionNo || '-'}
           </Typography>
-          {statusLabel ? <Chip size="small" label={statusLabel} /> : null}
+          {statusLabel ? (
+            <Chip
+              size='small'
+              label={statusLabel}
+            />
+          ) : null}
         </Box>
       </DialogTitle>
 
       <DialogContent dividers>
         {error ? (
-          <Alert severity="error" sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {error}
           </Alert>
         ) : null}
 
         {!editable && !error ? (
-          <Alert severity="info" sx={{ mb: 2 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 2 }}
+          >
             {i18n.t('scm.purchase_requisition.k88')}
           </Alert>
         ) : null}
 
         {pendingDelete ? (
           <Alert
-            severity="warning"
+            severity='warning'
             sx={{ mb: 2 }}
             action={
               <Box sx={{ display: 'flex', gap: 1 }}>
                 <Button
-                  size="small"
-                  color="error"
-                  variant="contained"
+                  size='small'
+                  color='error'
+                  variant='contained'
                   disabled={saving}
                   onClick={handleDelete}
                 >
                   {i18n.t('scm.purchase_requisition.k78')}
                 </Button>
-                <Button size="small" disabled={saving} onClick={() => setPendingDelete(null)}>
+                <Button
+                  size='small'
+                  disabled={saving}
+                  onClick={() => setPendingDelete(null)}
+                >
                   {i18n.t('scm.purchase_requisition.k77')}
                 </Button>
               </Box>
@@ -333,15 +358,25 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
             {field('unit_price', 'scm.purchase_requisition.k71', { type: 'number', width: 120 })}
             {field('remarks', 'scm.purchase_requisition.k73', { width: 200 })}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Button variant="contained" disabled={saving} onClick={handleSave}>
+              <Button
+                variant='contained'
+                disabled={saving}
+                onClick={handleSave}
+              >
                 {saving ? '…' : i18n.t('scm.purchase_requisition.k76')}
               </Button>
-              <Button disabled={saving} onClick={resetForm}>
+              <Button
+                disabled={saving}
+                onClick={resetForm}
+              >
                 {i18n.t('scm.purchase_requisition.k77')}
               </Button>
             </Box>
             {formError ? (
-              <Alert severity="error" sx={{ width: '100%' }}>
+              <Alert
+                severity='error'
+                sx={{ width: '100%' }}
+              >
                 {formError}
               </Alert>
             ) : null}
@@ -353,12 +388,19 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
             <CircularProgress size={24} />
           </Box>
         ) : items.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+            sx={{ py: 2 }}
+          >
             {i18n.t('scm.purchase_requisition.k89')}
           </Typography>
         ) : (
           <TableContainer sx={{ maxHeight: 360 }}>
-            <Table size="small" stickyHeader>
+            <Table
+              size='small'
+              stickyHeader
+            >
               <TableHead>
                 <TableRow>
                   <TableCell>{i18n.t('scm.purchase_requisition.k90')}</TableCell>
@@ -366,9 +408,9 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
                   <TableCell>{i18n.t('scm.purchase_requisition.k67')}</TableCell>
                   <TableCell>{i18n.t('scm.purchase_requisition.k68')}</TableCell>
                   <TableCell>{i18n.t('scm.purchase_requisition.k69')}</TableCell>
-                  <TableCell align="right">{i18n.t('scm.purchase_requisition.k70')}</TableCell>
-                  <TableCell align="right">{i18n.t('scm.purchase_requisition.k71')}</TableCell>
-                  <TableCell align="right">{i18n.t('scm.purchase_requisition.k72')}</TableCell>
+                  <TableCell align='right'>{i18n.t('scm.purchase_requisition.k70')}</TableCell>
+                  <TableCell align='right'>{i18n.t('scm.purchase_requisition.k71')}</TableCell>
+                  <TableCell align='right'>{i18n.t('scm.purchase_requisition.k72')}</TableCell>
                   <TableCell>{i18n.t('scm.purchase_requisition.k73')}</TableCell>
                   {editable ? <TableCell /> : null}
                 </TableRow>
@@ -381,19 +423,23 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
                     <TableCell>{line.item_name}</TableCell>
                     <TableCell>{line.specification || '-'}</TableCell>
                     <TableCell>{line.unit || '-'}</TableCell>
-                    <TableCell align="right">{fmt(line.quantity, 3)}</TableCell>
-                    <TableCell align="right">{fmt(line.unit_price, 4)}</TableCell>
-                    <TableCell align="right">{fmt(line.total_price)}</TableCell>
+                    <TableCell align='right'>{fmt(line.quantity, 3)}</TableCell>
+                    <TableCell align='right'>{fmt(line.unit_price, 4)}</TableCell>
+                    <TableCell align='right'>{fmt(line.total_price)}</TableCell>
                     <TableCell>{line.remarks || '-'}</TableCell>
                     {editable ? (
-                      <TableCell align="right">
+                      <TableCell align='right'>
                         <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-                          <Button size="small" startIcon={<Pencil size={14} />} onClick={() => startEdit(line)}>
+                          <Button
+                            size='small'
+                            startIcon={<Pencil size={14} />}
+                            onClick={() => startEdit(line)}
+                          >
                             {i18n.t('scm.purchase_requisition.k75')}
                           </Button>
                           <Button
-                            size="small"
-                            color="error"
+                            size='small'
+                            color='error'
                             startIcon={<Trash2 size={14} />}
                             onClick={() => setPendingDelete(line)}
                           >
@@ -411,21 +457,30 @@ const PurchaseRequisitionItemsDialog: React.FC<PurchaseRequisitionItemsDialogPro
 
         {items.length > 0 ? (
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 1.5, gap: 2 }}>
-            <Typography variant="body2" color="text.secondary">
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {i18n.t('scm.purchase_requisition.k79')}
             </Typography>
-            <Typography variant="subtitle2">{total.toFixed(2)}</Typography>
+            <Typography variant='subtitle2'>{total.toFixed(2)}</Typography>
           </Box>
         ) : null}
       </DialogContent>
 
       <DialogActions>
         {editable && !formOpen ? (
-          <Button startIcon={<Plus size={16} />} onClick={startCreate}>
+          <Button
+            startIcon={<Plus size={16} />}
+            onClick={startCreate}
+          >
             {i18n.t('scm.purchase_requisition.k74')}
           </Button>
         ) : null}
-        <Button onClick={onClose} disabled={saving}>
+        <Button
+          onClick={onClose}
+          disabled={saving}
+        >
           {i18n.t('scm.purchase_requisition.k77')}
         </Button>
       </DialogActions>

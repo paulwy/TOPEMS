@@ -410,6 +410,14 @@ pub async fn create_notice(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -442,7 +450,7 @@ pub async fn create_notice(
         ))
         .bind(po_id)
         .bind(tenant_bind)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         match po {
@@ -523,7 +531,7 @@ pub async fn create_notice(
     .bind(now.naive_utc())
     .bind(tenant_bind)
     .bind(IncomingNoticeStatus::DEFAULT.as_db_str())
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     let (response, status_str, error_msg, response_data) = match &result {
@@ -559,6 +567,8 @@ pub async fn create_notice(
         &headers,
     )
     .await;
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -815,6 +825,14 @@ pub async fn delete_notice(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     let now = Utc::now().naive_utc();
 
     let existing = sqlx::query(only_own_schema_query!(
@@ -826,7 +844,7 @@ pub async fn delete_notice(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let existing = match existing {
@@ -860,7 +878,7 @@ pub async fn delete_notice(
     .bind(id)
     .bind(tenant_bind)
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     let (response, status_str, error_msg) = match &result {
@@ -901,6 +919,8 @@ pub async fn delete_notice(
         &headers,
     )
     .await;
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -1257,6 +1277,14 @@ pub async fn delete_inspection(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     let now = Utc::now().naive_utc();
 
     let existing = sqlx::query(only_own_schema_query!(
@@ -1268,7 +1296,7 @@ pub async fn delete_inspection(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let existing = match existing {
@@ -1304,7 +1332,7 @@ pub async fn delete_inspection(
     .bind(id)
     .bind(tenant_bind)
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     let (response, status_str, error_msg) = match &result {
@@ -1343,6 +1371,8 @@ pub async fn delete_inspection(
         &headers,
     )
     .await;
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

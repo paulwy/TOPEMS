@@ -130,11 +130,7 @@ const MobileWorkbenchPage: React.FC = () => {
   const workbenchItems = workbenchQuery.data?.workbenchItems ?? [];
   const unreadCount = workbenchQuery.data?.unreadCount ?? 0;
   const displayName =
-    iamUser?.full_name ||
-    user?.realName ||
-    user?.full_name ||
-    user?.username ||
-    '';
+    iamUser?.full_name || user?.realName || user?.full_name || user?.username || '';
   const displayDepartment =
     (iamUser as unknown as { department?: string } | null)?.department ?? '';
   const attendanceStatusLabel = (() => {

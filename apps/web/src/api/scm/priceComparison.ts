@@ -46,7 +46,9 @@ export const priceComparisonApi = {
   },
 
   /** 按询价单取报价（后端 /quotes?inquiry_id=...，返回 {quotes,total}） */
-  quotes: async (inquiryId: string): Promise<ApiResponse<{ quotes: SupplierQuote[]; total: number }>> => {
+  quotes: async (
+    inquiryId: string
+  ): Promise<ApiResponse<{ quotes: SupplierQuote[]; total: number }>> => {
     return apiClient.scm.get('/quotes', { params: { inquiry_id: inquiryId } });
   },
 

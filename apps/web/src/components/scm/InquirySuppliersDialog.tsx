@@ -177,12 +177,20 @@ const InquirySuppliersDialog: React.FC<InquirySuppliersDialogProps> = ({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='sm' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='sm'
+      fullWidth
+    >
       <DialogTitle>
         {i18n.t('scm.purchase_inquiry.s0')} · {inquiryNo}
       </DialogTitle>
       <DialogContent dividers>
-        <Stack spacing={2} sx={{ pt: 1 }}>
+        <Stack
+          spacing={2}
+          sx={{ pt: 1 }}
+        >
           {error && <Alert severity='error'>{error}</Alert>}
           {!editable && <Alert severity='info'>{i18n.t('scm.purchase_inquiry.s7')}</Alert>}
 
@@ -205,7 +213,10 @@ const InquirySuppliersDialog: React.FC<InquirySuppliersDialogProps> = ({
                 isOptionEqualToValue={(a, b) => a.id === b.id}
                 sx={{ flex: 1, minWidth: 0 }}
                 renderInput={(params) => (
-                  <TextField {...params} label={i18n.t('scm.purchase_inquiry.s8')} />
+                  <TextField
+                    {...params}
+                    label={i18n.t('scm.purchase_inquiry.s8')}
+                  />
                 )}
               />
               <Button
@@ -223,7 +234,10 @@ const InquirySuppliersDialog: React.FC<InquirySuppliersDialogProps> = ({
               <CircularProgress size={24} />
             </Box>
           ) : invited.length === 0 ? (
-            <Typography variant='body2' color='text.secondary'>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+            >
               {i18n.t('scm.purchase_inquiry.s5')}
             </Typography>
           ) : (
@@ -239,7 +253,10 @@ const InquirySuppliersDialog: React.FC<InquirySuppliersDialogProps> = ({
                   }}
                 >
                   <Box sx={{ minWidth: 0 }}>
-                    <Typography variant='body2' noWrap>
+                    <Typography
+                      variant='body2'
+                      noWrap
+                    >
                       {row.supplierCode
                         ? `${row.supplierName}（${row.supplierCode}）`
                         : row.supplierName}

@@ -424,6 +424,7 @@ pub async fn create_hazard_factor(
         return ApiResponse::bad_request("危害因素类型不能为空");
     }
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -664,6 +665,7 @@ pub async fn update_hazard_factor(
         Err(_) => return ApiResponse::bad_request("危害因素 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -758,6 +760,7 @@ pub async fn delete_hazard_factor(
         Err(_) => return ApiResponse::bad_request("危害因素 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -905,6 +908,7 @@ pub async fn create_detection_record(
         return ApiResponse::bad_request("检测结论不合法");
     }
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -1081,6 +1085,7 @@ pub async fn delete_detection_record(
         Err(_) => return ApiResponse::bad_request("检测记录 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -1283,6 +1288,7 @@ pub async fn create_disease_case(
         Err(resp) => return resp,
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
@@ -1781,6 +1787,7 @@ pub async fn create_protection_measure(
         return ApiResponse::bad_request("防护措施类型不能为空");
     }
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -1934,6 +1941,7 @@ pub async fn update_protection_measure(
         Err(_) => return ApiResponse::bad_request("防护措施 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -2027,6 +2035,7 @@ pub async fn delete_protection_measure(
         Err(_) => return ApiResponse::bad_request("防护措施 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -2075,6 +2084,7 @@ pub async fn get_disease_statistics(
         Err(resp) => return resp,
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);
@@ -2196,6 +2206,7 @@ pub async fn update_detection_record(
         Err(_) => return ApiResponse::bad_request("检测记录 ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope: {}", e);

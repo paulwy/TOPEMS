@@ -145,5 +145,4 @@ describe('MailPage', () => {
   it('should have notification API methods defined', () => {
     expect(imApi.listNotifications).toBeDefined();
   });
-
 });

@@ -133,7 +133,14 @@ export const expenseSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['expense_number', 'expense_type', 'applicant_name', 'amount', 'expense_date', 'status'],
+    columns: [
+      'expense_number',
+      'expense_type',
+      'applicant_name',
+      'amount',
+      'expense_date',
+      'status',
+    ],
     searchFields: ['expense_number', 'applicant_name'],
     pageSize: 10,
     statusBadge: {

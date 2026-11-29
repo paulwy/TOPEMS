@@ -31,7 +31,7 @@ const itemFields: NestedTableConfig['fields'] = [
     name: 'unit',
     label: i18n.t('scm.purchase_inquiry.k17'),
     type: 'text',
-    defaultValue: '个',
+    defaultValue: i18n.t('scm.purchase_inquiry.unit_default'),
     listWidth: 80,
   },
   {

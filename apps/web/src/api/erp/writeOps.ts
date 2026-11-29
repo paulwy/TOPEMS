@@ -80,10 +80,7 @@ export const erpWriteApi = {
     scopeId: string,
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.post(
-      `/consolidation/scopes/${scopeId}/elimination-worksheet/export`,
-      data ?? {}
-    ),
+    apiClient.erp.post(`/consolidation/scopes/${scopeId}/elimination-worksheet/export`, data ?? {}),
   exportReport: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/consolidation/reports/export-report'),
   getSyncJobV22: async (): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -102,8 +99,5 @@ export const erpWriteApi = {
     scopeId: string,
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.post(
-      `/consolidation/scopes/${scopeId}/elimination-worksheet/export`,
-      data ?? {}
-    ),
+    apiClient.erp.post(`/consolidation/scopes/${scopeId}/elimination-worksheet/export`, data ?? {}),
 };

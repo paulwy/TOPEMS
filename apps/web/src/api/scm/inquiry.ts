@@ -87,7 +87,9 @@ export const purchaseInquiryApi = {
   awardQuote: async (
     id: string,
     quoteId: string
-  ): Promise<ApiResponse<{ inquiryId: string; status: string; award: InquiryAwardInfo | null }>> => {
+  ): Promise<
+    ApiResponse<{ inquiryId: string; status: string; award: InquiryAwardInfo | null }>
+  > => {
     return apiClient.scm.post(`/inquiries/${id}/award`, { quoteId });
   },
 

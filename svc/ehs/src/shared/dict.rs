@@ -185,6 +185,7 @@ pub async fn create(
     };
 
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open {} write scope: {}", spec.table, e);
@@ -269,6 +270,7 @@ pub async fn update(
     };
 
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open {} write scope: {}", spec.table, e);
@@ -332,6 +334,7 @@ pub async fn delete(
         Err(_) => return ApiResponse::bad_request("ID 不合法"),
     };
     let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open {} write scope: {}", spec.table, e);

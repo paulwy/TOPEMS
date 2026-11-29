@@ -390,7 +390,7 @@ impl DocGovernanceService {
             INSERT INTO public.core_doc_template_versions
                 (id, tenant_id, template_id, version, name, content, content_type, fields,
                  changelog, status, created_by, activated_at)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $10 = 'active' THEN NOW() ELSE NULL END)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text, $11, CASE WHEN $10::text = 'active' THEN NOW() ELSE NULL END)
             RETURNING id, version, status, created_at
             "#,
         )

@@ -311,7 +311,11 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
 
       fields.forEach((field) => {
         if (field.dependsOn?.includes(name)) {
-          const fieldErrors = validateField(field, currentValues[field.name as keyof T] as unknown, currentValues);
+          const fieldErrors = validateField(
+            field,
+            currentValues[field.name as keyof T] as unknown,
+            currentValues
+          );
           setErrors((e) => ({ ...e, [field.name]: fieldErrors }));
         }
       });

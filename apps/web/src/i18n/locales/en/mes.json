@@ -3025,5 +3025,7 @@
   "mes.material_return.k39": "Add Material",
   "mes.material_return.k40": "Work Order",
   "mes.material_return.k41": "Return Warehouse",
-  "mes.settings.not_configured": "Not configured yet — showing defaults"
+  "mes.settings.not_configured": "Not configured yet — showing defaults",
+  "mes.quality_traceability.title": "Quality Traceability",
+  "mes.quality_traceability.description": "Full-process quality traceability, batch linkage, and anomaly tracking"
 }

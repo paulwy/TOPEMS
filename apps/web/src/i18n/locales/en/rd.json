@@ -2702,7 +2702,7 @@
   "rd.project.type_design": "Design Project",
   "rd.project.type_construction": "Construction Project",
   "rd.project.type_service": "Service Project",
-  "rd.material.status_active": "Active",
-  "rd.material.status_inactive": "Inactive",
+  "rd.material.status_active": "Enabled",
+  "rd.material.status_inactive": "Disabled",
   "rd.material.status_discontinued": "Discontinued"
 }

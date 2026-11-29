@@ -64,7 +64,9 @@ export const rfidTagApi = {
     return apiClient.lims.post('/rfid-tags', {
       tag_id: (src.tag_id as string | undefined) ?? (src.barcode as string | undefined) ?? '',
       tag_type:
-        (src.tag_type as string | undefined) ?? (src.barcode_type as string | undefined) ?? undefined,
+        (src.tag_type as string | undefined) ??
+        (src.barcode_type as string | undefined) ??
+        undefined,
     });
   },
 

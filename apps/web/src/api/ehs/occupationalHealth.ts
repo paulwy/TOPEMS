@@ -20,7 +20,6 @@ import type {
   UpdateHealthRecordRequest,
 } from './types';
 
-
 /**
  * 体检记录表单把「异常项目」做成一段文本，库表是 jsonb 数组。
  * 这里统一拆成数组，避免整段字符串被当成单个异常项。
@@ -197,7 +196,6 @@ export const occupationalHealthApi = {
   deleteContraindication: async (id: string): Promise<ApiResponse<void>> => {
     return apiClient.ehs.delete<void>(`/occupational-health/contraindications/${id}`);
   },
-
 };
 
 export default occupationalHealthApi;

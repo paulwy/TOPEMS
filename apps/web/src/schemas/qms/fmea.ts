@@ -7,7 +7,13 @@ const fmeaItemFields: NestedTableConfig['fields'] = [
   { name: 'itemNo', label: i18n.t('qms.fmea.k0'), type: 'text', listWidth: 80 },
   // 后端 CreateFmeaItemRequest.component 必填；前端原来没有这个字段，
   // 子表提交时必 422 missing field `component`
-  { name: 'component', label: i18n.t('qms.fmea.component'), type: 'text', required: true, listWidth: 120 },
+  {
+    name: 'component',
+    label: i18n.t('qms.fmea.component'),
+    type: 'text',
+    required: true,
+    listWidth: 120,
+  },
   { name: 'functionDescription', label: i18n.t('qms.fmea.k1'), type: 'text', listWidth: 150 },
   {
     name: 'failureMode',

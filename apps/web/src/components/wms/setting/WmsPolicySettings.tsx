@@ -254,7 +254,8 @@ export const WmsPolicySettings: React.FC<WmsPolicySettingsProps> = ({
   const query = useQuery<PolicyData>({
     queryKey: [QUERY_KEYS[policyKey]],
     queryFn: async () => {
-      const res = (await loaders[policyKey]()) as { success?: boolean; data?: PolicyData } | undefined;
+      const res = (await loaders[policyKey]()) as
+        { success?: boolean; data?: PolicyData } | undefined;
       return res?.data ?? {};
     },
     staleTime: 60 * 1000,
@@ -269,7 +270,11 @@ export const WmsPolicySettings: React.FC<WmsPolicySettingsProps> = ({
     mutationFn: async (values: Record<string, unknown>) => savers[policyKey](values),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [QUERY_KEYS[policyKey]] });
-      addNotification({ type: 'success', title: t('save_success'), message: t('save_success_desc') });
+      addNotification({
+        type: 'success',
+        title: t('save_success'),
+        message: t('save_success_desc'),
+      });
     },
     onError: (err: unknown) => {
       logger.error('保存 WMS 策略设置失败', err);
@@ -296,9 +301,7 @@ export const WmsPolicySettings: React.FC<WmsPolicySettingsProps> = ({
       title={title}
       subtitle={subtitle}
       description={
-        configured
-          ? description ?? title
-          : `${description ?? title}（${t('not_configured')}）`
+        configured ? (description ?? title) : `${description ?? title}（${t('not_configured')}）`
       }
       icon={<Settings size={24} />}
       sections={sections}

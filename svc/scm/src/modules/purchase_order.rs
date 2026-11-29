@@ -75,6 +75,7 @@ pub async fn list_orders(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).min(100);
     let offset = (page - 1) * page_size;
@@ -440,7 +441,6 @@ pub async fn list_order_items(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-
     let db = state.db.clone();
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
@@ -585,7 +585,7 @@ pub async fn list_order_items(
 
     // 行号统一重排，保证两类来源混排后 1..n 连续
     for (idx, value) in merged.iter_mut().enumerate() {
-        let line_no = (idx + 1) as i32;
+        let line_no = i32::try_from(idx + 1).unwrap_or(i32::MAX);
         value["lineNo"] = serde_json::json!(line_no);
         value["line_no"] = serde_json::json!(line_no);
     }
@@ -767,6 +767,7 @@ pub async fn create_order_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
     if let Err(e) = validate_order_item(&req) {
         return ApiResponse::from(e);
     }
@@ -778,6 +779,13 @@ pub async fn create_order_item(
         }
         Err(e) => return ApiResponse::from(e),
     }
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
 
     let next_line = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
         "scm",
@@ -786,7 +794,7 @@ pub async fn create_order_item(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(1);
 
@@ -812,7 +820,7 @@ pub async fn create_order_item(
     .bind(total)
     .bind(req.lead_time_days)
     .bind(&req.remarks)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     let item = match inserted {
@@ -822,6 +830,8 @@ pub async fn create_order_item(
             return ApiResponse::from(TopemsError::internal("新增采购订单明细失败", e));
         }
     };
+
+    drop(scope);
 
     let order_total = match recalc_order_total(txn, id, tenant_bind).await {
         Ok(v) => v,
@@ -881,6 +891,7 @@ pub async fn update_order_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
     if let Err(e) = validate_order_item(&req) {
         return ApiResponse::from(e);
     }
@@ -892,6 +903,13 @@ pub async fn update_order_item(
         }
         Err(e) => return ApiResponse::from(e),
     }
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
 
     let total = order_item_total(req.quantity, req.unit_price);
     let updated = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
@@ -915,8 +933,10 @@ pub async fn update_order_item(
     .bind(item_id)
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
+
+    drop(scope);
 
     let item = match updated {
         Ok(Some(v)) => v,
@@ -1001,6 +1021,7 @@ pub async fn delete_order_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
     match load_order_status_for_items(txn, id, tenant_bind).await {
         Ok(status) => {
             if let Err(e) = ensure_order_items_editable(&status) {
@@ -1009,6 +1030,13 @@ pub async fn delete_order_item(
         }
         Err(e) => return ApiResponse::from(e),
     }
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
 
     let deleted = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
         "scm",
@@ -1019,8 +1047,10 @@ pub async fn delete_order_item(
     .bind(item_id)
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
+
+    drop(scope);
 
     match deleted {
         Ok(Some(_)) => {}

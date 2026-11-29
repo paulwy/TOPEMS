@@ -139,9 +139,7 @@ const ScmIncomingInspectionPage: React.FC = () => {
       customRowActions={customRowActions}
       // 已出检验结论（passed/failed）的单据是质量追溯凭证，不允许删除
       rowActionGuard={(action, row) =>
-        action === 'delete'
-          ? (row as unknown as IncomingInspection).status === 'pending'
-          : true
+        action === 'delete' ? (row as unknown as IncomingInspection).status === 'pending' : true
       }
       breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_incoming_inspection_page.k14') }]}
     />

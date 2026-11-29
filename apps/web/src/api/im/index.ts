@@ -64,7 +64,6 @@ export interface CreateProjectGroupRequest {
   created_by: string;
 }
 
-
 // ==================== 聚合 API ====================
 
 export const imApi = {

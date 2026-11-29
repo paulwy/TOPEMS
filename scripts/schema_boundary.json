@@ -98,7 +98,12 @@
     "mes": {
       "schema": "mes",
       "search_path": "mes, public",
-      "allow": []
+      "allow": [
+        "erp"
+      ],
+      "allow_notes": {
+        "erp": "只读：MES 工单成本归集按 material_code 读取 erp.inventory 的标准单价（tenant_id/deleted_at 过滤），库存与采购价格真相源在 ERP；调用点经 only_own_schema_query!(\"mes\", ..., \"erp\") 显式声明。"
+      }
     },
     "mobile": {
       "schema": "mobile",

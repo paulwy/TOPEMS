@@ -3562,4 +3562,10 @@ pending_forward_patches:
     status: to_apply
     effect: "采购合同供应商名称回填与派生（T37）"
     destructive_scan: "一次性 UPDATE 回填（带 NULL 守卫）"
+  - version: "20261129250000"
+    file: "database/migrations/20261129250000_ehs_occupational_restore_tables.sql"
+    status: to_apply
+    effect: "恢复 20261119 B2 归档的 EHS 职业病危害因素/检测记录/防护措施三表，补 FORCE RLS/tenant_isolation 策略与 topems_app 授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/ALTER/GRANT"
+    note: "B390 登记：e4e5f66f4 职业病写接口真实依赖已归档表，恢复定义并纳入 RLS 门禁"
     note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"

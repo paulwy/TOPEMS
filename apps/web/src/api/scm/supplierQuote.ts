@@ -20,7 +20,9 @@ import type {
  * 报价行按询价明细行（inquiry_item_id）挂载，后端按询价数量算行小计与合计。
  */
 export const supplierQuoteApi = {
-  list: async (params?: SupplierQuoteQueryParams): Promise<ApiResponse<SupplierQuoteListResult>> => {
+  list: async (
+    params?: SupplierQuoteQueryParams
+  ): Promise<ApiResponse<SupplierQuoteListResult>> => {
     return apiClient.scm.get('/quotes', { params });
   },
 

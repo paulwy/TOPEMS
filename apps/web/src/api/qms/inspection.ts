@@ -12,7 +12,11 @@ import type {
   InspectionAudit,
   QmsPaginatedResponse,
 } from './types';
-import { adaptInspectionToFrontend, adaptInspectionToBackend, normalizeAdapterInput } from './adapters';
+import {
+  adaptInspectionToFrontend,
+  adaptInspectionToBackend,
+  normalizeAdapterInput,
+} from './adapters';
 
 export const inspectionApi = {
   listChecks: async (query?: {

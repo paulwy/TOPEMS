@@ -180,12 +180,7 @@ export const incomingNoticeSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.incoming_notice.k12'),
-      fields: [
-        'purchase_order_id',
-        'supplier_id',
-        'warehouse_name',
-        'expected_arrival_date',
-      ],
+      fields: ['purchase_order_id', 'supplier_id', 'warehouse_name', 'expected_arrival_date'],
     },
     {
       title: i18n.t('scm.incoming_notice.k13'),

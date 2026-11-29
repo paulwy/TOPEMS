@@ -79,10 +79,14 @@ const makePhaseTasksSubmit =
         phase_name: phaseName,
       });
       phase = created?.data
-        ? { id: created.data.id, project_id: created.data.project_id, phase_code: created.data.phase_code }
+        ? {
+            id: created.data.id,
+            project_id: created.data.project_id,
+            phase_code: created.data.phase_code,
+          }
         : undefined;
     }
-    if (!phase?.id) throw new Error('APQP 阶段创建失败');
+    if (!phase?.id) throw new Error(i18n.t('qms.apqp.create_phase_failed'));
     let order = 0;
     for (const row of rows) {
       await apqpApi.createApqpTask({

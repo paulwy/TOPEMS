@@ -58,7 +58,7 @@ export const MesModuleSettings: React.FC<MesModuleSettingsProps> = ({
     setLoading(true);
     try {
       const response = await mesSettingsApi.getSettings(category);
-      const stored = response?.success ? response.data?.settings ?? {} : {};
+      const stored = response?.success ? (response.data?.settings ?? {}) : {};
       setValues(stored);
       setConfigured(Object.keys(stored).length > 0);
     } catch (e) {
@@ -131,7 +131,7 @@ export const MesModuleSettings: React.FC<MesModuleSettingsProps> = ({
       subtitle={subtitle}
       description={
         loading || configured
-          ? description ?? title
+          ? (description ?? title)
           : `${description ?? title}（${i18n.t('mes.settings.not_configured')}）`
       }
       icon={<Settings size={24} />}

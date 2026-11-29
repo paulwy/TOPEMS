@@ -182,7 +182,14 @@ export const materialMsdsSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('ehs.material_msds.k24'),
-      fields: ['material_id', 'product_name', 'version', 'manufacturer', 'emergency_phone', 'hazard_no'],
+      fields: [
+        'material_id',
+        'product_name',
+        'version',
+        'manufacturer',
+        'emergency_phone',
+        'hazard_no',
+      ],
     },
     {
       title: i18n.t('ehs.material_msds.k25'),
@@ -194,16 +201,17 @@ export const materialMsdsSchema: EntitySchema = {
     },
     {
       title: i18n.t('ehs.material_msds.k27'),
-      fields: [
-        'handling_and_storage',
-        'exposure_controls',
-        'reactivity_info',
-        'transport_info',
-      ],
+      fields: ['handling_and_storage', 'exposure_controls', 'reactivity_info', 'transport_info'],
     },
     {
       title: i18n.t('ehs.material_msds.k28'),
-      fields: ['toxicological_info', 'ecological_info', 'disposal_considerations', 'regulatory_info', 'other_info'],
+      fields: [
+        'toxicological_info',
+        'ecological_info',
+        'disposal_considerations',
+        'regulatory_info',
+        'other_info',
+      ],
     },
   ],
 };

@@ -28,9 +28,7 @@ export default function ScmPurchaseOrderPage() {
 
   // 列表"明细行数"列点击 → 打开同一明细弹窗（与行操作「明细」同一入口）
   useEffect(() => {
-    registerPurchaseOrderItemsHandler((row) =>
-      setItemsDialog(row as unknown as PurchaseOrder)
-    );
+    registerPurchaseOrderItemsHandler((row) => setItemsDialog(row as unknown as PurchaseOrder));
     return () => registerPurchaseOrderItemsHandler(null);
   }, []);
 

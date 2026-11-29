@@ -38,8 +38,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$REPO_ROOT"
 
 export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
-export PGHOST="${PGHOST:-/tmp}"
-export PGUSER="${PGUSER:-xingzhai}"
+: "${PGHOST:?PGHOST 必须显式设置}"
+: "${PGUSER:?PGUSER 必须显式设置}"
 
 PSQL=(psql -X -AqtF'|' "postgresql:///${DB}")
 

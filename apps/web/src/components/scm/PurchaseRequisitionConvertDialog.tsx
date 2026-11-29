@@ -83,15 +83,24 @@ export default function PurchaseRequisitionConvertDialog({
 
   const summaryRow = (label: string, value: string) => (
     <Box sx={{ display: 'flex', gap: 2, py: 0.5 }}>
-      <Typography variant="body2" color="text.secondary" sx={{ minWidth: 96 }}>
+      <Typography
+        variant='body2'
+        color='text.secondary'
+        sx={{ minWidth: 96 }}
+      >
         {label}
       </Typography>
-      <Typography variant="body2">{value}</Typography>
+      <Typography variant='body2'>{value}</Typography>
     </Box>
   );
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
+    <Dialog
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      maxWidth='sm'
+      fullWidth
+    >
       <DialogTitle>{i18n.t('scm.purchase_requisition.k54')}</DialogTitle>
       <DialogContent dividers>
         {summaryRow(i18n.t('scm.purchase_requisition.k9'), requisitionNo || '-')}
@@ -102,20 +111,29 @@ export default function PurchaseRequisitionConvertDialog({
           : null}
 
         {result ? (
-          <Alert severity={result.created ? 'success' : 'info'} sx={{ mt: 2 }}>
+          <Alert
+            severity={result.created ? 'success' : 'info'}
+            sx={{ mt: 2 }}
+          >
             {i18n.t(
               result.created ? 'scm.purchase_requisition.k58' : 'scm.purchase_requisition.k59',
               { no: result.order.po_no }
             )}
           </Alert>
         ) : (
-          <Alert severity="warning" sx={{ mt: 2 }}>
+          <Alert
+            severity='warning'
+            sx={{ mt: 2 }}
+          >
             {i18n.t('scm.purchase_requisition.k55', { no: requisitionNo || '-' })}
           </Alert>
         )}
 
         {error ? (
-          <Alert severity="error" sx={{ mt: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mt: 2 }}
+          >
             {error}
           </Alert>
         ) : null}
@@ -125,7 +143,7 @@ export default function PurchaseRequisitionConvertDialog({
           <>
             <Button onClick={onClose}>{i18n.t('scm.purchase_requisition.k62')}</Button>
             <Button
-              variant="contained"
+              variant='contained'
               endIcon={<ArrowRight size={16} />}
               onClick={() => {
                 onClose();
@@ -137,11 +155,20 @@ export default function PurchaseRequisitionConvertDialog({
           </>
         ) : (
           <>
-            <Button onClick={onClose} disabled={submitting}>
+            <Button
+              onClick={onClose}
+              disabled={submitting}
+            >
               {i18n.t('scm.purchase_requisition.k62')}
             </Button>
-            <Button variant="contained" onClick={handleConvert} disabled={submitting || !requisitionId}>
-              {submitting ? i18n.t('scm.purchase_requisition.k57') : i18n.t('scm.purchase_requisition.k56')}
+            <Button
+              variant='contained'
+              onClick={handleConvert}
+              disabled={submitting || !requisitionId}
+            >
+              {submitting
+                ? i18n.t('scm.purchase_requisition.k57')
+                : i18n.t('scm.purchase_requisition.k56')}
             </Button>
           </>
         )}

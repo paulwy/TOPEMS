@@ -386,8 +386,5 @@ export const submitConsolidationReport = async (
   reportId: string,
   data: Record<string, unknown> = {}
 ): Promise<ApiResponse<ConsolidationReport>> => {
-  return apiClient.erp.post<ConsolidationReport>(
-    `/consolidation/reports/${reportId}/submit`,
-    data
-  );
+  return apiClient.erp.post<ConsolidationReport>(`/consolidation/reports/${reportId}/submit`, data);
 };

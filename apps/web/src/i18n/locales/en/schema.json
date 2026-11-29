@@ -2406,10 +2406,6 @@
       }
     }
   },
-  "schema.crud_page_adapter.k0": "Failed to load list",
-  "schema.crud_page_adapter.k1": "Create failed",
-  "schema.crud_page_adapter.k2": "Update failed",
-  "schema.crud_page_adapter.k3": "Delete failed",
   "schema": {
     "crud_page_adapter": {
       "k1": "Create failed",
@@ -2424,5 +2420,9 @@
   "erp.voucher.batchAction.batchApprove.success": "Success",
   "erp.voucher.batchAction.batchApprove.fail": "Failed",
   "erp.voucher.batchAction.batchApprove.error": "Error",
-  "schema.crud_page_adapter.k4": "Record not found"
+  "crud_page_adapter.k0": "Failed to load list",
+  "crud_page_adapter.k1": "Create failed",
+  "crud_page_adapter.k2": "Update failed",
+  "crud_page_adapter.k3": "Delete failed",
+  "crud_page_adapter.k4": "Record not found"
 }

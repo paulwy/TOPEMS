@@ -572,7 +572,10 @@ const EhsOccupationalDiseasePage: React.FC = () => {
         <CrudPage
           schema={occupationalDiseaseSchema}
           apiAdapter={occupationalDiseaseAdapter}
-          breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.ehs_occupational_disease_page.k9') }]}
+          breadcrumbs={[
+            { label: 'EHS' },
+            { label: i18n.t('ehs.ehs_occupational_disease_page.k9') },
+          ]}
           headerContent={headerContent}
           detailContent={detailContent}
           detailMaxWidth='md'

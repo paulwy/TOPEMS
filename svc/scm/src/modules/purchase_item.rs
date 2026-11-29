@@ -10,6 +10,7 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
@@ -51,7 +52,7 @@ fn compute_total_price(quantity: Decimal, unit_price: Option<Decimal>) -> Option
 
 /// 把明细合计回写到订单 total_amount，保证「采购明细」页与订单明细接口口径一致。
 async fn recalc_order_total(
-    conn: &mut sqlx::PgConnection,
+    conn: &mut ScopedTxn<'_>,
     order_id: Uuid,
     tenant_bind: Uuid,
 ) -> Result<u64, sqlx::Error> {
@@ -70,7 +71,7 @@ async fn recalc_order_total(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .execute(conn)
+    .execute(&mut *conn)
     .await?;
     Ok(r.rows_affected())
 }
@@ -206,6 +207,14 @@ pub async fn create_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -226,7 +235,7 @@ pub async fn create_item(
     )
     .bind(req.order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
     let (order_no, order_status) = match order {
         Ok(Some(v)) => v,
@@ -269,7 +278,7 @@ pub async fn create_item(
     .bind(now)
     .bind(now)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     // 回填订单号，避免前端只能看到 order_id
@@ -280,10 +289,11 @@ pub async fn create_item(
 
     let (response, status, error_msg) = match &result {
         Ok(item) => {
-            if let Err(e) = recalc_order_total(&mut **txn, req.order_id, tenant_bind).await {
+            if let Err(e) = recalc_order_total(&mut scope, req.order_id, tenant_bind).await {
                 tracing::error!("重算采购订单总额失败: {}", e);
                 return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
             }
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("事务提交失败: {}", e);
@@ -424,6 +434,14 @@ pub async fn update_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     let request_data = serde_json::to_value(&req).ok();
 
     let existing = sqlx::query_as::<_, PurchaseItem>(only_own_schema_query!(
@@ -439,7 +457,7 @@ pub async fn update_item(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let existing = match existing {
@@ -457,7 +475,7 @@ pub async fn update_item(
     ))
     .bind(existing.order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
     match order_status {
         Ok(Some(s)) if !is_editable_order_status(&s) => {
@@ -508,7 +526,7 @@ pub async fn update_item(
     .bind(total_price)
     .bind(now)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     let result = result.map(|mut item| {
@@ -518,10 +536,11 @@ pub async fn update_item(
 
     let (response, status_str, error_msg) = match &result {
         Ok(item) => {
-            if let Err(e) = recalc_order_total(&mut **txn, item.order_id, tenant_bind).await {
+            if let Err(e) = recalc_order_total(&mut scope, item.order_id, tenant_bind).await {
                 tracing::error!("重算采购订单总额失败: {}", e);
                 return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
             }
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("事务提交失败: {}", e);
@@ -589,6 +608,14 @@ pub async fn delete_item(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
     // 先定位明细与所属订单：已完结订单的明细不允许再删，删后必须回写订单总额
     let existing = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
         "scm",
@@ -596,7 +623,7 @@ pub async fn delete_item(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
     let order_id = match existing {
         Ok(Some(v)) => v,
@@ -611,7 +638,7 @@ pub async fn delete_item(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
     match order_status {
         Ok(Some(s)) if !is_editable_order_status(&s) => {
@@ -636,15 +663,16 @@ pub async fn delete_item(
     .bind(id)
     .bind(tenant_bind)
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     let (response, status_str, error_msg) = match &result {
         Ok(r) if r.rows_affected() > 0 => {
-            if let Err(e) = recalc_order_total(&mut **txn, order_id, tenant_bind).await {
+            if let Err(e) = recalc_order_total(&mut scope, order_id, tenant_bind).await {
                 tracing::error!("重算采购订单总额失败: {}", e);
                 return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
             }
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("事务提交失败: {}", e);

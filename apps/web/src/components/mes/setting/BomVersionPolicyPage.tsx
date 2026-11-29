@@ -16,7 +16,10 @@ const sections: MesSettingSectionSpec[] = [
         description: i18n.t('pages.bom_version_policy_page.scheme_desc'),
         options: [
           { label: i18n.t('pages.bom_version_policy_page.scheme_sequential'), value: 'sequential' },
-          { label: i18n.t('pages.bom_version_policy_page.scheme_major_minor'), value: 'major_minor' },
+          {
+            label: i18n.t('pages.bom_version_policy_page.scheme_major_minor'),
+            value: 'major_minor',
+          },
         ],
       },
       {

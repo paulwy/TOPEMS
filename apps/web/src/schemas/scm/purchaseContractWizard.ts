@@ -104,14 +104,7 @@ const purchaseContractWizard: WizardConfig = {
       key: 'basic_info',
       title: i18n.t('scm.purchase_contract_wizard.k7'),
       description: i18n.t('scm.purchase_contract_wizard.k8'),
-      fields: [
-        'contract_no',
-        'title',
-        'supplier_id',
-        'supplier_name',
-        'contract_type',
-        'currency',
-      ],
+      fields: ['contract_no', 'title', 'supplier_id', 'supplier_name', 'contract_type', 'currency'],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k9'),
       validate: (values) => {
         if (!values.contract_no) return i18n.t('scm.purchase_contract_wizard.k10');
@@ -380,14 +373,7 @@ export const purchaseContractWizardSchema: EntitySchema & {
   formSections: [
     {
       title: i18n.t('scm.purchase_contract_wizard.k67'),
-      fields: [
-        'contract_no',
-        'title',
-        'supplier_id',
-        'supplier_name',
-        'contract_type',
-        'currency',
-      ],
+      fields: ['contract_no', 'title', 'supplier_id', 'supplier_name', 'contract_type', 'currency'],
     },
     {
       title: i18n.t('scm.purchase_contract_wizard.k68'),

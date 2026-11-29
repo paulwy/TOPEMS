@@ -321,11 +321,8 @@ export const adaptQualityCostToBackend = (
     department: pick('department') as string | undefined,
     description: pick('description') as string | undefined,
     related_issue_id: pick('related_issue_id', 'related_order_no', 'relatedOrderNo') as
-      | string
-      | undefined,
-    incurred_date: pick('incurred_date', 'occurrence_date', 'occurrenceDate') as
-      | string
-      | undefined,
+      string | undefined,
+    incurred_date: pick('incurred_date', 'occurrence_date', 'occurrenceDate') as string | undefined,
   };
 };
 

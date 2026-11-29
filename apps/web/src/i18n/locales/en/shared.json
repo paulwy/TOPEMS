@@ -5788,5 +5788,14 @@
   "shared.nav_group.report": "Reports",
   "shared.nav_group.setting": "Settings",
   "shared.nav_group.other": "Other",
-  "shared.contract.k41": "Rejected"
+  "shared.contract.k41": "Rejected",
+  "shared.attachments_page.columns.file": "File",
+  "shared.attachments_page.columns.type": "Type",
+  "shared.attachments_page.columns.upload_time": "Upload Time",
+  "shared.favorites_page.columns.created_at": "Created At",
+  "shared.favorites_page.columns.search_query": "Search Query",
+  "shared.favorites_page.columns.searched_at": "Searched At",
+  "shared.favorites_page.columns.title": "Title",
+  "shared.favorites_page.columns.type": "Type",
+  "shared.favorites_page.columns.source": "Source"
 }

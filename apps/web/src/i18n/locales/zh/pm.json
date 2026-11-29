@@ -648,7 +648,31 @@
     "pm_report_page.label_0ec94a": "本月",
     "pm_report_page.label_0477ce": "本季度",
     "pm_report_page.label_04ab9d": "本年",
-    "pm_report_page.attr_4fcf74": "导出报表"
+    "pm_report_page.attr_4fcf74": "导出报表",
+    "pm_contract_detail_page": {
+      "k68": "Text 57af7d",
+      "k64": "Text 16b8dd",
+      "k65": "Text 2d36ed",
+      "k62": "Text 0ca46b",
+      "k72": "Text 6a31af",
+      "k61": "Text 0a6f88",
+      "k69": "Text 5a30f5",
+      "k73": "Text 7ed314",
+      "k67": "Text 4cf24a",
+      "k75": "Text 8d02a5",
+      "k70": "Text 5d8559"
+    },
+    "pm_resource_page": {
+      "k16": "Text 9fe862"
+    },
+    "pm_template_page": {
+      "k35": "Text 5c9a55"
+    },
+    "project_master_detail_page": {
+      "k38": "Text 13d043",
+      "k41": "Text 3b94c7",
+      "k39": "Text 2f2721"
+    }
   },
   "template_page": {
     "notifications": {
@@ -1653,5 +1677,18 @@
   "pm.project_type_config.saveSuccess": "保存成功",
   "pm.project_type_config.saveFailed": "保存失败",
   "pm.project_type_config.deleteSuccess": "删除成功",
-  "pm.project_type_config.deleteFailed": "删除失败"
+  "pm.project_type_config.deleteFailed": "删除失败",
+  "pm.pm_contract_detail_page.k51": "Text 57af7d",
+  "pm.pm_contract_detail_page.k55": "Text 6a31af",
+  "pm.pm_contract_detail_page.k52": "Text 5a30f5",
+  "pm.pm_contract_detail_page.k56": "Text 7ed314",
+  "pm.pm_resource_page.k15": "Text 9fe862",
+  "pm.pm_template_page.k34": "Text 5c9a55",
+  "pm.pm_contract_detail_page.k58": "Text 8d02a5",
+  "pm.pm_contract_detail_page.k53": "Text 5d8559",
+  "pm.pm_contract_detail_page.basic_info": "基本信息",
+  "pm.pm_contract_detail_page.k57": "合同编号",
+  "pm.pm_contract_detail_page.status": "状态",
+  "pm.pm_contract_detail_page.k54": "暂无付款计划数据",
+  "pm.pm_contract_detail_page.k59": "待付款"
 }

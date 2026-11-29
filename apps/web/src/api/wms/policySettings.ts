@@ -12,11 +12,7 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-export type WmsPolicyKey =
-  | 'inventory-threshold'
-  | 'cycle-count'
-  | 'slotting'
-  | 'picking-sequence';
+export type WmsPolicyKey = 'inventory-threshold' | 'cycle-count' | 'slotting' | 'picking-sequence';
 
 export interface InventoryThresholdPolicy {
   rule_name: string;
@@ -63,8 +59,7 @@ export const wmsPolicyApi = {
 
   updateCycleCount: async (
     data: Partial<Omit<CycleCountPolicy, 'configured'>>
-  ): Promise<ApiResponse<CycleCountPolicy>> =>
-    apiClient.wms.put('/settings/cycle-count', data),
+  ): Promise<ApiResponse<CycleCountPolicy>> => apiClient.wms.put('/settings/cycle-count', data),
 
   getSlotting: async (): Promise<ApiResponse<SlottingPolicy>> =>
     apiClient.wms.get('/settings/slotting'),

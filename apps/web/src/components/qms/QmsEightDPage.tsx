@@ -283,7 +283,8 @@ const eightDAdapter: CrudApiAdapter = {
       assignee: str(v.assignee) || undefined,
       dueDate: str(v.due_date) || undefined,
     } as CreateEightDReportRequest);
-    if (!created.success) throw new Error(created.message || i18n.t('pages.qms_eight_d_page.8d_17'));
+    if (!created.success)
+      throw new Error(created.message || i18n.t('pages.qms_eight_d_page.8d_17'));
     const rec = created.data;
     if (!rec?.id) throw new Error(i18n.t('pages.qms_eight_d_page.8d_17'));
     const id = rec.id;
@@ -292,18 +293,21 @@ const eightDAdapter: CrudApiAdapter = {
     //    initiated → in_progress → containment → root_cause → permanent_action → verified
     const steps: Array<[string, () => Promise<{ success?: boolean; message?: string }>]> = [
       [
-        'D1 团队',
-        () => eightDApi.updateD1Team(id, { content: buildEightDSection(v.team_members, v.team_leader) }),
+        i18n.t('pages.qms_eight_d_page.step_d1'),
+        () =>
+          eightDApi.updateD1Team(id, {
+            content: buildEightDSection(v.team_members, v.team_leader),
+          }),
       ],
       [
-        'D3 围堵措施',
+        i18n.t('pages.qms_eight_d_page.step_d3'),
         () =>
           eightDApi.submitD3Containment(id, {
             content: buildEightDSection(v.containment_actions, v.d3_effectiveness_check),
           }),
       ],
       [
-        'D4 根因分析',
+        i18n.t('pages.qms_eight_d_page.step_d4'),
         () =>
           eightDApi.submitD4RootCause(id, {
             content: buildEightDSection(v.root_causes, undefined, {
@@ -312,14 +316,14 @@ const eightDAdapter: CrudApiAdapter = {
           }),
       ],
       [
-        'D5 永久措施',
+        i18n.t('pages.qms_eight_d_page.step_d5'),
         () =>
           eightDApi.submitD5PermanentAction(id, {
             content: buildEightDSection(v.permanent_actions, v.d5_validation_standard),
           }),
       ],
       [
-        'D6 效果验证',
+        i18n.t('pages.qms_eight_d_page.step_d6'),
         () =>
           eightDApi.verifyD6Effectiveness(id, {
             content: buildEightDSection([], v.d6_verification_result, {
@@ -330,7 +334,7 @@ const eightDAdapter: CrudApiAdapter = {
           }),
       ],
       [
-        'D7 预防措施',
+        i18n.t('pages.qms_eight_d_page.step_d7'),
         () =>
           eightDApi.submitD7Preventive(id, {
             content: buildEightDSection([], v.d7_preventive_action, {
@@ -342,7 +346,15 @@ const eightDAdapter: CrudApiAdapter = {
     ];
     for (const [label, run] of steps) {
       const res = await run();
-      if (!res.success) throw new Error(`${label}提交失败：${res.message ?? ''}`.trim());
+      if (!res.success)
+        throw new Error(
+          i18n
+            .t('pages.qms_eight_d_page.step_failed', {
+              step: label,
+              message: res.message ?? '',
+            })
+            .trim()
+        );
     }
 
     // 3) 只有填了 D8 关闭信息才真正关闭，否则保留在已验证状态等待后续关闭
@@ -357,7 +369,10 @@ const eightDAdapter: CrudApiAdapter = {
           summary: str(v.d8_closure_summary),
         }),
       });
-      if (!closed.success) throw new Error(`D8 关闭失败：${closed.message ?? ''}`.trim());
+      if (!closed.success)
+        throw new Error(
+          i18n.t('pages.qms_eight_d_page.d8_close_failed', { message: closed.message ?? '' }).trim()
+        );
     }
 
     return { ...rec, id } as unknown as Record<string, unknown>;

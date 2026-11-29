@@ -1256,7 +1256,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     // camelCase 表单键 → snake_case 请求键（Rust DTO 只认 snake_case）
-                    const combinedValues = collectNestedPayload(toApiPayload({ ...values, ...wizardValues }));
+                    const combinedValues = collectNestedPayload(
+                      toApiPayload({ ...values, ...wizardValues })
+                    );
                     // A-08/A-09：必须 await —— 失败时异常回抛给 FormBuilder，
                     // 弹窗保持打开、已填内容不丢；同时在请求期间禁用提交按钮。
                     await createMutation.mutateAsync(combinedValues as Partial<T>);
@@ -1349,7 +1351,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     const id = String(editTarget[idField]);
-                    const combinedValues = collectNestedPayload(toApiPayload({ ...values, ...wizardValues }));
+                    const combinedValues = collectNestedPayload(
+                      toApiPayload({ ...values, ...wizardValues })
+                    );
                     await updateMutation.mutateAsync({ id, data: combinedValues as Partial<T> });
                   }}
                 />
@@ -1438,8 +1442,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 const readable = readableKeys
                   .map((key) => (deleteTarget as Record<string, unknown>)[key])
                   .find((value) => typeof value === 'string' && value.trim().length > 0) as
-                  | string
-                  | undefined;
+                  string | undefined;
                 const name = readable
                   ? `${schema.title} ${readable}`
                   : raw

@@ -173,7 +173,14 @@ export const materialMovementSchema: EntitySchema = {
     },
     {
       title: i18n.t('ehs.material_movement.k23'),
-      fields: ['from_location', 'to_location', 'operator', 'recipient', 'operation_time', 'remarks'],
+      fields: [
+        'from_location',
+        'to_location',
+        'operator',
+        'recipient',
+        'operation_time',
+        'remarks',
+      ],
     },
   ],
 };

@@ -62,9 +62,7 @@ export const financeWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/approvals/approve', data ?? {}),
-  exportTemplate: async (
-    templateId: string
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
+  exportTemplate: async (templateId: string): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.get(`/voucher-templates/${templateId}/export`),
   importVouchers: async (
     data?: Record<string, unknown>

@@ -143,13 +143,8 @@ export const MobileHomePage: React.FC = () => {
   });
 
   const displayName =
-    iamUser?.full_name ||
-    user?.realName ||
-    user?.full_name ||
-    user?.username ||
-    '';
-  const displaySubtitle =
-    (iamUser as unknown as { department?: string } | null)?.department ?? '';
+    iamUser?.full_name || user?.realName || user?.full_name || user?.username || '';
+  const displaySubtitle = (iamUser as unknown as { department?: string } | null)?.department ?? '';
   const avatarText = displayName ? displayName.charAt(0) : '';
   const today = new Date().toLocaleDateString('zh-CN', {
     weekday: 'long',
@@ -162,7 +157,12 @@ export const MobileHomePage: React.FC = () => {
   const todoRows = useMemo(
     () =>
       [
-        { id: 'tasks', count: pendingTasks, label: i18n.t('mobile.mobile_home_page.todo_tasks'), path: MOBILE_PATHS.tasks },
+        {
+          id: 'tasks',
+          count: pendingTasks,
+          label: i18n.t('mobile.mobile_home_page.todo_tasks'),
+          path: MOBILE_PATHS.tasks,
+        },
         {
           id: 'approvals',
           count: pendingApprovals,

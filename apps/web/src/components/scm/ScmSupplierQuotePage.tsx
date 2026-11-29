@@ -153,38 +153,41 @@ const ScmSupplierQuotePage: React.FC = () => {
     await loadInquiryOptions();
   }, [loadInquiryOptions]);
 
-  const openEdit = useCallback(async (row: Record<string, unknown>) => {
-    const quote = row as unknown as SupplierQuote;
-    setEditingId(quote.id);
-    setDialogOpen(true);
-    setLoadingInquiry(true);
-    try {
-      await loadInquiryOptions();
-      const detail = await scmApi.supplierQuotes.get(quote.id);
-      if (!detail.success || !detail.data) {
-        throw new Error(detail.message || i18n.t('scm.supplier_quote.k29'));
+  const openEdit = useCallback(
+    async (row: Record<string, unknown>) => {
+      const quote = row as unknown as SupplierQuote;
+      setEditingId(quote.id);
+      setDialogOpen(true);
+      setLoadingInquiry(true);
+      try {
+        await loadInquiryOptions();
+        const detail = await scmApi.supplierQuotes.get(quote.id);
+        if (!detail.success || !detail.data) {
+          throw new Error(detail.message || i18n.t('scm.supplier_quote.k29'));
+        }
+        const { quote: head, items } = detail.data;
+        setForm({
+          inquiry_id: head.inquiry_id ?? '',
+          supplier_id: head.supplier_id ?? '',
+          delivery_days: head.delivery_days != null ? String(head.delivery_days) : '',
+          valid_until: fromIsoDate(head.valid_until),
+          payment_terms: head.payment_terms ?? '',
+          remarks: head.remarks ?? '',
+        });
+        setLines(items.map(mapQuoteItem));
+      } catch (err) {
+        addNotification({
+          title: i18n.t('scm.supplier_quote.k29'),
+          message: (err as { message?: string })?.message || i18n.t('scm.supplier_quote.k29'),
+          type: 'error',
+        });
+        setDialogOpen(false);
+      } finally {
+        setLoadingInquiry(false);
       }
-      const { quote: head, items } = detail.data;
-      setForm({
-        inquiry_id: head.inquiry_id ?? '',
-        supplier_id: head.supplier_id ?? '',
-        delivery_days: head.delivery_days != null ? String(head.delivery_days) : '',
-        valid_until: fromIsoDate(head.valid_until),
-        payment_terms: head.payment_terms ?? '',
-        remarks: head.remarks ?? '',
-      });
-      setLines(items.map(mapQuoteItem));
-    } catch (err) {
-      addNotification({
-        title: i18n.t('scm.supplier_quote.k29'),
-        message: (err as { message?: string })?.message || i18n.t('scm.supplier_quote.k29'),
-        type: 'error',
-      });
-      setDialogOpen(false);
-    } finally {
-      setLoadingInquiry(false);
-    }
-  }, [addNotification, loadInquiryOptions]);
+    },
+    [addNotification, loadInquiryOptions]
+  );
 
   const handleSelectInquiry = async (inquiryId: string) => {
     setForm((prev) => ({ ...prev, inquiry_id: inquiryId }));
@@ -276,12 +279,8 @@ const ScmSupplierQuotePage: React.FC = () => {
         throw new Error(res.message || i18n.t('scm.supplier_quote.k33'));
       }
       addNotification({
-        title: editingId
-          ? i18n.t('scm.supplier_quote.k34')
-          : i18n.t('scm.supplier_quote.k35'),
-        message: editingId
-          ? i18n.t('scm.supplier_quote.k34')
-          : i18n.t('scm.supplier_quote.k35'),
+        title: editingId ? i18n.t('scm.supplier_quote.k34') : i18n.t('scm.supplier_quote.k35'),
+        message: editingId ? i18n.t('scm.supplier_quote.k34') : i18n.t('scm.supplier_quote.k35'),
         type: 'success',
       });
       setDialogOpen(false);
@@ -393,14 +392,18 @@ const ScmSupplierQuotePage: React.FC = () => {
         },
       },
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
     [queryClient, addNotification]
   );
 
   const headerContent = useCallback(
     () => (
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
-        <Button variant='contained' startIcon={<Plus size={16} />} onClick={() => void openCreate()}>
+        <Button
+          variant='contained'
+          startIcon={<Plus size={16} />}
+          onClick={() => void openCreate()}
+        >
           {i18n.t('scm.supplier_quote.k14')}
         </Button>
       </Box>
@@ -419,13 +422,25 @@ const ScmSupplierQuotePage: React.FC = () => {
         breadcrumbs={[{ label: 'SCM' }, { label: i18n.t('scm.supplier_quote.k0') }]}
       />
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth='md' fullWidth>
+      <Dialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        maxWidth='md'
+        fullWidth
+      >
         <DialogTitle>
           {editingId ? i18n.t('scm.supplier_quote.k15') : i18n.t('scm.supplier_quote.k14')}
         </DialogTitle>
         <DialogContent dividers>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <FormControl fullWidth size='small' disabled={Boolean(editingId)}>
+          <Stack
+            spacing={2}
+            sx={{ pt: 1 }}
+          >
+            <FormControl
+              fullWidth
+              size='small'
+              disabled={Boolean(editingId)}
+            >
               <InputLabel>{i18n.t('scm.supplier_quote.k16')}</InputLabel>
               <Select
                 label={i18n.t('scm.supplier_quote.k16')}
@@ -433,29 +448,43 @@ const ScmSupplierQuotePage: React.FC = () => {
                 onChange={(e) => void handleSelectInquiry(String(e.target.value))}
               >
                 {inquiryOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
+                  <MenuItem
+                    key={option.value}
+                    value={option.value}
+                  >
                     {option.label}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
 
-            <FormControl fullWidth size='small'>
+            <FormControl
+              fullWidth
+              size='small'
+            >
               <InputLabel>{i18n.t('scm.supplier_quote.k4')}</InputLabel>
               <Select
                 label={i18n.t('scm.supplier_quote.k4')}
                 value={form.supplier_id}
-                onChange={(e) => setForm((prev) => ({ ...prev, supplier_id: String(e.target.value) }))}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, supplier_id: String(e.target.value) }))
+                }
               >
                 {supplierOptions.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
+                  <MenuItem
+                    key={option.value}
+                    value={option.value}
+                  >
                     {option.label}
                   </MenuItem>
                 ))}
               </Select>
             </FormControl>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={2}
+            >
               <TextField
                 size='small'
                 fullWidth
@@ -486,11 +515,17 @@ const ScmSupplierQuotePage: React.FC = () => {
 
             <Typography variant='subtitle2'>{i18n.t('scm.supplier_quote.k17')}</Typography>
             {loadingInquiry ? (
-              <Typography variant='body2' color='text.secondary'>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {i18n.t('scm.supplier_quote.k39')}
               </Typography>
             ) : lines.length === 0 ? (
-              <Typography variant='body2' color='text.secondary'>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {i18n.t('scm.supplier_quote.k32')}
               </Typography>
             ) : (
@@ -540,9 +575,16 @@ const ScmSupplierQuotePage: React.FC = () => {
               </Table>
             )}
 
-            <Stack direction='row' spacing={3} sx={{ justifyContent: 'flex-end' }}>
+            <Stack
+              direction='row'
+              spacing={3}
+              sx={{ justifyContent: 'flex-end' }}
+            >
               <Typography variant='subtitle1'>{i18n.t('scm.supplier_quote.k21')}</Typography>
-              <Typography variant='subtitle1' sx={{ fontWeight: 700 }}>
+              <Typography
+                variant='subtitle1'
+                sx={{ fontWeight: 700 }}
+              >
                 {total.toFixed(2)}
               </Typography>
             </Stack>
@@ -560,7 +602,11 @@ const ScmSupplierQuotePage: React.FC = () => {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDialogOpen(false)}>{i18n.t('scm.supplier_quote.k40')}</Button>
-          <Button variant='contained' disabled={saving} onClick={() => void handleSave()}>
+          <Button
+            variant='contained'
+            disabled={saving}
+            onClick={() => void handleSave()}
+          >
             {i18n.t('scm.supplier_quote.k41')}
           </Button>
         </DialogActions>

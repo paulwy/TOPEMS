@@ -227,5 +227,7 @@
     "fail": "Failed to get guide categories:",
     "start": "Start Learning"
   },
-  "help.help_center": "Help Center"
+  "help.help_center": "Help Center",
+  "help_center.guide": "User Guide",
+  "help.guide_page.sequence_tip": "Recommended learning order: Beginner → Intermediate → Advanced"
 }

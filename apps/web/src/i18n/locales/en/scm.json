@@ -205,7 +205,6 @@
   "scm.scm_purchase_item_page.k0": "Failed to load purchase details",
   "scm.scm_purchase_item_page.k1": "Failed to create purchase detail",
   "scm.scm_purchase_item_page.k2": "Failed to update purchase detail",
-  "scm.scm_purchase_item_page.k3": "Failed to delete purchase detail",
   "scm.scm_purchase_item_page.k4": "Purchase Detail Management",
   "scm.scm_supplier_page.k0": "Supplier Management",
   "scm.supplier_admission_page.k0": "Submit Succeeded",
@@ -660,7 +659,6 @@
   "scm.purchase_contract_wizard.k75": "Cancelled",
   "scm.purchase_item.k0": "Purchase Detail Management",
   "scm.purchase_item.k1": "Manage purchase order details, including product code, name, specification, quantity, etc.",
-  "scm.purchase_item.id_2": "Purchase Order No.",
   "scm.purchase_item.purchase_order_no": "Purchase Order No.",
   "scm.purchase_item.amount_hint": "Calculated as quantity × unit price on save",
   "scm.purchase_item.k3": "Product Code",
@@ -2056,7 +2054,7 @@
   "scm.purchase_order.k71": "Delete",
   "scm.purchase_order.k72": "Save",
   "scm.purchase_order.k73": "Cancel",
-  "scm.purchase_order.k74": "Delete",
+  "scm.purchase_order.k74": "Confirm Delete",
   "scm.purchase_order.k75": "Line saved",
   "scm.purchase_order.k76": "Line deleted",
   "scm.purchase_order.k77": "Quantity must be greater than 0",
@@ -2123,5 +2121,6 @@
   "scm.purchase_order.k84": "Click to view or edit order items",
   "scm.purchase_order.k85": "Item Amount",
   "scm.purchase_order.k86": "row(s) maintained on the Purchase Items page and read-only here",
-  "scm.purchase_order.k87": "Maintain on Purchase Items page"
+  "scm.purchase_order.k87": "Maintain on Purchase Items page",
+  "scm.purchase_inquiry.unit_default": "pcs"
 }

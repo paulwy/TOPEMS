@@ -116,6 +116,32 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_env_monitor_types",
+      "constraint": "qa_ehs_env_monitor_types_status_chk",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_env_regulation_categories",
+      "constraint": "qa_ehs_env_regulation_categories_status_chk",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_environmental_regulations",
       "constraint": "ck_qa_ehs_environmental_regulations_status_standard",
       "columns": [
@@ -128,6 +154,32 @@
         "inactive"
       ],
       "definition": "CHECK (((status IS NULL) OR ((status)::text = ANY ('{active,inactive,archived,draft}'::text[]))))"
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_material_categories",
+      "constraint": "qa_ehs_material_categories_status_chk",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_plan_categories",
+      "constraint": "qa_ehs_plan_categories_status_chk",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
     },
     {
       "schema": "ehs",
@@ -491,6 +543,20 @@
     },
     {
       "schema": "mobile",
+      "table": "approval_delegations",
+      "constraint": "approval_delegations_status_check",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "active",
+        "expired",
+        "revoked"
+      ],
+      "definition": "CHECK (((status)::text = ANY ('{active,expired,revoked}'::text[])))"
+    },
+    {
+      "schema": "mobile",
       "table": "mobile_tasks",
       "constraint": "ck_mobile_tasks_status_standard",
       "columns": [
@@ -777,6 +843,20 @@
         "inactive"
       ],
       "definition": "CHECK (((status)::text = ANY ((ARRAY['active'::character varying, 'inactive'::character varying])::text[])))"
+    },
+    {
+      "schema": "scm",
+      "table": "purchase_inquiry_suppliers",
+      "constraint": "ck_purchase_inquiry_suppliers_status",
+      "columns": [
+        "status"
+      ],
+      "values": [
+        "declined",
+        "invited",
+        "quoted"
+      ],
+      "definition": "CHECK (((status)::text = ANY ((ARRAY['invited'::character varying, 'quoted'::character varying, 'declined'::character varying])::text[])))"
     },
     {
       "schema": "srm",
@@ -2494,6 +2574,15 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_detection_records",
+      "column": "status",
+      "type": "character varying(32)",
+      "enum_type": "varchar",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_discharge_permits",
       "column": "status",
       "type": "character varying(32)",
@@ -2629,6 +2718,15 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_health_abnormalities",
+      "column": "status",
+      "type": "character varying(32)",
+      "enum_type": "varchar",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_health_exam_plans",
       "column": "status",
       "type": "character varying(32)",
@@ -2674,6 +2772,15 @@
     },
     {
       "schema": "ehs",
+      "table": "qa_ehs_protection_measures",
+      "column": "status",
+      "type": "character varying(32)",
+      "enum_type": "varchar",
+      "not_null": false,
+      "default_expr": null
+    },
+    {
+      "schema": "ehs",
       "table": "qa_ehs_risk_controls",
       "column": "status",
       "type": "character varying(32)",
@@ -2689,6 +2796,15 @@
       "enum_type": "varchar",
       "not_null": false,
       "default_expr": "'identified'::character varying"
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_sync_record_details",
+      "column": "status",
+      "type": "character varying(16)",
+      "enum_type": "varchar",
+      "not_null": true,
+      "default_expr": "'pending'::character varying"
     },
     {
       "schema": "ehs",
@@ -5586,6 +5702,24 @@
       "type": "character varying(20)",
       "enum_type": "varchar",
       "not_null": false,
+      "default_expr": "'draft'::character varying"
+    },
+    {
+      "schema": "public",
+      "table": "core_doc_template_approvals",
+      "column": "status",
+      "type": "character varying(16)",
+      "enum_type": "varchar",
+      "not_null": true,
+      "default_expr": "'pending'::character varying"
+    },
+    {
+      "schema": "public",
+      "table": "core_doc_template_versions",
+      "column": "status",
+      "type": "character varying(16)",
+      "enum_type": "varchar",
+      "not_null": true,
       "default_expr": "'draft'::character varying"
     },
     {

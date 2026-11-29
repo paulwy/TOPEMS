@@ -44,7 +44,7 @@ export const financeSchema: EntitySchema = {
     },
     {
       name: 'title',
-      label: '合同标题',
+      label: i18n.t('srm.finance.contract_title'),
       type: 'text',
       required: true,
       listWidth: 180,
@@ -131,13 +131,13 @@ export const financeSchema: EntitySchema = {
     },
     {
       name: 'start_date',
-      label: '开始日期',
+      label: i18n.t('srm.finance.start_date'),
       type: 'date',
       showInList: false,
     },
     {
       name: 'end_date',
-      label: '结束日期',
+      label: i18n.t('srm.finance.end_date'),
       type: 'date',
       showInList: false,
     },
@@ -175,14 +175,7 @@ export const financeSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('srm.finance.k29'),
-      fields: [
-        'contract_no',
-        'title',
-        'contract_type',
-        'supplier_id',
-        'supplier_name',
-        'currency',
-      ],
+      fields: ['contract_no', 'title', 'contract_type', 'supplier_id', 'supplier_name', 'currency'],
     },
     {
       title: i18n.t('srm.finance.k30'),

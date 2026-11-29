@@ -3214,5 +3214,6 @@
   "qms.nav.qms-eight-d": "8D Report",
   "qms.nav.qms-audit": "Quality Audit",
   "qms.inspectionStandard.empty": "No inspection standards yet",
-  "qms.fmea.component": "Part/Process"
+  "qms.fmea.component": "Part/Process",
+  "qms.apqp.create_phase_failed": "Failed to create APQP phase"
 }

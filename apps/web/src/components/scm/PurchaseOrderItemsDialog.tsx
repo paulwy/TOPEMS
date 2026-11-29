@@ -112,10 +112,7 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
   /** T43：来自采购明细页的行在本弹窗只读（后端写入走另一条链路） */
   const isRowReadonly = (line: PurchaseOrderItem) =>
     line.editable === false || line.source === 'purchase';
-  const readonlyLines = useMemo(
-    () => items.filter((line) => isRowReadonly(line)).length,
-    [items]
-  );
+  const readonlyLines = useMemo(() => items.filter((line) => isRowReadonly(line)).length, [items]);
 
   const load = useCallback(async () => {
     if (!orderId) return;
@@ -279,7 +276,12 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
   );
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <span>
@@ -302,7 +304,10 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
       </DialogTitle>
       <DialogContent dividers>
         {readonlyLines > 0 && (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 1.5 }}
+          >
             {`${readonlyLines} ${i18n.t('scm.purchase_order.k86')}`}
           </Alert>
         )}
@@ -320,7 +325,10 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
             </Button>
           </Box>
         ) : (
-          <Alert severity='info' sx={{ mb: 1.5 }}>
+          <Alert
+            severity='info'
+            sx={{ mb: 1.5 }}
+          >
             {i18n.t('scm.purchase_order.k80')}
           </Alert>
         )}
@@ -336,7 +344,10 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
               backgroundColor: 'action.hover',
             }}
           >
-            <Typography variant='subtitle2' sx={{ mb: 1 }}>
+            <Typography
+              variant='subtitle2'
+              sx={{ mb: 1 }}
+            >
               {editingId ? i18n.t('scm.purchase_order.k70') : i18n.t('scm.purchase_order.k81')}
             </Typography>
             <Box
@@ -357,12 +368,19 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
               </Box>
             </Box>
             {formError && (
-              <Alert severity='error' sx={{ mt: 1 }}>
+              <Alert
+                severity='error'
+                sx={{ mt: 1 }}
+              >
                 {formError}
               </Alert>
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, pt: 1 }}>
-              <Button size='small' onClick={resetForm} disabled={saving}>
+              <Button
+                size='small'
+                onClick={resetForm}
+                disabled={saving}
+              >
                 {i18n.t('scm.purchase_order.k73')}
               </Button>
               <Button
@@ -392,7 +410,11 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
                 >
                   {i18n.t('scm.purchase_order.k74')}
                 </Button>
-                <Button size='small' onClick={() => setPendingDelete(null)} disabled={saving}>
+                <Button
+                  size='small'
+                  onClick={() => setPendingDelete(null)}
+                  disabled={saving}
+                >
                   {i18n.t('scm.purchase_order.k73')}
                 </Button>
               </Box>
@@ -407,11 +429,17 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
             <CircularProgress size={28} />
           </Box>
         ) : error ? (
-          <Typography variant='body2' color='error'>
+          <Typography
+            variant='body2'
+            color='error'
+          >
             {error}
           </Typography>
         ) : items.length === 0 ? (
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {i18n.t('scm.purchase_order.k66')}
           </Typography>
         ) : (
@@ -439,7 +467,10 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
                     </TableCell>
                     <TableCell>
                       <Typography variant='body2'>{line.item_name}</Typography>
-                      <Typography variant='caption' color='text.secondary'>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                      >
                         {line.specification ? `${line.specification} · ` : ''}
                         {line.unit || '-'}
                       </Typography>
@@ -451,29 +482,32 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
                     {editable && (
                       <TableCell align='right'>
                         {isRowReadonly(line) ? (
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {i18n.t('scm.purchase_order.k87')}
                           </Typography>
                         ) : (
-                        <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
-                          <Button
-                            size='small'
-                            startIcon={<Pencil size={14} />}
-                            onClick={() => startEdit(line)}
-                            disabled={saving}
-                          >
-                            {i18n.t('scm.purchase_order.k70')}
-                          </Button>
-                          <Button
-                            size='small'
-                            color='error'
-                            startIcon={<Trash2 size={14} />}
-                            onClick={() => setPendingDelete(line)}
-                            disabled={saving}
-                          >
-                            {i18n.t('scm.purchase_order.k71')}
-                          </Button>
-                        </Box>
+                          <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
+                            <Button
+                              size='small'
+                              startIcon={<Pencil size={14} />}
+                              onClick={() => startEdit(line)}
+                              disabled={saving}
+                            >
+                              {i18n.t('scm.purchase_order.k70')}
+                            </Button>
+                            <Button
+                              size='small'
+                              color='error'
+                              startIcon={<Trash2 size={14} />}
+                              onClick={() => setPendingDelete(line)}
+                              disabled={saving}
+                            >
+                              {i18n.t('scm.purchase_order.k71')}
+                            </Button>
+                          </Box>
                         )}
                       </TableCell>
                     )}

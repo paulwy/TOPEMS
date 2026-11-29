@@ -22,11 +22,7 @@ import {
 } from '@mui/material';
 import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
-import type {
-  InquiryOrderSummary,
-  InquiryQuoteComparison,
-  InquiryQuoteSummary,
-} from '@/api/scm';
+import type { InquiryOrderSummary, InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
 
@@ -80,7 +76,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
         throw new Error(res.message || i18n.t('scm.purchase_inquiry.c1'));
       }
       setData(res.data);
-      setOrders(ordersRes?.success && ordersRes.data ? ordersRes.data.items ?? [] : []);
+      setOrders(ordersRes?.success && ordersRes.data ? (ordersRes.data.items ?? []) : []);
     } catch (err) {
       setData(null);
       addNotification({
@@ -189,7 +185,12 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const highlight = alpha(theme.palette.success.main, 0.1);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
         {i18n.t('scm.purchase_inquiry.c0')}
         {inquiryNo ? ` · ${inquiryNo}` : ''}
@@ -200,15 +201,28 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
             <CircularProgress size={28} />
           </Box>
         ) : !data ? (
-          <Typography variant='body2' color='text.secondary'>
+          <Typography
+            variant='body2'
+            color='text.secondary'
+          >
             {i18n.t('scm.purchase_inquiry.c1')}
           </Typography>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-              <Chip size='small' label={data.title} />
-              <Chip size='small' variant='outlined' label={data.status} />
-              <Typography variant='body2' color='text.secondary'>
+              <Chip
+                size='small'
+                label={data.title}
+              />
+              <Chip
+                size='small'
+                variant='outlined'
+                label={data.status}
+              />
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {data.submittedQuoteCount} {i18n.t('scm.purchase_inquiry.c23')}
                 {data.quoteCount > data.submittedQuoteCount
                   ? `（${i18n.t('scm.purchase_inquiry.c17')} ${data.quoteCount - data.submittedQuoteCount}）`
@@ -239,7 +253,10 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
             )}
 
             {award && orders.length > 0 && (
-              <Alert severity='info' icon={<CheckCircle2 size={18} />}>
+              <Alert
+                severity='info'
+                icon={<CheckCircle2 size={18} />}
+              >
                 {i18n.t('scm.purchase_inquiry.c28')}：
                 {orders.map((order) => `${order.po_no}（${order.status}）`).join('、')}
               </Alert>
@@ -298,7 +315,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 severity='warning'
                 action={
                   <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button size='small' color='inherit' onClick={() => setPendingAward(null)}>
+                    <Button
+                      size='small'
+                      color='inherit'
+                      onClick={() => setPendingAward(null)}
+                    >
                       {i18n.t('scm.purchase_inquiry.c26')}
                     </Button>
                     <Button
@@ -324,7 +345,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 severity='warning'
                 action={
                   <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button size='small' color='inherit' onClick={() => setPendingRevoke(false)}>
+                    <Button
+                      size='small'
+                      color='inherit'
+                      onClick={() => setPendingRevoke(false)}
+                    >
                       {i18n.t('scm.purchase_inquiry.c26')}
                     </Button>
                     <Button
@@ -344,7 +369,10 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
             )}
 
             {submittedQuotes.length === 0 ? (
-              <Typography variant='body2' color='text.secondary'>
+              <Typography
+                variant='body2'
+                color='text.secondary'
+              >
                 {i18n.t('scm.purchase_inquiry.c2')}
               </Typography>
             ) : (
@@ -355,12 +383,21 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       <TableCell>{i18n.t('scm.purchase_inquiry.c22')}</TableCell>
                       <TableCell align='right'>{i18n.t('scm.purchase_inquiry.c16')}</TableCell>
                       {submittedQuotes.map((quote) => (
-                        <TableCell key={quote.quoteId} align='right'>
+                        <TableCell
+                          key={quote.quoteId}
+                          align='right'
+                        >
                           <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                            <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                            <Typography
+                              variant='body2'
+                              sx={{ fontWeight: 600 }}
+                            >
                               {quote.supplierName || '-'}
                             </Typography>
-                            <Typography variant='caption' color='text.secondary'>
+                            <Typography
+                              variant='caption'
+                              color='text.secondary'
+                            >
                               {quote.quoteNo} · {i18n.t('scm.purchase_inquiry.c8')}{' '}
                               {fmt(quote.totalAmount)}
                             </Typography>
@@ -374,7 +411,10 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       <TableRow key={item.inquiryItemId}>
                         <TableCell>
                           <Typography variant='body2'>{item.itemName}</Typography>
-                          <Typography variant='caption' color='text.secondary'>
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                          >
                             {item.specification ? `${item.specification} · ` : ''}
                             {fmt(item.quantity, 0)} {item.unit || ''}
                           </Typography>
@@ -384,8 +424,14 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                           const cell = item.quotes.find((c) => c.quoteId === quote.quoteId);
                           if (!cell) {
                             return (
-                              <TableCell key={quote.quoteId} align='right'>
-                                <Typography variant='caption' color='text.secondary'>
+                              <TableCell
+                                key={quote.quoteId}
+                                align='right'
+                              >
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {i18n.t('scm.purchase_inquiry.c18')}
                                 </Typography>
                               </TableCell>
@@ -449,10 +495,16 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       borderRadius: 1,
                     }}
                   >
-                    <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 160 }}>
+                    <Typography
+                      variant='body2'
+                      sx={{ fontWeight: 600, minWidth: 160 }}
+                    >
                       {quote.supplierName || '-'}
                     </Typography>
-                    <Typography variant='caption' color='text.secondary'>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                    >
                       {quote.quoteNo}
                     </Typography>
                     <Chip
@@ -468,10 +520,16 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                     <Typography variant='body2'>
                       {i18n.t('scm.purchase_inquiry.c8')} {fmt(quote.totalAmount)}
                     </Typography>
-                    <Typography variant='body2' color='text.secondary'>
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
                       {i18n.t('scm.purchase_inquiry.c6')} {quote.deliveryDays ?? '-'}
                     </Typography>
-                    <Typography variant='body2' color='text.secondary'>
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
                       {i18n.t('scm.purchase_inquiry.c20')} {quote.lowestItemCount}
                     </Typography>
                     {quote.missingItemCount > 0 && (
@@ -484,7 +542,12 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                     )}
                     <Box sx={{ flexGrow: 1 }} />
                     {current ? (
-                      <Chip size='small' color='success' icon={<Award size={14} />} label={i18n.t('scm.purchase_inquiry.c10')} />
+                      <Chip
+                        size='small'
+                        color='success'
+                        icon={<Award size={14} />}
+                        label={i18n.t('scm.purchase_inquiry.c10')}
+                      />
                     ) : (
                       canAward &&
                       quote.submitted && (

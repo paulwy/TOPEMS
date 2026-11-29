@@ -87,7 +87,8 @@ const msdsApi = {
   list: (params?: { search?: string }) => hazardousMaterialApi.listMSDS({ search: params?.search }),
   create: (data: CreateMSDSRequest & { material_id: string }) =>
     hazardousMaterialApi.createMSDS(data.material_id, data),
-  update: (id: string, data: Partial<UpdateMSDSRequest>) => hazardousMaterialApi.updateMSDS(id, data),
+  update: (id: string, data: Partial<UpdateMSDSRequest>) =>
+    hazardousMaterialApi.updateMSDS(id, data),
   delete: (id: string) => hazardousMaterialApi.deleteMSDS(id),
 };
 
@@ -337,166 +338,166 @@ const EhsHazardousMaterialPage: React.FC = () => {
 
       {tab === 0 && (
         <>
-      <CrudPage
-        schema={hazardousMaterialSchema}
-        apiAdapter={materialAdapter}
-        breadcrumbs={[
-          { label: t('ehs.title') },
-          { label: i18n.t('pages.ehs_hazardous_material_page.k0') },
-        ]}
-        headerContent={headerContent}
-        customRowActions={customRowActions}
-      />
+          <CrudPage
+            schema={hazardousMaterialSchema}
+            apiAdapter={materialAdapter}
+            breadcrumbs={[
+              { label: t('ehs.title') },
+              { label: i18n.t('pages.ehs_hazardous_material_page.k0') },
+            ]}
+            headerContent={headerContent}
+            customRowActions={customRowActions}
+          />
 
-      {/* MSDS Dialog */}
-      <Dialog
-        open={showMSDSModal}
-        onClose={() => setShowMSDSModal(false)}
-        maxWidth='lg'
-        fullWidth
-      >
-        <DialogTitle>
-          MSDS - {selectedMaterialName || t('ehs.ehs_hazardous_material_page.description_2')}
-        </DialogTitle>
-        <DialogContent>
-          {msdsLoading ? (
-            <Box sx={{ textAlign: 'center', py: 6 }}>
-              <Box
-                sx={{
-                  width: 32,
-                  height: 32,
-                  border: 3,
-                  borderColor: 'primary.main',
-                  borderTopColor: 'transparent',
-                  borderRadius: '50%',
-                  animation: 'spin 1s linear infinite',
-                  mx: 'auto',
-                  mb: 2,
-                }}
-              />
-              <Typography sx={{ color: 'slate.600' }}>
-                {i18n.t('pages.ehs_hazardous_material_page.msds_1')}
-              </Typography>
-            </Box>
-          ) : msdsData ? (
-            <Box sx={{ pt: 2 }}>
-              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 3 }}>
-                <Box>
-                  <Typography
+          {/* MSDS Dialog */}
+          <Dialog
+            open={showMSDSModal}
+            onClose={() => setShowMSDSModal(false)}
+            maxWidth='lg'
+            fullWidth
+          >
+            <DialogTitle>
+              MSDS - {selectedMaterialName || t('ehs.ehs_hazardous_material_page.description_2')}
+            </DialogTitle>
+            <DialogContent>
+              {msdsLoading ? (
+                <Box sx={{ textAlign: 'center', py: 6 }}>
+                  <Box
                     sx={{
-                      color: 'text.secondary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                      width: 32,
+                      height: 32,
+                      border: 3,
+                      borderColor: 'primary.main',
+                      borderTopColor: 'transparent',
+                      borderRadius: '50%',
+                      animation: 'spin 1s linear infinite',
+                      mx: 'auto',
+                      mb: 2,
                     }}
-                  >
-                    {i18n.t('pages.ehs_hazardous_material_page.k0')}
-                  </Typography>
-                  <Typography sx={{ fontWeight: 500 }}>
-                    {msdsData.product_name || msdsData.material_name || '-'}
+                  />
+                  <Typography sx={{ color: 'slate.600' }}>
+                    {i18n.t('pages.ehs_hazardous_material_page.msds_1')}
                   </Typography>
                 </Box>
-                <Box>
-                  <Typography
-                    sx={{
-                      color: 'text.secondary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                    }}
-                  >
-                    {i18n.t('pages.ehs_hazardous_material_page.k1')}
-                  </Typography>
-                  <Typography>{msdsData.manufacturer || '-'}</Typography>
+              ) : msdsData ? (
+                <Box sx={{ pt: 2 }}>
+                  <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 2, mb: 3 }}>
+                    <Box>
+                      <Typography
+                        sx={{
+                          color: 'text.secondary',
+                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        }}
+                      >
+                        {i18n.t('pages.ehs_hazardous_material_page.k0')}
+                      </Typography>
+                      <Typography sx={{ fontWeight: 500 }}>
+                        {msdsData.product_name || msdsData.material_name || '-'}
+                      </Typography>
+                    </Box>
+                    <Box>
+                      <Typography
+                        sx={{
+                          color: 'text.secondary',
+                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        }}
+                      >
+                        {i18n.t('pages.ehs_hazardous_material_page.k1')}
+                      </Typography>
+                      <Typography>{msdsData.manufacturer || '-'}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography
+                        sx={{
+                          color: 'text.secondary',
+                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        }}
+                      >
+                        {i18n.t('pages.ehs_hazardous_material_page.k2')}
+                      </Typography>
+                      <Typography>{msdsData.emergency_phone || '-'}</Typography>
+                    </Box>
+                    <Box>
+                      <Typography
+                        sx={{
+                          color: 'text.secondary',
+                          fontSize: designTokens.typography.fontSize.scale['0.875rem'],
+                        }}
+                      >
+                        {i18n.t('pages.ehs_hazardous_material_page.k3')}
+                      </Typography>
+                      <Typography>{msdsData.version || '-'}</Typography>
+                    </Box>
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant='subtitle2'
+                      sx={{ fontWeight: 600, mb: 1 }}
+                    >
+                      {i18n.t('pages.ehs_hazardous_material_page.k4')}
+                    </Typography>
+                    <Typography>
+                      {msdsData.hazard_identification || t('ehs.ehs_hazardous_material_page.info')}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant='subtitle2'
+                      sx={{ fontWeight: 600, mb: 1 }}
+                    >
+                      {i18n.t('pages.ehs_hazardous_material_page.k5')}
+                    </Typography>
+                    <Typography>
+                      {msdsData.first_aid_measures || t('ehs.ehs_hazardous_material_page.info')}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant='subtitle2'
+                      sx={{ fontWeight: 600, mb: 1 }}
+                    >
+                      {i18n.t('pages.ehs_hazardous_material_page.k6')}
+                    </Typography>
+                    <Typography>
+                      {msdsData.fire_fighting_measures || t('ehs.ehs_hazardous_material_page.info')}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant='subtitle2'
+                      sx={{ fontWeight: 600, mb: 1 }}
+                    >
+                      {i18n.t('pages.ehs_hazardous_material_page.k7')}
+                    </Typography>
+                    <Typography>
+                      {msdsData.accidental_release_measures ||
+                        t('ehs.ehs_hazardous_material_page.info')}
+                    </Typography>
+                  </Box>
+                  <Box sx={{ mb: 3 }}>
+                    <Typography
+                      variant='subtitle2'
+                      sx={{ fontWeight: 600, mb: 1 }}
+                    >
+                      {i18n.t('pages.ehs_hazardous_material_page.k8')}
+                    </Typography>
+                    <Typography>
+                      {msdsData.handling_and_storage || t('ehs.ehs_hazardous_material_page.info')}
+                    </Typography>
+                  </Box>
                 </Box>
-                <Box>
-                  <Typography
-                    sx={{
-                      color: 'text.secondary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                    }}
-                  >
-                    {i18n.t('pages.ehs_hazardous_material_page.k2')}
-                  </Typography>
-                  <Typography>{msdsData.emergency_phone || '-'}</Typography>
+              ) : (
+                <Box sx={{ textAlign: 'center', py: 6, color: 'slate.500' }}>
+                  {t('ehs.ehs_hazardous_material_page.msds_3')}
                 </Box>
-                <Box>
-                  <Typography
-                    sx={{
-                      color: 'text.secondary',
-                      fontSize: designTokens.typography.fontSize.scale['0.875rem'],
-                    }}
-                  >
-                    {i18n.t('pages.ehs_hazardous_material_page.k3')}
-                  </Typography>
-                  <Typography>{msdsData.version || '-'}</Typography>
-                </Box>
-              </Box>
-              <Box sx={{ mb: 3 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ fontWeight: 600, mb: 1 }}
-                >
-                  {i18n.t('pages.ehs_hazardous_material_page.k4')}
-                </Typography>
-                <Typography>
-                  {msdsData.hazard_identification || t('ehs.ehs_hazardous_material_page.info')}
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 3 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ fontWeight: 600, mb: 1 }}
-                >
-                  {i18n.t('pages.ehs_hazardous_material_page.k5')}
-                </Typography>
-                <Typography>
-                  {msdsData.first_aid_measures || t('ehs.ehs_hazardous_material_page.info')}
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 3 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ fontWeight: 600, mb: 1 }}
-                >
-                  {i18n.t('pages.ehs_hazardous_material_page.k6')}
-                </Typography>
-                <Typography>
-                  {msdsData.fire_fighting_measures || t('ehs.ehs_hazardous_material_page.info')}
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 3 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ fontWeight: 600, mb: 1 }}
-                >
-                  {i18n.t('pages.ehs_hazardous_material_page.k7')}
-                </Typography>
-                <Typography>
-                  {msdsData.accidental_release_measures ||
-                    t('ehs.ehs_hazardous_material_page.info')}
-                </Typography>
-              </Box>
-              <Box sx={{ mb: 3 }}>
-                <Typography
-                  variant='subtitle2'
-                  sx={{ fontWeight: 600, mb: 1 }}
-                >
-                  {i18n.t('pages.ehs_hazardous_material_page.k8')}
-                </Typography>
-                <Typography>
-                  {msdsData.handling_and_storage || t('ehs.ehs_hazardous_material_page.info')}
-                </Typography>
-              </Box>
-            </Box>
-          ) : (
-            <Box sx={{ textAlign: 'center', py: 6, color: 'slate.500' }}>
-              {t('ehs.ehs_hazardous_material_page.msds_3')}
-            </Box>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setShowMSDSModal(false)}>
-            {t('ehs.ehs_hazardous_material_page.k4')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+              )}
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setShowMSDSModal(false)}>
+                {t('ehs.ehs_hazardous_material_page.k4')}
+              </Button>
+            </DialogActions>
+          </Dialog>
         </>
       )}
 

@@ -80,6 +80,7 @@ mod tests {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
             purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: Some("P-100".to_string()),
             product_name: "螺丝".to_string(),
             specification: Some("M6x20".to_string()),
@@ -99,6 +100,7 @@ mod tests {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
             purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: None,
             product_name: "Bare".to_string(),
             specification: None,
@@ -197,6 +199,7 @@ mod tests {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
             purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: Some("P-C".to_string()),
             product_name: "Clonable".to_string(),
             specification: None,

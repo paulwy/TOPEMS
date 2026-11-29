@@ -17,6 +17,7 @@ use chrono::{DateTime, Datelike, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::types::BigDecimal;
 use sqlx::{types::Uuid, Row};
+use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::decimal::big_decimal_to_f64;
 
 use std::collections::{BTreeMap, HashMap};
@@ -419,16 +420,18 @@ async fn calculate_work_order_cost_detail_db(
 
     let mut unit_prices: HashMap<String, f64> = HashMap::new();
     if !material_codes.is_empty() {
-        let price_rows = sqlx::query(
+        let price_rows = sqlx::query(only_own_schema_query!(
+            "mes",
             r#"
             SELECT material_code, MAX(NULLIF(unit_price, 0)) AS unit_price
-            FROM public.inventory
+            FROM erp.inventory
             WHERE tenant_id = $1
               AND deleted_at IS NULL
               AND material_code = ANY($2)
             GROUP BY material_code
             "#,
-        )
+            "erp"
+        ))
         .bind(tenant_id)
         .bind(&material_codes)
         .fetch_all(&mut *scope)
