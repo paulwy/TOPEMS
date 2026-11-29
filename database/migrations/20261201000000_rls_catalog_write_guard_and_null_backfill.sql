@@ -37,6 +37,7 @@ DECLARE
     n_skip    int := 0;
     roles_txt text;
     has_tbl   int;
+    has_col   int;
 BEGIN
     -- ---------------------------------------------------------------------
     -- A) erp 5 张业务表的 *_public_read：数据已归一，assert 0 行后废弃
@@ -109,6 +110,24 @@ BEGIN
         IF has_tbl = 0 THEN
             n_skip := n_skip + 1;
             RAISE NOTICE '  跳过 %.%（表不存在）', r.sch, r.tbl;
+            CONTINUE;
+        END IF;
+
+        -- 缺 tenant_id 列的目录表（各环境历史漂移，如生产 public.core_permissions）：
+        -- 只保留全局只读语义，不创建引用不存在列的租户策略，避免整条迁移失败
+        SELECT count(*) INTO has_col
+          FROM pg_attribute a
+          JOIN pg_class c ON c.oid = a.attrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = r.sch AND c.relname = r.tbl
+           AND a.attname = 'tenant_id' AND a.attnum > 0 AND NOT a.attisdropped;
+        IF has_col = 0 THEN
+            EXECUTE format('DROP POLICY IF EXISTS %I ON %I.%I', 'rls_platform_read', r.sch, r.tbl);
+            EXECUTE format(
+                'CREATE POLICY %I ON %I.%I AS PERMISSIVE FOR SELECT TO PUBLIC USING (true)',
+                'rls_platform_read', r.sch, r.tbl);
+            n_fixed := n_fixed + 1;
+            RAISE NOTICE '  %.% 无 tenant_id 列：仅全局只读（跳过租户严格写）', r.sch, r.tbl;
             CONTINUE;
         END IF;
 
