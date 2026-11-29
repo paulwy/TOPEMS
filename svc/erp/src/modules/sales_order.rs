@@ -1163,7 +1163,10 @@ pub async fn batch_approve_sales_orders(
     match batch_update_status(&state, &claims, txn, &body.ids, SalesOrderStatus::Approved).await {
         Ok(orders) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量审批失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal("批量审批失败".to_string()));
+                }
             }
             for o in &orders {
                 crate::modules::searchable_projection::emit_after_commit(
@@ -1209,7 +1212,10 @@ pub async fn batch_ship_sales_orders(
     match batch_update_status(&state, &claims, txn, &body.ids, SalesOrderStatus::Shipped).await {
         Ok(orders) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量发货失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal("批量发货失败".to_string()));
+                }
             }
             for o in &orders {
                 crate::modules::searchable_projection::emit_after_commit(
@@ -1255,7 +1261,10 @@ pub async fn batch_complete_sales_orders(
     match batch_update_status(&state, &claims, txn, &body.ids, SalesOrderStatus::Completed).await {
         Ok(orders) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量完成失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal("批量完成失败".to_string()));
+                }
             }
             for o in &orders {
                 crate::modules::searchable_projection::emit_after_commit(
@@ -1301,7 +1310,10 @@ pub async fn batch_cancel_sales_orders(
     match batch_update_status(&state, &claims, txn, &body.ids, SalesOrderStatus::Cancelled).await {
         Ok(orders) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量取消失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal("批量取消失败".to_string()));
+                }
             }
             for o in &orders {
                 crate::modules::searchable_projection::emit_after_commit(

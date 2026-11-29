@@ -338,17 +338,27 @@ impl<T: ServiceApi> TypedServiceClient<T> {
             // 先按已知分页键找；再退一步取 `data` 里**第一个数组字段**——
             // 各服务列表键命名并不统一（swagger 里已见 stock_takes / equipments /
             // reports / vouchers ...），逐个补键必然漏，取首个数组最稳。
-            let found = ["items", "orders", "warehouses", "users", "notifications", "list", "records", "rows", "data"]
-                .iter()
-                .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
-                .or_else(|| {
-                    data.as_object().and_then(|o| {
-                        o.values()
-                            .find(|v| v.is_array())
-                            .and_then(|v| v.as_array())
-                            .cloned()
-                    })
-                });
+            let found = [
+                "items",
+                "orders",
+                "warehouses",
+                "users",
+                "notifications",
+                "list",
+                "records",
+                "rows",
+                "data",
+            ]
+            .iter()
+            .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
+            .or_else(|| {
+                data.as_object().and_then(|o| {
+                    o.values()
+                        .find(|v| v.is_array())
+                        .and_then(|v| v.as_array())
+                        .cloned()
+                })
+            });
             match found {
                 Some(a) => a,
                 None => {
