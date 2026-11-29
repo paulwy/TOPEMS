@@ -109,6 +109,14 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
 
   const editable = EDITABLE_STATUSES.includes(orderStatus ?? '');
 
+  /** T43：来自采购明细页的行在本弹窗只读（后端写入走另一条链路） */
+  const isRowReadonly = (line: PurchaseOrderItem) =>
+    line.editable === false || line.source === 'purchase';
+  const readonlyLines = useMemo(
+    () => items.filter((line) => isRowReadonly(line)).length,
+    [items]
+  );
+
   const load = useCallback(async () => {
     if (!orderId) return;
     setLoading(true);
@@ -293,6 +301,12 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
         </Box>
       </DialogTitle>
       <DialogContent dividers>
+        {readonlyLines > 0 && (
+          <Alert severity='info' sx={{ mb: 1.5 }}>
+            {`${readonlyLines} ${i18n.t('scm.purchase_order.k86')}`}
+          </Alert>
+        )}
+
         {editable ? (
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', pb: 1.5 }}>
             <Button
@@ -419,7 +433,10 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
               <TableBody>
                 {items.map((line) => (
                   <TableRow key={line.id}>
-                    <TableCell>{line.line_no}</TableCell>
+                    <TableCell>
+                      {line.line_no}
+                      {isRowReadonly(line) && line.item_no ? ` (${line.item_no})` : ''}
+                    </TableCell>
                     <TableCell>
                       <Typography variant='body2'>{line.item_name}</Typography>
                       <Typography variant='caption' color='text.secondary'>
@@ -433,6 +450,11 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
                     <TableCell align='right'>{line.lead_time_days ?? '-'}</TableCell>
                     {editable && (
                       <TableCell align='right'>
+                        {isRowReadonly(line) ? (
+                          <Typography variant='caption' color='text.secondary'>
+                            {i18n.t('scm.purchase_order.k87')}
+                          </Typography>
+                        ) : (
                         <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'flex-end' }}>
                           <Button
                             size='small'
@@ -452,6 +474,7 @@ const PurchaseOrderItemsDialog: React.FC<PurchaseOrderItemsDialogProps> = ({
                             {i18n.t('scm.purchase_order.k71')}
                           </Button>
                         </Box>
+                        )}
                       </TableCell>
                     )}
                   </TableRow>

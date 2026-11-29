@@ -1,6 +1,23 @@
+import * as React from 'react';
+import MuiLink from '@mui/material/Link';
+
+// createElement 下 MUI Link 的 component 泛型推断不到 'button'，这里放宽为通用组件类型
+const ItemCountLink = MuiLink as unknown as React.ElementType;
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
+
+/**
+ * 明细下钻回调：列表"明细行数"列点击后交给页面打开明细弹窗。
+ * schema 是模块级常量，拿不到页面 state，用注册式注入避免把回调写进 schema 数据。
+ */
+let itemsCellHandler: ((row: Record<string, unknown>) => void) | null = null;
+
+export function registerPurchaseOrderItemsHandler(
+  fn: ((row: Record<string, unknown>) => void) | null
+) {
+  itemsCellHandler = fn;
+}
 
 export const purchaseOrderSchema: EntitySchema = {
   entity: 'purchaseOrder',
@@ -99,12 +116,43 @@ export const purchaseOrderSchema: EntitySchema = {
     },
     {
       // T33：后端 list 聚合下发（此前订单只有表头，看不出一条单买了几样）
+      // T43：数字改为可点击，直接下钻到该订单明细弹窗
       name: 'item_count',
       label: i18n.t('scm.purchase_order.k54'),
       type: 'number',
       hideInForm: true,
       sortable: false,
       listWidth: 100,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const raw = row['item_count'] ?? row['itemCount'];
+        const count = Number(raw ?? 0) || 0;
+        if (!itemsCellHandler) return String(count);
+        return React.createElement(
+          ItemCountLink,
+          {
+            component: 'button',
+            type: 'button',
+            underline: 'hover',
+            onClick: () => itemsCellHandler?.(row),
+            title: i18n.t('scm.purchase_order.k84'),
+          },
+          `${count}`
+        );
+      },
+    },
+    {
+      // T43：明细金额合计（后端两表 quantity*unit_price 汇总），对照表头金额发现漂移
+      name: 'item_amount',
+      label: i18n.t('scm.purchase_order.k85'),
+      type: 'number',
+      hideInForm: true,
+      sortable: false,
+      listWidth: 110,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const raw = row['item_amount'] ?? row['itemAmount'];
+        const amount = Number(raw ?? 0) || 0;
+        return amount.toFixed(2);
+      },
     },
     {
       // 来源询价单号：定标下单生成时写入，手工建单为空
@@ -128,6 +176,7 @@ export const purchaseOrderSchema: EntitySchema = {
       'order_number',
       'supplier_name',
       'item_count',
+      'item_amount',
       'inquiry_no',
       'total_amount',
       'status',

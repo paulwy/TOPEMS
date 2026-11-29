@@ -147,6 +147,9 @@ pub async fn list_orders(
             // 明细行数 + 来源询价单（T33 之前订单只有表头，列表看不出买了什么）
             let ids: Vec<Uuid> = orders.iter().map(|o| o.id).collect();
             let mut item_counts: HashMap<Uuid, i64> = HashMap::new();
+            // T43：明细金额合计（两表 quantity*unit_price 之和），与表头 total_amount 对照
+            // 可发现"改了明细没回头改表头"的金额漂移
+            let mut item_amounts: HashMap<Uuid, f64> = HashMap::new();
             let mut sources: HashMap<Uuid, (Option<Uuid>, Option<String>, Option<Uuid>)> =
                 HashMap::new();
             if !ids.is_empty() {
@@ -189,6 +192,44 @@ pub async fn list_orders(
                     }
                     Err(e) => tracing::warn!("统计订单明细行数失败(purchase_items): {}", e),
                 }
+                match sqlx::query_as::<_, (Uuid, f64)>(only_own_schema_query!(
+                    "scm",
+                    "SELECT order_id, COALESCE(SUM(quantity * COALESCE(unit_price, 0)), 0)::float8 \
+                     FROM scm.purchase_order_items \
+                     WHERE order_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL \
+                     GROUP BY order_id"
+                ))
+                .bind(&ids)
+                .bind(tenant_bind)
+                .fetch_all(&mut scope)
+                .await
+                {
+                    Ok(rows) => {
+                        for (order_id, amount) in rows {
+                            *item_amounts.entry(order_id).or_insert(0.0) += amount;
+                        }
+                    }
+                    Err(e) => tracing::warn!("统计订单明细金额失败(purchase_order_items): {}", e),
+                }
+                match sqlx::query_as::<_, (Uuid, f64)>(only_own_schema_query!(
+                    "scm",
+                    "SELECT order_id, COALESCE(SUM(quantity * COALESCE(unit_price, 0)), 0)::float8 \
+                     FROM scm.purchase_items \
+                     WHERE order_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL \
+                     GROUP BY order_id"
+                ))
+                .bind(&ids)
+                .bind(tenant_bind)
+                .fetch_all(&mut scope)
+                .await
+                {
+                    Ok(rows) => {
+                        for (order_id, amount) in rows {
+                            *item_amounts.entry(order_id).or_insert(0.0) += amount;
+                        }
+                    }
+                    Err(e) => tracing::warn!("统计订单明细金额失败(purchase_items): {}", e),
+                }
                 if let Ok(rows) = sqlx::query_as::<
                     _,
                     (Uuid, Option<Uuid>, Option<String>, Option<Uuid>),
@@ -217,6 +258,11 @@ pub async fn list_orders(
                     let count = item_counts.get(&order.id).copied().unwrap_or(0);
                     value["itemCount"] = serde_json::json!(count);
                     value["item_count"] = serde_json::json!(count);
+                    let amount = item_amounts.get(&order.id).copied().unwrap_or(0.0);
+                    // 保留 2 位，避免 0.30000000000000004 这类浮点噪声直接进表格
+                    let amount = (amount * 100.0).round() / 100.0;
+                    value["itemAmount"] = serde_json::json!(amount);
+                    value["item_amount"] = serde_json::json!(amount);
                     if let Some((inquiry_id, inquiry_no, quote_id)) = sources.get(&order.id) {
                         value["inquiryId"] = serde_json::json!(inquiry_id);
                         value["inquiry_id"] = serde_json::json!(inquiry_id);
@@ -422,7 +468,7 @@ pub async fn list_order_items(
         return ApiResponse::from(TopemsError::ResourceNotFound("采购订单不存在".to_string()));
     }
 
-    let result = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
+    let order_items = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
         "scm",
         r#"
         SELECT id, line_no, item_name, specification, unit, quantity::float8 AS quantity,
@@ -438,16 +484,145 @@ pub async fn list_order_items(
     .fetch_all(&mut scope)
     .await;
 
-    match result {
-        Ok(items) => ApiResponse::success(
-            serde_json::json!({
-                "orderId": id,
-                "items": items,
-                "total": items.len(),
-            }),
-            "获取采购订单明细成功",
+    let mut merged: Vec<serde_json::Value> = Vec::new();
+    match order_items {
+        Ok(items) => {
+            for it in items {
+                merged.push(serde_json::json!({
+                    "id": it.id,
+                    "lineNo": it.line_no,
+                    "line_no": it.line_no,
+                    "itemName": it.item_name,
+                    "item_name": it.item_name,
+                    "specification": it.specification,
+                    "unit": it.unit,
+                    "quantity": it.quantity,
+                    "unitPrice": it.unit_price,
+                    "unit_price": it.unit_price,
+                    "totalPrice": it.total_price,
+                    "total_price": it.total_price,
+                    "leadTimeDays": it.lead_time_days,
+                    "lead_time_days": it.lead_time_days,
+                    "inquiryItemId": it.inquiry_item_id,
+                    "inquiry_item_id": it.inquiry_item_id,
+                    "remarks": it.remarks,
+                    "source": "order",
+                    "editable": true,
+                }));
+            }
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e)),
+    }
+
+    // T43：采购明细页（scm.purchase_items）写入的行同样属于这张订单，但写入走另一条路径，
+    // 此处只读并入（source=purchase），否则列表算出行数、点开明细却是空表。
+    let purchase_rows = sqlx::query_as::<
+        _,
+        (
+            Uuid,
+            Option<String>,
+            String,
+            Option<String>,
+            Option<String>,
+            f64,
+            Option<f64>,
+            Option<f64>,
+            Option<String>,
         ),
-        Err(e) => ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e)),
+    >(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, item_no, COALESCE(item_name, product_name, '') AS item_name,
+               specification, unit, quantity::float8 AS quantity,
+               unit_price::float8 AS unit_price, total_price::float8 AS total_price, remarks
+        FROM scm.purchase_items
+        WHERE order_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        ORDER BY created_at
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_all(&mut scope)
+    .await;
+
+    match purchase_rows {
+        Ok(rows) => {
+            for (
+                item_id,
+                item_no,
+                item_name,
+                specification,
+                unit,
+                quantity,
+                unit_price,
+                total_price,
+                remarks,
+            ) in rows
+            {
+                merged.push(serde_json::json!({
+                    "id": item_id,
+                    "itemNo": item_no,
+                    "item_no": item_no,
+                    "itemName": item_name,
+                    "item_name": item_name,
+                    "specification": specification,
+                    "unit": unit,
+                    "quantity": quantity,
+                    "unitPrice": unit_price,
+                    "unit_price": unit_price,
+                    "totalPrice": total_price,
+                    "total_price": total_price,
+                    "leadTimeDays": serde_json::Value::Null,
+                    "lead_time_days": serde_json::Value::Null,
+                    "remarks": remarks,
+                    "source": "purchase",
+                    "editable": false,
+                }));
+            }
+        }
+        Err(e) => tracing::warn!("读取采购明细页行失败(order {}): {}", id, e),
+    }
+
+    // 行号统一重排，保证两类来源混排后 1..n 连续
+    for (idx, value) in merged.iter_mut().enumerate() {
+        let line_no = (idx + 1) as i32;
+        value["lineNo"] = serde_json::json!(line_no);
+        value["line_no"] = serde_json::json!(line_no);
+    }
+
+    ApiResponse::success(
+        serde_json::json!({
+            "orderId": id,
+            "items": merged,
+            "total": merged.len(),
+        }),
+        "获取采购订单明细成功",
+    )
+}
+
+/// T43：来自采购明细页（scm.purchase_items）的行不允许经订单明细接口改/删，
+/// 否则会命中「明细行不存在」这类误导性 404。命中时返回带指引的 400。
+async fn reject_if_purchase_item_line(
+    txn: &mut sqlx::PgConnection,
+    order_id: Uuid,
+    item_id: Uuid,
+    tenant_bind: Uuid,
+) -> Option<ApiResponse<serde_json::Value>> {
+    let hit = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        "SELECT id FROM scm.purchase_items \
+         WHERE id = $1 AND order_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
+    ))
+    .bind(item_id)
+    .bind(order_id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *txn)
+    .await;
+    match hit {
+        Ok(Some(_)) => Some(ApiResponse::from(TopemsError::ValidationFailed(
+            "该明细行来自采购明细页，请在「采购明细」页面维护".to_string(),
+        ))),
+        _ => None,
     }
 }
 
@@ -535,10 +710,19 @@ async fn recalc_order_total(
 ) -> Result<f64, sqlx::Error> {
     sqlx::query_scalar::<_, f64>(only_own_schema_query!(
         "scm",
+        // T43：明细分落两张表，重算必须两表都算，否则在订单里增删一条明细就会把
+        // 采购明细页写入的金额漏掉、表头金额被改小
         "UPDATE scm.purchase_orders po SET \
-            total_amount = COALESCE((SELECT SUM(poi.total_price) \
-                                     FROM scm.purchase_order_items poi \
-                                     WHERE poi.order_id = po.id AND poi.deleted_at IS NULL), 0), \
+            total_amount = COALESCE(( \
+                SELECT SUM(line_amount) FROM ( \
+                    SELECT COALESCE(total_price, quantity * COALESCE(unit_price, 0), 0) AS line_amount \
+                    FROM scm.purchase_order_items \
+                    WHERE order_id = po.id AND deleted_at IS NULL \
+                    UNION ALL \
+                    SELECT COALESCE(total_price, quantity * COALESCE(unit_price, 0), 0) \
+                    FROM scm.purchase_items \
+                    WHERE order_id = po.id AND deleted_at IS NULL \
+                ) lines), 0), \
             updated_at = now() \
          WHERE po.id = $1 AND po.tenant_id = $2::uuid \
          RETURNING po.total_amount::float8"
@@ -738,6 +922,14 @@ pub async fn update_order_item(
         Ok(Some(v)) => v,
         Ok(None) => {
             // 写入 0 行：显式回滚，避免「更新失败」掩盖事务里可能已被改动的内容
+            if let Some(resp) =
+                reject_if_purchase_item_line(&mut **txn, id, item_id, tenant_bind).await
+            {
+                if let Some(t) = guard.take() {
+                    let _ = t.rollback().await;
+                }
+                return resp;
+            }
             if let Some(t) = guard.take() {
                 if let Err(e) = t.rollback().await {
                     tracing::error!("回滚更新采购订单明细事务失败: {}", e);
@@ -833,6 +1025,14 @@ pub async fn delete_order_item(
     match deleted {
         Ok(Some(_)) => {}
         Ok(None) => {
+            if let Some(resp) =
+                reject_if_purchase_item_line(&mut **txn, id, item_id, tenant_bind).await
+            {
+                if let Some(t) = guard.take() {
+                    let _ = t.rollback().await;
+                }
+                return resp;
+            }
             if let Some(t) = guard.take() {
                 if let Err(e) = t.rollback().await {
                     tracing::error!("回滚删除采购订单明细事务失败: {}", e);

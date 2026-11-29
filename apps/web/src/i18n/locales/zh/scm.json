@@ -1245,5 +1245,9 @@
   "scm.purchase_contract_wizard.k83": "单位",
   "scm.purchase_contract_wizard.k84": "到货日期",
   "scm.purchase_contract_wizard.k85": "请填写合同名称",
-  "scm.supplier.k51": "留空则自动生成"
+  "scm.supplier.k51": "留空则自动生成",
+  "scm.purchase_order.k84": "点击查看/维护该订单明细",
+  "scm.purchase_order.k85": "明细金额",
+  "scm.purchase_order.k86": "行为采购明细页维护，此处只读",
+  "scm.purchase_order.k87": "去采购明细页维护"
 }

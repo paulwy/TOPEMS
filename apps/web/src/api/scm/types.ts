@@ -112,6 +112,12 @@ export interface PurchaseOrderItem {
   lead_time_days?: number | null;
   inquiry_item_id?: string | null;
   remarks?: string | null;
+  /** T43：行来源。order=订单内新增/询价转单（可维护）；purchase=采购明细页写入（此处只读） */
+  source?: 'order' | 'purchase';
+  /** 后端给出的可维护标记，缺省按 source 判断 */
+  editable?: boolean;
+  /** 采购明细页行号（scm.purchase_items.item_no），仅 source=purchase 有值 */
+  item_no?: string | null;
 }
 
 export interface PurchaseOrderItemsResult {

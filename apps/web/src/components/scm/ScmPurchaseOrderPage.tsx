@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { List } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { purchaseOrderSchema } from '@/schemas/scm';
+import { registerPurchaseOrderItemsHandler } from '@/schemas/scm/purchaseOrder';
 import { scmApi } from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
@@ -24,6 +25,14 @@ export default function ScmPurchaseOrderPage() {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
+
+  // 列表"明细行数"列点击 → 打开同一明细弹窗（与行操作「明细」同一入口）
+  useEffect(() => {
+    registerPurchaseOrderItemsHandler((row) =>
+      setItemsDialog(row as unknown as PurchaseOrder)
+    );
+    return () => registerPurchaseOrderItemsHandler(null);
+  }, []);
 
   const customRowActions: RowAction[] = useMemo(
     () => [

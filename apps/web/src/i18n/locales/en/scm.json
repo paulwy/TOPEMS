@@ -2119,5 +2119,9 @@
   "scm.purchase_contract_wizard.k83": "Unit",
   "scm.purchase_contract_wizard.k84": "Delivery date",
   "scm.purchase_contract_wizard.k85": "Contract title is required",
-  "scm.supplier.k51": "Leave blank to auto-generate"
+  "scm.supplier.k51": "Leave blank to auto-generate",
+  "scm.purchase_order.k84": "Click to view or edit order items",
+  "scm.purchase_order.k85": "Item Amount",
+  "scm.purchase_order.k86": "row(s) maintained on the Purchase Items page and read-only here",
+  "scm.purchase_order.k87": "Maintain on Purchase Items page"
 }
