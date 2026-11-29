@@ -212,3 +212,9 @@ after scopes       : ("<null>", "off")
 - **处置**：新增 `scripts/dev/prune-stale-redis-consumers.sh`，只删「名字以 UUID 结尾 + pending=0 + 近 10 分钟不活跃」的消费者（有未 ACK 消息的一律保留并打印）。生产删 24663 个（事件流 16479 + master_data 8184，0 错误），dev 删 13195 个，复扫均为 0。
 - **结果**：生产 83 条流共 151+ 个消费者（每组 1 个）、内存 14.54M→13.58M、重启后 XAUTOCLAIM 告警 0；dev 9656→174 个消费者，`/health` 仍 200。
 - **「系统通道身份校验失败」51 条**：最后一条停在 2026-11-28 05:06，属历史记录（mobile-service 冒用 service_token 申请 `mes:admin` 被拒），非当前活跃问题，保留在案。
+
+### 9.9 清理动作常态化
+
+- `scripts/deploy/build-prod-mac.sh deploy` 收尾自动执行 `prune-stale-redis-consumers.sh --yes`：每次换二进制顺手清一次历史僵尸，失败只记日志不阻断发布（脚本里 `|| log ...`）。
+- 2026-11-29 23:30 用该链路发布第二版（278,457,776 字节，备份 `bin/topems-server.bak-20261129-2330`），清理步骤输出「83 条流，0 个可清理」——说明第一次清理已经把该清的清完，钩子本身工作正常。
+- 发布后核验：进程 `bin/topems-server`（23:30:40 启动）、`server.out` 0 ERROR / 0 panic、重启后 XAUTOCLAIM 0 条、事件流消费者 151 个（每组 1 个）、`/health` 200、无租户头 `400` / 带头 `200`、语义 `0|0|452` → `5|7|452`（tenant 与 system 一致）。
