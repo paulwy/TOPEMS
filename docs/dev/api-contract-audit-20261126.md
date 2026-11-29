@@ -1448,3 +1448,40 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - `svc/erp/src/modules/addressbook.rs`：通讯录聚合用 `state.hrm_client`（服务身份、无租户）直接打 HRM，`list_employees/list_departments/list_companies` 全 400「缺少租户上下文」，前端通讯录与部门树恒空。新增 `hrm_client_with_tenant()`，从请求 `x-tenant-id` 透传到上游客户端；`get_contacts`/`search_contacts`/`export_contacts`/`get_contact_detail`/`get_department_tree` 五个入口都改为带 headers 构造。实测员工/部门树都出真实数据。
 - `svc/mobile/src/modules/inventory.rs::list_outbound_orders`：出库单列表走服务身份，WMS 侧同样缺租户 → 400 后兜底成空列表。改 `user_scoped_client`（用户身份 + 租户透传）。
 - 效果：服务日志 `缺少租户上下文` / `仅限服务身份使用` 计数由 3 → **0**；冒烟 OK 1294 → **1295**。
+
+## 第 65 轮 · 静默空列表收口 + CRM 分群/ERP 主数据/MES 产能三处 SQL 硬伤（日志零 ERROR）
+
+**起因**：上一轮"如实保留"里明写「`get_items` 在 `data` 缺键时静默返回空数组」。本轮把它当第一顺位：静默的兜底等于把错误藏起来，先让它是可观测的，再从服务日志反推真缺陷。
+
+**1. `get_items` 从"静默空"到"通用数组兜底"（`lib/shared-service-client`）**
+- 先加"列表键缺失即 warn 并带出 `data_keys`"，候选键从 `items/orders/warehouses/users/notifications` 扩到再加 `list/records/rows/data`。首轮冒烟即暴露 3 处真实键名不匹配：`/api/wms/stock-takes` 是 `stock_takes`、`/api/mes/equipment` 是 `equipments`、`/api/mes/work-reports` 是 `reports`。这三张表当时 `count` 都是 0，所以一直是"有数据也会恒空"的潜伏缺陷。
+- 逐键补齐必然继续漏（各服务列表键命名无统一规范），改为「先查已知键，再取 `data` 内第一个数组字段」，warn 只在完全没有数组时触发。
+- 实测：`/api/mobile/inventory/stocktake` 出真实 `ST-20261129015108-85b96e`；`/api/mes/equipment` 出 `EQ-CNC-001` 等；`/api/mes/work-reports` 出真实工报。`get_items` 新 warn 计数归零；冒烟 OK 1295 → **1298**，SOFT 95 → **92**。
+
+**2. CRM 客户分群：一条 ERROR 背后压着 6 个独立缺陷（`svc/crm/src/modules/customer_segmentation.rs`）**
+日志原句是 `统计分群客户数量失败: error returned from database: current transaction is aborted` + `operator does not exist: numeric >= text`。按"首个真错 + 级联错"拆开看：
+- **数值参数以文本绑定**：`params: Vec<String>` 里塞 `min.to_string()`，直接和 `numeric`/`int` 列比较 → `operator does not exist: numeric >= text`；同一 handler 内多语句共用一个事务，**首个失败把整个事务打成 aborted**，后续每条语句都变成 `current transaction is aborted`——所以日志里后几句是噪音，只有第一句是真的。修法：SQL 里补 `::numeric`（revenue）/ `::int`（score），共 8 处。
+- **伪造条件**：`fetch_segment_customers` 里有一段 `conditions.push(format!("${} = cs.id")); params.push("c.id")`，把字面量 `c.id` 当参数绑进 `uuid` 比较，必然运行时报错，整段删除。
+- **非法相关子查询**：评分子查询写成 `LEFT JOIN (SELECT … WHERE customer_id = c.id …)`，在派生表里引用外层别名不合法，改 `LEFT JOIN LATERAL (…) cs ON true`。
+- **INT4/INT8 解码不匹配**：`crm.customer_segments.customer_count` 是 `integer`，结构体字段是 `i64` → `mismatched types; Rust i64 (INT8) not compatible with SQL INT4`。列表/详情/RETURNING 三处投影统一改 `customer_count::bigint AS customer_count`。
+- **缺列投影**：`SegmentedCustomer.segment_tags` 由 `generate_segment_tags` 计算填充、不在 SQL 里，`FromRow` 却要求该列 → `no column found for name: segment_tags`，整个列表恒空。改 `#[sqlx(default)]`。
+- **`cs.score` 是 numeric 而结构体是 `Option<i32>`**：同类解码错，投影改 `cs.score::int AS score`。
+- **创建分群 RLS 拒写**：`INSERT INTO crm.customer_segments` 没写 `tenant_id`（列 NOT NULL 且受 RLS `WITH CHECK` 约束）→ `new row violates row-level security policy`。按 `customer.rs` 的既有口径 `resolve_create_tenant(&claims)` 取租户（超管回退 nil），补列补绑定。
+- **两个 criteria 字段被静默忽略**：`SegmentCriteria.interaction_min` / `opportunity_min` 只有结构体字段，两处条件构建里**完全没用**——传了也不生效，用户看到的是"筛选没反应"。补 `(SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= $n::int` 与 `crm.opportunities` 同构条件（计数与取数两处口径一致）。
+
+实测（live 8099，admin，全链路）：`GET /segments/auto` 200（此前每条分群统计都在报错）；`POST /segments` 200（`criteria={interaction_min:1}`，落库成功）；`GET /segments` 200 含条目；`GET /segments/{id}/customers` **`total=1 / items=1`**（此前 `total` 有值而 `items` 恒空，即接口自己前后矛盾），条目带 `segment_tags: ["行业: 软件","状态: active"]`；`DELETE /segments/{id}` 200。
+
+**3. ERP 主数据生命周期：OFFSET 类型错（`svc/erp/src/modules/master_data_lifecycle.rs`）**
+`list_archived` / `list_pending_destruction` 的 binds 是 `Vec<String>`，`LIMIT $n OFFSET $n+1` 直接调 → `argument of OFFSET must be type bigint, not type text`。两处改 `LIMIT ${}::bigint OFFSET ${}::bigint`。实测 `GET /api/erp/master-data-refs/archived`、`/pending-destruction` 由 WARN + 空集 → **200 带真实分页结构**。
+
+**4. MES 产能利用率：NUMERIC 解成 FLOAT8（`svc/mes/src/modules/analytics.rs`）**
+`mes.capacities.utilization_rate` 是 `numeric`，查询按 `Option<f64>` 解 → `column 3: Rust Option<f64> (FLOAT8) not compatible with SQL NUMERIC`，整个热力图归零。投影改 `c.utilization_rate::float8`。实测 `GET /api/mes/analytics/capacity-utilization` 200，`heatmap` 出真实工位行（`CNC 加工工位 / 2026-12-01 / 白班`），`total_equipment=1`。
+
+**验收（本轮全部实测）**：全量冒烟 1389 条 **OK=1298 / SOFT=92 / FAIL=0 / SKIP=1**；契约 4833 调用 / 匹配 4584 / **缺口 0** / 桩豁免 249；`spec-floor-check` **OK**（3853 paths / 5209 ops）；`spec-superset-check --base origin/main` **OK（无回退）**；`cargo test -p topems-crm --lib` **511 passed / 0 failed**。
+更硬的指标：这次冒烟跑完后，服务日志里 **` ERROR ` 计数为 0**（此前每轮都有若干 ERROR 被冒烟的 SOFT 判定掩盖——响应是 200/兜底空，错误只在日志里）。
+
+**如实保留**：
+- `topems_hrm::modules::attendance` 的 `未找到 user_id=<admin> 对应的 employee_id`（4 次）是**数据缺口不是代码缺陷**：`hrm.employees` 20 人中只有 5 人填了 `user_id`，admin 账号不在其中，端点按设计降级为"未签到/空"。要真出考勤数据，需要把演示账号与员工档案绑定（数据动作，未擅自改库）。
+- EHS 的 `data source not yet enabled`（环境法规类别、监测类型、危化品类别、应急预案类别、数据同步）仍是明示桩，不是静默降级。
+- `GET /segments/auto` 各分群 `customer_count=0` 是真空表：`crm.customer_scores` 0 行，没有评分数据就没有分级人群，数字是真的 0；而 `活跃客户=301` 来自 status 条件，与此无关。
+- `SegmentedCustomer.score_min/score_max` 在 `cs.score` 为 NULL 时的语义（NULL 被过滤掉，与"不限"是否等价）未定义，暂按 SQL 语义（NULL 不满足比较）执行，未额外补默认值。

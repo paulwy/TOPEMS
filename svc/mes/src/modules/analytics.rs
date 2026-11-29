@@ -245,7 +245,7 @@ pub async fn get_capacity_utilization(
             COALESCE(c.work_center_name, '未知') as equipment,
             c.capacity_date::text as date,
             COALESCE(c.shift, '白班') as shift,
-            c.utilization_rate as utilization
+            c.utilization_rate::float8 as utilization
         FROM mes.capacities c
         WHERE c.capacity_date >= CURRENT_DATE - $1 * INTERVAL '1 day'
           AND c.tenant_id = $2::uuid

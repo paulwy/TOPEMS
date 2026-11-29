@@ -333,10 +333,37 @@ impl<T: ServiceApi> TypedServiceClient<T> {
         let arr = if let Some(a) = data.as_array() {
             a.clone()
         } else {
-            ["items", "orders", "warehouses", "users", "notifications"]
+            // 候选键覆盖平台各服务的分页命名；找不到时不静默吞成空数组，
+            // 打一条 warn 并把 data 的键带出来，避免「接口返回 200、列表恒空」无从排查。
+            // 先按已知分页键找；再退一步取 `data` 里**第一个数组字段**——
+            // 各服务列表键命名并不统一（swagger 里已见 stock_takes / equipments /
+            // reports / vouchers ...），逐个补键必然漏，取首个数组最稳。
+            let found = ["items", "orders", "warehouses", "users", "notifications", "list", "records", "rows", "data"]
                 .iter()
                 .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
-                .unwrap_or_default()
+                .or_else(|| {
+                    data.as_object().and_then(|o| {
+                        o.values()
+                            .find(|v| v.is_array())
+                            .and_then(|v| v.as_array())
+                            .cloned()
+                    })
+                });
+            match found {
+                Some(a) => a,
+                None => {
+                    let keys: Vec<String> = data
+                        .as_object()
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    tracing::warn!(
+                        path = path,
+                        data_keys = ?keys,
+                        "get_items：响应 data 内既非数组也无已知列表键，已按空列表返回（请核对上游分页字段名）"
+                    );
+                    Vec::new()
+                }
+            }
         };
         arr.into_iter()
             .map(|v| serde_json::from_value::<R>(v).map_err(TopemsError::from))

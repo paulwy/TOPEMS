@@ -712,7 +712,7 @@ pub async fn list_archived(
     }
 
     sql.push_str(&format!(
-        " ORDER BY archived_at DESC LIMIT ${} OFFSET ${}",
+        " ORDER BY archived_at DESC LIMIT ${}::bigint OFFSET ${}::bigint",
         param_idx,
         param_idx + 1
     ));
@@ -794,7 +794,7 @@ pub async fn list_pending_destruction(
     }
 
     sql.push_str(&format!(
-        " ORDER BY destroy_scheduled_at ASC LIMIT ${} OFFSET ${}",
+        " ORDER BY destroy_scheduled_at ASC LIMIT ${}::bigint OFFSET ${}::bigint",
         param_idx,
         param_idx + 1
     ));
