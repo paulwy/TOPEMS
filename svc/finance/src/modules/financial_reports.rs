@@ -86,7 +86,7 @@ async fn period_has_business(
     .bind(period)
     .fetch_one(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
     Ok(count > 0)
 }
 
@@ -116,11 +116,8 @@ async fn period_net_total(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     _tenant_id: Option<Uuid>,
     period: &str,
-) -> (Decimal, Decimal, Decimal) {
-    let scope = db.scope_with(txn).await;
-    let Ok(mut scope) = scope else {
-        return (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO);
-    };
+) -> Result<(Decimal, Decimal, Decimal), sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     let result: Result<(Option<Decimal>, Option<Decimal>, Option<Decimal>), _> = sqlx::query_as(
         only_own_schema_query!("finance", "SELECT COALESCE(SUM(debit), 0) as td, COALESCE(SUM(credit), 0) as tc, COALESCE(SUM(debit - credit), 0) as net
          FROM finance.core_finance_ledger WHERE period = $1"),
@@ -128,15 +125,13 @@ async fn period_net_total(
     .bind(period)
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok((td, tc, net)) => (
-            td.unwrap_or(Decimal::ZERO),
-            tc.unwrap_or(Decimal::ZERO),
-            net.unwrap_or(Decimal::ZERO),
-        ),
-        Err(_) => (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO),
-    }
+    let (td, tc, net) = result?;
+    scope.commit().await?;
+    Ok((
+        td.unwrap_or(Decimal::ZERO),
+        tc.unwrap_or(Decimal::ZERO),
+        net.unwrap_or(Decimal::ZERO),
+    ))
 }
 
 /// 同比/环比增长率（%）：金额相减相除在 Decimal 域完成，仅最后一步转 f64 用于展示。
@@ -200,7 +195,10 @@ pub async fn get_report_item_details(
     .bind(params.period.as_deref())
     .fetch_all(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_report_item_details 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -291,7 +289,10 @@ pub async fn get_report_item_vouchers(
         Ok(v) => v,
         Err(_) => 0,
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_report_item_vouchers 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -378,9 +379,21 @@ pub async fn get_report_comparison(
         _ => return ApiResponse::bad_request("period_to 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, period_to).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, period_to).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（period_to）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, period_from).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, period_from).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（period_from）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -456,7 +469,13 @@ pub async fn get_report_trend(
     let mut cur = start;
     loop {
         let p_str = period_string(cur);
-        let (_, _, net) = period_net_total(&state.db, &mut *txn, tenant_id, &p_str).await;
+        let (_, _, net) = match period_net_total(&state.db, &mut *txn, tenant_id, &p_str).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表趋势期间汇总失败（{}）: {}", p_str, e);
+                return ApiResponse::server_error("报表趋势汇总失败");
+            }
+        };
         let growth_rate = match prev_net {
             Some(pv) => decimal_growth_rate(net, pv),
             None => 0.0,
@@ -526,9 +545,21 @@ pub async fn get_report_year_over_year(
         _ => return ApiResponse::bad_request("previous_year_period 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, current_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（current_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, previous_year_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, previous_year_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（previous_year_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -597,9 +628,21 @@ pub async fn get_report_period_over_period(
         _ => return ApiResponse::bad_request("previous_period 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, current_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（current_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, previous_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, previous_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（previous_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -1738,7 +1781,7 @@ async fn fetch_report(
     .bind(company_id)
     .fetch_optional(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
 
     Ok(row.map(|r| {
         serde_json::json!({
@@ -1802,7 +1845,7 @@ async fn fetch_history(
     .bind(company_id)
     .fetch_one(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
 
     let items: Vec<serde_json::Value> = rows
         .into_iter()
@@ -2892,7 +2935,10 @@ pub async fn get_business_overview(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_business_overview 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let mut total_revenue = Decimal::ZERO;
     let mut total_expenses = Decimal::ZERO;
@@ -2977,7 +3023,10 @@ pub async fn get_project_summary(
                 return crate::shared::err_resp(e);
             }
         };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_project_summary 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let projects: Vec<serde_json::Value> = rows
         .into_iter()
@@ -3046,7 +3095,10 @@ pub async fn get_monthly_trend(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_monthly_trend 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let trend: Vec<serde_json::Value> = rows
         .into_iter()
@@ -3118,7 +3170,10 @@ pub async fn get_department_summary(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_department_summary 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let departments: Vec<serde_json::Value> = rows
         .into_iter()
@@ -3195,7 +3250,10 @@ pub async fn get_aging_analysis(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_aging_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let buckets = ["0-30天", "31-60天", "61-90天", "91-180天", "180天以上"];
     let aging: Vec<serde_json::Value> = rows
@@ -3264,7 +3322,10 @@ pub async fn get_voucher_statistics(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_voucher_statistics 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let stats: Vec<serde_json::Value> = rows
         .into_iter()
@@ -3338,7 +3399,10 @@ pub async fn get_cash_flow_analysis(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_cash_flow_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let total_inflow: Decimal = rows.iter().map(|r| r.1).sum();
     let total_outflow: Decimal = rows.iter().map(|r| r.2).sum();
@@ -3413,7 +3477,10 @@ pub async fn get_expense_analysis(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_expense_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     // 金额聚合在 Decimal 域完成：总额在 JSON 序列化前由 Decimal 求和，不经 f64。
     let total_expense: Decimal = rows.iter().map(|r| r.2).sum();
@@ -3525,7 +3592,10 @@ pub async fn get_profit_analysis(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_profit_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     // 金额加减在 Decimal 域完成；margin 为比率，最后一步才转 f64 用于展示。
     let gross_profit = total_revenue - total_cost;
@@ -3642,7 +3712,10 @@ pub async fn get_financial_overview(
             return crate::shared::err_resp(e);
         }
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_financial_overview 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     ApiResponse::success(
         serde_json::json!({

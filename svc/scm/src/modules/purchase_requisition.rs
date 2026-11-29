@@ -109,6 +109,14 @@ pub async fn list_requisitions(
         },
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立采购申请列表查询作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取采购申请列表失败", e));
+        }
+    };
     let requisitions = sqlx::query_as::<_, PurchaseRequisition>(
         only_own_schema_query!("scm", "SELECT id, tenant_id, requisition_no, title, applicant_id, applicant_name, department_id, department_name, request_date, required_date, total_amount, currency, status, priority, supplier_id, supplier_name, approval_status, approver, approved_at, remarks, created_at, updated_at, deleted_at FROM scm.purchase_requisitions WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND tenant_id = $4::uuid ORDER BY created_at DESC LIMIT $2 OFFSET $3"),
     )
@@ -116,18 +124,25 @@ pub async fn list_requisitions(
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
-    let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    // 统计失败不再洗成「总共 0 条」，否则列表看起来是空数据
+    let total = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.purchase_requisitions WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND tenant_id = $2::uuid"
     ))
     .bind(status_filter)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("统计采购申请总数失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取采购申请列表失败", e));
+        }
+    };
 
     match requisitions {
         Ok(mut items) => {

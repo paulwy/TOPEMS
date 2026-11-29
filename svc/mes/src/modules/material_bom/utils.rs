@@ -16,7 +16,6 @@ pub(crate) fn opt_datetime_to_string(dt: Option<DateTime<Utc>>) -> Option<String
     dt.map(|d| d.to_rfc3339())
 }
 
-
 /// 按 BOM 版本策略推导下一个版本号。
 ///
 /// - `sequential`：取现有版本整数部分最大值 +1，输出 `"{n}.0"`；
@@ -73,7 +72,10 @@ mod tests {
     #[test]
     fn next_version_sequential() {
         assert_eq!(next_bom_version(&[], "sequential"), "1.0");
-        assert_eq!(next_bom_version(&["1.0".into(), "3.0".into()], "sequential"), "4.0");
+        assert_eq!(
+            next_bom_version(&["1.0".into(), "3.0".into()], "sequential"),
+            "4.0"
+        );
     }
 
     #[test]

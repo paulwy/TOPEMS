@@ -327,7 +327,7 @@ pub async fn create_order_from_award(
                         .next()
                         .and_then(|t| t.parse::<i32>().ok())
                         .unwrap_or(0)
-                        + attempt as i32;
+                        + i32::try_from(attempt).unwrap_or(0);
                     format!(
                         "{}-{:03}",
                         no.rsplit_once('-').map(|(p, _)| p).unwrap_or("PO"),
@@ -404,7 +404,7 @@ pub async fn create_order_from_award(
         ))
         .bind(tenant_bind)
         .bind(order_id)
-        .bind(idx as i32 + 1)
+        .bind(i32::try_from(idx + 1).unwrap_or(i32::MAX))
         .bind(&line.item_name)
         .bind(&line.specification)
         .bind(&line.unit)
@@ -505,6 +505,14 @@ pub async fn list_inquiry_orders(
         supplier_name: Option<String>,
     }
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立询价单关联订单查询作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取询价单关联订单失败", e));
+        }
+    };
     let result = sqlx::query_as::<_, InquiryOrderRow>(only_own_schema_query!(
         "scm",
         r#"
@@ -521,7 +529,7 @@ pub async fn list_inquiry_orders(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {

@@ -1006,7 +1006,7 @@ impl AutoAuditEngine {
                     .fetch_all(&mut scope)
                     .await
                     .unwrap_or_default();
-            let _ = scope.commit().await;
+            scope.commit().await?;
 
             let mut findings = Vec::new();
             for (id, entity_type, description) in &rows {
@@ -1921,13 +1921,21 @@ pub async fn auto_audit_scheduler(db: Db) {
         // 系统通道：无请求上下文（启动/后台），登记 §2.1
         let tenants = match db.scope_read_system().await {
             Ok(mut scope) => {
-                let rows = sqlx::query_scalar::<_, Uuid>(
+                let rows = match sqlx::query_scalar::<_, Uuid>(
                     only_own_schema_query!("finance", "SELECT DISTINCT tenant_id FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND is_active = TRUE"),
                 )
                 .fetch_all(&mut scope)
                 .await
-                .unwrap_or_default();
-                let _ = scope.commit().await;
+                {
+                    Ok(rows) => rows,
+                    Err(e) => {
+                        tracing::error!("[audit_v52] 调度器查询待审计租户失败: {}", e);
+                        Vec::new()
+                    }
+                };
+                if let Err(e) = scope.commit().await {
+                    tracing::error!("[audit_v52] 调度器读作用域提交失败: {}", e);
+                }
                 rows
             }
             Err(e) => {

@@ -674,7 +674,7 @@ impl DecisionEngine {
         .bind(scenario_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         row
     }
 
@@ -689,7 +689,7 @@ impl DecisionEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -707,7 +707,7 @@ impl DecisionEngine {
         .fetch_optional(&mut scope)
         .await?;
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         if let Some(r) = result {
             Ok(r.alternatives.unwrap_or_else(|| serde_json::json!([])))
         } else {
@@ -755,7 +755,7 @@ impl DecisionEngine {
             }
         }
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         Ok(serde_json::json!({
             "scenarios": comparisons,
             "comparison_count": scenario_ids.len(),
@@ -773,7 +773,7 @@ impl DecisionEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -801,7 +801,7 @@ impl DecisionEngine {
         .fetch_optional(&mut scope)
         .await?;
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         let base_confidence = base_result.as_ref().map(|r| r.confidence).unwrap_or(0.5);
 
         let variation = req.variation.unwrap_or(0.1);
@@ -959,7 +959,7 @@ impl AlertEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1058,7 +1058,7 @@ impl AlertEngine {
         }
 
         let result = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1165,7 +1165,7 @@ impl AlertEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1324,7 +1324,7 @@ impl IntelligentScheduler {
         .bind(params.status.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1432,7 +1432,7 @@ impl IntelligentScheduler {
         .bind(execution_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         row
     }
 
@@ -1459,7 +1459,7 @@ impl IntelligentScheduler {
         }
 
         let result = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 

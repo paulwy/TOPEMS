@@ -88,7 +88,10 @@ pub async fn list_entries(
         .fetch_all(&mut scope)
             .await
             .unwrap_or_default();
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("list_entries 提交事务失败: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
             ApiResponse::success(lines, "查询成功")
         }
         Err(e) => crate::shared::err_resp(e),
@@ -129,7 +132,10 @@ pub async fn get_entry(
     .fetch_optional(&mut scope)
     .await
     .unwrap_or(None);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_entry 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
     match line {
         Some(l) => ApiResponse::success(l, "查询成功"),
         None => ApiResponse::not_found("模板分录不存在"),

@@ -92,6 +92,14 @@ pub async fn list_orders(
         },
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立采购订单列表查询作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取采购订单列表失败", e));
+        }
+    };
     let result = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
         SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
@@ -109,7 +117,7 @@ pub async fn list_orders(
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -126,7 +134,7 @@ pub async fn list_orders(
             .bind(&search_pattern)
             .bind(status_filter)
             .bind(tenant_bind)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await;
 
             let total = count_result.unwrap_or(0);
@@ -145,7 +153,7 @@ pub async fn list_orders(
                 ))
                 .bind(&ids)
                 .bind(tenant_bind)
-                .fetch_all(&mut **txn)
+                .fetch_all(&mut scope)
                 .await
                 {
                     for (order_id, count) in rows {
@@ -164,7 +172,7 @@ pub async fn list_orders(
                 ))
                 .bind(&ids)
                 .bind(tenant_bind)
-                .fetch_all(&mut **txn)
+                .fetch_all(&mut scope)
                 .await
                 {
                     for (order_id, inquiry_id, inquiry_no, quote_id) in rows {
@@ -358,15 +366,29 @@ pub async fn list_order_items(
         Err(e) => return e.0,
     };
 
-    let exists: Option<(Uuid,)> = sqlx::query_as(only_own_schema_query!(
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立采购订单明细查询作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e));
+        }
+    };
+    let exists: Option<(Uuid,)> = match sqlx::query_as(only_own_schema_query!(
         "scm",
         "SELECT id FROM scm.purchase_orders WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("查询采购订单是否存在失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e));
+        }
+    };
     if exists.is_none() {
         return ApiResponse::from(TopemsError::ResourceNotFound("采购订单不存在".to_string()));
     }
@@ -384,7 +406,7 @@ pub async fn list_order_items(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -686,9 +708,15 @@ pub async fn update_order_item(
     let item = match updated {
         Ok(Some(v)) => v,
         Ok(None) => {
+            // 写入 0 行：显式回滚，避免「更新失败」掩盖事务里可能已被改动的内容
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.rollback().await {
+                    tracing::error!("回滚更新采购订单明细事务失败: {}", e);
+                }
+            }
             return ApiResponse::from(TopemsError::ResourceNotFound(
                 "订单明细行不存在".to_string(),
-            ))
+            ));
         }
         Err(e) => {
             tracing::error!("更新采购订单明细失败: {}", e);
@@ -776,9 +804,14 @@ pub async fn delete_order_item(
     match deleted {
         Ok(Some(_)) => {}
         Ok(None) => {
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.rollback().await {
+                    tracing::error!("回滚删除采购订单明细事务失败: {}", e);
+                }
+            }
             return ApiResponse::from(TopemsError::ResourceNotFound(
                 "订单明细行不存在".to_string(),
-            ))
+            ));
         }
         Err(e) => {
             tracing::error!("删除采购订单明细失败: {}", e);

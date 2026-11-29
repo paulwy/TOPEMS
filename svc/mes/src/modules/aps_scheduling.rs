@@ -444,12 +444,10 @@ async fn run_aps_scheduling(
             .filter(|d| *d > 0)
             .unwrap_or(30);
     // finite：按工位时间线排队（默认）；infinite：只按交期起排，不考虑工位占用
-    let infinite_capacity = crate::modules::module_settings::get_str(
-        &aps_settings,
-        "scheduling_strategy",
-    )
-    .map(|v| v == "infinite")
-    .unwrap_or(false);
+    let infinite_capacity =
+        crate::modules::module_settings::get_str(&aps_settings, "scheduling_strategy")
+            .map(|v| v == "infinite")
+            .unwrap_or(false);
 
     // 1. 获取待排程订单
     let orders = fetch_pending_orders(scope, request.order_ids.as_ref(), tenant_id).await?;
@@ -516,7 +514,6 @@ async fn run_aps_scheduling(
         }
     }
     let sorted_orders = in_horizon;
-
 
     for order in &sorted_orders {
         // 6.1 检查物料齐套性

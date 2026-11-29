@@ -259,9 +259,11 @@ pub async fn create_material_bom(
         .unwrap_or("sequential")
         .to_string();
     let allow_multiple_active =
-        crate::modules::module_settings::get_bool(&policy, "allow_multiple_active").unwrap_or(false);
+        crate::modules::module_settings::get_bool(&policy, "allow_multiple_active")
+            .unwrap_or(false);
     let requires_approval =
-        crate::modules::module_settings::get_bool(&policy, "change_requires_approval").unwrap_or(true);
+        crate::modules::module_settings::get_bool(&policy, "change_requires_approval")
+            .unwrap_or(true);
 
     // 单版本策略：该产品已有生效版本时不许再建新版本（要么开启多版本并行，要么先停用旧版本）
     if !allow_multiple_active {
