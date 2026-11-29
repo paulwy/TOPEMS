@@ -3,6 +3,7 @@ export * from './purchaseOrder';
 export * from './purchaseRequisition';
 export { purchaseContractWizardSchema } from './purchaseContractWizard';
 export * from './evaluation';
+export * from './supplierProduct';
 export * from './deliveryAppointment';
 export * from './mrpPlan';
 export * from './mrpSuggestion';

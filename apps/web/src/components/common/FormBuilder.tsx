@@ -340,6 +340,21 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
     [fields]
   );
 
+  // T47：编辑已有数据时，autocomplete + optionsAsync 此前只在用户输入后才拉选项，
+  // 而 Autocomplete 的 value 需要 options 里能匹配到同一个 value 才会显示名称，
+  // 结果编辑表单里已选中的供应商显示为空。这里在挂载时对「已有值但选项未加载」
+  // 的异步字段补拉一次空搜索，保证回显既有名称。
+  React.useEffect(() => {
+    fields.forEach((field) => {
+      if (!field.optionsAsync) return;
+      const current = (initialValues as Record<string, unknown>)[field.name];
+      if (current === undefined || current === null || current === '') return;
+      void handleAsyncOptionsSearch(field.name, '');
+    });
+    // 仅需要在首次挂载时预载一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault();

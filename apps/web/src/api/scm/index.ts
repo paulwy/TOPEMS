@@ -21,6 +21,7 @@ import { purchaseRequisitionApi } from './purchaseRequisition';
 import { purchaseContractApi } from './purchaseContract';
 import { supplierAdmissionApi } from './supplierAdmission';
 import { scmSettingsApi } from './settings';
+import { supplierProductApi } from './supplierProduct';
 
 export * from './types';
 
@@ -46,6 +47,7 @@ export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
 export { supplierAdmissionApi } from './supplierAdmission';
 export { scmSettingsApi } from './settings';
+export { supplierProductApi } from './supplierProduct';
 
 export const scmApi = {
   suppliers: supplierApi,
@@ -67,6 +69,7 @@ export const scmApi = {
   purchaseRequisitions: purchaseRequisitionApi,
   purchaseContracts: purchaseContractApi,
   supplierAdmissions: supplierAdmissionApi,
+  supplierProducts: supplierProductApi,
   settings: scmSettingsApi,
 
   health: async (): Promise<ApiResponse<string>> => {

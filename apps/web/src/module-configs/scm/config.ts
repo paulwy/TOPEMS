@@ -53,6 +53,12 @@ interface ScmSupplierPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** ScmSupplierProductPage 路由 Props · 模板=list */
+interface ScmSupplierProductPageProps {
+  /** 预留 */
+  section?: string;
+}
+
 /** SupplierAdmissionPage 路由 Props · 模板=list */
 interface SupplierAdmissionPageProps {
   /** 分页页码，默认 1 */
@@ -185,6 +191,7 @@ export const SCM_PATHS = {
   supplierQuote: '/scm/supplier-quote',
   purchaseItems: '/scm/purchase-items',
   suppliers: '/scm/suppliers',
+  supplierProducts: '/scm/supplier-products',
   supplierAdmission: '/scm/supplier-admission',
   supplierEvaluation: '/scm/supplier-evaluation',
   deliveryAppointment: '/scm/delivery-appointment',
@@ -315,6 +322,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['scm:supplier:read'],
       action: 'read',
     } satisfies RouteConfigV2<ScmSupplierPageProps>,
+    {
+      path: SCM_PATHS.supplierProducts,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierProductPage'),
+        'ScmSupplierProductPage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-products',
+      title: i18n.t('scm.nav.scm-supplier-products'),
+      titleKey: 'scm.nav.scm-supplier-products',
+      template: 'list',
+      group: 'master',
+      requiredPermissions: ['scm:supplier:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmSupplierProductPageProps>,
     {
       path: SCM_PATHS.supplierAdmission,
       element: lazyWithRetry(
@@ -634,6 +656,17 @@ export const scmNavConfig: ModuleNavConfig = {
       // 供应商主数据入口侧边栏隐藏（路由/权限保留可直达）；后端数据整合见 TODO P4/P5。
       showInSidebar: false,
       description: i18n.t('scm.nav.scm-suppliers_desc'),
+    },
+    {
+      code: 'scm-supplier-products',
+      label: i18n.t('scm.nav.scm-supplier-products'),
+      labelKey: 'scm.nav.scm-supplier-products',
+      icon: 'Boxes',
+      path: SCM_PATHS.supplierProducts,
+      permission: 'scm:supplier:read',
+      order: 4.5,
+      group: 'master',
+      description: i18n.t('scm.nav.scm-supplier-products_desc'),
     },
     {
       code: 'scm-supplier-admission',
