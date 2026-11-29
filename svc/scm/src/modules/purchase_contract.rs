@@ -139,7 +139,7 @@ async fn replace_contract_items(
             "#
         ))
         .bind(contract_id)
-        .bind((idx + 1) as i32)
+        .bind(i32::try_from(idx + 1).unwrap_or(i32::MAX))
         .bind(&item_data.product_code)
         .bind(&item_data.product_name)
         .bind(&item_data.specification)
@@ -375,7 +375,7 @@ pub async fn create_contract(
                         "#
                     ))
                     .bind(item.id)
-                    .bind((idx + 1) as i32)
+                    .bind(i32::try_from(idx + 1).unwrap_or(i32::MAX))
                     .bind(&item_data.product_code)
                     .bind(&item_data.product_name)
                     .bind(&item_data.specification)

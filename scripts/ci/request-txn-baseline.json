@@ -6,9 +6,9 @@
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 226,
+    "scm::bare_txn": 224,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
   },
-  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 链路复用请求事务）→226（99b2ae75c T47 供应商物料新增 supplier_product.rs 11 处 + mrp 3 处直接 &mut **txn；已在第 68 轮文档记为后续待收敛项）；erp 350 未变。"
+  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 复用请求事务）→226（99b2ae75c T47 supplier_product 新增）→224（b198d06ea T48 采购合同收敛 2 处）；仍属 base 带入，supplier_product 未收敛部分列为后续待办。"
 }

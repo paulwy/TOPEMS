@@ -3562,6 +3562,12 @@ pending_forward_patches:
     status: to_apply
     effect: "采购合同供应商名称回填与派生（T37）"
     destructive_scan: "一次性 UPDATE 回填（带 NULL 守卫）"
+  - version: "20261130000002"
+    file: "database/migrations/20261130000002_fix_scm_purchase_contracts_contract_no_unique.sql"
+    status: to_apply
+    effect: "采购合同编号唯一约束从全表 UNIQUE(contract_no) 改为仅对未删除记录、按租户唯一：DROP 旧约束 + 建部分唯一索引 uq_scm_purchase_contracts_contract_no_active(tenant_id, contract_no) WHERE deleted_at IS NULL"
+    destructive_scan: "有 DROP CONSTRAINT IF EXISTS（仅约束，不动数据）与 CREATE UNIQUE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B392 登记：base b198d06ea（T48 采购合同审批闭环）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
   - version: "20261130000001"
     file: "database/migrations/20261130000001_seed_scm_supplier_products_menu.sql"
     status: to_apply
