@@ -1411,3 +1411,12 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **验收**：冒烟 **1389 条 OK=1293 SOFT=95 FAIL=0 SKIP=1 DEGRADED=0**（OK 较上轮 +1）；契约 4820 调用 / 匹配 4571 / **缺口 0**；spec 未新增路径，`spec-superset-check` 仍 **OK（无回退）**。
 
 **如实保留**：`/api/portal/dashboard/business-stats` 的 `finance` 分支仍 403「需要 finance:voucher:read 权限」——这是 admin 用户权限映射缺该权限点（与代理身份无关，换谁调都 403），需在 IAM 角色权限里补；`mes` 分支 production_orders/wip 取到 0（跨租户读空，非报错）。同类「客户端直接 `self.get()` 拿信封」的写法在 shared-service-client 里仍有约 100 多处，未做无差别扫描改动（改动面大且需逐个核对上游返回形态），留作后续专项。
+
+### 第 63 轮补充 · rebase 后上游新增的 SCM 询价单端点缺注解/缺登记（契约假缺口 10 条）
+
+rebase 到 `37f59088a`（scm 询价单模块）后契约扫描立刻从「缺口 0」变成「未匹配 10」：`src/api/scm/inquiry.ts` 与 `priceComparison.ts` / `supplierQuote.ts` 已按真实接口写完，但后端只有路由没有文档，spec 里查不到。
+
+- `svc/scm/src/modules/purchase_inquiry.rs` 的 8 个 handler 全无 `#[utoipa::path]`，也不在 `svc/scm/src/modules/openapi.rs` 的 paths 列表里 → 补注解（按真实路由 `/inquiries`、`/inquiries/{id}`、`/inquiries/{id}/publish|close|cancel`，读写权限对齐 `ModulePermission::PurchaseOrderRead/Write`）并登记。
+- `DELETE /api/scm/quotes/{id}` 与 `DELETE /api/scm/comparisons/{id}` 注解本来就有，只是 `delete_quote` 漏登记、`delete_comparison` 登记重复（会导致 `__path_*` 重复定义编译失败）→ 补齐 `delete_quote`、去重 `delete_comparison`。
+- 重新生成 spec 并与本仓做 operation 级并集：**3852 paths / 5208 ops**（+5 paths / +9 ops），契约 **4835 调用 / 匹配 4586 / 缺口 0**，超集 **OK（无回退）**。
+- 同时发现「spec 领先运行时」的隐性坑：只重建 `openapi-gen` 不重建 `topems-server`，spec 会声明 404 的路由。已重建 server 并重启 8099 实测 `GET /api/scm/inquiries` 200（真实单据 `RFQ-20261129-007`），portal `/user` `/todos` `/dashboard/stats`、mobile `/notifications` 仍全 200，日志 400/403 为 0。冒烟 **1389 条 OK=1294 SOFT=95 FAIL=0 SKIP=1**（scm 31 条全 OK）。

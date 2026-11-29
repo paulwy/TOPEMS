@@ -359,6 +359,16 @@ async fn run_transition(
 
 // ─────────────────────────── 端点 ───────────────────────────
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/inquiries",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn list_inquiries(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -503,6 +513,16 @@ pub async fn list_inquiries(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/inquiries/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn get_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -540,6 +560,16 @@ pub async fn get_inquiry(
     ApiResponse::success(inquiry_json(&row, &refs, quote_count), "获取询价单成功")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries",
+    responses(
+        (status = 200, description = "Created", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn create_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -635,6 +665,16 @@ pub async fn create_inquiry(
     ApiResponse::success(payload, "创建询价单成功")
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn update_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -747,6 +787,16 @@ pub async fn update_inquiry(
     ApiResponse::success(payload, "更新询价单成功")
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn delete_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -808,6 +858,16 @@ pub async fn delete_inquiry(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries/{id}/publish",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn publish_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -817,6 +877,16 @@ pub async fn publish_inquiry(
     run_transition(&state, &claims, txn_arc, id, "publish").await
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries/{id}/close",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn close_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -826,6 +896,16 @@ pub async fn close_inquiry(
     run_transition(&state, &claims, txn_arc, id, "close").await
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inquiries/{id}/cancel",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inquiry"
+)]
 pub async fn cancel_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
