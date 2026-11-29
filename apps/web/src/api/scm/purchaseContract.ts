@@ -59,10 +59,7 @@ export const purchaseContractApi = {
     return apiClient.scm.post(`/purchase-contracts/${id}/cancel`, { remarks });
   },
 
-  terminate: async (
-    id: string,
-    remarks?: string
-  ): Promise<ApiResponse<PurchaseContractDetail>> => {
+  terminate: async (id: string, remarks?: string): Promise<ApiResponse<PurchaseContractDetail>> => {
     return apiClient.scm.post(`/purchase-contracts/${id}/terminate`, { remarks });
   },
 

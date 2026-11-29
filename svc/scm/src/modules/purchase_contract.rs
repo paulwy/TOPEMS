@@ -135,7 +135,7 @@ async fn replace_contract_items(
                 specification, unit, quantity, unit_price, amount,
                 delivery_date, remarks, tenant_id
             ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
-                      ROUND($7::numeric * COALESCE($8, 0), 2), $9::date, $10, $11)
+                      ROUND($7::numeric * COALESCE($8::numeric, 0), 2), $9::date, $10, $11)
             "#
         ))
         .bind(contract_id)

@@ -270,10 +270,17 @@ export default function ScmPurchaseContractPage() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={closeDialog} disabled={busy}>
+          <Button
+            onClick={closeDialog}
+            disabled={busy}
+          >
             {i18n.t('scm.purchase_contract.k73')}
           </Button>
-          <Button variant='contained' onClick={() => void submitDialog()} disabled={busy}>
+          <Button
+            variant='contained'
+            onClick={() => void submitDialog()}
+            disabled={busy}
+          >
             {i18n.t('scm.purchase_contract.k72')}
           </Button>
         </DialogActions>
