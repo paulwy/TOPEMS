@@ -1,0 +1,5 @@
+# 允许删除的迁移/回滚/发布脚本（一行一条路径，可后接 # 理由）
+#
+# 只有「前向迁移已承接效果」或「明确的改号」才可登记；误删一律恢复，不登记。
+# database/migrations/20261128005800_rls_catalog_write_guard_and_null_backfill.sql  # 改号 -> 20261201000000（仓库水位 20261129240000，内容逐字一致）
+# database/migrations/20261128005900_public_search_recent_tenant_column.sql        # 改号 -> 20261201001000（同上）

@@ -34,6 +34,13 @@ pre-commit:
       tags: database
       run: python3 scripts/ci/check-bare-user-table.py --changed-only
 
+    # [Gate DB] 迁移/回滚/发布脚本禁止静默删除（2026-11-29 事故）：
+    # e87b7bbc9 批量回退时删掉了并行分支的 wave6/5900 迁移与生产投放脚本，
+    # 生产已经应用、仓库却没有文件。删除必须在 allowlist 登记理由。
+    migration-deletion:
+      tags: database
+      run: python3 scripts/ci/check-migration-deletion.py --changed-only
+
     # [Gate A] Frontend lint (eslint + prettier)
     frontend-lint:
       tags: frontend lint
