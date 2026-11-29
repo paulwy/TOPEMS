@@ -85,6 +85,11 @@ export interface SchemaField {
   placeholder?: string;
   /** 选项（select/autocomplete 用） */
   options?: OptionsSource;
+  /**
+   * 异步搜索选项（autocomplete 用）：用户输入时按关键字重新查询，
+   * 用于选项总量超过单页上限、下拉里翻不到目标的场景。
+   */
+  optionsAsync?: (search: string) => Promise<Array<{ value: string; label: string }>>;
   /** 校验规则 */
   validation?: Array<{ type: string; value?: number | string | RegExp; message?: string }>;
   /** 字段联动：依赖的其他字段名 */
@@ -428,6 +433,7 @@ export function toFormField(field: SchemaField, mode: 'create' | 'edit' | 'view'
     defaultValue: field.defaultValue,
     disabled: isReadonly,
     options,
+    optionsAsync: field.optionsAsync,
     validation: field.validation as FormFieldConfig['validation'],
     colSpan: field.colSpan,
     dependsOn: field.dependsOn,

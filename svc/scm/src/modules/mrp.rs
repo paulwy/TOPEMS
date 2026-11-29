@@ -650,7 +650,7 @@ pub async fn compute_mrp(
             COALESCE(i.quantity, 0) as current_stock,
             (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) as required_quantity,
             GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) as suggested_quantity,
-            s.id as supplier_id,
+            s.supplier_id as supplier_id,
             s.name as supplier_name,
             s.lead_time_days,
             CASE 
@@ -696,14 +696,36 @@ pub async fn compute_mrp(
             GROUP BY material_code
         ) i ON m.material_code = i.material_code
         LEFT JOIN (
-            SELECT DISTINCT ON (sp.material_code) sp.id as id,
-                   CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
-                   s.lead_time_days as lead_time_days, sp.material_code as material_code
-            FROM scm.supplier_products sp
-            JOIN scm.suppliers s ON sp.supplier_id = s.id
-            WHERE s.status = 'active'
-              AND s.tenant_id = $7::uuid
-            ORDER BY sp.material_code, sp.priority
+            -- T46：优先用供应商-物料维护关系；未维护时回退到该物料最近一次采购的供应商，
+            -- 否则生成的采购建议没有供应商，转采购申请后再也转不出订单。
+            SELECT DISTINCT ON (src.material_code)
+                   src.material_code, src.supplier_id, src.name, src.lead_time_days
+            FROM (
+                SELECT sp.material_code as material_code,
+                       sp.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
+                       s.lead_time_days as lead_time_days,
+                       0 as source_rank
+                FROM scm.supplier_products sp
+                JOIN scm.suppliers s ON sp.supplier_id = s.id
+                WHERE s.status = 'active'
+                  AND s.tenant_id = $7::uuid
+                  AND sp.material_code IS NOT NULL
+                  AND sp.deleted_at IS NULL
+                UNION ALL
+                SELECT pi.product_code as material_code,
+                       po.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s2.name_en, s2.name) ELSE s2.name END as name,
+                       s2.lead_time_days as lead_time_days,
+                       1 as source_rank
+                FROM scm.purchase_items pi
+                JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
+                JOIN scm.suppliers s2 ON s2.id = po.supplier_id
+                WHERE pi.deleted_at IS NULL
+                  AND pi.product_code IS NOT NULL
+                  AND po.tenant_id = $7::uuid
+            ) src
+            ORDER BY src.material_code, src.source_rank
         ) s ON m.material_code = s.material_code
         WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
           -- T45：库存已覆盖需求时建议量为 0，这类建议没有执行价值，不再落库
@@ -1143,6 +1165,60 @@ pub async fn reject_suggestion(
     ApiResponse::success(mrp_suggestion_row_to_json(&row), "MRP建议已驳回")
 }
 
+/// T46：建议没带供应商时，按"供应商-物料关系 → 该物料最近一次采购"回退取一个，
+/// 避免生成的采购申请注定无法转订单。
+async fn resolve_supplier_for_material(
+    txn: &mut sqlx::PgConnection,
+    material_code: &str,
+    tenant_bind: Uuid,
+) -> Option<Uuid> {
+    let by_relation = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT sp.supplier_id
+        FROM scm.supplier_products sp
+        JOIN scm.suppliers s ON s.id = sp.supplier_id
+        WHERE sp.material_code = $1
+          AND sp.deleted_at IS NULL
+          AND s.status = 'active'
+          AND s.tenant_id = $2::uuid
+        ORDER BY sp.priority
+        LIMIT 1
+        "#
+    ))
+    .bind(material_code)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *txn)
+    .await
+    .ok()
+    .flatten();
+
+    if by_relation.is_some() {
+        return by_relation;
+    }
+
+    sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT po.supplier_id
+        FROM scm.purchase_items pi
+        JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
+        WHERE pi.product_code = $1
+          AND pi.deleted_at IS NULL
+          AND po.tenant_id = $2::uuid
+          AND po.supplier_id IS NOT NULL
+        ORDER BY pi.created_at DESC
+        LIMIT 1
+        "#
+    ))
+    .bind(material_code)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *txn)
+    .await
+    .ok()
+    .flatten()
+}
+
 /// 由 MRP 建议生成采购申请（采购申请的"申请→订单"链路已存在，
 /// 这里只负责把建议转成一张带明细的草稿申请，并回写建议状态）
 #[utoipa::path(
@@ -1231,8 +1307,8 @@ pub async fn suggestion_to_requisition(
     let unit: Option<String> = existing.try_get("unit").ok();
     let spec: Option<String> = existing.try_get("specification").ok();
     let qty: f64 = existing.try_get("suggested_quantity").unwrap_or(0.0);
-    let supplier_id: Option<Uuid> = existing.try_get("supplier_id").ok();
-    let supplier_name: Option<String> = existing.try_get("supplier_name").ok();
+    let mut supplier_id: Option<Uuid> = existing.try_get("supplier_id").ok();
+    let mut supplier_name: Option<String> = existing.try_get("supplier_name").ok();
     let suggestion_number: String = existing
         .try_get::<String, _>("suggestion_number")
         .unwrap_or_default();
@@ -1242,6 +1318,41 @@ pub async fn suggestion_to_requisition(
             "建议数量为 0，无需生成采购申请".to_string(),
         ));
     }
+
+    // T46：建议没带供应商时回退取一个，否则申请在"转订单"环节必然被拦
+    if supplier_id.is_none() {
+        supplier_id = resolve_supplier_for_material(&mut **txn, &material_code, tenant_bind).await;
+        if supplier_id.is_some() && supplier_name.is_none() {
+            supplier_name = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+                "scm",
+                "SELECT name FROM scm.suppliers WHERE id = $1 AND deleted_at IS NULL"
+            ))
+            .bind(supplier_id)
+            .fetch_optional(&mut **txn)
+            .await
+            .ok()
+            .flatten();
+        }
+    }
+
+    // T46：带出供应商报价，避免生成的申请/订单金额恒为 0
+    let unit_price: f64 = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COALESCE(unit_price, 0)::float8
+        FROM scm.supplier_products
+        WHERE material_code = $1 AND deleted_at IS NULL AND supplier_id IS NOT NULL
+        ORDER BY priority
+        LIMIT 1
+        "#
+    ))
+    .bind(&material_code)
+    .fetch_optional(&mut **txn)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(0.0);
+    let total_amount = (qty * unit_price * 100.0).round() / 100.0;
 
     let requisition_id = Uuid::new_v4();
     let requisition_no = format!(
@@ -1266,7 +1377,7 @@ pub async fn suggestion_to_requisition(
     .bind("MRP 自动生成")
     .bind(now)
     .bind(now + chrono::Duration::days(7))
-    .bind(0.0_f64)
+    .bind(total_amount)
     .bind(supplier_id)
     .bind(&supplier_name)
     .bind(format!("来源 MRP 建议：{suggestion_number}"))
@@ -1285,8 +1396,8 @@ pub async fn suggestion_to_requisition(
         r#"
         INSERT INTO scm.purchase_requisition_items
         (id, requisition_id, line_no, product_code, item_name, specification, unit,
-         quantity, total_price, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, 1, $3, $4, $5, $6, $7::numeric, 0, $8, $8, $9)
+         quantity, unit_price, total_price, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, 1, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $10, $11)
         "#
     ))
     .bind(Uuid::new_v4())
@@ -1296,6 +1407,8 @@ pub async fn suggestion_to_requisition(
     .bind(&spec)
     .bind(&unit)
     .bind(qty)
+    .bind(unit_price)
+    .bind(total_amount)
     .bind(now)
     .bind(tenant_bind)
     .execute(&mut **txn)
@@ -1354,15 +1467,26 @@ pub async fn suggestion_to_requisition(
     )
     .await;
 
+    let message = if supplier_id.is_some() {
+        format!("已生成采购申请 {requisition_no}")
+    } else {
+        format!(
+            "已生成采购申请 {requisition_no}，但该物料尚未匹配供应商，请在申请中补选后再转采购订单"
+        )
+    };
+
     ApiResponse::success(
         serde_json::json!({
             "requisition_id": requisition_id,
             "requisition_no": requisition_no,
             "suggestion_id": id,
             "quantity": qty,
-            "material_code": material_code
+            "material_code": material_code,
+            "supplier_id": supplier_id,
+            "supplier_name": supplier_name,
+            "supplier_missing": supplier_id.is_none()
         }),
-        &format!("已生成采购申请 {requisition_no}"),
+        &message,
     )
 }
 

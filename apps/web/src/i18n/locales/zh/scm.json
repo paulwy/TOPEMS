@@ -768,8 +768,8 @@
   "scm.purchase_requisition.k48": "新增采购申请",
   "scm.purchase_requisition.k49": "编辑采购申请",
   "scm.purchase_requisition.k50": "采购申请详情",
-  "scm.purchase_requisition.k51": "申请明细",
-  "scm.purchase_requisition.k52": "新增明细",
+  "scm.purchase_requisition.k51": "供应商",
+  "scm.purchase_requisition.k52": "供应商名称",
   "scm.supplier.k0": "供应商管理",
   "scm.supplier.k1": "管理供应商基础信息，包括编码、名称、分类、级别、联系方式等",
   "scm.supplier.k2": "供应商编码",
@@ -1275,5 +1275,12 @@
   "scm.mrp_plan_page.k29": "录入失败",
   "scm.mrp_plan_page.k30": "留空使用默认值；需求来源为空时不会生成建议",
   "scm.mrp_suggestion_page.e4": "已生成采购申请：{{v1}}",
-  "scm.mrp_suggestion_page.e5": "已驳回 {{v1}} 条建议"
+  "scm.mrp_suggestion_page.e5": "已驳回 {{v1}} 条建议",
+  "scm.purchase_requisition.k91": "提交审批",
+  "scm.purchase_requisition.k92": "已提交审批",
+  "scm.purchase_requisition.k93": "审批通过",
+  "scm.purchase_requisition.k94": "已审批通过",
+  "scm.purchase_requisition.k95": "驳回",
+  "scm.purchase_requisition.k96": "操作失败",
+  "scm.purchase_requisition.k97": "已驳回"
 }

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { List, ShoppingCart } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { CheckCircle2, List, Send, ShoppingCart, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -12,6 +12,7 @@ import PurchaseRequisitionConvertDialog from '@/components/scm/PurchaseRequisiti
 import PurchaseRequisitionItemsDialog from '@/components/scm/PurchaseRequisitionItemsDialog';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseRequisitions);
@@ -30,8 +31,72 @@ export default function PurchaseRequisitionPage() {
   const [convertTarget, setConvertTarget] = useState<PurchaseRequisition | null>(null);
   const [itemsTarget, setItemsTarget] = useState<PurchaseRequisition | null>(null);
 
+  // T46：草稿提不出、审批没入口 —— 之前页面上只有「编辑」能改 status，等于绕过审批流程，
+  // 这里把 提交 / 通过 / 驳回 三个真实动作接到后端状态机。
+  const addNotification = useNotificationStore((state) => state.addNotification);
+
+  const runWorkflowAction = useCallback(
+    async (
+      id: string,
+      action: 'submit' | 'approve' | 'reject',
+      successText: string
+    ) => {
+      const api = scmApi.purchaseRequisitions;
+      try {
+        const res =
+          action === 'submit'
+            ? await api.submit(id)
+            : action === 'approve'
+              ? await api.approve(id)
+              : await api.reject(id);
+        if (res && res.success === false) {
+          throw new Error(res.message || successText);
+        }
+        addNotification({ type: 'success', title: successText, message: '' });
+        void queryClient.invalidateQueries();
+      } catch (error) {
+        addNotification({
+          type: 'error',
+          title: i18n.t('scm.purchase_requisition.k96'),
+          message: error instanceof Error ? error.message : String(error ?? ''),
+        });
+      }
+    },
+    [addNotification, queryClient]
+  );
+
   const customRowActions: RowAction[] = useMemo(
     () => [
+      {
+        key: 'submit',
+        label: i18n.t('scm.purchase_requisition.k91'),
+        icon: <Send size={16} />,
+        color: 'primary',
+        show: (row) => (row as { status?: string }).status === 'draft',
+        onClick: (row) => {
+          void runWorkflowAction(String((row as { id?: string }).id), 'submit', i18n.t('scm.purchase_requisition.k92'));
+        },
+      },
+      {
+        key: 'approve',
+        label: i18n.t('scm.purchase_requisition.k93'),
+        icon: <CheckCircle2 size={16} />,
+        color: 'success',
+        show: (row) => (row as { status?: string }).status === 'pending',
+        onClick: (row) => {
+          void runWorkflowAction(String((row as { id?: string }).id), 'approve', i18n.t('scm.purchase_requisition.k94'));
+        },
+      },
+      {
+        key: 'reject',
+        label: i18n.t('scm.purchase_requisition.k95'),
+        icon: <XCircle size={16} />,
+        color: 'error',
+        show: (row) => (row as { status?: string }).status === 'pending',
+        onClick: (row) => {
+          void runWorkflowAction(String((row as { id?: string }).id), 'reject', i18n.t('scm.purchase_requisition.k97'));
+        },
+      },
       {
         key: 'convert-to-order',
         label: i18n.t('scm.purchase_requisition.k53'),
@@ -53,7 +118,7 @@ export default function PurchaseRequisitionPage() {
         },
       },
     ],
-    []
+    [runWorkflowAction]
   );
 
   return (

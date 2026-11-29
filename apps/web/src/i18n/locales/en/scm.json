@@ -764,8 +764,8 @@
   "scm.purchase_requisition.k48": "Add Purchase Application",
   "scm.purchase_requisition.k49": "Edit Purchase Application",
   "scm.purchase_requisition.k50": "Purchase Application Details",
-  "scm.purchase_requisition.k51": "Application Details",
-  "scm.purchase_requisition.k52": "Add Detail",
+  "scm.purchase_requisition.k51": "Supplier",
+  "scm.purchase_requisition.k52": "Supplier Name",
   "scm.supplier.k0": "Supplier Management",
   "scm.supplier.k1": "Manage supplier basic information, including code, name, category, level, contact information, etc.",
   "scm.supplier.k2": "Supplier Code",
@@ -2148,5 +2148,12 @@
   "scm.mrp_plan_page.k29": "Save failed",
   "scm.mrp_plan_page.k30": "Leave blank to use defaults; no suggestions are generated without demand sources",
   "scm.mrp_suggestion_page.e4": "Purchase requisitions created: {{v1}}",
-  "scm.mrp_suggestion_page.e5": "Rejected {{v1}} suggestions"
+  "scm.mrp_suggestion_page.e5": "Rejected {{v1}} suggestions",
+  "scm.purchase_requisition.k91": "Submit for Approval",
+  "scm.purchase_requisition.k92": "Submitted for approval",
+  "scm.purchase_requisition.k93": "Approve",
+  "scm.purchase_requisition.k94": "Approved",
+  "scm.purchase_requisition.k95": "Reject",
+  "scm.purchase_requisition.k96": "Action failed",
+  "scm.purchase_requisition.k97": "Rejected"
 }

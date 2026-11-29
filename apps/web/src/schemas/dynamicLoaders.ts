@@ -64,13 +64,46 @@ export async function loadSrmSupplierOptions(): Promise<SelectOption[]> {
 }
 
 /** SCM 供应商（scm 自己的供应商台账） */
+async function fetchScmSupplierOptions(search?: string): Promise<SelectOption[]> {
+  // T46：后端 page_size 上限 100，而供应商常有 200+ 家 —— 只取第一页会让编辑表单里
+  // "找不到某家供应商"。这里不带搜索词时翻页取全量（上限 300），带搜索词时按名称过滤。
+  const pageSize = 100;
+  const collect = async (page: number) => {
+    const res = await supplierApi.list({
+      page,
+      page_size: pageSize,
+      ...(search ? { search } : {}),
+    });
+    const data = (res as { data?: unknown })?.data;
+    const rows = pickRows(data, ['items', 'suppliers']);
+    const total =
+      (data as { total?: number } | undefined)?.total ??
+      (data as { total_count?: number } | undefined)?.total_count ??
+      0;
+    return { rows, total };
+  };
+
+  const first = await collect(1);
+  let rows = first.rows;
+  if (!search && first.rows.length >= pageSize && first.total > pageSize) {
+    const pages = Math.min(Math.ceil(Math.min(first.total, 300) / pageSize), 3);
+    for (let page = 2; page <= pages; page += 1) {
+      const next = await collect(page);
+      if (next.rows.length === 0) break;
+      rows = rows.concat(next.rows);
+    }
+  }
+  return toOptions(rows, ['name', 'short_name', 'supplier_no']);
+}
+
+/** 动态下拉（不接收搜索词，拉全量，供 schema.dynamicOptions 使用） */
 export async function loadScmSupplierOptions(): Promise<SelectOption[]> {
-  const res = await supplierApi.list({ page: 1, page_size: 200 });
-  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'suppliers']), [
-    'name',
-    'short_name',
-    'supplier_no',
-  ]);
+  return fetchScmSupplierOptions();
+}
+
+/** 可搜索下拉（autocomplete 用，按名称关键字查询） */
+export async function loadScmSupplierOptionsBySearch(search: string): Promise<SelectOption[]> {
+  return fetchScmSupplierOptions(search);
 }
 
 /** SCM 采购订单（送货预约要挂到具体订单上） */

@@ -1,7 +1,12 @@
 import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
-import { loadHrmDepartmentOptions, loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
+import {
+  loadHrmDepartmentOptions,
+  loadHrmEmployeeOptions,
+  loadScmSupplierOptions,
+  loadScmSupplierOptionsBySearch,
+} from '@/schemas/dynamicLoaders';
 
 export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   entity: 'purchaseRequisition',
@@ -27,6 +32,11 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
       field: 'department_id',
       queryKey: ['hrm', 'departments', 'forRequisition'],
       loader: loadHrmDepartmentOptions,
+    },
+    {
+      field: 'supplier_id',
+      queryKey: ['scm', 'suppliers', 'forRequisition'],
+      loader: loadScmSupplierOptions,
     },
   ],
 
@@ -59,6 +69,23 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
       label: i18n.t('scm.purchase_requisition.k12'),
       type: 'select',
       listWidth: 160,
+    },
+    {
+      // T46：转采购订单要求申请必须有供应商，表单必须能选，否则 approved 的申请永远转不出订单。
+      // 供应商常有 200+ 家，超过单页上限，用 autocomplete 支持按名称搜索。
+      name: 'supplier_id',
+      label: i18n.t('scm.purchase_requisition.k51'),
+      type: 'autocomplete',
+      listWidth: 180,
+      optionsAsync: loadScmSupplierOptionsBySearch,
+    },
+    {
+      name: 'supplier_name',
+      label: i18n.t('scm.purchase_requisition.k52'),
+      type: 'text',
+      readonlyOnEdit: true,
+      hideInForm: true,
+      listWidth: 180,
     },
     {
       name: 'remarks',
@@ -112,7 +139,7 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   ],
 
   list: {
-    columns: ['requisition_no', 'title', 'request_date', 'priority', 'status'],
+    columns: ['requisition_no', 'title', 'request_date', 'supplier_name', 'priority', 'status'],
     searchFields: ['requisition_no', 'title'],
     pageSize: 10,
     statusBadge: {
@@ -169,7 +196,15 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('scm.purchase_requisition.k46'),
-      fields: ['title', 'request_date', 'applicant_id', 'department_id', 'priority', 'status'],
+      fields: [
+        'title',
+        'request_date',
+        'applicant_id',
+        'department_id',
+        'supplier_id',
+        'priority',
+        'status',
+      ],
     },
     {
       title: i18n.t('scm.purchase_requisition.k47'),

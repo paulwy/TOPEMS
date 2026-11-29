@@ -235,8 +235,10 @@ pub async fn create_requisition(
         r#"
         INSERT INTO scm.purchase_requisitions (
             requisition_no, title, applicant_id, department_id,
-            request_date, required_date, priority, supplier_id, remarks, status, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+            request_date, required_date, priority, supplier_id, supplier_name, remarks, status, tenant_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+            (SELECT name FROM scm.suppliers WHERE id = $8 AND deleted_at IS NULL),
+            $9, $10, $11)
         RETURNING *
         "#
     ))
@@ -413,6 +415,8 @@ pub async fn update_requisition(
             required_date = COALESCE($2, required_date),
             priority = COALESCE($3, priority),
             supplier_id = COALESCE($4, supplier_id),
+            supplier_name = CASE WHEN $4::uuid IS NULL THEN supplier_name
+                                 ELSE (SELECT name FROM scm.suppliers WHERE id = $4 AND deleted_at IS NULL) END,
             status = COALESCE($5, status),
             remarks = COALESCE($6, remarks)
         WHERE id = $7 AND deleted_at IS NULL AND tenant_id = $8::uuid
@@ -948,7 +952,8 @@ pub async fn convert_to_order(
     }
     if requisition.supplier_id.is_none() {
         return ApiResponse::from(TopemsError::ValidationFailed(
-            "采购申请缺少供应商，无法生成采购订单".to_string(),
+            "采购申请缺少供应商：请在该采购申请的编辑表单中补选供应商，再执行转采购订单"
+                .to_string(),
         ));
     }
 
