@@ -24,14 +24,14 @@ export interface HazardousMaterial {
 
 export interface HazardousMaterialCategory {
   id: string;
-  category_code: string;
+  code: string | null;
   name: string;
-  parentId: string | null;
   description: string | null;
-  hazardlevel: string | null;
+  hazard_level: string | null;
+  status: 'active' | 'inactive';
   sort_order: number;
-  created_at: string;
-  updated_at: string;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface HazardousMaterialInventory {
@@ -55,24 +55,21 @@ export interface HazardousMaterialInventory {
 
 export interface HazardousMaterialMovement {
   id: string;
-  movement_no: string;
+  record_no: string;
   material_id: string;
   material_name: string;
-  movement_type: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
+  record_type: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
   quantity: number;
   unit: string | null;
   batch_no: string | null;
-  source_location: string | null;
-  target_location: string | null;
-  handler: string | null;
-  movement_date: string | null;
-  reason: string | null;
+  related_order: string | null;
   operator: string | null;
-  approver: string | null;
-  status: 'pending' | 'approved' | 'completed' | 'rejected';
-  attachments: string[] | null;
-  created_at: string;
-  updated_at: string;
+  operation_time: string | null;
+  from_location: string | null;
+  to_location: string | null;
+  recipient: string | null;
+  remarks: string | null;
+  created_at: string | null;
 }
 
 export interface MSDS {
@@ -83,6 +80,7 @@ export interface MSDS {
   product_name: string | null;
   manufacturer: string | null;
   emergency_phone: string | null;
+  hazard_no?: string | null;
   hazard_identification: string | null;
   composition_info: string | null;
   first_aid_measures: string | null;
@@ -99,8 +97,8 @@ export interface MSDS {
   regulatory_info: string | null;
   other_info: string | null;
   file_url: string | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 export interface CreateHazardousMaterialRequest {
@@ -138,20 +136,20 @@ export interface UpdateHazardousMaterialRequest {
 }
 
 export interface CreateHazardousMaterialCategoryRequest {
-  category_code: string;
+  code?: string | null;
   name: string;
-  parentId?: string | null;
   description?: string | null;
-  hazardlevel?: string | null;
+  hazard_level?: string | null;
+  status?: 'active' | 'inactive';
   sort_order?: number;
 }
 
 export interface UpdateHazardousMaterialCategoryRequest {
-  category_code?: string;
+  code?: string | null;
   name?: string;
-  parentId?: string | null;
   description?: string | null;
-  hazardlevel?: string | null;
+  hazard_level?: string | null;
+  status?: 'active' | 'inactive';
   sort_order?: number;
 }
 
@@ -181,40 +179,40 @@ export interface UpdateHazardousMaterialInventoryRequest {
 
 export interface CreateHazardousMaterialMovementRequest {
   material_id: string;
-  movement_type: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
+  record_type: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
   quantity: number;
   unit?: string | null;
   batch_no?: string | null;
-  source_location?: string | null;
-  target_location?: string | null;
-  handler?: string | null;
-  movement_date?: string | null;
-  reason?: string | null;
+  related_order?: string | null;
   operator?: string | null;
-  attachments?: string[] | null;
-  status?: 'pending' | 'approved' | 'completed' | 'rejected';
+  operation_time?: string | null;
+  from_location?: string | null;
+  to_location?: string | null;
+  recipient?: string | null;
+  remarks?: string | null;
 }
 
 export interface UpdateHazardousMaterialMovementRequest {
-  movement_type?: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
+  material_id?: string;
+  record_type?: 'in' | 'out' | 'transfer' | 'return' | 'scrap';
   quantity?: number;
-  source_location?: string | null;
-  target_location?: string | null;
-  handler?: string | null;
-  movement_date?: string | null;
-  reason?: string | null;
-  approver?: string | null;
-  status?: 'pending' | 'approved' | 'completed' | 'rejected';
-  attachments?: string[] | null;
+  unit?: string | null;
+  batch_no?: string | null;
+  related_order?: string | null;
+  operator?: string | null;
+  operation_time?: string | null;
+  from_location?: string | null;
+  to_location?: string | null;
+  recipient?: string | null;
+  remarks?: string | null;
 }
 
 export interface CreateMSDSRequest {
-  material_id: string;
-  material_name: string;
   version?: string | null;
   product_name?: string | null;
   manufacturer?: string | null;
   emergency_phone?: string | null;
+  hazard_no?: string | null;
   hazard_identification?: string | null;
   composition_info?: string | null;
   first_aid_measures?: string | null;
@@ -230,7 +228,6 @@ export interface CreateMSDSRequest {
   transport_info?: string | null;
   regulatory_info?: string | null;
   other_info?: string | null;
-  file_url?: string | null;
 }
 
 export interface UpdateMSDSRequest {
@@ -238,6 +235,7 @@ export interface UpdateMSDSRequest {
   product_name?: string | null;
   manufacturer?: string | null;
   emergency_phone?: string | null;
+  hazard_no?: string | null;
   hazard_identification?: string | null;
   composition_info?: string | null;
   first_aid_measures?: string | null;
@@ -253,7 +251,6 @@ export interface UpdateMSDSRequest {
   transport_info?: string | null;
   regulatory_info?: string | null;
   other_info?: string | null;
-  file_url?: string | null;
 }
 
 export interface HazardousMaterialListQueryParams extends ListQueryParams {

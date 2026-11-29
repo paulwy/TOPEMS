@@ -295,6 +295,15 @@ export async function loadEhsCheckPlanOptions(): Promise<SelectOption[]> {
   ]);
 }
 
+/** 危险品下拉（出入库流水 / MSDS 关联 material_id）。 */
+export async function loadEhsHazardousMaterialOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/hazardous-materials');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'materials']), [
+    'name',
+    'material_no',
+  ]);
+}
+
 /** 职业病危害因素下拉（检测记录关联 factor_id）。 */
 export async function loadEhsHazardFactorOptions(): Promise<SelectOption[]> {
   const res = await apiClient.ehs.get('/occupational-diseases/factors');

@@ -10,6 +10,8 @@ import {
   DialogActions,
   Button,
   useTheme,
+  Tabs,
+  Tab,
 } from '@mui/material';
 import i18n from '@/i18n';
 import { FlaskConical, AlertTriangle, Package, Clock, FileWarning } from 'lucide-react';
@@ -17,13 +19,24 @@ import { useQuery } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
-import { hazardousMaterialSchema } from '@/schemas/ehs';
+import {
+  hazardousMaterialSchema,
+  materialMovementSchema,
+  materialMsdsSchema,
+  materialCategorySchema,
+} from '@/schemas/ehs';
 import { hazardousMaterialApi } from '@/api/ehs';
 import type {
   HazardousMaterial,
   MSDS,
   CreateHazardousMaterialRequest,
   UpdateHazardousMaterialRequest,
+  CreateHazardousMaterialMovementRequest,
+  UpdateHazardousMaterialMovementRequest,
+  CreateMSDSRequest,
+  UpdateMSDSRequest,
+  CreateHazardousMaterialCategoryRequest,
+  UpdateHazardousMaterialCategoryRequest,
 } from '@/api/ehs/types/hazardousMaterial';
 import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
@@ -53,6 +66,51 @@ const materialAdapter = createCrudPageAdapter<
   CreateHazardousMaterialRequest,
   UpdateHazardousMaterialRequest
 >(materialApi);
+
+const movementApi = {
+  list: (params?: { search?: string }) =>
+    hazardousMaterialApi.listHazardousMaterialMovements({ search: params?.search }),
+  create: (data: CreateHazardousMaterialMovementRequest) =>
+    hazardousMaterialApi.createHazardousMaterialMovement(data),
+  update: (id: string, data: Partial<UpdateHazardousMaterialMovementRequest>) =>
+    hazardousMaterialApi.updateHazardousMaterialMovement(id, data),
+  delete: (id: string) => hazardousMaterialApi.deleteHazardousMaterialMovement(id),
+};
+
+const movementAdapter = createCrudPageAdapter<
+  import('@/api/ehs/types/hazardousMaterial').HazardousMaterialMovement,
+  CreateHazardousMaterialMovementRequest,
+  UpdateHazardousMaterialMovementRequest
+>(movementApi);
+
+const msdsApi = {
+  list: (params?: { search?: string }) => hazardousMaterialApi.listMSDS({ search: params?.search }),
+  create: (data: CreateMSDSRequest & { material_id: string }) =>
+    hazardousMaterialApi.createMSDS(data.material_id, data),
+  update: (id: string, data: Partial<UpdateMSDSRequest>) => hazardousMaterialApi.updateMSDS(id, data),
+  delete: (id: string) => hazardousMaterialApi.deleteMSDS(id),
+};
+
+const msdsAdapter = createCrudPageAdapter<
+  MSDS,
+  CreateMSDSRequest & { material_id: string },
+  UpdateMSDSRequest
+>(msdsApi);
+
+const categoryApi = {
+  list: () => hazardousMaterialApi.listHazardousMaterialCategories(),
+  create: (data: CreateHazardousMaterialCategoryRequest) =>
+    hazardousMaterialApi.createHazardousMaterialCategory(data),
+  update: (id: string, data: Partial<UpdateHazardousMaterialCategoryRequest>) =>
+    hazardousMaterialApi.updateHazardousMaterialCategory(id, data),
+  delete: (id: string) => hazardousMaterialApi.deleteHazardousMaterialCategory(id),
+};
+
+const categoryAdapter = createCrudPageAdapter<
+  import('@/api/ehs/types/hazardousMaterial').HazardousMaterialCategory,
+  CreateHazardousMaterialCategoryRequest,
+  UpdateHazardousMaterialCategoryRequest
+>(categoryApi);
 
 const StatCard: React.FC<{
   label: string;
@@ -104,6 +162,7 @@ const EhsHazardousMaterialPage: React.FC = () => {
   const theme = useTheme();
   const { t } = useTranslation();
   const addNotification = useNotificationStore((state) => state.addNotification);
+  const [tab, setTab] = useState(0);
 
   // 统计数据查询（使用 schema entity 作为 key 前缀，CRUD 变更会自动失效）
   const { data: allMaterialsData } = useQuery({
@@ -245,6 +304,39 @@ const EhsHazardousMaterialPage: React.FC = () => {
       }}
       maxWidth='xl'
     >
+      <Tabs
+        value={tab}
+        onChange={(_, v) => setTab(v)}
+        sx={{ mb: 3, borderBottom: 1, borderColor: 'divider' }}
+      >
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<FlaskConical size={16} />}
+          iconPosition='start'
+          label={hazardousMaterialSchema.title}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<Package size={16} />}
+          iconPosition='start'
+          label={materialMovementSchema.title}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<FileWarning size={16} />}
+          iconPosition='start'
+          label={materialMsdsSchema.title}
+        />
+        <Tab
+          sx={{ textTransform: 'none', fontWeight: 600 }}
+          icon={<Clock size={16} />}
+          iconPosition='start'
+          label={materialCategorySchema.title}
+        />
+      </Tabs>
+
+      {tab === 0 && (
+        <>
       <CrudPage
         schema={hazardousMaterialSchema}
         apiAdapter={materialAdapter}
@@ -405,6 +497,35 @@ const EhsHazardousMaterialPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+        </>
+      )}
+
+      {tab === 1 && (
+        <CrudPage
+          schema={materialMovementSchema}
+          apiAdapter={movementAdapter}
+          breadcrumbs={[{ label: t('ehs.title') }, { label: materialMovementSchema.title }]}
+          detailMaxWidth='md'
+        />
+      )}
+
+      {tab === 2 && (
+        <CrudPage
+          schema={materialMsdsSchema}
+          apiAdapter={msdsAdapter}
+          breadcrumbs={[{ label: t('ehs.title') }, { label: materialMsdsSchema.title }]}
+          detailMaxWidth='md'
+        />
+      )}
+
+      {tab === 3 && (
+        <CrudPage
+          schema={materialCategorySchema}
+          apiAdapter={categoryAdapter}
+          breadcrumbs={[{ label: t('ehs.title') }, { label: materialCategorySchema.title }]}
+          detailMaxWidth='md'
+        />
+      )}
     </PageContainer>
   );
 };

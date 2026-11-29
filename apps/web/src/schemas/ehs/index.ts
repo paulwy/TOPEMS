@@ -18,3 +18,6 @@ export { inspectionPlanSchema, inspectionRecordSchema } from './check';
 export { hazardFactorSchema } from './hazardFactor';
 export { hazardDetectionRecordSchema } from './hazardDetection';
 export { protectionMeasureSchema } from './protectionMeasure';
+export { materialMovementSchema } from './materialMovement';
+export { materialMsdsSchema } from './materialMsds';
+export { materialCategorySchema } from './materialCategory';
