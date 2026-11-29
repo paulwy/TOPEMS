@@ -3,7 +3,8 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use chrono::DateTime;
+use chrono::{DateTime, Utc};
+use sqlx::PgConnection;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
@@ -841,7 +842,7 @@ pub async fn convert_to_order(
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-) -> ApiResponse<PurchaseRequisition> {
+) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -865,33 +866,257 @@ pub async fn convert_to_order(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let requisition = sqlx::query_as::<_, PurchaseRequisition>(
-        only_own_schema_query!("scm", "UPDATE scm.purchase_requisitions SET status = $1 WHERE id = $2 AND deleted_at IS NULL AND status = 'approved' AND tenant_id = $3::uuid RETURNING *"),
-    )
+
+    // 锁住申请行，避免并发重复转单
+    let requisition = sqlx::query_as::<_, PurchaseRequisition>(only_own_schema_query!(
+        "scm",
+        "SELECT * FROM scm.purchase_requisitions \
+         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL \
+         FOR UPDATE"
+    ))
+    .bind(requisition_id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let requisition = match requisition {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("采购申请不存在".to_string()))
+        }
+        Err(e) => {
+            tracing::error!("查询采购申请失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询采购申请失败".to_string()));
+        }
+    };
+
+    // 已转单：幂等返回既有订单（软删后可重新生成）
+    if let Some(existing) = load_requisition_order(txn, requisition_id, tenant_bind).await {
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("rls commit failed: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
+        }
+        return ApiResponse::success(
+            serde_json::json!({
+                "created": false,
+                "order": existing,
+                "requisition": requisition,
+            }),
+            "该采购申请已生成采购订单",
+        );
+    }
+
+    if requisition.status != PurchaseRequisitionStatus::Approved.as_db_str() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "只有已审批的采购申请可以转采购订单".to_string(),
+        ));
+    }
+    if requisition.supplier_id.is_none() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "采购申请缺少供应商，无法生成采购订单".to_string(),
+        ));
+    }
+
+    let supplier_id = requisition.supplier_id.unwrap_or_default();
+    let currency = requisition
+        .currency
+        .clone()
+        .filter(|c| !c.trim().is_empty())
+        .unwrap_or_else(|| "CNY".to_string());
+    let remarks = format!(
+        "由采购申请 {} 转入",
+        requisition
+            .requisition_no
+            .clone()
+            .unwrap_or_else(|| requisition_id.to_string())
+    );
+    let day = Utc::now().format("%Y%m%d").to_string();
+
+    let mut created: Option<(Uuid, String, Option<f64>)> = None;
+    let mut last_error: Option<sqlx::Error> = None;
+    for _ in 0..8 {
+        let po_no = match next_order_no(txn, tenant_bind, &day).await {
+            Ok(no) => no,
+            Err(e) => {
+                tracing::error!("生成采购单号失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("生成采购单号失败".to_string()));
+            }
+        };
+        let inserted = sqlx::query_as::<_, (Uuid, String, Option<f64>)>(only_own_schema_query!(
+            "scm",
+            "INSERT INTO scm.purchase_orders \
+             (po_no, supplier_id, order_date, expected_date, total_amount, currency, status, \
+              remarks, requisition_id, created_by, tenant_id) \
+             VALUES ($1, $2, now(), $3, $4, $5, 'draft', $6, $7, $8, $9::uuid) \
+             RETURNING id, po_no, total_amount::float8"
+        ))
+        .bind(&po_no)
+        .bind(supplier_id)
+        .bind(requisition.required_date)
+        .bind(requisition.total_amount)
+        .bind(&currency)
+        .bind(&remarks)
+        .bind(requisition_id)
+        .bind(None::<Uuid>)
+        .bind(tenant_bind)
+        .fetch_one(&mut **txn)
+        .await;
+
+        match inserted {
+            Ok(row) => {
+                created = Some(row);
+                break;
+            }
+            Err(e) if is_unique_violation(&e) => {
+                // 并发已建单 → 优先返回既有单
+                if let Some(existing) =
+                    load_requisition_order(txn, requisition_id, tenant_bind).await
+                {
+                    if let Some(t) = guard.take() {
+                        if let Err(e) = t.commit().await {
+                            tracing::error!("rls commit failed: {}", e);
+                            return ApiResponse::server_error("提交事务失败");
+                        }
+                    }
+                    return ApiResponse::success(
+                        serde_json::json!({
+                            "created": false,
+                            "order": existing,
+                            "requisition": requisition,
+                        }),
+                        "该采购申请已生成采购订单",
+                    );
+                }
+                last_error = Some(e);
+            }
+            Err(e) => {
+                tracing::error!("生成采购订单失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("生成采购订单失败".to_string()));
+            }
+        }
+    }
+
+    let (order_id, po_no, total_amount) = match created {
+        Some(row) => row,
+        None => {
+            tracing::error!("采购单号连续冲突: {:?}", last_error);
+            return ApiResponse::from(TopemsError::Internal(
+                "采购单号生成冲突，请重试".to_string(),
+            ));
+        }
+    };
+
+    let updated = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_requisitions SET status = $1, updated_at = now() \
+         WHERE id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
+    ))
     .bind(PurchaseRequisitionStatus::Converted.as_db_str())
     .bind(requisition_id)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .execute(&mut **txn)
     .await;
 
-    match requisition {
-        Ok(item) => {
-            if let Some(t) = guard.take() {
-                if let Err(e) = t.commit().await {
-                    tracing::error!("rls commit failed: {}", e);
-                    return ApiResponse::server_error("提交事务失败");
-                }
-            }
-            ApiResponse::success(item, "转换为采购订单成功")
-        }
-        Err(sqlx::Error::RowNotFound) => ApiResponse::from(TopemsError::ValidationFailed(
-            "采购申请状态不正确，无法转换".to_string(),
-        )),
-        Err(e) => {
-            tracing::error!("转换采购申请失败: {}", e);
-            ApiResponse::from(TopemsError::Internal("转换采购申请失败".to_string()))
+    if let Err(e) = updated {
+        tracing::error!("更新采购申请状态失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("更新采购申请状态失败".to_string()));
+    }
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
         }
     }
+
+    ApiResponse::success(
+        serde_json::json!({
+            "created": true,
+            "order": {
+                "id": order_id,
+                "po_no": po_no,
+                "status": "draft",
+                "total_amount": total_amount,
+                "supplier_id": supplier_id,
+                "requisition_id": requisition_id,
+                "expected_date": requisition.required_date,
+            },
+            "requisition": {
+                "id": requisition.id,
+                "requisition_no": requisition.requisition_no,
+                "status": PurchaseRequisitionStatus::Converted.as_db_str(),
+            },
+        }),
+        "转换为采购订单成功",
+    )
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .and_then(|db| db.code())
+        .map(|code| code == "23505")
+        .unwrap_or(false)
+}
+
+async fn next_order_no(
+    txn: &mut PgConnection,
+    tenant_id: Uuid,
+    day: &str,
+) -> Result<String, sqlx::Error> {
+    let prefix = format!("PO-{day}-");
+    let last = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "scm",
+        "SELECT po_no FROM scm.purchase_orders \
+         WHERE po_no LIKE $1 AND tenant_id = $2::uuid \
+         ORDER BY po_no DESC LIMIT 1"
+    ))
+    .bind(format!("{prefix}%"))
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await?;
+
+    let seq = last
+        .as_deref()
+        .and_then(|no| no.rsplit('-').next())
+        .and_then(|tail| tail.parse::<i32>().ok())
+        .unwrap_or(0)
+        + 1;
+    Ok(format!("{prefix}{seq:03}"))
+}
+
+async fn load_requisition_order(
+    txn: &mut PgConnection,
+    requisition_id: Uuid,
+    tenant_id: Uuid,
+) -> Option<serde_json::Value> {
+    let row = sqlx::query_as::<_, (Uuid, String, String, Option<f64>, Option<Uuid>)>(
+        only_own_schema_query!(
+            "scm",
+            "SELECT id, po_no, status, total_amount::float8, requisition_id \
+             FROM scm.purchase_orders \
+             WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL \
+             LIMIT 1"
+        ),
+    )
+    .bind(requisition_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await
+    .ok()
+    .flatten();
+
+    row.map(|(id, po_no, status, total_amount, requisition_id)| {
+        serde_json::json!({
+            "id": id,
+            "po_no": po_no,
+            "status": status,
+            "total_amount": total_amount,
+            "requisition_id": requisition_id,
+        })
+    })
 }
 
 #[cfg(test)]

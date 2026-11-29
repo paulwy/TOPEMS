@@ -7,6 +7,22 @@ import type {
   PurchaseRequisitionQueryParams,
 } from './types';
 
+/** 转单生成的采购订单摘要（后端返回 created=false 表示幂等命中既有单） */
+export interface ConvertedPurchaseOrderSummary {
+  id: string;
+  po_no: string;
+  status: string;
+  total_amount?: number | null;
+  supplier_id?: string | null;
+  requisition_id?: string | null;
+}
+
+export interface ConvertRequisitionToOrderResult {
+  created: boolean;
+  order: ConvertedPurchaseOrderSummary;
+  requisition: PurchaseRequisition;
+}
+
 export const purchaseRequisitionApi = {
   list: async (
     params?: PurchaseRequisitionQueryParams
@@ -51,7 +67,7 @@ export const purchaseRequisitionApi = {
     return apiClient.scm.post(`/purchase-requisitions/${id}/cancel`, { remarks });
   },
 
-  convertToOrder: async (id: string): Promise<ApiResponse<PurchaseRequisition>> => {
+  convertToOrder: async (id: string): Promise<ApiResponse<ConvertRequisitionToOrderResult>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/convert-to-order`);
   },
 };

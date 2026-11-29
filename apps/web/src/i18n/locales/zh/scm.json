@@ -1193,5 +1193,16 @@
   "scm.purchase_inquiry.c28": "已生成采购订单",
   "scm.purchase_inquiry.c29": "按中标报价生成采购订单？供应商 {{supplier}}，生成后可在采购订单页审批。",
   "scm.purchase_inquiry.c30": "采购订单已生成",
-  "scm.purchase_inquiry.c31": "生成采购订单失败"
+  "scm.purchase_inquiry.c31": "生成采购订单失败",
+  "scm.purchase_requisition.k53": "转采购订单",
+  "scm.purchase_requisition.k54": "转换采购订单",
+  "scm.purchase_requisition.k55": "确认将采购申请「{{no}}」转为采购订单？转换后会生成一张草稿状态的采购订单，申请状态变为「已转单」，不可撤销。",
+  "scm.purchase_requisition.k56": "确认转换",
+  "scm.purchase_requisition.k57": "处理中…",
+  "scm.purchase_requisition.k58": "已生成采购订单 {{no}}（草稿），可到采购订单页补充明细。",
+  "scm.purchase_requisition.k59": "该采购申请已生成采购订单 {{no}}，无需重复转换。",
+  "scm.purchase_requisition.k60": "转单失败",
+  "scm.purchase_requisition.k61": "查看采购订单",
+  "scm.purchase_requisition.k62": "关闭",
+  "scm.purchase_requisition.k63": "供应商"
 }

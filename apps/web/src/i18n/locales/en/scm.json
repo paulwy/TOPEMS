@@ -2067,5 +2067,16 @@
   "scm.purchase_inquiry.c28": "Purchase order created",
   "scm.purchase_inquiry.c29": "Create a purchase order from the awarded quote? Supplier {{supplier}}. You can approve it on the purchase order page.",
   "scm.purchase_inquiry.c30": "Purchase order created",
-  "scm.purchase_inquiry.c31": "Failed to create purchase order"
+  "scm.purchase_inquiry.c31": "Failed to create purchase order",
+  "scm.purchase_requisition.k53": "Convert to order",
+  "scm.purchase_requisition.k54": "Convert to purchase order",
+  "scm.purchase_requisition.k55": "Convert requisition \"{{no}}\" to a purchase order? A draft purchase order will be created and the requisition becomes Transferred. This cannot be undone.",
+  "scm.purchase_requisition.k56": "Convert",
+  "scm.purchase_requisition.k57": "Processing…",
+  "scm.purchase_requisition.k58": "Purchase order {{no}} (draft) created. Add line items on the purchase order page.",
+  "scm.purchase_requisition.k59": "This requisition already has purchase order {{no}}.",
+  "scm.purchase_requisition.k60": "Conversion failed",
+  "scm.purchase_requisition.k61": "View purchase orders",
+  "scm.purchase_requisition.k62": "Close",
+  "scm.purchase_requisition.k63": "Supplier"
 }
