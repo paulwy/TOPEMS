@@ -325,7 +325,6 @@ mod tests {
             status: None,
             signed_by: None,
             remarks: None,
-            signed_by: None,
             items: None,
         };
         roundtrip(&req);
@@ -347,7 +346,6 @@ mod tests {
             status: Some("approved".to_string()),
             signed_by: Some("manager".to_string()),
             remarks: None,
-            signed_by: None,
             items: None,
         };
         let json = serde_json::to_string(&req).unwrap();
