@@ -39,8 +39,11 @@ const apiAdapter: CrudApiAdapter<PurchaseItem> = {
     }
     return response.data;
   },
-  delete: async () => {
-    throw new Error(i18n.t('scm.scm_purchase_item_page.k3'));
+  delete: async (id) => {
+    const response = await scmApi.purchaseItems.delete(id);
+    if (!response.success) {
+      throw new Error(response.message || i18n.t('scm.scm_purchase_item_page.k3'));
+    }
   },
 };
 

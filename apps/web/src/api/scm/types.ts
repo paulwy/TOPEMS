@@ -176,6 +176,8 @@ export interface UpdatePurchaseOrderRequest {
 export interface PurchaseItem {
   id: string;
   order_id: string;
+  /** 所属采购订单号，后端 JOIN 带出，列表直接展示订单号而非 UUID */
+  purchase_order_no?: string | null;
   product_code?: string;
   product_name: string;
   specification?: string;

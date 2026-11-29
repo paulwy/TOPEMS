@@ -32,6 +32,15 @@ export const purchaseItemSchema: EntitySchema = {
       required: true,
       sortable: true,
       listWidth: 160,
+      hideInList: true,
+    },
+    {
+      name: 'purchase_order_no',
+      label: i18n.t('scm.purchase_item.purchase_order_no'),
+      type: 'text',
+      sortable: true,
+      listWidth: 160,
+      hideInForm: true,
     },
     {
       name: 'product_code',
@@ -67,7 +76,6 @@ export const purchaseItemSchema: EntitySchema = {
       label: i18n.t('scm.purchase_item.k7'),
       type: 'number',
       required: true,
-      defaultValue: 0,
       sortable: true,
       align: 'right',
       listWidth: 100,
@@ -76,7 +84,6 @@ export const purchaseItemSchema: EntitySchema = {
       name: 'unit_price',
       label: i18n.t('scm.purchase_item.k8'),
       type: 'number',
-      defaultValue: 0,
       align: 'right',
       listWidth: 100,
     },
@@ -84,7 +91,8 @@ export const purchaseItemSchema: EntitySchema = {
       name: 'amount',
       label: i18n.t('scm.purchase_item.k9'),
       type: 'number',
-      defaultValue: 0,
+      readonly: true,
+      placeholder: i18n.t('scm.purchase_item.amount_hint'),
       align: 'right',
       listWidth: 120,
     },
@@ -92,7 +100,7 @@ export const purchaseItemSchema: EntitySchema = {
 
   list: {
     columns: [
-      'order_id',
+      'purchase_order_no',
       'product_code',
       'product_name',
       'specification',
@@ -101,11 +109,11 @@ export const purchaseItemSchema: EntitySchema = {
       'unit_price',
       'amount',
     ],
-    searchFields: ['order_id', 'product_code', 'product_name'],
+    searchFields: ['purchase_order_no', 'product_code', 'product_name'],
     pageSize: 10,
   },
 
-  actions: ['create', 'edit', 'detail'],
+  actions: ['create', 'edit', 'detail', 'delete'],
 
   formSections: [
     {

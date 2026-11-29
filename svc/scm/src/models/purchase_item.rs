@@ -8,6 +8,9 @@ use uuid::Uuid;
 pub struct PurchaseItem {
     pub id: Uuid,
     pub order_id: Uuid,
+    /// 所属采购订单号，列表/详情由 SQL JOIN 带出，避免前端只看到 UUID
+    #[sqlx(default)]
+    pub purchase_order_no: Option<String>,
     pub product_code: Option<String>,
     pub product_name: String,
     pub specification: Option<String>,
@@ -76,6 +79,7 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
             product_code: Some("P-100".to_string()),
             product_name: "螺丝".to_string(),
             specification: Some("M6x20".to_string()),
@@ -94,6 +98,7 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
             product_code: None,
             product_name: "Bare".to_string(),
             specification: None,
@@ -132,6 +137,7 @@ mod tests {
     fn create_purchase_item_request_serde_roundtrip_full() {
         let req = CreatePurchaseItemRequest {
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
             product_code: Some("P-002".to_string()),
             product_name: "垫片".to_string(),
             specification: Some("D8".to_string()),
@@ -147,6 +153,7 @@ mod tests {
     fn create_purchase_item_request_serde_minimal() {
         let req = CreatePurchaseItemRequest {
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
             product_code: None,
             product_name: "None".to_string(),
             specification: None,
@@ -191,6 +198,7 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
             product_code: Some("P-C".to_string()),
             product_name: "Clonable".to_string(),
             specification: None,
