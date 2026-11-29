@@ -99,9 +99,11 @@ impl Claims {
         if self.is_superuser {
             return true;
         }
-        permissions
-            .iter()
-            .any(|required| self.permissions.iter().any(|held| Self::satisfied_by(held, required)))
+        permissions.iter().any(|required| {
+            self.permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, required))
+        })
     }
 
     /// 模块级权限判定：拥有该模块任一权限码（`<module>:` 前缀）即视为可用。
@@ -121,9 +123,11 @@ impl Claims {
         if self.is_superuser {
             return true;
         }
-        permissions
-            .iter()
-            .all(|required| self.permissions.iter().any(|held| Self::satisfied_by(held, required)))
+        permissions.iter().all(|required| {
+            self.permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, required))
+        })
     }
 
     pub fn encode(&self, secret: &str) -> Result<String, TopemsError> {

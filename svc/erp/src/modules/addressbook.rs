@@ -2,8 +2,8 @@
 
 use crate::modules::ApiState;
 use axum::extract::Path;
-use axum::http::HeaderMap;
 use axum::extract::Query;
+use axum::http::HeaderMap;
 use axum::{extract::State, Router};
 use serde::Deserialize;
 use serde::Serialize;
@@ -467,7 +467,8 @@ pub async fn search_contacts(
 ) -> ApiResponse<Vec<AddressbookEntry>> {
     let limit = params.limit.unwrap_or(10);
 
-    let mut all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
+    let mut all_entries =
+        fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
 
     if let Some(search_query) = params.search {
         let search_lower = search_query.to_lowercase();

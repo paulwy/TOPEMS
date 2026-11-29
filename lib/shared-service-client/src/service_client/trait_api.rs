@@ -467,6 +467,47 @@ macro_rules! define_service_api {
     };
 }
 
+/// 平台统一信封拆解：`{code, success, message, data}` → `data`。
+///
+/// 非信封原样返回；信封但失败原样返回并告警（不新增错误面）。
+fn unwrap_platform_envelope(value: serde_json::Value, path: &str) -> serde_json::Value {
+    let Some(obj) = value.as_object() else {
+        return value;
+    };
+    if !obj.contains_key("code") || !obj.contains_key("success") {
+        return value;
+    }
+    let code_ok = obj
+        .get("code")
+        .and_then(serde_json::Value::as_i64)
+        .is_none_or(|c| c == 200);
+    let success_ok = obj
+        .get("success")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    match obj.get("data") {
+        Some(data) if code_ok && success_ok => data.clone(),
+        Some(_) => {
+            let code = obj
+                .get("code")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0);
+            let message = obj
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            tracing::warn!(
+                path = path,
+                code = code,
+                message = message,
+                "上游返回失败信封，按原样透传（调用方需自行判断）"
+            );
+            value
+        }
+        None => value,
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -565,43 +606,5 @@ mod tests {
         assert_eq!(api.service_name(), "macro-service");
         assert_eq!(api.default_port(), 8888);
         assert_eq!(api.env_var(), Some("MACRO_SERVICE_URL"));
-    }
-}
-
-/// 平台统一信封拆解：`{code, success, message, data}` → `data`。
-///
-/// 非信封原样返回；信封但失败原样返回并告警（不新增错误面）。
-fn unwrap_platform_envelope(value: serde_json::Value, path: &str) -> serde_json::Value {
-    let Some(obj) = value.as_object() else {
-        return value;
-    };
-    if !obj.contains_key("code") || !obj.contains_key("success") {
-        return value;
-    }
-    let code_ok = obj
-        .get("code")
-        .and_then(serde_json::Value::as_i64)
-        .map_or(true, |c| c == 200);
-    let success_ok = obj
-        .get("success")
-        .and_then(serde_json::Value::as_bool)
-        .unwrap_or(true);
-    match obj.get("data") {
-        Some(data) if code_ok && success_ok => data.clone(),
-        Some(_) => {
-            let code = obj.get("code").and_then(serde_json::Value::as_i64).unwrap_or(0);
-            let message = obj
-                .get("message")
-                .and_then(serde_json::Value::as_str)
-                .unwrap_or("");
-            tracing::warn!(
-                path = path,
-                code = code,
-                message = message,
-                "上游返回失败信封，按原样透传（调用方需自行判断）"
-            );
-            value
-        }
-        None => value,
     }
 }

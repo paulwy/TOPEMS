@@ -1,5 +1,7 @@
 pub mod domain;
 pub mod event_handlers;
+#[cfg(test)]
+pub mod financial_reports_fake_data_ratchet;
 pub mod models;
 pub mod modules;
 pub mod noop_stub_ratchet;
