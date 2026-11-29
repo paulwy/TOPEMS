@@ -63,7 +63,11 @@ pub async fn list_environment_indicators(
         .map(|s| format!("%{}%", s.trim()))
         .filter(|s| s.len() > 2);
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（同 ehs 口径：无请求事务抽取器）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for env indicators: {}", e);
@@ -166,7 +170,12 @@ pub async fn list_environment_indicators(
         }));
     }
 
-    if let Some(want) = params.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+    if let Some(want) = params
+        .status
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
         items.retain(|i| i.get("status").and_then(|s| s.as_str()) == Some(want));
     }
     // 超标优先，其次按最近监测时间倒序
@@ -176,25 +185,21 @@ pub async fn list_environment_indicators(
             Some("warning") => 1,
             _ => 2,
         };
-        rank(a)
-            .cmp(&rank(b))
-            .then_with(|| {
-                let key = |v: &serde_json::Value| {
-                    v.get("last_monitor_at")
-                        .and_then(|t| t.as_str())
-                        .unwrap_or("")
-                        .to_string()
-                };
-                key(b).cmp(&key(a))
-            })
+        rank(a).cmp(&rank(b)).then_with(|| {
+            let key = |v: &serde_json::Value| {
+                v.get("last_monitor_at")
+                    .and_then(|t| t.as_str())
+                    .unwrap_or("")
+                    .to_string()
+            };
+            key(b).cmp(&key(a))
+        })
     });
 
-    let total = items.len() as i64;
-    let page_items: Vec<serde_json::Value> = items
-        .into_iter()
-        .skip(offset as usize)
-        .take(page_size as usize)
-        .collect();
+    let total = i64::try_from(items.len()).unwrap_or(i64::MAX);
+    let skip = usize::try_from(offset).unwrap_or(0);
+    let take = usize::try_from(page_size).unwrap_or(0);
+    let page_items: Vec<serde_json::Value> = items.into_iter().skip(skip).take(take).collect();
 
     let _ = scope.commit().await;
     ApiResponse::success(

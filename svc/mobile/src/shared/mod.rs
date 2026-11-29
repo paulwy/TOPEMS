@@ -120,9 +120,9 @@ use crate::modules::document::{
     list_documents, update_document,
 };
 use crate::modules::inventory::{
-    create_inventory_item, create_stocktake_record, delete_inventory_item, get_inventory_item,
-    list_inbound_orders, list_inventory_items, list_low_stock_items, list_outbound_orders,
-    create_stocktake_task, list_stocktake_tasks, scan_inventory, update_inventory_item,
+    create_inventory_item, create_stocktake_record, create_stocktake_task, delete_inventory_item,
+    get_inventory_item, list_inbound_orders, list_inventory_items, list_low_stock_items,
+    list_outbound_orders, list_stocktake_tasks, scan_inventory, update_inventory_item,
 };
 use crate::modules::media::{delete_media, get_audio, get_photos, get_video, upload_media};
 use crate::modules::missing_endpoints::{

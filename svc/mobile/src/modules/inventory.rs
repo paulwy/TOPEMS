@@ -298,7 +298,10 @@ pub async fn create_stocktake_task(
     let Some(warehouse) = matched else {
         return ApiResponse::bad_request("仓库不存在或已停用");
     };
-    let warehouse_id = warehouse.get("id").and_then(|v| v.as_str()).unwrap_or_default();
+    let warehouse_id = warehouse
+        .get("id")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
     if warehouse_id.is_empty() {
         return ApiResponse::bad_request("仓库记录缺少 id");
     }
@@ -311,7 +314,12 @@ pub async fn create_stocktake_task(
         &uuid::Uuid::new_v4().to_string()[..6]
     );
     let mut remarks = format!("{}（移动端创建）", payload.title.trim());
-    if let Some(due) = payload.due_date.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+    if let Some(due) = payload
+        .due_date
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
         remarks.push_str(&format!("；截止 {due}"));
     }
 
@@ -348,7 +356,10 @@ pub async fn create_stocktake_task(
                 Ok(v) => {
                     let item = unwrap_data(v);
                     item.get("quantity")
-                        .and_then(|q| q.as_f64().or_else(|| q.as_str().and_then(|s| s.parse().ok())))
+                        .and_then(|q| {
+                            q.as_f64()
+                                .or_else(|| q.as_str().and_then(|s| s.parse().ok()))
+                        })
                         .unwrap_or(0.0)
                 }
                 Err(e) => {
@@ -422,11 +433,18 @@ pub async fn create_stocktake_record(
         Ok(v) => {
             let item = unwrap_data(v);
             item.get("quantity")
-                .and_then(|q| q.as_f64().or_else(|| q.as_str().and_then(|s| s.parse().ok())))
+                .and_then(|q| {
+                    q.as_f64()
+                        .or_else(|| q.as_str().and_then(|s| s.parse().ok()))
+                })
                 .unwrap_or(0.0)
         }
         Err(e) => {
-            tracing::warn!("查询库存明细 {} 失败（盘点记录未创建）: {}", payload.item_id, e);
+            tracing::warn!(
+                "查询库存明细 {} 失败（盘点记录未创建）: {}",
+                payload.item_id,
+                e
+            );
             return ApiResponse::unavailable("上游服务未接入：WMS，创建盘点记录未执行");
         }
     };

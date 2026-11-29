@@ -128,7 +128,6 @@ pub async fn global_search(
         );
     }
 
-
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
         search_notifications(&state, &query, &headers),
         search_hrm_employees(&state, &query, &headers),
@@ -192,7 +191,6 @@ pub async fn search_suggestions(
             "搜索建议获取成功",
         );
     }
-
 
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
         search_notifications(&state, &query, &headers),

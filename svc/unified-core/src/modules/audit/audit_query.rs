@@ -207,7 +207,13 @@ pub async fn query_audit_logs(
 
     let (items, total) = match source {
         "permission_audit_logs" => {
-            sp_begin(&mut scope, "sp_perm_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_perm_total").await {
+                tracing::error!(savepoint = "sp_perm_total", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.permission.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM public.permission_audit_logs
@@ -229,9 +235,24 @@ pub async fn query_audit_logs(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_perm_total", total.is_ok()).await;
-            let total = total.unwrap_or(0);
+            let total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计日志计数失败（permission_audit_logs）");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.logs.permission.total",
+                        e,
+                    ));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_perm_items").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_perm_items").await {
+                tracing::error!(savepoint = "sp_perm_items", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.permission.items.savepoint",
+                    e,
+                ));
+            }
             let items = sqlx::query_as::<_, AuditLogEntry>(
                 r#"
                 SELECT
@@ -276,15 +297,27 @@ pub async fn query_audit_logs(
             .fetch_all(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_perm_items", items.is_ok()).await;
-            let items = items.unwrap_or_else(|e| {
-                tracing::error!(source = "permission_audit_logs", error = %e, "审计列表行解码失败");
-                Vec::new()
-            });
+            let items = match items {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(source = "permission_audit_logs", error = %e, "审计列表行解码失败");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.logs.permission.items",
+                        e,
+                    ));
+                }
+            };
 
             (items, total)
         }
         "login_logs" => {
-            sp_begin(&mut scope, "sp_login_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_login_total").await {
+                tracing::error!(savepoint = "sp_login_total", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.login.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM public.core_login_logs
@@ -310,9 +343,21 @@ pub async fn query_audit_logs(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_login_total", total.is_ok()).await;
-            let total = total.unwrap_or(0);
+            let total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计日志计数失败（core_login_logs）");
+                    return ApiResponse::from(TopemsError::internal("audit.logs.login.total", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_login_items").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_login_items").await {
+                tracing::error!(savepoint = "sp_login_items", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.login.items.savepoint",
+                    e,
+                ));
+            }
             let items = sqlx::query_as::<_, AuditLogEntry>(
                 r#"
                 SELECT
@@ -361,17 +406,26 @@ pub async fn query_audit_logs(
             .fetch_all(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_login_items", items.is_ok()).await;
-            let items = items.unwrap_or_else(|e| {
-                tracing::error!(source = "login_logs", error = %e, "审计列表行解码失败");
-                Vec::new()
-            });
+            let items = match items {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(source = "login_logs", error = %e, "审计列表行解码失败");
+                    return ApiResponse::from(TopemsError::internal("audit.logs.login.items", e));
+                }
+            };
 
             (items, total)
         }
         _ => {
             // 复用函数入口已开启的作用域：此处再开一个会同时占用两条连接，
             // 嵌入模式共享池额度紧张时 acquire 超时 → 访问审计查询稳定 500。
-            sp_begin(&mut scope, "sp_audit_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_audit_total").await {
+                tracing::error!(savepoint = "sp_audit_total", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.audit.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 r#"
                 SELECT COUNT(*) FROM public.audit_logs
@@ -399,9 +453,21 @@ pub async fn query_audit_logs(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_audit_total", total.is_ok()).await;
-            let total = total.unwrap_or(0);
+            let total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计日志计数失败（audit_logs）");
+                    return ApiResponse::from(TopemsError::internal("audit.logs.audit.total", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_audit_items").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_audit_items").await {
+                tracing::error!(savepoint = "sp_audit_items", error = %e, "审计查询 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.logs.audit.items.savepoint",
+                    e,
+                ));
+            }
             let items = sqlx::query_as::<_, AuditLogEntry>(
                 r#"
                 SELECT
@@ -456,12 +522,18 @@ pub async fn query_audit_logs(
             .fetch_all(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_audit_items", items.is_ok()).await;
-            let items = items.unwrap_or_else(|e| {
-                tracing::error!(source = "audit_logs", error = %e, "审计列表行解码失败");
-                Vec::new()
-            });
+            let items = match items {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(source = "audit_logs", error = %e, "审计列表行解码失败");
+                    return ApiResponse::from(TopemsError::internal("audit.logs.audit.items", e));
+                }
+            };
 
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审计查询作用域提交失败");
+                return ApiResponse::from(TopemsError::internal("audit.logs.audit.commit", e));
+            }
 
             (items, total)
         }
@@ -511,7 +583,13 @@ pub async fn get_audit_log_stats(
 
     match source {
         "permission_audit_logs" => {
-            sp_begin(&mut scope, "sp_stat_perm_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_perm_total").await {
+                tracing::error!(savepoint = "sp_stat_perm_total", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.permission.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.permission_audit_logs WHERE ($1::timestamptz IS NULL OR changed_at >= $1) AND ($2::timestamptz IS NULL OR changed_at <= $2)",
             )
@@ -520,23 +598,53 @@ pub async fn get_audit_log_stats(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_perm_total", total.is_ok()).await;
-            stats.total = total.unwrap_or(0);
+            stats.total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计统计计数失败（permission_audit_logs）");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.stats.permission.total",
+                        e,
+                    ));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_stat_perm_today").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_perm_today").await {
+                tracing::error!(savepoint = "sp_stat_perm_today", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.permission.today.savepoint",
+                    e,
+                ));
+            }
             let today = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.permission_audit_logs WHERE changed_at >= CURRENT_DATE",
             )
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_perm_today", today.is_ok()).await;
-            stats.today_total = today.unwrap_or(0);
+            stats.today_total = match today {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计今日计数失败（permission_audit_logs）");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.stats.permission.today",
+                        e,
+                    ));
+                }
+            };
 
             // 释放连接后再调用辅助查询（辅助函数内部自成作用域），
             // 否则单请求同时占用两条连接，小池下会 acquire 超时表现为请求挂死。
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审计统计作用域提交失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.permission.commit",
+                    e,
+                ));
+            }
             drop(guard);
 
-            stats.by_action = load_top_by_column(
+            stats.by_action = match load_top_by_column(
                 &state,
                 "public.permission_audit_logs",
                 "action",
@@ -544,11 +652,24 @@ pub async fn get_audit_log_stats(
                 end_date,
                 &txn_arc,
             )
-            .await;
-            stats.by_user = load_permission_top_users(&state, &txn_arc).await;
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
+            stats.by_user = match load_permission_top_users(&state, &txn_arc).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
         }
         "login_logs" => {
-            sp_begin(&mut scope, "sp_stat_login_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_login_total").await {
+                tracing::error!(savepoint = "sp_stat_login_total", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.login.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.core_login_logs WHERE ($1::timestamptz IS NULL OR login_time >= $1) AND ($2::timestamptz IS NULL OR login_time <= $2)",
             )
@@ -557,38 +678,83 @@ pub async fn get_audit_log_stats(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_login_total", total.is_ok()).await;
-            stats.total = total.unwrap_or(0);
+            stats.total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "登录统计计数失败");
+                    return ApiResponse::from(TopemsError::internal("audit.stats.login.total", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_stat_login_today").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_login_today").await {
+                tracing::error!(savepoint = "sp_stat_login_today", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.login.today.savepoint",
+                    e,
+                ));
+            }
             let today = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.core_login_logs WHERE login_time >= CURRENT_DATE",
             )
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_login_today", today.is_ok()).await;
-            stats.today_total = today.unwrap_or(0);
+            stats.today_total = match today {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "登录今日计数失败");
+                    return ApiResponse::from(TopemsError::internal("audit.stats.login.today", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_stat_login_success").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_login_success").await {
+                tracing::error!(savepoint = "sp_stat_login_success", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.login.success.savepoint",
+                    e,
+                ));
+            }
             let success = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.core_login_logs WHERE status = 'success'",
             )
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_login_success", success.is_ok()).await;
-            stats.success_total = success.unwrap_or(0);
+            stats.success_total = match success {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "登录成功计数失败");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.stats.login.success",
+                        e,
+                    ));
+                }
+            };
 
             stats.failure_total = stats.total - stats.success_total;
 
             // 同上：先释放连接，再走辅助查询。
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审计统计作用域提交失败");
+                return ApiResponse::from(TopemsError::internal("audit.stats.login.commit", e));
+            }
             drop(guard);
 
-            stats.by_user = load_login_top_users(&state, &txn_arc).await;
+            stats.by_user = match load_login_top_users(&state, &txn_arc).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
         }
         _ => {
             // 复用函数入口已开启的作用域：此处再开一个会同时占用两条连接，
             // 嵌入模式共享池额度紧张时 acquire 超时 → 访问审计统计稳定 500。
-            sp_begin(&mut scope, "sp_stat_audit_total").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_audit_total").await {
+                tracing::error!(savepoint = "sp_stat_audit_total", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.audit.total.savepoint",
+                    e,
+                ));
+            }
             let total = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.audit_logs WHERE deleted_at IS NULL AND ($1::timestamptz IS NULL OR created_at >= $1) AND ($2::timestamptz IS NULL OR created_at <= $2)",
             )
@@ -597,32 +763,68 @@ pub async fn get_audit_log_stats(
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_audit_total", total.is_ok()).await;
-            stats.total = total.unwrap_or(0);
+            stats.total = match total {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计统计计数失败（audit_logs）");
+                    return ApiResponse::from(TopemsError::internal("audit.stats.audit.total", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_stat_audit_today").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_audit_today").await {
+                tracing::error!(savepoint = "sp_stat_audit_today", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.audit.today.savepoint",
+                    e,
+                ));
+            }
             let today = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.audit_logs WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE",
             )
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_audit_today", today.is_ok()).await;
-            stats.today_total = today.unwrap_or(0);
+            stats.today_total = match today {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计今日计数失败（audit_logs）");
+                    return ApiResponse::from(TopemsError::internal("audit.stats.audit.today", e));
+                }
+            };
 
-            sp_begin(&mut scope, "sp_stat_audit_success").await.ok();
+            if let Err(e) = sp_begin(&mut scope, "sp_stat_audit_success").await {
+                tracing::error!(savepoint = "sp_stat_audit_success", error = %e, "审计统计 savepoint 创建失败");
+                return ApiResponse::from(TopemsError::internal(
+                    "audit.stats.audit.success.savepoint",
+                    e,
+                ));
+            }
             let success = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM public.audit_logs WHERE deleted_at IS NULL AND status = 'success'",
             )
             .fetch_one(&mut scope)
             .await;
             sp_finish(&mut scope, "sp_stat_audit_success", success.is_ok()).await;
-            stats.success_total = success.unwrap_or(0);
+            stats.success_total = match success {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!(error = %e, "审计成功计数失败（audit_logs）");
+                    return ApiResponse::from(TopemsError::internal(
+                        "audit.stats.audit.success",
+                        e,
+                    ));
+                }
+            };
 
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, "审计统计作用域提交失败");
+                return ApiResponse::from(TopemsError::internal("audit.stats.audit.commit", e));
+            }
             drop(guard);
 
             stats.failure_total = stats.total - stats.success_total;
 
-            stats.by_action = load_top_by_column(
+            stats.by_action = match load_top_by_column(
                 &state,
                 "public.audit_logs",
                 "action",
@@ -630,15 +832,28 @@ pub async fn get_audit_log_stats(
                 end_date,
                 &txn_arc,
             )
-            .await;
-            stats.by_user = load_audit_top_users(&state, &txn_arc).await;
+            .await
+            {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
+            stats.by_user = match load_audit_top_users(&state, &txn_arc).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
         }
     }
 
     // 三张来源表各自真实计数（此前硬编码 0，前端来源分布永远为空）。
-    stats.by_source = load_source_counts(&state, start_date, end_date, &txn_arc).await;
+    stats.by_source = match load_source_counts(&state, start_date, end_date, &txn_arc).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
 
-    stats.trend = load_trend(&state, source, start_date, end_date, &txn_arc).await;
+    stats.trend = match load_trend(&state, source, start_date, end_date, &txn_arc).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
 
     api_success(stats)
 }
@@ -650,7 +865,7 @@ async fn load_top_by_column(
     start_date: Option<DateTime<Utc>>,
     end_date: Option<DateTime<Utc>>,
     txn_arc: &RlsTxnCell,
-) -> Vec<AuditLogCount> {
+) -> Result<Vec<AuditLogCount>, TopemsError> {
     // 三张来源表的时间列不同：permission 是 changed_at、登录是 login_time、其余 created_at。
     // 此前只区分 login / 其他，permission 统计引用了不存在的 created_at 列，
     // 语句报错后整条请求事务进入 aborted，连带 trend 等后续子查询全部失败。
@@ -686,50 +901,67 @@ async fn load_top_by_column(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Vec::new();
+        return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Vec::new();
+            return Err(TopemsError::internal("audit.stats.top_action", e));
         }
     };
-    sp_begin(&mut scope, "sp_top_by_column").await.ok();
+    sp_begin(&mut scope, "sp_top_by_column")
+        .await
+        .map_err(|e| TopemsError::internal("audit.stats.top_action.savepoint", e))?;
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(start_date)
         .bind(end_date)
         .fetch_all(&mut scope)
         .await;
     sp_finish(&mut scope, "sp_top_by_column", rows.is_ok()).await;
-    let _ = scope.commit().await;
-    let rows = rows.unwrap_or_else(|e| {
-        tracing::warn!(table = table, column = column, error = %e, "审计 top 统计查询失败");
-        Vec::new()
-    });
-    rows.into_iter()
-        .map(|row| AuditLogCount {
-            key: row.try_get::<String, _>("key").unwrap_or_default(),
-            count: row.try_get::<i64, _>("count").unwrap_or(0),
-        })
-        .collect()
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, context = "audit.stats.top_action.commit", "审计统计作用域提交失败");
+        return Err(TopemsError::internal("audit.stats.top_action.commit", e));
+    }
+    let rows = rows.map_err(|e| {
+        tracing::error!(table = table, column = column, error = %e, "审计 top 统计查询失败");
+        TopemsError::internal("audit.stats.top_action", e)
+    })?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row.try_get::<String, _>("key").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.key.decode", "审计统计 key 解码失败");
+            TopemsError::internal("audit.stats.key.decode", e)
+        })?;
+        let count = row.try_get::<i64, _>("count").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.top_action.decode", "审计统计行解码失败");
+            TopemsError::internal("audit.stats.top_action.decode", e)
+        })?;
+        out.push(AuditLogCount { key, count });
+    }
+    Ok(out)
 }
 
-async fn load_audit_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Vec<AuditLogCount> {
+async fn load_audit_top_users(
+    state: &AppState,
+    txn_arc: &RlsTxnCell,
+) -> Result<Vec<AuditLogCount>, TopemsError> {
     let db = state.db.clone();
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Vec::new();
+        return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
     let mut scope = match db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Vec::new();
+            return Err(TopemsError::internal("audit.stats.audit_by_user", e));
         }
     };
-    sp_begin(&mut scope, "sp_audit_top_users").await.ok();
+    sp_begin(&mut scope, "sp_audit_top_users")
+        .await
+        .map_err(|e| TopemsError::internal("audit.stats.audit_by_user.savepoint", e))?;
     let rows = sqlx::query(
         r#"
         SELECT COALESCE(user_name, user_id::text, 'unknown') AS key, COUNT(*) AS count
@@ -744,33 +976,48 @@ async fn load_audit_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Vec<Aud
     .fetch_all(&mut scope)
     .await;
     sp_finish(&mut scope, "sp_audit_top_users", rows.is_ok()).await;
-    let _ = scope.commit().await;
-    let rows = rows.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "审计 by_user 统计查询失败");
-        Vec::new()
-    });
-    rows.into_iter()
-        .map(|row| AuditLogCount {
-            key: row.try_get::<String, _>("key").unwrap_or_default(),
-            count: row.try_get::<i64, _>("count").unwrap_or(0),
-        })
-        .collect()
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, context = "audit.stats.audit_by_user.commit", "审计统计作用域提交失败");
+        return Err(TopemsError::internal("audit.stats.audit_by_user.commit", e));
+    }
+    let rows = rows.map_err(|e| {
+        tracing::error!(error = %e, "审计 by_user 统计查询失败");
+        TopemsError::internal("audit.stats.audit_by_user", e)
+    })?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row.try_get::<String, _>("key").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.key.decode", "审计统计 key 解码失败");
+            TopemsError::internal("audit.stats.key.decode", e)
+        })?;
+        let count = row.try_get::<i64, _>("count").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.audit_by_user.decode", "审计统计行解码失败");
+            TopemsError::internal("audit.stats.audit_by_user.decode", e)
+        })?;
+        out.push(AuditLogCount { key, count });
+    }
+    Ok(out)
 }
 
-async fn load_login_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Vec<AuditLogCount> {
+async fn load_login_top_users(
+    state: &AppState,
+    txn_arc: &RlsTxnCell,
+) -> Result<Vec<AuditLogCount>, TopemsError> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Vec::new();
+        return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Vec::new();
+            return Err(TopemsError::internal("audit.stats.login_by_user", e));
         }
     };
-    sp_begin(&mut scope, "sp_login_top_users").await.ok();
+    sp_begin(&mut scope, "sp_login_top_users")
+        .await
+        .map_err(|e| TopemsError::internal("audit.stats.login_by_user.savepoint", e))?;
     let rows = sqlx::query(
         r#"
         SELECT username AS key, COUNT(*) AS count
@@ -784,34 +1031,49 @@ async fn load_login_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Vec<Aud
     .fetch_all(&mut scope)
     .await;
     sp_finish(&mut scope, "sp_login_top_users", rows.is_ok()).await;
-    let _ = scope.commit().await;
-    let rows = rows.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "登录 by_user 统计查询失败");
-        Vec::new()
-    });
-    rows.into_iter()
-        .map(|row| AuditLogCount {
-            key: row.try_get::<String, _>("key").unwrap_or_default(),
-            count: row.try_get::<i64, _>("count").unwrap_or(0),
-        })
-        .collect()
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, context = "audit.stats.login_by_user.commit", "审计统计作用域提交失败");
+        return Err(TopemsError::internal("audit.stats.login_by_user.commit", e));
+    }
+    let rows = rows.map_err(|e| {
+        tracing::error!(error = %e, "登录 by_user 统计查询失败");
+        TopemsError::internal("audit.stats.login_by_user", e)
+    })?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row.try_get::<String, _>("key").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.key.decode", "审计统计 key 解码失败");
+            TopemsError::internal("audit.stats.key.decode", e)
+        })?;
+        let count = row.try_get::<i64, _>("count").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.login_by_user.decode", "审计统计行解码失败");
+            TopemsError::internal("audit.stats.login_by_user.decode", e)
+        })?;
+        out.push(AuditLogCount { key, count });
+    }
+    Ok(out)
 }
 
 /// permission_audit_logs 的操作人 top：该表没有 username，操作人是 changed_by。
-async fn load_permission_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Vec<AuditLogCount> {
+async fn load_permission_top_users(
+    state: &AppState,
+    txn_arc: &RlsTxnCell,
+) -> Result<Vec<AuditLogCount>, TopemsError> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Vec::new();
+        return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Vec::new();
+            return Err(TopemsError::internal("audit.stats.permission_by_user", e));
         }
     };
-    sp_begin(&mut scope, "sp_perm_top_users").await.ok();
+    sp_begin(&mut scope, "sp_perm_top_users")
+        .await
+        .map_err(|e| TopemsError::internal("audit.stats.permission_by_user.savepoint", e))?;
     let rows = sqlx::query(
         r#"
         SELECT COALESCE(changed_by, user_id::text, 'unknown') AS key, COUNT(*) AS count
@@ -825,17 +1087,30 @@ async fn load_permission_top_users(state: &AppState, txn_arc: &RlsTxnCell) -> Ve
     .fetch_all(&mut scope)
     .await;
     sp_finish(&mut scope, "sp_perm_top_users", rows.is_ok()).await;
-    let _ = scope.commit().await;
-    let rows = rows.unwrap_or_else(|e| {
-        tracing::warn!(error = %e, "权限 by_user 统计查询失败");
-        Vec::new()
-    });
-    rows.into_iter()
-        .map(|row| AuditLogCount {
-            key: row.try_get::<String, _>("key").unwrap_or_default(),
-            count: row.try_get::<i64, _>("count").unwrap_or(0),
-        })
-        .collect()
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, context = "audit.stats.permission_by_user.commit", "审计统计作用域提交失败");
+        return Err(TopemsError::internal(
+            "audit.stats.permission_by_user.commit",
+            e,
+        ));
+    }
+    let rows = rows.map_err(|e| {
+        tracing::error!(error = %e, "权限 by_user 统计查询失败");
+        TopemsError::internal("audit.stats.permission_by_user", e)
+    })?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let key = row.try_get::<String, _>("key").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.key.decode", "审计统计 key 解码失败");
+            TopemsError::internal("audit.stats.key.decode", e)
+        })?;
+        let count = row.try_get::<i64, _>("count").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.permission_by_user.decode", "审计统计行解码失败");
+            TopemsError::internal("audit.stats.permission_by_user.decode", e)
+        })?;
+        out.push(AuditLogCount { key, count });
+    }
+    Ok(out)
 }
 
 /// 三张来源表各自的真实计数（取代此前硬编码全 0）。
@@ -844,17 +1119,17 @@ async fn load_source_counts(
     start_date: Option<DateTime<Utc>>,
     end_date: Option<DateTime<Utc>>,
     txn_arc: &RlsTxnCell,
-) -> Vec<AuditLogCount> {
+) -> Result<Vec<AuditLogCount>, TopemsError> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Vec::new();
+        return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
             tracing::error!("数据库作用域创建失败: {}", e);
-            return Vec::new();
+            return Err(TopemsError::internal("audit.stats.by_source", e));
         }
     };
 
@@ -875,7 +1150,9 @@ async fn load_source_counts(
             1 => "sp_by_source_1",
             _ => "sp_by_source_2",
         };
-        sp_begin(&mut scope, sp).await.ok();
+        sp_begin(&mut scope, sp)
+            .await
+            .map_err(|e| TopemsError::internal("audit.stats.by_source.savepoint", e))?;
         let count = sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(start_date)
             .bind(end_date)
@@ -883,17 +1160,21 @@ async fn load_source_counts(
             .await
             .and_then(|row| row.try_get::<i64, _>(0));
         sp_finish(&mut scope, sp, count.is_ok()).await;
+        let count = count.map_err(|e| {
+            tracing::error!(source = *source, error = %e, context = "audit.stats.by_source", "审计来源计数失败");
+            TopemsError::internal("audit.stats.by_source", e)
+        })?;
         out.push(AuditLogCount {
             key: (*source).to_string(),
-            count: count.unwrap_or_else(|e| {
-                tracing::warn!(source = *source, error = %e, "审计来源计数失败");
-                0
-            }),
+            count,
         });
     }
 
-    let _ = scope.commit().await;
-    out
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, context = "audit.stats.by_source.commit", "审计统计作用域提交失败");
+        return Err(TopemsError::internal("audit.stats.by_source.commit", e));
+    }
+    Ok(out)
 }
 
 async fn load_trend(
@@ -902,7 +1183,7 @@ async fn load_trend(
     start_date: Option<DateTime<Utc>>,
     end_date: Option<DateTime<Utc>>,
     txn_arc: &RlsTxnCell,
-) -> Vec<AuditLogTrend> {
+) -> Result<Vec<AuditLogTrend>, TopemsError> {
     let (table, date_col) = match source {
         "permission_audit_logs" => ("public.permission_audit_logs", "changed_at"),
         // 必须显式 public：嵌入模式 search_path 为 flow, public，裸名会命中无数据的 flow 副本。
@@ -934,35 +1215,47 @@ async fn load_trend(
         let mut guard = txn_arc.lock().await;
         let Some(txn) = guard.as_mut() else {
             tracing::error!("rls txn missing: RLS 事务中间件未注入");
-            return Vec::new();
+            return Err(TopemsError::Internal("数据库事务上下文缺失".to_string()));
         };
         let mut scope = match state.db.scope_with(txn).await {
             Ok(scope) => scope,
             Err(e) => {
                 tracing::error!("数据库作用域创建失败: {}", e);
-                return Vec::new();
+                return Err(TopemsError::internal("audit.stats.trend", e));
             }
         };
-        sp_begin(&mut scope, "sp_trend").await.ok();
+        sp_begin(&mut scope, "sp_trend")
+            .await
+            .map_err(|e| TopemsError::internal("audit.stats.trend.savepoint", e))?;
         let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
             .bind(start_date)
             .bind(end_date)
             .fetch_all(&mut scope)
             .await;
         sp_finish(&mut scope, "sp_trend", rows.is_ok()).await;
-        let _ = scope.commit().await;
+        if let Err(e) = scope.commit().await {
+            tracing::error!(error = %e, context = "audit.stats.trend.commit", "审计统计作用域提交失败");
+            return Err(TopemsError::internal("audit.stats.trend.commit", e));
+        }
         rows
     };
-    let rows = rows.unwrap_or_else(|e| {
-        tracing::warn!(source = source, error = %e, "审计趋势查询失败");
-        Vec::new()
-    });
-    rows.into_iter()
-        .map(|row| AuditLogTrend {
-            date: row.try_get::<String, _>("date").unwrap_or_default(),
-            count: row.try_get::<i64, _>("count").unwrap_or(0),
-        })
-        .collect()
+    let rows = rows.map_err(|e| {
+        tracing::error!(source = source, error = %e, "审计趋势查询失败");
+        TopemsError::internal("audit.stats.trend", e)
+    })?;
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let date = row.try_get::<String, _>("date").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.date.decode", "审计趋势日期解码失败");
+            TopemsError::internal("audit.stats.date.decode", e)
+        })?;
+        let count = row.try_get::<i64, _>("count").map_err(|e| {
+            tracing::error!(error = %e, context = "audit.stats.trend.decode", "审计趋势行解码失败");
+            TopemsError::internal("audit.stats.trend.decode", e)
+        })?;
+        out.push(AuditLogTrend { date, count });
+    }
+    Ok(out)
 }
 
 /// 导出审计日志
@@ -990,7 +1283,19 @@ pub async fn export_audit_logs(
 
     let (body, content_type, filename) = match format.as_str() {
         "json" => {
-            let body = serde_json::to_string_pretty(&items).unwrap_or_else(|_| "[]".to_string());
+            let body = match serde_json::to_string_pretty(&items) {
+                Ok(body) => body,
+                Err(e) => {
+                    tracing::error!(error = %e, context = "audit.export.json", "审计导出 JSON 序列化失败");
+                    return Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        ApiResponse::<()>::from(TopemsError::Internal(
+                            "审计导出序列化失败".to_string(),
+                        )),
+                    )
+                        .into_response());
+                }
+            };
             (
                 body,
                 "application/json; charset=utf-8".to_string(),
@@ -1151,7 +1456,10 @@ async fn fetch_export_rows(
             .bind(limit)
             .fetch_all(&mut scope)
             .await?;
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!(error = %e, context = "audit.export.commit", "审计导出作用域提交失败");
+                return Err(e);
+            }
             rows
         }
     };
@@ -1164,7 +1472,10 @@ async fn fetch_export_rows(
                 row.try_get::<NaiveDateTime, _>("created_at")
                     .map(|d| Utc.from_utc_datetime(&d))
             })
-            .unwrap_or_else(|_| Utc::now());
+            .map_err(|e| {
+                tracing::error!(error = %e, context = "audit.export.created_at", "审计导出时间列解码失败");
+                e
+            })?;
 
         let entry = match source {
             "permission_audit_logs" => ExportRow {
@@ -1179,17 +1490,29 @@ async fn fetch_export_rows(
                 // 语义差异见 docs/quality/decode-contract-audit-2026-11-05.md §10.6。
                 username: row
                     .try_get::<Option<String>, _>("changed_by")
-                    .unwrap_or(None),
-                action: row.try_get::<String, _>("action").unwrap_or_default(),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "changed_by", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
+                action: row.try_get::<String, _>("action").map_err(|e| {
+                    tracing::error!(error = %e, column = "action", context = "audit.export.decode", "审计导出行解码失败");
+                    e
+                })?,
                 entity_type: None,
                 entity_id: None,
                 resource: None,
                 ip_address: row
                     .try_get::<Option<String>, _>("ip_address")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "ip_address", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 user_agent: row
                     .try_get::<Option<String>, _>("user_agent")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "user_agent", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 status: None,
                 success: None,
                 error_message: None,
@@ -1204,18 +1527,34 @@ async fn fetch_export_rows(
                 user_id: row
                     .try_get::<Option<Uuid>, _>("user_id")?
                     .map(|v| v.to_string()),
-                username: row.try_get::<Option<String>, _>("username").unwrap_or(None),
+                username: row
+                    .try_get::<Option<String>, _>("username")
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "username", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 action: "login".to_string(),
                 entity_type: None,
                 entity_id: None,
                 resource: Some("/api/core/iam/auth/login".to_string()),
                 ip_address: row
                     .try_get::<Option<String>, _>("ip_address")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "ip_address", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 user_agent: row
                     .try_get::<Option<String>, _>("user_agent")
-                    .unwrap_or(None),
-                status: row.try_get::<Option<String>, _>("status").unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "user_agent", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
+                status: row
+                    .try_get::<Option<String>, _>("status")
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "status", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 success: Some(
                     row.try_get::<Option<String>, _>("status")
                         .ok()
@@ -1225,7 +1564,10 @@ async fn fetch_export_rows(
                 ),
                 error_message: row
                     .try_get::<Option<String>, _>("error_message")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "error_message", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 created_at,
             },
             _ => ExportRow {
@@ -1235,22 +1577,42 @@ async fn fetch_export_rows(
                 user_id: row.try_get::<Option<String>, _>("user_id").ok().flatten(),
                 username: row
                     .try_get::<Option<String>, _>("user_name")
-                    .unwrap_or(None),
-                action: row.try_get::<String, _>("action").unwrap_or_default(),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "user_name", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
+                action: row.try_get::<String, _>("action").map_err(|e| {
+                    tracing::error!(error = %e, column = "action", context = "audit.export.decode", "审计导出行解码失败");
+                    e
+                })?,
                 entity_type: row
                     .try_get::<Option<String>, _>("entity_type")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "entity_type", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 entity_id: row
                     .try_get::<Option<Uuid>, _>("entity_id")?
                     .map(|v| v.to_string()),
                 resource: None,
                 ip_address: row
                     .try_get::<Option<String>, _>("ip_address")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "ip_address", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 user_agent: row
                     .try_get::<Option<String>, _>("user_agent")
-                    .unwrap_or(None),
-                status: row.try_get::<Option<String>, _>("status").unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "user_agent", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
+                status: row
+                    .try_get::<Option<String>, _>("status")
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "status", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 success: Some(
                     row.try_get::<Option<String>, _>("status")
                         .ok()
@@ -1260,7 +1622,10 @@ async fn fetch_export_rows(
                 ),
                 error_message: row
                     .try_get::<Option<String>, _>("error_message")
-                    .unwrap_or(None),
+                    .map_err(|e| {
+                        tracing::error!(error = %e, column = "error_message", context = "audit.export.decode", "审计导出行解码失败");
+                        e
+                    })?,
                 created_at,
             },
         };

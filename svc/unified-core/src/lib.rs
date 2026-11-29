@@ -1,3 +1,4 @@
+pub mod audit_query_error_visibility_ratchet;
 pub mod commit_error_visibility_ratchet;
 pub mod embedded;
 pub mod handlers;

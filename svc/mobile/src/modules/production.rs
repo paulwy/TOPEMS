@@ -146,6 +146,7 @@ pub async fn complete_production_order(
 /// 写操作绝不假成功：上游调用失败时返回 503 并说明「未执行」，不返回 200 空态。
 #[utoipa::path(
     post,
+    security(("BearerAuth" = ["mobile:admin"])),
     path = "/api/mobile/production/orders/{id}/pause",
     tag = "mobile",
     responses(

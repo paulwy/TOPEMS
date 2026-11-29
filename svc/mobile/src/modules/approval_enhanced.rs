@@ -198,9 +198,7 @@ fn validate_form_fields(fields: &[serde_json::Value]) -> Result<(), String> {
 }
 
 /// 审批链校验：order 从 1 连续递增，type 合法，按 order 排序后返回。
-fn validate_approval_chain(
-    chain: &[serde_json::Value],
-) -> Result<Vec<serde_json::Value>, String> {
+fn validate_approval_chain(chain: &[serde_json::Value]) -> Result<Vec<serde_json::Value>, String> {
     const TYPES: [&str; 3] = ["user", "role", "department"];
     let mut nodes = Vec::with_capacity(chain.len());
     for (i, n) in chain.iter().enumerate() {
@@ -224,7 +222,8 @@ fn validate_approval_chain(
     }
     nodes.sort_by_key(|(o, _)| *o);
     for (idx, (order, _)) in nodes.iter().enumerate() {
-        if *order != (idx as i64) + 1 {
+        let expected = i64::try_from(idx).unwrap_or(i64::MAX).saturating_add(1);
+        if *order != expected {
             return Err("approval_chain.order 必须从 1 开始连续递增".to_string());
         }
     }
@@ -301,7 +300,10 @@ pub async fn list_approval_templates(
                 }
             }
             let _ = scope.commit().await;
-            (StatusCode::OK, ApiResponse::success(serde_json::json!(items), "获取审批模板成功"))
+            (
+                StatusCode::OK,
+                ApiResponse::success(serde_json::json!(items), "获取审批模板成功"),
+            )
         }
         Err(e) => {
             tracing::error!("查询审批模板失败: {}", e);
@@ -668,7 +670,10 @@ pub async fn delete_approval_template(
             let _ = scope.commit().await;
             (
                 StatusCode::OK,
-                ApiResponse::success(serde_json::json!({ "id": id, "deleted": true }), "删除审批模板成功"),
+                ApiResponse::success(
+                    serde_json::json!({ "id": id, "deleted": true }),
+                    "删除审批模板成功",
+                ),
             )
         }
         Ok(_) => not_found("审批模板不存在"),
@@ -723,9 +728,8 @@ fn delegation_from_row(row: &sqlx::postgres::PgRow) -> sqlx::Result<serde_json::
     let status: String = row.try_get("status")?;
     let created_at: DateTime<Utc> = row.try_get("created_at")?;
     let now = Utc::now();
-    let effective = status == "active"
-        && start_date <= now
-        && end_date.map(|e| e >= now).unwrap_or(true);
+    let effective =
+        status == "active" && start_date <= now && end_date.map(|e| e >= now).unwrap_or(true);
 
     Ok(serde_json::json!({
         "id": id,
@@ -842,7 +846,10 @@ pub async fn list_approval_delegations(
                 }
             }
             let _ = scope.commit().await;
-            (StatusCode::OK, ApiResponse::success(serde_json::json!(items), "获取审批委托成功"))
+            (
+                StatusCode::OK,
+                ApiResponse::success(serde_json::json!(items), "获取审批委托成功"),
+            )
         }
         Err(e) => {
             tracing::error!("查询审批委托失败: {}", e);
@@ -1053,7 +1060,12 @@ pub async fn update_approval_delegation(
         );
     };
 
-    let scope_val = match req.scope.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    let scope_val = match req
+        .scope
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         Some(s) => {
             if !DELEGATION_SCOPES.contains(&s) {
                 return bad_request("scope 只能是 all 或 specific_types");
@@ -1082,7 +1094,12 @@ pub async fn update_approval_delegation(
         },
         _ => None,
     };
-    let status = match req.status.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    let status = match req
+        .status
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         Some("revoked") => Some("revoked".to_string()),
         Some(other) => return bad_request(&format!("status 只能置为 revoked，收到 {other}")),
         None => None,
@@ -1217,7 +1234,10 @@ pub async fn delete_approval_delegation(
             let _ = scope.commit().await;
             (
                 StatusCode::OK,
-                ApiResponse::success(serde_json::json!({ "id": id, "deleted": true }), "删除审批委托成功"),
+                ApiResponse::success(
+                    serde_json::json!({ "id": id, "deleted": true }),
+                    "删除审批委托成功",
+                ),
             )
         }
         Ok(_) => not_found("审批委托不存在或无权删除"),

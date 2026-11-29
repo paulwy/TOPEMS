@@ -637,7 +637,6 @@ pub fn hash_session_token(token: &str) -> String {
     hex::encode(hasher.finalize())
 }
 
-
 type HmacSha256 = Hmac<Sha256>;
 
 #[allow(clippy::expect_used)]

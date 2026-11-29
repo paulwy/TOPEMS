@@ -134,7 +134,11 @@ pub async fn list_sync_records(
         }
     }
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for sync records: {}", e);
@@ -169,17 +173,23 @@ pub async fn list_sync_records(
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-                payload: row.try_get::<Option<serde_json::Value>, _>("payload").ok().flatten(),
+                payload: row
+                    .try_get::<Option<serde_json::Value>, _>("payload")
+                    .ok()
+                    .flatten(),
                 response: row
                     .try_get::<Option<serde_json::Value>, _>("response")
                     .ok()
                     .flatten(),
-                error_msg: row
-                    .try_get::<Option<String>, _>("error_msg")
+                error_msg: row.try_get::<Option<String>, _>("error_msg").ok().flatten(),
+                created_at: row
+                    .try_get::<Option<DateTime<Utc>>, _>("created_at")
                     .ok()
                     .flatten(),
-                created_at: row.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
-                updated_at: row.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                updated_at: row
+                    .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                    .ok()
+                    .flatten(),
             })
             .collect()
     });
@@ -223,7 +233,11 @@ pub async fn get_sync_record(
         Err(_) => return ApiResponse::bad_request("无效的同步记录ID"),
     };
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for sync record: {}", e);
@@ -268,11 +282,23 @@ pub async fn get_sync_record(
                     .ok()
                     .flatten()
                     .unwrap_or_default(),
-                payload: r.try_get::<Option<serde_json::Value>, _>("payload").ok().flatten(),
-                response: r.try_get::<Option<serde_json::Value>, _>("response").ok().flatten(),
+                payload: r
+                    .try_get::<Option<serde_json::Value>, _>("payload")
+                    .ok()
+                    .flatten(),
+                response: r
+                    .try_get::<Option<serde_json::Value>, _>("response")
+                    .ok()
+                    .flatten(),
                 error_msg: r.try_get::<Option<String>, _>("error_msg").ok().flatten(),
-                created_at: r.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
-                updated_at: r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+                created_at: r
+                    .try_get::<Option<DateTime<Utc>>, _>("created_at")
+                    .ok()
+                    .flatten(),
+                updated_at: r
+                    .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                    .ok()
+                    .flatten(),
             },
             "获取同步记录成功",
         ),
@@ -326,7 +352,11 @@ pub async fn list_sync_record_details(
     let page_size = params.page_size.unwrap_or(20).clamp(1, 200);
     let offset = (page - 1) * page_size;
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for sync details: {}", e);
