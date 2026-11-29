@@ -115,7 +115,13 @@ pub async fn list_groups(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单分组列表失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单分组列表失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(MenuGroupListResponse {
         items,
@@ -172,7 +178,13 @@ pub async fn get_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match group {
         Some(g) => api_success(g),
@@ -241,7 +253,13 @@ pub async fn create_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "创建菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(group)
 }
@@ -365,7 +383,13 @@ pub async fn update_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "更新菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match group {
         Some(g) => api_success(g),
@@ -418,7 +442,13 @@ pub async fn delete_group(
         .execute(&mut scope)
         .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "删除菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => api_success("菜单分组删除成功".to_string()),
@@ -525,7 +555,13 @@ pub async fn list_menus(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单列表失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单列表失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(MenuListResponse {
         items,
@@ -582,7 +618,13 @@ pub async fn get_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match menu {
         Some(m) => api_success(m),
@@ -655,7 +697,13 @@ pub async fn create_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "创建菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(menu)
 }
@@ -787,7 +835,13 @@ pub async fn update_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "更新菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match menu {
         Some(m) => api_success(m),
@@ -840,7 +894,13 @@ pub async fn delete_menu(
         .execute(&mut scope)
         .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "删除菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => api_success("菜单项删除成功".to_string()),
@@ -1039,7 +1099,13 @@ pub async fn my_menu_tree(
                 .await
             {
                 Ok(rows) => {
-                    scope.commit().await.ok();
+                    if let Err(e) = scope.commit().await {
+                        tracing::error!("查询我的菜单失败（提交事务失败）: {}", e);
+                        return ApiResponse::<MenuTreeResponse>::from(TopemsError::Internal(
+                            format!("查询我的菜单失败（提交事务失败）: {}", e),
+                        ))
+                        .into_response();
+                    }
                     let rows = std::sync::Arc::new(rows);
                     state.menu_cache.put(cache_key, rows.as_ref().clone());
                     rows

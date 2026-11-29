@@ -1,3 +1,4 @@
+pub mod commit_error_visibility_ratchet;
 pub mod embedded;
 pub mod handlers;
 pub mod middleware;
