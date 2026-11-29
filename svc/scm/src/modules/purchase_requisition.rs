@@ -1,10 +1,11 @@
 use axum::{
     extract::{Extension, Path, Query, State},
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use chrono::{DateTime, Utc};
-use sqlx::PgConnection;
+use serde::{Deserialize, Serialize};
+use sqlx::{FromRow, PgConnection};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
@@ -52,6 +53,14 @@ pub fn create_routes() -> Router<ApiState> {
         .route(
             "/purchase-requisitions/{id}/convert-to-order",
             post(convert_to_order),
+        )
+        .route(
+            "/purchase-requisitions/{id}/items",
+            get(list_requisition_items).post(create_requisition_item),
+        )
+        .route(
+            "/purchase-requisitions/{id}/items/{item_id}",
+            put(update_requisition_item).delete(delete_requisition_item),
         )
 }
 
@@ -1008,6 +1017,46 @@ pub async fn convert_to_order(
         }
     };
 
+    // 把申请明细整套复制成订单明细（无明细时订单保持表头金额）
+    let copied = sqlx::query(only_own_schema_query!(
+        "scm",
+        "INSERT INTO scm.purchase_order_items \
+         (tenant_id, order_id, line_no, item_name, specification, unit, quantity, \
+          unit_price, total_price, remarks) \
+         SELECT tenant_id, $1, line_no, item_name, specification, unit, quantity, \
+                unit_price, total_price, remarks \
+         FROM scm.purchase_requisition_items \
+         WHERE requisition_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL \
+         ORDER BY line_no, created_at"
+    ))
+    .bind(order_id)
+    .bind(requisition_id)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+    if let Err(e) = copied {
+        tracing::error!("复制采购申请明细到订单失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal(
+            "复制采购申请明细到订单失败".to_string(),
+        ));
+    }
+
+    let total_amount = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_orders po SET \
+            total_amount = COALESCE((SELECT SUM(poi.total_price) \
+                                     FROM scm.purchase_order_items poi \
+                                     WHERE poi.order_id = po.id AND poi.deleted_at IS NULL), \
+                                    po.total_amount), \
+            updated_at = now() \
+         WHERE po.id = $1 \
+         RETURNING po.total_amount::float8"
+    ))
+    .bind(order_id)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(total_amount);
+
     let updated = sqlx::query(only_own_schema_query!(
         "scm",
         "UPDATE scm.purchase_requisitions SET status = $1, updated_at = now() \
@@ -1051,6 +1100,503 @@ pub async fn convert_to_order(
         }),
         "转换为采购订单成功",
     )
+}
+
+// ===================== T36：采购申请明细行 =====================
+//
+// 申请此前只有表头；这里补明细的读/增/改/删，金额由明细自动重算，
+// 转采购订单时把明细整套复制成订单明细（见 convert_to_order）。
+
+#[derive(Debug, Clone, FromRow, serde::Serialize)]
+struct RequisitionItemRow {
+    id: Uuid,
+    line_no: i32,
+    product_code: Option<String>,
+    item_name: String,
+    specification: Option<String>,
+    unit: Option<String>,
+    quantity: f64,
+    unit_price: Option<f64>,
+    total_price: Option<f64>,
+    remarks: Option<String>,
+}
+
+/// 与订单明细同口径：草稿 / 待审批阶段可维护，审批后金额已对外承诺。
+const REQ_ITEM_EDITABLE_STATUSES: [&str; 2] = ["draft", "pending"];
+
+#[derive(Debug, Clone, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct RequisitionItemWriteRequest {
+    #[serde(default, alias = "productCode")]
+    pub product_code: Option<String>,
+    #[serde(default, alias = "productName", alias = "itemName")]
+    pub item_name: String,
+    #[serde(default)]
+    pub specification: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub quantity: f64,
+    #[serde(default, alias = "unitPrice")]
+    pub unit_price: Option<f64>,
+    #[serde(default)]
+    pub remarks: Option<String>,
+}
+
+fn validate_requisition_item(req: &RequisitionItemWriteRequest) -> Result<(), TopemsError> {
+    if req.item_name.trim().is_empty() {
+        return Err(TopemsError::ValidationFailed(
+            "物料名称不能为空".to_string(),
+        ));
+    }
+    if !req.quantity.is_finite() || req.quantity <= 0.0 {
+        return Err(TopemsError::ValidationFailed("数量必须大于 0".to_string()));
+    }
+    if let Some(price) = req.unit_price {
+        if !price.is_finite() || price < 0.0 {
+            return Err(TopemsError::ValidationFailed("单价不能为负数".to_string()));
+        }
+    }
+    Ok(())
+}
+
+fn requisition_item_total(quantity: f64, unit_price: Option<f64>) -> Option<f64> {
+    unit_price.map(|price| {
+        let v = quantity * price;
+        (v * 100.0).round() / 100.0
+    })
+}
+
+async fn load_requisition_status_for_items(
+    txn: &mut PgConnection,
+    requisition_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<String, TopemsError> {
+    let status = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "scm",
+        "SELECT status FROM scm.purchase_requisitions \
+         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(requisition_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await
+    .map_err(|e| TopemsError::internal("查询采购申请状态失败", e))?;
+
+    match status {
+        Some(status) => Ok(status),
+        None => Err(TopemsError::ResourceNotFound("采购申请不存在".to_string())),
+    }
+}
+
+fn ensure_requisition_items_editable(status: &str) -> Result<(), TopemsError> {
+    if REQ_ITEM_EDITABLE_STATUSES.contains(&status) {
+        Ok(())
+    } else {
+        Err(TopemsError::ValidationFailed(
+            "只有草稿或待审批的采购申请可以修改明细".to_string(),
+        ))
+    }
+}
+
+async fn recalc_requisition_total(
+    txn: &mut PgConnection,
+    requisition_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<f64, sqlx::Error> {
+    sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_requisitions pr SET \
+            total_amount = COALESCE((SELECT SUM(pri.total_price) \
+                                     FROM scm.purchase_requisition_items pri \
+                                     WHERE pri.requisition_id = pr.id AND pri.deleted_at IS NULL), 0), \
+            updated_at = now() \
+         WHERE pr.id = $1 AND pr.tenant_id = $2::uuid \
+         RETURNING pr.total_amount::float8"
+    ))
+    .bind(requisition_id)
+    .bind(tenant_id)
+    .fetch_one(&mut *txn)
+    .await
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-requisition:read"])),
+    path = "/purchase-requisitions/{id}/items",
+    params(("id" = Uuid, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/purchase-requisition"
+)]
+pub async fn list_requisition_items(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    if let Err(e) = load_requisition_status_for_items(txn, id, tenant_bind).await {
+        return ApiResponse::from(e);
+    }
+
+    let result = sqlx::query_as::<_, RequisitionItemRow>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, line_no, product_code, item_name, specification, unit,
+               quantity::float8 AS quantity, unit_price::float8 AS unit_price,
+               total_price::float8 AS total_price, remarks
+        FROM scm.purchase_requisition_items
+        WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        ORDER BY line_no, created_at
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_all(&mut **txn)
+    .await;
+
+    match result {
+        Ok(items) => ApiResponse::success(
+            serde_json::json!({
+                "requisitionId": id,
+                "items": items,
+                "total": items.len(),
+            }),
+            "获取采购申请明细成功",
+        ),
+        Err(e) => ApiResponse::from(TopemsError::internal("获取采购申请明细失败", e)),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}/items",
+    request_body = RequisitionItemWriteRequest,
+    params(("id" = Uuid, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Validation failed")
+    ),
+    tag = "SCM/purchase-requisition"
+)]
+pub async fn create_requisition_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<RequisitionItemWriteRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    if let Err(e) = validate_requisition_item(&req) {
+        return ApiResponse::from(e);
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let status = match load_requisition_status_for_items(txn, id, tenant_bind).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(e),
+    };
+    if let Err(e) = ensure_requisition_items_editable(&status) {
+        return ApiResponse::from(e);
+    }
+
+    let total = requisition_item_total(req.quantity, req.unit_price);
+    let inserted = sqlx::query_as::<_, RequisitionItemRow>(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.purchase_requisition_items
+            (tenant_id, requisition_id, line_no, product_code, item_name, specification,
+             unit, quantity, unit_price, total_price, remarks)
+        VALUES ($1::uuid, $2, COALESCE((SELECT MAX(line_no) FROM scm.purchase_requisition_items
+                                        WHERE requisition_id = $2 AND deleted_at IS NULL), 0) + 1,
+                $3, $4, $5, $6, $7, $8, $9, $10)
+        RETURNING id, line_no, product_code, item_name, specification, unit,
+                  quantity::float8 AS quantity, unit_price::float8 AS unit_price,
+                  total_price::float8 AS total_price, remarks
+        "#
+    ))
+    .bind(tenant_bind)
+    .bind(id)
+    .bind(&req.product_code)
+    .bind(req.item_name.trim())
+    .bind(&req.specification)
+    .bind(&req.unit)
+    .bind(req.quantity)
+    .bind(req.unit_price)
+    .bind(total)
+    .bind(&req.remarks)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let item = match inserted {
+        Ok(row) => row,
+        Err(e) => return ApiResponse::from(TopemsError::internal("新增采购申请明细失败", e)),
+    };
+
+    let requisition_total = match recalc_requisition_total(txn, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("重算采购申请金额失败", e)),
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    ApiResponse::success(
+        serde_json::json!({
+            "item": item,
+            "requisitionId": id,
+            "requisitionTotal": requisition_total,
+        }),
+        "采购申请明细已新增",
+    )
+}
+
+async fn load_requisition_item_for_update(
+    txn: &mut PgConnection,
+    requisition_id: Uuid,
+    item_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<Option<RequisitionItemRow>, TopemsError> {
+    sqlx::query_as::<_, RequisitionItemRow>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, line_no, product_code, item_name, specification, unit,
+               quantity::float8 AS quantity, unit_price::float8 AS unit_price,
+               total_price::float8 AS total_price, remarks
+        FROM scm.purchase_requisition_items
+        WHERE id = $1 AND requisition_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(item_id)
+    .bind(requisition_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await
+    .map_err(|e| TopemsError::internal("查询采购申请明细失败", e))
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}/items/{item_id}",
+    request_body = RequisitionItemWriteRequest,
+    params(
+        ("id" = Uuid, Path, description = "requisition id"),
+        ("item_id" = Uuid, Path, description = "item id")
+    ),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Validation failed")
+    ),
+    tag = "SCM/purchase-requisition"
+)]
+pub async fn update_requisition_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path((id, item_id)): Path<(Uuid, Uuid)>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<RequisitionItemWriteRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    if let Err(e) = validate_requisition_item(&req) {
+        return ApiResponse::from(e);
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let status = match load_requisition_status_for_items(txn, id, tenant_bind).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(e),
+    };
+    if let Err(e) = ensure_requisition_items_editable(&status) {
+        return ApiResponse::from(e);
+    }
+
+    match load_requisition_item_for_update(txn, id, item_id, tenant_bind).await {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "采购申请明细不存在".to_string(),
+            ))
+        }
+        Err(e) => return ApiResponse::from(e),
+    }
+
+    let total = requisition_item_total(req.quantity, req.unit_price);
+    let updated = sqlx::query_as::<_, RequisitionItemRow>(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.purchase_requisition_items SET
+            product_code = $1, item_name = $2, specification = $3, unit = $4,
+            quantity = $5, unit_price = $6, total_price = $7, remarks = $8,
+            updated_at = now()
+        WHERE id = $9 AND requisition_id = $10 AND tenant_id = $11::uuid AND deleted_at IS NULL
+        RETURNING id, line_no, product_code, item_name, specification, unit,
+                  quantity::float8 AS quantity, unit_price::float8 AS unit_price,
+                  total_price::float8 AS total_price, remarks
+        "#
+    ))
+    .bind(&req.product_code)
+    .bind(req.item_name.trim())
+    .bind(&req.specification)
+    .bind(&req.unit)
+    .bind(req.quantity)
+    .bind(req.unit_price)
+    .bind(total)
+    .bind(&req.remarks)
+    .bind(item_id)
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let item = match updated {
+        Ok(row) => row,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新采购申请明细失败", e)),
+    };
+
+    let requisition_total = match recalc_requisition_total(txn, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("重算采购申请金额失败", e)),
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    ApiResponse::success(
+        serde_json::json!({
+            "item": item,
+            "requisitionId": id,
+            "requisitionTotal": requisition_total,
+        }),
+        "采购申请明细已保存",
+    )
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}/items/{item_id}",
+    params(
+        ("id" = Uuid, Path, description = "requisition id"),
+        ("item_id" = Uuid, Path, description = "item id")
+    ),
+    responses(
+        (status = 200, description = "OK"),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/purchase-requisition"
+)]
+pub async fn delete_requisition_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path((id, item_id)): Path<(Uuid, Uuid)>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let status = match load_requisition_status_for_items(txn, id, tenant_bind).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(e),
+    };
+    if let Err(e) = ensure_requisition_items_editable(&status) {
+        return ApiResponse::from(e);
+    }
+
+    let deleted = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_requisition_items SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1 AND requisition_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL \
+         RETURNING id"
+    ))
+    .bind(item_id)
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    match deleted {
+        Ok(Some(item_id)) => {
+            let requisition_total = match recalc_requisition_total(txn, id, tenant_bind).await {
+                Ok(v) => v,
+                Err(e) => {
+                    return ApiResponse::from(TopemsError::internal("重算采购申请金额失败", e))
+                }
+            };
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.commit().await {
+                    tracing::error!("rls commit failed: {}", e);
+                    return ApiResponse::server_error("提交事务失败");
+                }
+            }
+            ApiResponse::success(
+                serde_json::json!({
+                    "deleted": item_id,
+                    "requisitionId": id,
+                    "requisitionTotal": requisition_total,
+                }),
+                "采购申请明细已删除",
+            )
+        }
+        Ok(None) => ApiResponse::from(TopemsError::ResourceNotFound(
+            "采购申请明细不存在".to_string(),
+        )),
+        Err(e) => ApiResponse::from(TopemsError::internal("删除采购申请明细失败", e)),
+    }
 }
 
 fn is_unique_violation(error: &sqlx::Error) -> bool {

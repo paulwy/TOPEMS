@@ -1422,3 +1422,48 @@ export interface SupplierAdmissionQueryParams extends PaginationParams {
   start_date?: string;
   end_date?: string;
 }
+
+/** 采购申请明细行（scm.purchase_requisition_items，T36） */
+export interface PurchaseRequisitionItem {
+  id: string;
+  line_no: number;
+  product_code?: string | null;
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+  total_price?: number | null;
+  remarks?: string | null;
+}
+
+export interface PurchaseRequisitionItemInput {
+  product_code?: string | null;
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+  remarks?: string | null;
+}
+
+/** 明细行新增/更新返回：单行 + 重算后的申请总额 */
+export interface PurchaseRequisitionItemMutationResult {
+  item: PurchaseRequisitionItem;
+  requisitionId?: string;
+  requisitionTotal?: number;
+  requisition_id?: string;
+  requisition_total?: number;
+}
+
+export interface PurchaseRequisitionItemDeleteResult {
+  deleted: string;
+  requisitionId?: string;
+  requisitionTotal?: number;
+}
+
+export interface PurchaseRequisitionItemsResult {
+  requisitionId: string;
+  items: PurchaseRequisitionItem[];
+  total: number;
+}
