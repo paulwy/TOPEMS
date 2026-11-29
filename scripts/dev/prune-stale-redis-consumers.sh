@@ -23,7 +23,9 @@ APPLY=0
 [ "${1:-}" = "--yes" ] && APPLY=1
 
 : "${REDIS_URL:=redis://localhost:6379}"
-export REDISCLI_AUTH="$(printf '%s' "$REDIS_URL" | sed -nE 's#^redis://[^:/]*:([^@]*)@.*#\1#p')"
+# 只有 URL 里带口令时才设置 REDISCLI_AUTH（空值导出会让 redis-cli 对无口令实例发 AUTH 而报错）
+REDIS_PASS="$(printf '%s' "$REDIS_URL" | sed -nE 's#^redis://[^:/]*:([^@]*)@.*#\1#p')"
+[ -n "$REDIS_PASS" ] && export REDISCLI_AUTH="$REDIS_PASS"
 HOSTPORT="$(printf '%s' "$REDIS_URL" | sed -nE 's#^redis://([^@]*@)?([^/]*).*#\2#p')"
 HOST="${HOSTPORT%%:*}"
 PORT="${HOSTPORT##*:}"
