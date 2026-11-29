@@ -81,7 +81,20 @@ export const occupationalHealthApi = {
   createHealthCheckPlan: async (
     data: CreateHealthCheckPlanRequest
   ): Promise<ApiResponse<HealthCheckPlan>> => {
-    return apiClient.ehs.post<HealthCheckPlan>('/occupational-health/check-plans', data);
+    // 后端 CreateExamPlanRequest 必填 title + exam_type；前端字段叫 check_type /
+    // check_date，直接透传会 422 missing field `exam_type`
+    const src = data as unknown as Record<string, unknown>;
+    return apiClient.ehs.post<HealthCheckPlan>('/occupational-health/check-plans', {
+      title: data.title,
+      exam_type: (src.check_type as string | undefined) ?? (src.exam_type as string | undefined) ?? '',
+      plan_date: (src.check_date as string | undefined) ?? undefined,
+      end_date: data.end_date ?? undefined,
+      location: data.location ?? undefined,
+      hospital: data.hospital ?? undefined,
+      description: data.description ?? undefined,
+      organizer: (src.organizer as string | undefined) ?? undefined,
+      participants_count: (src.participants_count as number | undefined) ?? undefined,
+    });
   },
 
   updateHealthCheckPlan: async (
