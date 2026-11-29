@@ -1,8 +1,8 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-11-29T18:29:05.832Z",
+  "generated_at": "2026-11-29T19:29:36.392Z",
   "live_routes_count": 5001,
-  "openapi_paths_count": 5224,
+  "openapi_paths_count": 5227,
   "gaps": {
     "missing_in_openapi": [
       "DELETE /api/ai/dify/conversations/{p}/{p}",
@@ -77,9 +77,6 @@
       "DELETE /api/rd/material-tests/{p}",
       "DELETE /api/rd/patents/{p}",
       "DELETE /api/rd/research-costs/{p}",
-      "DELETE /api/scm/incoming-inspections/{p}",
-      "DELETE /api/scm/incoming-notices/{p}",
-      "DELETE /api/scm/purchase-items/{p}",
       "DELETE /api/srm/quotations/{p}",
       "DELETE /api/subscriptions/event",
       "DELETE /api/subscriptions/{p}",
