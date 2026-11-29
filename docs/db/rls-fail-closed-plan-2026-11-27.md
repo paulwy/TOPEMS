@@ -204,3 +204,11 @@ after scopes       : ("<null>", "off")
 - **生产二进制**：`build-prod-mac.sh build|deploy` 完成，产物 278,292,144 字节（旧 221,226,688），旧二进制备份 `bin/topems-server.bak-20261129-2313`。发布后 `/health`、`/api/server/health` 均 200，admin 登录 200，无租户头 `400 缺少租户上下文`、带头 200，RLS 语义 `0|0` / `5|7` 与投放时一致。
 - **日志**：重启后新进程 0 条 ERROR；`server.err` 里的 `svc/rd/.../project_report.rs:140` panic 属 11-27 遗留（文件 mtime 停在 11-27 22:23），当前代码已按 `Option<i64>` 取值，不再触发。
 - **待观察（非本批引入）**：`topems_shared_event` 1759 次 `XAUTOCLAIM 失败`（Redis 认证/流消费）、51 次「系统通道身份校验失败」，属基础设施配置面，建议单独立项排查。
+
+### 9.8 Redis 僵尸消费者清理（2026-11-29）
+
+- **现象**：生产日志 1759 条 `XAUTOCLAIM 失败 - Stream: ... timed out`；每个事件流消费组挂着几十个 `*-consumer-<uuid>`。
+- **根因**：旧二进制消费者名拼随机 UUID，每次重启新建 consumer、永不过期。现行代码已是稳定名 `{service}-consumer`（`lib/shared-event/src/event/stream_subscriber.rs`），但历史僵尸仍在，XAUTOCLAIM 每轮都要扫这些空 PEL。
+- **处置**：新增 `scripts/dev/prune-stale-redis-consumers.sh`，只删「名字以 UUID 结尾 + pending=0 + 近 10 分钟不活跃」的消费者（有未 ACK 消息的一律保留并打印）。生产删 16479 个（0 错误），dev 删 13195 个。
+- **结果**：生产 77 条流共 151 个消费者（每组 1 个）、内存 14.54M→13.61M、重启后 XAUTOCLAIM 告警 0；dev 9656→174 个消费者，`/health` 仍 200。
+- **「系统通道身份校验失败」51 条**：最后一条停在 2026-11-28 05:06，属历史记录（mobile-service 冒用 service_token 申请 `mes:admin` 被拒），非当前活跃问题，保留在案。
