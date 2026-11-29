@@ -78,11 +78,11 @@ fn validate_status(status: &str) -> Result<(), TopemsError> {
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route(
-            "/supplier-products",
+            "/supplier-materials",
             get(list_supplier_products).post(create_supplier_product),
         )
         .route(
-            "/supplier-products/{id}",
+            "/supplier-materials/{id}",
             get(get_supplier_product)
                 .put(update_supplier_product)
                 .delete(delete_supplier_product),
@@ -92,7 +92,7 @@ pub fn create_routes() -> Router<ApiState> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-products",
+    path = "/api/scm/supplier-materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -214,7 +214,7 @@ pub async fn list_supplier_products(
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-products",
+    path = "/api/scm/supplier-materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request")
@@ -372,7 +372,7 @@ pub async fn create_supplier_product(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-products/{id}",
+    path = "/api/scm/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -426,7 +426,7 @@ pub async fn get_supplier_product(
 #[utoipa::path(
     put,
     security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-products/{id}",
+    path = "/api/scm/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -612,7 +612,7 @@ pub async fn update_supplier_product(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-products/{id}",
+    path = "/api/scm/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),

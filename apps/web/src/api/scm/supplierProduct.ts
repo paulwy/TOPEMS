@@ -55,27 +55,25 @@ export const supplierProductApi = {
   list: async (
     params?: SupplierProductQueryParams
   ): Promise<ApiResponse<PaginatedResponse<SupplierProduct>>> => {
-    return apiClient.scm.get('/supplier-products', { params });
+    return apiClient.scm.get('/supplier-materials', { params });
   },
 
-  create: async (
-    data: CreateSupplierProductRequest
-  ): Promise<ApiResponse<SupplierProduct>> => {
-    return apiClient.scm.post('/supplier-products', data);
+  create: async (data: CreateSupplierProductRequest): Promise<ApiResponse<SupplierProduct>> => {
+    return apiClient.scm.post('/supplier-materials', data);
   },
 
   get: async (id: string): Promise<ApiResponse<SupplierProduct>> => {
-    return apiClient.scm.get(`/supplier-products/${id}`);
+    return apiClient.scm.get(`/supplier-materials/${id}`);
   },
 
   update: async (
     id: string,
     data: UpdateSupplierProductRequest
   ): Promise<ApiResponse<SupplierProduct>> => {
-    return apiClient.scm.put(`/supplier-products/${id}`, data);
+    return apiClient.scm.put(`/supplier-materials/${id}`, data);
   },
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
-    return apiClient.scm.delete(`/supplier-products/${id}`);
+    return apiClient.scm.delete(`/supplier-materials/${id}`);
   },
 };

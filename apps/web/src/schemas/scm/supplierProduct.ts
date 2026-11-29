@@ -1,9 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
-import {
-  loadScmSupplierOptions,
-  loadScmSupplierOptionsBySearch,
-} from '@/schemas/dynamicLoaders';
+import { loadScmSupplierOptions, loadScmSupplierOptionsBySearch } from '@/schemas/dynamicLoaders';
 
 const t = (key: string) => i18n.t(`scm.supplier_product.${key}`);
 
@@ -20,7 +17,7 @@ export const supplierProductSchema: EntitySchema = {
 
   api: {
     module: 'scm',
-    resource: 'supplier-products',
+    resource: 'supplier-materials',
   },
 
   permissionResource: 'scm:supplier',
