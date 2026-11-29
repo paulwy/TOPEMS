@@ -8,6 +8,40 @@ import type {
   MrpMaterialSummaryListResponse,
 } from './types';
 
+export interface MrpComputeParams {
+  forecast_days?: number;
+  include_sales_orders?: boolean;
+  include_forecast?: boolean;
+  safety_stock_factor?: number;
+}
+
+export interface MrpComputeResult {
+  suggestions?: MrpSuggestion[];
+  items?: MrpSuggestion[];
+  total?: number;
+  total_suggestions?: number;
+  total_items?: number;
+  purchase_suggestions?: number;
+  production_suggestions?: number;
+  plan_id?: string;
+  message?: string;
+  forecast_days?: number;
+  safety_stock_factor?: number;
+  inputs?: {
+    materials?: number;
+    sales_order_items?: number;
+    demand_forecasts?: number;
+  };
+}
+
+export interface MrpRequisitionResult {
+  requisition_id: string;
+  requisition_no: string;
+  suggestion_id: string;
+  quantity: number;
+  material_code: string;
+}
+
 export const mrpSuggestionApi = {
   list: async (
     params?: MrpSuggestionQueryParams
@@ -23,5 +57,31 @@ export const mrpSuggestionApi = {
     params?: MrpMaterialSummaryQueryParams
   ): Promise<ApiResponse<MrpMaterialSummaryListResponse>> => {
     return apiClient.scm.get('/mrp-suggestions/summary', { params });
+  },
+
+  /** T45：真正执行 MRP 运算（后端只有 POST /mrp/suggestions，此前前端从未调用） */
+  compute: async (params?: MrpComputeParams): Promise<ApiResponse<MrpComputeResult>> => {
+    return apiClient.scm.post('/mrp/suggestions', params ?? {});
+  },
+
+  confirm: async (
+    id: string,
+    data?: { confirmed_quantity?: number; supplier_id?: string; remarks?: string }
+  ): Promise<ApiResponse<MrpSuggestion>> => {
+    return apiClient.scm.post(`/mrp/suggestions/${id}/confirm`, data ?? {});
+  },
+
+  reject: async (id: string, data?: { remarks?: string }): Promise<ApiResponse<MrpSuggestion>> => {
+    return apiClient.scm.post(`/mrp/suggestions/${id}/reject`, data ?? {});
+  },
+
+  toRequisition: async (id: string): Promise<ApiResponse<MrpRequisitionResult>> => {
+    return apiClient.scm.post(`/mrp/suggestions/${id}/to-requisition`, {});
+  },
+
+  importForecasts: async (payload: {
+    items: { material_code: string; quantity: number; forecast_date: string }[];
+  }): Promise<ApiResponse<{ imported: number }>> => {
+    return apiClient.scm.post('/mrp/demand-forecasts/import', payload);
   },
 };

@@ -157,6 +157,11 @@ pub fn create_routes() -> Router<ApiState> {
                 .delete(delete_suggestion),
         )
         .route("/mrp/suggestions/{id}/confirm", post(confirm_suggestion))
+        .route("/mrp/suggestions/{id}/reject", post(reject_suggestion))
+        .route(
+            "/mrp/suggestions/{id}/to-requisition",
+            post(suggestion_to_requisition),
+        )
         .route(
             "/mrp/demand-forecasts/import",
             post(import_demand_forecasts),
@@ -343,6 +348,8 @@ pub async fn list_suggestions(
             ApiResponse::success(
                 serde_json::json!({
                     "suggestions": items_json,
+                    // T45：前端通用 adapter 只认 items，缺别名时列表恒空白
+                    "items": items_json,
                     "total": total,
                     "page": page,
                     "page_size": page_size
@@ -607,9 +614,11 @@ pub async fn compute_mrp(
     let include_sales = req.include_sales_orders.unwrap_or(true);
     let include_forecast = req.include_forecast.unwrap_or(true);
 
+    // T45：旧批次清理由 draft 扩到 pending——新建议以 pending 落库（可被确认），
+    // 重新运算时同样视为"未处理草稿"，避免多轮运算把列表越堆越长
     let clear_result = sqlx::query(only_own_schema_query!(
         "scm",
-        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status = 'draft' AND tenant_id = $1::uuid"
+        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status IN ('draft','pending') AND tenant_id = $1::uuid"
     ))
     .bind(tenant_bind)
     .execute(&mut **txn)
@@ -670,12 +679,13 @@ pub async fn compute_mrp(
             GROUP BY material_code
         ) sales_orders ON m.material_code = sales_orders.material_code
         LEFT JOIN (
-            SELECT material_code, AVG(quantity) * $5 as total
+            SELECT material_code, SUM(quantity) as total
             FROM scm.demand_forecast
             WHERE forecast_date >= CURRENT_DATE 
               AND forecast_date <= CURRENT_DATE + ($5 || ' days')::INTERVAL
               AND $6 = true
               AND tenant_id = $7::uuid
+              AND deleted_at IS NULL
             GROUP BY material_code
         ) forecast ON m.material_code = forecast.material_code
         LEFT JOIN (
@@ -696,6 +706,8 @@ pub async fn compute_mrp(
             ORDER BY sp.material_code, sp.priority
         ) s ON m.material_code = s.material_code
         WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
+          -- T45：库存已覆盖需求时建议量为 0，这类建议没有执行价值，不再落库
+          AND GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) > 0
           AND m.tenant_id = $7::uuid
           AND m.deleted_at IS NULL
           AND COALESCE(m.status, 'active') = 'active'
@@ -713,7 +725,7 @@ pub async fn compute_mrp(
     .bind(include_forecast)
     .bind(tenant_bind)
     .bind(locale)
-    .bind(MrpSuggestionStatus::DEFAULT.as_db_str())
+    .bind(MrpSuggestionStatus::Pending.as_db_str())
     .fetch_all(&mut **txn)
     .await;
 
@@ -744,14 +756,68 @@ pub async fn compute_mrp(
     let count = items.len() as i64;
     let response_data = Some(serde_json::json!({ "generated_count": count }));
 
+    // T45：0 条建议时必须能解释原因，否则页面只显示"生成0条"等于不可用。
+    // 这里统计本次运算的输入规模（物料主数据 / 销售订单明细 / 需求预测），一并返回。
+    let material_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "master_data",
+        "SELECT COUNT(*) FROM master_data.materials WHERE deleted_at IS NULL AND COALESCE(status,'active')='active' AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+
+    let sales_order_item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "erp",
+        "SELECT COUNT(*) FROM erp.sales_order_items WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days' AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+
+    let forecast_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT COUNT(*) FROM scm.demand_forecast WHERE deleted_at IS NULL AND forecast_date >= CURRENT_DATE AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+
+    let message = if count > 0 {
+        format!("MRP计算完成，生成{}条建议", count)
+    } else if material_count == 0 {
+        "MRP计算完成，但物料主数据为空：请先在主数据中维护物料，再执行运算".to_string()
+    } else if sales_order_item_count == 0 && forecast_count == 0 {
+        format!(
+            "MRP计算完成，未生成建议：近7日销售订单明细 0 条、未来预测 0 条，{material_count} 个物料均无需求"
+        )
+    } else {
+        format!("MRP计算完成，未生成建议：{material_count} 个物料当前库存已覆盖需求")
+    };
+
     let response = ApiResponse::success(
         serde_json::json!({
             "suggestions": items_json,
+            "items": items_json,
             "total": count,
+            // 前端结果弹窗按这些字段展示，此前只返回 suggestions/total 导致弹窗全是 undefined
+            "total_suggestions": count,
+            "total_items": material_count,
+            "purchase_suggestions": count,
+            "production_suggestions": 0,
+            "plan_id": suggestion_number,
+            "message": message,
             "forecast_days": forecast_days,
-            "safety_stock_factor": safety_factor
+            "safety_stock_factor": safety_factor,
+            "inputs": {
+                "materials": material_count,
+                "sales_order_items": sales_order_item_count,
+                "demand_forecasts": forecast_count
+            }
         }),
-        &format!("MRP计算完成，生成{}条建议", count),
+        &message,
     );
 
     log_audit_event(
@@ -848,7 +914,10 @@ pub async fn confirm_suggestion(
             return ApiResponse::from(TopemsError::internal("解析MRP建议状态失败", e));
         }
     };
-    if status != MrpSuggestionStatus::Draft.as_db_str() {
+    // T45：新建议以 pending 落库（可被确认），确认入口同时兼容历史 draft 数据
+    if status != MrpSuggestionStatus::Draft.as_db_str()
+        && status != MrpSuggestionStatus::Pending.as_db_str()
+    {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(
             "MRP建议当前状态为{}，无法确认",
             status
@@ -932,6 +1001,369 @@ pub async fn confirm_suggestion(
     .await;
 
     response
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct RejectSuggestionRequest {
+    pub remarks: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp/suggestions/{id}/reject",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/mrp"
+)]
+pub async fn reject_suggestion(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    body: Option<Json<RejectSuggestionRequest>>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let req = body.map(|Json(v)| v).unwrap_or_default();
+    let now = Utc::now().naive_utc();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, suggestion_number, material_code, material_name, specification, unit,
+               current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+               lead_time_days, suggested_order_date, suggested_delivery_date, status,
+               source_type, source_order_id, remarks, created_at, updated_at
+        FROM scm.mrp_suggestions WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("MRP建议不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询MRP建议失败", e)),
+    };
+
+    let status: String = existing
+        .try_get("status")
+        .unwrap_or_else(|_| MrpSuggestionStatus::Draft.as_db_str().to_string());
+    if status != MrpSuggestionStatus::Draft.as_db_str()
+        && status != MrpSuggestionStatus::Pending.as_db_str()
+    {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "MRP建议当前状态为{}，无法驳回",
+            status
+        )));
+    }
+
+    let request_data = serde_json::to_value(&req).ok();
+    let note = req
+        .remarks
+        .clone()
+        .unwrap_or_else(|| "人工驳回".to_string());
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.mrp_suggestions SET
+            status = $2,
+            remarks = CASE WHEN remarks IS NOT NULL THEN remarks || ' | ' || $3 ELSE $3 END,
+            updated_at = $4
+        WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $5::uuid
+        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
+                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
+                  source_type, source_order_id, remarks, created_at, updated_at
+        "#
+    ))
+    .bind(id)
+    .bind(MrpSuggestionStatus::Rejected.as_db_str())
+    .bind(&note)
+    .bind(now)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let row = match result {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("驳回MRP建议失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("驳回MRP建议失败".to_string()));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    log_audit_event(
+        &state.system_pool,
+        "reject".to_string(),
+        "mrp_suggestion".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        request_data,
+        None,
+        "success".to_string(),
+        None,
+        &headers,
+    )
+    .await;
+
+    ApiResponse::success(mrp_suggestion_row_to_json(&row), "MRP建议已驳回")
+}
+
+/// 由 MRP 建议生成采购申请（采购申请的"申请→订单"链路已存在，
+/// 这里只负责把建议转成一张带明细的草稿申请，并回写建议状态）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp/suggestions/{id}/to-requisition",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/mrp"
+)]
+pub async fn suggestion_to_requisition(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let now = Utc::now();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, suggestion_number, material_code, material_name, specification, unit,
+               current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+               lead_time_days, suggested_order_date, suggested_delivery_date, status,
+               source_type, source_order_id, remarks, created_at, updated_at
+        FROM scm.mrp_suggestions WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("MRP建议不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询MRP建议失败", e)),
+    };
+
+    let status: String = existing
+        .try_get("status")
+        .unwrap_or_else(|_| MrpSuggestionStatus::Draft.as_db_str().to_string());
+    if status != MrpSuggestionStatus::Confirmed.as_db_str() {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "MRP建议当前状态为{}，请先确认再转采购申请",
+            status
+        )));
+    }
+
+    let material_code: String = match existing.try_get::<String, _>("material_code") {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取建议物料编码失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("读取建议物料编码失败", e));
+        }
+    };
+    let material_name: String = match existing.try_get::<String, _>("material_name") {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取建议物料名称失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("读取建议物料名称失败", e));
+        }
+    };
+    let unit: Option<String> = existing.try_get("unit").ok();
+    let spec: Option<String> = existing.try_get("specification").ok();
+    let qty: f64 = existing.try_get("suggested_quantity").unwrap_or(0.0);
+    let supplier_id: Option<Uuid> = existing.try_get("supplier_id").ok();
+    let supplier_name: Option<String> = existing.try_get("supplier_name").ok();
+    let suggestion_number: String = existing
+        .try_get::<String, _>("suggestion_number")
+        .unwrap_or_default();
+
+    if !(qty > 0.0) {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "建议数量为 0，无需生成采购申请".to_string(),
+        ));
+    }
+
+    let requisition_id = Uuid::new_v4();
+    let requisition_no = format!(
+        "PR-MRP{}{}",
+        now.format("%Y%m%d%H%M%S"),
+        &requisition_id.simple().to_string()[..4]
+    );
+
+    let insert_req = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.purchase_requisitions
+        (id, requisition_no, title, applicant_name, request_date, required_date,
+         total_amount, currency, status, priority, supplier_id, supplier_name,
+         remarks, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'CNY', 'draft', 'normal', $8, $9, $10, $11, $11, $12)
+        "#
+    ))
+    .bind(requisition_id)
+    .bind(&requisition_no)
+    .bind(format!("MRP建议 {suggestion_number} 转采购申请"))
+    .bind("MRP 自动生成")
+    .bind(now)
+    .bind(now + chrono::Duration::days(7))
+    .bind(0.0_f64)
+    .bind(supplier_id)
+    .bind(&supplier_name)
+    .bind(format!("来源 MRP 建议：{suggestion_number}"))
+    .bind(now)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = insert_req {
+        tracing::error!("生成采购申请失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("生成采购申请失败".to_string()));
+    }
+
+    let insert_item = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.purchase_requisition_items
+        (id, requisition_id, line_no, product_code, item_name, specification, unit,
+         quantity, total_price, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, 1, $3, $4, $5, $6, $7::numeric, 0, $8, $8, $9)
+        "#
+    ))
+    .bind(Uuid::new_v4())
+    .bind(requisition_id)
+    .bind(&material_code)
+    .bind(&material_name)
+    .bind(&spec)
+    .bind(&unit)
+    .bind(qty)
+    .bind(now)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = insert_item {
+        tracing::error!("生成采购申请明细失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("生成采购申请明细失败".to_string()));
+    }
+
+    let update_suggestion = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.mrp_suggestions SET
+            status = $2,
+            source_order_id = $3,
+            remarks = CASE WHEN remarks IS NOT NULL THEN remarks || ' | ' || $4 ELSE $4 END,
+            updated_at = $5
+        WHERE id = $1 AND tenant_id = $6::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(MrpSuggestionStatus::Completed.as_db_str())
+    .bind(requisition_id)
+    .bind(format!("已转采购申请 {requisition_no}"))
+    .bind(now.naive_utc())
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = update_suggestion {
+        tracing::error!("回写MRP建议状态失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("回写MRP建议状态失败".to_string()));
+    }
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    log_audit_event(
+        &state.system_pool,
+        "to_requisition".to_string(),
+        "mrp_suggestion".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        Some(serde_json::json!({ "requisition_no": requisition_no })),
+        None,
+        "success".to_string(),
+        None,
+        &headers,
+    )
+    .await;
+
+    ApiResponse::success(
+        serde_json::json!({
+            "requisition_id": requisition_id,
+            "requisition_no": requisition_no,
+            "suggestion_id": id,
+            "quantity": qty,
+            "material_code": material_code
+        }),
+        &format!("已生成采购申请 {requisition_no}"),
+    )
 }
 
 #[utoipa::path(
