@@ -50,7 +50,7 @@ export const ApsConfigPage: React.FC = () => (
     category='aps_config'
     title={i18n.t('pages.aps_config_page.aps_0')}
     subtitle={i18n.t('pages.aps_config_page.k0')}
-    description={i18n.t('pages.aps_config_page.aps_1')}
+    description={i18n.t('pages.aps_config_page.desc')}
     sections={sections}
   />
 );

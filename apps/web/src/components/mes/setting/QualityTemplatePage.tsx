@@ -53,9 +53,9 @@ const sections: MesSettingSectionSpec[] = [
 export const QualityTemplatePage: React.FC = () => (
   <MesModuleSettings
     category='quality_template'
-    title={i18n.t('pages.quality_template_page.k0')}
+    title={i18n.t('pages.quality_template_page.k2')}
     subtitle={i18n.t('pages.quality_template_page.k1')}
-    description={i18n.t('pages.quality_template_page.k2')}
+    description={i18n.t('pages.quality_template_page.desc')}
     sections={sections}
   />
 );

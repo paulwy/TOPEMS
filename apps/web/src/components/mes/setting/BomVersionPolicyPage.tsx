@@ -50,7 +50,7 @@ export const BomVersionPolicyPage: React.FC = () => (
     category='bom_version_policy'
     title={i18n.t('pages.bom_version_policy_page.bom_0')}
     subtitle={i18n.t('pages.bom_version_policy_page.k0')}
-    description={i18n.t('pages.bom_version_policy_page.bom_1')}
+    description={i18n.t('pages.bom_version_policy_page.desc')}
     sections={sections}
   />
 );

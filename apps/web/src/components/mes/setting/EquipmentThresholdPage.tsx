@@ -71,7 +71,7 @@ export const EquipmentThresholdPage: React.FC = () => (
     category='equipment_threshold'
     title={i18n.t('pages.equipment_threshold_page.k2')}
     subtitle={i18n.t('pages.equipment_threshold_page.k1')}
-    description={i18n.t('pages.equipment_threshold_page.k0')}
+    description={i18n.t('pages.equipment_threshold_page.desc')}
     sections={sections}
   />
 );

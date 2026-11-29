@@ -4100,5 +4100,9 @@
   "pages.quality_template_page.aql": "默认 AQL（%）",
   "pages.quality_template_page.aql_desc": "可接受质量水平，抽样判定用",
   "pages.quality_template_page.measurement": "必须记录实测值",
-  "pages.quality_template_page.measurement_desc": "检验项要求填写实测数据，不能只选合格/不合格"
+  "pages.quality_template_page.measurement_desc": "检验项要求填写实测数据，不能只选合格/不合格",
+  "pages.aps_config_page.desc": "控制排程策略、计划展望天数与自动重排行为",
+  "pages.bom_version_policy_page.desc": "控制 BOM 版本编号规则、多版本并行与变更审批",
+  "pages.quality_template_page.desc": "控制检验单默认类型、抽样标准与实测值要求",
+  "pages.equipment_threshold_page.desc": "控制设备 OEE、停机与维保校准的预警阈值"
 }
