@@ -170,6 +170,8 @@ pub struct CreateInspectionRecordRequest {
     pub inspector: Option<String>,
     pub inspected_at: Option<String>,
     pub issues: Option<Vec<String>>,
+    // 前端巡检记录表单暂无逐项检查子表，缺省按空数组处理
+    #[serde(default)]
     pub items: Vec<CreateRecordItemRequest>,
 }
 

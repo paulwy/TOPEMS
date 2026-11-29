@@ -157,7 +157,9 @@ export const healthCheckRecordSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create', 'edit', 'detail', 'delete'],
+  // 后端 /occupational-health/* 写入仍是 501（数据源未启用，handler 待立项）；
+  // 保留新建/编辑入口只会点了必失败，先收敛为只读
+  actions: ['detail'],
 
   formSections: [
     {

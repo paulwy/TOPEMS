@@ -315,6 +315,11 @@ pub async fn create_record(
     .execute(&mut scope)
     .await;
     if let Err(e) = res {
+        if let sqlx::Error::Database(ref dbe) = e {
+            if dbe.constraint() == Some("qa_ehs_environment_monitors_monitor_no_key") {
+                return ApiResponse::bad_request("监测点编号已存在，请更换后重试");
+            }
+        }
         tracing::error!("Failed to insert environment monitor: {}", e);
         return ApiResponse::server_error("环境监测点创建失败");
     }
