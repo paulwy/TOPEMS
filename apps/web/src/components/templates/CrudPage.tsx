@@ -167,6 +167,13 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   /** 自定义行操作（追加在标准 CRUD 操作之后） */
   customRowActions?: RowAction[];
   /**
+   * 内置编辑/删除行操作的条件显示守卫。
+   *
+   * 用于"只有草稿可以改/删"这类业务状态约束：返回 false 时该行按钮不渲染，
+   * 避免用户点了才收到后端 400。返回 undefined 等价于全部显示。
+   */
+  rowActionGuard?: (action: 'edit' | 'delete', row: T) => boolean;
+  /**
    * Tab 配置
    *
    * 提供后页面渲染为多 Tab 布局。第一个 Tab 默认就是主列表（**不要给它传 content**），
@@ -230,6 +237,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   detailContent: detailContentProp,
   detailMaxWidth = 'md',
   customRowActions: customRowActionsProp,
+  rowActionGuard,
   tabs: tabsProp,
   defaultTab,
   disablePagination = false,
@@ -433,6 +441,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         key: 'edit',
         label: t('common.edit', i18n.t('components.crud_page.k1')),
         icon: <Pencil size={16} />,
+        show: rowActionGuard ? (row: T) => rowActionGuard('edit', row) : undefined,
         onClick: (row: T) => {
           setWizardValues({});
           setEditTarget(hydrateNested(row as unknown as Record<string, unknown>) as unknown as T);
@@ -445,6 +454,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         label: t('common.delete', i18n.t('components.crud_page.k2')),
         icon: <Trash2 size={16} />,
         color: 'error',
+        show: rowActionGuard ? (row: T) => rowActionGuard('delete', row) : undefined,
         onClick: (row: T) => setDeleteTarget(row),
       });
     }
@@ -452,7 +462,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
       result.push(...customRowActionsProp);
     }
     return result;
-  }, [actions, t, customRowActionsProp]);
+  }, [actions, t, customRowActionsProp, rowActionGuard]);
 
   // ── 批量操作 ──
   const batchActions = schema.batchActions || [];

@@ -1,6 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
-import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
+import { loadScmInquiryOptions, loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 /**
  * 比价分析（scm.price_comparisons）。
@@ -25,6 +25,11 @@ export const priceComparisonSchema: EntitySchema = {
 
   dynamicOptions: [
     {
+      field: 'inquiry_id',
+      queryKey: ['scm', 'purchaseInquiries', 'forPriceComparison'],
+      loader: loadScmInquiryOptions,
+    },
+    {
       field: 'recommended_supplier_id',
       queryKey: ['scm', 'suppliers', 'forPriceComparison'],
       loader: loadScmSupplierOptions,
@@ -32,6 +37,13 @@ export const priceComparisonSchema: EntitySchema = {
   ],
 
   fields: [
+    {
+      name: 'inquiry_id',
+      label: i18n.t('scm.price_comparison.k51'),
+      type: 'select',
+      showInList: false,
+      listWidth: 160,
+    },
     {
       name: 'comparison_no',
       label: i18n.t('scm.price_comparison.k37'),
@@ -155,7 +167,7 @@ export const priceComparisonSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.price_comparison.k33'),
-      fields: ['recommended_supplier_id'],
+      fields: ['inquiry_id', 'recommended_supplier_id'],
     },
     {
       title: i18n.t('scm.price_comparison.k50'),

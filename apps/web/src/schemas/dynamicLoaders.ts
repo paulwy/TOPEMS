@@ -12,6 +12,7 @@
 import { srmApi } from '@/api/srm';
 import { supplierApi } from '@/api/scm/supplier';
 import { purchaseOrderApi } from '@/api/scm/purchaseOrder';
+import { purchaseInquiryApi } from '@/api/scm/inquiry';
 import { employeeApi } from '@/api/hrm';
 import { productionOrderApi } from '@/api/mes/productionOrder';
 import apiClient from '@/api/client';
@@ -88,6 +89,25 @@ export async function loadSrmInquiryOptions(): Promise<SelectOption[]> {
     'inquiry_no',
     'title',
   ]);
+}
+
+/** SCM 询价单（scm.purchase_inquiries）：比价/报价可挂已发布或已完成的询价 */
+export async function loadScmInquiryOptions(): Promise<SelectOption[]> {
+  const [active, completed] = await Promise.all([
+    purchaseInquiryApi.list({ page: 1, pageSize: 200, status: 'active' }),
+    purchaseInquiryApi.list({ page: 1, pageSize: 200, status: 'completed' }),
+  ]);
+  const rows: Row[] = [
+    ...((active.data?.items ?? []) as unknown as Row[]),
+    ...((completed.data?.items ?? []) as unknown as Row[]),
+  ];
+  return rows
+    .filter((row) => typeof row.id === 'string' && row.id)
+    .map((row) => {
+      const no = typeof row.inquiry_no === 'string' ? row.inquiry_no : '';
+      const title = typeof row.title === 'string' ? row.title : '';
+      return { value: row.id as string, label: no ? `${no} · ${title}` : title };
+    });
 }
 
 /** HRM 员工（hrm.employees） */

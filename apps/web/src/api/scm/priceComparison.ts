@@ -6,6 +6,7 @@ import type {
   UpdatePriceComparisonRequest,
   PriceComparisonQueryParams,
   SupplierQuote,
+  SupplierQuoteDetail,
   CreateSupplierQuoteRequest,
   PriceComparisonResult,
 } from './types';
@@ -44,15 +45,16 @@ export const priceComparisonApi = {
     return apiClient.scm.get(`/comparisons/${id}`);
   },
 
-  quotes: async (comparisonId: string): Promise<ApiResponse<SupplierQuote[]>> => {
-    return apiClient.scm.get('/quotes', { params: { comparison_id: comparisonId } });
+  /** 按询价单取报价（后端 /quotes?inquiry_id=...，返回 {quotes,total}） */
+  quotes: async (inquiryId: string): Promise<ApiResponse<{ quotes: SupplierQuote[]; total: number }>> => {
+    return apiClient.scm.get('/quotes', { params: { inquiry_id: inquiryId } });
   },
 
   createQuote: async (data: CreateSupplierQuoteRequest): Promise<ApiResponse<SupplierQuote>> => {
     return apiClient.scm.post('/quotes', data);
   },
 
-  getQuote: async (id: string): Promise<ApiResponse<SupplierQuote>> => {
+  getQuote: async (id: string): Promise<ApiResponse<SupplierQuoteDetail>> => {
     return apiClient.scm.get(`/quotes/${id}`);
   },
 
@@ -65,5 +67,9 @@ export const priceComparisonApi = {
 
   submitQuote: async (id: string): Promise<ApiResponse<SupplierQuote>> => {
     return apiClient.scm.post(`/quotes/${id}/submit`);
+  },
+
+  deleteQuote: async (id: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.scm.delete(`/quotes/${id}`);
   },
 };

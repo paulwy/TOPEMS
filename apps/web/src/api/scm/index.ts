@@ -12,6 +12,8 @@ import { inspectionRecordApi } from './inspectionRecord';
 import { inventoryTurnoverApi } from './inventoryTurnover';
 import { supplyChainDashboardApi } from './supplyChainDashboard';
 import { priceComparisonApi } from './priceComparison';
+import { purchaseInquiryApi } from './inquiry';
+import { supplierQuoteApi } from './supplierQuote';
 import { syncRecordApi } from './syncRecord';
 import { auditLogApi } from './auditLog';
 import { deliveryAppointmentApi } from './deliveryAppointment';
@@ -38,6 +40,8 @@ export { inspectionRecordApi } from './inspectionRecord';
 export { inventoryTurnoverApi } from './inventoryTurnover';
 export { supplyChainDashboardApi } from './supplyChainDashboard';
 export { priceComparisonApi } from './priceComparison';
+export { purchaseInquiryApi } from './inquiry';
+export { supplierQuoteApi } from './supplierQuote';
 export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
 export { supplierAdmissionApi } from './supplierAdmission';
@@ -56,6 +60,8 @@ export const scmApi = {
   inventoryTurnover: inventoryTurnoverApi,
   supplyChainDashboard: supplyChainDashboardApi,
   priceComparisons: priceComparisonApi,
+  purchaseInquiries: purchaseInquiryApi,
+  supplierQuotes: supplierQuoteApi,
   syncRecords: syncRecordApi,
   auditLogs: auditLogApi,
   purchaseRequisitions: purchaseRequisitionApi,

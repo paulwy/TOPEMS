@@ -22,6 +22,9 @@ pub struct SupplierQuote {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateSupplierQuoteRequest {
+    /// 报价挂到哪张询价单（比价页可只选供应商，故可空）
+    #[serde(default)]
+    pub inquiry_id: Option<Uuid>,
     pub supplier_id: Uuid,
     pub delivery_days: Option<i32>,
     pub valid_until: Option<DateTime<Utc>>,

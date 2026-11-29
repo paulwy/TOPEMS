@@ -24,6 +24,7 @@ pub mod price_comparison;
 pub mod purchase_contract;
 pub mod purchase_contract_approval_status;
 pub mod purchase_contract_status;
+pub mod purchase_inquiry;
 pub mod purchase_item;
 pub mod purchase_order;
 pub mod purchase_order_status;
@@ -87,6 +88,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(purchase_contract::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_item::create_routes())
+        .merge(purchase_inquiry::create_routes())
         .merge(purchase_requisition::create_routes())
         .merge(supplier_evaluation::create_routes())
         .merge(supplier_delivery_appointment::create_routes())

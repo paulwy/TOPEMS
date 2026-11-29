@@ -1,0 +1,124 @@
+import React, { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Send, XCircle } from 'lucide-react';
+import CrudPage from '@/components/templates/CrudPage';
+import type { RowAction } from '@/components/templates/list/types';
+import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
+import { purchaseInquirySchema } from '@/schemas/scm/purchaseInquiry';
+import { scmApi } from '@/api/scm';
+import type {
+  PurchaseInquiry,
+  CreatePurchaseInquiryRequest,
+  UpdatePurchaseInquiryRequest,
+} from '@/api/scm';
+import { SCM_PATHS } from '@/module-configs/scm/config';
+import { DASHBOARD_PATHS } from '@/routes/dashboard';
+import { useNotificationStore } from '@/store';
+import i18n from '@/i18n';
+
+const adapter = createCrudPageAdapter<
+  PurchaseInquiry,
+  CreatePurchaseInquiryRequest,
+  UpdatePurchaseInquiryRequest
+>(scmApi.purchaseInquiries as never);
+
+const ScmPurchaseInquiryPage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const addNotification = useNotificationStore((state) => state.addNotification);
+
+  const runAction = async (
+    id: string,
+    action: 'publish' | 'close' | 'cancel',
+    successText: string
+  ) => {
+    try {
+      const response =
+        action === 'publish'
+          ? await scmApi.purchaseInquiries.publish(id)
+          : action === 'close'
+            ? await scmApi.purchaseInquiries.close(id)
+            : await scmApi.purchaseInquiries.cancel(id);
+      if (response.success) {
+        addNotification({ title: successText, message: successText, type: 'success' });
+        await queryClient.invalidateQueries();
+      } else {
+        addNotification({
+          title: i18n.t('scm.purchase_inquiry.k33'),
+          message: response.message || i18n.t('scm.purchase_inquiry.k33'),
+          type: 'error',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.k33'),
+        message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.k33'),
+        type: 'error',
+      });
+    }
+  };
+
+  const customRowActions: RowAction[] = useMemo(
+    () => [
+      {
+        key: 'publish',
+        label: i18n.t('scm.purchase_inquiry.k28'),
+        icon: <Send size={16} />,
+        color: 'primary',
+        show: (row) => (row as unknown as PurchaseInquiry).status === 'draft',
+        onClick: (row) => {
+          void runAction(
+            String(row.id),
+            'publish',
+            i18n.t('scm.purchase_inquiry.k28')
+          );
+        },
+      },
+      {
+        key: 'close',
+        label: i18n.t('scm.purchase_inquiry.k29'),
+        icon: <CheckCircle2 size={16} />,
+        color: 'success',
+        show: (row) => (row as unknown as PurchaseInquiry).status === 'active',
+        onClick: (row) => {
+          void runAction(String(row.id), 'close', i18n.t('scm.purchase_inquiry.k29'));
+        },
+      },
+      {
+        key: 'cancel',
+        label: i18n.t('scm.purchase_inquiry.k30'),
+        icon: <XCircle size={16} />,
+        color: 'warning',
+        show: (row) => {
+          const status = (row as unknown as PurchaseInquiry).status;
+          return status === 'draft' || status === 'active';
+        },
+        onClick: (row) => {
+          void runAction(String(row.id), 'cancel', i18n.t('scm.purchase_inquiry.k30'));
+        },
+      },
+    ],
+    // runAction 只依赖 queryClient / addNotification，两者在组件生命周期内稳定
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryClient, addNotification]
+  );
+
+  return (
+    <CrudPage
+      schema={purchaseInquirySchema}
+      apiAdapter={adapter}
+      writePermission='scm:purchase_order:write'
+      customRowActions={customRowActions}
+      rowActionGuard={(action, row) =>
+        action === 'edit' || action === 'delete'
+          ? (row as unknown as PurchaseInquiry).status === 'draft'
+          : true
+      }
+      breadcrumbs={[
+        { label: i18n.t('scm.nav.section'), href: DASHBOARD_PATHS.root },
+        { label: i18n.t('scm.purchase_inquiry.k0'), href: SCM_PATHS.purchaseInquiry },
+      ]}
+    />
+  );
+};
+
+export default ScmPurchaseInquiryPage;

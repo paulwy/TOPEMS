@@ -16,7 +16,8 @@ use super::supplier_quote_status::SupplierQuoteStatus;
 use super::ApiState;
 
 use crate::models::price_comparison::{
-    CreatePriceComparisonRequest, CreateSupplierQuoteRequest, UpdatePriceComparisonRequest,
+    CreatePriceComparisonRequest, CreateQuoteItemRequest, CreateSupplierQuoteRequest,
+    UpdatePriceComparisonRequest,
 };
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
@@ -258,6 +259,8 @@ pub struct InquiryPaginationParams {
     pub page_size: Option<i64>,
     pub search: Option<String>,
     pub status: Option<String>,
+    /// 按询价单过滤报价（比价页 / 报价页都要用）
+    pub inquiry_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -290,6 +293,7 @@ pub struct QuoteListRecord {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub supplier_name: Option<String>,
+    pub inquiry_no: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -332,7 +336,10 @@ pub struct ComparisonItemRecord {
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/quotes", get(list_quotes).post(create_quote))
-        .route("/quotes/{id}", get(get_quote).put(update_quote))
+        .route(
+            "/quotes/{id}",
+            get(get_quote).put(update_quote).delete(delete_quote),
+        )
         .route("/quotes/{id}/submit", post(submit_quote))
         .route(
             "/comparisons",
@@ -401,11 +408,14 @@ pub async fn list_quotes(
         SELECT q.id, q.inquiry_id, q.supplier_id, q.quote_no, q.quote_date, q.total_amount,
                q.currency, q.delivery_days, q.valid_until, q.payment_terms, q.status, q.remarks,
                q.created_at, q.updated_at,
-               CASE WHEN $6='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as supplier_name
+               CASE WHEN $6='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as supplier_name,
+               pi.inquiry_no as inquiry_no
         FROM scm.supplier_quotes q
         LEFT JOIN scm.suppliers s ON q.supplier_id = s.id
+        LEFT JOIN scm.purchase_inquiries pi ON q.inquiry_id = pi.id
         WHERE ($1::text IS NULL OR q.quote_no ILIKE $1 OR s.name ILIKE $1)
           AND ($2::text IS NULL OR q.status = $2)
+          AND ($7::uuid IS NULL OR q.inquiry_id = $7)
           AND q.deleted_at IS NULL
           AND q.tenant_id = $5::uuid
         ORDER BY q.created_at DESC
@@ -418,6 +428,7 @@ pub async fn list_quotes(
     .bind(offset)
     .bind(tenant_bind)
     .bind(locale)
+    .bind(params.inquiry_id)
     .fetch_all(&mut **txn)
     .await;
 
@@ -433,6 +444,7 @@ pub async fn list_quotes(
                 LEFT JOIN scm.suppliers s ON q.supplier_id = s.id
                 WHERE ($1::text IS NULL OR q.quote_no ILIKE $1 OR s.name ILIKE $1)
                   AND ($2::text IS NULL OR q.status = $2)
+                  AND ($4::uuid IS NULL OR q.inquiry_id = $4)
                   AND q.deleted_at IS NULL
                   AND q.tenant_id = $3::uuid
                 "#
@@ -440,6 +452,7 @@ pub async fn list_quotes(
             .bind(&search_pattern)
             .bind(status_filter)
             .bind(tenant_bind)
+            .bind(params.inquiry_id)
             .fetch_one(&mut **txn)
             .await;
 
@@ -457,6 +470,119 @@ pub async fn list_quotes(
         }
         Err(e) => ApiResponse::from(TopemsError::internal("获取报价单列表失败", e)),
     }
+}
+
+struct QuoteLine {
+    inquiry_item_id: Uuid,
+    unit_price: Decimal,
+    total_price: Decimal,
+    lead_time_days: Option<i32>,
+    remarks: Option<String>,
+}
+
+/// 按询价明细行解析报价行：校验归属、取询价数量、算行小计与合计
+async fn resolve_quote_lines(
+    txn: &mut sqlx::PgConnection,
+    inquiry_id: Uuid,
+    tenant_id: Uuid,
+    items: &[CreateQuoteItemRequest],
+) -> Result<(Decimal, Vec<QuoteLine>), TopemsError> {
+    let mut total = Decimal::ZERO;
+    let mut lines = Vec::with_capacity(items.len());
+
+    for item in items {
+        if !item.unit_price.is_finite() || item.unit_price < 0.0 {
+            return Err(TopemsError::ValidationFailed(
+                "单价必须是不小于 0 的数字".to_string(),
+            ));
+        }
+        let quantity = sqlx::query_scalar::<_, Decimal>(only_own_schema_query!(
+            "scm",
+            "SELECT quantity FROM scm.purchase_inquiry_items              WHERE id = $1 AND inquiry_id = $2 AND deleted_at IS NULL AND tenant_id = $3::uuid"
+        ))
+        .bind(item.inquiry_item_id)
+        .bind(inquiry_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut *txn)
+        .await
+        .map_err(|e| TopemsError::internal("查询询价明细失败", e))?;
+
+        let quantity = match quantity {
+            Some(q) => q,
+            None => {
+                return Err(TopemsError::ValidationFailed(
+                    "报价明细引用的询价行不存在，或不属于该询价单".to_string(),
+                ))
+            }
+        };
+
+        let unit_price = Decimal::try_from(item.unit_price)
+            .map_err(|_| TopemsError::ValidationFailed("单价格式不正确".to_string()))?;
+        let unit_f64 = unit_price.to_string().parse::<f64>().unwrap_or(0.0);
+        let qty_f64 = quantity.to_string().parse::<f64>().unwrap_or(0.0);
+        let line_total = Decimal::try_from(unit_f64 * qty_f64)
+            .map_err(|_| TopemsError::ValidationFailed("行小计计算失败".to_string()))?;
+        total += line_total;
+
+        lines.push(QuoteLine {
+            inquiry_item_id: item.inquiry_item_id,
+            unit_price,
+            total_price: line_total,
+            lead_time_days: item.lead_time_days,
+            remarks: item.remarks.clone(),
+        });
+    }
+
+    Ok((total, lines))
+}
+
+async fn insert_quote_lines(
+    txn: &mut sqlx::PgConnection,
+    quote_id: Uuid,
+    tenant_id: Uuid,
+    lines: &[QuoteLine],
+    now: DateTime<Utc>,
+) -> Result<(), TopemsError> {
+    for line in lines {
+        sqlx::query(only_own_schema_query!(
+            "scm",
+            "INSERT INTO scm.supplier_quote_items              (id, quote_id, inquiry_item_id, unit_price, total_price, lead_time_days, remarks, created_at, tenant_id)              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)"
+        ))
+        .bind(Uuid::new_v4())
+        .bind(quote_id)
+        .bind(line.inquiry_item_id)
+        .bind(line.unit_price)
+        .bind(line.total_price)
+        .bind(line.lead_time_days)
+        .bind(&line.remarks)
+        .bind(now)
+        .bind(tenant_id)
+        .execute(&mut *txn)
+        .await
+        .map_err(|e| TopemsError::internal("写入报价明细失败", e))?;
+    }
+    Ok(())
+}
+
+async fn next_quote_no(
+    txn: &mut sqlx::PgConnection,
+    tenant_id: Uuid,
+) -> Result<String, sqlx::Error> {
+    let base = Utc::now().format("QT-%Y%m%d%H%M%S").to_string();
+    let exists: Option<i32> = sqlx::query_scalar(only_own_schema_query!(
+        "scm",
+        "SELECT 1 FROM scm.supplier_quotes WHERE quote_no = $1 AND tenant_id = $2::uuid LIMIT 1"
+    ))
+    .bind(&base)
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await?;
+
+    if exists.is_none() {
+        return Ok(base);
+    }
+    let millis = Utc::now().format("%3f").to_string();
+    Ok(format!("{base}{millis}"))
 }
 
 #[utoipa::path(
@@ -489,31 +615,96 @@ pub async fn create_quote(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let id = Uuid::new_v4();
-    let quote_no = format!("QT-{}", Utc::now().format("%Y%m%d%H%M"));
-    let now = Utc::now();
 
-    let result = sqlx::query(
-        only_own_schema_query!("scm", r#"
-        INSERT INTO scm.supplier_quotes (id, supplier_id, quote_no, quote_date, currency, delivery_days, valid_until, payment_terms, status, remarks, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $13, $9, $10, $11, $12)
-        "#),
-    )
+    // 1. 挂询价单时校验询价单状态：只有已发布 / 已完成才允许供应商报价
+    if let Some(inquiry_id) = req.inquiry_id {
+        let inquiry = sqlx::query_as::<_, (String, String)>(only_own_schema_query!(
+            "scm",
+            "SELECT status, inquiry_no FROM scm.purchase_inquiries              WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+        ))
+        .bind(inquiry_id)
+        .bind(tenant_bind)
+        .fetch_optional(&mut **txn)
+        .await;
+
+        match inquiry {
+            Ok(Some((status, inquiry_no))) => {
+                if status != "active" && status != "completed" {
+                    return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                        "询价单 {inquiry_no} 当前状态为 {status}，只有已发布或已完成的询价单可以录入报价"
+                    )));
+                }
+            }
+            Ok(None) => {
+                return ApiResponse::from(TopemsError::ResourceNotFound("询价单不存在".to_string()))
+            }
+            Err(e) => return ApiResponse::from(TopemsError::internal("查询询价单失败", e)),
+        }
+    }
+
+    // 2. 明细：有明细必须挂询价单（要按询价行取数量）
+    if !req.items.is_empty() && req.inquiry_id.is_none() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "报价明细必须关联询价单，请先选择询价单".to_string(),
+        ));
+    }
+
+    let (total, lines) = match req.inquiry_id {
+        Some(inquiry_id) => {
+            match resolve_quote_lines(txn, inquiry_id, tenant_bind, &req.items).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            }
+        }
+        None => (Decimal::ZERO, Vec::new()),
+    };
+
+    let id = Uuid::new_v4();
+    let quote_no = match next_quote_no(txn, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("生成报价单号失败", e)),
+    };
+    let now = Utc::now();
+    let total_amount = if lines.is_empty() { None } else { Some(total) };
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.supplier_quotes
+        (id, inquiry_id, supplier_id, quote_no, quote_date, total_amount, currency, delivery_days, valid_until, payment_terms, status, remarks, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, 'CNY', $7, $8, $9, $10, $11, $12, $13, $14)
+        "#
+    ))
     .bind(id)
+    .bind(req.inquiry_id)
     .bind(req.supplier_id)
     .bind(&quote_no)
     .bind(now)
-    .bind("CNY")
+    .bind(total_amount)
     .bind(req.delivery_days)
     .bind(req.valid_until)
     .bind(&req.payment_terms)
+    .bind(SupplierQuoteStatus::Draft.as_db_str())
     .bind(&req.remarks)
     .bind(now)
     .bind(now)
     .bind(tenant_bind)
-    .bind(SupplierQuoteStatus::Draft.as_db_str())
     .execute(&mut **txn)
     .await;
+
+    if let Err(e) = result {
+        if let Some(t) = guard.take() {
+            let _ = t.rollback().await;
+        }
+        return ApiResponse::from(TopemsError::internal("创建报价单失败", e));
+    }
+
+    if let Err(e) = insert_quote_lines(txn, id, tenant_bind, &lines, now).await {
+        if let Some(t) = guard.take() {
+            let _ = t.rollback().await;
+        }
+        return ApiResponse::from(e);
+    }
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -522,13 +713,17 @@ pub async fn create_quote(
         }
     }
 
-    match result {
-        Ok(_) => ApiResponse::success(
-            serde_json::json!({"id": id, "quote_no": quote_no}),
-            "创建报价单成功",
-        ),
-        Err(e) => ApiResponse::from(TopemsError::internal("创建报价单失败", e)),
-    }
+    let total_out = total_amount.and_then(|v| v.to_string().parse::<f64>().ok());
+    ApiResponse::success(
+        serde_json::json!({
+            "id": id,
+            "quote_no": quote_no,
+            "inquiry_id": req.inquiry_id,
+            "total_amount": total_out,
+            "item_count": lines.len(),
+        }),
+        "创建报价单成功",
+    )
 }
 
 #[utoipa::path(
@@ -571,9 +766,11 @@ pub async fn get_quote(
         SELECT q.id, q.inquiry_id, q.supplier_id, q.quote_no, q.quote_date, q.total_amount,
                q.currency, q.delivery_days, q.valid_until, q.payment_terms, q.status, q.remarks,
                q.created_at, q.updated_at,
-               CASE WHEN $3='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as supplier_name
+               CASE WHEN $3='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as supplier_name,
+               pi.inquiry_no as inquiry_no
         FROM scm.supplier_quotes q
         LEFT JOIN scm.suppliers s ON q.supplier_id = s.id
+        LEFT JOIN scm.purchase_inquiries pi ON q.inquiry_id = pi.id
         WHERE q.id = $1 AND q.deleted_at IS NULL AND q.tenant_id = $2::uuid
         "#
     ))
@@ -649,35 +846,130 @@ pub async fn update_quote(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let result = sqlx::query(only_own_schema_query!(
+
+    // 原单：只允许草稿修改，且不允许改挂其它询价单
+    let current = sqlx::query_as::<_, (Option<Uuid>, String)>(only_own_schema_query!(
         "scm",
-        r#"
-        UPDATE scm.supplier_quotes
-        SET delivery_days = $1, valid_until = $2, payment_terms = $3, remarks = $4, updated_at = $5
-        WHERE id = $6 AND status = $8 AND tenant_id = $7::uuid
-        "#
+        "SELECT inquiry_id, status FROM scm.supplier_quotes \
+         WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
     ))
-    .bind(req.delivery_days)
-    .bind(req.valid_until)
-    .bind(&req.payment_terms)
-    .bind(&req.remarks)
-    .bind(Utc::now())
     .bind(id)
     .bind(tenant_bind)
-    .bind(SupplierQuoteStatus::Draft.as_db_str())
-    .execute(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
 
-    if let Some(t) = guard.take() {
-        if let Err(e) = t.commit().await {
-            tracing::error!("rls commit failed: {}", e);
-            return ApiResponse::server_error("提交事务失败");
+    let (current_inquiry_id, status) = match current {
+        Ok(Some(v)) => v,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("报价单不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询报价单失败", e)),
+    };
+    if SupplierQuoteStatus::normalize(&status) != SupplierQuoteStatus::Draft.as_db_str() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "只能修改草稿状态的报价单".to_string(),
+        ));
+    }
+    if let (Some(existing), Some(incoming)) = (current_inquiry_id, req.inquiry_id) {
+        if existing != incoming {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "不能把已录入的报价单改挂到另一张询价单".to_string(),
+            ));
         }
     }
+    let inquiry_id = req.inquiry_id.or(current_inquiry_id);
+    let now = Utc::now();
+
+    // 有明细才替换明细并重算合计；空数组表示"只改表头"
+    let total_amount = if req.items.is_empty() {
+        None
+    } else {
+        let inquiry_id = match inquiry_id {
+            Some(v) => v,
+            None => {
+                return ApiResponse::from(TopemsError::ValidationFailed(
+                    "报价明细必须关联询价单".to_string(),
+                ))
+            }
+        };
+        let (total, lines) =
+            match resolve_quote_lines(txn, inquiry_id, tenant_bind, &req.items).await {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(e),
+            };
+        let _ = sqlx::query(only_own_schema_query!(
+            "scm",
+            "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
+             WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
+        ))
+        .bind(now)
+        .bind(id)
+        .bind(tenant_bind)
+        .execute(&mut **txn)
+        .await;
+        if let Err(e) = insert_quote_lines(txn, id, tenant_bind, &lines, now).await {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(e);
+        }
+        Some(total)
+    };
+
+    let result = if total_amount.is_some() {
+        sqlx::query(only_own_schema_query!(
+            "scm",
+            "UPDATE scm.supplier_quotes \
+             SET supplier_id = $1, delivery_days = $2, valid_until = $3, payment_terms = $4, \
+                 remarks = $5, total_amount = $6, updated_at = $7 \
+             WHERE id = $8 AND status = $9 AND tenant_id = $10::uuid AND deleted_at IS NULL"
+        ))
+        .bind(req.supplier_id)
+        .bind(req.delivery_days)
+        .bind(req.valid_until)
+        .bind(&req.payment_terms)
+        .bind(&req.remarks)
+        .bind(total_amount)
+        .bind(now)
+        .bind(id)
+        .bind(SupplierQuoteStatus::Draft.as_db_str())
+        .bind(tenant_bind)
+        .execute(&mut **txn)
+        .await
+    } else {
+        sqlx::query(only_own_schema_query!(
+            "scm",
+            "UPDATE scm.supplier_quotes \
+             SET supplier_id = $1, delivery_days = $2, valid_until = $3, payment_terms = $4, \
+                 remarks = $5, updated_at = $6 \
+             WHERE id = $7 AND status = $8 AND tenant_id = $9::uuid AND deleted_at IS NULL"
+        ))
+        .bind(req.supplier_id)
+        .bind(req.delivery_days)
+        .bind(req.valid_until)
+        .bind(&req.payment_terms)
+        .bind(&req.remarks)
+        .bind(now)
+        .bind(id)
+        .bind(SupplierQuoteStatus::Draft.as_db_str())
+        .bind(tenant_bind)
+        .execute(&mut **txn)
+        .await
+    };
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
-            ApiResponse::success(serde_json::json!({"id": id}), "更新报价单成功")
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.commit().await {
+                    tracing::error!("rls commit failed: {}", e);
+                    return ApiResponse::server_error("提交事务失败");
+                }
+            }
+            let total_out = total_amount.and_then(|v| v.to_string().parse::<f64>().ok());
+            ApiResponse::success(
+                serde_json::json!({"id": id, "total_amount": total_out, "item_count": req.items.len()}),
+                "更新报价单成功",
+            )
         }
         Ok(_) => ApiResponse::from(TopemsError::ValidationFailed(
             "只能更新草稿状态的报价单".to_string(),
@@ -718,12 +1010,30 @@ pub async fn submit_quote(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
+    // 没有明细的报价单提交后在比价里没法用，先挡掉
+    let item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT COUNT(*) FROM scm.supplier_quote_items \
+         WHERE quote_id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid"
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+    if item_count == 0 {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "报价单没有明细，不能提交；请先补全报价行".to_string(),
+        ));
+    }
+
     let result = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
         UPDATE scm.supplier_quotes
         SET status = $4, updated_at = $1
-        WHERE id = $2 AND status = $5 AND tenant_id = $3::uuid
+        WHERE id = $2 AND status = $5 AND tenant_id = $3::uuid AND deleted_at IS NULL
         "#
     ))
     .bind(Utc::now())
@@ -749,6 +1059,80 @@ pub async fn submit_quote(
             "只能提交草稿状态的报价单".to_string(),
         )),
         Err(e) => ApiResponse::from(TopemsError::internal("提交报价单失败", e)),
+    }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/quotes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/quote"
+)]
+pub async fn delete_quote(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let now = Utc::now();
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.supplier_quotes SET deleted_at = $1, updated_at = $1 \
+         WHERE id = $2 AND status = $3 AND tenant_id = $4::uuid AND deleted_at IS NULL"
+    ))
+    .bind(now)
+    .bind(id)
+    .bind(SupplierQuoteStatus::Draft.as_db_str())
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    match result {
+        Ok(r) if r.rows_affected() > 0 => {
+            let _ = sqlx::query(only_own_schema_query!(
+                "scm",
+                "UPDATE scm.supplier_quote_items SET deleted_at = $1 \
+                 WHERE quote_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
+            ))
+            .bind(now)
+            .bind(id)
+            .bind(tenant_bind)
+            .execute(&mut **txn)
+            .await;
+
+            if let Some(t) = guard.take() {
+                if let Err(e) = t.commit().await {
+                    tracing::error!("rls commit failed: {}", e);
+                    return ApiResponse::server_error("提交事务失败");
+                }
+            }
+            ApiResponse::success(serde_json::json!({"id": id}), "删除报价单成功")
+        }
+        Ok(_) => ApiResponse::from(TopemsError::ValidationFailed(
+            "只能删除草稿状态的报价单".to_string(),
+        )),
+        Err(e) => ApiResponse::from(TopemsError::internal("删除报价单失败", e)),
     }
 }
 

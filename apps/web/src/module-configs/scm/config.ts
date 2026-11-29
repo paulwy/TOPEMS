@@ -162,6 +162,14 @@ interface PurchaseThresholdPageProps {
 }
 
 /** SupplierTierPage 路由 Props · 模板=settings */
+interface ScmPurchaseInquiryPageProps {
+  /** 预留：询价单页暂无外部入参 */
+  section?: string;
+}
+interface ScmSupplierQuotePageProps {
+  /** 预留：报价页暂无外部入参 */
+  section?: string;
+}
 interface SupplierTierPageProps {
   /** 当前定位的设置分组 key */
   section?: string;
@@ -173,6 +181,8 @@ export const SCM_PATHS = {
   dashboard: '/scm/dashboard',
   purchaseOrders: '/scm/purchase-orders',
   purchaseRequisition: '/scm/purchase-requisition',
+  purchaseInquiry: '/scm/purchase-inquiry',
+  supplierQuote: '/scm/supplier-quote',
   purchaseItems: '/scm/purchase-items',
   suppliers: '/scm/suppliers',
   supplierAdmission: '/scm/supplier-admission',
@@ -248,6 +258,36 @@ export const scmModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['scm:purchase_requisition:read'],
       action: 'read',
     } satisfies RouteConfigV2<PurchaseRequisitionPageProps>,
+    {
+      path: SCM_PATHS.purchaseInquiry,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmPurchaseInquiryPage'),
+        'ScmPurchaseInquiryPage'
+      ),
+      module: 'scm',
+      code: 'scm-purchase-inquiry',
+      title: i18n.t('scm.nav.scm-purchase-inquiry'),
+      titleKey: 'scm.nav.scm-purchase-inquiry',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseInquiryPageProps>,
+    {
+      path: SCM_PATHS.supplierQuote,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierQuotePage'),
+        'ScmSupplierQuotePage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-quote',
+      title: i18n.t('scm.nav.scm-supplier-quote'),
+      titleKey: 'scm.nav.scm-supplier-quote',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['scm:price_comparison:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmSupplierQuotePageProps>,
     {
       path: SCM_PATHS.purchaseItems,
       element: lazyWithRetry(
@@ -545,6 +585,28 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       description: i18n.t('scm.nav.scm-purchase-requisition_desc'),
+    },
+    {
+      code: 'scm-purchase-inquiry',
+      label: i18n.t('scm.nav.scm-purchase-inquiry'),
+      labelKey: 'scm.nav.scm-purchase-inquiry',
+      icon: 'FileSearch',
+      path: SCM_PATHS.purchaseInquiry,
+      permission: 'scm:purchase_order:read',
+      order: 2,
+      group: 'business',
+      description: i18n.t('scm.nav.scm-purchase-inquiry_desc'),
+    },
+    {
+      code: 'scm-supplier-quote',
+      label: i18n.t('scm.nav.scm-supplier-quote'),
+      labelKey: 'scm.nav.scm-supplier-quote',
+      icon: 'Receipt',
+      path: SCM_PATHS.supplierQuote,
+      permission: 'scm:price_comparison:read',
+      order: 3,
+      group: 'business',
+      description: i18n.t('scm.nav.scm-supplier-quote_desc'),
     },
     {
       code: 'scm-purchase-items',

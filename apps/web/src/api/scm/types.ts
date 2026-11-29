@@ -627,30 +627,136 @@ export interface PriceComparisonQueryParams extends PaginationParams {
   product_code?: string;
 }
 
+export interface SupplierQuoteItem {
+  id: string;
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity?: number | string | null;
+  target_price?: number | string | null;
+  unit_price?: number | string | null;
+  total_price?: number | string | null;
+  lead_time_days?: number | null;
+}
+
 export interface SupplierQuote {
   id: string;
-  comparison_id: string;
+  inquiry_id?: string | null;
+  inquiry_no?: string | null;
   supplier_id: string;
-  supplier_name: string;
-  unit_price: number;
-  total_amount: number;
-  delivery_date?: string;
-  payment_terms?: string;
-  warranty_period?: string;
-  quote_remarks?: string;
-  quote_time?: string;
+  supplier_name?: string | null;
+  quote_no: string;
+  quote_date?: string | null;
+  total_amount?: number | string | null;
+  currency?: string | null;
+  delivery_days?: number | null;
+  valid_until?: string | null;
+  payment_terms?: string | null;
   status: string;
+  remarks?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  item_count?: number | null;
+}
+
+export interface CreateSupplierQuoteItemRequest {
+  inquiry_item_id: string;
+  unit_price: number;
+  lead_time_days?: number | null;
+  remarks?: string | null;
 }
 
 export interface CreateSupplierQuoteRequest {
-  comparison_id: string;
+  inquiry_id?: string | null;
   supplier_id: string;
-  unit_price: number;
-  total_amount: number;
-  delivery_date?: string;
-  payment_terms?: string;
-  warranty_period?: string;
-  quote_remarks?: string;
+  delivery_days?: number | null;
+  valid_until?: string | null;
+  payment_terms?: string | null;
+  remarks?: string | null;
+  items?: CreateSupplierQuoteItemRequest[];
+}
+
+export type UpdateSupplierQuoteRequest = CreateSupplierQuoteRequest;
+
+export interface SupplierQuoteQueryParams extends PaginationParams {
+  inquiry_id?: string;
+  status?: string;
+}
+
+export interface SupplierQuoteListResult {
+  quotes: SupplierQuote[];
+  total: number;
+  page?: number;
+  page_size?: number;
+}
+
+export interface SupplierQuoteDetail {
+  quote: SupplierQuote;
+  items: SupplierQuoteItem[];
+}
+
+/**
+ * 询价单（scm.purchase_inquiries）
+ */
+export interface PurchaseInquiryItem {
+  id: string;
+  inquiry_id?: string | null;
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity?: number | string | null;
+  target_price?: number | string | null;
+  remarks?: string | null;
+}
+
+export interface PurchaseInquiry {
+  id: string;
+  inquiry_no: string;
+  title: string;
+  description?: string | null;
+  inquiry_date?: string | null;
+  deadline?: string | null;
+  status: string;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  item_count?: number | null;
+  quote_count?: number | null;
+  items?: PurchaseInquiryItem[];
+}
+
+export interface CreatePurchaseInquiryItemRequest {
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  target_price?: number | null;
+  remarks?: string | null;
+}
+
+export interface CreatePurchaseInquiryRequest {
+  title: string;
+  description?: string | null;
+  deadline?: string | null;
+  items?: CreatePurchaseInquiryItemRequest[];
+}
+
+export interface UpdatePurchaseInquiryRequest {
+  title?: string;
+  description?: string | null;
+  deadline?: string | null;
+  items?: CreatePurchaseInquiryItemRequest[];
+}
+
+export interface PurchaseInquiryQueryParams extends PaginationParams {
+  status?: string;
+}
+
+export interface PurchaseInquiryListResult {
+  items: PurchaseInquiry[];
+  total: number;
+  page?: number;
+  page_size?: number;
 }
 
 export interface PriceComparisonResult {

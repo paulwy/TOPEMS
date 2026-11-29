@@ -1,6 +1,7 @@
 pub mod audit_log;
 pub mod price_comparison;
 pub mod purchase_contract;
+pub mod purchase_inquiry;
 pub mod purchase_item;
 pub mod purchase_order;
 pub mod purchase_requisition;
