@@ -8702,8 +8702,8 @@
   "pages.quality_template_page.aql_desc": "Acceptable quality level used for lot acceptance",
   "pages.quality_template_page.measurement": "Require measured values",
   "pages.quality_template_page.measurement_desc": "Inspection items must record measured data, not just pass/fail",
-  "pages.aps_config_page.desc": "Controls scheduling strategy, planning horizon and auto rescheduling",
+  "pages.aps_config_page.desc": "Controls APS scheduling strategy (finite/infinite capacity) and planning horizon",
   "pages.bom_version_policy_page.desc": "Controls BOM version numbering, parallel versions and change approval",
-  "pages.quality_template_page.desc": "Controls default inspection type, sampling standard and measurement requirement",
-  "pages.equipment_threshold_page.desc": "Controls warning thresholds for OEE, downtime and maintenance/calibration"
+  "pages.quality_template_page.desc": "Controls default inspection type and mandatory measured values",
+  "pages.equipment_threshold_page.desc": "Controls OEE grading thresholds and equipment maintenance interval"
 }
