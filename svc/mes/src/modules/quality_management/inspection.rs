@@ -511,7 +511,8 @@ pub async fn create_inspection(
     };
     // 必须记录实测值：未填合格/不合格数量时拒绝建单
     let require_measurement =
-        crate::modules::module_settings::get_bool(&template, "require_measurement").unwrap_or(false);
+        crate::modules::module_settings::get_bool(&template, "require_measurement")
+            .unwrap_or(false);
     if require_measurement && qualified_quantity.is_none() && unqualified_quantity.is_none() {
         return ApiResponse::bad_request(
             "「质量模板」要求记录实测值：请填写合格数量或不合格数量后再建检验单",

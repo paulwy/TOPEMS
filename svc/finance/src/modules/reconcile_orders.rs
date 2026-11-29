@@ -961,7 +961,8 @@ pub async fn update_reconcile_item(
         internal_error("更新对账明细失败")
     })?;
 
-    // 重算订单聚合金额（同一请求事务：原实现忽略该步失败，不影响明细更新结果）
+    // 重算订单聚合金额（同一请求事务）：聚合写入/提交失败都会让「总额/已匹配/未匹配」与明细脱节，
+    // 必须显式失败，不能像原实现那样把结果丢掉仍回「更新对账明细成功」
     let mut agg_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
@@ -969,7 +970,7 @@ pub async fn update_reconcile_item(
             return Err(internal_error("更新对账明细失败"));
         }
     };
-    let _ = sqlx::query(only_own_schema_query!("finance",
+    sqlx::query(only_own_schema_query!("finance",
         "UPDATE finance.reconcile_orders SET \
          total_amount = COALESCE((SELECT SUM(source_amount) FROM finance.reconcile_items WHERE order_id = $1), 0), \
          matched_amount = COALESCE((SELECT SUM(source_amount) FROM finance.reconcile_items \
@@ -980,8 +981,15 @@ pub async fn update_reconcile_item(
          WHERE id = $1"))
         .bind(order_id)
         .execute(&mut agg_scope)
-        .await;
-    let _ = agg_scope.commit().await;
+        .await
+        .map_err(|e| {
+            tracing::error!("重算对账订单聚合金额失败: {}", e);
+            internal_error("更新对账明细失败")
+        })?;
+    agg_scope.commit().await.map_err(|e| {
+        tracing::error!("提交对账订单聚合作用域失败: {}", e);
+        internal_error("更新对账明细失败")
+    })?;
 
     Ok(ApiResponse::success(item_to_json(&row), "更新对账明细成功"))
 }

@@ -3485,6 +3485,36 @@ pending_forward_patches:
     effect: "菜单种子：把「数据字典」入口（code=ehs-dict，/ehs/dict）补进 public.core_menus 的 ehs_business 组，与前端 module-configs/ehs navItems 对齐（未登记 code 的 nav 项会被 DB 菜单过滤）"
     destructive_scan: "仅 INSERT 菜单行（tenant_id NULL 全局菜单）+ 幂等存在性判断；无 CREATE TABLE / DELETE / TRUNCATE / DROP"
     note: "B388 顺带登记：ehs 字典维护面批次（41fde999d）新增该迁移未入 manifest/checksums"
+  - version: "20261129240000"
+    file: "database/migrations/20261129240000_scm_purchase_contract_supplier_name.sql"
+    status: to_apply
+    effect: "SCM 采购合同：给 scm.purchase_contracts 补 supplier_name 派生列并从供应商主数据回填，修复合同页供应商名称恒空"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS + 幂等 UPDATE 回填；无 DELETE/TRUNCATE/DROP"
+    note: "B389 顺带登记：scm T37 批次（075a0eb69）新增该迁移未入 manifest/checksums"
+  - version: "20261129230000"
+    file: "database/migrations/20261129230000_scm_purchase_requisition_items.sql"
+    status: to_apply
+    effect: "SCM 采购申请明细：新建 scm.purchase_requisition_items（申请单行物料，数量/单价/金额 + 软删 + tenant_id + FORCE RLS），并回填/重算 requisition.total_amount，支撑明细增删改与转单带行"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B389 顺带登记：scm T36 批次（2e428a1bb）新增该迁移未入 manifest/checksums"
+  - version: "20261129220000"
+    file: "database/migrations/20261129220000_scm_po_requisition_link.sql"
+    status: to_apply
+    effect: "SCM 采购申请转单回链：scm.purchase_orders 补 requisition_id + (tenant_id, requisition_id) 部分唯一索引，保证一张采购申请最多落一张有效订单（软删后可重建），修复 convert-to-order 只改状态不建单的假实现"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE UNIQUE INDEX IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B389 顺带登记：scm T35 批次（babd6297c）新增该迁移未入 manifest/checksums"
+  - version: "20261129210000"
+    file: "database/migrations/20261129210000_scm_purchase_order_items.sql"
+    status: to_apply
+    effect: "SCM 采购订单明细：新建 scm.purchase_order_items（一行 = 订单一条物料，quantity/unit_price 保留 3/4 位小数不丢精度）+ purchase_orders 补 inquiry_id/quote_id 记录来源，同一询价单只允许一张有效订单（部分唯一索引）；软删 + FORCE RLS，支撑订单明细读取与「定标一键生成订单」"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B389 顺带登记：scm T33 批次（2b470f9c8）新增该迁移未入 manifest/checksums"
+  - version: "20261129200000"
+    file: "database/migrations/20261129200000_scm_inquiry_award.sql"
+    status: to_apply
+    effect: "SCM 询价定标：scm.purchase_inquiries 补 awarded_quote_id / awarded_supplier_id / awarded_at 三列，承载中标报价与时间，打通「询价 → 报价 → 定标 → 采购订单」链；不改状态机枚举"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / 部分唯一索引 IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B389 顺带登记：scm T32 定标批次（b85a94348）新增该迁移未入 manifest/checksums"
   - version: "20261129193000"
     file: "database/migrations/20261129193000_scm_inquiry_suppliers.sql"
     status: to_apply

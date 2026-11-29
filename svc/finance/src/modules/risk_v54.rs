@@ -464,7 +464,7 @@ impl RealTimeRiskMonitor {
         let indicators: Vec<RiskIndicator> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .fetch_all(&mut scope)
             .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         let mut category_map: HashMap<String, i64> = HashMap::new();
         let mut total_score = 0.0f64;
@@ -513,7 +513,7 @@ impl RealTimeRiskMonitor {
         )
         .fetch_one(&mut scope)
         .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(RiskDashboard {
             total_indicators: indicators.len() as i64,
@@ -672,7 +672,7 @@ impl RealTimeRiskMonitor {
         .bind(&category)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         alerts
     }
 
@@ -694,7 +694,7 @@ impl RealTimeRiskMonitor {
         .bind(&entity)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         alerts
     }
 }
@@ -728,7 +728,7 @@ impl AntiFraudEngine {
 
             let rule_score = match FraudRuleType::from_str(&rule.rule_type) {
                 FraudRuleType::Velocity => {
-                    Self::check_velocity(db, txn, tenant_id, &tx.account_id, rule.threshold).await
+                    Self::check_velocity(db, txn, tenant_id, &tx.account_id, rule.threshold).await?
                 }
                 FraudRuleType::Amount => {
                     Self::check_amount_anomaly(db, tenant_id, tx.amount, rule.threshold).await
@@ -816,27 +816,23 @@ impl AntiFraudEngine {
         tenant_id: Uuid,
         account_id: &str,
         threshold: f64,
-    ) -> f64 {
+    ) -> Result<f64, sqlx::Error> {
         let _account_uuid = Uuid::parse_str(account_id).unwrap_or_else(|_| Uuid::new_v4());
-        let mut scope = match db.scope_with(txn).await {
-            Ok(s) => s,
-            Err(_) => return 0.0,
-        };
+        let mut scope = db.scope_with(txn).await?;
         let count: i64 = sqlx::query_scalar(
             only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id LIKE $2 || '%' AND scored_at > NOW() - INTERVAL '1 hour'"),
         )
         .bind(tenant_id)
         .bind(account_id)
         .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
-        let _ = scope.commit().await;
+        .await?;
+        scope.commit().await?;
 
-        if count as f64 > threshold {
+        Ok(if count as f64 > threshold {
             ((count as f64 - threshold) / threshold * 50.0).min(100.0)
         } else {
             0.0
-        }
+        })
     }
 
     async fn check_amount_anomaly(_db: &Db, _tenant_id: Uuid, amount: f64, threshold: f64) -> f64 {
@@ -895,7 +891,7 @@ impl AntiFraudEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rules
     }
 
@@ -956,7 +952,7 @@ impl AntiFraudEngine {
         .bind(&transaction_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         score
     }
 }
@@ -1096,7 +1092,7 @@ impl AutoComplianceReviewer {
         }
 
         let results = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         results
     }
 
@@ -1222,7 +1218,7 @@ impl AutoComplianceReviewer {
         .bind(&entity_id)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         workflows
     }
 
@@ -1288,7 +1284,7 @@ impl AutoComplianceReviewer {
                 }
             }
         }
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(ComplianceReport {
             entity_type: entity_type.unwrap_or_else(|| "all".to_string()),

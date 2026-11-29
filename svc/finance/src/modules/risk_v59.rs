@@ -403,7 +403,7 @@ impl AntiFraudEngine {
         .fetch_one(&mut scope)
         .await
         .unwrap_or(0);
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         if recent_count > 5 {
             let signal = Self::create_signal(
@@ -530,7 +530,7 @@ impl AntiFraudEngine {
         .bind(decision_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         decision
     }
 
@@ -557,7 +557,7 @@ impl AntiFraudEngine {
         }
 
         let signals = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         signals
     }
 
@@ -611,7 +611,7 @@ impl AntiFraudEngine {
         .bind(device_id)
         .fetch_optional(&mut scope)
         .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(result.map(|r| r.0).unwrap_or(1.0))
     }
@@ -627,7 +627,7 @@ impl AntiFraudEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         devices
     }
 
@@ -672,7 +672,7 @@ impl AntiFraudEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rules
     }
 }
@@ -805,7 +805,7 @@ impl CreditScoringEngine {
         .bind(&entity_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         profile
     }
 
@@ -820,7 +820,7 @@ impl CreditScoringEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         models
     }
 
@@ -970,7 +970,7 @@ impl CreditScoringEngine {
                 }));
             }
         }
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(serde_json::json!({
             "models": models,
@@ -1078,7 +1078,7 @@ impl StressTestEngine {
         .bind(tenant_id)
         .fetch_one(&mut scope)
         .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         let assumptions = scenario
             .assumptions
@@ -1148,7 +1148,7 @@ impl StressTestEngine {
         .bind(result_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1163,7 +1163,7 @@ impl StressTestEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         scenarios
     }
 
@@ -1222,7 +1222,7 @@ impl StressTestEngine {
                 }));
             }
         }
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(serde_json::json!({
             "scenarios": comparison,
@@ -1244,7 +1244,7 @@ impl StressTestEngine {
             .bind(sid)
             .fetch_one(&mut scope)
             .await?;
-            let _ = scope.commit().await;
+            scope.commit().await?;
 
             let assumptions = scenario
                 .assumptions
@@ -1353,7 +1353,7 @@ impl StressTestEngine {
                 "total_impact": scenario_impact,
             }));
         }
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(serde_json::json!({
             "total_scenarios": scenarios.len(),
@@ -1517,7 +1517,10 @@ pub async fn get_device_handler(
     .bind(id)
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_device_handler 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     match result {
         Ok(profile) => ApiResponse::success(profile, "查询成功"),

@@ -136,22 +136,17 @@ async fn count_table_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM {}",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn count_table_with_tenant_and_status(
@@ -160,23 +155,18 @@ async fn count_table_with_tenant_and_status(
     table: &str,
     _tenant_id: Option<Uuid>,
     status: &str,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM {} WHERE status = $1",
         table
     )))
     .bind(status)
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn sum_table_with_tenant(
@@ -184,22 +174,17 @@ async fn sum_table_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COALESCE(SUM(amount), 0) FROM {}",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn sum_overdue_with_tenant(
@@ -207,22 +192,17 @@ async fn sum_overdue_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COALESCE(SUM(amount), 0) FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 #[utoipa::path(
@@ -2501,36 +2481,77 @@ pub async fn get_dashboard_handler(
         Some(get_tenant_id_from_claims(&claims))
     };
 
-    let total_vouchers = count_table_with_tenant(&state.db, txn, "vouchers", tenant_id).await;
-    let draft_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft").await;
-    let submitted_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted")
-            .await;
-    let approved_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved").await;
-    let posted_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted").await;
+    // 看板取数：任一统计查询失败都必须显形（此前 helper 把失败洗成 0，页面显示「全 0 看板」）
+    macro_rules! dash {
+        ($expr:expr, $field:expr) => {
+            match $expr.await {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("财务看板统计失败 {}: {}", $field, e);
+                    return ApiResponse::server_error("财务看板统计失败");
+                }
+            }
+        };
+    }
 
-    let total_payments = count_table_with_tenant(&state.db, txn, "payments", tenant_id).await;
-    let pending_payments =
-        count_table_with_tenant_and_status(&state.db, txn, "payments", tenant_id, "pending").await;
+    let total_vouchers = dash!(
+        count_table_with_tenant(&state.db, txn, "vouchers", tenant_id),
+        "total_vouchers"
+    );
+    let draft_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft"),
+        "draft_vouchers"
+    );
+    let submitted_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted"),
+        "submitted_vouchers"
+    );
+    let approved_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved"),
+        "approved_vouchers"
+    );
+    let posted_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted"),
+        "posted_vouchers"
+    );
 
-    let total_receivables = sum_table_with_tenant(&state.db, txn, "receivables", tenant_id).await;
-    let overdue_receivables =
-        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id).await;
+    let total_payments = dash!(
+        count_table_with_tenant(&state.db, txn, "payments", tenant_id),
+        "total_payments"
+    );
+    let pending_payments = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "payments", tenant_id, "pending"),
+        "pending_payments"
+    );
 
-    let total_payables = sum_table_with_tenant(&state.db, txn, "payables", tenant_id).await;
-    let overdue_payables = sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id).await;
+    let total_receivables = dash!(
+        sum_table_with_tenant(&state.db, txn, "receivables", tenant_id),
+        "total_receivables"
+    );
+    let overdue_receivables = dash!(
+        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id),
+        "overdue_receivables"
+    );
 
-    let pending_approvals = count_table_with_tenant_and_status(
-        &state.db,
-        txn,
-        "approval_workflows",
-        tenant_id,
-        "pending",
-    )
-    .await;
+    let total_payables = dash!(
+        sum_table_with_tenant(&state.db, txn, "payables", tenant_id),
+        "total_payables"
+    );
+    let overdue_payables = dash!(
+        sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id),
+        "overdue_payables"
+    );
+
+    let pending_approvals = dash!(
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "approval_workflows",
+            tenant_id,
+            "pending"
+        ),
+        "pending_approvals"
+    );
 
     let stats = FinanceDashboardStats {
         total_vouchers,
@@ -7782,7 +7803,10 @@ pub async fn import_opening_balances(
         match res {
             Ok(_) => {
                 success_count += 1;
-                let _ = write_scope.commit().await;
+                if let Err(e) = write_scope.commit().await {
+                    tracing::error!("import_opening_balances 提交事务失败: {}", e);
+                    return ApiResponse::server_error("提交事务失败");
+                }
             }
             Err(e) => {
                 // 回滚到本行保存点，保证后续行仍可写入（原「独立事务」语义）。

@@ -210,7 +210,7 @@ pub async fn create_item(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    if !(req.quantity > 0.0) {
+    if !req.quantity.is_finite() || req.quantity <= 0.0 {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "明细数量必须大于 0".to_string(),
         ));

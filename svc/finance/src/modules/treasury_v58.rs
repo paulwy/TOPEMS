@@ -389,7 +389,7 @@ impl CashPoolManager {
         .bind(pool_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         row
     }
 
@@ -405,7 +405,7 @@ impl CashPoolManager {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -511,7 +511,7 @@ impl CashPoolManager {
         .bind(pool_id)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -550,7 +550,7 @@ impl CashPoolManager {
             }));
         }
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         Ok(serde_json::json!({
             "pool_id": req.pool_id,
             "pool_name": pool_info.name,
@@ -757,7 +757,7 @@ impl CashFlowPredictor {
         .bind(scenario_id)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -773,7 +773,7 @@ impl CashFlowPredictor {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -794,7 +794,7 @@ impl CashFlowPredictor {
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await;
-            let _ = scope.commit().await;
+            scope.commit().await?;
 
             let scenario = match scenario {
                 Ok(s) => s,
@@ -939,7 +939,7 @@ impl LiquidityOptimizer {
         .fetch_all(&mut scope)
         .await?;
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         let mut entities = Vec::new();
         let mut total_target = 0.0_f64;
         let mut total_min = 0.0_f64;
@@ -1149,7 +1149,7 @@ impl LiquidityOptimizer {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1185,7 +1185,7 @@ impl LiquidityOptimizer {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1238,7 +1238,7 @@ impl LiquidityOptimizer {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 }

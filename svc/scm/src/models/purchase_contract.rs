@@ -324,6 +324,7 @@ mod tests {
             delivery_terms: None,
             status: None,
             remarks: None,
+            signed_by: None,
             items: None,
         };
         roundtrip(&req);
@@ -344,6 +345,7 @@ mod tests {
             delivery_terms: None,
             status: Some("approved".to_string()),
             remarks: None,
+            signed_by: None,
             items: None,
         };
         let json = serde_json::to_string(&req).unwrap();

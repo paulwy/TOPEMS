@@ -41,7 +41,8 @@ where
 
 #[must_use]
 pub fn get_bool(map: &HashMap<String, String>, key: &str) -> Option<bool> {
-    map.get(key).map(|v| matches!(v.trim(), "true" | "1" | "on" | "yes"))
+    map.get(key)
+        .map(|v| matches!(v.trim(), "true" | "1" | "on" | "yes"))
 }
 
 #[must_use]

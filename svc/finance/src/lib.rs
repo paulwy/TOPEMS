@@ -1,3 +1,5 @@
+#[cfg(test)]
+pub mod commit_error_visibility_ratchet;
 pub mod domain;
 pub mod event_handlers;
 #[cfg(test)]
