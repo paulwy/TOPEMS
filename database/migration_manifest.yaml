@@ -3497,30 +3497,6 @@ pending_forward_patches:
     effect: "菜单种子：把「数据字典」入口（code=ehs-dict，/ehs/dict）补进 public.core_menus 的 ehs_business 组，与前端 module-configs/ehs navItems 对齐（未登记 code 的 nav 项会被 DB 菜单过滤）"
     destructive_scan: "仅 INSERT 菜单行（tenant_id NULL 全局菜单）+ 幂等存在性判断；无 CREATE TABLE / DELETE / TRUNCATE / DROP"
     note: "B388 顺带登记：ehs 字典维护面批次（41fde999d）新增该迁移未入 manifest/checksums"
-  - version: "20261129240000"
-    file: "database/migrations/20261129240000_scm_purchase_contract_supplier_name.sql"
-    status: to_apply
-    effect: "SCM 采购合同：给 scm.purchase_contracts 补 supplier_name 派生列并从供应商主数据回填，修复合同页供应商名称恒空"
-    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS + 幂等 UPDATE 回填；无 DELETE/TRUNCATE/DROP"
-    note: "B389 顺带登记：scm T37 批次（075a0eb69）新增该迁移未入 manifest/checksums"
-  - version: "20261129230000"
-    file: "database/migrations/20261129230000_scm_purchase_requisition_items.sql"
-    status: to_apply
-    effect: "SCM 采购申请明细：新建 scm.purchase_requisition_items（申请单行物料，数量/单价/金额 + 软删 + tenant_id + FORCE RLS），并回填/重算 requisition.total_amount，支撑明细增删改与转单带行"
-    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
-    note: "B389 顺带登记：scm T36 批次（2e428a1bb）新增该迁移未入 manifest/checksums"
-  - version: "20261129220000"
-    file: "database/migrations/20261129220000_scm_po_requisition_link.sql"
-    status: to_apply
-    effect: "SCM 采购申请转单回链：scm.purchase_orders 补 requisition_id + (tenant_id, requisition_id) 部分唯一索引，保证一张采购申请最多落一张有效订单（软删后可重建），修复 convert-to-order 只改状态不建单的假实现"
-    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE UNIQUE INDEX IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
-    note: "B389 顺带登记：scm T35 批次（babd6297c）新增该迁移未入 manifest/checksums"
-  - version: "20261129210000"
-    file: "database/migrations/20261129210000_scm_purchase_order_items.sql"
-    status: to_apply
-    effect: "SCM 采购订单明细：新建 scm.purchase_order_items（一行 = 订单一条物料，quantity/unit_price 保留 3/4 位小数不丢精度）+ purchase_orders 补 inquiry_id/quote_id 记录来源，同一询价单只允许一张有效订单（部分唯一索引）；软删 + FORCE RLS，支撑订单明细读取与「定标一键生成订单」"
-    destructive_scan: "CREATE TABLE IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
-    note: "B389 顺带登记：scm T33 批次（2b470f9c8）新增该迁移未入 manifest/checksums"
   - version: "20261129200000"
     file: "database/migrations/20261129200000_scm_inquiry_award.sql"
     status: to_apply
@@ -3563,3 +3539,27 @@ pending_forward_patches:
     effect: "新建 mobile.approval_templates / mobile.approval_delegations（均带 tenant_id、软删、FORCE RLS 与租户隔离策略），给审批模板/委托的真实持久化模型，修复 POST /approvals/templates、POST /approvals/delegations 长期 404 与 GET 被 /approvals/{id} 通配吞成假匹配"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / DO 块加约束 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261129210000"
+    file: "database/migrations/20261129210000_scm_purchase_order_items.sql"
+    status: to_apply
+    effect: "采购订单明细行：新建 scm.purchase_order_items（T33）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 策略幂等重建"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129220000"
+    file: "database/migrations/20261129220000_scm_po_requisition_link.sql"
+    status: to_apply
+    effect: "采购申请→订单回链：purchase_orders 增加 requisition_id（T35）"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS + 索引 IF NOT EXISTS"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129230000"
+    file: "database/migrations/20261129230000_scm_purchase_requisition_items.sql"
+    status: to_apply
+    effect: "采购申请明细行：新建 scm.purchase_requisition_items（T36）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 策略幂等重建"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129240000"
+    file: "database/migrations/20261129240000_scm_purchase_contract_supplier_name.sql"
+    status: to_apply
+    effect: "采购合同供应商名称回填与派生（T37）"
+    destructive_scan: "一次性 UPDATE 回填（带 NULL 守卫）"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
