@@ -5,6 +5,9 @@ import type {
   PurchaseOrderItemsResult,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
+  PurchaseOrderItemInput,
+  PurchaseOrderItemMutationResult,
+  PurchaseOrderItemDeleteResult,
 } from './types';
 
 export const purchaseOrderApi = {
@@ -36,6 +39,31 @@ export const purchaseOrderApi = {
   /** 订单明细行（T33：此前订单只有表头，无明细可看） */
   listItems: async (id: string): Promise<ApiResponse<PurchaseOrderItemsResult>> => {
     return apiClient.scm.get(`/purchase-orders/${id}/items`);
+  },
+
+  /** 新增明细行（T34：草稿/待审批阶段可手工补行） */
+  createItem: async (
+    id: string,
+    data: PurchaseOrderItemInput
+  ): Promise<ApiResponse<PurchaseOrderItemMutationResult>> => {
+    return apiClient.scm.post(`/purchase-orders/${id}/items`, data);
+  },
+
+  /** 更新明细行：数量/单价改动后由后端重算小计与订单总额 */
+  updateItem: async (
+    id: string,
+    itemId: string,
+    data: PurchaseOrderItemInput
+  ): Promise<ApiResponse<PurchaseOrderItemMutationResult>> => {
+    return apiClient.scm.put(`/purchase-orders/${id}/items/${itemId}`, data);
+  },
+
+  /** 删除明细行（软删） */
+  deleteItem: async (
+    id: string,
+    itemId: string
+  ): Promise<ApiResponse<PurchaseOrderItemDeleteResult>> => {
+    return apiClient.scm.delete(`/purchase-orders/${id}/items/${itemId}`);
   },
 
   approve: async (id: string, remarks?: string): Promise<ApiResponse<PurchaseOrder>> => {

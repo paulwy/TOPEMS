@@ -1,12 +1,12 @@
 use axum::{
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
-    routing::{get, post},
+    routing::{get, post, put},
     Json, Router,
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
-use sqlx::FromRow;
+use sqlx::{FromRow, PgConnection};
 use std::collections::HashMap;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
@@ -32,7 +32,14 @@ pub fn create_routes() -> Router<ApiState> {
             "/purchase-orders/{id}",
             get(get_order).put(update_order).delete(delete_order),
         )
-        .route("/purchase-orders/{id}/items", get(list_order_items))
+        .route(
+            "/purchase-orders/{id}/items",
+            get(list_order_items).post(create_order_item),
+        )
+        .route(
+            "/purchase-orders/{id}/items/{item_id}",
+            put(update_order_item).delete(delete_order_item),
+        )
         .route("/purchase-orders/{id}/approve", post(approve_order))
         .route("/purchase-orders/{id}/reject", post(reject_order))
         .route("/purchase-orders/{id}/confirm", post(confirm_order))
@@ -391,6 +398,413 @@ pub async fn list_order_items(
         ),
         Err(e) => ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e)),
     }
+}
+
+/// 明细只在「草稿 / 待审批」阶段可维护；审批后金额已对外承诺，不允许再改。
+const ORDER_ITEM_EDITABLE_STATUSES: [&str; 2] = ["draft", "pending"];
+
+#[derive(Debug, Clone, Deserialize, Serialize, utoipa::ToSchema)]
+pub struct OrderItemWriteRequest {
+    #[serde(default, alias = "itemName")]
+    pub item_name: String,
+    #[serde(default)]
+    pub specification: Option<String>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub quantity: f64,
+    #[serde(default, alias = "unitPrice")]
+    pub unit_price: Option<f64>,
+    #[serde(default, alias = "leadTimeDays")]
+    pub lead_time_days: Option<i32>,
+    #[serde(default)]
+    pub remarks: Option<String>,
+}
+
+fn validate_order_item(req: &OrderItemWriteRequest) -> Result<(), TopemsError> {
+    if req.item_name.trim().is_empty() {
+        return Err(TopemsError::ValidationFailed(
+            "物料名称不能为空".to_string(),
+        ));
+    }
+    if !req.quantity.is_finite() || req.quantity <= 0.0 {
+        return Err(TopemsError::ValidationFailed("数量必须大于 0".to_string()));
+    }
+    if let Some(price) = req.unit_price {
+        if !price.is_finite() || price < 0.0 {
+            return Err(TopemsError::ValidationFailed("单价不能为负数".to_string()));
+        }
+    }
+    Ok(())
+}
+
+fn order_item_total(quantity: f64, unit_price: Option<f64>) -> Option<f64> {
+    unit_price.map(|price| {
+        let v = quantity * price;
+        (v * 100.0).round() / 100.0
+    })
+}
+
+async fn load_order_status_for_items(
+    txn: &mut PgConnection,
+    order_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<String, TopemsError> {
+    let status = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "scm",
+        "SELECT status FROM scm.purchase_orders \
+         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(order_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut *txn)
+    .await
+    .map_err(|e| TopemsError::internal("查询采购订单状态失败", e))?;
+
+    match status {
+        Some(status) => Ok(status),
+        None => Err(TopemsError::ResourceNotFound("采购订单不存在".to_string())),
+    }
+}
+
+fn ensure_order_items_editable(status: &str) -> Result<(), TopemsError> {
+    if ORDER_ITEM_EDITABLE_STATUSES.contains(&status) {
+        Ok(())
+    } else {
+        Err(TopemsError::ValidationFailed(
+            "只有草稿或待审批的采购订单可以修改明细".to_string(),
+        ))
+    }
+}
+
+async fn recalc_order_total(
+    txn: &mut PgConnection,
+    order_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<f64, sqlx::Error> {
+    sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_orders po SET \
+            total_amount = COALESCE((SELECT SUM(poi.total_price) \
+                                     FROM scm.purchase_order_items poi \
+                                     WHERE poi.order_id = po.id AND poi.deleted_at IS NULL), 0), \
+            updated_at = now() \
+         WHERE po.id = $1 AND po.tenant_id = $2::uuid \
+         RETURNING po.total_amount::float8"
+    ))
+    .bind(order_id)
+    .bind(tenant_id)
+    .fetch_one(&mut *txn)
+    .await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase:write"])),
+    path = "/scm/purchase-orders/{id}/items",
+    request_body = OrderItemWriteRequest,
+    params(("id" = Uuid, Path, description = "id")),
+    responses(
+        (status = 200, description = "create_order_item OK"),
+        (status = 400, description = "Validation failed"),
+        (status = 404, description = "Order not found")
+    ),
+    tag = "SCM/purchase-order"
+)]
+pub async fn create_order_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<OrderItemWriteRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    {
+        return e.0;
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    if let Err(e) = validate_order_item(&req) {
+        return ApiResponse::from(e);
+    }
+    match load_order_status_for_items(txn, id, tenant_bind).await {
+        Ok(status) => {
+            if let Err(e) = ensure_order_items_editable(&status) {
+                return ApiResponse::from(e);
+            }
+        }
+        Err(e) => return ApiResponse::from(e),
+    }
+
+    let next_line = sqlx::query_scalar::<_, i32>(only_own_schema_query!(
+        "scm",
+        "SELECT COALESCE(MAX(line_no), 0) + 1 FROM scm.purchase_order_items \
+         WHERE order_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(1);
+
+    let total = order_item_total(req.quantity, req.unit_price);
+    let inserted = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
+        "scm",
+        "INSERT INTO scm.purchase_order_items \
+         (tenant_id, order_id, line_no, item_name, specification, unit, quantity, unit_price, \
+          total_price, lead_time_days, remarks) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) \
+         RETURNING id, line_no, item_name, specification, unit, quantity::float8 AS quantity, \
+                   unit_price::float8 AS unit_price, total_price::float8 AS total_price, \
+                   lead_time_days, inquiry_item_id, remarks"
+    ))
+    .bind(tenant_bind)
+    .bind(id)
+    .bind(next_line)
+    .bind(&req.item_name)
+    .bind(&req.specification)
+    .bind(&req.unit)
+    .bind(req.quantity)
+    .bind(req.unit_price)
+    .bind(total)
+    .bind(req.lead_time_days)
+    .bind(&req.remarks)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let item = match inserted {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("新增采购订单明细失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("新增采购订单明细失败", e));
+        }
+    };
+
+    let order_total = match recalc_order_total(txn, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("重算采购订单总额失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    ApiResponse::success(
+        serde_json::json!({ "item": item, "orderId": id, "orderTotal": order_total }),
+        "新增采购订单明细成功",
+    )
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:purchase:write"])),
+    path = "/scm/purchase-orders/{id}/items/{item_id}",
+    request_body = OrderItemWriteRequest,
+    params(
+        ("id" = Uuid, Path, description = "采购订单 id"),
+        ("item_id" = Uuid, Path, description = "明细行 id")
+    ),
+    responses(
+        (status = 200, description = "update_order_item OK"),
+        (status = 400, description = "Validation failed"),
+        (status = 404, description = "Order or item not found")
+    ),
+    tag = "SCM/purchase-order"
+)]
+pub async fn update_order_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path((id, item_id)): Path<(Uuid, Uuid)>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<OrderItemWriteRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    {
+        return e.0;
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    if let Err(e) = validate_order_item(&req) {
+        return ApiResponse::from(e);
+    }
+    match load_order_status_for_items(txn, id, tenant_bind).await {
+        Ok(status) => {
+            if let Err(e) = ensure_order_items_editable(&status) {
+                return ApiResponse::from(e);
+            }
+        }
+        Err(e) => return ApiResponse::from(e),
+    }
+
+    let total = order_item_total(req.quantity, req.unit_price);
+    let updated = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_order_items SET \
+            item_name = $1, specification = $2, unit = $3, quantity = $4, unit_price = $5, \
+            total_price = $6, lead_time_days = $7, remarks = $8, updated_at = now() \
+         WHERE id = $9 AND order_id = $10 AND tenant_id = $11::uuid AND deleted_at IS NULL \
+         RETURNING id, line_no, item_name, specification, unit, quantity::float8 AS quantity, \
+                   unit_price::float8 AS unit_price, total_price::float8 AS total_price, \
+                   lead_time_days, inquiry_item_id, remarks"
+    ))
+    .bind(&req.item_name)
+    .bind(&req.specification)
+    .bind(&req.unit)
+    .bind(req.quantity)
+    .bind(req.unit_price)
+    .bind(total)
+    .bind(req.lead_time_days)
+    .bind(&req.remarks)
+    .bind(item_id)
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let item = match updated {
+        Ok(Some(v)) => v,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "订单明细行不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("更新采购订单明细失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("更新采购订单明细失败", e));
+        }
+    };
+
+    let order_total = match recalc_order_total(txn, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("重算采购订单总额失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    ApiResponse::success(
+        serde_json::json!({ "item": item, "orderId": id, "orderTotal": order_total }),
+        "更新采购订单明细成功",
+    )
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:purchase:write"])),
+    path = "/scm/purchase-orders/{id}/items/{item_id}",
+    params(
+        ("id" = Uuid, Path, description = "采购订单 id"),
+        ("item_id" = Uuid, Path, description = "明细行 id")
+    ),
+    responses(
+        (status = 200, description = "delete_order_item OK"),
+        (status = 400, description = "Validation failed"),
+        (status = 404, description = "Order or item not found")
+    ),
+    tag = "SCM/purchase-order"
+)]
+pub async fn delete_order_item(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path((id, item_id)): Path<(Uuid, Uuid)>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    {
+        return e.0;
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    match load_order_status_for_items(txn, id, tenant_bind).await {
+        Ok(status) => {
+            if let Err(e) = ensure_order_items_editable(&status) {
+                return ApiResponse::from(e);
+            }
+        }
+        Err(e) => return ApiResponse::from(e),
+    }
+
+    let deleted = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_order_items SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1 AND order_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL \
+         RETURNING id"
+    ))
+    .bind(item_id)
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    match deleted {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "订单明细行不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("删除采购订单明细失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("删除采购订单明细失败", e));
+        }
+    }
+
+    let order_total = match recalc_order_total(txn, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("重算采购订单总额失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("重算采购订单总额失败", e));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    ApiResponse::success(
+        serde_json::json!({ "deleted": true, "itemId": item_id, "orderId": id, "orderTotal": order_total }),
+        "删除采购订单明细成功",
+    )
 }
 
 #[utoipa::path(

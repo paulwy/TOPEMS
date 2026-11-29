@@ -68,6 +68,37 @@ export interface PurchaseOrder {
   quoteId?: string | null;
 }
 
+/** 采购订单明细行写入参数（T34：手工维护） */
+export interface PurchaseOrderItemInput {
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+  lead_time_days?: number | null;
+  remarks?: string | null;
+}
+
+/** 明细行新增/更新返回：单行 + 重算后的订单总额 */
+export interface PurchaseOrderItemMutationResult {
+  item: PurchaseOrderItem;
+  orderId?: string;
+  orderTotal?: number;
+  order_id?: string;
+  order_total?: number;
+}
+
+/** 明细行删除返回 */
+export interface PurchaseOrderItemDeleteResult {
+  deleted: boolean;
+  itemId?: string;
+  orderId?: string;
+  orderTotal?: number;
+  item_id?: string;
+  order_id?: string;
+  order_total?: number;
+}
+
 /** 采购订单明细行（scm.purchase_order_items） */
 export interface PurchaseOrderItem {
   id: string;

@@ -8,6 +8,7 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
 import { useTranslation } from 'react-i18next';
+import { useQueryClient } from '@tanstack/react-query';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseOrders);
@@ -21,6 +22,7 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseOrders);
  */
 export default function ScmPurchaseOrderPage() {
   const { t } = useTranslation('scm');
+  const queryClient = useQueryClient();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
 
   const customRowActions: RowAction[] = useMemo(
@@ -52,7 +54,11 @@ export default function ScmPurchaseOrderPage() {
         open={Boolean(itemsDialog)}
         orderId={String(itemsDialog?.id ?? '')}
         orderNo={String(itemsDialog?.order_number ?? '')}
+        orderStatus={itemsDialog?.status}
         onClose={() => setItemsDialog(null)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
       />
     </>
   );
