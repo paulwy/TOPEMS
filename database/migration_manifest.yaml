@@ -3467,6 +3467,30 @@ pending_forward_patches:
     effect: "SCM 比价分析解绑询价单：scm.price_comparisons.inquiry_id 由 NOT NULL 放开为可空（系统内无询价单写入端点/页面，NOT NULL 让「新建比价分析」恒 23502 无法落库）"
     destructive_scan: "单条 ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL（幂等，重复执行安全）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129160000"
+    file: "database/migrations/20261129160000_ehs_material_categories.sql"
+    status: to_apply
+    effect: "EHS 危险品分类字典：新建 ehs.qa_ehs_material_categories（code/name/description/hazard_level/status/sort_order + tenant_id 软删 + FORCE RLS），给 /api/ehs/hazardous-materials/categories 四个端点提供真实字典源（此前恒 501）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：ehs 危化品批次（0c22825b4）新增该迁移未入 manifest/checksums，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129180000"
+    file: "database/migrations/20261129180000_ehs_dict_sources.sql"
+    status: to_apply
+    effect: "EHS 三张选项字典：新建 ehs.qa_ehs_env_monitor_types / qa_ehs_env_regulation_categories / qa_ehs_plan_categories（按租户维护 + 默认种子 = 前端原写死选项 + FORCE RLS），把监测类型/法规分类/预案分类三个恒 501 接口改成真实字典读写"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（DO 循环内幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：ehs 字典批次（d11aba9f9）新增该迁移未入 manifest/checksums"
+  - version: "20261129190000"
+    file: "database/migrations/20261129190000_menu_seed_ehs_dict.sql"
+    status: to_apply
+    effect: "菜单种子：把「数据字典」入口（code=ehs-dict，/ehs/dict）补进 public.core_menus 的 ehs_business 组，与前端 module-configs/ehs navItems 对齐（未登记 code 的 nav 项会被 DB 菜单过滤）"
+    destructive_scan: "仅 INSERT 菜单行（tenant_id NULL 全局菜单）+ 幂等存在性判断；无 CREATE TABLE / DELETE / TRUNCATE / DROP"
+    note: "B388 顺带登记：ehs 字典维护面批次（41fde999d）新增该迁移未入 manifest/checksums"
+  - version: "20261129193000"
+    file: "database/migrations/20261129193000_scm_inquiry_suppliers.sql"
+    status: to_apply
+    effect: "SCM 询价单受邀供应商：新建 scm 侧邀请表（一行 = 一张询价单邀请一家供应商，supplier_name/code 快照 + status invited/quoted/declined + 软删 + FORCE RLS），支撑「邀请/撤销/报价进度」与「发布需至少 1 家受邀」"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 唯一索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：scm 询价受邀批次（b4e95c089）新增该迁移未入 manifest/checksums"
   - version: "20261129170000"
     file: "database/migrations/20261129170000_finance_report_subscriptions.sql"
     status: to_apply

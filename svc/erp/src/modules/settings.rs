@@ -322,7 +322,7 @@ pub async fn list_settings(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询设置失败", e)),
     };
 
-    let items: Vec<SystemSetting> = sqlx::query_as(
+    let items: Vec<SystemSetting> = match sqlx::query_as(
         r#"SELECT id, tenant_id, company_id, key, value, description, category, override_policy,
                   created_at, updated_at
            FROM public.system_settings
@@ -335,9 +335,19 @@ pub async fn list_settings(
     .bind(&search)
     .fetch_all(&mut *tx)
     .await
-    .unwrap_or_default();
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("查询设置列表失败: {}", e);
+            let _ = tx.rollback().await;
+            return ApiResponse::from(TopemsError::Internal("查询设置失败".to_string()));
+        }
+    };
 
-    let _ = tx.commit().await;
+    if let Err(e) = tx.commit().await {
+        tracing::error!("查询设置列表提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("查询设置失败".to_string()));
+    }
 
     ApiResponse::success(items, "查询成功")
 }
@@ -374,7 +384,10 @@ pub async fn get_setting(
 
     match setting {
         Ok(v) => {
-            let _ = tx.commit().await;
+            if let Err(e) = tx.commit().await {
+                tracing::error!("查询设置项提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("查询设置项失败".to_string()));
+            }
             ApiResponse::success(v, "查询成功")
         }
         Err(e) => {
@@ -442,7 +455,10 @@ pub async fn create_setting(
 
     match setting {
         Ok(v) => {
-            let _ = tx.commit().await;
+            if let Err(e) = tx.commit().await {
+                tracing::error!("创建设置项提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("创建设置项失败".to_string()));
+            }
             audit_platform_setting(
                 &pool,
                 &claims,
@@ -536,7 +552,10 @@ pub async fn update_setting(
 
     match setting {
         Ok(v) => {
-            let _ = tx.commit().await;
+            if let Err(e) = tx.commit().await {
+                tracing::error!("更新设置项提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("更新设置项失败".to_string()));
+            }
             audit_platform_setting(
                 &pool,
                 &claims,
@@ -602,7 +621,10 @@ pub async fn delete_setting(
 
     match deleted {
         Ok(Some((id, old_value))) => {
-            let _ = tx.commit().await;
+            if let Err(e) = tx.commit().await {
+                tracing::error!("删除设置项提交失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("删除设置项失败".to_string()));
+            }
             audit_platform_setting(
                 &pool,
                 &claims,
@@ -705,12 +727,23 @@ pub async fn batch_update_settings(
         .fetch_one(&mut *tx)
         .await;
 
-        if let Ok(s) = result {
-            updated.push(s);
+        match result {
+            Ok(s) => updated.push(s),
+            Err(e) => {
+                tracing::error!("批量更新设置项失败 key={}: {}", key, e);
+                let _ = tx.rollback().await;
+                return ApiResponse::from(TopemsError::Internal(format!(
+                    "批量更新设置失败：{}",
+                    key
+                )));
+            }
         }
     }
 
-    let _ = tx.commit().await;
+    if let Err(e) = tx.commit().await {
+        tracing::error!("批量更新设置项提交失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("批量更新设置失败".to_string()));
+    }
 
     let entity_ids = serde_json::json!(updated
         .iter()
