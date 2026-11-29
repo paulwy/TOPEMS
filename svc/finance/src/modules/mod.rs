@@ -159,7 +159,7 @@ async fn count_table_with_tenant_and_status(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE status = $1",
+        "SELECT COUNT(*) FROM {} WHERE status::text = $1",
         table
     )))
     .bind(status)
@@ -178,7 +178,7 @@ async fn sum_table_with_tenant(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0) FROM {}",
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {}",
         table
     )))
     .fetch_one(&mut scope)
@@ -196,7 +196,7 @@ async fn sum_overdue_with_tenant(
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
     let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0) FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
         table
     )))
     .fetch_one(&mut scope)
@@ -2516,11 +2516,17 @@ pub async fn get_dashboard_handler(
     );
 
     let total_payments = dash!(
-        count_table_with_tenant(&state.db, txn, "payments", tenant_id),
+        count_table_with_tenant(&state.db, txn, "core_finance_payments", tenant_id),
         "total_payments"
     );
     let pending_payments = dash!(
-        count_table_with_tenant_and_status(&state.db, txn, "payments", tenant_id, "pending"),
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "core_finance_payments",
+            tenant_id,
+            "pending"
+        ),
         "pending_payments"
     );
 
@@ -2546,7 +2552,7 @@ pub async fn get_dashboard_handler(
         count_table_with_tenant_and_status(
             &state.db,
             txn,
-            "approval_workflows",
+            "core_finance_approval_workflows",
             tenant_id,
             "pending"
         ),

@@ -1561,3 +1561,32 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - 反复 rebase 时 `migration_manifest.yaml` / `checksums.txt` / `rls_policy_expected.json` 会互相打架，冲突不要手工拼：**按版本去重后重跑 `gen-manifest.sh --check` 与 `validate.sh`** 自校验，比人眼可靠。
 
 **当前 main 状态**（`6b399d3eb`）：契约 4829 调用 / 4572 匹配 / 未登记缺口 0 / 已登记 20；spec 3868 paths / 5231 ops（地板线同步）；`spec-superset-check --base origin/main` OK；`cargo clippy --workspace --all-targets` 0 error；`gen-manifest --check` 无漂移；`drill:anchor` PASS。20 条已登记缺口与第 66 轮完全一致，未新增也未偷偷删减。
+
+## 8. 第 68 轮：SCM 删除/登记缺口清掉 + 财务看板 500 修到根（spec 3870/5236，冒烟 FAIL 0）
+
+第 67 轮的提交推上 main 后，并行线把 base 推到 `1cc5dd1ca`。以它为基底做增量闭环，先把 base 现存的三个红灯清干净再推。
+
+**一、3 条未登记缺口，全是 SCM DELETE**
+
+`api-contract.mjs` 在新 base 上报 3 条未登记缺口：`DELETE /api/scm/incoming-inspections/{id}`、`DELETE /api/scm/incoming-notices/{id}`、`DELETE /api/scm/purchase-items/{id}`。逐条查后端：
+
+- 前两条**后端早有注解也早登记**（`incoming_inspection.rs` 的 `delete`、`scm/src/modules/openapi.rs` 里 `delete` 与 `delete_notice`），缺的只是 `docs/api/openapi.json` 落后于 base —— 重建 spec 即消失。属于"spec 落后"，不是"接口缺失"。
+- 第三条 `purchase_item.rs::delete_item` **既没有 `#[utoipa::path]`、也没在 `openapi.rs` 登记**，是真正的登记缺口。按真实路由（`/api/scm/purchase-items/{id}`，200/404/500，tag SCM）补注解 + 补登记；**没有**改用 `/purchase-item/{id}` 之类的别名糊过去。
+
+重建链：`openapi-gen` 出 3741 端点 / 5070 ops → `restore_pruned_ops.py` 对比 base 快照，缺失 164、线上存活 164、真删 0 → 恢复后 3868 paths / 5234 ops。rebase 到新 base（`526903fdb` MRP 链路落地）后又冒出新的一对：前端 `scm/mrpSuggestion.ts` 调 `POST /mrp/suggestions/{id}/reject` 与 `/to-requisition`，后端两个 handler 都已有正确注解（`/api/scm/mrp/suggestions/{id}/…`），**只是没进 `scm/src/modules/openapi.rs` 的登记表** —— 补登记（同样不加别名）后 spec 到 **3870 paths / 5236 ops**，地板线 5231 → 5236（`spec-floor.json`）。契约 **4850 调用 / 4580 匹配 / 未登记缺口 0 / 已登记 20 / 桩豁免 250**；两个新登记端点实测返回 404（而非 405），证明路由真实挂载。
+
+**二、冒烟剩下的 1 条 FAIL：`GET /api/finance/dashboard` 500**
+
+修注解的同时跑全量冒烟，只剩这一条红：`财务看板统计失败`。这是 base 带进来的缺陷，**同一段代码连踩三层**，一层修完才露出下一层：
+
+1. `relation "payments" does not exist` —— 看板统计的是 `"payments"`，而 finance schema 里根本没有这张表，真实的付款单在 `finance.core_finance_payments`；顺带 `"approval_workflows"` 同样不存在，真实表是 `finance.core_finance_approval_workflows`。两处表名都改成真实表名（`status` 取值 `pending` 与 `PaymentStatus::DB_VALUES` 一致，语义没变）。
+2. `mismatched types; Rust type i64 is not compatible with SQL type NUMERIC` —— `SUM(amount)` 是 `numeric`，helper 却按 `i64` 取。两处求和帮助函数在 SQL 里加 `::bigint`，不动结构体字段类型（前端契约不变）。
+3. `operator does not exist: approval_status = text` —— `core_finance_approval_workflows.status` 是枚举 `approval_status`，不是 text。按状态计数的公共 helper 改成 `WHERE status::text = $1`，text 列上是恒等转换、枚举列上可用，一处修完对 vouchers/payments/approvals 三处都成立（枚举取值 `pending/approved/rejected/cancelled` 已核）。
+
+修完 `GET /api/finance/dashboard` 返回 200（`total_payments=3`，其余计数为 0，因 dev 库这些表本就空）。全量冒烟 **1399 条 OK=1308 / SOFT=90 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**，服务日志 `ERROR` 计数 **0**。
+
+**三、base 带入的一项基线核销**
+
+`check-request-txn` 在新 base 上红：`scm::bare_txn 228 → 231`。核对 `1cc5dd1ca..origin/main` 没有 `svc/` 改动，说明这 3 处裸 `&mut **txn` 是 base 早已带入（parallel 线的 scm 提交跳过钩子），不是本轮新增。按仓库既有做法在 `request-txn-baseline.json` 核销到 231，并写清来源提交与"1cc5dd1ca..9fa390708 无 svc/ 改动"的取证，**没有掩盖本轮自己的计数**。
+
+**当前状态**：契约 4850 / 4580 / 未登记 0 / 已登记 20 / 桩豁免 250；spec 3870 paths / 5236 ops（地板线同步）；`spec-superset-check --base origin/main` 新增 method 5、丢失 0；`gen-manifest --check` 无漂移；`migration/validate.sh` 0 error；`check-scope-api` OK；全量冒烟 FAIL 0；日志 ERROR 0。20 条已登记缺口与第 66/67 轮完全一致。

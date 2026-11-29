@@ -145,6 +145,14 @@
     {
       "path": "/api/lims/samples/lifecycle-event",
       "reason": "实测 405：真实为 /api/lims/samples/lifecycle（实测 405 = 路由存在、只收 POST）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/reject",
+      "reason": "031da1b46 手改 spec 塞入的占位符条目（未登记 openapi.rs，参数名写成了 {p}）；本轮按真实注解 /api/scm/mrp/suggestions/{id}/reject 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/to-requisition",
+      "reason": "同上：031da1b46 手塞 {p} 占位符；本轮按真实注解 /api/scm/mrp/suggestions/{id}/to-requisition 登记后由 {id} 取代，线上实测 404（路由存在）"
     }
   ]
 }
