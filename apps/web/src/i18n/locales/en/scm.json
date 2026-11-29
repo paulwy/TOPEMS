@@ -2105,5 +2105,15 @@
   "scm.purchase_requisition.k87": "Item deleted",
   "scm.purchase_requisition.k88": "Items cannot be edited in the current status (draft / pending only)",
   "scm.purchase_requisition.k89": "No items yet, click Add item below",
-  "scm.purchase_requisition.k90": "Line"
+  "scm.purchase_requisition.k90": "Line",
+  "scm.purchase_contract_wizard.k76": "Contract title",
+  "scm.purchase_contract_wizard.k77": "Currency",
+  "scm.purchase_contract_wizard.k78": "Signed by",
+  "scm.purchase_contract_wizard.k79": "Payment terms",
+  "scm.purchase_contract_wizard.k80": "Delivery terms",
+  "scm.purchase_contract_wizard.k81": "Remarks",
+  "scm.purchase_contract_wizard.k82": "Specification",
+  "scm.purchase_contract_wizard.k83": "Unit",
+  "scm.purchase_contract_wizard.k84": "Delivery date",
+  "scm.purchase_contract_wizard.k85": "Contract title is required"
 }

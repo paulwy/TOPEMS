@@ -19,6 +19,36 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
+/// 合同总额 = 有效明细 SUM(amount)；无明细时保留表头金额。
+async fn recalc_contract_total(
+    txn: &mut sqlx::PgConnection,
+    contract_id: Uuid,
+    tenant_id: Uuid,
+) -> Result<PurchaseContract, sqlx::Error> {
+    sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_contracts c SET \
+            total_amount = COALESCE((SELECT SUM(ci.amount) \
+                                     FROM scm.purchase_contract_items ci \
+                                     WHERE ci.contract_id = c.id AND ci.deleted_at IS NULL), \
+                                    c.total_amount), \
+            updated_at = now() \
+         WHERE c.id = $1 AND c.tenant_id = $2::uuid"
+    ))
+    .bind(contract_id)
+    .bind(tenant_id)
+    .execute(&mut *txn)
+    .await?;
+
+    sqlx::query_as::<_, PurchaseContract>(only_own_schema_query!(
+        "scm",
+        "SELECT * FROM scm.purchase_contracts WHERE id = $1"
+    ))
+    .bind(contract_id)
+    .fetch_one(&mut *txn)
+    .await
+}
+
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route(
@@ -86,22 +116,38 @@ pub async fn list_contracts(
         },
     };
 
+    // 合同类型：'all' / 空串表示不过滤（前端筛选器默认值就是 all）
+    let contract_type_filter = match params.contract_type.as_deref() {
+        None | Some("") | Some("all") => None,
+        Some(raw) => Some(raw.trim().to_string()),
+    };
+    // 关键字：单号 / 合同名称 / 供应商名称 模糊匹配
+    let search_filter = match params.search.as_deref() {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => Some(raw.trim().to_string()),
+    };
+
     let contracts = sqlx::query_as::<_, PurchaseContract>(
-        only_own_schema_query!("scm", "SELECT id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at FROM scm.purchase_contracts WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND tenant_id = $4::uuid ORDER BY created_at DESC LIMIT $2 OFFSET $3"),
+        only_own_schema_query!("scm", "SELECT id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at FROM scm.purchase_contracts WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND ($5::text IS NULL OR contract_type = $5) AND ($6::text IS NULL OR contract_no ILIKE '%' || $6 || '%' OR title ILIKE '%' || $6 || '%' OR COALESCE(supplier_name, '') ILIKE '%' || $6 || '%') AND tenant_id = $4::uuid ORDER BY created_at DESC LIMIT $2 OFFSET $3"),
     )
     .bind(status_filter)
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
+    .bind(contract_type_filter.clone())
+    .bind(search_filter.clone())
     .fetch_all(&mut **txn)
     .await;
 
     let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
-        "SELECT COUNT(*) FROM scm.purchase_contracts WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND tenant_id = $2::uuid"
+        "SELECT COUNT(*) FROM scm.purchase_contracts WHERE deleted_at IS NULL AND ($1::text IS NULL OR status = $1) AND ($3::text IS NULL OR contract_type = $3) AND ($4::text IS NULL OR contract_no ILIKE '%' || $4 || '%' OR title ILIKE '%' || $4 || '%' OR COALESCE(supplier_name, '') ILIKE '%' || $4 || '%') AND tenant_id = $2::uuid"
     ))
     .bind(status_filter)
     .bind(tenant_bind)
+    .bind(contract_type_filter)
+    .bind(search_filter)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or(0);
@@ -169,10 +215,13 @@ pub async fn create_contract(
         "scm",
         r#"
         INSERT INTO scm.purchase_contracts (
-            contract_no, title, contract_type, supplier_id,
+            contract_no, title, contract_type, supplier_id, supplier_name,
             sign_date, effective_date, expiry_date, total_amount,
             currency, payment_terms, delivery_terms, signed_by, remarks, status, tenant_id
-        ) VALUES ($1, $2, $3, $4::uuid, $5::date, $6::date, $7::date, $8, $9, $10, $11, $12, $13, $14, $15)
+        ) VALUES ($1, $2, $3, $4::uuid,
+                  (SELECT s.name FROM scm.suppliers s
+                    WHERE s.id = $4::uuid AND s.deleted_at IS NULL),
+                  $5::date, $6::date, $7::date, $8, $9, $10, $11, $12, $13, $14, $15)
         RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at
         "#
     ))
@@ -203,8 +252,10 @@ pub async fn create_contract(
                         r#"
                         INSERT INTO scm.purchase_contract_items (
                             contract_id, line_number, product_code, product_name,
-                            specification, unit, quantity, unit_price, delivery_date, remarks, tenant_id
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11)
+                            specification, unit, quantity, unit_price, amount,
+                            delivery_date, remarks, tenant_id
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                                  ROUND($7::numeric * $8::numeric, 2), $9::date, $10, $11)
                         "#
                     ))
                     .bind(item.id)
@@ -241,6 +292,25 @@ pub async fn create_contract(
                     }
                 }
             }
+            // 有明细时合同总额以明细金额为准（避免表头金额与明细对不上）
+            let item = if data.items.as_ref().map(|v| !v.is_empty()).unwrap_or(false) {
+                match recalc_contract_total(txn, item.id, tenant_bind).await {
+                    Ok(refreshed) => refreshed,
+                    Err(e) => {
+                        tracing::error!(target: "scm_contract", contract_id = %item.id, "按明细重算合同总额失败: {}", e);
+                        if let Some(t) = guard.take() {
+                            if let Err(re) = t.rollback().await {
+                                tracing::error!(target: "scm_contract", "回滚请求事务失败: {}", re);
+                            }
+                        }
+                        return ApiResponse::from(TopemsError::Internal(
+                            "按明细重算合同总额失败".to_string(),
+                        ));
+                    }
+                }
+            } else {
+                item
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
@@ -419,6 +489,12 @@ pub async fn update_contract(
             title = COALESCE($1, title),
             contract_type = COALESCE($2, contract_type),
             supplier_id = COALESCE($3, supplier_id),
+            supplier_name = COALESCE(
+                (SELECT s.name FROM scm.suppliers s
+                  WHERE s.id::text = COALESCE($3, purchase_contracts.supplier_id)
+                    AND s.deleted_at IS NULL),
+                supplier_name
+            ),
             sign_date = COALESCE($4::date, sign_date),
             effective_date = COALESCE($5::date, effective_date),
             expiry_date = COALESCE($6::date, expiry_date),
@@ -427,8 +503,9 @@ pub async fn update_contract(
             payment_terms = COALESCE($9, payment_terms),
             delivery_terms = COALESCE($10, delivery_terms),
             status = COALESCE($11, status),
-            remarks = COALESCE($12, remarks)
-        WHERE id = $13 AND deleted_at IS NULL AND tenant_id = $14::uuid
+            remarks = COALESCE($12, remarks),
+            signed_by = COALESCE($13, signed_by)
+        WHERE id = $14 AND deleted_at IS NULL AND tenant_id = $15::uuid
         RETURNING id, tenant_id, contract_no, title, contract_type, supplier_id, supplier_name, sign_date, effective_date, expiry_date, total_amount, currency, payment_terms, delivery_terms, status, approval_status, approver, approved_at, signed_by, contract_file, remarks, created_at, updated_at, deleted_at
         "#
     ))
@@ -444,6 +521,7 @@ pub async fn update_contract(
     .bind(&data.delivery_terms)
     .bind(status)
     .bind(&data.remarks)
+    .bind(&data.signed_by)
     .bind(contract_id)
     .bind(tenant_bind)
     .fetch_one(&mut **txn)
@@ -484,8 +562,10 @@ pub async fn update_contract(
                         r#"
                         INSERT INTO scm.purchase_contract_items (
                             contract_id, line_number, product_code, product_name,
-                            specification, unit, quantity, unit_price, delivery_date, remarks, tenant_id
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, $10, $11)
+                            specification, unit, quantity, unit_price, amount,
+                            delivery_date, remarks, tenant_id
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+                                  ROUND($7::numeric * $8::numeric, 2), $9::date, $10, $11)
                         "#
                     ))
                     .bind(contract_id)
@@ -521,6 +601,25 @@ pub async fn update_contract(
                     }
                 }
             }
+            // 有明细时合同总额以明细金额为准
+            let item = if data.items.as_ref().map(|v| !v.is_empty()).unwrap_or(false) {
+                match recalc_contract_total(txn, item.id, tenant_bind).await {
+                    Ok(refreshed) => refreshed,
+                    Err(e) => {
+                        tracing::error!(target: "scm_contract", contract_id = %contract_id, "按明细重算合同总额失败: {}", e);
+                        if let Some(t) = guard.take() {
+                            if let Err(re) = t.rollback().await {
+                                tracing::error!(target: "scm_contract", "回滚请求事务失败: {}", re);
+                            }
+                        }
+                        return ApiResponse::from(TopemsError::Internal(
+                            "按明细重算合同总额失败".to_string(),
+                        ));
+                    }
+                }
+            } else {
+                item
+            };
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);

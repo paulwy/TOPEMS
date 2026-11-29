@@ -39,6 +39,10 @@ export interface CrudApi<T, TCreate = Partial<T>, TUpdate = Partial<T>> {
   create: (data: TCreate) => Promise<ApiResponse<T>>;
   update: (id: string, data: TUpdate) => Promise<ApiResponse<T>>;
   delete: (id: string) => Promise<ApiResponse<unknown>>;
+  /** 可选：详情接口。存在时 CrudPage 编辑嵌套子表会先拉全量记录。
+   *  返回体放宽为 unknown：各模块的详情接口形态不一（有的直接返回实体，
+   *  有的包一层 { contract, renewals }），这里只取 data 做行数据兜底。 */
+  get?: (id: string) => Promise<ApiResponse<unknown>>;
 }
 
 interface ApiResponseLike<T = unknown> {
@@ -149,5 +153,19 @@ export function createCrudPageAdapter<T, TCreate = Partial<T>, TUpdate = Partial
       throw new Error(raw.message || i18n.t('schema:crud_page_adapter.k3'));
   };
 
-  return { list, create, update, delete: del };
+  const get = api.get
+    ? async (id: string) => {
+        let raw: ApiResponseLike<T>;
+        try {
+          raw = asResponse<unknown>(await api.get!(id)) as ApiResponseLike<T>;
+        } catch (err) {
+          throw toFriendlyError(err);
+        }
+        if (raw.success === false)
+          throw new Error(raw.message || i18n.t('schema:crud_page_adapter.k2'));
+        return (raw.data ?? {}) as unknown as Record<string, unknown>;
+      }
+    : undefined;
+
+  return get ? { list, create, update, delete: del, get } : { list, create, update, delete: del };
 }

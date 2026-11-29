@@ -81,6 +81,8 @@ export interface CrudApiAdapter<T = Record<string, unknown>> {
   create: (data: Partial<T>) => Promise<T>;
   update: (id: string, data: Partial<T>) => Promise<T>;
   delete: (id: string) => Promise<void>;
+  /** 可选：按 id 拉取完整记录（含子表）。嵌套子表编辑回填时使用，缺省则退回列表行数据 */
+  get?: (id: string) => Promise<T>;
 }
 
 // ============ Props ============
@@ -271,6 +273,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const extensions = schema as SchemaExtensions;
   const hasWizard = !!extensions.wizard;
   const hasNestedTables = (extensions.nestedTables?.length ?? 0) > 0;
+  // 子表若没有 parse 钩子，说明行数据只能从详情接口拿到（列表接口不返回）
+  const needsRemoteDetail =
+    hasNestedTables && (extensions.nestedTables ?? []).some((nt) => !nt.parse);
 
   // 子表回填：后端把子表存在单个文本列（JSON）时，用 parse 还原成行数组
   const hydrateNested = <R extends Record<string, unknown>>(row: R): R => {
@@ -444,7 +449,25 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         show: rowActionGuard ? (row: T) => rowActionGuard('edit', row) : undefined,
         onClick: (row: T) => {
           setWizardValues({});
-          setEditTarget(hydrateNested(row as unknown as Record<string, unknown>) as unknown as T);
+          const baseRow = hydrateNested(row as unknown as Record<string, unknown>) as unknown as T;
+          // T37：嵌套子表（如采购合同物料明细）不在列表响应里，直接用列表行编辑会显示
+          // 0 行明细、保存还会把原有明细整单替换成空。这里先按 id 拉一次详情回填。
+          const getDetail = needsRemoteDetail ? apiAdapter.get : undefined;
+          if (!getDetail) {
+            setEditTarget(baseRow);
+            return;
+          }
+          const rowId = String((row as unknown as Record<string, unknown>)[idField]);
+          void getDetail(rowId)
+            .then((full) => {
+              setEditTarget(
+                hydrateNested({
+                  ...(baseRow as unknown as Record<string, unknown>),
+                  ...(full as unknown as Record<string, unknown>),
+                }) as unknown as T
+              );
+            })
+            .catch(() => setEditTarget(baseRow));
         },
       });
     }
@@ -1171,8 +1194,21 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 onComplete={async () => {
                   // A-09：await 真实结果，失败时不关弹窗、保留输入
                   try {
+                    // T37 修复：向导只把「用户交互过」的字段写进 wizardValues，
+                    // schema 字段上的 defaultValue（如合同类型 purchase、币种 CNY、
+                    // 状态 draft）不会自动进入 values，后端会报 422 missing field。
+                    // 这里按字段默认值补齐，并统一走 toApiPayload 转 snake_case。
+                    const wizardDefaults: Record<string, unknown> = {};
+                    for (const f of createFields as unknown as SchemaField[]) {
+                      const name = f.name as string;
+                      if (f.defaultValue !== undefined && wizardValues[name] === undefined) {
+                        wizardDefaults[name] = f.defaultValue;
+                      }
+                    }
                     const created = await createMutation.mutateAsync(
-                      collectNestedPayload(wizardValues) as Partial<T>
+                      collectNestedPayload(
+                        toApiPayload({ ...wizardDefaults, ...wizardValues })
+                      ) as Partial<T>
                     );
                     // 向导里的子表（FMEA 失效模式等）不在主表请求里，
                     // 主表拿到 id 后由各子表自己的 submit 钩子逐表落库。

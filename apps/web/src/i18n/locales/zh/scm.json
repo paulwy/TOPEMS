@@ -1231,5 +1231,15 @@
   "scm.purchase_requisition.k87": "明细已删除",
   "scm.purchase_requisition.k88": "该申请当前状态不允许修改明细（仅草稿 / 待审批可改）",
   "scm.purchase_requisition.k89": "暂无明细，点下方「新增明细」添加",
-  "scm.purchase_requisition.k90": "行号"
+  "scm.purchase_requisition.k90": "行号",
+  "scm.purchase_contract_wizard.k76": "合同名称",
+  "scm.purchase_contract_wizard.k77": "币种",
+  "scm.purchase_contract_wizard.k78": "签署方",
+  "scm.purchase_contract_wizard.k79": "付款条款",
+  "scm.purchase_contract_wizard.k80": "交货条款",
+  "scm.purchase_contract_wizard.k81": "备注",
+  "scm.purchase_contract_wizard.k82": "规格型号",
+  "scm.purchase_contract_wizard.k83": "单位",
+  "scm.purchase_contract_wizard.k84": "到货日期",
+  "scm.purchase_contract_wizard.k85": "请填写合同名称"
 }
