@@ -413,7 +413,8 @@ pub async fn list_suppliers(
         only_own_schema_query!("scm", r#"
         SELECT id, supplier_no, CASE WHEN $5 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, legal_name AS short_name, contact_person AS contact_name, phone AS contact_phone, email, address, bank_account, tax_id AS tax_number, status, created_at, updated_at
         FROM scm.suppliers
-        WHERE ($1::text IS NULL OR name ILIKE $1 OR contact_person ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1 OR contact_person ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND tenant_id = $6::uuid
         ORDER BY created_at DESC

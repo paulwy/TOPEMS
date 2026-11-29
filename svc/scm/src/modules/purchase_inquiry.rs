@@ -100,6 +100,7 @@ fn inquiry_json(
     row: &PurchaseInquiryRow,
     items: &[&PurchaseInquiryItemRow],
     quote_count: i64,
+    supplier_count: i64,
 ) -> serde_json::Value {
     serde_json::json!({
         "id": row.id,
@@ -121,6 +122,8 @@ fn inquiry_json(
         "item_count": items.len(),
         "quoteCount": quote_count,
         "quote_count": quote_count,
+        "supplierCount": supplier_count,
+        "supplier_count": supplier_count,
         "items": items.iter().map(|i| item_json(i)).collect::<Vec<_>>(),
     })
 }
@@ -328,6 +331,19 @@ async fn run_transition(
                 "询价单还没有明细行，不能发布".to_string(),
             ));
         }
+        // 没有受邀供应商，发布出去也没人能报价
+        let invited =
+            match super::inquiry_supplier::count_invited_suppliers(&mut scope, id, tenant_bind)
+                .await
+            {
+                Ok(v) => v,
+                Err(e) => return ApiResponse::from(TopemsError::internal("统计受邀供应商失败", e)),
+            };
+        if invited == 0 {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "询价单还没有邀请任何供应商，不能发布".to_string(),
+            ));
+        }
     }
 
     let now = Utc::now();
@@ -467,6 +483,7 @@ pub async fn list_inquiries(
     let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
     let mut items_by_inquiry: HashMap<Uuid, Vec<PurchaseInquiryItemRow>> = HashMap::new();
     let mut quotes_by_inquiry: HashMap<Uuid, i64> = HashMap::new();
+    let mut suppliers_by_inquiry: HashMap<Uuid, i64> = HashMap::new();
 
     if !ids.is_empty() {
         let items = sqlx::query_as::<_, PurchaseInquiryItemRow>(only_own_schema_query!(
@@ -502,6 +519,14 @@ pub async fn list_inquiries(
         for (inquiry_id, count) in counts {
             quotes_by_inquiry.insert(inquiry_id, count);
         }
+
+        if let Ok(counts) =
+            super::inquiry_supplier::counts_by_inquiry(&mut scope, &ids, tenant_bind).await
+        {
+            for (inquiry_id, count) in counts {
+                suppliers_by_inquiry.insert(inquiry_id, count);
+            }
+        }
     }
 
     let payload: Vec<serde_json::Value> = rows
@@ -515,6 +540,7 @@ pub async fn list_inquiries(
                 row,
                 &refs,
                 quotes_by_inquiry.get(&row.id).copied().unwrap_or(0),
+                suppliers_by_inquiry.get(&row.id).copied().unwrap_or(0),
             )
         })
         .collect();
@@ -600,8 +626,16 @@ pub async fn get_inquiry(
         }
     };
 
+    let supplier_count =
+        match super::inquiry_supplier::count_invited_suppliers(&mut scope, id, tenant_bind).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("统计受邀供应商失败", e)),
+        };
     let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
-    ApiResponse::success(inquiry_json(&row, &refs, quote_count), "获取询价单成功")
+    ApiResponse::success(
+        inquiry_json(&row, &refs, quote_count, supplier_count),
+        "获取询价单成功",
+    )
 }
 
 #[utoipa::path(
@@ -723,7 +757,7 @@ pub async fn create_inquiry(
     };
     let payload = {
         let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
-        inquiry_json(&row, &refs, 0)
+        inquiry_json(&row, &refs, 0, 0)
     };
 
     drop(scope);
@@ -864,9 +898,14 @@ pub async fn update_inquiry(
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("统计报价数量失败", e)),
     };
+    let supplier_count =
+        match super::inquiry_supplier::count_invited_suppliers(&mut scope, id, tenant_bind).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("统计受邀供应商失败", e)),
+        };
     let payload = {
         let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
-        inquiry_json(&row, &refs, quote_count)
+        inquiry_json(&row, &refs, quote_count, supplier_count)
     };
 
     drop(scope);

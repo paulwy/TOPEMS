@@ -141,6 +141,14 @@ export const purchaseInquirySchema: EntitySchema & SchemaExtensions = {
       listWidth: 100,
     },
     {
+      name: 'supplier_count',
+      label: i18n.t('scm.purchase_inquiry.k32'),
+      type: 'number',
+      hideInForm: true,
+      showInList: true,
+      listWidth: 100,
+    },
+    {
       name: 'quote_count',
       label: i18n.t('scm.purchase_inquiry.k8'),
       type: 'number',
@@ -166,6 +174,7 @@ export const purchaseInquirySchema: EntitySchema & SchemaExtensions = {
       'deadline',
       'status',
       'item_count',
+      'supplier_count',
       'quote_count',
       'created_at',
     ],

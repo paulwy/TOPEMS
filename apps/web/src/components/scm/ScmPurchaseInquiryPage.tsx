@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Send, XCircle } from 'lucide-react';
+import { CheckCircle2, Send, UserPlus, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -11,6 +11,7 @@ import type {
   CreatePurchaseInquiryRequest,
   UpdatePurchaseInquiryRequest,
 } from '@/api/scm';
+import InquirySuppliersDialog from '@/components/scm/InquirySuppliersDialog';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { useNotificationStore } from '@/store';
@@ -25,6 +26,7 @@ const adapter = createCrudPageAdapter<
 const ScmPurchaseInquiryPage: React.FC = () => {
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((state) => state.addNotification);
+  const [supplierDialog, setSupplierDialog] = useState<PurchaseInquiry | null>(null);
 
   const runAction = async (
     id: string,
@@ -59,6 +61,16 @@ const ScmPurchaseInquiryPage: React.FC = () => {
 
   const customRowActions: RowAction[] = useMemo(
     () => [
+      {
+        key: 'suppliers',
+        label: i18n.t('scm.purchase_inquiry.s11'),
+        icon: <UserPlus size={16} />,
+        color: 'primary',
+        show: () => true,
+        onClick: (row) => {
+          setSupplierDialog(row as unknown as PurchaseInquiry);
+        },
+      },
       {
         key: 'publish',
         label: i18n.t('scm.purchase_inquiry.k28'),
@@ -103,21 +115,34 @@ const ScmPurchaseInquiryPage: React.FC = () => {
   );
 
   return (
-    <CrudPage
-      schema={purchaseInquirySchema}
-      apiAdapter={adapter}
-      writePermission='scm:purchase_order:write'
-      customRowActions={customRowActions}
-      rowActionGuard={(action, row) =>
-        action === 'edit' || action === 'delete'
-          ? (row as unknown as PurchaseInquiry).status === 'draft'
-          : true
-      }
-      breadcrumbs={[
-        { label: i18n.t('scm.nav.section'), href: DASHBOARD_PATHS.root },
-        { label: i18n.t('scm.purchase_inquiry.k0'), href: SCM_PATHS.purchaseInquiry },
-      ]}
-    />
+    <>
+      <CrudPage
+        schema={purchaseInquirySchema}
+        apiAdapter={adapter}
+        writePermission='scm:purchase_order:write'
+        customRowActions={customRowActions}
+        rowActionGuard={(action, row) =>
+          action === 'edit' || action === 'delete'
+            ? (row as unknown as PurchaseInquiry).status === 'draft'
+            : true
+        }
+        breadcrumbs={[
+          { label: i18n.t('scm.nav.section'), href: DASHBOARD_PATHS.root },
+          { label: i18n.t('scm.purchase_inquiry.k0'), href: SCM_PATHS.purchaseInquiry },
+        ]}
+      />
+
+      <InquirySuppliersDialog
+        open={Boolean(supplierDialog)}
+        inquiryId={String(supplierDialog?.id ?? '')}
+        inquiryNo={String(supplierDialog?.inquiry_no ?? '')}
+        editable={supplierDialog?.status === 'draft'}
+        onClose={() => setSupplierDialog(null)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+    </>
   );
 };
 

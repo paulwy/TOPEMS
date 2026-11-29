@@ -1,6 +1,9 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
+  InquirySupplier,
+  InquirySupplierListResult,
+  InviteInquirySuppliersRequest,
   PurchaseInquiry,
   PurchaseInquiryListResult,
   PurchaseInquiryQueryParams,
@@ -15,6 +18,8 @@ import type {
  *   GET/POST  /inquiries
  *   GET/PUT/DELETE /inquiries/{id}
  *   POST /inquiries/{id}/publish|close|cancel
+ *   GET/POST /inquiries/{id}/suppliers
+ *   DELETE /inquiries/{id}/suppliers/{linkId}
  */
 export const purchaseInquiryApi = {
   list: async (
@@ -52,6 +57,27 @@ export const purchaseInquiryApi = {
 
   cancel: async (id: string): Promise<ApiResponse<unknown>> => {
     return apiClient.scm.post(`/inquiries/${id}/cancel`);
+  },
+
+  /** 受邀供应商名单（含已报价推导） */
+  listSuppliers: async (id: string): Promise<ApiResponse<InquirySupplierListResult>> => {
+    return apiClient.scm.get(`/inquiries/${id}/suppliers`);
+  },
+
+  /** 邀请供应商参与报价，仅草稿询价可改 */
+  inviteSuppliers: async (
+    id: string,
+    data: InviteInquirySuppliersRequest
+  ): Promise<ApiResponse<{ inquiryId: string; invitedCount: number }>> => {
+    return apiClient.scm.post(`/inquiries/${id}/suppliers`, data);
+  },
+
+  /** 撤销邀请 */
+  removeSupplier: async (
+    id: string,
+    linkId: string
+  ): Promise<ApiResponse<{ inquiryId: string; invitedCount: number }>> => {
+    return apiClient.scm.delete(`/inquiries/${id}/suppliers/${linkId}`);
   },
 };
 

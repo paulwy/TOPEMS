@@ -722,7 +722,35 @@ export interface PurchaseInquiry {
   updated_at?: string | null;
   item_count?: number | null;
   quote_count?: number | null;
+  /** 已邀请（未撤销）的供应商家数，由后端统计 */
+  supplier_count?: number | null;
   items?: PurchaseInquiryItem[];
+}
+
+/** 询价单受邀供应商（scm.purchase_inquiry_suppliers） */
+export interface InquirySupplier {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  supplierCode?: string | null;
+  /** invited | quoted | declined */
+  status: string;
+  quoted?: boolean;
+  quoteId?: string | null;
+  remarks?: string | null;
+  invitedAt?: string | null;
+}
+
+export interface InquirySupplierListResult {
+  items: InquirySupplier[];
+  total: number;
+  invitedCount: number;
+  quotedCount: number;
+}
+
+export interface InviteInquirySuppliersRequest {
+  supplierIds: string[];
+  remarks?: string | null;
 }
 
 export interface CreatePurchaseInquiryItemRequest {
