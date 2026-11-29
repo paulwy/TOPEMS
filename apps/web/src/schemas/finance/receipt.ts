@@ -12,6 +12,14 @@ const formatMoney = (amount: number | undefined, color?: string) => {
   );
 };
 
+/**
+ * 收款单（finance.erp_collection_records）。
+ *
+ * 字段与后端 /ar/collections 完全一致：此前表单用的是 receipt_no / payer_name /
+ * receipt_date / bank_account / description 这套自造字段，后端只认
+ * collection_no / customer_name / collection_date / reference_no / remark，
+ * 提交后除金额外的信息全部丢失。
+ */
 export const receiptSchema: EntitySchema = {
   entity: 'financeReceipt',
   title: i18n.t('finance.receipt.k0'),
@@ -26,15 +34,14 @@ export const receiptSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'receipt_no',
+      name: 'collection_no',
       label: i18n.t('finance.receipt.k1'),
       type: 'text',
       required: true,
-      readonlyOnEdit: true,
       listWidth: 140,
     },
     {
-      name: 'receipt_type',
+      name: 'payment_method',
       label: i18n.t('finance.receipt.k2'),
       type: 'select',
       defaultValue: 'bank_transfer',
@@ -50,14 +57,7 @@ export const receiptSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'payer_id',
-      label: i18n.t('finance.receipt.id_7'),
-      type: 'text',
-      listWidth: 100,
-      showInList: false,
-    },
-    {
-      name: 'payer_name',
+      name: 'customer_name',
       label: i18n.t('finance.receipt.k8'),
       type: 'text',
       listWidth: 140,
@@ -69,40 +69,66 @@ export const receiptSchema: EntitySchema = {
       required: true,
       defaultValue: 0,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>, _index: number) =>
-        formatMoney(row.amount as number),
+      renderCell: (row: Record<string, unknown>) => formatMoney(row.amount as number),
     },
     {
-      name: 'receipt_date',
+      name: 'collected_amount',
+      label: i18n.t('finance.receipt.k43'),
+      type: 'number',
+      showInList: false,
+    },
+    {
+      name: 'currency',
+      label: i18n.t('finance.receipt.k44'),
+      type: 'select',
+      defaultValue: 'CNY',
+      options: {
+        type: 'static',
+        options: [
+          { value: 'CNY', label: 'CNY' },
+          { value: 'USD', label: 'USD' },
+          { value: 'EUR', label: 'EUR' },
+        ],
+      },
+      showInList: false,
+    },
+    {
+      name: 'collection_date',
       label: i18n.t('finance.receipt.k10'),
       type: 'date',
       listWidth: 120,
+    },
+    {
+      name: 'invoice_no',
+      label: i18n.t('finance.receipt.k45'),
+      type: 'text',
+      showInList: false,
+    },
+    {
+      name: 'reference_no',
+      label: i18n.t('finance.receipt.k46'),
+      type: 'text',
+      showInList: false,
     },
     {
       name: 'status',
       label: i18n.t('finance.receipt.k11'),
       type: 'select',
       defaultValue: 'pending',
+      // 后端 CollectionStatus 只有 pending / confirmed / written_off，
+      // 传 processing/completed/failed/cancelled 会被判非法状态
       options: {
         type: 'static',
         options: [
           { value: 'pending', label: i18n.t('finance.receipt.k12') },
-          { value: 'processing', label: i18n.t('finance.receipt.k13') },
-          { value: 'completed', label: i18n.t('finance.receipt.k14') },
-          { value: 'failed', label: i18n.t('finance.receipt.k15') },
-          { value: 'cancelled', label: i18n.t('finance.receipt.k16') },
+          { value: 'confirmed', label: i18n.t('finance.receipt.k13') },
+          { value: 'written_off', label: i18n.t('finance.receipt.k14') },
         ],
       },
       listWidth: 100,
     },
     {
-      name: 'bank_account',
-      label: i18n.t('finance.receipt.k17'),
-      type: 'text',
-      listWidth: 140,
-    },
-    {
-      name: 'description',
+      name: 'remark',
       label: i18n.t('finance.receipt.k18'),
       type: 'textarea',
       listWidth: 150,
@@ -111,29 +137,32 @@ export const receiptSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['receipt_no', 'receipt_type', 'payer_name', 'amount', 'receipt_date', 'status'],
-    searchFields: ['receipt_no', 'payer_name'],
+    columns: [
+      'collection_no',
+      'payment_method',
+      'customer_name',
+      'amount',
+      'collection_date',
+      'status',
+    ],
+    searchFields: ['collection_no', 'customer_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
         pending: 'warning',
-        processing: 'info',
-        completed: 'success',
-        failed: 'error',
-        cancelled: 'default',
+        confirmed: 'success',
+        written_off: 'info',
       },
       labelMap: {
         pending: i18n.t('finance.receipt.k19'),
-        processing: i18n.t('finance.receipt.k20'),
-        completed: i18n.t('finance.receipt.k21'),
-        failed: i18n.t('finance.receipt.k22'),
-        cancelled: i18n.t('finance.receipt.k23'),
+        confirmed: i18n.t('finance.receipt.k21'),
+        written_off: i18n.t('finance.receipt.k23'),
       },
     },
     filters: [
       {
-        id: 'receipt_type',
+        id: 'payment_method',
         label: i18n.t('finance.receipt.k24'),
         type: 'select',
         options: [
@@ -151,10 +180,8 @@ export const receiptSchema: EntitySchema = {
         options: [
           { label: i18n.t('finance.receipt.k31'), value: 'all' },
           { label: i18n.t('finance.receipt.k32'), value: 'pending' },
-          { label: i18n.t('finance.receipt.k33'), value: 'processing' },
-          { label: i18n.t('finance.receipt.k34'), value: 'completed' },
-          { label: i18n.t('finance.receipt.k35'), value: 'failed' },
-          { label: i18n.t('finance.receipt.k36'), value: 'cancelled' },
+          { label: i18n.t('finance.receipt.k34'), value: 'confirmed' },
+          { label: i18n.t('finance.receipt.k36'), value: 'written_off' },
         ],
       },
     ],
@@ -165,15 +192,15 @@ export const receiptSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('finance.receipt.k37'),
-      fields: ['receipt_no', 'receipt_type', 'payer_id'],
+      fields: ['collection_no', 'payment_method', 'customer_name'],
     },
     {
       title: i18n.t('finance.receipt.k38'),
-      fields: ['amount', 'receipt_date', 'bank_account'],
+      fields: ['amount', 'collected_amount', 'currency', 'collection_date'],
     },
     {
       title: i18n.t('finance.receipt.k39'),
-      fields: ['status', 'description'],
+      fields: ['invoice_no', 'reference_no', 'status', 'remark'],
     },
   ],
 

@@ -105,6 +105,19 @@ export const receivablePayableApi = {
     return apiClient.finance.post('/ar/collections', data);
   },
 
+  // 收款单编辑/删除：后端 /collections/{id} 早已实现 PUT/DELETE，
+  // 但前端页面此前用空壳函数返回入参（点保存看似成功、实际没落库）
+  updateCollection: (
+    id: string,
+    data: Partial<CollectionRecord>
+  ): Promise<ApiResponse<CollectionRecord>> => {
+    return apiClient.finance.put(`/collections/${id}`, data);
+  },
+
+  deleteCollection: (id: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.finance.delete(`/collections/${id}`);
+  },
+
   listPayments: (params?: {
     supplier_id?: string;
     start_date?: string;

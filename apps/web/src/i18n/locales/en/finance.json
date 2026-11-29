@@ -3355,5 +3355,9 @@
   "finance.payment.item.add": "Add Item",
   "finance.payment.items_required": "Please add at least one payment item",
   "finance.payment.currency": "Currency",
-  "finance.payment.bank_name": "Bank Name"
+  "finance.payment.bank_name": "Bank Name",
+  "finance.receipt.k43": "Collected Amount",
+  "finance.receipt.k44": "Currency",
+  "finance.receipt.k45": "Invoice No.",
+  "finance.receipt.k46": "Reference No."
 }
