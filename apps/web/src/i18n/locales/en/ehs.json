@@ -3263,5 +3263,20 @@
   "ehs.material_category.k11": "Level 1",
   "ehs.material_category.k12": "Level 2",
   "ehs.material_category.k13": "Level 3",
-  "ehs.material_category.k14": "Level 4"
+  "ehs.material_category.k14": "Level 4",
+  "ehs.dict_page.k0": "Data Dictionary",
+  "ehs.dict_page.k1": "Maintain monitoring types, regulation categories and plan categories; dropdowns update immediately",
+  "ehs.dict_page.k2": "Monitoring Types",
+  "ehs.dict_page.k3": "Regulation Categories",
+  "ehs.dict_page.k4": "Plan Categories",
+  "ehs.dict_page.k5": "Code",
+  "ehs.dict_page.k6": "Name",
+  "ehs.dict_page.k7": "Description",
+  "ehs.dict_page.k8": "Status",
+  "ehs.dict_page.k9": "Sort",
+  "ehs.dict_page.k10": "Active",
+  "ehs.dict_page.k11": "Inactive",
+  "ehs.dict_page.k16": "Monitoring types available when registering a monitoring point",
+  "ehs.dict_page.k17": "Regulation categories available when registering a regulation",
+  "ehs.dict_page.k18": "Type of plan or emergency plan"
 }

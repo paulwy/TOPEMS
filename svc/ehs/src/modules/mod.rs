@@ -2,6 +2,7 @@ pub mod accident;
 pub mod accident_status;
 pub mod dashboard;
 pub mod data_sync;
+pub mod dict_center;
 pub mod drill_status;
 pub mod ehs_plugin;
 pub mod emergency_drill;
@@ -55,6 +56,7 @@ pub fn create_api_routes() -> Router<AppState> {
         .merge(occupational_disease::create_routes())
         .merge(hazardous_material::create_routes())
         .merge(environmental_compliance::create_routes())
+        .merge(dict_center::create_routes())
         // integration 编排侧 internal 接收端点（/api/internal/ 已在 auth 白名单）
         .merge(integration::integration_routes())
 }

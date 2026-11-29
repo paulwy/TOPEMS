@@ -175,6 +175,12 @@ fn _detailed_health() {}
         super::hazardous_material::get_material_msds,
         super::hazardous_material::list_stock_records,
         super::hazardous_material::get_stock_record,
+        // === dict_center ===
+        super::dict_center::list_dicts,
+        super::dict_center::list_items,
+        super::dict_center::create_item,
+        super::dict_center::update_item,
+        super::dict_center::delete_item,
         // === environmental_compliance ===
         super::environmental_compliance::list_regulations,
         super::environmental_compliance::create_regulation,

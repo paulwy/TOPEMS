@@ -2152,5 +2152,20 @@
   "ehs.material_category.k11": "一级",
   "ehs.material_category.k12": "二级",
   "ehs.material_category.k13": "三级",
-  "ehs.material_category.k14": "四级"
+  "ehs.material_category.k14": "四级",
+  "ehs.dict_page.k0": "数据字典",
+  "ehs.dict_page.k1": "维护环境监测类型、法规分类与预案分类，改这里业务页面的下拉立即生效",
+  "ehs.dict_page.k2": "监测类型",
+  "ehs.dict_page.k3": "法规分类",
+  "ehs.dict_page.k4": "预案分类",
+  "ehs.dict_page.k5": "编码",
+  "ehs.dict_page.k6": "名称",
+  "ehs.dict_page.k7": "说明",
+  "ehs.dict_page.k8": "状态",
+  "ehs.dict_page.k9": "排序",
+  "ehs.dict_page.k10": "启用",
+  "ehs.dict_page.k11": "停用",
+  "ehs.dict_page.k16": "监测点登记时可选的环境监测类型",
+  "ehs.dict_page.k17": "法规登记时可选的法律法规类别",
+  "ehs.dict_page.k18": "计划与应急预案的类型"
 }
