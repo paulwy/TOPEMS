@@ -2151,12 +2151,12 @@ pub async fn get_disease_statistics(
     }
     ApiResponse::success(
         DiseaseStatistics {
-            total_factors: total_factors as i32,
+            total_factors: i32::try_from(total_factors).unwrap_or(i32::MAX),
             controlled_factors: 0,
-            total_detections: total_detections as i32,
-            qualified_detections: qualified_detections as i32,
-            total_cases: total_cases as i32,
-            active_cases: active_cases as i32,
+            total_detections: i32::try_from(total_detections).unwrap_or(i32::MAX),
+            qualified_detections: i32::try_from(qualified_detections).unwrap_or(i32::MAX),
+            total_cases: i32::try_from(total_cases).unwrap_or(i32::MAX),
+            active_cases: i32::try_from(active_cases).unwrap_or(i32::MAX),
             total_trainings: 0,
             total_participants: 0,
             by_factor_type: to_values(by_factor_type_rows),

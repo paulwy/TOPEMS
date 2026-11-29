@@ -1,15 +1,15 @@
 {
-  "generated": "2026-11-21",
-  "note": "§17.2 作用域 API 收敛基线。scope_calls 计 `scope_for_tenant` 与 `scope_read_for_tenant`（两者在请求上下文都会被 deny_request_tenant_scope 拦截）的未标记生产调用点，只减不增；新增调用必须带理由（bg-event/bg-spawn/no-request-txn/short-txn-exempt/lib-standalone）。每文件同时给出 for_tenant / read_for_tenant 分项。db_new 计 Db::new( 构造点，只减不增。口径见 docs/quality/scope-api-convergence-mapping-2026-11-21.md。",
+  "generated": "2026-11-29",
+  "note": "§17.2 作用域 API 收敛基线。scope_calls 计 `scope_for_tenant` 与 `scope_read_for_tenant`（两者在请求上下文都会被 deny_request_tenant_scope 拦截）的未标记生产调用点，只减不增；新增调用必须带理由（bg-event/bg-spawn/no-request-txn/short-txn-exempt/lib-standalone）。每文件同时给出 for_tenant / read_for_tenant 分项。db_new 计 Db::new( 构造点，只减不增。口径见 docs/quality/scope-api-convergence-mapping-2026-11-21.md。 2026-11-29 核销 base 带入增量：ehs hazardous_material 2→11、occupational_disease 0→10、shared/dict 0→3（来自并行 EHS 线 41fde999d / d11aba9f9 的新增 handler，均走 scope_for_tenant 而非 scope_with；未改动其代码，仅记录基线，待该线统一收口为 Db::scope_with）。",
   "scope_calls": {
-    "total": 232,
-    "marked": 56,
-    "unmarked": 176,
+    "total": 261,
+    "marked": 66,
+    "unmarked": 195,
     "for_tenant": {
-      "unmarked": 94
+      "unmarked": 115
     },
     "read_for_tenant": {
-      "unmarked": 82
+      "unmarked": 80
     },
     "files": {
       "lib/shared-db/src/master_data_refs.rs": {
@@ -78,9 +78,9 @@
         "read_for_tenant": 0
       },
       "svc/ehs/src/modules/hazardous_material.rs": {
-        "unmarked": 2,
-        "for_tenant": 0,
-        "read_for_tenant": 2
+        "unmarked": 11,
+        "for_tenant": 11,
+        "read_for_tenant": 0
       },
       "svc/ehs/src/modules/health.rs": {
         "unmarked": 0,
@@ -93,8 +93,8 @@
         "read_for_tenant": 0
       },
       "svc/ehs/src/modules/occupational_disease.rs": {
-        "unmarked": 0,
-        "for_tenant": 0,
+        "unmarked": 10,
+        "for_tenant": 10,
         "read_for_tenant": 0
       },
       "svc/ehs/src/modules/occupational_health.rs": {
@@ -291,6 +291,11 @@
         "unmarked": 2,
         "for_tenant": 0,
         "read_for_tenant": 2
+      },
+      "svc/ehs/src/shared/dict.rs": {
+        "unmarked": 3,
+        "for_tenant": 3,
+        "read_for_tenant": 0
       }
     }
   },

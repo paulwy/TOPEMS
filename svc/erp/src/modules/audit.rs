@@ -186,9 +186,7 @@ pub async fn audit_log_stats(
         Some("resource") | Some("entity_type") => "entity_type",
         Some("user") | Some("user_name") => "coalesce(user_name, user_id)",
         Some("date") => "to_char(created_at, 'YYYY-MM-DD')",
-        Some(other) => {
-            return ApiResponse::bad_request(&format!("不支持的 group_by: {other}"))
-        }
+        Some(other) => return ApiResponse::bad_request(&format!("不支持的 group_by: {other}")),
     };
 
     let sql = format!(
@@ -212,13 +210,11 @@ pub async fn audit_log_stats(
             return ApiResponse::server_error("获取审计日志统计失败");
         }
     };
-    let rows = sqlx::query_as::<_, (Option<String>, i64)>(
-        sqlx::AssertSqlSafe(sql),
-    )
-    .bind(params.start_date.as_deref())
-    .bind(params.end_date.as_deref())
-    .fetch_all(&mut scope)
-    .await;
+    let rows = sqlx::query_as::<_, (Option<String>, i64)>(sqlx::AssertSqlSafe(sql))
+        .bind(params.start_date.as_deref())
+        .bind(params.end_date.as_deref())
+        .fetch_all(&mut scope)
+        .await;
 
     match rows {
         Ok(rows) => {
@@ -226,7 +222,10 @@ pub async fn audit_log_stats(
             let mut total: i64 = 0;
             for (bucket, cnt) in rows {
                 total += cnt;
-                buckets.insert(bucket.unwrap_or_else(|| "(空)".to_string()), serde_json::json!(cnt));
+                buckets.insert(
+                    bucket.unwrap_or_else(|| "(空)".to_string()),
+                    serde_json::json!(cnt),
+                );
             }
             ApiResponse::success(
                 serde_json::json!({

@@ -1321,7 +1321,7 @@ pub async fn create_stock_record(
     if !STOCK_RECORD_TYPES.contains(&record_type.as_str()) {
         return ApiResponse::bad_request("出入库类型不合法（in/out/transfer/return/scrap）");
     }
-    if !(req.quantity > 0.0) {
+    if req.quantity.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
         return ApiResponse::bad_request("数量必须大于 0");
     }
     let material_id = match Uuid::parse_str(req.material_id.trim()) {
@@ -1432,7 +1432,7 @@ pub async fn update_stock_record(
         }
     };
     if let Some(q) = req.quantity {
-        if !(q > 0.0) {
+        if q.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
             return ApiResponse::bad_request("数量必须大于 0");
         }
     }

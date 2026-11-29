@@ -183,7 +183,9 @@ where
     let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
     Ok(match raw {
         None | Some(serde_json::Value::Null) => None,
-        Some(serde_json::Value::Number(n)) => n.as_i64().map(|v| v as i32),
+        Some(serde_json::Value::Number(n)) => {
+            n.as_i64().map(|v| i32::try_from(v).unwrap_or(i32::MAX))
+        }
         Some(serde_json::Value::String(s)) => {
             let t = s.trim();
             if t.is_empty() {

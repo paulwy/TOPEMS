@@ -1243,7 +1243,12 @@ pub async fn match_sla_policy_handler(
     let service = TicketSlaService::new(db);
     let locale = Locale::from_headers(&headers).as_sql();
     match service
-        .match_policy_for_criteria(q.ticket_type.as_deref(), q.severity.as_deref(), locale, &txn_arc)
+        .match_policy_for_criteria(
+            q.ticket_type.as_deref(),
+            q.severity.as_deref(),
+            locale,
+            &txn_arc,
+        )
         .await
     {
         Ok(Some(policy)) => ApiResponse::success(policy, "查询成功"),

@@ -213,7 +213,7 @@ pub async fn list_expiring_reagents(
     "#;
 
     let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
-        .bind(days as i32)
+        .bind(i32::try_from(days).unwrap_or(i32::MAX))
         .bind(locale)
         .fetch_all(&mut scope)
         .await;
