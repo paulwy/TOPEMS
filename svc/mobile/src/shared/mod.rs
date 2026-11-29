@@ -209,6 +209,27 @@ pub async fn build_service_clients(
     TypedServiceClient<QmsApi>,
     TypedServiceClient<CrmApi>,
 ) {
+    // 单体模式：所有上游服务都由 topems-server 自身提供（/api/*），
+    // 用 MONOLITH_SERVICE_URL 补齐未显式配置的 *_SERVICE_URL，
+    // 否则客户端会回落到各服务历史默认端口（如 notification 的 8084）导致连不上。
+    if let Ok(mono) = std::env::var("MONOLITH_SERVICE_URL") {
+        if !mono.trim().is_empty() {
+            for key in [
+                "WMS_SERVICE_URL",
+                "MES_SERVICE_URL",
+                "QMS_SERVICE_URL",
+                "HRM_SERVICE_URL",
+                "WORKFLOW_SERVICE_URL",
+                "NOTIFICATION_SERVICE_URL",
+                "CRM_SERVICE_URL",
+            ] {
+                if std::env::var(key).is_err() {
+                    std::env::set_var(key, &mono);
+                }
+            }
+        }
+    }
+
     let wms_client = match TypedServiceClient::<WmsApi>::from_env_default()
         .and_then(|c| c.with_service_token(jwt_secret, "mobile-service", &["wms:admin"]))
     {

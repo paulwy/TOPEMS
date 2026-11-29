@@ -22,7 +22,7 @@ use topems_shared_auth::service::record_service_degrade;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
-use crate::{shared::AppState, utils::user_context::extract_bearer_token};
+use crate::shared::AppState;
 
 /// 统一的服务地址解析 helper：优先环境变量，否则使用权威默认端口，
 /// 并输出结构化端口排查日志（target: portal::search）。
@@ -128,13 +128,12 @@ pub async fn global_search(
         );
     }
 
-    let token = extract_bearer_token(&headers);
 
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
-        search_notifications(&state, &query, token.as_deref()),
-        search_hrm_employees(&state, &query, token.as_deref()),
-        search_workflow_instances(&state, &query, token.as_deref()),
-        search_mes_production_orders(&state, &query, token.as_deref()),
+        search_notifications(&state, &query, &headers),
+        search_hrm_employees(&state, &query, &headers),
+        search_workflow_instances(&state, &query, &headers),
+        search_mes_production_orders(&state, &query, &headers),
     );
 
     let mut all_results = Vec::new();
@@ -194,13 +193,12 @@ pub async fn search_suggestions(
         );
     }
 
-    let token = extract_bearer_token(&headers);
 
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
-        search_notifications(&state, &query, token.as_deref()),
-        search_hrm_employees(&state, &query, token.as_deref()),
-        search_workflow_instances(&state, &query, token.as_deref()),
-        search_mes_production_orders(&state, &query, token.as_deref()),
+        search_notifications(&state, &query, &headers),
+        search_hrm_employees(&state, &query, &headers),
+        search_workflow_instances(&state, &query, &headers),
+        search_mes_production_orders(&state, &query, &headers),
     );
 
     let mut all_titles = Vec::new();
@@ -222,12 +220,9 @@ pub async fn search_suggestions(
 async fn search_notifications(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.notification_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.notification_client, headers);
     match client.list_notifications(1, 20, None).await {
         Ok(resp) => resp
             .get("notifications")
@@ -273,12 +268,9 @@ async fn search_notifications(
 async fn search_hrm_employees(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.hrm_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.hrm_client, headers);
     match client.list_employees().await {
         Ok(employees) => employees
             .iter()
@@ -320,12 +312,9 @@ async fn search_hrm_employees(
 async fn search_workflow_instances(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.workflow_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.workflow_client, headers);
     match client.list_instances(1, 20).await {
         Ok(resp) => resp
             .items
@@ -362,12 +351,9 @@ async fn search_workflow_instances(
 async fn search_mes_production_orders(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.mes_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.mes_client, headers);
     match client.list_production_orders(1, 20).await {
         Ok(items) => {
             let q = query.to_lowercase();

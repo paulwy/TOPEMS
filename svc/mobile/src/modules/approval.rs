@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::auth_utils::{extract_bearer_token, extract_user_id_from_token};
+use super::auth_utils::extract_user_id_from_token;
 use topems_shared_core::response::ApiResponse;
 
 use crate::modules::contract_util::unwrap_data;

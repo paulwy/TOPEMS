@@ -42,6 +42,17 @@ impl MobileRealModule {
             init_telemetry: false,
         };
 
+        // 模块化单体模式：mobile 内嵌于 topems-server，上游客户端统一指向 server 聚合入口。
+        // 与 portal_real_module 保持同一约定（各模块独立部署时该 env 不存在，行为不变）。
+        let server_port = std::env::var("SERVER_PORT")
+            .ok()
+            .and_then(|p| p.parse::<u16>().ok())
+            .unwrap_or(8099);
+        std::env::set_var(
+            "MONOLITH_SERVICE_URL",
+            format!("http://localhost:{}", server_port),
+        );
+
         let ctx = bootstrap_service_shared(&config).await?;
         topems_shared_db::database::probe_connection(&ctx.db).await?;
         // mobile 模块固化的 schema 作用域（不再继承 .env 的 SEARCH_PATH）。

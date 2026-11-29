@@ -160,14 +160,13 @@ impl AppState {
     pub async fn cached_my_task_stats(
         &self,
         user_id: &str,
-        token: &str,
+        headers: &axum::http::HeaderMap,
     ) -> Option<topems_shared_service_client::service_client::api::workflow_api::TaskStats> {
         let cache_key = format!("wf:stats:{}", user_id);
         if let Ok(Some(stats)) = self.dashboard_cache.get(&cache_key).await {
             return Some(stats);
         }
-        let mut client = self.workflow_client.clone();
-        client.set_auth_token(token.to_string());
+        let client = user_scoped_client(&self.workflow_client, headers);
         let stats = client.get_my_task_stats().await.ok()?;
         if let Err(e) = self
             .dashboard_cache
@@ -178,4 +177,39 @@ impl AppState {
         }
         Some(stats)
     }
+}
+
+/// 用户身份代理客户端。
+///
+/// `build_service_clients` 注入的 client 带 `with_service_token` 写入的
+/// `x-system-channel: service_token` / `x-caller-service` / `x-system-reason`，
+/// 直接 `set_auth_token(用户 token)` 会被下游以「系统通道仅限服务身份使用」403；
+/// 而纯服务身份又不带租户，超管场景会 400「缺少租户上下文」。
+/// 所以代理用户请求要新建**同地址的干净客户端** + 用户 token + 透传租户/公司头。
+pub fn user_scoped_client<T>(
+    base: &TypedServiceClient<T>,
+    headers: &axum::http::HeaderMap,
+) -> TypedServiceClient<T>
+where
+    T: topems_shared_service_client::service_client::trait_api::ServiceApi + Default + Clone,
+{
+    let mut client = match TypedServiceClient::<T>::new(T::default(), base.base_url().to_string()) {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::warn!("构造用户身份上游客户端失败，回退服务身份客户端: {}", e);
+            return (*base).clone();
+        }
+    };
+    if let Some(token) = crate::utils::user_context::extract_bearer_token(headers) {
+        client.set_auth_token(token);
+    }
+    for name in ["x-tenant-id", "x-company-id"] {
+        if let Some(v) = headers.get(name).and_then(|h| h.to_str().ok()) {
+            let v = v.trim();
+            if !v.is_empty() {
+                client.add_header(name, v);
+            }
+        }
+    }
+    client
 }

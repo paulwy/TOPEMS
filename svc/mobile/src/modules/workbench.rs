@@ -18,6 +18,7 @@ use topems_shared_service_client::service_client::{
 };
 
 use super::auth_utils::{extract_bearer_token, extract_user_id_from_token};
+use super::service_proxy;
 
 fn tenant_filter(claims: &Claims) -> Option<Uuid> {
     if claims.is_superuser {
@@ -104,12 +105,13 @@ pub async fn get_workbench_data(
     };
     let tenant_filter = tenant_filter(&claims);
 
-    let bearer_token = extract_bearer_token(&headers);
+    // 代理上游必须用「干净的用户身份客户端」：服务身份 client 上换 Authorization 会被
+    // 下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy 模块注释）。
+    let has_bearer = extract_bearer_token(&headers).is_some();
 
-    let pending_tasks = match &bearer_token {
-        Some(token) => {
-            let mut client = workflow_client.clone();
-            client.set_auth_token(token);
+    let pending_tasks = if has_bearer {
+        {
+            let client = service_proxy::user_scoped_client(&workflow_client, &headers);
             match client.get_my_task_count().await {
                 Ok(count) => count,
                 Err(e) => {
@@ -118,14 +120,14 @@ pub async fn get_workbench_data(
                 }
             }
         }
-        None => 0,
+    } else {
+        0
     };
 
     // 待审批数：与 /mobile/approvals 同源（Workflow 我的待办任务 total），不再写 0。
-    let pending_approvals: i64 = match &bearer_token {
-        Some(token) => {
-            let mut client = workflow_client.clone();
-            client.set_auth_token(token);
+    let pending_approvals: i64 = if has_bearer {
+        {
+            let client = service_proxy::user_scoped_client(&workflow_client, &headers);
             match client.get_my_pending_tasks(1, 1).await {
                 Ok(result) => result.total,
                 Err(e) => {
@@ -134,13 +136,13 @@ pub async fn get_workbench_data(
                 }
             }
         }
-        None => 0,
+    } else {
+        0
     };
 
-    let unread_notifications = match &bearer_token {
-        Some(token) => {
-            let mut client = notification_client.clone();
-            client.set_auth_token(token);
+    let unread_notifications = if has_bearer {
+        {
+            let client = service_proxy::user_scoped_client(&notification_client, &headers);
             match client.get_unread_count().await {
                 Ok(count) => count as i64,
                 Err(e) => {
@@ -149,16 +151,15 @@ pub async fn get_workbench_data(
                 }
             }
         }
-        None => 0,
+    } else {
+        0
     };
 
-    let today_attendance_status =
-        check_attendance_status(&hrm_client, &bearer_token, &user_id).await;
+    let today_attendance_status = check_attendance_status(&hrm_client, &headers, &user_id).await;
 
-    let today_production_output =
-        get_today_production_output(&mes_client, &bearer_token, &user_id).await;
+    let today_production_output = get_today_production_output(&mes_client, &headers, &user_id).await;
 
-    let today_quality_pass_rate = get_today_quality_pass_rate(&qms_client, &bearer_token).await;
+    let today_quality_pass_rate = get_today_quality_pass_rate(&qms_client, &headers).await;
 
     let shortcuts = get_shortcuts(&mut scope, &user_id, tenant_filter).await;
 
@@ -184,63 +185,54 @@ pub async fn get_workbench_data(
 
 async fn check_attendance_status(
     hrm_client: &TypedServiceClient<HrmApi>,
-    bearer_token: &Option<String>,
+    headers: &HeaderMap,
     user_id: &str,
 ) -> String {
-    match bearer_token {
-        Some(token) => {
-            let mut client = hrm_client.clone();
-            client.set_auth_token(token);
-            match client.get_today_attendance_status(user_id).await {
-                Ok(status) => status,
-                Err(e) => {
-                    tracing::warn!("调用HRM服务获取今日考勤状态失败: {}", e);
-                    "not_checked_in".to_string()
-                }
-            }
+    if extract_bearer_token(headers).is_none() {
+        return "not_checked_in".to_string();
+    }
+    let client = service_proxy::user_scoped_client(hrm_client, headers);
+    match client.get_today_attendance_status(user_id).await {
+        Ok(status) => status,
+        Err(e) => {
+            tracing::warn!("调用HRM服务获取今日考勤状态失败: {}", e);
+            "not_checked_in".to_string()
         }
-        None => "not_checked_in".to_string(),
     }
 }
 
 async fn get_today_production_output(
     mes_client: &TypedServiceClient<MesApi>,
-    bearer_token: &Option<String>,
+    headers: &HeaderMap,
     user_id: &str,
 ) -> i64 {
-    match bearer_token {
-        Some(token) => {
-            let mut client = mes_client.clone();
-            client.set_auth_token(token);
-            match client.get_today_production_output(user_id).await {
-                Ok(output) => output,
-                Err(e) => {
-                    tracing::warn!("调用MES服务获取今日产量失败: {}", e);
-                    0
-                }
-            }
+    if extract_bearer_token(headers).is_none() {
+        return 0;
+    }
+    let client = service_proxy::user_scoped_client(mes_client, headers);
+    match client.get_today_production_output(user_id).await {
+        Ok(output) => output,
+        Err(e) => {
+            tracing::warn!("调用MES服务获取今日产量失败: {}", e);
+            0
         }
-        None => 0,
     }
 }
 
 async fn get_today_quality_pass_rate(
     qms_client: &TypedServiceClient<QmsApi>,
-    bearer_token: &Option<String>,
+    headers: &HeaderMap,
 ) -> f64 {
-    match bearer_token {
-        Some(token) => {
-            let mut client = qms_client.clone();
-            client.set_auth_token(token);
-            match client.get_today_quality_pass_rate().await {
-                Ok(rate) => rate,
-                Err(e) => {
-                    tracing::warn!("调用QMS服务获取今日质量合格率失败: {}", e);
-                    0.0
-                }
-            }
+    if extract_bearer_token(headers).is_none() {
+        return 0.0;
+    }
+    let client = service_proxy::user_scoped_client(qms_client, headers);
+    match client.get_today_quality_pass_rate().await {
+        Ok(rate) => rate,
+        Err(e) => {
+            tracing::warn!("调用QMS服务获取今日质量合格率失败: {}", e);
+            0.0
         }
-        None => 0.0,
     }
 }
 

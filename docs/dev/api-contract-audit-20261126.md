@@ -1387,3 +1387,27 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - `spec-superset-check --base origin/main`：**OK（无回退）**，新增 path 含 `/iam/auth/sessions/revoke-all`、`/ehs/environment/indicators`、`/ehs/sync-records/{id}/details`、`/mes/orders/{id}/pause|resume`、`/mobile/production/orders/{id}/pause`、`/mobile/approvals/templates(|{id})`、`/mobile/approvals/delegations(|{id})`
 
 **如实留缺口（未实现、未登记，不做别名糊）**：前端 `apps/web/src/api/mobile/approvalEnhanced.ts` 仍声明 `templates/{id}/apply`、`batch/approve|reject`、`{id}/escalate`、`{id}/cc`（含 DELETE）、`{id}/approvers`、`stats`、`my-approvals`、`my-requests` —— 这些需要工作流引擎单据模型，当前 mobile 只有模板与委托两张表，硬做等于编造审批流。
+
+## 第 63 轮 · 代理链路的「服务身份冒充用户」全部收口（portal / mobile 25 处）
+
+**背景**：`build_service_clients` 注入的 client 带 `with_service_token` 写入的 `x-system-channel: service_token` / `x-caller-service` / `x-system-reason`。在这些 client 上 `set_auth_token(用户 token)`（或 `with_auth_token`）会被目标服务判为「用户身份声明系统通道」直接 403；而纯服务身份又不带租户，超管场景 400「缺少租户上下文」。上一轮只修了 mobile 的 production / inventory / approval 三条链路，本轮把剩余全部收口。
+
+**统一做法**：新增可复用的「用户身份客户端」构造——`svc/mobile/src/modules/service_proxy.rs`（已有）与 `svc/portal/src/shared/mod.rs::user_scoped_client()`（本轮新增）：用同一 `base_url` 新建**干净客户端**，注入用户 token，透传 `x-tenant-id` / `x-company-id`；构造失败回退原 client 并告警。
+
+**收口范围（25 处 set_auth_token / with_auth_token）**：
+- mobile：`notifications.rs`（6）、`workbench.rs`（6，三个内联统计 + 三个 helper 改 headers 入参）
+- portal：`aggregation.rs`（erp/crm/hrm/finance/workflow/notification 六类统计与待办）、`todos.rs`（2）、`search.rs`（4）、`dashboard.rs`（2）、`user.rs` / `settings.rs` / `quick_actions.rs`（本地 `build_iam_client` 三份重复实现合并到统一 helper）
+- portal `cached_my_task_stats` 改为接收 `HeaderMap`，避免上游 403 后缓存空值
+
+**同批修掉的真实缺陷（都是「代理通了才看得见」）**：
+1. `IamApi::get_user` / `list_users` 直接 `get` 拿整个 `{code,success,message,data}` 信封 → portal `/user` 长期返回空 id/name（后端其实有值）、仪表盘用户数恒 0。改为 `get_and_unwrap` / `get_items`；并给 `get_items` 的键候选补 `users` / `notifications`。
+2. `NotificationApi::list_notifications` / `get_unread` / `get_unread_count` 同样未解包 → 移动端通知列表恒「通知服务未接入」空态、未读数恒 0、portal 待办拉通知恒 decode error。改为解包后，移动端把上游 `data.notifications` 归一成 `{items,total,unread_count}`。
+3. `MonitorApi` 前缀写成 `/api/core/monitor`、状态路径写成 `/services/status`，两处都是 404（真实为 `/api/monitor/health`）→ 仪表盘「健康服务数」恒 0。修正后 31。
+4. 单体模式下 mobile 的 upstream 客户端仍回落到各服务历史默认端口（notification 8084 直接连不上）。`mobile_real_module` 现与 `portal_real_module` 一致地按 `SERVER_PORT` 注入 `MONOLITH_SERVICE_URL`，`build_service_clients` 用它补齐未配置的 `*_SERVICE_URL`（独立部署无该 env，行为不变）。
+5. 仪表盘业务统计原先全部走服务身份：HRM 400、IAM 用户数 0。改为请求用户身份后 `erp`（销售 1 / 物料 6 / 供应商 2）、`crm`（客户 25）、`hrm`（员工 18 / 部门 6）全部真实。
+
+**实测（live 8099，admin）**：`/api/portal/user` 返回真实用户（角色「超级管理员」）；`/api/portal/settings`、`/api/portal/quick-actions` 真实偏好与快捷项；`/api/portal/todos`、`/api/portal/search` 200；`/api/portal/dashboard/stats` 用户 20 / 健康服务 31；`/api/mobile/notifications` 返回 `{items:[],total:0,unread_count:0}` 且不再出现「服务未接入」口径；服务日志中 `缺少租户上下文` / `仅限服务身份使用` 计数 **0**（修前单轮 20+）。
+
+**验收**：冒烟 **1389 条 OK=1293 SOFT=95 FAIL=0 SKIP=1 DEGRADED=0**（OK 较上轮 +1）；契约 4820 调用 / 匹配 4571 / **缺口 0**；spec 未新增路径，`spec-superset-check` 仍 **OK（无回退）**。
+
+**如实保留**：`/api/portal/dashboard/business-stats` 的 `finance` 分支仍 403「需要 finance:voucher:read 权限」——这是 admin 用户权限映射缺该权限点（与代理身份无关，换谁调都 403），需在 IAM 角色权限里补；`mes` 分支 production_orders/wip 取到 0（跨租户读空，非报错）。同类「客户端直接 `self.get()` 拿信封」的写法在 shared-service-client 里仍有约 100 多处，未做无差别扫描改动（改动面大且需逐个核对上游返回形态），留作后续专项。

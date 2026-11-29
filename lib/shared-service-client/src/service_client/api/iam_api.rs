@@ -37,13 +37,15 @@ pub struct IamRole {
 impl TypedServiceClient<IamApi> {
     /// 获取用户
     pub async fn get_user(&self, id: Uuid) -> ServiceClientResult<serde_json::Value> {
+        // IAM 返回 `{code,success,message,data}` 包装；必须解包 `data`，
+        // 否则上层按 `user["username"]` 取值只会拿到空串（portal /user 曾长期空白）。
         let path = format!("/users/{}", id);
-        self.get(&self.build_path(&path)).await
+        self.get_and_unwrap(&self.build_path(&path)).await
     }
 
-    /// 列出用户
+    /// 列出用户（解包 `data`，兼容数组与 `items` 两种形态）
     pub async fn list_users(&self) -> ServiceClientResult<Vec<serde_json::Value>> {
-        self.get(&self.build_path("/users")).await
+        self.get_items(&self.build_path("/users")).await
     }
 
     /// 获取角色

@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 use crate::modules::contract_util::unwrap_data;
+use crate::modules::service_proxy;
 use axum::{
     extract::{Path, Query, State},
     http::{HeaderMap, StatusCode},
@@ -9,7 +10,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::auth_utils::{extract_bearer_token, extract_user_id_from_token};
+use super::auth_utils::extract_user_id_from_token;
 use topems_shared_core::response::ApiResponse;
 
 use topems_shared_auth::auth::AuthState;
@@ -59,18 +60,23 @@ pub async fn list_notifications(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     let nt = params.notification_type.as_deref();
     match client.list_notifications(page, page_size, nt).await {
         Ok(raw) => {
             let data = extract_data(&raw);
+            // 上游 `data` 形如 {notifications:[…], total, unread_count}；移动端契约统一为 {items,total}。
             let body = if let Some(items) = data.as_array() {
                 json!({ "items": items, "total": items.len() })
+            } else if let Some(items) = data.get("notifications").and_then(|v| v.as_array()) {
+                json!({
+                    "items": items,
+                    "total": data.get("total").cloned().unwrap_or_else(|| json!(items.len())),
+                    "unread_count": data.get("unread_count").cloned().unwrap_or_else(|| json!(0)),
+                })
             } else if data.is_object() {
                 data
             } else {
@@ -105,11 +111,9 @@ pub async fn get_unread_count(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     match client.get_unread_count().await {
         Ok(count) => {
@@ -161,11 +165,9 @@ pub async fn get_notification(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     let path = client.build_path(&format!("/notifications/{}", id));
     match client.get::<Value>(&path).await {
@@ -200,11 +202,9 @@ pub async fn mark_notification_read(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     match client.mark_as_read(&id).await {
         Ok(raw) => {
@@ -235,11 +235,9 @@ pub async fn mark_all_notifications_read(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     match client.mark_all_as_read().await {
         Ok(_) => (
@@ -270,11 +268,9 @@ pub async fn delete_notification(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = notification_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    // 代理必须用「干净的用户身份客户端」：在带 x-system-channel 的服务身份 client 上
+    // 只换 Authorization 会被下游以「系统通道仅限服务身份使用」403 拒绝（见 service_proxy）。
+    let client = service_proxy::user_scoped_client(&notification_client, &headers);
 
     match client.delete_notification(&id).await {
         Ok(_) => (

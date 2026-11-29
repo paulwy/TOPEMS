@@ -59,7 +59,7 @@ pub async fn get_dashboard_stats(
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
 ) -> ApiResponse<crate::models::DashboardStats> {
-    let public_stats = get_public_stats(&state).await;
+    let public_stats = get_public_stats(&state, &headers).await;
 
     let (notif_unread, pending_approvals, local_pending, mes_stats) = tokio::join!(
         fetch_user_notification_unread(&state, &headers),
@@ -86,7 +86,7 @@ pub async fn get_dashboard_stats(
     ApiResponse::success(stats, "仪表盘统计获取成功")
 }
 
-async fn get_public_stats(state: &AppState) -> PublicDashboardStats {
+async fn get_public_stats(state: &AppState, headers: &HeaderMap) -> PublicDashboardStats {
     if let Ok(Some(cached_str)) = state
         .dashboard_cache
         .get::<String>(DASHBOARD_CACHE_KEY)
@@ -98,7 +98,7 @@ async fn get_public_stats(state: &AppState) -> PublicDashboardStats {
         }
     }
 
-    let stats = fetch_public_stats(state).await;
+    let stats = fetch_public_stats(state, &headers).await;
 
     if let Ok(json_str) = serde_json::to_string(&stats) {
         let _ = state
@@ -120,10 +120,10 @@ async fn get_public_stats(state: &AppState) -> PublicDashboardStats {
     clippy::cast_precision_loss,
     clippy::cast_sign_loss
 )]
-async fn fetch_public_stats(state: &AppState) -> PublicDashboardStats {
+async fn fetch_public_stats(state: &AppState, headers: &HeaderMap) -> PublicDashboardStats {
     let (monitor_healthy, user_count, (total_services, healthy_services)) = tokio::join!(
         fetch_monitor_healthy_count(state),
-        fetch_user_count(state),
+        fetch_user_count(state, headers),
         fetch_service_counts(state),
     );
 
@@ -162,13 +162,11 @@ pub async fn get_cache_stats(State(state): State<AppState>) -> ApiResponse<Cache
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 async fn fetch_user_notification_unread(state: &AppState, headers: &HeaderMap) -> u64 {
-    let token = match extract_bearer_token(headers) {
-        Some(t) => t,
-        None => return 0,
-    };
+    if extract_bearer_token(headers).is_none() {
+        return 0;
+    }
 
-    let mut client = state.notification_client.clone();
-    client.set_auth_token(token);
+    let client = crate::shared::user_scoped_client(&state.notification_client, headers);
 
     match client.get_stats().await {
         Ok(stats) => {
@@ -188,12 +186,11 @@ async fn fetch_user_notification_unread(state: &AppState, headers: &HeaderMap) -
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
 async fn fetch_user_pending_approvals(state: &AppState, user_id: &str, headers: &HeaderMap) -> u64 {
-    let token = match extract_bearer_token(headers) {
-        Some(t) => t,
-        None => return 0,
-    };
+    if extract_bearer_token(headers).is_none() {
+        return 0;
+    }
 
-    match state.cached_my_task_stats(user_id, &token).await {
+    match state.cached_my_task_stats(user_id, headers).await {
         Some(stats) => stats.my_pending.max(stats.todo) as u64,
         None => 0,
     }
@@ -300,8 +297,11 @@ async fn fetch_monitor_healthy_count(state: &AppState) -> Option<u64> {
 }
 
 #[allow(clippy::as_conversions)]
-async fn fetch_user_count(state: &AppState) -> u64 {
-    match state.iam_client.list_users().await {
+async fn fetch_user_count(state: &AppState, headers: &HeaderMap) -> u64 {
+    // 用户列表按租户过滤：服务身份没有租户上下文（IAM 直接 400「缺少租户上下文」，
+    // 或返回空列表），必须用请求用户的身份 + 透传 x-tenant-id。
+    let client = crate::shared::user_scoped_client(&state.iam_client, headers);
+    match client.list_users().await {
         Ok(users) => users.len() as u64,
         Err(e) => {
             tracing::warn!("Failed to fetch user count: {}", e);
@@ -389,8 +389,10 @@ pub async fn remove_quick_access(
 
 #[allow(dead_code)]
 pub async fn warmup_dashboard_cache(state: AppState) {
+    // 预热没有请求上下文，只能拿公共口径（无用户身份）：用户数按无权读取记为 0，
+    // 首个真实请求会以 30s TTL 覆盖成用户视角的真实值。
     tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-    let stats = fetch_public_stats(&state).await;
+    let stats = fetch_public_stats(&state, &HeaderMap::new()).await;
     match serde_json::to_string(&stats) {
         Ok(json_str) => {
             state

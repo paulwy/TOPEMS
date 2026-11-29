@@ -292,7 +292,8 @@ impl<T: ServiceApi> TypedServiceClient<T> {
             .ok_or_else(|| TopemsError::Config("API response missing `data` field".into()))
     }
 
-    /// GET 请求并解包分页列表：优先取 `data.items`，兼容 `data.orders` 与 `data` 直接为数组的形态。
+    /// GET 请求并解包分页列表：优先取 `data.items`，兼容 `data.orders` / `data.warehouses` /
+    /// `data.users` / `data.notifications` 与 `data` 直接为数组的形态。
     pub async fn get_items<R: DeserializeOwned>(&self, path: &str) -> ServiceClientResult<Vec<R>> {
         let resp: ApiResponse<serde_json::Value> = self.inner.get(path).await?;
         let data = resp
@@ -301,7 +302,7 @@ impl<T: ServiceApi> TypedServiceClient<T> {
         let arr = if let Some(a) = data.as_array() {
             a.clone()
         } else {
-            ["items", "orders", "warehouses"]
+            ["items", "orders", "warehouses", "users", "notifications"]
                 .iter()
                 .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
                 .unwrap_or_default()
