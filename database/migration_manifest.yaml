@@ -3557,6 +3557,12 @@ pending_forward_patches:
     effect: "采购申请明细行：新建 scm.purchase_requisition_items（T36）"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 策略幂等重建"
     note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129260000"
+    file: "database/migrations/20261129260000_finance_audit_risk_write_permissions.sql"
+    status: to_apply
+    effect: "B390 权限细码：建 finance:audit:write / finance:risk:write 两个域级写码，并授权 finance_manager/admin/superadmin；配套 audit_v52 写门从 finance:admin 切到 audit:write、risk_v59 读写分层（读=risk:read，写=risk:write）"
+    destructive_scan: "仅 INSERT core_permissions / core_role_permissions（NOT EXISTS 幂等）；无 DDL / DELETE / TRUNCATE / DROP"
+    note: "B390 新增；幂等，重复执行影响 0 行"
   - version: "20261129240000"
     file: "database/migrations/20261129240000_scm_purchase_contract_supplier_name.sql"
     status: to_apply

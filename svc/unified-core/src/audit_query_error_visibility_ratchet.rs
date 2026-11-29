@@ -131,3 +131,30 @@ fn export_never_fabricates_rows() {
         "导出 JSON 序列化失败必须回 5xx 并带明确文案"
     );
 }
+
+/// B390：未知 `source` 不得回落成 `audit_logs`。
+///
+/// 此前 `resolve_source` 用 `_ => "audit_logs"`，前端传 `finance_vouchers`、拼错
+/// `permission_audit_log` 等都会安静地拿到审计主表结果——页面像成功，数据来自另一张表。
+/// 现在未知来源必须 400，并且检查不能退回"默认值兜底"的写法。
+#[test]
+fn unknown_source_must_not_fall_back_to_audit_logs() {
+    assert_absent(
+        "_ => \"audit_logs\"",
+        "未知 source 被静默回落成审计主表（假成功）",
+    );
+    assert_absent(
+        "source.unwrap_or(\"audit_logs\")",
+        "缺失 source 之外的输入不再允许默认成审计主表",
+    );
+    assert!(
+        AUDIT_QUERY
+            .contains("fn resolve_source(source: Option<&str>) -> Result<&'static str, String>"),
+        "resolve_source 必须返回 Result，未知来源由 handler 转 400"
+    );
+    assert!(
+        AUDIT_QUERY.contains("ApiResponse::bad_request(&msg)")
+            || AUDIT_QUERY.contains("StatusCode::BAD_REQUEST"),
+        "未知来源必须映射成 400（列表/统计/导出三处）"
+    );
+}
