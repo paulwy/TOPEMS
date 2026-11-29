@@ -56,6 +56,70 @@ export interface PurchaseOrder {
   remarks?: string;
   created_at: string;
   updated_at: string;
+  /** 明细行数（T33：后端按 order_id 聚合下发） */
+  item_count?: number;
+  itemCount?: number;
+  /** 来源询价单（定标下单生成时写入） */
+  inquiry_id?: string | null;
+  inquiryId?: string | null;
+  inquiry_no?: string | null;
+  inquiryNo?: string | null;
+  quote_id?: string | null;
+  quoteId?: string | null;
+}
+
+/** 采购订单明细行（scm.purchase_order_items） */
+export interface PurchaseOrderItem {
+  id: string;
+  line_no: number;
+  item_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price?: number | null;
+  total_price?: number | null;
+  lead_time_days?: number | null;
+  inquiry_item_id?: string | null;
+  remarks?: string | null;
+}
+
+export interface PurchaseOrderItemsResult {
+  orderId: string;
+  items: PurchaseOrderItem[];
+  total: number;
+}
+
+/** 询价单已生成的采购订单摘要 */
+export interface InquiryOrderSummary {
+  id: string;
+  po_no: string;
+  status: string;
+  total_amount?: number | null;
+  order_date: string;
+  expected_date?: string | null;
+  item_count: number;
+  supplier_name?: string | null;
+}
+
+export interface InquiryOrderListResult {
+  inquiryId: string;
+  items: InquiryOrderSummary[];
+  total: number;
+}
+
+/** 由定标报价生成采购订单的结果 */
+export interface CreateInquiryOrderResult {
+  inquiryId: string;
+  inquiryNo?: string;
+  orderId: string;
+  orderNo: string;
+  quoteId?: string;
+  supplierId?: string;
+  supplierName?: string | null;
+  status?: string;
+  itemCount?: number;
+  totalAmount?: number;
+  created: boolean;
 }
 
 export interface CreatePurchaseOrderRequest {

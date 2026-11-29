@@ -2,6 +2,7 @@ import apiClient from '../client';
 import type { ApiResponse, PaginatedResponse, PaginationParams } from '../client';
 import type {
   PurchaseOrder,
+  PurchaseOrderItemsResult,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
 } from './types';
@@ -30,6 +31,11 @@ export const purchaseOrderApi = {
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
     return apiClient.scm.delete(`/purchase-orders/${id}`);
+  },
+
+  /** 订单明细行（T33：此前订单只有表头，无明细可看） */
+  listItems: async (id: string): Promise<ApiResponse<PurchaseOrderItemsResult>> => {
+    return apiClient.scm.get(`/purchase-orders/${id}/items`);
   },
 
   approve: async (id: string, remarks?: string): Promise<ApiResponse<PurchaseOrder>> => {

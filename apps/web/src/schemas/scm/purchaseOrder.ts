@@ -89,6 +89,23 @@ export const purchaseOrderSchema: EntitySchema = {
       listWidth: 120,
     },
     {
+      // T33：后端 list 聚合下发（此前订单只有表头，看不出一条单买了几样）
+      name: 'item_count',
+      label: i18n.t('scm.purchase_order.k54'),
+      type: 'number',
+      hideInForm: true,
+      sortable: false,
+      listWidth: 100,
+    },
+    {
+      // 来源询价单号：定标下单生成时写入，手工建单为空
+      name: 'inquiry_no',
+      label: i18n.t('scm.purchase_order.k55'),
+      type: 'text',
+      hideInForm: true,
+      listWidth: 160,
+    },
+    {
       name: 'remarks',
       label: i18n.t('scm.purchase_order.k53'),
       type: 'textarea',
@@ -98,7 +115,15 @@ export const purchaseOrderSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['order_number', 'supplier_id', 'total_amount', 'status', 'order_date'],
+    columns: [
+      'order_number',
+      'supplier_id',
+      'item_count',
+      'inquiry_no',
+      'total_amount',
+      'status',
+      'order_date',
+    ],
     searchFields: ['order_number', 'supplier_id'],
     pageSize: 10,
     statusBadge: {

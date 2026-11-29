@@ -1,7 +1,9 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
+  CreateInquiryOrderResult,
   InquiryAwardInfo,
+  InquiryOrderListResult,
   InquiryQuoteComparison,
   InquirySupplier,
   InquirySupplierListResult,
@@ -94,6 +96,19 @@ export const purchaseInquiryApi = {
     id: string
   ): Promise<ApiResponse<{ inquiryId: string; status: string; award: null }>> => {
     return apiClient.scm.delete(`/inquiries/${id}/award`);
+  },
+
+  /** 由定标结果生成采购订单（同一询价只落一张有效单，重复调用返回既有单） */
+  createOrder: async (
+    id: string,
+    data?: { expectedDate?: string; remarks?: string }
+  ): Promise<ApiResponse<CreateInquiryOrderResult>> => {
+    return apiClient.scm.post(`/inquiries/${id}/create-order`, data ?? {});
+  },
+
+  /** 该询价单已生成的采购订单 */
+  listOrders: async (id: string): Promise<ApiResponse<InquiryOrderListResult>> => {
+    return apiClient.scm.get(`/inquiries/${id}/orders`);
   },
 
   /** 撤销邀请 */

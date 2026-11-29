@@ -20,9 +20,13 @@ import {
   alpha,
   useTheme,
 } from '@mui/material';
-import { Award, RotateCcw } from 'lucide-react';
+import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
-import type { InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
+import type {
+  InquiryOrderSummary,
+  InquiryQuoteComparison,
+  InquiryQuoteSummary,
+} from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
 
@@ -59,16 +63,24 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   // 确认走弹窗内嵌条，不用 window.confirm（浏览器原生对话框在自动化与移动端都不可控）
   const [pendingAward, setPendingAward] = useState<InquiryQuoteSummary | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState(false);
+  // T33：定标后一键落采购订单，同一询价只允许一张有效单
+  const [orders, setOrders] = useState<InquiryOrderSummary[]>([]);
+  const [pendingCreateOrder, setPendingCreateOrder] = useState(false);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     if (!inquiryId) return;
     setLoading(true);
     try {
-      const res = await scmApi.purchaseInquiries.quoteComparison(inquiryId);
+      const [res, ordersRes] = await Promise.all([
+        scmApi.purchaseInquiries.quoteComparison(inquiryId),
+        scmApi.purchaseInquiries.listOrders(inquiryId).catch(() => null),
+      ]);
       if (!res.success || !res.data) {
         throw new Error(res.message || i18n.t('scm.purchase_inquiry.c1'));
       }
       setData(res.data);
+      setOrders(ordersRes?.success && ordersRes.data ? ordersRes.data.items ?? [] : []);
     } catch (err) {
       setData(null);
       addNotification({
@@ -146,6 +158,32 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
     }
   };
 
+  const handleCreateOrder = async () => {
+    setCreating(true);
+    try {
+      const res = await scmApi.purchaseInquiries.createOrder(inquiryId);
+      if (!res.success || !res.data) {
+        throw new Error(res.message || i18n.t('scm.purchase_inquiry.c31'));
+      }
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c30'),
+        message: `${res.data.orderNo} · ${res.data.itemCount ?? 0}`,
+        type: 'success',
+      });
+      setPendingCreateOrder(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c31'),
+        message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.c31'),
+        type: 'error',
+      });
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const award = data?.award ?? null;
   const canAward = !award && (data?.status === 'active' || data?.status === 'completed');
   const highlight = alpha(theme.palette.success.main, 0.1);
@@ -197,6 +235,57 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 {i18n.t('scm.purchase_inquiry.c10')}：{award.supplierName || '-'}
                 {award.quoteNo ? ` · ${award.quoteNo}` : ''}
                 {award.totalAmount != null ? ` · ${fmt(award.totalAmount)}` : ''}
+              </Alert>
+            )}
+
+            {award && orders.length > 0 && (
+              <Alert severity='info' icon={<CheckCircle2 size={18} />}>
+                {i18n.t('scm.purchase_inquiry.c28')}：
+                {orders.map((order) => `${order.po_no}（${order.status}）`).join('、')}
+              </Alert>
+            )}
+
+            {award && orders.length === 0 && !pendingCreateOrder && (
+              <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+                <Button
+                  size='small'
+                  variant='contained'
+                  startIcon={<ShoppingCart size={16} />}
+                  disabled={saving || creating}
+                  onClick={() => setPendingCreateOrder(true)}
+                >
+                  {i18n.t('scm.purchase_inquiry.c27')}
+                </Button>
+              </Box>
+            )}
+
+            {award && orders.length === 0 && pendingCreateOrder && (
+              <Alert
+                severity='warning'
+                action={
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Button
+                      size='small'
+                      color='inherit'
+                      onClick={() => setPendingCreateOrder(false)}
+                    >
+                      {i18n.t('scm.purchase_inquiry.c26')}
+                    </Button>
+                    <Button
+                      size='small'
+                      variant='contained'
+                      color='warning'
+                      disabled={creating}
+                      onClick={() => void handleCreateOrder()}
+                    >
+                      {i18n.t('scm.purchase_inquiry.c27')}
+                    </Button>
+                  </Box>
+                }
+              >
+                {i18n.t('scm.purchase_inquiry.c29', {
+                  supplier: award.supplierName || '-',
+                })}
               </Alert>
             )}
 

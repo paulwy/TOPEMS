@@ -6,6 +6,8 @@ use axum::{
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
+use std::collections::HashMap;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use utoipa::ToSchema;
@@ -30,6 +32,7 @@ pub fn create_routes() -> Router<ApiState> {
             "/purchase-orders/{id}",
             get(get_order).put(update_order).delete(delete_order),
         )
+        .route("/purchase-orders/{id}/items", get(list_order_items))
         .route("/purchase-orders/{id}/approve", post(approve_order))
         .route("/purchase-orders/{id}/reject", post(reject_order))
         .route("/purchase-orders/{id}/confirm", post(confirm_order))
@@ -86,7 +89,8 @@ pub async fn list_orders(
         only_own_schema_query!("scm", r#"
         SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
         FROM scm.purchase_orders
-        WHERE ($1::text IS NULL OR po_no ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR po_no ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND tenant_id = $5::uuid
         ORDER BY created_at DESC
@@ -120,9 +124,70 @@ pub async fn list_orders(
 
             let total = count_result.unwrap_or(0);
 
+            // 明细行数 + 来源询价单（T33 之前订单只有表头，列表看不出买了什么）
+            let ids: Vec<Uuid> = orders.iter().map(|o| o.id).collect();
+            let mut item_counts: HashMap<Uuid, i64> = HashMap::new();
+            let mut sources: HashMap<Uuid, (Option<Uuid>, Option<String>, Option<Uuid>)> =
+                HashMap::new();
+            if !ids.is_empty() {
+                if let Ok(rows) = sqlx::query_as::<_, (Uuid, i64)>(only_own_schema_query!(
+                    "scm",
+                    "SELECT order_id, COUNT(*) FROM scm.purchase_order_items \
+                     WHERE order_id = ANY($1) AND tenant_id = $2::uuid AND deleted_at IS NULL \
+                     GROUP BY order_id"
+                ))
+                .bind(&ids)
+                .bind(tenant_bind)
+                .fetch_all(&mut **txn)
+                .await
+                {
+                    for (order_id, count) in rows {
+                        item_counts.insert(order_id, count);
+                    }
+                }
+                if let Ok(rows) = sqlx::query_as::<
+                    _,
+                    (Uuid, Option<Uuid>, Option<String>, Option<Uuid>),
+                >(only_own_schema_query!(
+                    "scm",
+                    "SELECT po.id, po.inquiry_id, pi.inquiry_no, po.quote_id \
+                         FROM scm.purchase_orders po \
+                         LEFT JOIN scm.purchase_inquiries pi ON pi.id = po.inquiry_id \
+                         WHERE po.id = ANY($1) AND po.tenant_id = $2::uuid"
+                ))
+                .bind(&ids)
+                .bind(tenant_bind)
+                .fetch_all(&mut **txn)
+                .await
+                {
+                    for (order_id, inquiry_id, inquiry_no, quote_id) in rows {
+                        sources.insert(order_id, (inquiry_id, inquiry_no, quote_id));
+                    }
+                }
+            }
+
+            let items: Vec<serde_json::Value> = orders
+                .iter()
+                .map(|order| {
+                    let mut value = serde_json::to_value(order).unwrap_or_default();
+                    let count = item_counts.get(&order.id).copied().unwrap_or(0);
+                    value["itemCount"] = serde_json::json!(count);
+                    value["item_count"] = serde_json::json!(count);
+                    if let Some((inquiry_id, inquiry_no, quote_id)) = sources.get(&order.id) {
+                        value["inquiryId"] = serde_json::json!(inquiry_id);
+                        value["inquiry_id"] = serde_json::json!(inquiry_id);
+                        value["inquiryNo"] = serde_json::json!(inquiry_no);
+                        value["inquiry_no"] = serde_json::json!(inquiry_no);
+                        value["quoteId"] = serde_json::json!(quote_id);
+                        value["quote_id"] = serde_json::json!(quote_id);
+                    }
+                    value
+                })
+                .collect();
+
             ApiResponse::success(
                 serde_json::json!({
-                    "items": orders,
+                    "items": items,
                     "total": total,
                     "page": page,
                     "page_size": page_size
@@ -239,6 +304,93 @@ pub async fn create_order(
     .await;
 
     response
+}
+
+#[derive(Debug, Clone, FromRow, serde::Serialize)]
+struct OrderItemRow {
+    id: Uuid,
+    line_no: i32,
+    item_name: String,
+    specification: Option<String>,
+    unit: Option<String>,
+    quantity: f64,
+    unit_price: Option<f64>,
+    total_price: Option<f64>,
+    lead_time_days: Option<i32>,
+    inquiry_item_id: Option<Uuid>,
+    remarks: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/scm/purchase-orders/{id}/items",
+    params(("id" = Uuid, Path, description = "id")),
+    responses(
+        (status = 200, description = "list_order_items OK")
+    ),
+    tag = "SCM/purchase-order"
+)]
+pub async fn list_order_items(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let exists: Option<(Uuid,)> = sqlx::query_as(only_own_schema_query!(
+        "scm",
+        "SELECT id FROM scm.purchase_orders WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await
+    .unwrap_or(None);
+    if exists.is_none() {
+        return ApiResponse::from(TopemsError::ResourceNotFound("采购订单不存在".to_string()));
+    }
+
+    let result = sqlx::query_as::<_, OrderItemRow>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, line_no, item_name, specification, unit, quantity::float8 AS quantity,
+               unit_price::float8 AS unit_price, total_price::float8 AS total_price,
+               lead_time_days, inquiry_item_id, remarks
+        FROM scm.purchase_order_items
+        WHERE order_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        ORDER BY line_no, created_at
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_all(&mut **txn)
+    .await;
+
+    match result {
+        Ok(items) => ApiResponse::success(
+            serde_json::json!({
+                "orderId": id,
+                "items": items,
+                "total": items.len(),
+            }),
+            "获取采购订单明细成功",
+        ),
+        Err(e) => ApiResponse::from(TopemsError::internal("获取采购订单明细失败", e)),
+    }
 }
 
 #[utoipa::path(
