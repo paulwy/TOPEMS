@@ -291,7 +291,11 @@ const MrpPlanPage: React.FC = () => {
             sx={{ mb: 2, flexWrap: 'wrap' }}
           >
             {statCard(t('scm.mrp_plan_page.k5'), result.total_items ?? 0)}
-            {statCard(t('scm.mrp_plan_page.k6'), result.total_suggestions ?? result.total ?? 0, true)}
+            {statCard(
+              t('scm.mrp_plan_page.k6'),
+              result.total_suggestions ?? result.total ?? 0,
+              true
+            )}
             {statCard(t('scm.mrp_plan_page.k7'), result.purchase_suggestions ?? 0)}
             {statCard(t('scm.mrp_plan_page.k22'), result.plan_id || '-')}
           </Stack>
