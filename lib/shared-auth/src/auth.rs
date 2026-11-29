@@ -58,8 +58,37 @@ impl Claims {
             .map_err(|_| TopemsError::Auth("Invalid user ID in token".to_string()))
     }
 
+    /// 单条已持权限码是否满足所需码。
+    ///
+    /// 口径（与 `middleware::permission` 文档一致）：
+    /// - 精确相等；
+    /// - `all` / `*` 通配全放行；
+    /// - `<module>:admin` 是历史模块级**伞码**，覆盖同模块下所有细粒度码
+    ///   （如 `finance:admin` 覆盖 `finance:voucher:read`）。此前这里只做精确匹配，
+    ///   导致服务身份（拿到的正是 `<svc>:admin` 伞码）调用任何细粒度端点都被 403——
+    ///   portal 的财务统计、MES 统计长期静默降级成 0 就是这么来的。
+    fn satisfied_by(held: &str, required: &str) -> bool {
+        if held == required || held == "all" || held == "*" {
+            return true;
+        }
+        if let Some(module) = held.strip_suffix(":admin") {
+            if !module.is_empty()
+                && required.len() > module.len() + 1
+                && required.starts_with(module)
+                && required.as_bytes().get(module.len()) == Some(&b':')
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn has_permission(&self, permission: &str) -> bool {
-        self.is_superuser || self.permissions.contains(&permission.to_string())
+        self.is_superuser
+            || self
+                .permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, permission))
     }
 
     pub fn has_role(&self, role: &str) -> bool {
@@ -72,7 +101,7 @@ impl Claims {
         }
         permissions
             .iter()
-            .any(|p| self.permissions.contains(&p.to_string()))
+            .any(|required| self.permissions.iter().any(|held| Self::satisfied_by(held, required)))
     }
 
     /// 模块级权限判定：拥有该模块任一权限码（`<module>:` 前缀）即视为可用。
@@ -94,7 +123,7 @@ impl Claims {
         }
         permissions
             .iter()
-            .all(|p| self.permissions.contains(&p.to_string()))
+            .all(|required| self.permissions.iter().any(|held| Self::satisfied_by(held, required)))
     }
 
     pub fn encode(&self, secret: &str) -> Result<String, TopemsError> {
@@ -1107,6 +1136,39 @@ mod tests {
         };
         assert!(claims.has_permission("iam:users_read"));
         assert!(!claims.has_permission("iam:users_create"));
+    }
+
+    /// 伞码展开回归：服务身份只带 `<svc>:admin`，细粒度端点必须放行；
+    /// 跨模块、跨前缀（`finance-x:`）不得误放。
+    #[test]
+    fn test_umbrella_admin_permission_expands_within_module() {
+        let claims = Claims {
+            sub: "1".to_string(),
+            username: "portal-service".to_string(),
+            role: "service".to_string(),
+            roles: vec![],
+            permissions: vec!["finance:admin".to_string()],
+            is_superuser: false,
+            exp: 0,
+            iat: 0,
+            email: None,
+            department: None,
+            tenant_id: None,
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        };
+        assert!(claims.has_permission("finance:admin"));
+        assert!(claims.has_permission("finance:voucher:read"));
+        assert!(claims.has_permission("finance:voucher:write"));
+        assert!(claims.has_permission("finance:report:read"));
+        assert!(!claims.has_permission("scm:purchase-order:read"));
+        assert!(!claims.has_permission("financex:voucher:read"));
+        assert!(!claims.has_permission("fin:read"));
+        assert!(claims.has_any_permission(&["finance:voucher:read"]));
+        assert!(claims.has_all_permissions(&["finance:voucher:read", "finance:report:read"]));
+        assert!(!claims.has_all_permissions(&["finance:voucher:read", "hrm:employee:read"]));
     }
 
     /// P0 回归：tenant_admin 级别的 1050 个权限码不得再写入 access token。

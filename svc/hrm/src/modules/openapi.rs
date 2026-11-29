@@ -24,6 +24,7 @@ use utoipa::OpenApi;
         crate::modules::employee::update_employee,
         crate::modules::employee::delete_employee,
         crate::modules::department::list_departments,
+        crate::modules::department::get_department_tree,
         crate::modules::department::create_department,
         crate::modules::department::get_department,
         crate::modules::department::update_department,

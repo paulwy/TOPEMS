@@ -2,6 +2,7 @@
 
 use crate::modules::ApiState;
 use axum::extract::Path;
+use axum::http::HeaderMap;
 use axum::extract::Query;
 use axum::{extract::State, Router};
 use serde::Deserialize;
@@ -9,9 +10,24 @@ use serde::Serialize;
 use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 use topems_shared_service_client::service_client::api::hrm_api::{
-    HrmCompany, HrmDepartment, HrmEmployee,
+    HrmApi, HrmCompany, HrmDepartment, HrmEmployee,
 };
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 use uuid::Uuid;
+
+/// 服务身份 + 请求租户头：HRM 读端点要求显式租户上下文，否则 400。
+fn hrm_client_with_tenant(state: &ApiState, headers: &HeaderMap) -> TypedServiceClient<HrmApi> {
+    let mut hrm = (*state.hrm_client).clone();
+    if let Some(tid) = headers
+        .get("x-tenant-id")
+        .and_then(|h| h.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        hrm.add_header("x-tenant-id", tid);
+    }
+    hrm
+}
 
 #[derive(Deserialize)]
 pub struct AddressbookQueryParams {
@@ -193,7 +209,11 @@ fn build_node(
 pub async fn fetch_entries_by_type(
     state: &ApiState,
     contact_type: Option<&str>,
+    headers: &HeaderMap,
 ) -> Vec<AddressbookEntry> {
+    // 服务身份只带 `hrm:admin` 伞码与「跨租户可见」通道，但 HRM 的读端点仍要求
+    // 显式租户上下文（否则 400「缺少租户上下文」），所以把请求的租户头透传下去。
+    let hrm = hrm_client_with_tenant(state, headers);
     // ── U2 调用环消除白名单（D2 决策 C，环1 erp↔hrm）──────────────────────────────
     // 此处 erp→hrm 为【请求内同步只读查询】（list_employees/list_departments/list_companies）：
     //   - 只读：hrm 是员工/部门主数据源，erp 通讯录仅做 BFF 聚合展示，无任何写回；
@@ -204,7 +224,7 @@ pub async fn fetch_entries_by_type(
     let mut entries: Vec<AddressbookEntry> = Vec::new();
 
     match contact_type {
-        Some("EMPLOYEE") => match state.hrm_client.list_employees().await {
+        Some("EMPLOYEE") => match hrm.list_employees().await {
             Ok(employees) => {
                 entries.extend(employees.into_iter().map(AddressbookEntry::from));
             }
@@ -212,7 +232,7 @@ pub async fn fetch_entries_by_type(
                 tracing::warn!("从HRM服务获取员工列表失败: {}", e);
             }
         },
-        Some("DEPARTMENT") => match state.hrm_client.list_departments().await {
+        Some("DEPARTMENT") => match hrm.list_departments().await {
             Ok(departments) => {
                 entries.extend(departments.into_iter().map(AddressbookEntry::from));
             }
@@ -220,7 +240,7 @@ pub async fn fetch_entries_by_type(
                 tracing::warn!("从HRM服务获取部门列表失败: {}", e);
             }
         },
-        Some("COMPANY") => match state.hrm_client.list_companies().await {
+        Some("COMPANY") => match hrm.list_companies().await {
             Ok(companies) => {
                 entries.extend(companies.into_iter().map(AddressbookEntry::from));
             }
@@ -229,7 +249,7 @@ pub async fn fetch_entries_by_type(
             }
         },
         None => {
-            match state.hrm_client.list_employees().await {
+            match hrm.list_employees().await {
                 Ok(employees) => {
                     entries.extend(employees.into_iter().map(AddressbookEntry::from));
                 }
@@ -237,7 +257,7 @@ pub async fn fetch_entries_by_type(
                     tracing::warn!("从HRM服务获取员工列表失败: {}", e);
                 }
             }
-            match state.hrm_client.list_departments().await {
+            match hrm.list_departments().await {
                 Ok(departments) => {
                     entries.extend(departments.into_iter().map(AddressbookEntry::from));
                 }
@@ -245,7 +265,7 @@ pub async fn fetch_entries_by_type(
                     tracing::warn!("从HRM服务获取部门列表失败: {}", e);
                 }
             }
-            match state.hrm_client.list_companies().await {
+            match hrm.list_companies().await {
                 Ok(companies) => {
                     entries.extend(companies.into_iter().map(AddressbookEntry::from));
                 }
@@ -273,12 +293,13 @@ pub async fn fetch_entries_by_type(
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn get_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<AddressbookQueryParams>,
 ) -> ApiResponse<PaginatedResponse<AddressbookEntry>> {
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
 
-    let mut all_entries = fetch_entries_by_type(&state, params.r#type.as_deref()).await;
+    let mut all_entries = fetch_entries_by_type(&state, params.r#type.as_deref(), &headers).await;
 
     if let Some(search) = &params.search {
         let search_lower = search.to_lowercase();
@@ -328,12 +349,14 @@ pub async fn get_contacts(
 )]
 pub async fn get_contact_detail(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Query(params): Query<ContactDetailParams>,
 ) -> ApiResponse<AddressbookDetail> {
+    let hrm = hrm_client_with_tenant(&state, &headers);
     match Uuid::parse_str(&id) {
         Ok(uuid) => match params.contact_type.as_str() {
-            "EMPLOYEE" => match state.hrm_client.get_employee(uuid).await {
+            "EMPLOYEE" => match hrm.get_employee(uuid).await {
                 Ok(employee) => {
                     let entry: AddressbookEntry = employee.into();
                     ApiResponse::success(
@@ -358,7 +381,7 @@ pub async fn get_contact_detail(
                 }
                 Err(e) => ApiResponse::from(TopemsError::internal("获取员工信息失败", e)),
             },
-            "DEPARTMENT" => match state.hrm_client.list_departments().await {
+            "DEPARTMENT" => match hrm.list_departments().await {
                 Ok(departments) => {
                     if let Some(dept) = departments.into_iter().find(|d| d.id == uuid) {
                         let entry: AddressbookEntry = dept.into();
@@ -387,7 +410,7 @@ pub async fn get_contact_detail(
                 }
                 Err(e) => ApiResponse::from(TopemsError::internal("获取部门信息失败", e)),
             },
-            "COMPANY" => match state.hrm_client.list_companies().await {
+            "COMPANY" => match hrm.list_companies().await {
                 Ok(companies) => {
                     if let Some(company) = companies.into_iter().find(|c| c.id == uuid) {
                         let entry: AddressbookEntry = company.into();
@@ -439,11 +462,12 @@ pub struct ContactDetailParams {
 #[allow(clippy::as_conversions)]
 pub async fn search_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<AddressbookSearchParams>,
 ) -> ApiResponse<Vec<AddressbookEntry>> {
     let limit = params.limit.unwrap_or(10);
 
-    let mut all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref()).await;
+    let mut all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
 
     if let Some(search_query) = params.search {
         let search_lower = search_query.to_lowercase();
@@ -476,8 +500,10 @@ pub async fn search_contacts(
 )]
 pub async fn get_department_tree(
     State(state): State<ApiState>,
+    headers: HeaderMap,
 ) -> ApiResponse<Vec<HrmDepartmentNode>> {
-    match state.hrm_client.list_departments().await {
+    let hrm = hrm_client_with_tenant(&state, &headers);
+    match hrm.list_departments().await {
         Ok(departments) => {
             let tree = build_department_tree(departments);
             ApiResponse::success(tree, "获取部门树成功")
@@ -501,9 +527,10 @@ pub async fn get_department_tree(
 )]
 pub async fn export_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<ExportParams>,
 ) -> ApiResponse<String> {
-    let all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref()).await;
+    let all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
 
     let content = if params.format == "csv" {
         let mut csv_lines = Vec::new();

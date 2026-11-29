@@ -329,7 +329,9 @@ async fn fetch_finance_stats(
     user_id: &str,
     headers: &axum::http::HeaderMap,
 ) -> FinanceStats {
-    let client = state.finance_client.clone();
+    // 用户身份：凭证计数须按请求用户可见范围统计；服务身份虽有 `<svc>:admin` 伞码
+    // （现已在 Claims 层展开）但走的是跨租户可见通道，口径不对。
+    let client = crate::shared::user_scoped_client(&state.finance_client, headers);
 
     let vouchers = match client.list_vouchers("", "").await {
         Ok(r) => r.len() as u64,

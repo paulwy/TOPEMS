@@ -198,6 +198,17 @@ async fn main() -> Result<()> {
     // 需按小上限 + 零预热带宽收敛（详见 shared-bootstrap::embedded_pool_limits）。
     std::env::set_var("TOPEMS_EMBEDDED", "true");
 
+    // 单体统一入口地址：所有内嵌模块的「服务间 HTTP 客户端」都指向本进程，
+    // 避免未配置 *_SERVICE_URL 时回落到各服务历史默认端口（hrm 8020 / notification 8084），
+    // 命中机器上残留的旧独立服务进程。放在最前面，先于任何 real_module 建客户端。
+    if std::env::var("MONOLITH_SERVICE_URL")
+        .map(|v| v.trim().is_empty())
+        .unwrap_or(true)
+    {
+        let port = std::env::var("SERVER_PORT").unwrap_or_else(|_| "8099".to_string());
+        std::env::set_var("MONOLITH_SERVICE_URL", format!("http://127.0.0.1:{}", port));
+    }
+
     // 提前加载 .env：derived_db_pools() 需要读取 MIGRATE_URL 判断迁移池是否存在。
     // bootstrap_service 内部也会 dotenv，但那时首个池已创建、预算分母已固化。
     let _ = dotenv::dotenv();

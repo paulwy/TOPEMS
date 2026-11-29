@@ -114,6 +114,15 @@ impl<T: ServiceApi> TypedServiceClient<T> {
                 return Self::new(api, url);
             }
         }
+        // 模块化单体：未单独配置上游地址时，统一指向 topems-server 聚合入口，
+        // 否则会回落到各服务历史默认端口（如 hrm 8020），指向一个可能还活着的
+        // 旧独立服务进程，行为随机器状态漂移。独立部署下该 env 不存在，行为不变。
+        if let Ok(url) = std::env::var("MONOLITH_SERVICE_URL") {
+            let url = url.trim();
+            if !url.is_empty() {
+                return Self::new(api, url);
+            }
+        }
         let url = api.fallback_url();
         Self::new(api, url)
     }
@@ -229,7 +238,29 @@ impl<T: ServiceApi> TypedServiceClient<T> {
     // ============ 通用 HTTP 方法 ============
 
     /// GET 请求，直接反序列化为 `R`。
+    /// GET 请求并反序列化为 `R`，**自动拆一层平台统一信封**
+    /// （`{code, success, message, data}` → `data`）。
+    ///
+    /// 背景：`BaseServiceClient::get` 返回原始 JSON。多数上游接口都套
+    /// `ApiResponse` 信封，直接反序列化成领域结构会拿到一个只有
+    /// `code/success/message/data` 的空壳——字段全 none、列表全空，
+    /// 且不报错（IAM 用户、Notification 未读、Monitor 健康数都栽在这里）。
+    ///
+    /// 口径：
+    /// - 响应不是信封（无 `code`+`success` 或没有 `data` 键）→ 原样返回；
+    /// - 是信封且成功（`code == 200` 且 `success == true`）→ 返回 `data`；
+    /// - 是信封但失败 → 保持原样返回并 warn（保持旧行为可观测性，不改变错误面）。
+    ///
+    /// 需要原始信封的调用方用 [`Self::get_raw`]。
     pub async fn get<R: DeserializeOwned>(&self, path: &str) -> ServiceClientResult<R> {
+        let value: serde_json::Value = self.inner.get(path).await?;
+        let payload = unwrap_platform_envelope(value, path);
+        serde_json::from_value(payload).map_err(TopemsError::from)
+    }
+
+    /// GET 请求，返回**未拆信封**的原始 JSON（需要读 `code` / `success` /
+    /// 分页 `data.total` 等信封层字段时使用）。
+    pub async fn get_raw(&self, path: &str) -> ServiceClientResult<serde_json::Value> {
         self.inner.get(path).await
     }
 
@@ -534,5 +565,43 @@ mod tests {
         assert_eq!(api.service_name(), "macro-service");
         assert_eq!(api.default_port(), 8888);
         assert_eq!(api.env_var(), Some("MACRO_SERVICE_URL"));
+    }
+}
+
+/// 平台统一信封拆解：`{code, success, message, data}` → `data`。
+///
+/// 非信封原样返回；信封但失败原样返回并告警（不新增错误面）。
+fn unwrap_platform_envelope(value: serde_json::Value, path: &str) -> serde_json::Value {
+    let Some(obj) = value.as_object() else {
+        return value;
+    };
+    if !obj.contains_key("code") || !obj.contains_key("success") {
+        return value;
+    }
+    let code_ok = obj
+        .get("code")
+        .and_then(serde_json::Value::as_i64)
+        .map_or(true, |c| c == 200);
+    let success_ok = obj
+        .get("success")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    match obj.get("data") {
+        Some(data) if code_ok && success_ok => data.clone(),
+        Some(_) => {
+            let code = obj.get("code").and_then(serde_json::Value::as_i64).unwrap_or(0);
+            let message = obj
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            tracing::warn!(
+                path = path,
+                code = code,
+                message = message,
+                "上游返回失败信封，按原样透传（调用方需自行判断）"
+            );
+            value
+        }
+        None => value,
     }
 }

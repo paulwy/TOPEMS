@@ -1111,6 +1111,12 @@ jobs:
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
         run: node scripts/ci/check-openapi-coverage.cjs
 
+      - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
+        # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
+        # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
+        # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
+        run: node scripts/ci/spec-floor-check.mjs
+
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
         # 主 CI 无产物时跳过，避免每次 rust/docs 变更必红。

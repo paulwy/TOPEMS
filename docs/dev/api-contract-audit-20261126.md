@@ -1411,3 +1411,40 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **验收**：冒烟 **1389 条 OK=1293 SOFT=95 FAIL=0 SKIP=1 DEGRADED=0**（OK 较上轮 +1）；契约 4820 调用 / 匹配 4571 / **缺口 0**；spec 未新增路径，`spec-superset-check` 仍 **OK（无回退）**。
 
 **如实保留**：`/api/portal/dashboard/business-stats` 的 `finance` 分支仍 403「需要 finance:voucher:read 权限」——这是 admin 用户权限映射缺该权限点（与代理身份无关，换谁调都 403），需在 IAM 角色权限里补；`mes` 分支 production_orders/wip 取到 0（跨租户读空，非报错）。同类「客户端直接 `self.get()` 拿信封」的写法在 shared-service-client 里仍有约 100 多处，未做无差别扫描改动（改动面大且需逐个核对上游返回形态），留作后续专项。
+
+## 第 64 轮 · `<module>:admin` 伞码展开 + GET 信封自动拆解 + 部门树缺失端点 + spec 地板线守卫
+
+**起因（都是上一轮"修好"之后的下一层）**：`business-stats` 的 finance 分支仍 403，日志给出真因：`Permission denied: user=portal-service, permission=finance:voucher:read`——portal 的服务身份 client 带的是 `finance:admin` 伞码，而 `Claims::has_permission` 只做**精确串匹配**，伞码不展开。同一轮把「GET 拿到整信封」的根因也一并收口，并顺手补了被这层掩盖的两个缺失端点/守卫。
+
+**1. 权限伞码（框架级，`lib/shared-auth/src/auth.rs`）**
+- 新增 `Claims::satisfied_by(held, required)`：精确相等 / `all` / `*` / `<module>:admin` 覆盖同模块 `<module>:*`（前缀必须落在 `:` 边界上，`financex:` 不误放）。
+- `has_permission` / `has_any_permission` / `has_all_permissions` 统一走该判定；新增单测 `test_umbrella_admin_permission_expands_within_module`（含反向断言），`cargo test -p topems-shared-auth --lib` **227 passed / 0 failed**。
+- 影响面：服务身份（`<svc>:admin`）调用任一细粒度端点不再 403，这是「服务间调用一律 403 → handler 静默降级」这一类问题的总根。
+
+**2. GET 信封自动拆解（`lib/shared-service-client`）**
+- `TypedServiceClient::get` 改为：先取 `serde_json::Value`，若响应是平台信封（含 `code`+`success`）且成功 → 返回 `data`；失败信封原样透传并 warn（不新增错误面）。新增 `get_raw()` 保留原始信封。
+- 一处显式读 `data.total` 的调用（`erp_api::count_purchase_orders`）改用 `get_raw()`。
+- 效果（同一进程、同一 token 实测）：`business-stats.finance.vouchers` **0 → 18**（`available` 由 false 转 true）；`mes.wip_count` **0 → 2**（`get_wip_summary` 此前同样在信封上取 `total_wip`）。这也是本轮唯一需要改 113 处调用点的地方——一次性从客户端层消灭该类缺陷，而不是逐点打补丁。
+
+**3. 部门树端点缺失（真功能缺口，不是数据问题）**
+- 冒烟发现 `/api/erp/hr/departments/tree` 从「OK 200（其实是 HRM 不可达兜底空）」变成 400。查实：erp 的 hr 代理解析 `/api/hrm/departments/tree`，而 **HRM 从来没有 tree 端点**，`tree` 被 `/departments/{id}` 当成 UUID 解析 → `Invalid URL: Cannot parse id with value 'tree'`。
+- 在 `svc/hrm/src/modules/department.rs` 新增 `GET /departments/tree`（`hrm:department:read`）：一次取全量部门按 `parent_id` 组装，孤儿节点挂根、深度上限 32 防环，返回 `{items:[{...,children:[]}],total}`，并在 hrm `openapi.rs` 登记。
+- 实测：`/api/hrm/departments/tree` 200（6 个根部门，`研发部` 等真实数据）；`/api/erp/hr/departments/tree` 随后由 400 → 200。
+
+**4. 单体上游地址统一（`from_env` + server main）**
+- `TypedServiceClient::from_env` 在 `*_SERVICE_URL` 未配置时优先取 `MONOLITH_SERVICE_URL`；`topems-server` main 在初始化最前面注入该 env（默认 `http://127.0.0.1:{SERVER_PORT}`）。
+- 修的是同一类「回落历史端口」：本机 8020 上还活着一个**旧的独立 HRM 进程**，erp 的 hrm client 因此打到旧进程（无 tree 路由）而不是单体入口。独立部署无该 env，行为不变。
+
+**5. spec 被覆盖回退的事故与守卫**
+- 发现 main 上的 `fce6419fc`（B386 合并）把 `docs/api/openapi.json` 覆盖成了旧产物：上一轮刚补的 SCM 询价单 **5 paths / 9 ops 整片丢失**，`svc/scm` 三个文件的注解/登记也被同一合并回退。当时 `spec-superset-check --base origin/main` 判定「OK（无回退）」——因为基线本身已被改小。
+- 本轮重新落地注解（`purchase_inquiry` 8 个 handler + `delete_quote` 登记，`delete_comparison` 去重），spec 三方并集（当前文件 + openapi-gen 产物 + 上一轮基线快照）恢复到 **3852 paths / 5208 ops**。
+- 新增 `scripts/ci/spec-floor-check.mjs` + `scripts/ci/spec-floor.json`（地板线 3852/5208），低于地板即失败，`--update` 显式抬线；已挂进 `.github/workflows/ci.yml` 的 `openapi-gate` job。`node scripts/ci/spec-floor-check.mjs` 实测 OK。
+
+**验收**：冒烟 1389 条 FAIL=0（OK 1292 / SOFT 96 / SKIP 1）；契约 4835 调用 / 匹配 4586 / **缺口 0**；超集 OK；spec 地板线 OK；`cargo test -p topems-shared-auth --lib` 227 passed。
+
+**如实保留**：`business-stats.mes.production_orders` 为 0 是**真空表**（`select count(*) from mes.production_orders` = 0），非缺陷；`finance.pending_approvals` 0 同理（无待办单据）。`shared-service-client` 中仍有若干 `get_items` 站点在 `data` 缺键时静默返回空数组，本轮靠 `get` 层拆信封覆盖了绝大多数，剩余按模块逐个核对上游返回形态，留作后续专项。
+
+**6. 冒烟里剩下的 3 条 400 也一并清零（租户头透传）**
+- `svc/erp/src/modules/addressbook.rs`：通讯录聚合用 `state.hrm_client`（服务身份、无租户）直接打 HRM，`list_employees/list_departments/list_companies` 全 400「缺少租户上下文」，前端通讯录与部门树恒空。新增 `hrm_client_with_tenant()`，从请求 `x-tenant-id` 透传到上游客户端；`get_contacts`/`search_contacts`/`export_contacts`/`get_contact_detail`/`get_department_tree` 五个入口都改为带 headers 构造。实测员工/部门树都出真实数据。
+- `svc/mobile/src/modules/inventory.rs::list_outbound_orders`：出库单列表走服务身份，WMS 侧同样缺租户 → 400 后兜底成空列表。改 `user_scoped_client`（用户身份 + 租户透传）。
+- 效果：服务日志 `缺少租户上下文` / `仅限服务身份使用` 计数由 3 → **0**；冒烟 OK 1294 → **1295**。

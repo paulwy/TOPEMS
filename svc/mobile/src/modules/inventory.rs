@@ -504,7 +504,11 @@ pub async fn list_inbound_orders(
 )]
 pub async fn list_outbound_orders(
     State(client): State<TypedServiceClient<WmsApi>>,
+    headers: axum::http::HeaderMap,
 ) -> ApiResponse<serde_json::Value> {
+    // 用户身份客户端：服务身份在 WMS 侧缺租户上下文会 400，且出库单本身要按
+    // 请求用户可见范围过滤，不能走跨租户通道。
+    let client = super::service_proxy::user_scoped_client(&client, &headers);
     match client.list_outbound_orders(1, 100).await {
         Ok(items) => ApiResponse::success(
             serde_json::json!({ "items": items, "total": items.len() }),
