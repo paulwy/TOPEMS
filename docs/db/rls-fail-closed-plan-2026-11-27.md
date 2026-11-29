@@ -197,3 +197,10 @@ after scopes       : ("<null>", "off")
 - 处置：内容从 `1b8b6b8c9` / `93573d120` 取回，因仓库水位已到 `20261129240000`，改号 `20261201000000` / `20261201001000`（内容逐字一致，dev 账本按改号平移、校验和重算）。
 - 发布脚本修了三处缺陷：defer 清单改为逐步动态计算（排除本轮目标）、`--allow-destructive` 真正传入 apply-forward、空清单在 `set -u` 下不再 unbound。
 - 遗留：生产仍有 23 条其他分支的 pending 迁移（`20261128010000`~`20261129240000`），本批一律显式 defer，需按各自分支节奏投放。
+
+### 9.7 收尾（2026-11-29 晚）
+
+- **删除门禁**：新增 `scripts/ci/check-migration-deletion.py` + `migration-deletion-allowlist.txt`，接入 pre-commit（`migration-deletion`）。`database/migrations`、`database/rollback`、`scripts/migration` 下出现 git 删除即阻断，改号/废弃须在 allowlist 写清理由。用 `e87b7bbc9` 实测命中其误删的 5 个文件。
+- **生产二进制**：`build-prod-mac.sh build|deploy` 完成，产物 278,292,144 字节（旧 221,226,688），旧二进制备份 `bin/topems-server.bak-20261129-2313`。发布后 `/health`、`/api/server/health` 均 200，admin 登录 200，无租户头 `400 缺少租户上下文`、带头 200，RLS 语义 `0|0` / `5|7` 与投放时一致。
+- **日志**：重启后新进程 0 条 ERROR；`server.err` 里的 `svc/rd/.../project_report.rs:140` panic 属 11-27 遗留（文件 mtime 停在 11-27 22:23），当前代码已按 `Option<i64>` 取值，不再触发。
+- **待观察（非本批引入）**：`topems_shared_event` 1759 次 `XAUTOCLAIM 失败`（Redis 认证/流消费）、51 次「系统通道身份校验失败」，属基础设施配置面，建议单独立项排查。
