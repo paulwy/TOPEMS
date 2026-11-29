@@ -687,14 +687,21 @@ const createAxiosClient = ({
         apiLogger.warn(`[API 422] ${fullUrl} validation failed: ${detail || error.message}`);
       }
 
-      // 404 / 403 可读化：详情页等直接把 error.message 渲染给用户，此前会露出
+      // 404 / 403 / 400 可读化：详情页等直接把 error.message 渲染给用户，此前会露出
       // axios 原文 "Request failed with status code 404"。优先后端 message
-      //（如「记录不存在」），缺失时给中文兜底。
+      //（如「记录不存在」「请填写到货数量…」），缺失时给中文兜底。
+      // 400 是后端业务校验（ValidationFailed）的常用状态码，透出后端文案后
+      // 用户能看到"到底哪条规则没过"，而不是一句英文技术错误。
       const httpStatus = error.response?.status;
-      if (httpStatus === 404 || httpStatus === 403) {
+      if (httpStatus === 404 || httpStatus === 403 || httpStatus === 400) {
         const body = error.response?.data as { message?: string; error?: string } | undefined;
         const backendMsg = String(body?.message || body?.error || '').trim();
-        const fallbackMsg = httpStatus === 404 ? '记录不存在或已被删除' : '无权访问该记录';
+        const fallbackMsg =
+          httpStatus === 404
+            ? '记录不存在或已被删除'
+            : httpStatus === 403
+              ? '无权访问该记录'
+              : '请求未通过校验，请检查填写内容';
         (error as unknown as { originalMessage?: string }).originalMessage =
           (error as unknown as { originalMessage?: string }).originalMessage || error.message;
         error.message = backendMsg || fallbackMsg;

@@ -462,7 +462,8 @@ export interface CreateIncomingNoticeRequest {
   warehouse_id?: string;
   warehouse_name?: string;
   expected_arrival_date?: string;
-  total_quantity: number;
+  /** 到货数量；关联采购订单时可省略，由后端按订单明细汇总 */
+  total_quantity?: number;
   inspection_required?: boolean;
   remarks?: string;
 }

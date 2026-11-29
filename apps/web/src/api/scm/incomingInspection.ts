@@ -35,6 +35,10 @@ export const incomingInspectionApi = {
     return apiClient.scm.put(`/incoming-inspections/${id}`, data);
   },
 
+  delete: async (id: string): Promise<ApiResponse<{ id: string }>> => {
+    return apiClient.scm.delete(`/incoming-inspections/${id}`);
+  },
+
   pass: async (
     id: string,
     data: InspectionResultRequest
@@ -69,5 +73,9 @@ export const incomingInspectionApi = {
     data: UpdateIncomingNoticeRequest
   ): Promise<ApiResponse<IncomingNotice>> => {
     return apiClient.scm.put(`/incoming-notices/${id}`, data);
+  },
+
+  deleteNotice: async (id: string): Promise<ApiResponse<{ id: string }>> => {
+    return apiClient.scm.delete(`/incoming-notices/${id}`);
   },
 };

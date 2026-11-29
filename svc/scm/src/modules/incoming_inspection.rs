@@ -176,14 +176,19 @@ mod tests {
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/incoming-notices", get(list_notices).post(create_notice))
-        .route("/incoming-notices/{id}", get(get_notice).put(update_notice))
+        .route(
+            "/incoming-notices/{id}",
+            get(get_notice).put(update_notice).delete(delete_notice),
+        )
         .route(
             "/incoming-inspections",
             get(list_inspections).post(create_inspection),
         )
         .route(
             "/incoming-inspections/{id}",
-            get(get_inspection).put(update_inspection),
+            get(get_inspection)
+                .put(update_inspection)
+                .delete(delete_inspection),
         )
         .route("/incoming-inspections/{id}/pass", post(inspection_pass))
         .route("/incoming-inspections/{id}/reject", post(inspection_fail))
@@ -303,9 +308,11 @@ pub async fn list_notices(
                expected_arrival_date, actual_arrival_date, status,
                total_quantity::float8, inspection_required, remarks, created_at, updated_at
         FROM scm.incoming_notices
-        WHERE ($1::text IS NULL OR notice_number ILIKE $1 OR supplier_name ILIKE $1)
+        WHERE ($1::text IS NULL OR notice_number ILIKE $1 OR supplier_name ILIKE $1
+               OR purchase_order_number ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND tenant_id = $5::uuid
+          AND deleted_at IS NULL
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
         "#
@@ -324,9 +331,11 @@ pub async fn list_notices(
                 "scm",
                 r#"
                 SELECT COUNT(*) FROM scm.incoming_notices
-                WHERE ($1::text IS NULL OR notice_number ILIKE $1 OR supplier_name ILIKE $1)
+                WHERE ($1::text IS NULL OR notice_number ILIKE $1 OR supplier_name ILIKE $1
+                       OR purchase_order_number ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND tenant_id = $3::uuid
+                  AND deleted_at IS NULL
                 "#
             ))
             .bind(&search_pattern)
@@ -364,7 +373,8 @@ pub struct CreateIncomingNoticeRequest {
     pub warehouse_id: Option<Uuid>,
     pub warehouse_name: Option<String>,
     pub expected_arrival_date: Option<chrono::NaiveDate>,
-    pub total_quantity: f64,
+    /// 到货数量；关联采购订单可省略，缺省时按订单明细数量合计
+    pub total_quantity: Option<f64>,
     pub inspection_required: Option<bool>,
     pub remarks: Option<String>,
 }
@@ -403,8 +413,84 @@ pub async fn create_notice(
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let notice_number = format!("ASN{}", now.format("%Y%m%d%H%M%S"));
+    // 秒级时戳在"连续建单"时会撞唯一约束，补 3 位毫秒
+    let notice_number = format!("ASN{}", now.format("%Y%m%d%H%M%S%.3f"));
     let inspection_required = req.inspection_required.unwrap_or(true);
+
+    // 关联采购订单时，单号 / 供应商 / 到货数量由订单派生，
+    // 避免手填文本与真实订单脱节（后续收货、检验、对账都要靠 purchase_order_id 关联）
+    let mut purchase_order_number = req.purchase_order_number.clone();
+    let mut supplier_id = req.supplier_id;
+    let mut supplier_name = req.supplier_name.clone();
+    let mut total_quantity = req.total_quantity;
+
+    if let Some(po_id) = req.purchase_order_id {
+        let po = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            SELECT po.po_no,
+                   po.supplier_id,
+                   s.name AS supplier_name,
+                   COALESCE((
+                       SELECT SUM(poi.quantity) FROM scm.purchase_order_items poi
+                       WHERE poi.order_id = po.id AND poi.deleted_at IS NULL
+                   ), 0)::float8 AS total_qty
+            FROM scm.purchase_orders po
+            LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.tenant_id = po.tenant_id
+            WHERE po.id = $1 AND po.tenant_id = $2::uuid AND po.deleted_at IS NULL
+            "#
+        ))
+        .bind(po_id)
+        .bind(tenant_bind)
+        .fetch_optional(&mut **txn)
+        .await;
+
+        match po {
+            Ok(Some(row)) => {
+                if purchase_order_number.as_deref().unwrap_or("").is_empty() {
+                    purchase_order_number = row.try_get::<String, _>("po_no").ok();
+                }
+                if supplier_id.is_none() {
+                    supplier_id = row.try_get::<Option<Uuid>, _>("supplier_id").ok().flatten();
+                }
+                if supplier_name.as_deref().unwrap_or("").is_empty() {
+                    supplier_name = row
+                        .try_get::<Option<String>, _>("supplier_name")
+                        .ok()
+                        .flatten();
+                }
+                if total_quantity.is_none() {
+                    let qty = row.try_get::<f64, _>("total_qty").unwrap_or(0.0);
+                    if qty > 0.0 {
+                        total_quantity = Some(qty);
+                    }
+                }
+            }
+            Ok(None) => {
+                return ApiResponse::from(TopemsError::ResourceNotFound(
+                    "关联的采购订单不存在".to_string(),
+                ))
+            }
+            Err(e) => {
+                tracing::error!("查询采购订单失败: {}", e);
+                return ApiResponse::from(TopemsError::Internal("查询采购订单失败".to_string()));
+            }
+        }
+    }
+
+    let total_quantity = match total_quantity {
+        Some(qty) if qty >= 0.0 => qty,
+        Some(_) => {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "到货数量不能为负数".to_string(),
+            ))
+        }
+        None => {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "请填写到货数量，或关联一张有明细的采购订单".to_string(),
+            ))
+        }
+    };
 
     let result = sqlx::query(only_own_schema_query!(
         "scm",
@@ -424,13 +510,13 @@ pub async fn create_notice(
     .bind(id)
     .bind(&notice_number)
     .bind(req.purchase_order_id)
-    .bind(&req.purchase_order_number)
-    .bind(req.supplier_id)
-    .bind(&req.supplier_name)
+    .bind(&purchase_order_number)
+    .bind(supplier_id)
+    .bind(&supplier_name)
     .bind(req.warehouse_id)
     .bind(&req.warehouse_name)
     .bind(req.expected_arrival_date)
-    .bind(req.total_quantity)
+    .bind(total_quantity)
     .bind(inspection_required)
     .bind(&req.remarks)
     .bind(now.naive_utc())
@@ -524,6 +610,7 @@ pub async fn get_notice(
                expected_arrival_date, actual_arrival_date, status,
                total_quantity::float8, inspection_required, remarks, created_at, updated_at
         FROM scm.incoming_notices WHERE id = $1 AND tenant_id = $2::uuid
+          AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -604,6 +691,7 @@ pub async fn update_notice(
         r#"
         SELECT id, notice_number, status, actual_arrival_date, remarks
         FROM scm.incoming_notices WHERE id = $1 AND tenant_id = $2::uuid
+          AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -695,6 +783,136 @@ pub async fn update_notice(
 }
 
 #[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-notices/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM"
+)]
+pub async fn delete_notice(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let now = Utc::now().naive_utc();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT status FROM scm.incoming_notices
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound(
+                "到货通知单不存在".to_string(),
+            ))
+        }
+        Err(e) => {
+            tracing::error!("查询到货通知单失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询到货通知单失败".to_string()));
+        }
+    };
+
+    let status: String = existing.try_get("status").unwrap_or_default();
+    if status == IncomingNoticeStatus::Arrived.as_db_str() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "已到货的到货通知单不能删除".to_string(),
+        ));
+    }
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.incoming_notices
+        SET deleted_at = $3, updated_at = $3
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .bind(now)
+    .execute(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(done) if done.rows_affected() > 0 => (
+            ApiResponse::success(serde_json::json!({ "id": id }), "到货通知单删除成功"),
+            "success",
+            None,
+        ),
+        Ok(_) => (
+            ApiResponse::from(TopemsError::ResourceNotFound(
+                "到货通知单不存在".to_string(),
+            )),
+            "error",
+            Some("rows_affected=0".to_string()),
+        ),
+        Err(e) => {
+            tracing::error!("删除到货通知单失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("删除到货通知单失败".to_string())),
+                "error",
+                Some(e.to_string()),
+            )
+        }
+    };
+
+    log_audit_event(
+        &state.system_pool,
+        "delete".to_string(),
+        "incoming_notice".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        None,
+        Some(serde_json::json!({ "id": id })),
+        status_str.to_string(),
+        error_msg,
+        &headers,
+    )
+    .await;
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("提交事务失败: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    response
+}
+
+#[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:incoming-inspection:read"])),
     path = "/incoming-inspections",
@@ -751,6 +969,7 @@ pub async fn list_inspections(
         WHERE ($1::text IS NULL OR inspection_number ILIKE $1 OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND tenant_id = $5::uuid
+          AND deleted_at IS NULL
         ORDER BY created_at DESC
         LIMIT $3 OFFSET $4
         "#),
@@ -771,6 +990,7 @@ pub async fn list_inspections(
                 WHERE ($1::text IS NULL OR inspection_number ILIKE $1 OR material_name ILIKE $1 OR material_code ILIKE $1)
                   AND ($2::text IS NULL OR status = $2)
                   AND tenant_id = $3::uuid
+                  AND deleted_at IS NULL
                 "#),
             )
             .bind(&search_pattern)
@@ -848,7 +1068,8 @@ pub async fn create_inspection(
     let request_data = serde_json::to_value(&req).ok();
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let inspection_number = format!("IQC{}", now.format("%Y%m%d%H%M%S"));
+    // 同上：秒级时戳连续建单会撞唯一约束，补 3 位毫秒
+    let inspection_number = format!("IQC{}", now.format("%Y%m%d%H%M%S%.3f"));
 
     let notice_info = sqlx::query(only_own_schema_query!(
         "scm",
@@ -872,7 +1093,7 @@ pub async fn create_inspection(
          batch_number, inspected_quantity, passed_quantity, failed_quantity,
          sampling_quantity, inspection_result, status, inspection_items,
          remarks, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, 0, $11, $12, 'pending', COALESCE($13, '{}'::jsonb), $14, $15, $16, $17)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 0, 0, COALESCE($11::numeric, $10), $12, 'pending', COALESCE($13, '{}'::jsonb), $14, $15, $16, $17)
         RETURNING id, inspection_number, notice_id, notice_number,
                   material_code, material_name, specification, unit,
                   batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
@@ -985,6 +1206,7 @@ pub async fn get_inspection(
                sampling_quantity::float8, inspection_result,
                status, inspection_items, remarks, created_at, updated_at
         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid
+          AND deleted_at IS NULL
         "#
     ))
     .bind(id)
@@ -1000,6 +1222,136 @@ pub async fn get_inspection(
             ApiResponse::from(TopemsError::Internal("获取检验记录详情失败".to_string()))
         }
     }
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-inspections/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/incoming-inspection"
+)]
+pub async fn delete_inspection(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let now = Utc::now().naive_utc();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT status FROM scm.incoming_inspections
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("检验记录不存在".to_string()))
+        }
+        Err(e) => {
+            tracing::error!("查询检验记录失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询检验记录失败".to_string()));
+        }
+    };
+
+    // 已出检验结论（合格/不合格）的记录不允许删除，避免抹掉质量追溯
+    let status: String = existing.try_get("status").unwrap_or_default();
+    if matches!(
+        status.as_str(),
+        "passed" | "failed" | "rejected" | "qualified"
+    ) {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "已出检验结论的检验单不能删除".to_string(),
+        ));
+    }
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.incoming_inspections
+        SET deleted_at = $3, updated_at = $3
+        WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .bind(now)
+    .execute(&mut **txn)
+    .await;
+
+    let (response, status_str, error_msg) = match &result {
+        Ok(done) if done.rows_affected() > 0 => (
+            ApiResponse::success(serde_json::json!({ "id": id }), "检验单删除成功"),
+            "success",
+            None,
+        ),
+        Ok(_) => (
+            ApiResponse::from(TopemsError::ResourceNotFound("检验记录不存在".to_string())),
+            "error",
+            Some("rows_affected=0".to_string()),
+        ),
+        Err(e) => {
+            tracing::error!("删除检验单失败: {}", e);
+            (
+                ApiResponse::from(TopemsError::Internal("删除检验单失败".to_string())),
+                "error",
+                Some(e.to_string()),
+            )
+        }
+    };
+
+    log_audit_event(
+        &state.system_pool,
+        "delete".to_string(),
+        "incoming_inspection".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        None,
+        Some(serde_json::json!({ "id": id })),
+        status_str.to_string(),
+        error_msg,
+        &headers,
+    )
+    .await;
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("提交事务失败: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    response
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

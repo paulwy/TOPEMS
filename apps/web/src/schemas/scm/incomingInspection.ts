@@ -221,7 +221,7 @@ export const incomingInspectionSchema: EntitySchema = {
     ],
   },
 
-  actions: ['create', 'edit', 'detail'],
+  actions: ['create', 'edit', 'detail', 'delete'],
 
   formSections: [
     {

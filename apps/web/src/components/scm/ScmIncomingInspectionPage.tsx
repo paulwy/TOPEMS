@@ -52,9 +52,11 @@ const apiAdapter: CrudApiAdapter<IncomingInspection> = {
     }
     return response.data;
   },
-  delete: async () => {
-    // 后端未提供 DELETE /incoming-inspections/{id} 路由，来料检验不支持删除
-    throw new Error(i18n.t('scm.scm_incoming_inspection_page.k3'));
+  delete: async (id) => {
+    const response = await scmApi.incomingInspections.delete(id);
+    if (!response.success) {
+      throw new Error(response.message || i18n.t('scm.scm_incoming_inspection_page.k3'));
+    }
   },
 };
 
@@ -135,6 +137,12 @@ const ScmIncomingInspectionPage: React.FC = () => {
       schema={incomingInspectionSchema}
       apiAdapter={apiAdapter}
       customRowActions={customRowActions}
+      // 已出检验结论（passed/failed）的单据是质量追溯凭证，不允许删除
+      rowActionGuard={(action, row) =>
+        action === 'delete'
+          ? (row as unknown as IncomingInspection).status === 'pending'
+          : true
+      }
       breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_incoming_inspection_page.k14') }]}
     />
   );
