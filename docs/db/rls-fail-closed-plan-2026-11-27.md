@@ -209,6 +209,6 @@ after scopes       : ("<null>", "off")
 
 - **现象**：生产日志 1759 条 `XAUTOCLAIM 失败 - Stream: ... timed out`；每个事件流消费组挂着几十个 `*-consumer-<uuid>`。
 - **根因**：旧二进制消费者名拼随机 UUID，每次重启新建 consumer、永不过期。现行代码已是稳定名 `{service}-consumer`（`lib/shared-event/src/event/stream_subscriber.rs`），但历史僵尸仍在，XAUTOCLAIM 每轮都要扫这些空 PEL。
-- **处置**：新增 `scripts/dev/prune-stale-redis-consumers.sh`，只删「名字以 UUID 结尾 + pending=0 + 近 10 分钟不活跃」的消费者（有未 ACK 消息的一律保留并打印）。生产删 16479 个（0 错误），dev 删 13195 个。
-- **结果**：生产 77 条流共 151 个消费者（每组 1 个）、内存 14.54M→13.61M、重启后 XAUTOCLAIM 告警 0；dev 9656→174 个消费者，`/health` 仍 200。
+- **处置**：新增 `scripts/dev/prune-stale-redis-consumers.sh`，只删「名字以 UUID 结尾 + pending=0 + 近 10 分钟不活跃」的消费者（有未 ACK 消息的一律保留并打印）。生产删 24663 个（事件流 16479 + master_data 8184，0 错误），dev 删 13195 个，复扫均为 0。
+- **结果**：生产 83 条流共 151+ 个消费者（每组 1 个）、内存 14.54M→13.58M、重启后 XAUTOCLAIM 告警 0；dev 9656→174 个消费者，`/health` 仍 200。
 - **「系统通道身份校验失败」51 条**：最后一条停在 2026-11-28 05:06，属历史记录（mobile-service 冒用 service_token 申请 `mes:admin` 被拒），非当前活跃问题，保留在案。
