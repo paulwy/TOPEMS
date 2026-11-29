@@ -436,6 +436,21 @@ async fn run_aps_scheduling(
     let strategy = request.strategy.clone().unwrap_or_default();
     let _weights = request.optimization_weights.clone().unwrap_or_default();
 
+    // APS 排程配置（「APS排程配置」设置页真实生效）
+    let aps_settings =
+        crate::modules::module_settings::load(&mut *scope, tenant_id, "aps_config").await;
+    let horizon_days =
+        crate::modules::module_settings::get_i64(&aps_settings, "planning_horizon_days")
+            .filter(|d| *d > 0)
+            .unwrap_or(30);
+    // finite：按工位时间线排队（默认）；infinite：只按交期起排，不考虑工位占用
+    let infinite_capacity = crate::modules::module_settings::get_str(
+        &aps_settings,
+        "scheduling_strategy",
+    )
+    .map(|v| v == "infinite")
+    .unwrap_or(false);
+
     // 1. 获取待排程订单
     let orders = fetch_pending_orders(scope, request.order_ids.as_ref(), tenant_id).await?;
     if orders.is_empty() {
@@ -483,6 +498,26 @@ async fn run_aps_scheduling(
     let mut max_end_time = schedule_start;
     let mut tardy_count = 0;
 
+    // 4.1 计划展望：交期超出展望天数的订单本轮不排
+    let horizon_end = schedule_start + Duration::days(horizon_days);
+    let mut in_horizon = Vec::new();
+    for order in sorted_orders {
+        match order.planned_end_date {
+            Some(due) if due > horizon_end => {
+                unscheduled_count += 1;
+                warnings.push(format!(
+                    "订单 {} 交期 {} 超出计划展望 {} 天，本轮不排",
+                    order.order_no,
+                    due.date_naive(),
+                    horizon_days
+                ));
+            }
+            _ => in_horizon.push(order),
+        }
+    }
+    let sorted_orders = in_horizon;
+
+
     for order in &sorted_orders {
         // 6.1 检查物料齐套性
         let material_ready =
@@ -505,18 +540,23 @@ async fn run_aps_scheduling(
         // 6.4 根据策略选择工位和分配时间
         let (selected_station, start_time, end_time) = match strategy {
             ScheduleStrategy::Forward => {
-                // 前向排程：选择最早可用的工位
+                // 前向排程：选择最早可用的工位（起始时间取各工位可用时间的最小值）
                 let mut best_station = suitable_stations[0];
-                let mut earliest_start = schedule_start;
+                let mut earliest_start = station_timeline
+                    .get(&best_station.id)
+                    .copied()
+                    .unwrap_or(schedule_start);
 
-                for station in &suitable_stations {
-                    let available_time = station_timeline
-                        .get(&station.id)
-                        .copied()
-                        .unwrap_or(schedule_start);
-                    if available_time < earliest_start {
-                        earliest_start = available_time;
-                        best_station = station;
+                if !infinite_capacity {
+                    for station in &suitable_stations {
+                        let available_time = station_timeline
+                            .get(&station.id)
+                            .copied()
+                            .unwrap_or(schedule_start);
+                        if available_time < earliest_start {
+                            earliest_start = available_time;
+                            best_station = station;
+                        }
                     }
                 }
 
@@ -572,8 +612,10 @@ async fn run_aps_scheduling(
             }
         };
 
-        // 6.5 更新工位时间线
-        station_timeline.insert(selected_station.id, end_time);
+        // 6.5 更新工位时间线（无限产能不登记占用）
+        if !infinite_capacity {
+            station_timeline.insert(selected_station.id, end_time);
+        }
 
         // 6.6 检查延期
         if let Some(desired_end) = order.planned_end_date {
@@ -769,14 +811,20 @@ async fn fetch_pending_orders(
                     .flatten(),
             ),
             priority: r.try_get::<Option<String>, _>("priority").ok().flatten(),
+            // production_orders 的这两个列是 DATE，按 NaiveDate 解码后补零点转 UTC；
+            // 直接按 DateTime<Utc> 解码会失败并静默变成 None，导致交期/展望过滤失效。
             planned_start_date: r
-                .try_get::<Option<DateTime<Utc>>, _>("planned_start_date")
+                .try_get::<Option<chrono::NaiveDate>, _>("planned_start_date")
                 .ok()
-                .flatten(),
+                .flatten()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc)),
             planned_end_date: r
-                .try_get::<Option<DateTime<Utc>>, _>("planned_end_date")
+                .try_get::<Option<chrono::NaiveDate>, _>("planned_end_date")
                 .ok()
-                .flatten(),
+                .flatten()
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+                .map(|dt| DateTime::<Utc>::from_naive_utc_and_offset(dt, Utc)),
             status: r
                 .try_get::<Option<String>, _>("status")
                 .ok()
@@ -985,15 +1033,13 @@ pub async fn execute_aps_schedule(
         return e;
     }
 
-    let tenant_id = if claims.is_superuser {
-        Uuid::nil()
-    } else {
-        claims
-            .tenant_id
-            .as_deref()
-            .and_then(|t| Uuid::parse_str(t).ok())
-            .unwrap_or(Uuid::nil())
-    };
+    // 超管也按真实租户排程：之前超管一律用 Uuid::nil()，导致业务表按租户查不到订单，
+    // 排程结果恒为 0 单（控制台明明是超管却“没有待排程订单”）。
+    let tenant_id = claims
+        .tenant_id
+        .as_deref()
+        .and_then(|t| Uuid::parse_str(t).ok())
+        .unwrap_or(Uuid::nil());
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -1061,15 +1107,13 @@ pub async fn simulate_aps_schedule(
         overwrite_existing: Some(false),
     };
 
-    let tenant_id = if claims.is_superuser {
-        Uuid::nil()
-    } else {
-        claims
-            .tenant_id
-            .as_deref()
-            .and_then(|t| Uuid::parse_str(t).ok())
-            .unwrap_or(Uuid::nil())
-    };
+    // 超管也按真实租户排程：之前超管一律用 Uuid::nil()，导致业务表按租户查不到订单，
+    // 排程结果恒为 0 单（控制台明明是超管却“没有待排程订单”）。
+    let tenant_id = claims
+        .tenant_id
+        .as_deref()
+        .and_then(|t| Uuid::parse_str(t).ok())
+        .unwrap_or(Uuid::nil());
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {

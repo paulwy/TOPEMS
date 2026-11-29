@@ -24,26 +24,6 @@ const sections: MesSettingSectionSpec[] = [
     ],
   },
   {
-    id: 'downtime',
-    title: i18n.t('pages.equipment_threshold_page.downtime_section'),
-    description: i18n.t('pages.equipment_threshold_page.downtime_desc'),
-    color: 'error',
-    fields: [
-      {
-        id: 'downtime_warning_minutes',
-        label: i18n.t('pages.equipment_threshold_page.downtime_warning'),
-        type: 'number',
-        defaultValue: 30,
-      },
-      {
-        id: 'downtime_critical_minutes',
-        label: i18n.t('pages.equipment_threshold_page.downtime_critical'),
-        type: 'number',
-        defaultValue: 60,
-      },
-    ],
-  },
-  {
     id: 'maintenance',
     title: i18n.t('pages.equipment_threshold_page.maintenance_section'),
     description: i18n.t('pages.equipment_threshold_page.maintenance_desc'),
@@ -53,13 +33,8 @@ const sections: MesSettingSectionSpec[] = [
         id: 'maintenance_interval_days',
         label: i18n.t('pages.equipment_threshold_page.maintenance_interval'),
         type: 'number',
-        defaultValue: 90,
-      },
-      {
-        id: 'calibration_interval_days',
-        label: i18n.t('pages.equipment_threshold_page.calibration_interval'),
-        type: 'number',
-        defaultValue: 180,
+        defaultValue: 30,
+        description: i18n.t('pages.equipment_threshold_page.maintenance_desc'),
       },
     ],
   },

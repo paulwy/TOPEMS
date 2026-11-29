@@ -26,20 +26,6 @@ const sections: MesSettingSectionSpec[] = [
         defaultValue: 30,
         description: i18n.t('pages.aps_config_page.horizon_desc'),
       },
-      {
-        id: 'default_shift_hours',
-        label: i18n.t('pages.aps_config_page.shift_hours'),
-        type: 'number',
-        defaultValue: 8,
-        description: i18n.t('pages.aps_config_page.shift_hours_desc'),
-      },
-      {
-        id: 'auto_reschedule',
-        label: i18n.t('pages.aps_config_page.auto_reschedule'),
-        type: 'switch',
-        defaultValue: false,
-        description: i18n.t('pages.aps_config_page.auto_reschedule_desc'),
-      },
     ],
   },
 ];

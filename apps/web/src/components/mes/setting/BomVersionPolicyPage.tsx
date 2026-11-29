@@ -33,13 +33,6 @@ const sections: MesSettingSectionSpec[] = [
         defaultValue: true,
         description: i18n.t('pages.bom_version_policy_page.approval_desc'),
       },
-      {
-        id: 'effective_lead_days',
-        label: i18n.t('pages.bom_version_policy_page.lead_days'),
-        type: 'number',
-        defaultValue: 0,
-        description: i18n.t('pages.bom_version_policy_page.lead_days_desc'),
-      },
     ],
   },
 ];

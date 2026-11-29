@@ -21,24 +21,6 @@ const sections: MesSettingSectionSpec[] = [
         ],
       },
       {
-        id: 'sampling_standard',
-        label: i18n.t('pages.quality_template_page.sampling_standard'),
-        type: 'select',
-        defaultValue: 'gb2828',
-        description: i18n.t('pages.quality_template_page.sampling_standard_desc'),
-        options: [
-          { label: i18n.t('pages.quality_template_page.sampling_gb'), value: 'gb2828' },
-          { label: i18n.t('pages.quality_template_page.sampling_iso'), value: 'iso2859' },
-        ],
-      },
-      {
-        id: 'default_aql',
-        label: i18n.t('pages.quality_template_page.aql'),
-        type: 'number',
-        defaultValue: 1.0,
-        description: i18n.t('pages.quality_template_page.aql_desc'),
-      },
-      {
         id: 'require_measurement',
         label: i18n.t('pages.quality_template_page.measurement'),
         type: 'switch',
