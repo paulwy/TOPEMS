@@ -61,7 +61,7 @@ ALL_VERSIONS=(20261128005000 20261127260000 20261127270000 20261128005500 202611
 # 与本批无关的 pending 版本统一显式 defer：按仓库实际文件动态计算，
 # 避免并行分支新增迁移后硬编码清单失效（apply-forward 遇到清单外 pending 会硬失败）。
 compute_other_pending() {
-  local wm applied_file out=() v f
+  local exclude="$1" wm applied_file out=() v f
   wm="$(WATERMARK)"
   applied_file="$(mktemp)"
   "${PSQL[@]}" -c "select version from public._sqlx_migrations where success" > "$applied_file"
@@ -69,13 +69,14 @@ compute_other_pending() {
     v="$(basename "$f" | cut -c1-14)"
     [ "$v" \> "$wm" ] || continue
     grep -qx "$v" "$applied_file" && continue
-    case " ${ALL_VERSIONS[*]} " in *" $v "*) continue ;; esac
+    [ "$v" = "$exclude" ] && continue
     out+=("$v")
   done
   rm -f "$applied_file"
   (IFS=,; echo "${out[*]}")
 }
-OTHER_PENDING="$(compute_other_pending)"
+# 每步单独计算：把「除当前目标外」的所有 pending 显式 defer，避免清单外 pending 硬失败
+OTHER_PENDING=""
 
 print_plan() {
   local wm; wm="$(WATERMARK)"
@@ -146,6 +147,7 @@ case "$MODE" in
 
     # 1) B2（正向）
     if [ "$(APPLIED 20261128005000)" != "1" ]; then
+      OTHER_PENDING="$(compute_other_pending 20261128005000)"
       PROD_CHANGE_TICKET="$(ticket_for 20261128005000)" bash scripts/migration/apply-forward.sh \
         --db "$DB" --prod --only 20261128005000 --defer "$OTHER_PENDING" || fail_stop 20261128005000
     fi
@@ -161,6 +163,7 @@ case "$MODE" in
     # 4)-6) wave3~5（正向）
     for v in 20261128005500 20261128005600 20261128005700; do
       if [ "$(APPLIED "$v")" != "1" ]; then
+        OTHER_PENDING="$(compute_other_pending "$v")"
         PROD_CHANGE_TICKET="$(ticket_for "$v")" bash scripts/migration/apply-forward.sh \
           --db "$DB" --prod --only "$v" --defer "$OTHER_PENDING" || fail_stop "$v"
       fi
@@ -169,6 +172,7 @@ case "$MODE" in
     # 7)-8) wave6 + 结构收敛（wave6 含 DROP POLICY，需 allow-destructive）
     for v in 20261201000000 20261201001000; do
       if [ "$(APPLIED "$v")" != "1" ]; then
+        OTHER_PENDING="$(compute_other_pending "$v")"
         args=(--db "$DB" --prod --only "$v" --defer "$OTHER_PENDING")
         [ "$v" = "20261201000000" ] && args+=(--allow-destructive="$v")
         PROD_CHANGE_TICKET="$(ticket_for "$v")" bash scripts/migration/apply-forward.sh "${args[@]}" || fail_stop "$v"
