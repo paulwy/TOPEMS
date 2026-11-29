@@ -103,7 +103,12 @@
     "mobile": {
       "schema": "mobile",
       "search_path": "mobile, public",
-      "allow": []
+      "allow": [
+        "iam"
+      ],
+      "allow_notes": {
+        "iam": "只读：审批委托/模板回显按 user_id 取 username/full_name（iam.users 是身份权威表，无 tenant_id，全局身份目录）；只做展示名解析，不写、不鉴权。"
+      }
     },
     "monitor": {
       "schema": "public",

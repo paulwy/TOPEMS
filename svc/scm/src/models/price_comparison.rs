@@ -188,6 +188,7 @@ mod tests {
     #[test]
     fn create_supplier_quote_request_serde_roundtrip() {
         let req = CreateSupplierQuoteRequest {
+            inquiry_id: None,
             supplier_id: fixed_uuid(),
             delivery_days: Some(5),
             valid_until: Some(fixed_dt()),
@@ -263,7 +264,7 @@ mod tests {
         let req = CreatePriceComparisonRequest {
             inquiry_id: None,
             recommended_supplier_id: fixed_uuid(),
-            recommended_quote_id: fixed_uuid(),
+            recommended_quote_id: Some(fixed_uuid()),
             quality_score: Some(90.0),
             price_score: Some(95.0),
             delivery_score: Some(80.0),
@@ -287,7 +288,7 @@ mod tests {
         let req = CreatePriceComparisonRequest {
             inquiry_id: None,
             recommended_supplier_id: fixed_uuid(),
-            recommended_quote_id: fixed_uuid(),
+            recommended_quote_id: Some(fixed_uuid()),
             quality_score: None,
             price_score: None,
             delivery_score: None,

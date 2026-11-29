@@ -1080,32 +1080,31 @@ pub async fn refresh_token(
     // 续期沿用原会话（session_id 不为空时）；空值（历史 token）则新建会话行
     let refresh_session_id: Option<Uuid> = row.get("refresh_session_id");
     let session_id_res: Result<Uuid, sqlx::Error> = match refresh_session_id {
-        Some(sid) => {
-            sqlx::query(
-                "UPDATE public.core_sessions
+        Some(sid) => sqlx::query(
+            "UPDATE public.core_sessions
                  SET token_hash = $2, expires_at = $3, last_active_at = NOW()
                  WHERE id = $1 AND user_id = $4 AND deleted_at IS NULL",
-            )
-            .bind(sid)
-            .bind(&access_token_hash)
-            .bind(access_expires_at)
-            .bind(user_id)
-            .execute(&mut *tx)
-            .await
-            .map(|_| sid)
-        }
-        None => sqlx::query_scalar(
-            "INSERT INTO public.core_sessions (user_id, tenant_id, token_hash, expires_at)
-             VALUES ($1, $2, $3, $4) RETURNING id",
         )
-        .bind(user_id)
-        .bind(tenant_uuid)
+        .bind(sid)
         .bind(&access_token_hash)
         .bind(access_expires_at)
-        .fetch_one(&mut *tx)
-        .await,
-    }
-    ;
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map(|_| sid),
+        None => {
+            sqlx::query_scalar(
+                "INSERT INTO public.core_sessions (user_id, tenant_id, token_hash, expires_at)
+             VALUES ($1, $2, $3, $4) RETURNING id",
+            )
+            .bind(user_id)
+            .bind(tenant_uuid)
+            .bind(&access_token_hash)
+            .bind(access_expires_at)
+            .fetch_one(&mut *tx)
+            .await
+        }
+    };
     let session_id: Uuid = match session_id_res {
         Ok(sid) => sid,
         Err(e) => {
@@ -1146,7 +1145,6 @@ pub async fn refresh_token(
         )
             .into_response();
     }
-
 
     match tx.commit().await {
         Ok(_) => {
@@ -1859,9 +1857,11 @@ pub async fn list_sessions(
                 let hash = hash_token(&t);
                 let mut tx = match state.pool.begin().await {
                     Ok(tx) => tx,
-                    Err(_) => return Json(serde_json::json!({
-                        "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
-                    })),
+                    Err(_) => {
+                        return Json(serde_json::json!({
+                            "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
+                        }))
+                    }
                 };
                 let _ = sqlx::query(
                     "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",

@@ -14,7 +14,10 @@ use topems_shared_service_client::service_client::trait_api::{ServiceApi, TypedS
 use super::auth_utils::extract_bearer_token;
 
 /// 用同一 base_url 新建一个不带任何系统通道标记的客户端，并注入当前用户 token。
-pub fn user_scoped_client<T>(client: &TypedServiceClient<T>, headers: &HeaderMap) -> TypedServiceClient<T>
+pub fn user_scoped_client<T>(
+    client: &TypedServiceClient<T>,
+    headers: &HeaderMap,
+) -> TypedServiceClient<T>
 where
     T: ServiceApi + Default + Clone,
 {

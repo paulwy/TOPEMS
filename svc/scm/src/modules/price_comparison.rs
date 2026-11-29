@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::supplier_quote_status::SupplierQuoteStatus;
@@ -482,7 +483,7 @@ struct QuoteLine {
 
 /// 按询价明细行解析报价行：校验归属、取询价数量、算行小计与合计
 async fn resolve_quote_lines(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     inquiry_id: Uuid,
     tenant_id: Uuid,
     items: &[CreateQuoteItemRequest],
@@ -518,8 +519,14 @@ async fn resolve_quote_lines(
 
         let unit_price = Decimal::try_from(item.unit_price)
             .map_err(|_| TopemsError::ValidationFailed("单价格式不正确".to_string()))?;
-        let unit_f64 = unit_price.to_string().parse::<f64>().unwrap_or(0.0);
-        let qty_f64 = quantity.to_string().parse::<f64>().unwrap_or(0.0);
+        let unit_f64 = unit_price
+            .to_string()
+            .parse::<f64>()
+            .map_err(|e| TopemsError::internal("单价转换失败", e))?;
+        let qty_f64 = quantity
+            .to_string()
+            .parse::<f64>()
+            .map_err(|e| TopemsError::internal("询价数量转换失败", e))?;
         let line_total = Decimal::try_from(unit_f64 * qty_f64)
             .map_err(|_| TopemsError::ValidationFailed("行小计计算失败".to_string()))?;
         total += line_total;
@@ -537,7 +544,7 @@ async fn resolve_quote_lines(
 }
 
 async fn insert_quote_lines(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     quote_id: Uuid,
     tenant_id: Uuid,
     lines: &[QuoteLine],
@@ -564,10 +571,7 @@ async fn insert_quote_lines(
     Ok(())
 }
 
-async fn next_quote_no(
-    txn: &mut sqlx::PgConnection,
-    tenant_id: Uuid,
-) -> Result<String, sqlx::Error> {
+async fn next_quote_no(txn: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<String, sqlx::Error> {
     let base = Utc::now().format("QT-%Y%m%d%H%M%S").to_string();
     let exists: Option<i32> = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -616,6 +620,15 @@ pub async fn create_quote(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 报价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("报价单租户作用域创建失败", e));
+        }
+    };
+
     // 1. 挂询价单时校验询价单状态：只有已发布 / 已完成才允许供应商报价
     if let Some(inquiry_id) = req.inquiry_id {
         let inquiry = sqlx::query_as::<_, (String, String)>(only_own_schema_query!(
@@ -624,7 +637,7 @@ pub async fn create_quote(
         ))
         .bind(inquiry_id)
         .bind(tenant_bind)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         match inquiry {
@@ -651,7 +664,7 @@ pub async fn create_quote(
 
     let (total, lines) = match req.inquiry_id {
         Some(inquiry_id) => {
-            match resolve_quote_lines(txn, inquiry_id, tenant_bind, &req.items).await {
+            match resolve_quote_lines(&mut scope, inquiry_id, tenant_bind, &req.items).await {
                 Ok(v) => v,
                 Err(e) => return ApiResponse::from(e),
             }
@@ -660,7 +673,7 @@ pub async fn create_quote(
     };
 
     let id = Uuid::new_v4();
-    let quote_no = match next_quote_no(txn, tenant_bind).await {
+    let quote_no = match next_quote_no(&mut scope, tenant_bind).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("生成报价单号失败", e)),
     };
@@ -689,23 +702,26 @@ pub async fn create_quote(
     .bind(now)
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     if let Err(e) = result {
+        drop(scope);
         if let Some(t) = guard.take() {
             let _ = t.rollback().await;
         }
         return ApiResponse::from(TopemsError::internal("创建报价单失败", e));
     }
 
-    if let Err(e) = insert_quote_lines(txn, id, tenant_bind, &lines, now).await {
+    if let Err(e) = insert_quote_lines(&mut scope, id, tenant_bind, &lines, now).await {
+        drop(scope);
         if let Some(t) = guard.take() {
             let _ = t.rollback().await;
         }
         return ApiResponse::from(e);
     }
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("rls commit failed: {}", e);
@@ -847,6 +863,15 @@ pub async fn update_quote(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 报价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("报价单租户作用域创建失败", e));
+        }
+    };
+
     // 原单：只允许草稿修改，且不允许改挂其它询价单
     let current = sqlx::query_as::<_, (Option<Uuid>, String)>(only_own_schema_query!(
         "scm",
@@ -855,7 +880,7 @@ pub async fn update_quote(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let (current_inquiry_id, status) = match current {
@@ -893,7 +918,7 @@ pub async fn update_quote(
             }
         };
         let (total, lines) =
-            match resolve_quote_lines(txn, inquiry_id, tenant_bind, &req.items).await {
+            match resolve_quote_lines(&mut scope, inquiry_id, tenant_bind, &req.items).await {
                 Ok(v) => v,
                 Err(e) => return ApiResponse::from(e),
             };
@@ -905,9 +930,10 @@ pub async fn update_quote(
         .bind(now)
         .bind(id)
         .bind(tenant_bind)
-        .execute(&mut **txn)
+        .execute(&mut scope)
         .await;
-        if let Err(e) = insert_quote_lines(txn, id, tenant_bind, &lines, now).await {
+        if let Err(e) = insert_quote_lines(&mut scope, id, tenant_bind, &lines, now).await {
+            drop(scope);
             if let Some(t) = guard.take() {
                 let _ = t.rollback().await;
             }
@@ -934,7 +960,7 @@ pub async fn update_quote(
         .bind(id)
         .bind(SupplierQuoteStatus::Draft.as_db_str())
         .bind(tenant_bind)
-        .execute(&mut **txn)
+        .execute(&mut scope)
         .await
     } else {
         sqlx::query(only_own_schema_query!(
@@ -953,12 +979,13 @@ pub async fn update_quote(
         .bind(id)
         .bind(SupplierQuoteStatus::Draft.as_db_str())
         .bind(tenant_bind)
-        .execute(&mut **txn)
+        .execute(&mut scope)
         .await
     };
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
@@ -1011,6 +1038,15 @@ pub async fn submit_quote(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 报价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("报价单租户作用域创建失败", e));
+        }
+    };
+
     // 没有明细的报价单提交后在比价里没法用，先挡掉
     let item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
@@ -1019,7 +1055,7 @@ pub async fn submit_quote(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
     if item_count == 0 {
@@ -1041,9 +1077,10 @@ pub async fn submit_quote(
     .bind(tenant_bind)
     .bind(SupplierQuoteStatus::Submitted.as_db_str())
     .bind(SupplierQuoteStatus::Draft.as_db_str())
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("rls commit failed: {}", e);
@@ -1094,6 +1131,15 @@ pub async fn delete_quote(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 报价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("报价单租户作用域创建失败", e));
+        }
+    };
     let now = Utc::now();
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1105,7 +1151,7 @@ pub async fn delete_quote(
     .bind(id)
     .bind(SupplierQuoteStatus::Draft.as_db_str())
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
@@ -1118,9 +1164,10 @@ pub async fn delete_quote(
             .bind(now)
             .bind(id)
             .bind(tenant_bind)
-            .execute(&mut **txn)
+            .execute(&mut scope)
             .await;
 
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);

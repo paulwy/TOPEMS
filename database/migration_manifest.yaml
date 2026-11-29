@@ -3473,3 +3473,21 @@ pending_forward_patches:
     effect: "LIMS 维护记录外键改挂真实主表：lims.maintenance_records.instrument_id 由已废弃、全库无数据的 lims.instruments 改指 lims.qa_lab_instruments（/api/lims/instruments 实际读写的表），否则新建维护记录填任何真实仪器都 23503 永久 500"
     destructive_scan: "DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；仅换外键目标，不动数据；无 DELETE/TRUNCATE/DROP TABLE"
     note: "原版本 20261129120000 与已合入的 20261129120000_mobile_status_constraint_drift.sql 撞号（账本每版本只允许一条），本批改分配唯一时间戳 20261129150000 并登记（unregistered_pending 阻断 pre-push）"
+  - version: "20261128180000"
+    file: "database/migrations/20261128180000_ehs_sync_record_details.sql"
+    status: to_apply
+    effect: "新建 ehs.qa_ehs_sync_record_details（一次同步里每个实体一行：entity_id/type/operation/status + source/target jsonb 快照 + 失败原因），挂 tenant_id 软删与 RLS，补 GET /sync-records/{id}/details 的真实明细来源（此前只有头表，明细页恒空列表）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261128190000"
+    file: "database/migrations/20261128190000_iam_session_revocation.sql"
+    status: to_apply
+    effect: "public.core_refresh_tokens 补 session_id 关系列 + 索引，使 refresh token 归属到签发它的 core_sessions 行，支撑 POST /iam/auth/sessions/revoke-all 精确吊销其它会话（此前 refresh 与 session 无关联，注销实际不生效）"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128200000"
+    file: "database/migrations/20261128200000_mobile_approval_enhanced.sql"
+    status: to_apply
+    effect: "新建 mobile.approval_templates / mobile.approval_delegations（均带 tenant_id、软删、FORCE RLS 与租户隔离策略），给审批模板/委托的真实持久化模型，修复 POST /approvals/templates、POST /approvals/delegations 长期 404 与 GET 被 /approvals/{id} 通配吞成假匹配"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / DO 块加约束 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"

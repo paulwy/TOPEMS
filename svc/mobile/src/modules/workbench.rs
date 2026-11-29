@@ -157,7 +157,8 @@ pub async fn get_workbench_data(
 
     let today_attendance_status = check_attendance_status(&hrm_client, &headers, &user_id).await;
 
-    let today_production_output = get_today_production_output(&mes_client, &headers, &user_id).await;
+    let today_production_output =
+        get_today_production_output(&mes_client, &headers, &user_id).await;
 
     let today_quality_pass_rate = get_today_quality_pass_rate(&qms_client, &headers).await;
 

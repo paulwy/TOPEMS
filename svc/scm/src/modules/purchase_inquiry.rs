@@ -20,6 +20,7 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
@@ -124,10 +125,7 @@ fn inquiry_json(
     })
 }
 
-async fn next_inquiry_no(
-    txn: &mut sqlx::PgConnection,
-    tenant_id: Uuid,
-) -> Result<String, sqlx::Error> {
+async fn next_inquiry_no(txn: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<String, sqlx::Error> {
     let day = Utc::now().format("%Y%m%d").to_string();
     let prefix = format!("RFQ-{day}-");
     let existing: Vec<String> = sqlx::query_scalar(only_own_schema_query!(
@@ -153,7 +151,7 @@ async fn next_inquiry_no(
 
 /// 报价数量（只统计未删除的报价单）
 async fn count_quotes(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     inquiry_id: Uuid,
     tenant_id: Uuid,
 ) -> Result<i64, sqlx::Error> {
@@ -169,7 +167,7 @@ async fn count_quotes(
 }
 
 async fn load_items(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     inquiry_id: Uuid,
     tenant_id: Uuid,
 ) -> Result<Vec<PurchaseInquiryItemRow>, sqlx::Error> {
@@ -188,7 +186,7 @@ async fn load_items(
 
 /// 明细整体替换：软删旧行 + 插新行
 async fn replace_items(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     inquiry_id: Uuid,
     tenant_id: Uuid,
     items: &[InquiryItemInput],
@@ -244,7 +242,7 @@ async fn replace_items(
 }
 
 async fn fetch_inquiry(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     id: Uuid,
     tenant_id: Uuid,
 ) -> Result<PurchaseInquiryRow, TopemsError> {
@@ -301,7 +299,16 @@ async fn run_transition(
         Err(e) => return e.0,
     };
 
-    let current = match fetch_inquiry(txn, id, tenant_bind).await {
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
+    };
+
+    let current = match fetch_inquiry(&mut scope, id, tenant_bind).await {
         Ok(row) => row,
         Err(e) => return ApiResponse::from(e),
     };
@@ -312,7 +319,7 @@ async fn run_transition(
 
     // 发布前必须至少有一条明细，否则供应商拿不到可报价的行
     if action == "publish" {
-        let items = match load_items(txn, id, tenant_bind).await {
+        let items = match load_items(&mut scope, id, tenant_bind).await {
             Ok(v) => v,
             Err(e) => return ApiResponse::from(TopemsError::internal("查询询价明细失败", e)),
         };
@@ -334,11 +341,12 @@ async fn run_transition(
     .bind(id)
     .bind(&current.status)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
@@ -359,16 +367,6 @@ async fn run_transition(
 
 // ─────────────────────────── 端点 ───────────────────────────
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/inquiries",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn list_inquiries(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -387,6 +385,15 @@ pub async fn list_inquiries(
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
+    };
+
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
     };
 
     let page = params.page.unwrap_or(1).max(1);
@@ -421,7 +428,7 @@ pub async fn list_inquiries(
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let rows = match rows {
@@ -442,7 +449,7 @@ pub async fn list_inquiries(
     .bind(&search_pattern)
     .bind(&status_filter)
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -461,7 +468,7 @@ pub async fn list_inquiries(
         ))
         .bind(&ids)
         .bind(tenant_bind)
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
         .unwrap_or_default();
         for item in items {
@@ -479,7 +486,7 @@ pub async fn list_inquiries(
         ))
         .bind(&ids)
         .bind(tenant_bind)
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut scope)
         .await
         .unwrap_or_default();
         for (inquiry_id, count) in counts {
@@ -513,16 +520,6 @@ pub async fn list_inquiries(
     )
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/inquiries/{id}",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn get_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -543,33 +540,50 @@ pub async fn get_inquiry(
         Err(e) => return e.0,
     };
 
-    let row = match fetch_inquiry(txn, id, tenant_bind).await {
-        Ok(v) => v,
-        Err(e) => return ApiResponse::from(e),
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
     };
-    let items = match load_items(txn, id, tenant_bind).await {
+
+    let row = match fetch_inquiry(&mut scope, id, tenant_bind).await {
         Ok(v) => v,
-        Err(e) => return ApiResponse::from(TopemsError::internal("查询询价明细失败", e)),
+        Err(e) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(e);
+        }
     };
-    let quote_count = match count_quotes(txn, id, tenant_bind).await {
+    let items = match load_items(&mut scope, id, tenant_bind).await {
         Ok(v) => v,
-        Err(e) => return ApiResponse::from(TopemsError::internal("统计报价数量失败", e)),
+        Err(e) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("查询询价明细失败", e));
+        }
+    };
+    let quote_count = match count_quotes(&mut scope, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("统计报价数量失败", e));
+        }
     };
 
     let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
     ApiResponse::success(inquiry_json(&row, &refs, quote_count), "获取询价单成功")
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries",
-    responses(
-        (status = 200, description = "Created", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn create_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -591,6 +605,15 @@ pub async fn create_inquiry(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
+    };
+
     let title = req.title.trim().to_string();
     if title.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed(
@@ -606,7 +629,7 @@ pub async fn create_inquiry(
     };
 
     let id = Uuid::new_v4();
-    let inquiry_no = match next_inquiry_no(txn, tenant_bind).await {
+    let inquiry_no = match next_inquiry_no(&mut scope, tenant_bind).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("生成询价单号失败", e)),
     };
@@ -627,10 +650,11 @@ pub async fn create_inquiry(
     .bind(Uuid::parse_str(&claims.sub).ok())
     .bind(now)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     if let Err(e) = insert {
+        drop(scope);
         if let Some(t) = guard.take() {
             let _ = t.rollback().await;
         }
@@ -638,7 +662,8 @@ pub async fn create_inquiry(
     }
 
     if !req.items.is_empty() {
-        if let Err(e) = replace_items(txn, id, tenant_bind, &req.items, now).await {
+        if let Err(e) = replace_items(&mut scope, id, tenant_bind, &req.items, now).await {
+            drop(scope);
             if let Some(t) = guard.take() {
                 let _ = t.rollback().await;
             }
@@ -646,16 +671,32 @@ pub async fn create_inquiry(
         }
     }
 
-    let row = match fetch_inquiry(txn, id, tenant_bind).await {
+    let row = match fetch_inquiry(&mut scope, id, tenant_bind).await {
         Ok(v) => v,
-        Err(e) => return ApiResponse::from(e),
+        Err(e) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(e);
+        }
     };
-    let items = load_items(txn, id, tenant_bind).await.unwrap_or_default();
+    let items = match load_items(&mut scope, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::from(TopemsError::internal("查询询价明细失败", e));
+        }
+    };
     let payload = {
         let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
         inquiry_json(&row, &refs, 0)
     };
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("rls commit failed: {}", e);
@@ -665,16 +706,6 @@ pub async fn create_inquiry(
     ApiResponse::success(payload, "创建询价单成功")
 }
 
-#[utoipa::path(
-    put,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries/{id}",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn update_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -697,7 +728,16 @@ pub async fn update_inquiry(
         Err(e) => return e.0,
     };
 
-    let current = match fetch_inquiry(txn, id, tenant_bind).await {
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
+    };
+
+    let current = match fetch_inquiry(&mut scope, id, tenant_bind).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -744,21 +784,26 @@ pub async fn update_inquiry(
     .bind(now)
     .bind(id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match update {
         Ok(r) if r.rows_affected() > 0 => {}
         Ok(_) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "询价单已发布，不能修改".to_string(),
-            ))
+            ));
         }
         Err(e) => return ApiResponse::from(TopemsError::internal("更新询价单失败", e)),
     }
 
     if let Some(items) = req.items.as_deref() {
-        if let Err(e) = replace_items(txn, id, tenant_bind, items, now).await {
+        if let Err(e) = replace_items(&mut scope, id, tenant_bind, items, now).await {
+            drop(scope);
             if let Some(t) = guard.take() {
                 let _ = t.rollback().await;
             }
@@ -767,17 +812,24 @@ pub async fn update_inquiry(
     }
 
     // 结果要在提交前取好：RlsTxnCell 取走事务后不能再借
-    let row = match fetch_inquiry(txn, id, tenant_bind).await {
+    let row = match fetch_inquiry(&mut scope, id, tenant_bind).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let items = load_items(txn, id, tenant_bind).await.unwrap_or_default();
-    let quote_count = count_quotes(txn, id, tenant_bind).await.unwrap_or(0);
+    let items = match load_items(&mut scope, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询询价明细失败", e)),
+    };
+    let quote_count = match count_quotes(&mut scope, id, tenant_bind).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("统计报价数量失败", e)),
+    };
     let payload = {
         let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
         inquiry_json(&row, &refs, quote_count)
     };
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("rls commit failed: {}", e);
@@ -787,16 +839,6 @@ pub async fn update_inquiry(
     ApiResponse::success(payload, "更新询价单成功")
 }
 
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries/{id}",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn delete_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -818,6 +860,15 @@ pub async fn delete_inquiry(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 询价单租户作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("询价单租户作用域创建失败", e));
+        }
+    };
+
     let now = Utc::now();
     let result = sqlx::query(only_own_schema_query!(
         "scm",
@@ -827,7 +878,7 @@ pub async fn delete_inquiry(
     .bind(now)
     .bind(id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
@@ -840,9 +891,10 @@ pub async fn delete_inquiry(
             .bind(now)
             .bind(id)
             .bind(tenant_bind)
-            .execute(&mut **txn)
+            .execute(&mut scope)
             .await;
 
+            drop(scope);
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
@@ -858,16 +910,6 @@ pub async fn delete_inquiry(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries/{id}/publish",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn publish_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -877,16 +919,6 @@ pub async fn publish_inquiry(
     run_transition(&state, &claims, txn_arc, id, "publish").await
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries/{id}/close",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn close_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -896,16 +928,6 @@ pub async fn close_inquiry(
     run_transition(&state, &claims, txn_arc, id, "close").await
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/inquiries/{id}/cancel",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inquiry"
-)]
 pub async fn cancel_inquiry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
