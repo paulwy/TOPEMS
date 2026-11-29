@@ -163,3 +163,37 @@ after scopes       : ("<null>", "off")
   其中 wave1/wave2 走 `--apply-deferred`。
 - 23 条 skip 的后续处置需业务确认：6+1 张表的 `tenant_id` 为空行归属、平台共享策略是否改为显式只读白名单。
 - 第五波之后的存量结构问题：`public.search_recent` 等表缺 `tenant_id` 列，两端结构未收敛。
+
+### 9.5 生产投放结果（2026-11-29，本次完成）
+
+生产 `xingzhai-mini` 恢复可达后，按 dev 同序投放完成，账本水位 `20261127240000` → `20261201001000`。
+
+| 版本 | 内容 | 生产结果 |
+| --- | --- | --- |
+| `20261128005000` | B2 零租户业务数据归一化 | 成功（另 7 条 pending 显式 defer） |
+| `20261127260000` | wave1 mes/erp | 成功 |
+| `20261127270000` | wave2 crm/qms/finance/hrm | 成功 |
+| `20261128005500` | wave3 public | 成功 |
+| `20261128005600` | wave4 其余业务 schema | 成功 |
+| `20261128005700` | wave5 iam/core 身份底座 | 成功 |
+| `20261201000000` | wave6 目录表全局只读 + 租户严格写（原 `20261128005800`） | 成功（加缺列/缺表守卫后） |
+| `20261201001000` | `public.search_recent` 补 `tenant_id`（原 `20261128005900`） | 成功 |
+
+验收（生产 `topems_app` 三段语义 + 接口）：
+
+| 项 | 结果 |
+| --- | --- |
+| `crm.customers` / `mes.production_orders` / `public.core_menus`，无 GUC | `0 / 0 / 452` |
+| 同上，本租户 GUC | `5 / 7 / 452` |
+| 同上，`app.rls_system='on'` | `5 / 7 / 452` |
+| `/health`、admin 登录、零 UUID 残留 | `200` / `OK` / `0` |
+| 全库「未设 GUC 即全开」旁路 | `7` 条，全在豁免名册（`rls_global_read` 2、`rls_platform_read` 1、`*_platform_maintain`/`*_company_select` 4） |
+
+生产两处结构漂移由守卫吸收，未做破坏性对齐：`public.core_permissions` 无 `tenant_id` 列（只保留全局只读）、无 `doc_service` schema（跳过该段与后置断言）。
+
+### 9.6 仓库完整性事故与处置
+
+- `e87b7bbc9`（fix(stubs)，55 文件批量回退）误删了 wave6/5900 两条迁移、同名 rollback、manifest/checksums 登记与 `scripts/migration/deploy-rls-failclosed-prod.sh`。
+- 处置：内容从 `1b8b6b8c9` / `93573d120` 取回，因仓库水位已到 `20261129240000`，改号 `20261201000000` / `20261201001000`（内容逐字一致，dev 账本按改号平移、校验和重算）。
+- 发布脚本修了三处缺陷：defer 清单改为逐步动态计算（排除本轮目标）、`--allow-destructive` 真正传入 apply-forward、空清单在 `set -u` 下不再 unbound。
+- 遗留：生产仍有 23 条其他分支的 pending 迁移（`20261128010000`~`20261129240000`），本批一律显式 defer，需按各自分支节奏投放。
