@@ -3461,3 +3461,15 @@ pending_forward_patches:
     effect: "修 mobile 状态约束漂移：归一遗留值（active→pending、inactive/archived→cancelled）后重建 ck_push_notifications_status_standard（pending/sent/failed/cancelled）与 ck_mobile_tasks_status_standard（canonical 五态），解决旧 dump 升级库上 POST /push/notifications、/broadcast、POST /task 稳定 500"
     destructive_scan: "DO 块 + to_regclass 守护 + UPDATE（带 WHERE）+ WHILE DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "配套棘轮 svc/mobile/src/status_constraint_ratchet.rs；旧库克隆实测冒烟 111/114 → 114/114"
+  - version: "20261129140000"
+    file: "database/migrations/20261129140000_scm_comparison_inquiry_optional.sql"
+    status: to_apply
+    effect: "SCM 比价分析解绑询价单：scm.price_comparisons.inquiry_id 由 NOT NULL 放开为可空（系统内无询价单写入端点/页面，NOT NULL 让「新建比价分析」恒 23502 无法落库）"
+    destructive_scan: "单条 ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL（幂等，重复执行安全）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129150000"
+    file: "database/migrations/20261129150000_lims_maintenance_fk_to_qa_lab_instruments.sql"
+    status: to_apply
+    effect: "LIMS 维护记录外键改挂真实主表：lims.maintenance_records.instrument_id 由已废弃、全库无数据的 lims.instruments 改指 lims.qa_lab_instruments（/api/lims/instruments 实际读写的表），否则新建维护记录填任何真实仪器都 23503 永久 500"
+    destructive_scan: "DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；仅换外键目标，不动数据；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "原版本 20261129120000 与已合入的 20261129120000_mobile_status_constraint_drift.sql 撞号（账本每版本只允许一条），本批改分配唯一时间戳 20261129150000 并登记（unregistered_pending 阻断 pre-push）"
