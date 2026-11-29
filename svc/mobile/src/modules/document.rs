@@ -355,10 +355,10 @@ pub async fn get_document(
 }
 
 /// 新建文档（前端 POST /documents）
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/documents",
     tag = "mobile",
     responses(
@@ -469,10 +469,10 @@ pub async fn create_document(
 }
 
 /// 更新文档（前端 PUT /documents/{id}）
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/documents/{id}",
     tag = "mobile",
     responses(
@@ -570,10 +570,10 @@ pub async fn update_document(
 }
 
 /// 删除文档（前端 DELETE /documents/{id}）
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/documents/{id}",
     tag = "mobile",
     responses(

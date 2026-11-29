@@ -3587,3 +3587,9 @@ pending_forward_patches:
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/ALTER/GRANT"
     note: "B390 登记：e4e5f66f4 职业病写接口真实依赖已归档表，恢复定义并纳入 RLS 门禁"
     note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201010000"
+    file: "database/migrations/20261201010000_mobile_write_permission_split.sql"
+    status: to_apply
+    effect: "B391 移动端写门细码入字典：mobile:approval:write / mobile:device:manage / mobile:settings:write / mobile:write / mobile:read / mobile:delete，授权 admin+superadmin"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT ... WHERE NOT EXISTS core_permissions + core_role_permissions"
+    note: "B391 登记：写门由「非只读即 mobile:admin」拆为按路径细码"

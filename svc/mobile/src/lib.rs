@@ -7,3 +7,6 @@ pub mod shared;
 
 #[cfg(test)]
 pub mod status_constraint_ratchet;
+
+#[cfg(test)]
+pub mod mobile_write_permission_ratchet;

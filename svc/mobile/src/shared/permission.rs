@@ -30,49 +30,49 @@ impl MobilePermission {
     pub fn to_shared(&self) -> SharedModulePermission {
         match self {
             MobilePermission::PatrolRead => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Read)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Read)
             }
             MobilePermission::PatrolWrite => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::PatrolDelete => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Delete)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Delete)
             }
             MobilePermission::ScanRead => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Read)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Read)
             }
             MobilePermission::ScanWrite => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::ScanDelete => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Delete)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Delete)
             }
             MobilePermission::TaskRead => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Read)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Read)
             }
             MobilePermission::TaskWrite => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::TaskDelete => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Delete)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Delete)
             }
             MobilePermission::TaskAssign => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::DeviceRegister => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::DeviceManage => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Admin)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Admin)
             }
             MobilePermission::OfflineSync => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Write)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Write)
             }
             MobilePermission::StatsView => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Read)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Read)
             }
             MobilePermission::Manage => {
-                SharedModulePermission::new(ModuleCode::System, PermissionAction::Admin)
+                SharedModulePermission::new(ModuleCode::Mobile, PermissionAction::Admin)
             }
         }
     }

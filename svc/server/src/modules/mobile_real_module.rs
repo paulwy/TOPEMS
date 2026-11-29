@@ -161,9 +161,11 @@ impl Module for MobileRealModule {
     }
 }
 
-/// 移动端写操作的独立权限点：模块门只负责「能进移动端」，读接口持有任一
-/// `mobile:` 前缀码即可；非只读方法仍要求 `mobile:admin`（审批、设备控制、
-/// 媒体上传、离线同步等敏感动作）。与独立部署 `svc/mobile/src/main.rs` 同口径。
+/// 移动端写操作的独立权限点：与独立部署 `svc/mobile/src/main.rs` 共用同一份
+/// 路径→权限码映射（`topems_shared_auth::permission::mobile_write_denial`），
+/// 避免两侧口径漂移后从 :8099 绕过 :8070 的动作门。
+/// 细分：`/approvals*` → mobile:approval:write、`/devices*|/push*` → mobile:device:manage、
+/// 个人设置类 → mobile:settings:write、其余业务写 → mobile:write；`mobile:admin` 仍是伞码。
 async fn require_mobile_write(
     req: axum::extract::Request,
     next: axum::middleware::Next,
@@ -172,18 +174,20 @@ async fn require_mobile_write(
     if matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS) {
         return next.run(req).await;
     }
-    let allowed = req
-        .extensions()
-        .get::<Claims>()
-        .map(|c| c.has_permission("mobile:admin"))
-        .unwrap_or(false);
-    if allowed {
-        return next.run(req).await;
+    let path = req.uri().path().to_string();
+    let denial = topems_shared_auth::permission::mobile_write_denial(
+        req.extensions().get::<Claims>(),
+        &path,
+    );
+    if let Some(need) = denial {
+        return (
+            axum::http::StatusCode::FORBIDDEN,
+            [(axum::http::header::CONTENT_TYPE, "application/json")],
+            format!(
+                r#"{{"success":false,"message":"权限不足：需要移动端权限（{need}）","code":403}}"#
+            ),
+        )
+            .into_response();
     }
-    (
-        axum::http::StatusCode::FORBIDDEN,
-        [(axum::http::header::CONTENT_TYPE, "application/json")],
-        r#"{"success":false,"message":"权限不足：需要移动端管理员权限（mobile:admin）","code":403}"#,
-    )
-        .into_response()
+    next.run(req).await
 }

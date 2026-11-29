@@ -1086,10 +1086,10 @@ async fn list_scan_records(
     )
 }
 
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/scan-records",
     tag = "mobile",
     responses(
@@ -1178,10 +1178,10 @@ async fn list_photo_evidences(
     )
 }
 
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/photo-evidences",
     tag = "mobile",
     responses(
@@ -1270,10 +1270,10 @@ async fn list_audio_recordings(
     )
 }
 
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/audio-recordings",
     tag = "mobile",
     responses(
@@ -1362,10 +1362,10 @@ async fn list_video_recordings(
     )
 }
 
-// gate: admin-only —— 非只读方法按 main.rs 网关口径要求 mobile:admin（读接口只要任一 mobile: 前缀码）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["mobile:admin"])),
+    security(("BearerAuth" = ["mobile:write"])),
     path = "/api/mobile/video-recordings",
     tag = "mobile",
     responses(
