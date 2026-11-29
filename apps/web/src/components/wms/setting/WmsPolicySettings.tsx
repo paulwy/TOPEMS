@@ -1,7 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Settings } from 'lucide-react';
-import { PageContainer } from '@/components/common';
 import { SettingsPageTemplate, type SettingSection } from '@/components/templates';
 import i18n from '@/i18n';
 import { logger } from '@/utils/logger';
@@ -293,26 +292,20 @@ export const WmsPolicySettings: React.FC<WmsPolicySettingsProps> = ({
   };
 
   return (
-    <PageContainer
+    <SettingsPageTemplate
       title={title}
       subtitle={subtitle}
-      padding={false}
-      maxWidth={false}
-    >
-      <SettingsPageTemplate
-        title={title}
-        description={
-          configured
-            ? description ?? title
-            : `${description ?? title}（${t('not_configured')}）`
-        }
-        icon={<Settings size={24} />}
-        sections={sections}
-        loading={query.isLoading}
-        saving={mutation.isPending}
-        onSave={handleSave}
-      />
-    </PageContainer>
+      description={
+        configured
+          ? description ?? title
+          : `${description ?? title}（${t('not_configured')}）`
+      }
+      icon={<Settings size={24} />}
+      sections={sections}
+      loading={query.isLoading}
+      saving={mutation.isPending}
+      onSave={handleSave}
+    />
   );
 };
 

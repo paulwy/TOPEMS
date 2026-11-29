@@ -3024,5 +3024,6 @@
   "mes.material_return.k38": "Return Details",
   "mes.material_return.k39": "Add Material",
   "mes.material_return.k40": "Work Order",
-  "mes.material_return.k41": "Return Warehouse"
+  "mes.material_return.k41": "Return Warehouse",
+  "mes.settings.not_configured": "Not configured yet — showing defaults"
 }

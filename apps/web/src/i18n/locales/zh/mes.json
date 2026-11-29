@@ -1752,5 +1752,6 @@
   "mes.material_return.k38": "退料明细",
   "mes.material_return.k39": "添加物料",
   "mes.material_return.k40": "工单",
-  "mes.material_return.k41": "退料仓库"
+  "mes.material_return.k41": "退料仓库",
+  "mes.settings.not_configured": "尚未配置，当前显示默认值"
 }
