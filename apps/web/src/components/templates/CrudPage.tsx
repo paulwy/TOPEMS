@@ -1379,7 +1379,25 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 // 带上实体名与记录标识（W5/A-12）：能取到 id 就用带对象名的话术，
                 // 否则退回通用文案，避免弹窗只剩“消息”这类跨模块默认词
                 const raw = deleteTarget[idField];
-                const name = raw ? `${schema.title} ${String(raw)}` : '';
+                // 优先展示人能读懂的字段（名称/编号/姓名），再退回主键，避免只剩一串 UUID
+                const readableKeys = [
+                  'title',
+                  'name',
+                  'record_no',
+                  'plan_no',
+                  'code',
+                  'employee_name',
+                ];
+                const readable = readableKeys
+                  .map((key) => (deleteTarget as Record<string, unknown>)[key])
+                  .find((value) => typeof value === 'string' && value.trim().length > 0) as
+                  | string
+                  | undefined;
+                const name = readable
+                  ? `${schema.title} ${readable}`
+                  : raw
+                    ? `${schema.title} ${String(raw)}`
+                    : '';
                 return name
                   ? t('common.confirm_delete_named', { name })
                   : t('common.confirm_delete_message', i18n.t('components.crud_page.k36'));

@@ -25,20 +25,18 @@ export interface HealthCheckPlan {
   id: string;
   plan_no: string;
   title: string;
-  check_type: string;
-  category: string;
   description: string | null;
-  check_date: string | null;
+  exam_type: string;
+  plan_date: string | null;
   end_date: string | null;
   location: string | null;
   hospital: string | null;
-  participants: string[] | null;
-  hazard_factors: string[] | null;
-  checkitems: string[] | null;
-  status: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
+  participants_count: number | null;
+  status: 'planned' | 'ongoing' | 'completed' | 'cancelled';
+  organizer: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 interface HealthCheckResultItem {
@@ -56,35 +54,51 @@ export interface HealthCheckRecord {
   plan_id: string | null;
   employee_id: string;
   employee_name: string;
-  check_type: string;
-  check_date: string | null;
+  department: string | null;
+  position: string | null;
+  exam_type: string;
+  exam_date: string | null;
   hospital: string | null;
-  checkitems: string[] | null;
-  results: HealthCheckResultItem[];
-  conclusion: string | null;
-  abnormalitems: string[] | null;
-  suggestions: string | null;
-  follow_up_required: boolean;
-  status: 'pending' | 'completed' | 'abnormal' | 'follow_up';
+  overall_result: string;
+  blood_pressure: string | null;
+  heart_rate: number | null;
+  vision: string | null;
+  hearing: string | null;
+  lung_function: string | null;
+  liver_function: string | null;
+  kidney_function: string | null;
+  blood_routine: string | null;
+  urine_routine: string | null;
+  chest_xray: string | null;
+  ecg: string | null;
+  abnormal_items: string[] | null;
+  diagnosis: string | null;
+  doctor_advice: string | null;
+  doctor: string | null;
   attachments: string[] | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 export interface Contraindication {
   id: string;
   employee_id: string;
   employee_name: string;
+  department: string | null;
+  position: string | null;
   contraindication_type: string;
   description: string | null;
-  hazard_factor: string | null;
   diagnosed_at: string | null;
-  diagnosis_hospital: string | null;
-  status: 'active' | 'recovered' | 'permanent';
-  restrictions: string | null;
-  attachments: string[] | null;
-  created_at: string;
-  updated_at: string;
+  hospital: string | null;
+  status: 'active' | 'inactive' | 'archived';
+  work_restriction: string | null;
+  advised_position: string | null;
+  follow_up_date: string | null;
+  remarks: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 export interface CreateHealthRecordRequest {
@@ -120,87 +134,107 @@ export interface UpdateHealthRecordRequest {
 
 export interface CreateHealthCheckPlanRequest {
   title: string;
-  check_type: string;
-  category: string;
+  exam_type: string;
   description?: string | null;
-  check_date?: string | null;
+  plan_date?: string | null;
   end_date?: string | null;
   location?: string | null;
   hospital?: string | null;
-  participants?: string[] | null;
-  hazard_factors?: string[] | null;
-  checkitems?: string[] | null;
-  status?: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
+  participants_count?: number | null;
+  organizer?: string | null;
 }
 
 export interface UpdateHealthCheckPlanRequest {
   title?: string;
-  check_type?: string;
-  category?: string;
+  exam_type?: string;
   description?: string | null;
-  check_date?: string | null;
+  plan_date?: string | null;
   end_date?: string | null;
   location?: string | null;
   hospital?: string | null;
-  participants?: string[] | null;
-  hazard_factors?: string[] | null;
-  checkitems?: string[] | null;
-  status?: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
+  participants_count?: number | null;
+  organizer?: string | null;
+  status?: 'planned' | 'ongoing' | 'completed' | 'cancelled';
 }
 
 export interface CreateHealthCheckRecordRequest {
   plan_id?: string | null;
   employee_id: string;
   employee_name: string;
-  check_type: string;
-  check_date?: string | null;
+  department?: string | null;
+  position?: string | null;
+  exam_type: string;
+  exam_date?: string | null;
   hospital?: string | null;
-  checkitems?: string[] | null;
-  results?: HealthCheckResultItem[];
-  conclusion?: string | null;
-  abnormalitems?: string[] | null;
-  suggestions?: string | null;
-  follow_up_required?: boolean;
-  status?: 'pending' | 'completed' | 'abnormal' | 'follow_up';
-  attachments?: string[] | null;
+  overall_result: string;
+  blood_pressure?: string | null;
+  heart_rate?: number | null;
+  vision?: string | null;
+  hearing?: string | null;
+  lung_function?: string | null;
+  liver_function?: string | null;
+  kidney_function?: string | null;
+  blood_routine?: string | null;
+  urine_routine?: string | null;
+  chest_xray?: string | null;
+  ecg?: string | null;
+  abnormal_items?: string[] | string | null;
+  diagnosis?: string | null;
+  doctor_advice?: string | null;
+  doctor?: string | null;
 }
 
 export interface UpdateHealthCheckRecordRequest {
-  check_type?: string;
-  check_date?: string | null;
+  plan_id?: string | null;
+  department?: string | null;
+  position?: string | null;
+  exam_date?: string | null;
   hospital?: string | null;
-  checkitems?: string[] | null;
-  results?: HealthCheckResultItem[];
-  conclusion?: string | null;
-  abnormalitems?: string[] | null;
-  suggestions?: string | null;
-  follow_up_required?: boolean;
-  status?: 'pending' | 'completed' | 'abnormal' | 'follow_up';
-  attachments?: string[] | null;
+  overall_result?: string;
+  blood_pressure?: string | null;
+  heart_rate?: number | null;
+  vision?: string | null;
+  hearing?: string | null;
+  lung_function?: string | null;
+  liver_function?: string | null;
+  kidney_function?: string | null;
+  blood_routine?: string | null;
+  urine_routine?: string | null;
+  chest_xray?: string | null;
+  ecg?: string | null;
+  abnormal_items?: string[] | string | null;
+  diagnosis?: string | null;
+  doctor_advice?: string | null;
+  doctor?: string | null;
 }
 
 export interface CreateContraindicationRequest {
   employee_id: string;
   employee_name: string;
   contraindication_type: string;
+  department?: string | null;
+  position?: string | null;
   description?: string | null;
-  hazard_factor?: string | null;
   diagnosed_at?: string | null;
-  diagnosis_hospital?: string | null;
-  restrictions?: string | null;
-  attachments?: string[] | null;
-  status?: 'active' | 'recovered' | 'permanent';
+  hospital?: string | null;
+  work_restriction?: string | null;
+  advised_position?: string | null;
+  follow_up_date?: string | null;
+  remarks?: string | null;
 }
 
 export interface UpdateContraindicationRequest {
   contraindication_type?: string;
   description?: string | null;
-  hazard_factor?: string | null;
+  department?: string | null;
+  position?: string | null;
   diagnosed_at?: string | null;
-  diagnosis_hospital?: string | null;
-  status?: 'active' | 'recovered' | 'permanent';
-  restrictions?: string | null;
-  attachments?: string[] | null;
+  hospital?: string | null;
+  work_restriction?: string | null;
+  advised_position?: string | null;
+  follow_up_date?: string | null;
+  remarks?: string | null;
+  status?: 'active' | 'inactive' | 'archived';
 }
 
 export interface HealthRecordListQueryParams extends ListQueryParams {
@@ -210,23 +244,23 @@ export interface HealthRecordListQueryParams extends ListQueryParams {
 }
 
 export interface HealthCheckPlanListQueryParams extends ListQueryParams {
-  check_type?: string;
-  category?: string;
+  exam_type?: string;
   status?: string;
+  keyword?: string;
 }
 
 export interface HealthCheckRecordListQueryParams extends ListQueryParams {
   employee_id?: string;
-  check_type?: string;
+  plan_id?: string;
+  exam_type?: string;
   status?: string;
-  start_date?: string;
-  end_date?: string;
+  keyword?: string;
 }
 
 export interface ContraindicationListQueryParams extends ListQueryParams {
   employee_id?: string;
   status?: string;
-  hazard_factor?: string;
+  keyword?: string;
 }
 
 // ============ Occupational Disease Types ============

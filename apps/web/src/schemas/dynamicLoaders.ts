@@ -285,3 +285,12 @@ export async function loadScmIncomingNoticeOptions(): Promise<SelectOption[]> {
     'notice_no',
   ]);
 }
+
+/** EHS 体检计划（ehs.qa_ehs_health_exam_plans）：体检记录挂计划外键 */
+export async function loadEhsCheckPlanOptions(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/occupational-health/check-plans');
+  return toOptions(pickRows((res as { data?: unknown })?.data, ['items', 'plans']), [
+    'title',
+    'plan_no',
+  ]);
+}

@@ -1,6 +1,13 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
 
+/**
+ * 体检计划（ehs.qa_ehs_health_exam_plans）
+ *
+ * 字段与后端 `svc/ehs/src/modules/occupational_health.rs` 的
+ * `/occupational-health/check-plans` DTO 严格一致：写入已落地为真实 SQL，
+ * 编号 HEP-YYYYMMDD-NNN 由服务端生成。
+ */
 export const healthCheckPlanSchema: EntitySchema = {
   entity: 'ehsHealthCheckPlan',
   title: i18n.t('ehs.health_check_plan.k0'),
@@ -11,7 +18,6 @@ export const healthCheckPlanSchema: EntitySchema = {
     resource: 'checkPlans',
   },
 
-  // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'ehs:check',
 
   fields: [
@@ -20,13 +26,8 @@ export const healthCheckPlanSchema: EntitySchema = {
       label: i18n.t('ehs.health_check_plan.k2'),
       type: 'text',
       readonlyOnEdit: true,
-      listWidth: 140,
       hideInForm: true,
-      visibleWhen: () => false,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.plan_no as string | null | undefined;
-        return v || '-';
-      },
+      listWidth: 150,
       validation: [{ type: 'maxLength', value: 64 }],
     },
     {
@@ -35,33 +36,27 @@ export const healthCheckPlanSchema: EntitySchema = {
       type: 'text',
       required: true,
       sortable: true,
-      listWidth: 200,
+      listWidth: 220,
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'check_type',
+      name: 'exam_type',
       label: i18n.t('ehs.health_check_plan.k4'),
-      type: 'text',
+      type: 'select',
+      required: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.check_type as string | null | undefined;
-        return v || '-';
+      options: {
+        type: 'static',
+        options: [
+          { value: '上岗前', label: i18n.t('ehs.health_check_plan.k26') },
+          { value: '在岗期间', label: i18n.t('ehs.health_check_plan.k27') },
+          { value: '离岗时', label: i18n.t('ehs.health_check_plan.k28') },
+          { value: '应急检查', label: i18n.t('ehs.health_check_plan.k29') },
+        ],
       },
-      validation: [{ type: 'maxLength', value: 64 }],
     },
     {
-      name: 'category',
-      label: i18n.t('ehs.health_check_plan.k5'),
-      type: 'text',
-      listWidth: 120,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.category as string | null | undefined;
-        return v || '-';
-      },
-      validation: [{ type: 'maxLength', value: 64 }],
-    },
-    {
-      name: 'check_date',
+      name: 'plan_date',
       label: i18n.t('ehs.health_check_plan.k6'),
       type: 'date',
       listWidth: 120,
@@ -70,97 +65,84 @@ export const healthCheckPlanSchema: EntitySchema = {
       name: 'end_date',
       label: i18n.t('ehs.health_check_plan.k7'),
       type: 'date',
-      listWidth: 120,
       showInList: false,
+    },
+    {
+      name: 'participants_count',
+      label: i18n.t('ehs.health_check_plan.k10'),
+      type: 'number',
+      listWidth: 100,
     },
     {
       name: 'location',
       label: i18n.t('ehs.health_check_plan.k8'),
       type: 'text',
-      listWidth: 140,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.location as string | null | undefined;
-        return v || '-';
-      },
+      showInList: false,
+      validation: [{ type: 'maxLength', value: 256 }],
     },
     {
       name: 'hospital',
       label: i18n.t('ehs.health_check_plan.k9'),
       type: 'text',
-      listWidth: 140,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.hospital as string | null | undefined;
-        return v || '-';
-      },
+      listWidth: 160,
+      validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'participants',
-      label: i18n.t('ehs.health_check_plan.k10'),
-      type: 'textarea',
-      showInList: false,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.participants;
-        return Array.isArray(v) ? v.join(', ') || '-' : '-';
-      },
-    },
-    {
-      name: 'hazard_factors',
+      name: 'organizer',
       label: i18n.t('ehs.health_check_plan.k11'),
-      type: 'textarea',
-      showInList: false,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.hazard_factors;
-        return Array.isArray(v) ? v.join(', ') || '-' : '-';
-      },
+      type: 'text',
+      listWidth: 120,
+      validation: [{ type: 'maxLength', value: 64 }],
     },
     {
-      name: 'checkitems',
-      label: i18n.t('ehs.health_check_plan.k12'),
+      name: 'description',
+      label: i18n.t('ehs.health_check_plan.k5'),
       type: 'textarea',
       showInList: false,
-      renderCell: (row: Record<string, unknown>, _index: number) => {
-        const v = row.checkitems;
-        return Array.isArray(v) ? v.join(', ') || '-' : '-';
-      },
     },
     {
       name: 'status',
       label: i18n.t('ehs.health_check_plan.k13'),
       type: 'select',
-      defaultValue: 'draft',
+      defaultValue: 'planned',
+      listWidth: 110,
       options: {
         type: 'static',
         options: [
-          { value: 'draft', label: i18n.t('ehs.health_check_plan.k14') },
-          { value: 'published', label: i18n.t('ehs.health_check_plan.k15') },
-          { value: 'ongoing', label: i18n.t('ehs.health_check_plan.k16') },
-          { value: 'completed', label: i18n.t('ehs.health_check_plan.k17') },
-          { value: 'cancelled', label: i18n.t('ehs.health_check_plan.k18') },
+          { value: 'planned', label: i18n.t('ehs.health_check_plan.k30') },
+          { value: 'ongoing', label: i18n.t('ehs.health_check_plan.k15') },
+          { value: 'completed', label: i18n.t('ehs.health_check_plan.k16') },
+          { value: 'cancelled', label: i18n.t('ehs.health_check_plan.k17') },
         ],
       },
-      listWidth: 100,
     },
   ],
 
   list: {
-    columns: ['plan_no', 'title', 'check_type', 'check_date', 'status'],
-    searchFields: ['title', 'plan_no', 'check_type'],
+    columns: [
+      'plan_no',
+      'title',
+      'exam_type',
+      'plan_date',
+      'hospital',
+      'participants_count',
+      'status',
+    ],
+    searchFields: ['title', 'plan_no', 'exam_type', 'organizer'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
-        draft: 'default',
-        published: 'info',
+        planned: 'info',
         ongoing: 'warning',
         completed: 'success',
         cancelled: 'error',
       },
       labelMap: {
-        draft: i18n.t('ehs.health_check_plan.k14'),
-        published: i18n.t('ehs.health_check_plan.k15'),
-        ongoing: i18n.t('ehs.health_check_plan.k16'),
-        completed: i18n.t('ehs.health_check_plan.k17'),
-        cancelled: i18n.t('ehs.health_check_plan.k18'),
+        planned: i18n.t('ehs.health_check_plan.k30'),
+        ongoing: i18n.t('ehs.health_check_plan.k15'),
+        completed: i18n.t('ehs.health_check_plan.k16'),
+        cancelled: i18n.t('ehs.health_check_plan.k17'),
       },
     },
     filters: [
@@ -169,38 +151,32 @@ export const healthCheckPlanSchema: EntitySchema = {
         label: i18n.t('ehs.health_check_plan.k13'),
         type: 'select',
         options: [
-          { label: i18n.t('ehs.health_check_plan.k19'), value: 'all' },
-          { label: i18n.t('ehs.health_check_plan.k14'), value: 'draft' },
-          { label: i18n.t('ehs.health_check_plan.k15'), value: 'published' },
-          { label: i18n.t('ehs.health_check_plan.k16'), value: 'ongoing' },
-          { label: i18n.t('ehs.health_check_plan.k17'), value: 'completed' },
-          { label: i18n.t('ehs.health_check_plan.k18'), value: 'cancelled' },
+          { label: i18n.t('ehs.health_check_plan.k18'), value: 'all' },
+          { label: i18n.t('ehs.health_check_plan.k30'), value: 'planned' },
+          { label: i18n.t('ehs.health_check_plan.k15'), value: 'ongoing' },
+          { label: i18n.t('ehs.health_check_plan.k16'), value: 'completed' },
+          { label: i18n.t('ehs.health_check_plan.k17'), value: 'cancelled' },
         ],
       },
     ],
   },
 
-  // 后端 /occupational-health/* 写入仍是 501（数据源未启用，handler 待立项）；
-  // 保留新建/编辑入口只会点了必失败，先收敛为只读
-  actions: ['detail'],
+  actions: ['create', 'edit', 'detail', 'delete'],
 
   formSections: [
     {
-      title: i18n.t('ehs.health_check_plan.k20'),
-      fields: ['title', 'check_type', 'category', 'check_date', 'end_date'],
+      title: i18n.t('ehs.health_check_plan.k19'),
+      fields: ['title', 'exam_type', 'plan_date', 'end_date', 'description'],
     },
     {
       title: i18n.t('ehs.health_check_plan.k21'),
-      fields: ['location', 'hospital', 'participants', 'hazard_factors', 'checkitems'],
+      fields: ['location', 'hospital', 'participants_count', 'organizer'],
     },
     {
       title: i18n.t('ehs.health_check_plan.k22'),
       fields: ['status'],
     },
   ],
-
-  formColCount: 2,
-  createTitle: i18n.t('ehs.health_check_plan.k23'),
-  editTitle: i18n.t('ehs.health_check_plan.k24'),
-  detailTitle: i18n.t('ehs.health_check_plan.k25'),
 };
+
+export default healthCheckPlanSchema;

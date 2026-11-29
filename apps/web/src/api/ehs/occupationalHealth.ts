@@ -20,6 +20,24 @@ import type {
   UpdateHealthRecordRequest,
 } from './types';
 
+
+/**
+ * 体检记录表单把「异常项目」做成一段文本，库表是 jsonb 数组。
+ * 这里统一拆成数组，避免整段字符串被当成单个异常项。
+ */
+function normalizeExamRecordPayload<T extends object>(data: T): T {
+  const src = { ...data } as Record<string, unknown>;
+  const raw = src.abnormal_items;
+  if (typeof raw === 'string') {
+    const items = raw
+      .split(/[,，;；\n]/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    src.abnormal_items = items;
+  }
+  return src as T;
+}
+
 export const occupationalHealthApi = {
   listHealthRecords: async (
     params?: HealthRecordListQueryParams
@@ -64,9 +82,9 @@ export const occupationalHealthApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
-    if (params?.check_type) queryParams.append('check_type', params.check_type);
-    if (params?.category) queryParams.append('category', params.category);
+    const keyword = params?.keyword ?? params?.search;
+    if (keyword) queryParams.append('keyword', keyword);
+    if (params?.exam_type) queryParams.append('exam_type', params.exam_type);
     if (params?.status) queryParams.append('status', params.status);
 
     return apiClient.ehs.get<PaginatedResponse<HealthCheckPlan>>(
@@ -81,20 +99,7 @@ export const occupationalHealthApi = {
   createHealthCheckPlan: async (
     data: CreateHealthCheckPlanRequest
   ): Promise<ApiResponse<HealthCheckPlan>> => {
-    // 后端 CreateExamPlanRequest 必填 title + exam_type；前端字段叫 check_type /
-    // check_date，直接透传会 422 missing field `exam_type`
-    const src = data as unknown as Record<string, unknown>;
-    return apiClient.ehs.post<HealthCheckPlan>('/occupational-health/check-plans', {
-      title: data.title,
-      exam_type: (src.check_type as string | undefined) ?? (src.exam_type as string | undefined) ?? '',
-      plan_date: (src.check_date as string | undefined) ?? undefined,
-      end_date: data.end_date ?? undefined,
-      location: data.location ?? undefined,
-      hospital: data.hospital ?? undefined,
-      description: data.description ?? undefined,
-      organizer: (src.organizer as string | undefined) ?? undefined,
-      participants_count: (src.participants_count as number | undefined) ?? undefined,
-    });
+    return apiClient.ehs.post<HealthCheckPlan>('/occupational-health/check-plans', data);
   },
 
   updateHealthCheckPlan: async (
@@ -114,12 +119,12 @@ export const occupationalHealthApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
+    const keyword = params?.keyword ?? params?.search;
+    if (keyword) queryParams.append('keyword', keyword);
     if (params?.employee_id) queryParams.append('employee_id', params.employee_id);
-    if (params?.check_type) queryParams.append('check_type', params.check_type);
+    if (params?.plan_id) queryParams.append('plan_id', params.plan_id);
+    if (params?.exam_type) queryParams.append('exam_type', params.exam_type);
     if (params?.status) queryParams.append('status', params.status);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
 
     return apiClient.ehs.get<PaginatedResponse<HealthCheckRecord>>(
       `/occupational-health/check-records?${queryParams.toString()}`
@@ -133,14 +138,20 @@ export const occupationalHealthApi = {
   createHealthCheckRecord: async (
     data: CreateHealthCheckRecordRequest
   ): Promise<ApiResponse<HealthCheckRecord>> => {
-    return apiClient.ehs.post<HealthCheckRecord>('/occupational-health/check-records', data);
+    return apiClient.ehs.post<HealthCheckRecord>(
+      '/occupational-health/check-records',
+      normalizeExamRecordPayload(data)
+    );
   },
 
   updateHealthCheckRecord: async (
     id: string,
     data: Partial<UpdateHealthCheckRecordRequest>
   ): Promise<ApiResponse<HealthCheckRecord>> => {
-    return apiClient.ehs.put<HealthCheckRecord>(`/occupational-health/check-records/${id}`, data);
+    return apiClient.ehs.put<HealthCheckRecord>(
+      `/occupational-health/check-records/${id}`,
+      normalizeExamRecordPayload(data)
+    );
   },
 
   deleteHealthCheckRecord: async (id: string): Promise<ApiResponse<void>> => {
@@ -153,10 +164,10 @@ export const occupationalHealthApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.search) queryParams.append('search', params.search);
+    const keyword = params?.keyword ?? params?.search;
+    if (keyword) queryParams.append('keyword', keyword);
     if (params?.employee_id) queryParams.append('employee_id', params.employee_id);
     if (params?.status) queryParams.append('status', params.status);
-    if (params?.hazard_factor) queryParams.append('hazard_factor', params.hazard_factor);
 
     return apiClient.ehs.get<PaginatedResponse<Contraindication>>(
       `/occupational-health/contraindications?${queryParams.toString()}`
@@ -187,26 +198,6 @@ export const occupationalHealthApi = {
     return apiClient.ehs.delete<void>(`/occupational-health/contraindications/${id}`);
   },
 
-  // ── v74 to_bind 补绑（2026-10-29）──
-  updateExamPlan: async (
-    id: string,
-    data: Record<string, unknown>
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
-    return apiClient.ehs.put<Record<string, unknown>>(
-      `/occupational-health/exam-plans/${id}`,
-      data
-    );
-  },
-
-  updateExamRecord: async (
-    id: string,
-    data: Record<string, unknown>
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
-    return apiClient.ehs.put<Record<string, unknown>>(
-      `/occupational-health/exam-records/${id}`,
-      data
-    );
-  },
 };
 
 export default occupationalHealthApi;

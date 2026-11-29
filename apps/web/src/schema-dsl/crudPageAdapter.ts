@@ -53,6 +53,21 @@ function asResponse<T>(raw: unknown): ApiResponseLike<T> {
 }
 
 /**
+ * 把 axios 等底层异常转成带后端业务提示的 Error。
+ *
+ * 后端（axum）统一返回 `{ code, success, message }`，若直接抛出 axios 原生
+ * 异常，页面只能显示「Request failed with status code 400」，用户看不到
+ * 「该计划下已有体检记录，请先删除记录」这类可操作原因。这里统一提取 message。
+ */
+function toFriendlyError(err: unknown): Error {
+  const resp = (err as { response?: { data?: unknown } })?.response;
+  const payload = resp?.data as { message?: string; msg?: string; error?: string } | undefined;
+  const message = payload?.message || payload?.msg || payload?.error;
+  if (message) return new Error(message);
+  return err instanceof Error ? err : new Error(String(err));
+}
+
+/**
  * 根据原始 API 客户端直接创建 CrudPage 可用的适配器
  *
  * 处理了：
@@ -82,7 +97,12 @@ export function createCrudPageAdapter<T, TCreate = Partial<T>, TUpdate = Partial
       delete normalizedParams.pageSize;
     }
 
-    const responseLike = asResponse(await api.list(normalizedParams));
+    let responseLike: ApiResponseLike<unknown>;
+    try {
+      responseLike = asResponse(await api.list(normalizedParams));
+    } catch (err) {
+      throw toFriendlyError(err);
+    }
     if (responseLike.success === false) {
       throw new Error(responseLike.message || i18n.t('schema:crud_page_adapter.k0'));
     }
@@ -95,21 +115,36 @@ export function createCrudPageAdapter<T, TCreate = Partial<T>, TUpdate = Partial
   };
 
   const create = async (data: Partial<Record<string, unknown>>) => {
-    const raw = asResponse<T>(await api.create(data as unknown as TCreate));
+    let raw: ApiResponseLike<T>;
+    try {
+      raw = asResponse<T>(await api.create(data as unknown as TCreate));
+    } catch (err) {
+      throw toFriendlyError(err);
+    }
     if (raw.success === false)
       throw new Error(raw.message || i18n.t('schema:crud_page_adapter.k1'));
     return (raw.data ?? {}) as unknown as Record<string, unknown>;
   };
 
   const update = async (id: string, data: Partial<Record<string, unknown>>) => {
-    const raw = asResponse<T>(await api.update(id, data as unknown as TUpdate));
+    let raw: ApiResponseLike<T>;
+    try {
+      raw = asResponse<T>(await api.update(id, data as unknown as TUpdate));
+    } catch (err) {
+      throw toFriendlyError(err);
+    }
     if (raw.success === false)
       throw new Error(raw.message || i18n.t('schema:crud_page_adapter.k2'));
     return (raw.data ?? {}) as unknown as Record<string, unknown>;
   };
 
   const del = async (id: string) => {
-    const raw = asResponse(await api.delete(id));
+    let raw: ApiResponseLike<unknown>;
+    try {
+      raw = asResponse(await api.delete(id));
+    } catch (err) {
+      throw toFriendlyError(err);
+    }
     if (raw.success === false)
       throw new Error(raw.message || i18n.t('schema:crud_page_adapter.k3'));
   };
