@@ -92,11 +92,7 @@ pub async fn list_approval_tasks(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.get_my_pending_tasks(page, page_size).await {
         Ok(result) => {
@@ -141,11 +137,7 @@ pub async fn get_pending_approval_tasks(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.get_my_pending_tasks(1, 100).await {
         Ok(result) => {
@@ -192,11 +184,7 @@ pub async fn get_approval_task(
         Err(_) => return unauthorized(),
     };
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.get_task(id).await {
         Ok(task) => (
@@ -249,11 +237,7 @@ pub async fn approve_approval_task(
 
     let comment = body.and_then(|Json(b)| b.comment).filter(|c| !c.is_empty());
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.approve_task_response(id, comment.as_deref()).await {
         Ok(resp) if resp.code == 200 => {
@@ -311,11 +295,7 @@ pub async fn reject_approval_task(
 
     let comment = body.and_then(|Json(b)| b.comment).filter(|c| !c.is_empty());
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.reject_task_response(id, comment.as_deref()).await {
         Ok(resp) if resp.code == 200 => {
@@ -382,11 +362,7 @@ pub async fn delegate_approval_task(
 
     let reason = payload.reason.filter(|r| !r.is_empty());
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client
         .delegate_task_response(id, attorney_id, reason.as_deref())
@@ -449,11 +425,7 @@ pub async fn get_approval_history(
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
 
-    let bearer = extract_bearer_token(&headers);
-    let mut client = workflow_client.clone();
-    if let Some(token) = &bearer {
-        client.set_auth_token(token);
-    }
+    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
 
     match client.get_my_completed_tasks(page, page_size).await {
         Ok(result) => {

@@ -301,7 +301,7 @@ impl<T: ServiceApi> TypedServiceClient<T> {
         let arr = if let Some(a) = data.as_array() {
             a.clone()
         } else {
-            ["items", "orders"]
+            ["items", "orders", "warehouses"]
                 .iter()
                 .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
                 .unwrap_or_default()

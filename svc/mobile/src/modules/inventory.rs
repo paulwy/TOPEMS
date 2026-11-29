@@ -1,5 +1,6 @@
 use axum::{
     extract::{Query, State},
+    http::HeaderMap,
     Json,
 };
 use serde::{Deserialize, Serialize};
@@ -9,10 +10,32 @@ use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_service_client::service_client::{api::wms_api::WmsApi, TypedServiceClient};
 
+/// 上游 WMS/MES 按租户 + 权限鉴权，service token 不带租户会被 400「缺少租户上下文」拒掉。
+/// 代理类写操作必须透传当前用户 access token，才能落到正确租户并保留权限判定。
+fn with_user_token(
+    client: &TypedServiceClient<WmsApi>,
+    headers: &HeaderMap,
+) -> TypedServiceClient<WmsApi> {
+    crate::modules::service_proxy::user_scoped_client(client, headers)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateStocktakeRecordRequest {
     pub item_id: String,
     pub actual_quantity: i32,
+}
+
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
+pub struct CreateStocktakeTaskRequest {
+    /// 盘点任务标题（前端 "title"，落到 WMS 盘点单 remarks）
+    pub title: String,
+    /// 仓库名称（前端传名称而非 UUID；按 name 精确匹配 WMS 仓库）
+    pub warehouse: String,
+    /// 可选：参与盘点的库存明细 ID 列表
+    #[serde(default)]
+    pub item_ids: Option<Vec<String>>,
+    /// 可选：截止日期（YYYY-MM-DD，拼入 remarks）
+    pub due_date: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -238,6 +261,144 @@ pub async fn list_stocktake_tasks(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["mobile:inventory:write"])),
+    path = "/inventory/stocktake",
+    request_body = CreateStocktakeTaskRequest,
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "仓库不存在或参数非法"),
+        (status = 503, description = "上游 WMS 未接入，盘点任务未创建")
+    ),
+    tag = "inventory"
+)]
+pub async fn create_stocktake_task(
+    State(client): State<TypedServiceClient<WmsApi>>,
+    headers: HeaderMap,
+    Json(payload): Json<CreateStocktakeTaskRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let client = with_user_token(&client, &headers);
+    let warehouse_name = payload.warehouse.trim().to_string();
+    if warehouse_name.is_empty() || payload.title.trim().is_empty() {
+        return ApiResponse::bad_request("盘点任务标题与仓库不能为空");
+    }
+
+    // 1) 前端传仓库名称，WMS 要 warehouse_id：先按名称解析真实仓库
+    let warehouses = match client.list_warehouses(1, 200).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("调用WMS服务查询仓库失败（盘点任务未创建）: {}", e);
+            return ApiResponse::unavailable("上游服务未接入：WMS，盘点任务未创建");
+        }
+    };
+    let matched = warehouses.iter().find(|w| {
+        w.get("name")
+            .and_then(|v| v.as_str())
+            .map(|n| n.eq_ignore_ascii_case(&warehouse_name))
+            .unwrap_or(false)
+    });
+    let Some(warehouse) = matched else {
+        return ApiResponse::bad_request("仓库不存在或已停用");
+    };
+    let warehouse_id = warehouse.get("id").and_then(|v| v.as_str()).unwrap_or_default();
+    if warehouse_id.is_empty() {
+        return ApiResponse::bad_request("仓库记录缺少 id");
+    }
+
+    // 2) 生成盘点单号 + 组装备注（标题 / 截止日期）
+    let now = chrono::Utc::now();
+    let stock_take_number = format!(
+        "ST-{}-{}",
+        now.format("%Y%m%d%H%M%S"),
+        &uuid::Uuid::new_v4().to_string()[..6]
+    );
+    let mut remarks = format!("{}（移动端创建）", payload.title.trim());
+    if let Some(due) = payload.due_date.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+        remarks.push_str(&format!("；截止 {due}"));
+    }
+
+    let created = match client
+        .create_stock_take(&serde_json::json!({
+            "warehouse_id": warehouse_id,
+            "stock_take_number": stock_take_number,
+            "remarks": remarks,
+        }))
+        .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::warn!("调用WMS服务创建盘点任务失败（未执行）: {}", e);
+            return ApiResponse::unavailable("上游服务未接入：WMS，盘点任务未创建");
+        }
+    };
+    let created = unwrap_data(created);
+    let task_id = created
+        .get("id")
+        .and_then(|v| v.as_str())
+        .map(str::to_string)
+        .unwrap_or_default();
+    if task_id.is_empty() {
+        return ApiResponse::server_error("WMS 未返回盘点任务 id");
+    }
+
+    // 3) 指定了明细就逐条挂到盘点单（expected_quantity 取系统现存量，不编造）
+    let mut attached = 0usize;
+    let mut failed: Vec<String> = Vec::new();
+    if let Some(ids) = payload.item_ids.as_ref() {
+        for item_id in ids {
+            let expected = match client.get_inventory_item(item_id).await {
+                Ok(v) => {
+                    let item = unwrap_data(v);
+                    item.get("quantity")
+                        .and_then(|q| q.as_f64().or_else(|| q.as_str().and_then(|s| s.parse().ok())))
+                        .unwrap_or(0.0)
+                }
+                Err(e) => {
+                    tracing::warn!("盘点明细 {item_id} 查询库存失败: {}", e);
+                    failed.push(item_id.clone());
+                    continue;
+                }
+            };
+            let body = serde_json::json!({
+                "inventory_item_id": item_id,
+                "expected_quantity": expected,
+            });
+            match client.create_stocktake_record(&task_id, &body).await {
+                Ok(_) => attached += 1,
+                Err(e) => {
+                    tracing::warn!("盘点明细 {item_id} 挂载失败: {}", e);
+                    failed.push(item_id.clone());
+                }
+            }
+        }
+    }
+
+    let status = match created.get("status").and_then(|v| v.as_str()) {
+        Some("in_progress") => "in_progress",
+        Some("completed") => "completed",
+        Some("cancelled") => "cancelled",
+        _ => "pending",
+    };
+    ApiResponse::success(
+        serde_json::json!({
+            "id": task_id,
+            "title": payload.title,
+            "warehouse": warehouse_name,
+            "warehouse_id": warehouse_id,
+            "stock_take_number": stock_take_number,
+            "status": status,
+            "total_items": payload.item_ids.as_ref().map(|v| v.len()).unwrap_or(0),
+            "counted_items": 0,
+            "attached_items": attached,
+            "failed_items": failed,
+            "due_date": payload.due_date,
+            "created_at": now.to_rfc3339(),
+        }),
+        "创建盘点任务成功",
+    )
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:inventory:write"])),
     path = "/inventory/stocktake/{task_id}/records",
     params(
 ("task_id" = String, Path, description = "task_id")
@@ -250,11 +411,28 @@ pub async fn list_stocktake_tasks(
 )]
 pub async fn create_stocktake_record(
     State(client): State<TypedServiceClient<WmsApi>>,
+    headers: HeaderMap,
     axum::extract::Path(task_id): axum::extract::Path<String>,
     Json(payload): Json<CreateStocktakeRecordRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    let client = with_user_token(&client, &headers);
+    // WMS 的盘点明细入参是 inventory_item_id + expected_quantity（系统数），
+    // 前端只给 item_id + actual_quantity：先查库存拿到系统数，再落实际数，避免字段名不匹配 400。
+    let expected = match client.get_inventory_item(&payload.item_id).await {
+        Ok(v) => {
+            let item = unwrap_data(v);
+            item.get("quantity")
+                .and_then(|q| q.as_f64().or_else(|| q.as_str().and_then(|s| s.parse().ok())))
+                .unwrap_or(0.0)
+        }
+        Err(e) => {
+            tracing::warn!("查询库存明细 {} 失败（盘点记录未创建）: {}", payload.item_id, e);
+            return ApiResponse::unavailable("上游服务未接入：WMS，创建盘点记录未执行");
+        }
+    };
     let data = serde_json::json!({
-        "item_id": payload.item_id,
+        "inventory_item_id": payload.item_id,
+        "expected_quantity": expected,
         "actual_quantity": payload.actual_quantity,
     });
 

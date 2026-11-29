@@ -91,6 +91,7 @@ pub struct Permission {
         crate::modules::iam::auth::get_password_policy,
         crate::modules::iam::auth::get_security_settings,
         crate::modules::iam::auth::list_sessions,
+        crate::modules::iam::auth::revoke_all_sessions,
         crate::modules::iam::permission::create_permission,
         crate::modules::iam::permission::delete_permission,
         crate::modules::iam::permission::health,

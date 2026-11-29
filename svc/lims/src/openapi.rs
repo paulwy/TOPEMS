@@ -87,6 +87,7 @@ fn _detailed_health() {}
         crate::modules::instrument::calibrate,
         crate::modules::instrument::get_calibration_history,
         crate::modules::instrument::list_maintenance,
+        crate::modules::instrument::list_all_maintenance,
         crate::modules::instrument::create_maintenance,
         crate::modules::instrument::update_maintenance,
         crate::modules::process::list_processes,

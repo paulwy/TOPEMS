@@ -72,6 +72,8 @@ fn _home() {}
         crate::modules::production_order::create_order_from_erp,
         crate::modules::production_order::release_production_order,
         crate::modules::production_order::start_production_order,
+        crate::modules::production_order::pause_production_order,
+        crate::modules::production_order::resume_production_order,
         crate::modules::production_order::complete_production_order,
         crate::modules::production_order::cancel_production_order,
         // ── Equipment ───────────────────────────────────────────────

@@ -496,6 +496,68 @@ impl PermissionResolver {
     }
 }
 
+/// 会话存在性校验入口（注销即生效）。
+///
+/// access token 是无状态 JWT，`logout` / `revoke-all` 只删 `core_sessions` 行时，
+/// token 在 `exp` 前仍能验签通过。这里按 token 的 SHA-256（与 IAM `hash_token` 同口径）
+/// 查会话行是否仍然有效；带 30s 进程内缓存，避免每请求打库。
+#[derive(Debug, Clone)]
+struct SessionCacheEntry {
+    active: bool,
+    expires_at: std::time::Instant,
+}
+
+static SESSION_CACHE: std::sync::OnceLock<
+    parking_lot::RwLock<std::collections::HashMap<String, SessionCacheEntry>>,
+> = std::sync::OnceLock::new();
+
+fn session_cache(
+) -> &'static parking_lot::RwLock<std::collections::HashMap<String, SessionCacheEntry>> {
+    SESSION_CACHE.get_or_init(|| parking_lot::RwLock::new(std::collections::HashMap::new()))
+}
+
+/// 注销会话后调用，让本进程立刻生效（跨进程最多 30s 缓存过期）。
+pub fn invalidate_session_cache(token_hash: &str) {
+    session_cache().write().remove(token_hash);
+}
+
+impl PermissionResolver {
+    /// 返回 `Ok(true)` = 会话有效；`Ok(false)` = 已注销/未登记。
+    /// 查询失败交给调用方处理（中间件按 503 fail-closed）。
+    pub async fn session_active(&self, token_hash: &str) -> Result<bool, sqlx::Error> {
+        if let Some(entry) = session_cache().read().get(token_hash) {
+            if entry.expires_at > std::time::Instant::now() {
+                return Ok(entry.active);
+            }
+        }
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "SELECT set_config('app.tenant_id', $1, true), \
+                    set_config('app.rls_system', 'on', true)",
+        )
+        .bind(SYSTEM_TENANT_ID)
+        .execute(&mut *tx)
+        .await?;
+        let active = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM public.core_sessions \
+                            WHERE token_hash = $1 AND deleted_at IS NULL AND expires_at > NOW())",
+        )
+        .bind(token_hash)
+        .fetch_one(&mut *tx)
+        .await;
+        tx.rollback().await?;
+        let active = active?;
+        session_cache().write().insert(
+            token_hash.to_string(),
+            SessionCacheEntry {
+                active,
+                expires_at: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            },
+        );
+        Ok(active)
+    }
+}
+
 /// 用户级失效：角色授予/回收、用户角色替换后调用。
 pub fn invalidate_user_permission_cache(user_id: Uuid) {
     permission_cache().write().remove(&user_id);
@@ -566,6 +628,15 @@ pub fn generate_refresh_token() -> String {
 
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
+
+/// 与 IAM `hash_token` 同口径：SHA-256 十六进制（会话行存的是 access token 的哈希）。
+pub fn hash_session_token(token: &str) -> String {
+    use sha2::Digest;
+    let mut hasher = Sha256::new();
+    hasher.update(token.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -772,6 +843,25 @@ pub async fn auth_middleware(
             return api_error::<()>(401, &format!("认证失败：{}", e)).into_response();
         }
     };
+
+    // 会话存在性校验：注销/强制下线后 access token 立即失效（进程内缓存 30s）。
+    // 服务身份 token 不登记 core_sessions，跳过；未注入 resolver（单测/未接库服务）保持旧行为。
+    if !is_service_claims(&claims) {
+        if let Some(resolver) = auth_state.permission_resolver.as_ref() {
+            let token_hash = hash_session_token(&token);
+            match resolver.session_active(&token_hash).await {
+                Ok(true) => {}
+                Ok(false) => {
+                    tracing::warn!(user = %claims.sub, "会话已注销但 token 仍在有效期内，拒绝请求");
+                    return api_error::<()>(401, "会话已失效，请重新登录").into_response();
+                }
+                Err(e) => {
+                    tracing::error!(error = %e, "会话校验失败（fail-closed）");
+                    return api_error::<()>(503, "会话校验暂不可用，请稍后重试").into_response();
+                }
+            }
+        }
+    }
 
     // P0：用户 token 不再承载逐条权限码，校验后按 user_id 从服务端授权表解析并回填。
     // 超管走 is_superuser 短路；服务身份继续使用 token 内的显式权限集合。

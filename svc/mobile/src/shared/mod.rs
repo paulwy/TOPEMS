@@ -94,6 +94,11 @@ use crate::modules::approval::{
     approve_approval_task, delegate_approval_task, get_approval_history, get_approval_task,
     get_pending_approval_tasks, list_approval_tasks, reject_approval_task,
 };
+use crate::modules::approval_enhanced::{
+    create_approval_delegation, create_approval_template, delete_approval_delegation,
+    delete_approval_template, get_approval_template, list_approval_delegations,
+    list_approval_templates, update_approval_delegation, update_approval_template,
+};
 use crate::modules::attendance::{
     apply_leave, check_in, check_out, create_attendance_record, delete_attendance_record,
     get_attendance_overview, get_attendance_record_by_id, get_attendance_statistics,
@@ -117,7 +122,7 @@ use crate::modules::document::{
 use crate::modules::inventory::{
     create_inventory_item, create_stocktake_record, delete_inventory_item, get_inventory_item,
     list_inbound_orders, list_inventory_items, list_low_stock_items, list_outbound_orders,
-    list_stocktake_tasks, scan_inventory, update_inventory_item,
+    create_stocktake_task, list_stocktake_tasks, scan_inventory, update_inventory_item,
 };
 use crate::modules::media::{delete_media, get_audio, get_photos, get_video, upload_media};
 use crate::modules::missing_endpoints::{
@@ -159,7 +164,7 @@ use crate::modules::photo_upload::{
 use crate::modules::production::{
     complete_production_order, get_equipment, get_production_order, get_today_production_orders,
     get_workstation_orders, list_equipment, list_production_orders, list_work_reports,
-    start_production_order, submit_work_report,
+    pause_production_order, start_production_order, submit_work_report,
 };
 use crate::modules::push_notification::{
     create_template, get_devices, get_notification_by_id, get_notification_list,
@@ -371,6 +376,25 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         // Approval Routes（V68.1 挂载：原 modules/approval.rs 已实现但未注册，前端 mobile/approval.ts 7 方法据此对齐）
         .route("/approvals", axum::routing::get(list_approval_tasks))
+        // 审批增强（模板 / 委托）：真表 mobile.approval_templates / mobile.approval_delegations
+        .route(
+            "/approvals/templates",
+            axum::routing::get(list_approval_templates).post(create_approval_template),
+        )
+        .route(
+            "/approvals/templates/{id}",
+            axum::routing::get(get_approval_template)
+                .put(update_approval_template)
+                .delete(delete_approval_template),
+        )
+        .route(
+            "/approvals/delegations",
+            axum::routing::get(list_approval_delegations).post(create_approval_delegation),
+        )
+        .route(
+            "/approvals/delegations/{id}",
+            axum::routing::put(update_approval_delegation).delete(delete_approval_delegation),
+        )
         .route(
             "/approvals/pending",
             axum::routing::get(get_pending_approval_tasks),
@@ -616,7 +640,7 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         .route(
             "/inventory/stocktake",
-            axum::routing::get(list_stocktake_tasks),
+            axum::routing::get(list_stocktake_tasks).post(create_stocktake_task),
         )
         .route(
             "/inventory/stocktake/{task_id}/records",
@@ -794,6 +818,10 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         .route(
             "/production/orders/{id}/complete",
             axum::routing::post(complete_production_order),
+        )
+        .route(
+            "/production/orders/{id}/pause",
+            axum::routing::post(pause_production_order),
         )
         // production 死代码兜底（前端 /production/orders/today、/production/workstations/{wid}/orders）
         .route(

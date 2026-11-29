@@ -65,6 +65,10 @@ pub fn iam_routes(state: &AppState) -> Router<AppState> {
         // 会话管理 / 安全设置（前端契约 /iam/auth/sessions、/password-policy、/security-settings）
         .route("/auth/sessions", get(modules::iam::auth::list_sessions))
         .route(
+            "/auth/sessions/revoke-all",
+            post(modules::iam::auth::revoke_all_sessions),
+        )
+        .route(
             "/auth/sessions/{id}",
             delete(modules::iam::auth::delete_session),
         )

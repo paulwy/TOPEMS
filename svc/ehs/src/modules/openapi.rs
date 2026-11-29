@@ -73,6 +73,8 @@ fn _detailed_health() {}
         super::accident::create_review,
         // === environment ===
         super::environment::list_records,
+        super::environment_indicators::list_environment_indicators,
+        super::data_sync::list_sync_record_details,
         super::environment::list_environment_overview,
         super::environment::list_environment_monitors,
         super::environment::create_record,

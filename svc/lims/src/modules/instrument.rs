@@ -1145,6 +1145,22 @@ pub struct MaintenanceListQuery {
 }
 
 /// 全量维护记录（独立「仪器维护记录」页用；旧接口只挂在单台仪器下）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:instrument:read"])),
+    path = "/maintenance",
+    params(
+        ("instrument_id" = Option<String>, Query, description = "按仪器过滤"),
+        ("page" = Option<i64>, Query, description = "页码，默认 1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认 20，上限 500")
+    ),
+    responses(
+        (status = 200, description = "OK", body = Vec<MaintenanceRecord>),
+        (status = 400, description = "参数错误"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "instrument"
+)]
 pub async fn list_all_maintenance(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

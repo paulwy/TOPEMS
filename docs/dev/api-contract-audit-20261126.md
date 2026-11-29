@@ -1353,3 +1353,37 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 **结果**：全量冒烟 **1385 条 OK=1288 SOFT=96 FAIL=0 SKIP=1 DEGRADED=0，判定 OK**（历史基线 1379 条 FAIL=0）。契约复跑仍 **7 缺口**；`spec-superset-check --base origin/main` 判定 **无回退**（丢失 path 0 / method 0），并列出本轮新增的 35 条操作。
 
 **仍未动的**：`handlers.rs` 中被 `gov::*` 取代的 28 个旧 `*_stub` 定义保留（不参与注册、不影响 spec，属整洁度遗留）；剩余 7 条缺口待产品口径。
+
+## 第 62 轮 · 剩余 7 条缺口全部落真实现（spec 3837 → 3847，缺口 7 → 0）
+
+**做法**：worktree `/tmp/wt_rest`（detached `6a5a0c250`，`.env` 从主工作树复制并追加 `WMS_SERVICE_URL` / `MES_SERVICE_URL` 回指 8099），逐条按「真实表 / 真实上游 / 真实状态机」实现，禁止再拿 stub 冒充。
+
+**7 条缺口落地**：
+
+| 端点 | 落地方式 |
+| --- | --- |
+| `PUT /api/mes/orders/{id}/pause` `.../resume` | 状态机加 `pause_from() = ["in_progress"]`、`resume_from() = ["paused"]`，路由挂在 `/orders/{id}/...`（注意真实前缀是 `/api/mes/orders`，不是 `/production/orders`） |
+| `POST /api/mobile/production/orders/{id}/pause` | mobile 侧真代理，上游失败回 503「MES 调用失败：暂停生产订单未执行」，不假成功；`contract_fallback` 的 pause 兜底整文件改为空 `Router::new()`，否则 merge 路径冲突 panic |
+| `POST /api/mobile/inventory/stocktake` | 按仓库名解析 `warehouse_id`（找不到 400），生成 `ST-YYYYMMDDHHMMSS-xxxxxx` 单号，创建后按 `item_ids` 逐条取现存量挂明细，返回 `attached_items` / `failed_items` |
+| `GET /api/ehs/environment/indicators` | 不建新表：以监测记录 `(monitor_type, monitor_point, pollutant)` 为维度 `DISTINCT ON` 取最新一条，结论优先用记录 `result`，缺失再按 `current_value > standard_value` 现算，超标优先排序 |
+| `GET /api/ehs/sync-records/{id}/details` | 新表 `ehs.qa_ehs_sync_record_details`（tenant_id + 软删 + 唯一键 + RLS），先校验头表存在（同租户，否则 404）再分页取明细 |
+| `POST /api/core/iam/auth/sessions/revoke-all` | 会话体系补齐：`core_refresh_tokens` 加 `session_id`；login 用 `RETURNING id` 回写；refresh 改为「有会话则更新原会话行」；中间件在 claims 之后、权限解析之前做会话校验（service 身份跳过，查询错 503 fail-closed）；`list_sessions` 用当前 token hash 算真 `is_current`；`delete_session` 级联吊销 + 失效缓存；`revoke-all` 按 token hash 定位当前会话，吊销其余会话与其 refresh token |
+| mobile 审批模板/委托 9 条 | 新表 `mobile.approval_templates` / `mobile.approval_delegations`，模板 CRUD 5 + 委托 CRUD 4，含委托时段重叠校验、状态推进、`direction` / `is_effective` 计算 |
+
+路由顺序坑：`/auth/sessions/revoke-all` 必须挂在 `/auth/sessions/{id}` **之前**，否则被 `{id}` 吞成 404。
+
+**首次真正跑通才暴露的缺陷（全部修掉）**：
+
+1. `core_sessions` 的 RLS 策略是 `rls_system_only`，只 `set_config('app.tenant_id')` 永远读不到行 —— `GET /auth/sessions` 恒空、注销恒 404。改为同时开 `app.rls_system` 并在 SQL 里显式 `tenant_id = $n::uuid` 收口（开系统通道不能跨租户读）。修后 `revoke-all` 首次返回 3130 条历史脏会话，再测为 10 = 5+5。
+2. mobile 代理全链路 400「缺少租户上下文」/ 403「系统通道仅限服务身份使用」：`build_service_clients` 注入的是**服务身份**客户端，在它上面 `set_auth_token(用户 token)` 必被拒。新增 `service_proxy::user_scoped_client<T>()` —— 用同一 base_url 新建干净客户端、注入用户 token、透传 `x-tenant-id` / `x-company-id`；production / inventory / approval 三条链路改用之。
+3. `WmsApi::list_warehouses` 把 `{code,data:{warehouses:[…]}}` 直接反序列化成 `Vec<Value>`，必然 decode error，且 query 写成 `pagesize` —— 这是「盘点任务永远创建不出来」的根因。
+4. 单体模式下 WMS / MES 客户端默认指向 8041 / 8030（未启动），`.env` 回指 8099。
+5. 冒烟新增 3 条 500（种子数据把从未执行的分支跑出来）：EHS 同步记录 `row.get("id")` 把 UUID 当 String 解码 panic（`data_sync.rs`，改 `try_get` + `Option`，NULL 列同样处理）；SCM 比价 `ComparisonListRecord.inquiry_id: Uuid` 但列可空（改 `Option<Uuid>`）。
+
+**spec 与验收**：worktree 重生成 spec 后按 operation 级并集，paths **3837 → 3847**、ops **5198 → 5199**。中途 rebase 到新的 `origin/main`（`fff3d20e2`）时，上游新加的前端调用 `GET /api/lims/maintenance` 暴露一条新缺口 —— 该 handler（`list_all_maintenance`）早有路由却没有 `#[utoipa::path]` 也没登记，属「能跑但 spec 缺失」的典型，补注解 + 补登记后清零。
+
+- 契约对账：**4818 调用 / 匹配 4569 / 缺口 0**（桩豁免 249）
+- 全量冒烟：**1388 条 OK=1291 SOFT=96 FAIL=0 SKIP=1 DEGRADED=0**
+- `spec-superset-check --base origin/main`：**OK（无回退）**，新增 path 含 `/iam/auth/sessions/revoke-all`、`/ehs/environment/indicators`、`/ehs/sync-records/{id}/details`、`/mes/orders/{id}/pause|resume`、`/mobile/production/orders/{id}/pause`、`/mobile/approvals/templates(|{id})`、`/mobile/approvals/delegations(|{id})`
+
+**如实留缺口（未实现、未登记，不做别名糊）**：前端 `apps/web/src/api/mobile/approvalEnhanced.ts` 仍声明 `templates/{id}/apply`、`batch/approve|reject`、`{id}/escalate`、`{id}/cc`（含 DELETE）、`{id}/approvers`、`stats`、`my-approvals`、`my-requests` —— 这些需要工作流引擎单据模型，当前 mobile 只有模板与委托两张表，硬做等于编造审批流。

@@ -8,6 +8,7 @@ pub mod emergency_drill;
 pub mod emergency_plan;
 pub mod emergency_plan_status;
 pub mod environment;
+pub mod environment_indicators;
 pub mod environment_monitor_status;
 pub mod environmental_compliance;
 pub mod hazard;
@@ -42,6 +43,7 @@ pub fn create_api_routes() -> Router<AppState> {
         .merge(safety::create_routes())
         .merge(accident::create_routes())
         .merge(environment::create_routes())
+        .merge(environment_indicators::create_routes())
         .merge(training::create_routes())
         .merge(health::create_routes())
         .merge(hazard::create_routes())

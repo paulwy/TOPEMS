@@ -62,6 +62,8 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/orders/{id}/release", put(release_production_order))
         .route("/orders/{id}/start", put(start_production_order))
+        .route("/orders/{id}/pause", put(pause_production_order))
+        .route("/orders/{id}/resume", put(resume_production_order))
         .route("/orders/{id}/complete", put(complete_production_order))
         .route("/orders/{id}/cancel", put(cancel_production_order))
         // APV-1: 生产订单审批端点
@@ -1297,6 +1299,237 @@ pub async fn start_production_order(
             ApiResponse::success(order, "生产工单启动成功")
         }
         None => ApiResponse::not_found("生产工单不存在或状态不允许启动"),
+    }
+}
+
+/// 暂停生产订单：仅 in_progress 可暂停（与 ProductionOrderStatus 状态机一致）。
+/// 前端 mobile `pauseOrder`（POST /production/orders/{id}/pause）经 MesApi 打到本端点。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mes:production:write"])),
+    path = "/api/mes/orders/{id}/pause",
+    tag = "ProductionOrder",
+    params(
+        ("id" = String, Path, description = "订单ID"),
+    ),
+    responses(
+        (status = 200, description = "生产订单已暂停", body = ApiResponse<ProductionOrderResponse>),
+        (status = 404, description = "生产订单不存在或状态不允许暂停"),
+    ),
+)]
+pub async fn pause_production_order(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<ProductionOrderResponse> {
+    if let Err(e) = check_perm_or_internal(
+        &state.pool,
+        &claims,
+        &ModulePermission::ProductionOrderStart,
+    )
+    .await
+    {
+        return e;
+    }
+
+    let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let now = Utc::now();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立写作用域失败: {}", e);
+            return ApiResponse::server_error("暂停生产工单失败");
+        }
+    };
+
+    let result = sqlx::query_as::<_, ProductionOrderRow>(
+        r#"
+        UPDATE mes.production_orders SET
+            status = $2,
+            updated_at = $3
+        WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
+        RETURNING
+            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            source_order_id, source_order_number,
+            planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
+            actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
+            workshop_id, notes, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
+        "#,
+    )
+    .bind(id)
+    .bind(ProductionOrderStatus::Paused.as_db_str())
+    .bind(now)
+    .bind(ProductionOrderStatus::pause_from())
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let result = match result {
+        Ok(r) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit pause production order: {}", e);
+                return ApiResponse::server_error("暂停生产工单失败");
+            }
+            r
+        }
+        Err(e) => {
+            tracing::error!("Failed to pause production order: {}", e);
+            return ApiResponse::server_error("暂停生产工单失败");
+        }
+    };
+
+    match result {
+        Some(r) => ApiResponse::success(
+            ProductionOrderResponse {
+                id: r.id,
+                order_no: r.order_no,
+                product_id: r.product_id,
+                product_name: r.product_name,
+                product_code: r.product_code,
+                quantity: r.quantity.unwrap_or_default(),
+                completed_quantity: r.completed_quantity.unwrap_or_default(),
+                status: r.status,
+                source: r.source.unwrap_or_else(|| "manual".to_string()),
+                source_order_id: r.source_order_id,
+                source_order_number: r.source_order_number,
+                planned_start_date: r.planned_start_date,
+                planned_end_date: r.planned_end_date,
+                actual_start_date: r.actual_start_date,
+                actual_end_date: r.actual_end_date,
+                workshop_id: r.workshop_id,
+                notes: r.notes,
+                created_at: r.created_at,
+                updated_at: r.updated_at,
+            },
+            "生产工单已暂停",
+        ),
+        None => ApiResponse::not_found("生产工单不存在或状态不允许暂停"),
+    }
+}
+
+/// 恢复生产订单：仅 paused 可恢复（暂停/恢复成对，避免只有暂停没有出口）。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mes:production:write"])),
+    path = "/api/mes/orders/{id}/resume",
+    tag = "ProductionOrder",
+    params(
+        ("id" = String, Path, description = "订单ID"),
+    ),
+    responses(
+        (status = 200, description = "生产订单已恢复", body = ApiResponse<ProductionOrderResponse>),
+        (status = 404, description = "生产订单不存在或状态不允许恢复"),
+    ),
+)]
+pub async fn resume_production_order(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<ProductionOrderResponse> {
+    if let Err(e) = check_perm_or_internal(
+        &state.pool,
+        &claims,
+        &ModulePermission::ProductionOrderStart,
+    )
+    .await
+    {
+        return e;
+    }
+
+    let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let now = Utc::now();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立写作用域失败: {}", e);
+            return ApiResponse::server_error("恢复生产工单失败");
+        }
+    };
+
+    let result = sqlx::query_as::<_, ProductionOrderRow>(
+        r#"
+        UPDATE mes.production_orders SET
+            status = $2,
+            updated_at = $3
+        WHERE id = $1 AND status = ANY($4) AND tenant_id = $5::uuid AND deleted_at IS NULL
+        RETURNING
+            id, order_number AS order_no, NULL::uuid AS product_id, product_name, product_code,
+            quantity::float8 AS quantity, completed_quantity::float8 AS completed_quantity, status, NULL::varchar AS source,
+            source_order_id, source_order_number,
+            planned_start_date::timestamptz AS planned_start_date, planned_end_date::timestamptz AS planned_end_date,
+            actual_start_date::timestamptz AS actual_start_date, actual_end_date::timestamptz AS actual_end_date,
+            workshop_id, notes, created_at::timestamptz AS created_at, updated_at::timestamptz AS updated_at
+        "#,
+    )
+    .bind(id)
+    .bind(ProductionOrderStatus::InProgress.as_db_str())
+    .bind(now)
+    .bind(ProductionOrderStatus::resume_from())
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let result = match result {
+        Ok(r) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit resume production order: {}", e);
+                return ApiResponse::server_error("恢复生产工单失败");
+            }
+            r
+        }
+        Err(e) => {
+            tracing::error!("Failed to resume production order: {}", e);
+            return ApiResponse::server_error("恢复生产工单失败");
+        }
+    };
+
+    match result {
+        Some(r) => ApiResponse::success(
+            ProductionOrderResponse {
+                id: r.id,
+                order_no: r.order_no,
+                product_id: r.product_id,
+                product_name: r.product_name,
+                product_code: r.product_code,
+                quantity: r.quantity.unwrap_or_default(),
+                completed_quantity: r.completed_quantity.unwrap_or_default(),
+                status: r.status,
+                source: r.source.unwrap_or_else(|| "manual".to_string()),
+                source_order_id: r.source_order_id,
+                source_order_number: r.source_order_number,
+                planned_start_date: r.planned_start_date,
+                planned_end_date: r.planned_end_date,
+                actual_start_date: r.actual_start_date,
+                actual_end_date: r.actual_end_date,
+                workshop_id: r.workshop_id,
+                notes: r.notes,
+                created_at: r.created_at,
+                updated_at: r.updated_at,
+            },
+            "生产工单已恢复",
+        ),
+        None => ApiResponse::not_found("生产工单不存在或状态不允许恢复"),
     }
 }
 

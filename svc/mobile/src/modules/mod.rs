@@ -1,7 +1,9 @@
 pub mod app_settings;
 pub mod approval;
+pub mod approval_enhanced;
 pub mod attendance;
 pub mod auth_utils;
+pub mod service_proxy;
 pub mod barcode_scanner;
 pub mod contract_fallback;
 pub mod contract_util;
