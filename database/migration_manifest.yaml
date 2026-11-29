@@ -3467,6 +3467,12 @@ pending_forward_patches:
     effect: "SCM 比价分析解绑询价单：scm.price_comparisons.inquiry_id 由 NOT NULL 放开为可空（系统内无询价单写入端点/页面，NOT NULL 让「新建比价分析」恒 23502 无法落库）"
     destructive_scan: "单条 ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL（幂等，重复执行安全）；无 DELETE/TRUNCATE/DROP TABLE"
     note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129170000"
+    file: "database/migrations/20261129170000_finance_report_subscriptions.sql"
+    status: to_apply
+    effect: "新建 finance.finance_report_subscriptions（tenant_id + 软删 + FORCE RLS 租户隔离），给报表中心订阅配置真实落库：此前 6 个订阅 handler 用写死的中文订阅/伪造 UUID/伪造 last_run_at 回列表，POST/PUT 生成随机 UUID 回「成功」却不落库，DELETE 未删却回 deleted=true，send-now 回 status=sent 但无投递通道，history 每次伪造两条 success 记录"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE / GRANT（幂等，角色不存在跳过）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B387：登记以满足 manifest 覆盖（未登记会 unregistered_pending 阻断 pre-push）"
   - version: "20261129150000"
     file: "database/migrations/20261129150000_lims_maintenance_fk_to_qa_lab_instruments.sql"
     status: to_apply

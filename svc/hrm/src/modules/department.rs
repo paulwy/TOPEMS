@@ -80,11 +80,19 @@ pub async fn get_department_tree(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = guard.as_mut().expect("rls txn missing");
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
     match check_permission(&state.db, &claims, &ModulePermission::DepartmentRead).await {
         Ok(_) => {}
         Err(e) => return e,
     }
+
+    // 请求事务内统一走 scope_with 复用 RLS 上下文（request-txn 门禁：禁止裸 txn 直用）
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::from(e)),
+    };
 
     let status_filter = params.status.clone();
     let org_id_filter = params.org_id;
@@ -103,8 +111,12 @@ pub async fn get_department_tree(
     .bind(&status_filter)
     .bind(org_id_filter)
     .bind(Locale::from_headers(&headers).as_sql())
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "部门树读作用域提交失败");
+        return ApiResponse::server_error(&format!("部门树读作用域提交失败: {e}"));
+    }
 
     match rows {
         Ok(departments) => {
