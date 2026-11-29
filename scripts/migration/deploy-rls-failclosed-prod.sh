@@ -73,7 +73,7 @@ compute_other_pending() {
     out+=("$v")
   done
   rm -f "$applied_file"
-  (IFS=,; echo "${out[*]}")
+  if [ ${#out[@]} -eq 0 ]; then echo ""; else (IFS=,; echo "${out[*]}"); fi
 }
 # 每步单独计算：把「除当前目标外」的所有 pending 显式 defer，避免清单外 pending 硬失败
 OTHER_PENDING=""
