@@ -140,6 +140,13 @@ do_deploy() {
     do_restart || log "回滚后重启仍失败，需人工介入"
     die "发布失败，已回滚到 ${bak}"
   fi
+  # 收尾：清理 Redis Streams 里的历史僵尸消费者（旧二进制带 UUID 命名留下的）。
+  # 每轮发布都清一次，代价可忽略（全量扫一遍 ~1s），失败不影响发布结果。
+  local prune="$ROOT/scripts/dev/prune-stale-redis-consumers.sh"
+  if [ -x "$prune" ] || [ -f "$prune" ]; then
+    log "清理 Redis 僵尸消费者"
+    bash "$prune" --yes 2>&1 | tail -3 | sed 's/^/[build-prod]   /' || log "消费者清理跳过（不影响发布）"
+  fi
   log "发布完成"
 }
 
