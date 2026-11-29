@@ -71,7 +71,7 @@ const SCHEMA_ROWS: Array<{
     schema: purchaseRequisitionSchema,
     entity: 'purchaseRequisition',
     resource: 'purchaseRequisitions',
-    fields: ['req_no', 'title'],
+    fields: ['requisition_no', 'title'],
   },
   {
     name: 'deliveryAppointment',
@@ -120,7 +120,7 @@ const SCHEMA_ROWS: Array<{
     schema: purchaseContractWizardSchema,
     entity: 'scmPurchaseContractWizard',
     resource: 'purchaseContractWizards',
-    fields: ['contractNo', 'supplier_id'],
+    fields: ['contract_no', 'supplier_id'],
   },
   {
     name: 'purchaseItem',

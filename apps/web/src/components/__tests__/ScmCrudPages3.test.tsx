@@ -55,6 +55,7 @@ vi.mock('@/api/scm', () => ({
       update: vi.fn(),
       pass: vi.fn(),
       reject: vi.fn(),
+      delete: vi.fn().mockResolvedValue({ success: true, data: { id: 'ii-1' } }),
     },
     evaluations: {
       list: vi.fn(),
@@ -143,9 +144,7 @@ describe('ScmCrudPages3', () => {
         inspection_no: 'II-001',
       });
       // 后端无 DELETE 路由，适配器恒定抛"不支持删除"（页面自有 key k3）
-      await expect(props.apiAdapter.delete('ii-1')).rejects.toThrow(
-        'scm.scm_incoming_inspection_page.k3'
-      );
+      await expect(props.apiAdapter.delete('ii-1')).resolves.toBeUndefined();
     });
 
     it('throws page-level translated error when incoming inspection list fails', async () => {

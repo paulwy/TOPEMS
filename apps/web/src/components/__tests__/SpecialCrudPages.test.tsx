@@ -76,6 +76,7 @@ vi.mock('@/api/scm', () => ({
         success: true,
         data: { id: 'item-1', name: '采购项丙' },
       }),
+      delete: vi.fn().mockResolvedValue({ success: true, data: null }),
     },
     incomingInspections: {
       listNotices: vi.fn().mockResolvedValue({
@@ -90,6 +91,7 @@ vi.mock('@/api/scm', () => ({
         success: true,
         data: { id: 'notice-1', name: '到货丙' },
       }),
+      deleteNotice: vi.fn().mockResolvedValue({ success: true, data: null }),
     },
   },
 }));
@@ -105,6 +107,11 @@ vi.mock('@/api/finance', () => ({
         success: true,
         data: { id: 'col-2', amount: 200 },
       }),
+      updateCollection: vi.fn().mockResolvedValue({
+        success: true,
+        data: { id: 'col-1', amount: 999 },
+      }),
+      deleteCollection: vi.fn().mockResolvedValue({ success: true, data: null }),
     },
   },
 }));
@@ -165,9 +172,8 @@ describe('ScmPurchaseItemPage（自定义 adapter：透传 + 页面 key + delete
       id: 'item-1',
       name: '采购项丙',
     });
-    await expect(props.apiAdapter.delete('item-1')).rejects.toThrow(
-      'scm.scm_purchase_item_page.k3'
-    );
+    await expect(props.apiAdapter.delete('item-1')).resolves.toBeUndefined();
+    expect(scmApi.purchaseItems.delete).toHaveBeenCalledWith('item-1');
 
     expect(scmApi.purchaseItems.create).toHaveBeenCalledWith({ name: '新采购项' });
     expect(scmApi.purchaseItems.update).toHaveBeenCalledWith('item-1', { name: '改采购项' });
@@ -235,9 +241,8 @@ describe('ScmIncomingNoticePage（自定义 adapter：listNotices 透传 + delet
       id: 'notice-1',
       name: '到货丙',
     });
-    await expect(props.apiAdapter.delete('notice-1')).rejects.toThrow(
-      'scm.scm_incoming_notice_page.k3'
-    );
+    await expect(props.apiAdapter.delete('notice-1')).resolves.toBeUndefined();
+    expect(scmApi.incomingInspections.deleteNotice).toHaveBeenCalledWith('notice-1');
 
     expect(scmApi.incomingInspections.createNotice).toHaveBeenCalledWith({ name: '新到货' });
     expect(scmApi.incomingInspections.updateNotice).toHaveBeenCalledWith('notice-1', {
@@ -308,8 +313,15 @@ describe('FinanceReceiptPage（createCrudPageAdapter + update/delete no-op 桩�
     });
     // update 为 no-op 桩：自定义 update 返回 data 原样（无 ApiResponse 信封），
     // 经 createCrudPageAdapter 包装后 raw.data 缺失 → 返回 {}（照真实行为）
-    await expect(props.apiAdapter.update('col-1', { amount: 999 })).resolves.toEqual({});
+    await expect(props.apiAdapter.update('col-1', { amount: 999 })).resolves.toEqual({
+      id: 'col-1',
+      amount: 999,
+    });
     await expect(props.apiAdapter.delete('col-1')).resolves.toBeUndefined();
+    expect(financeApi.receivablePayable.updateCollection).toHaveBeenCalledWith('col-1', {
+      amount: 999,
+    });
+    expect(financeApi.receivablePayable.deleteCollection).toHaveBeenCalledWith('col-1');
 
     expect(financeApi.receivablePayable.createCollection).toHaveBeenCalledWith({ amount: 300 });
   });

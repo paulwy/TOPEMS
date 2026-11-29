@@ -609,7 +609,7 @@ describe('SCM priceComparisonApi', () => {
     mockApiClient.get.mockResolvedValue({ success: true, data: [] });
     await priceComparisonApi.quotes('comp1');
     expect(mockApiClient.get).toHaveBeenCalledWith('/quotes', {
-      params: { comparison_id: 'comp1' },
+      params: { inquiry_id: 'comp1' },
     });
   });
 

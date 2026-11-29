@@ -95,8 +95,8 @@ fn cost_detail_never_invents_unit_price_or_hourly_rate() {
 
 #[test]
 fn cost_detail_reads_real_sources_and_reports_gaps() {
-    // 真实单价来源（共享层库存单价）
-    require(SOURCE, "FROM public.inventory");
+    // 真实单价来源（ERP 库存单价，MES 经 only_own_schema_query! 显式只读引用）
+    require(SOURCE, "FROM erp.inventory");
     require(SOURCE, "MAX(NULLIF(unit_price, 0))");
     // 真实工时列（work_orders 只有 actual_start_date / actual_end_date）
     require(SOURCE, "actual_start_date");

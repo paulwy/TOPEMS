@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import PurchaseRequisitionPage from '@/components/scm/PurchaseRequisitionPage';
 
@@ -39,14 +40,22 @@ vi.mock('react-i18next', () => ({
 
 describe('PurchaseRequisitionPage', () => {
   it('渲染 CrudPage 并传入正确的 schema', () => {
-    render(<PurchaseRequisitionPage />);
+    render(
+      <MemoryRouter>
+        <PurchaseRequisitionPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="schema-name"]')?.textContent).toBe(
       'purchaseRequisition'
     );
   });
 
   it('渲染 2 个面包屑', () => {
-    render(<PurchaseRequisitionPage />);
+    render(
+      <MemoryRouter>
+        <PurchaseRequisitionPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="breadcrumbs"]')?.textContent).toBe('2');
   });
 });

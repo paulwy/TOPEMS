@@ -122,7 +122,7 @@ export const priceComparisonSchema: EntitySchema = {
       hideInForm: true,
       showInList: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.total_score as number | null | undefined;
         return v != null ? Number(v).toFixed(2) : '-';
       },
@@ -141,7 +141,7 @@ export const priceComparisonSchema: EntitySchema = {
       showInList: true,
       sortable: true,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.compared_at as string | undefined;
         return v ? new Date(v).toLocaleString('zh-CN') : '-';
       },

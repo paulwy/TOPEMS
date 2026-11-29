@@ -58,6 +58,9 @@ vi.mock('@/schemas/ehs', () => ({
   hazardousMaterialSchema: { name: 'hazardousMaterialSchema' },
   environmentMonitorSchema: { name: 'environmentMonitorSchema' },
   healthManagementSchema: { name: 'healthManagementSchema' },
+  materialMovementSchema: { name: 'materialMovementSchema', title: '物料出入库' },
+  materialMsdsSchema: { name: 'materialMsdsSchema', title: 'MSDS' },
+  materialCategorySchema: { name: 'materialCategorySchema', title: '危化品分类' },
 }));
 
 vi.mock('@/api/ehs', () => ({
