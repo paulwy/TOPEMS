@@ -1562,7 +1562,7 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 
 **当前 main 状态**（`6b399d3eb`）：契约 4829 调用 / 4572 匹配 / 未登记缺口 0 / 已登记 20；spec 3868 paths / 5231 ops（地板线同步）；`spec-superset-check --base origin/main` OK；`cargo clippy --workspace --all-targets` 0 error；`gen-manifest --check` 无漂移；`drill:anchor` PASS。20 条已登记缺口与第 66 轮完全一致，未新增也未偷偷删减。
 
-## 8. 第 68 轮：SCM 删除/登记缺口清掉 + 财务看板 500 修到根（spec 3870/5236，冒烟 FAIL 0）
+## 8. 第 68 轮：SCM 删除/登记缺口清掉 + 财务看板 500 修到根（spec 3874/5243，冒烟 FAIL 0）
 
 第 67 轮的提交推上 main 后，并行线把 base 推到 `1cc5dd1ca`。以它为基底做增量闭环，先把 base 现存的三个红灯清干净再推。
 
@@ -1589,4 +1589,13 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 
 `check-request-txn` 在新 base 上红：`scm::bare_txn 228 → 231`。核对 `1cc5dd1ca..origin/main` 没有 `svc/` 改动，说明这 3 处裸 `&mut **txn` 是 base 早已带入（parallel 线的 scm 提交跳过钩子），不是本轮新增。按仓库既有做法在 `request-txn-baseline.json` 核销到 231，并写清来源提交与"1cc5dd1ca..9fa390708 无 svc/ 改动"的取证，**没有掩盖本轮自己的计数**。
 
-**当前状态**：契约 4850 / 4580 / 未登记 0 / 已登记 20 / 桩豁免 250；spec 3870 paths / 5236 ops（地板线同步）；`spec-superset-check --base origin/main` 新增 method 5、丢失 0；`gen-manifest --check` 无漂移；`migration/validate.sh` 0 error；`check-scope-api` OK；全量冒烟 FAIL 0；日志 ERROR 0。20 条已登记缺口与第 66/67 轮完全一致。
+**四、base 99b2ae75c（T47 供应商物料关系）又带三处红灯**
+
+rebase 到 `99b2ae75c` 后门禁重跑，base 自己带了三处红，逐条清掉（都改台账/登记，不改业务语义）：
+
+1. **5 条新契约缺口**：前端 `scm/supplierProduct.ts` 调 `/supplier-products` 的 list/create/get/update/delete，后端 `supplier_product.rs` 注解全是 `/api/scm/supplier-products`，但没进 `scm/src/modules/openapi.rs` 登记表 —— 补登记，spec 到 **3874 paths / 5243 ops**；实测 `GET /api/scm/supplier-products` 200。
+2. **base spec 里两条幻影路径**：`/api/scm/supplier-materials` 与 `{id}` 是手塞进 spec 的名字，实测都返回 404「接口不存在」，真实是 `/api/scm/supplier-products`。按实证记入 `spec-prune-allowlist.json`，由真实路径取代。
+3. **台账**：`20261130000001_seed_scm_supplier_products_menu.sql` 未进 manifest/checksums（`unregistered_pending` 阻断 pre-push）→ 登记（B391，status=to_apply，逐条 effect/destructive_scan/note）；`20261129250000` 的 EHS 三表补了 RLS 但快照没跟上 → `MIGRATION_DRILL_WRITE_POLICY_SNAPSHOT=1` 重生成，快照 829 表 / 891 策略，drill:anchor PASS。
+4. **request-txn**：scm 212 → 226（`supplier_product.rs` 11 处 + mrp 3 处新代码直接 `&mut **txn`），base 带入，按现状核销并在 note 写明**这是后续待收敛项**（新模块应走 `Db::scope_with(&mut *txn)`），不当作已解决。
+
+**当前状态**：契约 4855 / 4585 / 未登记 0 / 已登记 20 / 桩豁免 250；spec 3874 paths / 5243 ops（地板线同步）；`spec-superset-check --base origin/main` 新增 method 8、丢失 0；`gen-manifest --check` 无漂移；`migration/validate.sh` 0 error；`check-scope-api` OK；全量冒烟 FAIL 0；日志 ERROR 0。20 条已登记缺口与第 66/67 轮完全一致。

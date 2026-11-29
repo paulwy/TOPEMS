@@ -153,6 +153,14 @@
     {
       "path": "/api/scm/mrp/suggestions/{p}/to-requisition",
       "reason": "同上：031da1b46 手塞 {p} 占位符；本轮按真实注解 /api/scm/mrp/suggestions/{id}/to-requisition 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/supplier-materials",
+      "reason": "实测 404「接口不存在」：base spec 里手塞的名字，真实路由是 /api/scm/supplier-products（实测 200，list_supplier_products 注解 /api/scm/supplier-products），本轮登记后由真实路径取代"
+    },
+    {
+      "path": "/api/scm/supplier-materials/{id}",
+      "reason": "实测 404：同上的幻影路径，真实是 /api/scm/supplier-products/{id}（get/update/delete 注解均为该路径）"
     }
   ]
 }

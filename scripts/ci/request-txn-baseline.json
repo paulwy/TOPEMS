@@ -6,9 +6,9 @@
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 212,
+    "scm::bare_txn": 226,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
   },
-  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入，第 68 轮核销）→212（base 526903fdb「MRP 运算与建议链路落地」把 19 处裸 &mut **txn 改为复用请求事务，随之下降核销）；erp 350 与本轮前持平。"
+  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 链路复用请求事务）→226（99b2ae75c T47 供应商物料新增 supplier_product.rs 11 处 + mrp 3 处直接 &mut **txn；已在第 68 轮文档记为后续待收敛项）；erp 350 未变。"
 }

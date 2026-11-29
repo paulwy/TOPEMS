@@ -3562,6 +3562,12 @@ pending_forward_patches:
     status: to_apply
     effect: "采购合同供应商名称回填与派生（T37）"
     destructive_scan: "一次性 UPDATE 回填（带 NULL 守卫）"
+  - version: "20261130000001"
+    file: "database/migrations/20261130000001_seed_scm_supplier_products_menu.sql"
+    status: to_apply
+    effect: "向 core_menus 挂「供应商物料」菜单（code=scm-supplier-products，path=/scm/supplier-products），按 tenant_id=NULL 的 scm_business 分组定位"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT ... ON CONFLICT (tenant_id, code) DO UPDATE（幂等）"
+    note: "B391 登记：base 99b2ae75c（T47 供应商物料关系）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
   - version: "20261129250000"
     file: "database/migrations/20261129250000_ehs_occupational_restore_tables.sql"
     status: to_apply
