@@ -312,3 +312,47 @@ export async function loadEhsHazardFactorOptions(): Promise<SelectOption[]> {
     'factor_no',
   ]);
 }
+
+/**
+ * 字典行 → 下拉项。
+ *
+ * `valueKey` 决定落库值（历史数据口径），`inactive` 项不进下拉但历史值仍可显示。
+ */
+function toDictOptions(rows: Row[], valueKey: 'name' | 'code'): SelectOption[] {
+  return rows
+    .filter((row) => row.status !== 'inactive')
+    .map((row) => {
+      const value = [row[valueKey], row.name, row.code].find(
+        (v) => typeof v === 'string' && v.trim(),
+      ) as string | undefined;
+      const label = [row.name, row.code].find((v) => typeof v === 'string' && v.trim()) as
+        | string
+        | undefined;
+      return value ? { value, label: label || value } : null;
+    })
+    .filter((o): o is SelectOption => o !== null);
+}
+
+/** 环境监测类型下拉（后端字典 ehs.qa_ehs_env_monitor_types，历史数据存中文名）。 */
+export async function loadEhsMonitorTypes(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/environmental-compliance/monitoring/types');
+  return toDictOptions(pickRows((res as { data?: unknown })?.data, ['items', 'types']), 'name');
+}
+
+/** 环保法规分类下拉（后端字典 ehs.qa_ehs_env_regulation_categories，历史数据存 code）。 */
+export async function loadEhsRegulationCategories(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/environmental-compliance/regulations/categories');
+  return toDictOptions(
+    pickRows((res as { data?: unknown })?.data, ['items', 'categories']),
+    'code',
+  );
+}
+
+/** 应急预案分类下拉（后端字典 ehs.qa_ehs_plan_categories，历史数据存 code）。 */
+export async function loadEhsPlanCategories(): Promise<SelectOption[]> {
+  const res = await apiClient.ehs.get('/emergency-plans/categories');
+  return toDictOptions(
+    pickRows((res as { data?: unknown })?.data, ['items', 'categories']),
+    'code',
+  );
+}

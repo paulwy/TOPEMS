@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadEhsRegulationCategories } from '@/schemas/dynamicLoaders';
 
 export const regulationSchema: EntitySchema = {
   entity: 'ehs_regulation',
@@ -15,6 +16,15 @@ export const regulationSchema: EntitySchema = {
     deleteMethod: 'deleteEnvironmentalRegulation',
     getMethod: 'getEnvironmentalRegulation',
   },
+
+  // 法规类别走后台字典（ehs.qa_ehs_env_regulation_categories），新增类别无需改前端
+  dynamicOptions: [
+    {
+      field: 'category',
+      queryKey: ['ehs', 'dict', 'regulationCategories'],
+      loader: loadEhsRegulationCategories,
+    },
+  ],
 
   fields: [
     {
@@ -39,15 +49,6 @@ export const regulationSchema: EntitySchema = {
       type: 'select',
       required: true,
       defaultValue: 'environmental',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'environmental', label: i18n.t('ehs.compliance.k5') },
-          { value: 'safety', label: i18n.t('ehs.compliance.k6') },
-          { value: 'health', label: i18n.t('ehs.compliance.k7') },
-          { value: 'chemical', label: i18n.t('ehs.compliance.k8') },
-        ],
-      },
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 64 }],
     },

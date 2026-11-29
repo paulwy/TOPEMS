@@ -1,4 +1,5 @@
 pub mod cache;
+pub mod dict;
 pub mod permission;
 pub mod util;
 

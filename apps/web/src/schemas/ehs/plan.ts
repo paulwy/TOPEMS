@@ -1,6 +1,7 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadEhsPlanCategories } from '@/schemas/dynamicLoaders';
 
 export const planSchema: EntitySchema = {
   entity: 'ehsPlan',
@@ -14,6 +15,15 @@ export const planSchema: EntitySchema = {
 
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'ehs:plan',
+
+  // 计划类型走后台字典（ehs.qa_ehs_plan_categories），新增类型无需改前端
+  dynamicOptions: [
+    {
+      field: 'plan_type',
+      queryKey: ['ehs', 'dict', 'planCategories'],
+      loader: loadEhsPlanCategories,
+    },
+  ],
 
   fields: [
     {
@@ -39,16 +49,6 @@ export const planSchema: EntitySchema = {
       type: 'select',
       required: true,
       defaultValue: 'inspection',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'training', label: i18n.t('ehs.plan.k5') },
-          { value: 'inspection', label: i18n.t('ehs.plan.k6') },
-          { value: 'audit', label: i18n.t('ehs.plan.k7') },
-          { value: 'drill', label: i18n.t('ehs.plan.k8') },
-          { value: 'improvement', label: i18n.t('ehs.plan.k9') },
-        ],
-      },
       listWidth: 120,
     },
     {

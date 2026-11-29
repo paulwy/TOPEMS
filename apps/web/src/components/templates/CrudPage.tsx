@@ -859,31 +859,42 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           alignItems: 'center',
         }}
       >
-        {filters.map((filter) => (
-          <FormControl
-            key={filter.id}
-            size='small'
-            sx={{ minWidth: 160 }}
-          >
-            <InputLabel id={`${filter.id}-label`}>{filter.label}</InputLabel>
-            <Select
-              labelId={`${filter.id}-label`}
-              id={`${filter.id}-select`}
-              value={filterValues[filter.id] || 'all'}
-              label={filter.label}
-              onChange={(e) => handleFilterChange(filter.id, e.target.value)}
+        {filters.map((filter) => {
+          // 筛选下拉支持后台字典：schema.dynamicOptions 里同名字段的选项优先于静态 options
+          const dynOptions = dynamicOptions[filter.id]?.options;
+          const filterOptions =
+            dynOptions && dynOptions.length > 0
+              ? [
+                  ...(filter.options || []).filter((opt) => opt.value === 'all'),
+                  ...dynOptions.map((opt) => ({ label: opt.label, value: opt.value })),
+                ]
+              : filter.options || [];
+          return (
+            <FormControl
+              key={filter.id}
+              size='small'
+              sx={{ minWidth: 160 }}
             >
-              {(filter.options || []).map((opt) => (
-                <MenuItem
-                  key={opt.value}
-                  value={opt.value}
-                >
-                  {opt.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ))}
+              <InputLabel id={`${filter.id}-label`}>{filter.label}</InputLabel>
+              <Select
+                labelId={`${filter.id}-label`}
+                id={`${filter.id}-select`}
+                value={filterValues[filter.id] || 'all'}
+                label={filter.label}
+                onChange={(e) => handleFilterChange(filter.id, e.target.value)}
+              >
+                {filterOptions.map((opt) => (
+                  <MenuItem
+                    key={opt.value}
+                    value={opt.value}
+                  >
+                    {opt.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          );
+        })}
       </Box>
     ) : null;
 
