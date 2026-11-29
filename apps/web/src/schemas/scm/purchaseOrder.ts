@@ -40,6 +40,15 @@ export const purchaseOrderSchema: EntitySchema = {
       name: 'supplier_id',
       label: i18n.t('scm.purchase_order.k10'),
       type: 'select',
+      hideInList: true,
+      listWidth: 160,
+    },
+    {
+      // 后端 LEFT JOIN scm.suppliers 带出，列表展示可读名称
+      name: 'supplier_name',
+      label: i18n.t('scm.purchase_order.k10'),
+      type: 'text',
+      hideInForm: true,
       listWidth: 160,
     },
     {
@@ -117,14 +126,14 @@ export const purchaseOrderSchema: EntitySchema = {
   list: {
     columns: [
       'order_number',
-      'supplier_id',
+      'supplier_name',
       'item_count',
       'inquiry_no',
       'total_amount',
       'status',
       'order_date',
     ],
-    searchFields: ['order_number', 'supplier_id'],
+    searchFields: ['order_number', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',

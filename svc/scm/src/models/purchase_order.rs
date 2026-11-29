@@ -17,6 +17,11 @@ pub struct PurchaseOrder {
     pub remarks: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// 供应商编码/名称（list/get 通过 LEFT JOIN scm.suppliers 带出，非表列）
+    #[sqlx(default)]
+    pub supplier_no: Option<String>,
+    #[sqlx(default)]
+    pub supplier_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]

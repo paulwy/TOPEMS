@@ -102,13 +102,16 @@ pub async fn list_orders(
     };
     let result = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
-        FROM scm.purchase_orders
-        WHERE deleted_at IS NULL
-          AND ($1::text IS NULL OR po_no ILIKE $1)
-          AND ($2::text IS NULL OR status = $2)
-          AND tenant_id = $5::uuid
-        ORDER BY created_at DESC
+        SELECT po.id, po.po_no AS order_number, po.supplier_id,
+               s.supplier_no, s.name AS supplier_name,
+               po.order_date, po.expected_date AS delivery_date, po.total_amount, po.status, po.remarks, po.created_at, po.updated_at
+        FROM scm.purchase_orders po
+        LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL
+        WHERE po.deleted_at IS NULL
+          AND ($1::text IS NULL OR po.po_no ILIKE $1 OR s.name ILIKE $1 OR s.supplier_no ILIKE $1)
+          AND ($2::text IS NULL OR po.status = $2)
+          AND po.tenant_id = $5::uuid
+        ORDER BY po.created_at DESC
         LIMIT $3 OFFSET $4
         "#),
     )
@@ -125,10 +128,12 @@ pub async fn list_orders(
             let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT COUNT(*) FROM scm.purchase_orders
-                WHERE deleted_at IS NULL AND ($1::text IS NULL OR po_no ILIKE $1)
-                  AND ($2::text IS NULL OR status = $2)
-                  AND tenant_id = $3::uuid
+                SELECT COUNT(*) FROM scm.purchase_orders po
+                LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL
+                WHERE po.deleted_at IS NULL
+                  AND ($1::text IS NULL OR po.po_no ILIKE $1 OR s.name ILIKE $1 OR s.supplier_no ILIKE $1)
+                  AND ($2::text IS NULL OR po.status = $2)
+                  AND po.tenant_id = $3::uuid
                 "#
             ))
             .bind(&search_pattern)
@@ -874,8 +879,12 @@ pub async fn get_order(
     };
     let result = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
-        FROM scm.purchase_orders WHERE id = $1 AND tenant_id = $2::uuid
+        SELECT po.id, po.po_no AS order_number, po.supplier_id,
+               s.supplier_no, s.name AS supplier_name,
+               po.order_date, po.expected_date AS delivery_date, po.total_amount, po.status, po.remarks, po.created_at, po.updated_at
+        FROM scm.purchase_orders po
+        LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL
+        WHERE po.id = $1 AND po.tenant_id = $2::uuid AND po.deleted_at IS NULL
         "#),
     )
     .bind(id)
