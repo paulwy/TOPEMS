@@ -76,19 +76,31 @@ const PurchaseContractItemsDialog: React.FC<PurchaseContractItemsDialogProps> = 
   const total = items.reduce((sum, line) => sum + Number(line.amount ?? 0), 0);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box sx={{ flex: 1 }}>
           {i18n.t('scm.purchase_contract.k40')}
           {contract?.contract_no ? ` · ${contract.contract_no}` : ''}
         </Box>
-        <IconButton size='small' onClick={onClose} aria-label={i18n.t('scm.purchase_contract.k52')}>
+        <IconButton
+          size='small'
+          onClick={onClose}
+          aria-label={i18n.t('scm.purchase_contract.k52')}
+        >
           <X size={18} />
         </IconButton>
       </DialogTitle>
       <DialogContent dividers>
         {error ? (
-          <Alert severity='error' sx={{ mb: 2 }}>
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
             {error}
           </Alert>
         ) : null}
@@ -117,7 +129,10 @@ const PurchaseContractItemsDialog: React.FC<PurchaseContractItemsDialogProps> = 
               </TableHead>
               <TableBody>
                 {items.map((line) => (
-                  <TableRow key={line.id} hover>
+                  <TableRow
+                    key={line.id}
+                    hover
+                  >
                     <TableCell>{line.line_number}</TableCell>
                     <TableCell>{line.product_code || '-'}</TableCell>
                     <TableCell>{line.product_name}</TableCell>
@@ -134,7 +149,10 @@ const PurchaseContractItemsDialog: React.FC<PurchaseContractItemsDialogProps> = 
             </Table>
           </TableContainer>
         )}
-        <Typography variant='subtitle2' sx={{ mt: 2, textAlign: 'right' }}>
+        <Typography
+          variant='subtitle2'
+          sx={{ mt: 2, textAlign: 'right' }}
+        >
           {i18n.t('scm.purchase_contract.k50')}：{fmtMoney(total)} {contract?.currency || ''}
         </Typography>
       </DialogContent>
