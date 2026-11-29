@@ -519,15 +519,24 @@ pub async fn create_supplier(
         },
     };
 
+    if req.name.trim().is_empty() {
+        return ApiResponse::bad_request("供应商名称不能为空");
+    }
+    // 编码留空自动生成 SUP-xxxxxxxx（与 mdm 权威编码格式一致），避免列表空编码
+    let supplier_no = match req.supplier_no.as_deref().map(str::trim) {
+        Some(v) if !v.is_empty() => v.to_string(),
+        _ => format!("SUP-{}", &Uuid::new_v4().simple().to_string()[..8]),
+    };
+
     let result = sqlx::query_as::<_, Supplier>(
         only_own_schema_query!("scm", r#"
         INSERT INTO scm.suppliers (id, supplier_no, name, legal_name, contact_person, phone, email, address, bank_account, tax_id, status, created_at, updated_at, name_en, tenant_id)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
-        RETURNING id, supplier_no, CASE WHEN $14 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, legal_name AS short_name, contact_person AS contact_name, phone AS contact_phone, email, address, bank_account, tax_id AS tax_number, status, created_at, updated_at
+        RETURNING id, supplier_no, CASE WHEN $16 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, legal_name AS short_name, contact_person AS contact_name, phone AS contact_phone, email, address, bank_account, tax_id AS tax_number, status, created_at, updated_at
         "#),
     )
     .bind(id)
-    .bind(&req.supplier_no)
+    .bind(&supplier_no)
     .bind(&req.name)
     .bind(&req.short_name)
     .bind(&req.contact_name)
@@ -540,8 +549,8 @@ pub async fn create_supplier(
     .bind(now)
     .bind(now)
     .bind(&req.name_en)
-    .bind(Locale::from_headers(&headers).as_sql())
     .bind(tenant_opt)
+    .bind(Locale::from_headers(&headers).as_sql())
     .fetch_one(&mut **txn)
     .await;
 
@@ -744,7 +753,7 @@ pub async fn get_supplier(
     let result = sqlx::query_as::<_, Supplier>(
         only_own_schema_query!("scm", r#"
         SELECT id, supplier_no, CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, legal_name AS short_name, contact_person AS contact_name, phone AS contact_phone, email, address, bank_account, tax_id AS tax_number, status, created_at, updated_at
-        FROM scm.suppliers WHERE id = $1 AND tenant_id = $3::uuid
+        FROM scm.suppliers WHERE id = $1 AND tenant_id = $3::uuid AND deleted_at IS NULL
         "#),
     )
     .bind(id)
@@ -849,7 +858,7 @@ pub async fn update_supplier(
         only_own_schema_query!("scm", r#"
         UPDATE scm.suppliers SET
             name = $2, legal_name = $3, contact_person = $4, phone = $5, email = $6, address = $7, bank_account = $8, tax_id = $9, status = $10, updated_at = $11, name_en = COALESCE($12, name_en)
-        WHERE id = $1 AND tenant_id = $14::uuid
+        WHERE id = $1 AND tenant_id = $14::uuid AND deleted_at IS NULL
         RETURNING id, supplier_no, CASE WHEN $13 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, legal_name AS short_name, contact_person AS contact_name, phone AS contact_phone, email, address, bank_account, tax_id AS tax_number, status, created_at, updated_at
         "#),
     )
@@ -867,14 +876,19 @@ pub async fn update_supplier(
     .bind(&req.name_en)
     .bind(Locale::from_headers(&headers).as_sql())
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_optional(&mut **txn)
     .await;
 
     let (response, status_str, error_msg) = match &result {
-        Ok(supplier) => (
+        Ok(Some(supplier)) => (
             ApiResponse::success(supplier.clone(), "供应商更新成功"),
             "success",
             None,
+        ),
+        Ok(None) => (
+            ApiResponse::from(TopemsError::ResourceNotFound("供应商不存在".to_string())),
+            "error",
+            Some("供应商不存在".to_string()),
         ),
         Err(e) => {
             tracing::error!("更新供应商失败: {}", e);
@@ -886,7 +900,7 @@ pub async fn update_supplier(
         }
     };
 
-    let response_data = if let Ok(supplier) = &result {
+    let response_data = if let Ok(Some(supplier)) = &result {
         serde_json::to_value(supplier).ok()
     } else {
         None
@@ -952,7 +966,7 @@ pub async fn update_supplier(
     .await;
 
     // 发布 MDM 主数据事件
-    if let Ok(supplier) = &result {
+    if let Ok(Some(supplier)) = &result {
         let mdm_service = MdmEventService::new();
         let sid = supplier.id;
         let event_tenant = claims
@@ -984,7 +998,7 @@ pub async fn update_supplier(
         });
     }
 
-    if let Ok(supplier) = &result {
+    if let Ok(Some(supplier)) = &result {
         let tid = claims
             .tenant_id
             .as_ref()
@@ -1041,10 +1055,41 @@ pub async fn delete_supplier(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    // RETURNING 拿到 supplier_no + tenant_id，用于后台软删 mdm
-    let result = sqlx::query_as::<_, (String, Option<Uuid>)>(only_own_schema_query!(
+    // 已产生业务单据的供应商不允许删除（避免历史订单/通知的供应商断链），应改为停用
+    let refs = sqlx::query_as::<_, (i64, i64, i64, i64, i64)>(only_own_schema_query!(
         "scm",
-        "UPDATE scm.suppliers SET deleted_at = NOW() WHERE id = $1 AND tenant_id = $2::uuid RETURNING supplier_no, tenant_id"
+        r#"
+        SELECT
+          (SELECT count(*) FROM scm.purchase_orders WHERE supplier_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL),
+          (SELECT count(*) FROM scm.supplier_quotes WHERE supplier_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL),
+          (SELECT count(*) FROM scm.supplier_evaluations WHERE supplier_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL),
+          (SELECT count(*) FROM scm.supplier_delivery_appointments WHERE supplier_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL),
+          (SELECT count(*) FROM scm.incoming_notices WHERE supplier_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL)
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let refs = match refs {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("校验供应商引用失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("校验供应商引用失败".to_string()));
+        }
+    };
+    if refs.0 + refs.1 + refs.2 + refs.3 + refs.4 > 0 {
+        return ApiResponse::bad_request(&format!(
+            "该供应商已被业务单据引用（采购订单 {}、报价 {}、评估 {}、送货预约 {}、到货通知 {}），请改为停用，不能删除",
+            refs.0, refs.1, refs.2, refs.3, refs.4
+        ));
+    }
+
+    // RETURNING 拿到 supplier_no + tenant_id，用于后台软删 mdm；supplier_no 可空，必须按 Option 解码
+    let result = sqlx::query_as::<_, (Option<String>, Option<Uuid>)>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.suppliers SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL RETURNING supplier_no, tenant_id"
     ))
     .bind(id)
     .bind(tenant_bind)
@@ -1056,7 +1101,7 @@ pub async fn delete_supplier(
             ApiResponse::success("".to_string(), "供应商删除成功"),
             "success",
             None,
-            Some((supplier_no.clone(), *tenant_id)),
+            Some((supplier_no.clone().unwrap_or_default(), *tenant_id)),
         ),
         Ok(None) => (
             ApiResponse::from(TopemsError::ResourceNotFound("供应商不存在".to_string())),

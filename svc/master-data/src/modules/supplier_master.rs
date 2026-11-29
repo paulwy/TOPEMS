@@ -304,7 +304,7 @@ pub async fn get_supplier(
 /// 客户端即使在 body 里塞了这两个字段也会被 serde 忽略（unknown 字段默认忽略）。
 #[derive(Debug, Deserialize)]
 pub struct CreateSupplierRequest {
-    /// 必填（handler 内校验，缺失/空串 → 400 "supplier_no 为必填字段"）。
+    /// 选填；缺失/空串时由 handler 自动生成 `SUP-xxxxxxxx`。
     #[serde(default)]
     pub supplier_no: Option<String>,
     /// 必填（handler 内校验，缺失/空串 → 400 "name 为必填字段"）。
@@ -420,16 +420,11 @@ pub async fn create_supplier(
     Json(req): Json<CreateSupplierRequest>,
 ) -> ApiResponse<Supplier> {
     // 必填字段校验（与表 NOT NULL 对齐，提前返回 400，不撞 DB 约束报 500）
-    let supplier_no = req
-        .supplier_no
-        .as_deref()
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
-    if supplier_no.is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed(
-            "supplier_no 为必填字段".to_string(),
-        ));
-    }
+    // 供应商编码留空由后端自动生成 SUP-xxxxxxxx（与既有 mdm 编码格式一致），避免前端留空即 400
+    let supplier_no = match req.supplier_no.as_deref().map(str::trim) {
+        Some(s) if !s.is_empty() => s.to_string(),
+        _ => format!("SUP-{}", &Uuid::new_v4().simple().to_string()[..8]),
+    };
     let name = req
         .name
         .as_deref()

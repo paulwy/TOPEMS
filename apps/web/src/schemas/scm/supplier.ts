@@ -23,6 +23,7 @@ export const supplierSchema: EntitySchema = {
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
+      placeholder: i18n.t('scm.supplier.k51'),
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {

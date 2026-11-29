@@ -2118,5 +2118,6 @@
   "scm.purchase_contract_wizard.k82": "Specification",
   "scm.purchase_contract_wizard.k83": "Unit",
   "scm.purchase_contract_wizard.k84": "Delivery date",
-  "scm.purchase_contract_wizard.k85": "Contract title is required"
+  "scm.purchase_contract_wizard.k85": "Contract title is required",
+  "scm.supplier.k51": "Leave blank to auto-generate"
 }

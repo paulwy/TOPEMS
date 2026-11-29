@@ -1244,5 +1244,6 @@
   "scm.purchase_contract_wizard.k82": "规格型号",
   "scm.purchase_contract_wizard.k83": "单位",
   "scm.purchase_contract_wizard.k84": "到货日期",
-  "scm.purchase_contract_wizard.k85": "请填写合同名称"
+  "scm.purchase_contract_wizard.k85": "请填写合同名称",
+  "scm.supplier.k51": "留空则自动生成"
 }
