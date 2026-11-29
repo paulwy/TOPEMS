@@ -1894,5 +1894,19 @@
   "scm.scm_overview_page.inventory_skus": "Inventory SKUs",
   "scm.scm_overview_page.inventory_low": "Low-stock SKUs",
   "scm.scm_overview_page.k39": "Purchase order status",
-  "scm.scm_overview_page.k40": "Inventory overview"
+  "scm.scm_overview_page.k40": "Inventory overview",
+  "scm.price_comparison.k37": "Comparison No.",
+  "scm.price_comparison.k38": "Inquiry",
+  "scm.price_comparison.k39": "Recommended Supplier",
+  "scm.price_comparison.k40": "Total Score",
+  "scm.price_comparison.k41": "Quality Score",
+  "scm.price_comparison.k42": "Price Score",
+  "scm.price_comparison.k43": "Delivery Score",
+  "scm.price_comparison.k44": "Service Score",
+  "scm.price_comparison.k45": "Remarks",
+  "scm.price_comparison.k46": "Compared At",
+  "scm.price_comparison.k47": "New Price Comparison",
+  "scm.price_comparison.k48": "Edit Price Comparison",
+  "scm.price_comparison.k49": "Price Comparison Detail",
+  "scm.price_comparison.k50": "Score range 0-100"
 }

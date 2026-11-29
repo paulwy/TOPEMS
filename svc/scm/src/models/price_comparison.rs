@@ -61,12 +61,17 @@ pub struct PriceComparison {
 pub struct CreatePriceComparisonRequest {
     pub inquiry_id: Option<Uuid>,
     pub recommended_supplier_id: Uuid,
-    pub recommended_quote_id: Uuid,
+    // 报价单（scm.supplier_quotes）在系统里没有独立录入页面，
+    // 比价允许只选供应商 + 打分，不强制挂具体报价
+    #[serde(default)]
+    pub recommended_quote_id: Option<Uuid>,
     pub quality_score: Option<f64>,
     pub price_score: Option<f64>,
     pub delivery_score: Option<f64>,
     pub service_score: Option<f64>,
     pub remarks: Option<String>,
+    // 前端比价表单暂无逐供应商打分子表，缺省按空数组处理
+    #[serde(default)]
     pub supplier_scores: Vec<SupplierScoreItem>,
 }
 

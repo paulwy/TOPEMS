@@ -1020,5 +1020,19 @@
   "scm.scm_overview_page.inventory_skus": "库存 SKU 数",
   "scm.scm_overview_page.inventory_low": "低库存 SKU 数",
   "scm.scm_overview_page.k39": "采购订单状态",
-  "scm.scm_overview_page.k40": "库存概览"
+  "scm.scm_overview_page.k40": "库存概览",
+  "scm.price_comparison.k37": "比价单号",
+  "scm.price_comparison.k38": "关联询价单",
+  "scm.price_comparison.k39": "推荐供应商",
+  "scm.price_comparison.k40": "综合得分",
+  "scm.price_comparison.k41": "质量评分",
+  "scm.price_comparison.k42": "价格评分",
+  "scm.price_comparison.k43": "交付评分",
+  "scm.price_comparison.k44": "服务评分",
+  "scm.price_comparison.k45": "备注",
+  "scm.price_comparison.k46": "比价时间",
+  "scm.price_comparison.k47": "新建比价分析",
+  "scm.price_comparison.k48": "编辑比价分析",
+  "scm.price_comparison.k49": "比价分析详情",
+  "scm.price_comparison.k50": "评分区间 0-100"
 }

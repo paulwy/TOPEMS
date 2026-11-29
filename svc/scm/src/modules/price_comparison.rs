@@ -295,7 +295,8 @@ pub struct QuoteListRecord {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 pub struct ComparisonListRecord {
     pub id: Uuid,
-    pub inquiry_id: Uuid,
+    // 比价可脱离询价单独立发起，列已放开可空
+    pub inquiry_id: Option<Uuid>,
     pub comparison_no: String,
     pub compared_at: DateTime<Utc>,
     pub recommended_supplier_id: Option<Uuid>,

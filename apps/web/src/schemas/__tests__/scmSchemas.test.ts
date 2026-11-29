@@ -113,7 +113,7 @@ const SCHEMA_ROWS: Array<{
     schema: priceComparisonSchema,
     entity: 'priceComparison',
     resource: 'priceComparisons',
-    fields: ['comparison_no', 'title'],
+    fields: ['comparison_no', 'recommended_supplier_id'],
   },
   {
     name: 'purchaseContractWizard',
