@@ -6,6 +6,8 @@ use uuid::Uuid;
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct SupplierEvaluation {
     pub id: Uuid,
+    /// T44：评价编号（表列，此前既没查也没回显，列表该列恒为空）
+    pub evaluation_no: String,
     pub supplier_id: Uuid,
     pub evaluation_date: DateTime<Utc>,
     pub quality_score: Option<f64>,
@@ -18,10 +20,18 @@ pub struct SupplierEvaluation {
     pub status: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// T44：列表/详情 JOIN 出来的供应商编码与名称（非表列）
+    #[sqlx(default)]
+    pub supplier_no: Option<String>,
+    #[sqlx(default)]
+    pub supplier_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct CreateSupplierEvaluationRequest {
+    /// T44：留空则由后端生成 EVAL-xxxxxxxx
+    #[serde(default)]
+    pub evaluation_no: Option<String>,
     pub supplier_id: Uuid,
     pub evaluation_date: DateTime<Utc>,
     pub quality_score: Option<f64>,

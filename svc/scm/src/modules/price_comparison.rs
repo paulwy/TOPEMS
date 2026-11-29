@@ -1231,7 +1231,8 @@ pub async fn list_comparisons(
         FROM scm.price_comparisons c
         LEFT JOIN scm.suppliers s ON c.recommended_supplier_id = s.id
         LEFT JOIN scm.purchase_inquiries i ON c.inquiry_id = i.id
-        WHERE ($1::text IS NULL OR c.comparison_no ILIKE $1 OR i.title ILIKE $1)
+        WHERE ($1::text IS NULL OR c.comparison_no ILIKE $1 OR i.title ILIKE $1
+               OR s.name ILIKE $1 OR s.supplier_no ILIKE $1)
           AND c.tenant_id = $4::uuid
         ORDER BY c.created_at DESC
         LIMIT $2 OFFSET $3
@@ -1252,7 +1253,9 @@ pub async fn list_comparisons(
                 r#"
                 SELECT COUNT(*) FROM scm.price_comparisons c
                 LEFT JOIN scm.purchase_inquiries i ON c.inquiry_id = i.id
-                WHERE ($1::text IS NULL OR c.comparison_no ILIKE $1 OR i.title ILIKE $1)
+                LEFT JOIN scm.suppliers s ON c.recommended_supplier_id = s.id
+                WHERE ($1::text IS NULL OR c.comparison_no ILIKE $1 OR i.title ILIKE $1
+                       OR s.name ILIKE $1 OR s.supplier_no ILIKE $1)
                   AND c.tenant_id = $2::uuid
                 "#
             ))
@@ -1265,7 +1268,9 @@ pub async fn list_comparisons(
 
             ApiResponse::success(
                 serde_json::json!({
-                    "comparisons": comparisons,
+                    // T44：同上，补 items 别名
+                    "items": &comparisons,
+                    "comparisons": &comparisons,
                     "total": total,
                     "page": page,
                     "page_size": page_size

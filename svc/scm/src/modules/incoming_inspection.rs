@@ -349,7 +349,9 @@ pub async fn list_notices(
 
             ApiResponse::success(
                 serde_json::json!({
-                    "notices": items_json,
+                    // T44：同上，补 items 别名
+                    "items": &items_json,
+                    "notices": &items_json,
                     "total": total,
                     "page": page,
                     "page_size": page_size

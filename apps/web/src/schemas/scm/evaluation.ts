@@ -29,10 +29,11 @@ export const evaluationSchema: EntitySchema = {
       name: 'evaluation_no',
       label: i18n.t('scm.evaluation.k2'),
       type: 'text',
-      required: true,
+      // T44：编号不再强制手填（此前填了也会被后端丢弃），留空由后端生成 EVAL-xxxxxxxx
+      placeholder: i18n.t('scm.evaluation.k31'),
       readonlyOnEdit: true,
       sortable: true,
-      listWidth: 140,
+      listWidth: 160,
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
@@ -41,7 +42,17 @@ export const evaluationSchema: EntitySchema = {
       // 供应商此前是裸文本框，要求手填 UUID，填不出合法值 → 下拉选择
       type: 'select',
       required: true,
+      showInList: false,
       listWidth: 160,
+    },
+    {
+      // T44：列表显示供应商名称而非 supplier_id 的 UUID（后端 JOIN 带出）
+      name: 'supplier_name',
+      label: i18n.t('scm.evaluation.k3'),
+      type: 'text',
+      hideInForm: true,
+      sortable: false,
+      listWidth: 180,
     },
     {
       name: 'evaluation_date',
@@ -112,8 +123,10 @@ export const evaluationSchema: EntitySchema = {
       name: 'overall_score',
       label: i18n.t('scm.evaluation.k10'),
       type: 'number',
-      defaultValue: 0,
+      // T44：不再预填 0（会把后端平均算出来的综合评分覆盖成 0）
       sortable: true,
+      // T44：留空由后端按四个分项取平均，避免"填了四项、综合评分恒为空"
+      placeholder: i18n.t('scm.evaluation.k34'),
       listWidth: 110,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.overall_score as number | undefined;
@@ -149,7 +162,7 @@ export const evaluationSchema: EntitySchema = {
   list: {
     columns: [
       'evaluation_no',
-      'supplier_id',
+      'supplier_name',
       'evaluation_date',
       'quality_score',
       'delivery_score',
@@ -159,7 +172,7 @@ export const evaluationSchema: EntitySchema = {
       'evaluator',
       'status',
     ],
-    searchFields: ['evaluation_no', 'supplier_id', 'evaluator'],
+    searchFields: ['evaluation_no', 'supplier_name', 'evaluator'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
