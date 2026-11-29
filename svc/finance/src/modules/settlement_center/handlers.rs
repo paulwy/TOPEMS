@@ -110,7 +110,18 @@ pub async fn create_reconciliation(
     }
 
     let tenant_id = current_tenant_id(&claims);
-    let creator = req.created_by.clone().unwrap_or_else(|| claims.sub.clone());
+    // B390：创建人一律取鉴权主体，不采信请求体 —— 客户端传别人的 sub 会把对账会话记到别人名下
+    // （审计追溯失真，且可用来越权"代建"）。若请求带了不同的 created_by，记 warn 留痕后忽略。
+    if let Some(ref claimed) = req.created_by {
+        if *claimed != claims.sub {
+            tracing::warn!(
+                claimed_created_by = %claimed,
+                actual_subject = %claims.sub,
+                "创建对账会话时请求体的 created_by 与鉴权主体不一致，已按鉴权主体写入"
+            );
+        }
+    }
+    let creator = claims.sub.clone();
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -331,7 +342,18 @@ pub async fn create_settlement(
     }
 
     let tenant_id = current_tenant_id(&claims);
-    let creator = req.created_by.clone().unwrap_or_else(|| claims.sub.clone());
+    // B390：创建人一律取鉴权主体，不采信请求体 —— 客户端传别人的 sub 会把对账会话记到别人名下
+    // （审计追溯失真，且可用来越权"代建"）。若请求带了不同的 created_by，记 warn 留痕后忽略。
+    if let Some(ref claimed) = req.created_by {
+        if *claimed != claims.sub {
+            tracing::warn!(
+                claimed_created_by = %claimed,
+                actual_subject = %claims.sub,
+                "创建对账会话时请求体的 created_by 与鉴权主体不一致，已按鉴权主体写入"
+            );
+        }
+    }
+    let creator = claims.sub.clone();
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {

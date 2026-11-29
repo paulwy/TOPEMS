@@ -1957,9 +1957,9 @@ pub async fn auto_audit_scheduler(db: Db) {
 
 // ==================== API Handlers ====================
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/rules",
     tag = "Audit-V52",
@@ -2014,9 +2014,9 @@ pub async fn list_audit_rules_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     put,
     path = "/api/finance/audit-v52/rules/{id}",
     tag = "Auto-Backfill",
@@ -2043,9 +2043,9 @@ pub async fn update_audit_rule_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     delete,
     path = "/api/finance/audit-v52/rules/{id}",
     tag = "Auto-Backfill",
@@ -2127,9 +2127,9 @@ pub async fn get_audit_findings_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/findings/{id}/resolve",
     tag = "Audit-V52",
@@ -2164,9 +2164,9 @@ pub async fn resolve_finding_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/run",
     tag = "Auto-Backfill",
@@ -2283,9 +2283,9 @@ pub async fn get_detection_summary_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/api/finance/audit-v52/anomaly/config",
     tag = "Auto-Backfill",
@@ -2379,9 +2379,9 @@ pub async fn get_alerts_handler(
     }
 }
 
-// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
-    security(("BearerAuth" = ["finance:admin"])),
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
     path = "/audit-v52/alerts/config",
     tag = "Audit-V52",
@@ -2457,7 +2457,7 @@ pub fn create_routes() -> Router<AppState> {
     // `POST/PUT/DELETE audit-v52/rules*`、`POST findings/{id}/resolve`、`POST audit-v52/run`、
     // `POST anomaly/detect`、`POST anomaly/config`、`POST alerts/config`、
     // `POST alerts/{id}/acknowledge` 这些写端点在独立部署（不经网关 `require_finance_write`）时
-    // 对只读角色敞开。按 B363 口径下沉：读 = `finance:audit:read`，写 = `finance:admin`。
+    // 对只读角色敞开。按 B390 口径下沉：读 = `finance:audit:read`，写 = `finance:audit:write`。
     let read_routes = Router::new()
         // A. 审计规则（读）
         .route(
@@ -2527,10 +2527,11 @@ pub fn create_routes() -> Router<AppState> {
             "/audit-v52/alerts/{id}/acknowledge",
             axum::routing::post(acknowledge_alert_handler),
         )
-        // 写 = finance:admin（与 utoipa 注解一致）：此前挂的是模块级 write 门（require_module_write），
-        // 任何持 finance 写权限的角色（如 finance:account:update）都能改审计规则、跑审计、处置发现。
+        // 写 = finance:audit:write（与 utoipa 注解一致）：原先挂 finance:admin 过粗，
+        // 让「能改审计规则/跑审计/处置发现」只能靠财务全权管理员，无法单独授予审计管理员；
+        // 也不能回落到模块级 write 门（任何持 finance:account:update 的角色都能改审计）。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_permission("finance:admin"),
+            topems_shared_auth::middleware::require_permission("finance:audit:write"),
         ));
 
     read_routes.merge(write_routes)

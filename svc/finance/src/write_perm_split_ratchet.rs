@@ -62,16 +62,19 @@ fn reconcile_read_and_write_routers_are_split() {
 
 #[test]
 fn audit_and_risk_write_routers_require_module_admin() {
-    for (name, src, read_code) in [
+    for (name, src, read_code, write_code) in [
         (
             "audit_v52",
             include_str!("modules/audit_v52.rs"),
             "finance:audit:read",
+            // B390：审计域补了 finance:audit:write 细码，写门不再借用 finance:admin
+            "finance:audit:write",
         ),
         (
             "risk_v54",
             include_str!("modules/risk_v54.rs"),
             "finance:risk:read",
+            "finance:admin",
         ),
     ] {
         let (read, write) = split_blocks(src);
@@ -80,13 +83,12 @@ fn audit_and_risk_write_routers_require_module_admin() {
             read.contains(&format!("require_permission(\"{read_code}\")")),
             "{name} 读块必须挂 {read_code}"
         );
-        // 字典里没有 audit/risk 的细粒度写码 → 写门统一用管理员码 `finance:admin`。
-        // B382：此前这里断言的是 `require_module_write("finance")`，但模块级 write 门只要求
-        // 任一 finance 写权限（如 finance:account:update），与 utoipa 注解的「仅管理员」不符，
-        // 等于把「文档说 admin、运行时放行普通写角色」钉成了契约。现改为真 admin 门。
+        // B382：此前断言 `require_module_write("finance")`；模块级 write 门只要求任一 finance
+        // 写权限（如 finance:account:update），会把写端点放给普通写角色。B390 起 audit 域有了
+        // 域级写细码（finance:audit:write），risk_v54 仍用管理员码。
         assert!(
-            write.contains("require_permission(\"finance:admin\")"),
-            "{name} 写块必须挂 require_permission(\"finance:admin\")"
+            write.contains(&format!("require_permission(\"{write_code}\")")),
+            "{name} 写块必须挂 require_permission(\"{write_code}\")"
         );
         assert!(
             !write.contains("require_module_write(\"finance\")"),

@@ -11,7 +11,7 @@ use axum::{
     extract::{Query, State},
     http::{header, StatusCode},
     response::{IntoResponse, Response},
-    Extension,
+    Extension, Json,
 };
 use chrono::{DateTime, NaiveDateTime, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -119,11 +119,18 @@ pub struct ExportQueryParams {
 
 const ALLOWED_SOURCES: &[&str] = &["audit_logs", "permission_audit_logs", "login_logs"];
 
-fn resolve_source(source: Option<&str>) -> &'static str {
-    match source.unwrap_or("audit_logs") {
-        "permission_audit_logs" => "permission_audit_logs",
-        "login_logs" => "login_logs",
-        _ => "audit_logs",
+/// 解析审计来源。
+///
+/// B390：未知来源不再静默回落成 `audit_logs` —— 前端拼错 source（或传了别的模块的表名）
+/// 会拿到"看起来正常但其实是另一张表"的列表，属于典型假成功。现在返回 Err，由 handler 转 400。
+fn resolve_source(source: Option<&str>) -> Result<&'static str, String> {
+    match source {
+        None | Some("") | Some("audit_logs") => Ok("audit_logs"),
+        Some("permission_audit_logs") => Ok("permission_audit_logs"),
+        Some("login_logs") => Ok("login_logs"),
+        Some(other) => Err(format!(
+            "不支持的审计来源：{other}（可选 audit_logs / permission_audit_logs / login_logs）"
+        )),
     }
 }
 
@@ -198,7 +205,10 @@ pub async fn query_audit_logs(
         }
     };
 
-    let source = resolve_source(params.source.as_deref());
+    let source = match resolve_source(params.source.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let (page, page_size) = clamp_pagination(params.page, params.page_size);
     let offset = (page - 1) * page_size;
 
@@ -566,7 +576,10 @@ pub async fn get_audit_log_stats(
         }
     };
 
-    let source = resolve_source(params.source.as_deref());
+    let source = match resolve_source(params.source.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
     let start_date = parse_datetime(params.start_date.as_deref());
     let end_date = parse_datetime(params.end_date.as_deref());
 
@@ -1266,7 +1279,16 @@ pub async fn export_audit_logs(
     State(state): State<AppState>,
     Query(params): Query<ExportQueryParams>,
 ) -> Result<Response, Response> {
-    let source = resolve_source(params.source.as_deref());
+    let source = match resolve_source(params.source.as_deref()) {
+        Ok(v) => v,
+        Err(msg) => {
+            return Ok((
+                StatusCode::BAD_REQUEST,
+                Json(ApiResponse::<()>::from(TopemsError::ValidationFailed(msg))),
+            )
+                .into_response())
+        }
+    };
     let format = params.format.as_deref().unwrap_or("csv").to_lowercase();
     let start_date = parse_datetime(params.start_date.as_deref());
     let end_date = parse_datetime(params.end_date.as_deref());
@@ -1689,14 +1711,17 @@ mod tests {
 
     #[test]
     fn test_resolve_source() {
-        assert_eq!(resolve_source(Some("audit_logs")), "audit_logs");
+        assert_eq!(resolve_source(Some("audit_logs")), Ok("audit_logs"));
         assert_eq!(
             resolve_source(Some("permission_audit_logs")),
-            "permission_audit_logs"
+            Ok("permission_audit_logs")
         );
-        assert_eq!(resolve_source(Some("login_logs")), "login_logs");
-        assert_eq!(resolve_source(None), "audit_logs");
-        assert_eq!(resolve_source(Some("invalid")), "audit_logs");
+        assert_eq!(resolve_source(Some("login_logs")), Ok("login_logs"));
+        assert_eq!(resolve_source(None), Ok("audit_logs"));
+        assert_eq!(resolve_source(Some("")), Ok("audit_logs"));
+        // B390：未知来源必须报错，不能静默回落成 audit_logs
+        assert!(resolve_source(Some("invalid")).is_err());
+        assert!(resolve_source(Some("finance_vouchers")).is_err());
     }
 
     #[test]

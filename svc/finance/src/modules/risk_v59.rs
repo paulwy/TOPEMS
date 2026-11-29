@@ -1372,7 +1372,7 @@ impl StressTestEngine {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/fraud/analyze",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/analyze"), (status = 500, description = "服务内部错误")),
@@ -1397,7 +1397,7 @@ pub async fn analyze_transaction_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/fraud/decision/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1434,7 +1434,7 @@ pub struct SignalQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/fraud/signals",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/fraud/signals"), (status = 500, description = "服务内部错误")),
@@ -1463,7 +1463,7 @@ pub async fn get_signals_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/fraud/device",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/device"), (status = 500, description = "服务内部错误")),
@@ -1488,7 +1488,7 @@ pub async fn create_device_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/fraud/device/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1530,7 +1530,7 @@ pub async fn get_device_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/fraud/blocked",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/fraud/blocked"), (status = 500, description = "服务内部错误")),
@@ -1558,7 +1558,7 @@ pub async fn list_blocked_devices_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/fraud/rule",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/fraud/rule"), (status = 500, description = "服务内部错误")),
@@ -1583,7 +1583,7 @@ pub async fn add_rule_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/fraud/rules",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/fraud/rules"), (status = 500, description = "服务内部错误")),
@@ -1613,7 +1613,7 @@ pub async fn get_rules_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/credit/score",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/score"), (status = 500, description = "服务内部错误")),
@@ -1638,7 +1638,7 @@ pub async fn calculate_score_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/credit/profile/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1666,7 +1666,7 @@ pub async fn get_credit_profile_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/credit/models",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/credit/models"), (status = 500, description = "服务内部错误")),
@@ -1694,7 +1694,7 @@ pub async fn get_scoring_models_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/credit/model",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/model"), (status = 500, description = "服务内部错误")),
@@ -1719,7 +1719,7 @@ pub async fn create_model_handler(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/credit/model/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1753,7 +1753,7 @@ pub struct FactorQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/credit/factors",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/credit/factors"), (status = 500, description = "服务内部错误")),
@@ -1778,7 +1778,7 @@ pub async fn get_score_factors_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/credit/compare",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/credit/compare"), (status = 500, description = "服务内部错误")),
@@ -1807,7 +1807,7 @@ pub async fn get_model_comparison_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/credit/bulk",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/credit/bulk"), (status = 500, description = "服务内部错误")),
@@ -1852,7 +1852,7 @@ pub async fn create_scenario_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/api/finance/finance-v59/stress/run",
     tag = "Auto-Backfill",
     responses((status = 200, description = "post /api/finance/finance-v59/stress/run"), (status = 500, description = "服务内部错误")),
@@ -1877,7 +1877,7 @@ pub async fn run_stress_test_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/stress/result/{id}",
     tag = "Auto-Backfill",
     params(
@@ -1929,7 +1929,7 @@ pub async fn list_scenarios_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:risk:write"])),
     path = "/finance/finance-v59/stress/compare",
     responses(
         (status = 200, description = "成功"),
@@ -1968,7 +1968,7 @@ pub struct GetParamsQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/stress/params",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/stress/params"), (status = 500, description = "服务内部错误")),
@@ -1997,7 +1997,7 @@ pub async fn get_scenario_parameters_handler(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
+    security(("BearerAuth" = ["finance:risk:read"])),
     path = "/api/finance/finance-v59/stress/summary",
     tag = "Auto-Backfill",
     responses((status = 200, description = "get /api/finance/finance-v59/stress/summary"), (status = 500, description = "服务内部错误")),
@@ -2026,12 +2026,11 @@ pub async fn get_test_summary_handler(
 // ==================== 路由注册 ====================
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
-        // Anti-Fraud routes
-        .route(
-            "/finance-v59/fraud/analyze",
-            axum::routing::post(analyze_transaction_handler),
-        )
+    // B390：此前整个 Router 只挂 `finance:risk:read`，写端点（跑反欺诈分析、登记设备黑名单、
+    // 增改风控规则、建/改信用模型、批量评分、建情景/跑压力测试/情景对比）全被读码覆盖——
+    // 只读角色可以直接改风控配置、跑压测。按 B363/B375 口径读写分层：读=`finance:risk:read`，
+    // 写=`finance:risk:write`（新细码，随 20261129250000 迁移 seed）。
+    let read_routes = Router::new()
         .route(
             "/finance-v59/fraud/decision/{id}",
             axum::routing::get(get_fraud_decision_handler),
@@ -2039,10 +2038,6 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/finance-v59/fraud/signals",
             axum::routing::get(get_signals_handler),
-        )
-        .route(
-            "/finance-v59/fraud/device",
-            axum::routing::post(create_device_handler),
         )
         .route(
             "/finance-v59/fraud/device/{id}",
@@ -2053,17 +2048,8 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(list_blocked_devices_handler),
         )
         .route(
-            "/finance-v59/fraud/rule",
-            axum::routing::post(add_rule_handler),
-        )
-        .route(
             "/finance-v59/fraud/rules",
             axum::routing::get(get_rules_handler),
-        )
-        // Credit Scoring routes
-        .route(
-            "/finance-v59/credit/score",
-            axum::routing::post(calculate_score_handler),
         )
         .route(
             "/finance-v59/credit/profile/{id}",
@@ -2074,33 +2060,12 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_scoring_models_handler),
         )
         .route(
-            "/finance-v59/credit/model",
-            axum::routing::post(create_model_handler),
-        )
-        .route(
-            "/finance-v59/credit/model/{id}",
-            axum::routing::put(update_model_handler),
-        )
-        .route(
             "/finance-v59/credit/factors",
             axum::routing::get(get_score_factors_handler),
         )
         .route(
             "/finance-v59/credit/compare",
             axum::routing::get(get_model_comparison_handler),
-        )
-        .route(
-            "/finance-v59/credit/bulk",
-            axum::routing::post(bulk_score_handler),
-        )
-        // Stress Testing routes
-        .route(
-            "/finance-v59/stress/scenario",
-            axum::routing::post(create_scenario_handler),
-        )
-        .route(
-            "/finance-v59/stress/run",
-            axum::routing::post(run_stress_test_handler),
         )
         .route(
             "/finance-v59/stress/result/{id}",
@@ -2111,10 +2076,6 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(list_scenarios_handler),
         )
         .route(
-            "/finance-v59/stress/compare",
-            axum::routing::post(compare_scenarios_handler),
-        )
-        .route(
             "/finance-v59/stress/params",
             axum::routing::get(get_scenario_parameters_handler),
         )
@@ -2122,11 +2083,56 @@ pub fn create_routes() -> Router<AppState> {
             "/finance-v59/stress/summary",
             axum::routing::get(get_test_summary_handler),
         )
-        // 批 41：反欺诈/信用评分/压力测试路由统一挂 finance:risk:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
         .layer(axum::middleware::from_fn(
             topems_shared_auth::middleware::require_permission("finance:risk:read"),
-        ))
+        ));
+
+    let write_routes = Router::new()
+        .route(
+            "/finance-v59/fraud/analyze",
+            axum::routing::post(analyze_transaction_handler),
+        )
+        .route(
+            "/finance-v59/fraud/device",
+            axum::routing::post(create_device_handler),
+        )
+        .route(
+            "/finance-v59/fraud/rule",
+            axum::routing::post(add_rule_handler),
+        )
+        .route(
+            "/finance-v59/credit/score",
+            axum::routing::post(calculate_score_handler),
+        )
+        .route(
+            "/finance-v59/credit/model",
+            axum::routing::post(create_model_handler),
+        )
+        .route(
+            "/finance-v59/credit/model/{id}",
+            axum::routing::put(update_model_handler),
+        )
+        .route(
+            "/finance-v59/credit/bulk",
+            axum::routing::post(bulk_score_handler),
+        )
+        .route(
+            "/finance-v59/stress/scenario",
+            axum::routing::post(create_scenario_handler),
+        )
+        .route(
+            "/finance-v59/stress/run",
+            axum::routing::post(run_stress_test_handler),
+        )
+        .route(
+            "/finance-v59/stress/compare",
+            axum::routing::post(compare_scenarios_handler),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_permission("finance:risk:write"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 
 #[cfg(test)]
