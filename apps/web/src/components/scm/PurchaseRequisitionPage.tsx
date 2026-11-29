@@ -36,11 +36,7 @@ export default function PurchaseRequisitionPage() {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const runWorkflowAction = useCallback(
-    async (
-      id: string,
-      action: 'submit' | 'approve' | 'reject',
-      successText: string
-    ) => {
+    async (id: string, action: 'submit' | 'approve' | 'reject', successText: string) => {
       const api = scmApi.purchaseRequisitions;
       try {
         const res =
@@ -74,7 +70,11 @@ export default function PurchaseRequisitionPage() {
         color: 'primary',
         show: (row) => (row as { status?: string }).status === 'draft',
         onClick: (row) => {
-          void runWorkflowAction(String((row as { id?: string }).id), 'submit', i18n.t('scm.purchase_requisition.k92'));
+          void runWorkflowAction(
+            String((row as { id?: string }).id),
+            'submit',
+            i18n.t('scm.purchase_requisition.k92')
+          );
         },
       },
       {
@@ -84,7 +84,11 @@ export default function PurchaseRequisitionPage() {
         color: 'success',
         show: (row) => (row as { status?: string }).status === 'pending',
         onClick: (row) => {
-          void runWorkflowAction(String((row as { id?: string }).id), 'approve', i18n.t('scm.purchase_requisition.k94'));
+          void runWorkflowAction(
+            String((row as { id?: string }).id),
+            'approve',
+            i18n.t('scm.purchase_requisition.k94')
+          );
         },
       },
       {
@@ -94,7 +98,11 @@ export default function PurchaseRequisitionPage() {
         color: 'error',
         show: (row) => (row as { status?: string }).status === 'pending',
         onClick: (row) => {
-          void runWorkflowAction(String((row as { id?: string }).id), 'reject', i18n.t('scm.purchase_requisition.k97'));
+          void runWorkflowAction(
+            String((row as { id?: string }).id),
+            'reject',
+            i18n.t('scm.purchase_requisition.k97')
+          );
         },
       },
       {

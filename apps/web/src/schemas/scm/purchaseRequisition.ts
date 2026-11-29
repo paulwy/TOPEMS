@@ -74,14 +74,14 @@ export const purchaseRequisitionSchema: EntitySchema & SchemaExtensions = {
       // T46：转采购订单要求申请必须有供应商，表单必须能选，否则 approved 的申请永远转不出订单。
       // 供应商常有 200+ 家，超过单页上限，用 autocomplete 支持按名称搜索。
       name: 'supplier_id',
-      label: i18n.t('scm.purchase_requisition.k51'),
+      label: i18n.t('scm.purchase_requisition.supplier_id'),
       type: 'autocomplete',
       listWidth: 180,
       optionsAsync: loadScmSupplierOptionsBySearch,
     },
     {
       name: 'supplier_name',
-      label: i18n.t('scm.purchase_requisition.k52'),
+      label: i18n.t('scm.purchase_requisition.supplier_name'),
       type: 'text',
       readonlyOnEdit: true,
       hideInForm: true,
