@@ -11881,6 +11881,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "rls_platform_read",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": ""
+        },
+        {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
           "permissive": true,
@@ -11889,6 +11899,16 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        },
+        {
+          "name": "tenant_isolation_core_migration_history",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text), ''::text))::uuid))"
         }
       ]
     },
@@ -11948,6 +11968,24 @@
     },
     {
       "schema": "public",
+      "table": "core_permissions",
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [
+        {
+          "name": "rls_platform_read",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": ""
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "table": "core_refresh_tokens",
       "rls_enabled": true,
       "force_rls": true,
@@ -11961,6 +11999,24 @@
           ],
           "using": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)",
           "with_check": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_role_permissions",
+      "rls_enabled": false,
+      "force_rls": false,
+      "policies": [
+        {
+          "name": "rls_platform_read",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "true",
+          "with_check": ""
         }
       ]
     },
