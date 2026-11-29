@@ -3370,6 +3370,18 @@ pending_forward_patches:
     destructive_scan: "无 DROP/UPDATE/DELETE；ALTER POLICY 重写判定表达式，改前快照 archive.rls_policy_before_20261127"
     note: "刻意豁免 *_public_read / rls_platform_read / rls_global_read / *_platform_maintain 四类平台共享策略；有 NULL 行的 34 张表与 fail-open 方言（current_setting(app.tenant_id,true) IS NULL）另批；rollback 从快照表原样还原"
   # ===== 2026-11-27：B 组业务表 tenant_id 回填 + NOT NULL + 旁路收紧 =====
+  - version: "20261201000000"
+    file: "database/migrations/20261201000000_rls_catalog_write_guard_and_null_backfill.sql"
+    status: applied
+    effect: "收口最后一类旁路：废弃 erp 5 条 *_public_read；8 张目录表拆为「全局只读 SELECT + 租户严格 FOR ALL」；doc_service.files/templates 空租户行归一化后整条收紧；dev 旁路 23→8"
+    destructive_scan: "DROP POLICY（先断言 0 行匹配）+ CREATE POLICY + UPDATE tenant_id；快照 archive.rls_failclose_before_20261127（batch=WAVE6）"
+    note: "dev 已应用；回滚按快照还原 15 条策略（8→23→8 往返验证）"
+  - version: "20261201001000"
+    file: "database/migrations/20261201001000_public_search_recent_tenant_column.sql"
+    status: applied
+    effect: "结构收敛：public.search_recent 缺 tenant_id 列时补列 + 回填默认租户 + SET NOT NULL（relkind/列存在性双守卫）"
+    destructive_scan: "ALTER TABLE ADD COLUMN / 回填 / SET NOT NULL，均带守卫；无 DROP"
+    note: "dev 已应用；生产此前缺列导致 B 组回填只能跳过"
   - version: "20261128005700"
     file: "database/migrations/20261128005700_rls_failclose_wave5_iam_core.sql"
     status: prepared

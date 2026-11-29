@@ -10,7 +10,6 @@
 -- 状态沿用既有状态机（draft → active → completed），定标即 active/completed →
 -- completed；撤销定标回 active。不新增枚举值，避免动前端状态字典。
 
-BEGIN;
 
 ALTER TABLE scm.purchase_inquiries
     ADD COLUMN IF NOT EXISTS awarded_quote_id uuid,
@@ -45,4 +44,3 @@ COMMENT ON COLUMN scm.purchase_inquiries.awarded_quote_id IS '中标报价单（
 COMMENT ON COLUMN scm.purchase_inquiries.awarded_supplier_id IS '中标供应商（定标时的报价方，报价单软删后仍可追溯）';
 COMMENT ON COLUMN scm.purchase_inquiries.awarded_at IS '定标时间';
 
-COMMIT;
