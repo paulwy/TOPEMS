@@ -56,10 +56,26 @@ ticket_for() {
 WATERMARK() { "${PSQL[@]}" -c "select coalesce(max(version),0) from public._sqlx_migrations where success"; }
 APPLIED()   { "${PSQL[@]}" -c "select count(*) from public._sqlx_migrations where version=$1 and success"; }
 
-# 所有登记在册、与本批无关的 pending 版本，统一显式 defer（避免门槛抱怨清单外迁移）
-OTHER_PENDING="20261127210000,20261128010000,20261128120000,20261128130000,20261128140000,20261128150000"
-
 ALL_VERSIONS=(20261128005000 20261127260000 20261127270000 20261128005500 20261128005600 20261128005700 20261201000000 20261201001000)
+
+# 与本批无关的 pending 版本统一显式 defer：按仓库实际文件动态计算，
+# 避免并行分支新增迁移后硬编码清单失效（apply-forward 遇到清单外 pending 会硬失败）。
+compute_other_pending() {
+  local wm applied_file out=() v f
+  wm="$(WATERMARK)"
+  applied_file="$(mktemp)"
+  "${PSQL[@]}" -c "select version from public._sqlx_migrations where success" > "$applied_file"
+  for f in "$REPO_ROOT"/database/migrations/2*.sql; do
+    v="$(basename "$f" | cut -c1-14)"
+    [ "$v" \> "$wm" ] || continue
+    grep -qx "$v" "$applied_file" && continue
+    case " ${ALL_VERSIONS[*]} " in *" $v "*) continue ;; esac
+    out+=("$v")
+  done
+  rm -f "$applied_file"
+  (IFS=,; echo "${out[*]}")
+}
+OTHER_PENDING="$(compute_other_pending)"
 
 print_plan() {
   local wm; wm="$(WATERMARK)"
@@ -153,10 +169,9 @@ case "$MODE" in
     # 7)-8) wave6 + 结构收敛（wave6 含 DROP POLICY，需 allow-destructive）
     for v in 20261201000000 20261201001000; do
       if [ "$(APPLIED "$v")" != "1" ]; then
-        extra=()
-        [ "$v" = "20261201000000" ] && extra=(--allow-destructive="$v")
-        PROD_CHANGE_TICKET="$(ticket_for "$v")" bash scripts/migration/apply-forward.sh \
-          --db "$DB" --prod --only "$v" --defer "$OTHER_PENDING" || fail_stop "$v" "${extra[@]}"
+        args=(--db "$DB" --prod --only "$v" --defer "$OTHER_PENDING")
+        [ "$v" = "20261201000000" ] && args+=(--allow-destructive="$v")
+        PROD_CHANGE_TICKET="$(ticket_for "$v")" bash scripts/migration/apply-forward.sh "${args[@]}" || fail_stop "$v"
       fi
     done
 
