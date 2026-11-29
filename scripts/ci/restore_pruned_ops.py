@@ -4,7 +4,7 @@
 背景：`fd5197008 fix(ci): OpenAPI 清理 370 条` 这类"清理"如果按生成器输出或
 人工名单裁剪，很容易连真实路由一起删掉；同一 path 也可能只留下部分 method。
 本脚本对每个"历史版本有、当前文件没有"的 operation 打一次真实请求，
-只有 404/405 才判定为真删，其余一律恢复（并保留原 operation 定义）。
+只有「405」或「404 且 body 明说接口不存在/空 body」才判定为真删，其余一律恢复（并保留原 operation 定义）。
 
 用法：
   python3 scripts/ci/restore_pruned_ops.py --base c0bc69540 --apply
@@ -45,7 +45,24 @@ def load_base(args: argparse.Namespace) -> dict:
     return json.loads(raw)
 
 
-def probe(host: str, port: int, token: str, tenant: str, path: str, method: str) -> int:
+SAMPLE_UUID = "00000000-0000-0000-0000-000000000001"
+
+
+def real_path(path: str) -> str:
+    """把 {param} 换成可解析的样本值。uuid 参数给 uuid，其余给 1。
+
+    这样能区分「路由不存在」（body 含“接口不存在”/空 body）与「资源不存在」（正常 JSON 业务 404）。
+    """
+    import re
+
+    def repl(m: "re.Match[str]") -> str:
+        name = m.group(1).lower()
+        return SAMPLE_UUID if name == "id" or name.endswith("_id") or "uuid" in name else "1"
+
+    return re.sub(r"\{([^}]+)\}", repl, path)
+
+
+def probe(host: str, port: int, token: str, tenant: str, path: str, method: str) -> tuple[int, str]:
     conn = http.client.HTTPConnection(host, port, timeout=15)
     body = b"{}" if method != "get" else None
     headers = {
@@ -54,12 +71,12 @@ def probe(host: str, port: int, token: str, tenant: str, path: str, method: str)
         "Content-Type": "application/json",
     }
     try:
-        conn.request(method.upper(), path, body=body, headers=headers)
+        conn.request(method.upper(), real_path(path), body=body, headers=headers)
         resp = conn.getresponse()
-        resp.read()
-        return resp.status
+        text = resp.read(4000).decode("utf-8", "replace")
+        return resp.status, text
     except Exception:
-        return 0
+        return 0, ""
 
 
 def main() -> int:
@@ -90,8 +107,10 @@ def main() -> int:
             jobs,
             ex.map(lambda j: probe(host, port, token, args.tenant, j[0], j[1]), jobs),
         ):
-            if code in (404, 405):
-                dead.append((p, m, code))
+            status, text = code
+            route_missing = status == 404 and ("接口不存在" in text or not text.strip())
+            if status == 405 or route_missing:
+                dead.append((p, m, status))
             else:
                 live.append((p, m))
 

@@ -127,6 +127,9 @@ function normCall(p, consts = {}) {
   s = s.replace(/`\s*\+/g, '');
   s = stripInterpolations(s);
   s = s.replace(/\+/g, '');
+  // 前端也有一类写法直接用 `{id}` 当占位（如 readOps 里的 '/customers/{id}/profile'），
+  // 与插值占位等价，统一归一成 *
+  s = s.replace(/\{[A-Za-z_$][\w$]*\}/g, '*');
   // 多模板相邻（`/${id}${qs}`）会折叠成 `**`，先归一成一个 `*` 再判尾部
   s = s.replace(/\*{2,}/g, '*');
   // 尾部 `*` 只有"黏在文字后面"时才是 query/后缀拼串占位（如 /audit/operations${qs}）；
@@ -152,7 +155,13 @@ function match(specPaths, method, callPath) {
     if (ss.length !== cs.length) continue;
     let ok = true;
     for (let i = 0; i < ss.length; i++) {
-      if (ss[i] === '*') continue;
+      // 严格口径：spec 的 {param} 只接受调用侧的插值占位（归一后为 *）。
+      // 调用侧若是字面量段（如 /approvals/my-approvals），说明写死的是一个路由词，
+      // 不该被 {id} 通配吞掉——否则真缺口会被算成"已匹配"。
+      if (ss[i] === '*') {
+        if (cs[i] !== '*') { ok = false; break; }
+        continue;
+      }
       if (ss[i] !== cs[i]) { ok = false; break; }
     }
     if (!ok) continue;
@@ -312,6 +321,16 @@ function skipTypeArgs(src, i) {
   return -1;
 }
 
+/** 匹配位置是否落在注释里（行注释 // 之后，或块注释 * 开头的行） */
+function isInsideComment(src, index) {
+  const lineStart = src.lastIndexOf('\n', index) + 1;
+  const prefix = src.slice(lineStart, index);
+  if (prefix.includes('//')) return true;
+  const trimmed = src.slice(lineStart).trimStart();
+  if (trimmed.startsWith('*') || trimmed.startsWith('/*')) return true;
+  return false;
+}
+
 function scanCalls(src) {
   const out = [];
   CALL_HEAD_RE.lastIndex = 0;
@@ -361,7 +380,8 @@ async function main() {
       if (!prefix) continue;
       if (genericKeys.has(`${ns}|${method}|${raw}`)) continue; // 泛型工厂内部模板，契约在调用点展开
       const full = norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
-      const line = src.slice(0, call.index).split('\n').length;
+      if (isInsideComment(src, call.index)) continue; // 注释/文档块里的示例不当调用
+    const line = src.slice(0, call.index).split('\n').length;
       calls.push({ ns, method, raw, full, file: rel, line });
     }
   }
@@ -384,13 +404,24 @@ async function main() {
   const stubKey = (m, p) => `${m.toUpperCase()} ${p.replace(/\{[^}]*\}/g, '*')}`;
   const stubSet = new Set(knownStubs.map((x) => stubKey(x.method, x.path)));
 
+  // 已知缺口：前端确有调用、后端确实没实现，逐条登记原因（不允许用别名糊过去）
+  let knownGaps = [];
+  try {
+    const gp = path.join(path.dirname(new URL(import.meta.url).pathname), 'api-contract-missing-allowlist.json');
+    knownGaps = JSON.parse(fs.readFileSync(gp, 'utf8')).knownGaps || [];
+  } catch { knownGaps = []; }
+  const gapSet = new Map(knownGaps.map((x) => [stubKey(x.method, x.path), x.reason || '']));
+
   const missing = [];
   const stubbed = [];
+  const gapList = [];
   const ok = [];
   for (const c of calls) {
     const hit = match(specPaths, c.method, c.full);
     if (hit) { ok.push({ ...c, spec: hit }); continue; }
-    if (stubSet.has(stubKey(c.method, c.full))) stubbed.push(c);
+    const key = stubKey(c.method, c.full);
+    if (stubSet.has(key)) stubbed.push(c);
+    else if (gapSet.has(key)) gapList.push({ ...c, reason: gapSet.get(key) });
     else missing.push(c);
   }
 
@@ -408,7 +439,14 @@ async function main() {
 
   console.log(`契约对账  spec=${SPEC_SRC}`);
   console.log(`扫描 ${files.length} 个前端 api 文件，抓到 ${calls.length} 条静态可解析调用`);
-  console.log(`匹配 ${ok.length}，未匹配 ${missing.length}，已知桩豁免 ${stubbed.length}\n`);
+  console.log(
+    `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}\n`
+  );
+  if (gapList.length) {
+    console.log('已登记缺口（api-contract-missing-allowlist.json）：');
+    for (const g of gapList) console.log(`  GAP ${g.method} ${g.full}  ${g.reason}`);
+    console.log('');
+  }
 
   console.log('命名空间        调用  匹配  缺口');
   for (const ns of nsList.sort((a, b) => byNs[b].missing - byNs[a].missing)) {
@@ -520,7 +558,7 @@ async function main() {
   if (JSON_OUT) {
     fs.writeFileSync(
       JSON_OUT,
-      JSON.stringify({ spec: SPEC_SRC, total: calls.length, ok: ok.length, missing, byNs }, null, 2)
+      JSON.stringify({ spec: SPEC_SRC, total: calls.length, ok: ok.length, missing, gaps: gapList, byNs }, null, 2)
     );
     console.log(`\n明细已写入 ${JSON_OUT}`);
   }

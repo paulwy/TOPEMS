@@ -5,6 +5,7 @@ use axum::{
     Extension, Json, Router,
 };
 use chrono::{Duration, Utc};
+use serde::Deserialize;
 use serde_json::json;
 use sqlx::Row;
 use std::str::FromStr;
@@ -1184,6 +1185,70 @@ pub async fn list_sla_policies_handler(
     match service.list_policies(opt_tenant_id, locale, &txn_arc).await {
         Ok(policies) => ApiResponse::success(policies, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("查询SLA策略失败", e)),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SlaMatchQuery {
+    pub ticket_type: Option<String>,
+    pub severity: Option<String>,
+}
+
+/// 默认 SLA 策略（前端 SLA 设置页要展示"当前生效的默认策略"）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ticket:read"])),
+    path = "/sla-policies/default",
+    tag = "sla",
+    responses(
+        (status = 200, description = "查询成功", body = TicketSlaPolicy),
+        (status = 404, description = "未配置默认策略")
+    )
+)]
+pub async fn get_default_sla_policy_handler(
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    headers: HeaderMap,
+) -> ApiResponse<TicketSlaPolicy> {
+    let service = TicketSlaService::new(db);
+    let locale = Locale::from_headers(&headers).as_sql();
+    match service.get_default_policy(locale, &txn_arc).await {
+        Ok(Some(policy)) => ApiResponse::success(policy, "查询成功"),
+        Ok(None) => ApiResponse::not_found("未配置默认 SLA 策略"),
+        Err(e) => ApiResponse::from(TopemsError::internal("查询默认SLA策略失败", e)),
+    }
+}
+
+/// 按工单类型/严重度匹配 SLA 策略（无精确命中时回落默认策略）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ticket:read"])),
+    path = "/sla-policies/match",
+    tag = "sla",
+    params(
+        ("ticket_type" = Option<String>, Query, description = "工单类型"),
+        ("severity" = Option<String>, Query, description = "严重度"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = TicketSlaPolicy),
+        (status = 404, description = "无可匹配策略")
+    )
+)]
+pub async fn match_sla_policy_handler(
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
+    headers: HeaderMap,
+    Query(q): Query<SlaMatchQuery>,
+) -> ApiResponse<TicketSlaPolicy> {
+    let service = TicketSlaService::new(db);
+    let locale = Locale::from_headers(&headers).as_sql();
+    match service
+        .match_policy_for_criteria(q.ticket_type.as_deref(), q.severity.as_deref(), locale, &txn_arc)
+        .await
+    {
+        Ok(Some(policy)) => ApiResponse::success(policy, "查询成功"),
+        Ok(None) => ApiResponse::not_found("没有匹配的 SLA 策略"),
+        Err(e) => ApiResponse::from(TopemsError::internal("匹配SLA策略失败", e)),
     }
 }
 
@@ -2961,6 +3026,9 @@ pub fn ticket_routes() -> Router<Db> {
             "/sla-policies",
             get(list_sla_policies_handler).post(create_sla_policy_handler),
         )
+        // 前端 SLA 页的两个派生查询：默认策略 / 按类型+严重度匹配
+        .route("/sla-policies/default", get(get_default_sla_policy_handler))
+        .route("/sla-policies/match", get(match_sla_policy_handler))
         .route(
             "/sla-policies/{id}",
             get(get_sla_policy_handler)

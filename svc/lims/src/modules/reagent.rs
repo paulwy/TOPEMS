@@ -15,6 +15,8 @@ use topems_shared_auth::middleware::tenant::TenantContext;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/reagents", get(list_reagents).post(create_reagent))
+        .route("/reagents/low-stock", get(list_low_stock_reagents))
+        .route("/reagents/expiring", get(list_expiring_reagents))
         .route(
             "/reagents/{id}",
             get(get_reagent).put(update_reagent).delete(delete_reagent),
@@ -67,6 +69,167 @@ pub struct UpdateReagentRequest {
     pub unit: Option<String>,
     pub status: Option<String>,
     pub expired_at: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LowStockQuery {
+    /// 低库存阈值（含等于），默认 10
+    pub threshold: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ExpiringQuery {
+    /// 未来多少天内到期（含已过期），默认 30
+    pub days: Option<i64>,
+}
+
+fn row_to_reagent(row: &sqlx::postgres::PgRow) -> Reagent {
+    Reagent {
+        id: row.get("id"),
+        tenant_id: row.get("tenant_id"),
+        reagent_no: row.get("reagent_no"),
+        name: row.get("name"),
+        specification: row.get("specification"),
+        manufacturer: row.get("manufacturer"),
+        batch_no: row.get("batch_no"),
+        quantity: row.get("quantity"),
+        unit: row.get("unit"),
+        status: row.get("status"),
+        expired_at: row.get("expired_at"),
+        created_at: row.get("created_at"),
+        updated_at: row.get("updated_at"),
+    }
+}
+
+/// 低库存试剂（quantity <= threshold，默认 10；status 非 depleted）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:reagent:read"])),
+    path = "/reagents/low-stock",
+    tag = "reagent",
+    params(("threshold" = Option<f64>, Query, description = "低库存阈值，默认 10")),
+    responses((status = 200, description = "OK", body = Vec<Reagent>)),
+)]
+pub async fn list_low_stock_reagents(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
+    axum::extract::Query(q): axum::extract::Query<LowStockQuery>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<Reagent>> {
+    let threshold = q.threshold.unwrap_or(10.0);
+    let locale = Locale::from_headers(&headers).as_sql();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("[lims] 低库存查询作用域创建失败: {}", e);
+            return ApiResponse::server_error("获取低库存试剂失败");
+        }
+    };
+
+    let sql = r#"
+        SELECT id::TEXT, tenant_id::TEXT, reagent_no,
+               CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+               specification, manufacturer, batch_no, quantity::FLOAT8, unit, status, expired_at,
+               created_at, updated_at
+        FROM lims.qa_lab_reagents
+        WHERE deleted_at IS NULL
+          AND quantity IS NOT NULL
+          AND quantity <= $1::numeric
+          AND status <> 'depleted'
+        ORDER BY quantity ASC, created_at DESC
+        LIMIT 500
+    "#;
+
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(threshold)
+        .bind(locale)
+        .fetch_all(&mut scope)
+        .await;
+
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<Reagent> = rows.iter().map(row_to_reagent).collect();
+            ApiResponse::success(items, "获取低库存试剂成功")
+        }
+        Err(e) => {
+            tracing::error!("[lims] 获取低库存试剂失败: {}", e);
+            ApiResponse::server_error("获取低库存试剂失败")
+        }
+    }
+}
+
+/// 临期试剂（expired_at <= now() + days，默认 30 天，含已过期）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:reagent:read"])),
+    path = "/reagents/expiring",
+    tag = "reagent",
+    params(("days" = Option<i64>, Query, description = "未来天数窗口，默认 30")),
+    responses((status = 200, description = "OK", body = Vec<Reagent>)),
+)]
+pub async fn list_expiring_reagents(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(_claims): Extension<Claims>,
+    axum::extract::Query(q): axum::extract::Query<ExpiringQuery>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<Reagent>> {
+    let days = q.days.unwrap_or(30).clamp(1, 3650);
+    let locale = Locale::from_headers(&headers).as_sql();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("[lims] 临期查询作用域创建失败: {}", e);
+            return ApiResponse::server_error("获取临期试剂失败");
+        }
+    };
+
+    let sql = r#"
+        SELECT id::TEXT, tenant_id::TEXT, reagent_no,
+               CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+               specification, manufacturer, batch_no, quantity::FLOAT8, unit, status, expired_at,
+               created_at, updated_at
+        FROM lims.qa_lab_reagents
+        WHERE deleted_at IS NULL
+          AND expired_at IS NOT NULL
+          AND expired_at <= NOW() + ($1::int * INTERVAL '1 day')
+        ORDER BY expired_at ASC
+        LIMIT 500
+    "#;
+
+    let rows = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(days as i32)
+        .bind(locale)
+        .fetch_all(&mut scope)
+        .await;
+
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<Reagent> = rows.iter().map(row_to_reagent).collect();
+            ApiResponse::success(items, "获取临期试剂成功")
+        }
+        Err(e) => {
+            tracing::error!("[lims] 获取临期试剂失败: {}", e);
+            ApiResponse::server_error("获取临期试剂失败")
+        }
+    }
 }
 
 #[utoipa::path(

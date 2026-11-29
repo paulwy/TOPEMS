@@ -1,6 +1,6 @@
 {
-  "paths": 3853,
-  "operations": 5209,
+  "paths": 3868,
+  "operations": 5231,
   "note": "spec 路径/操作数地板线：低于此值视为被覆盖回退（见 scripts/ci/spec-floor-check.mjs 注释）。补路径后用 --update 抬线。",
   "updated_at": "2026-11-29"
 }

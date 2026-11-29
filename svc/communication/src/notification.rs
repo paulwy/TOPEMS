@@ -863,6 +863,26 @@ pub async fn get_notifications(
     .await
 }
 
+/// REST 风格别名：前端按资源式路径 PUT /notifications/read-all 调用，
+/// 与 POST /notify/read-all 同一实现（历史上只有后者，前端 404）。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["communication:notification:write"])),
+    path = "/notification/notifications/read-all",
+    responses(
+        (status = 200, description = "全部标记已读", body = serde_json::Value),
+        (status = 500, description = "服务器内部错误"),
+    ),
+    tag = "notification"
+)]
+pub async fn mark_all_as_read_rest(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> Json<serde_json::Value> {
+    mark_all_as_read(State(db), Extension(txn_arc), Extension(claims)).await
+}
+
 /// 获取当前用户的未读通知数量
 #[utoipa::path(
     get,

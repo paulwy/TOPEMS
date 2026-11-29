@@ -40,6 +40,8 @@ fn _detailed_health() {}
         crate::modules::inspection_task::create_task,
         crate::modules::inspection_task::get_task,
         crate::modules::reagent::list_reagents,
+        crate::modules::reagent::list_low_stock_reagents,
+        crate::modules::reagent::list_expiring_reagents,
         crate::modules::reagent::create_reagent,
         crate::modules::sample_barcode::list_barcodes,
         crate::modules::sample_barcode::get_barcode,

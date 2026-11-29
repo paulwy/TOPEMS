@@ -105,6 +105,46 @@
       "path": "/api/erp/db/columns/preview",
       "method": "get",
       "reason": "实测 405：db_structure.rs 只挂 post(preview_add_column)，GET 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}",
+      "reason": "实测 404：channels CRUD 真实挂载在 /api/communication/notification/push-config/channels/{id}（该路径实测 405=存在），旧注解少 push-config 一层"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/metrics",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/metrics（注解已改，旧路径为幻影）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/test",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/test"
+    },
+    {
+      "path": "/api/core/users",
+      "reason": "实测 404：IAM 挂载在 /api/core/iam 下，/api/core/iam/users 实测 200；/api/core/users 从未挂载"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/stock-records/{id}",
+      "reason": "实测 404：EHS 只有 movements 列表（list_stock_records 挂在 movements），没有按 id 的库存流水详情"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-plans/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-plans/{id}（实测 404「体检计划不存在」= 路由存在、资源不存在），exam-plans 是旧命名"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-records/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-records/{id}，exam-records 是旧命名"
+    },
+    {
+      "path": "/api/erp-plugin/register-to-core",
+      "reason": "实测 404：ERP 插件路由挂在 /api/erp/erp-plugin/register-to-core（实测 405 = 路由存在、方法不匹配），/api/erp-plugin 前缀不存在"
+    },
+    {
+      "path": "/api/erp-plugin/auto-register-to-core",
+      "reason": "实测 404：真实为 /api/erp/erp-plugin/auto-register-to-core"
+    },
+    {
+      "path": "/api/lims/samples/lifecycle-event",
+      "reason": "实测 405：真实为 /api/lims/samples/lifecycle（实测 405 = 路由存在、只收 POST）"
     }
   ]
 }

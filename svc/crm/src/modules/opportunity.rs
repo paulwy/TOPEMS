@@ -126,7 +126,7 @@ pub fn can_transition(
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 pub struct FunnelStage {
     pub stage: String,
     pub stage_label: String,
@@ -966,7 +966,17 @@ pub async fn batch_delete_opportunities(
     response
 }
 
-async fn get_sales_funnel(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["crm:opportunity:read"])),
+    path = "/opportunities/funnel",
+    responses(
+        (status = 200, description = "OK", body = Vec<FunnelStage>),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "CRM/opportunity"
+)]
+pub async fn get_sales_funnel(
     State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,

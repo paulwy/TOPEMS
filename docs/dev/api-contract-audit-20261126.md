@@ -1485,3 +1485,58 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 - EHS 的 `data source not yet enabled`（环境法规类别、监测类型、危化品类别、应急预案类别、数据同步）仍是明示桩，不是静默降级。
 - `GET /segments/auto` 各分群 `customer_count=0` 是真空表：`crm.customer_scores` 0 行，没有评分数据就没有分级人群，数字是真的 0；而 `活跃客户=301` 来自 status 条件，与此无关。
 - `SegmentedCustomer.score_min/score_max` 在 `cs.score` 为 NULL 时的语义（NULL 被过滤掉，与"不限"是否等价）未定义，暂按 SQL 语义（NULL 不满足比较）执行，未额外补默认值。
+
+## 第 66 轮 · 契约对账从"假绿"改成严格口径 + 6 个真实端点补实现/补登记（spec 3868/5231）
+
+**起因**：第 65 轮契约报"缺口 0"，但前端确有调 `/api/mobile/approvals/my-approvals` 这类路径，后端没有。查出根因在对账工具本身：`match()` 里 spec 的 `{param}` 段（内部是 `*`）遇到前端字面量段直接 `continue`，于是 `/approvals/{id}` 把 `/approvals/my-approvals` 吞成"已匹配"。**通配吞字面量 = 假绿**，这比缺口本身更危险。
+
+**1. 契约工具改严格口径（`scripts/ci/api-contract.mjs`）**
+- spec 侧的 `{param}` 只接受调用侧的占位；前端写死的字面量段必须与 spec 字面量段相等，否则计缺口（注释里写清：字面量段说明写死的是路由词，不该被 `{id}` 吞掉）。
+- 实测匹配数 4584 → 4418，缺口瞬间暴露 **173** 条——这才是真实水位。
+- 补 `normCall`：前端 `apps/web/src/api/*/readOps*.ts` 里有直接写 `{id}` 当占位的调用，统一归一成 `*` → 173 降到 **37**。
+- 补 `isInsideComment()`：行内 `//` 之前、行首 `*` / `/*` 的调用是注释里的示例，跳过 → 调用数 4841 降到 4829（`client.ts:184` 的注释正则示例曾长期被当真实调用）。
+- 新增 `scripts/ci/api-contract-missing-allowlist.json`：前端确有调用、后端确实没有的 20 条单列"已登记缺口"，每条带 method/path/reason，打印与 JSON 分两栏（`未登记缺口` / `已登记缺口`）分别计数。
+
+**2. 37 条里 13 条是 spec 落后于代码，不是代码缺接口**
+`ehs` 字典类、`scm` 询价单受邀供应商等端点，另两条并行线（`41fde999d`、`b4e95c089`）已加路由与注解，但 spec 没重建。重建即消失，不算缺口。
+
+**3. spec 重建 + operation 级并集（`openapi-gen` + `restore_pruned_ops.py`）**
+- `cargo build --release --bin topems-server --bin openapi-gen` → `openapi-gen` 合并 3733 端点，prune 掉无注解路径。
+- 并集恢复：对 base（3853 paths）里"历史有、当前无"的每个 operation 打真实请求，判定真删才丢弃。本轮 **缺失 181 / 存活 164 / 真删 17**。
+- **修了恢复脚本自己的一个判据缺陷**：原来"HTTP 404 = 真删"会把**资源级 404**（body 是「演练记录不存在」「表不存在」「体检计划不存在」）误判成路由不存在。改为：先把 `{param}` 换成可解析样本值（uuid 参数给 uuid，其余给 1），再看 body——只有「405」或「404 且 body 明说接口不存在/空 body」才算真删。改完后误杀从 34 条降到 0。
+
+**4. 17 条"真删"全是注解路径与实际挂载不符的幻影，已写进 prune allowlist**
+实测证据逐条写进 `scripts/ci/spec-prune-allowlist.json`（现 35 条）：
+- `/api/communication/notification/channels/{id}(/metrics|/test)`：真实挂载带 `push-config` 一层，实测 405（存在）；
+- `/api/core/users(GET|POST)`：IAM 挂在 `/api/core/iam` 下，`/api/core/iam/users` 实测 200；
+- `/api/ehs/.../stock-records/{id}`：EHS 只有 movements 列表，无按 id 详情；
+- `/api/ehs/occupational-health/exam-plans|exam-records/{id}`：真实命名是 `check-plans|check-records`（实测 404「体检计划不存在」= 路由存在、资源不存在）；
+- `/api/erp-plugin/register-to-core|auto-register-to-core`：真实前缀是 `/api/erp/erp-plugin/...`（实测 405）；
+- `/api/lims/samples/lifecycle-event`：真实为 `POST /api/lims/samples/lifecycle`（实测 405）。
+
+**5. 新实现/补登记 6 个真实端点（均带 `#[utoipa::path]` + 对应 `openapi.rs` 登记 + 路由）**
+- MES `GET /wips/transfers`：全量调拨流水（此前只有 `/wips/{wip_id}/transfers`，前端要的是跨工单视图）；
+- ERP `GET /audit-logs/stats`：`group_by` 白名单映射 action/entity_type/user_name/date，并 `set_system_channel` 打开审计系统通道（否则聚合读不到跨租户审计行）；
+- ticket `GET /sla-policies/default` + `GET /sla-policies/match`：SLA 服务补 `get_default_policy` / `match_policy_for_criteria`，`match` 按优先级+条件命中返回；
+- LIMS `GET /reagents/low-stock` + `GET /reagents/expiring`：`threshold` 默认 10、`days` 默认 30，读 `lims.qa_lab_reagents`；
+- EHS `GET /hazardous-materials/msds`：`list_msds` 早有注解但从未登记进 `svc/ehs/src/modules/openapi.rs`，**只补登记**；
+- communication `PUT /notifications/read-all`（挂在 `/notification` 下，真实全路径 `/api/communication/notification/notifications/read-all`）。
+
+**6. 这轮踩的坑（都记在这，避免下一轮重犯）**
+- **自造别名会撞车**：crm 先写了 `/opportunities/funnel` 别名，启动即 `panicked: Overlapping method route`（`opportunity.rs:201` 早就有该路由）。改为给既有 `get_sales_funnel` 补注解+登记，删掉别名。
+- 同一处还暴露一个自伤：为了加注解误删了 `analytics.rs` 里 `analytics_scoring` 的 `#[utoipa::path]`，`openapi.rs` 引用的 `__path_analytics_scoring` 立刻编译失败。恢复注解 + 给 `FunnelStage` 补 `ToSchema` 才过。
+- communication 的 `/notifications/read-all`：**一开始判断错了**。前端 `apiClient.notification.put('/notifications/read-all')` 的实际全路径是 `/api/communication/notification/notifications/read-all`，实测 **200 本来就通**；缺的只是注解路径（写在 `/notify/read-all`）。中途把注解改成 `/notifications/read-all` 又制造了一条 404，最后按实测把注解改回真实挂载路径，并删掉重复挂载的那条 route（`PUT /notifications/read-all` 曾注册两次，启动即 panic）。
+- ticket 里已有私有 `match_policy(&self, ticket, txn_arc)`，新方法签名冲突（`E0592`/`E0624`），改名 `match_policy_for_criteria`；handlers 补 `use serde::Deserialize;`。
+- 中途一次后台构建读到"server 已加路由、notification 还没有 wrapper"的中间态而失败（`E0425`），属编辑时序问题，重跑即过。
+
+**6.5 pre-commit 门禁当场抓出 3 个真问题（都已修，不是调基线蒙过去）**
+- `tenant-context` R2：新 handler 的权限校验 `check_permission(&state.pool, …)` 让 `wip.rs` 计数 9→10。权限表走系统通道、不碰业务租户数据，按门禁支持的写法加 `// tenant-system: 权限校验读 core 权限表（系统通道），不涉及业务租户数据` 说明。
+- `request-txn`：`audit_log_stats` 原本用裸事务连接查（`erp::bare_txn` 350→351）。改用请求事务内的 `Db::scope_with_system(txn)`（审计日志跨租户，必须显式 `app.rls_system='on'`）。**这里踩到一个真坑**：先 `set_system_channel(txn)` 再 `scope_with(txn)` 会被 `scope_with` 内部的 `apply_request_tenant()` 把 `rls_system` 改回 `off`，接口静默返回 `total: 0`；换 `scope_with_system` 后实测 `total=4464`（delete 3285 / update 562 / cancel 284 / submit 284 / db_change 37 / create 12）。**静默 0 行比报错更难发现，必须用真实数据回验。**
+- `openapi-gate`：EHS 并行线上有 2 条 live 路由无常注解（`POST /hazardous-materials/movements`、`POST /hazardous-materials/{p}/msds`，实测均 404「接口不存在」）。为避免与该线冲突，按门禁既有机制登记进 `docs/api/openapi-baseline-gaps.json` 的 `missing_in_openapi`，并同时写进 `api-contract-missing-allowlist.json`。
+- 顺带修了一条自伤：`restore_pruned_ops.py` 的注释里出现 `&mut **txn` 字样，被 `request-txn` 计数当成一次裸事务连接（350→351），改写注释即恢复。
+
+**验收（全部实测，rebase 到 ce4d32f37 后复跑）**：契约 **4829 调用 / 匹配 4572 / 未登记缺口 0 / 已登记缺口 20 / 桩豁免 250**；全量冒烟 1399 条 **OK=1308 / SOFT=90 / FAIL=0 / SKIP=1**，服务日志 ` ERROR ` 计数 **0**；`spec-floor-check` OK 并抬线 3853/5209 → **3868 paths / 5231 ops**；`spec-superset-check --base origin/main` **OK（无回退）**。
+
+**如实保留**：
+- 20 条已登记缺口仍未实现，逐条原因见 `scripts/ci/api-contract-missing-allowlist.json`：erp `audit-logs/export`（CSV 流式未实现）、monitor `alerts/export|test`、doc `shared-with-me|my-checkouts`（doc schema 没有共享/签出模型）、ehs 危险品 `search|inventory|POST movements|POST */msds`（EHS 另有并行改动线，避免同文件冲突）、erp `master-data-refs/catalog/popular`、erp 三条 `*-handler`（前端 readOps2/writeOps 脚手架占位名，后端无此路由）、mobile approvals 5 条（需要工作流单据模型）、workflow `flow/tasks/due-soon`、lims `POST /samples/lifecycle-event`（真实为 `/samples/lifecycle`，前端路径名不同，未加别名以免同语义双入口）。
+- 第 65 轮遗留未定义项照旧：`SegmentedCustomer.score_min/score_max` 在 `cs.score` 为 NULL 时语义未定；hrm attendance 的 `admin` 无 `employee_id` 属数据缺口（20 名员工仅 5 人填 `user_id`），未擅自改库。

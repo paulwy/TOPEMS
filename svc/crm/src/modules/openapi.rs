@@ -83,6 +83,7 @@ use utoipa::OpenApi;
         crate::modules::opportunity::batch_delete_opportunities,
         crate::modules::opportunity::create_opportunity,
         crate::modules::opportunity::get_opportunity,
+        crate::modules::opportunity::get_sales_funnel,
         crate::modules::opportunity::get_opportunity_forecast,
         crate::modules::opportunity::get_opportunity_stats,
         crate::modules::opportunity::get_stage_transitions,

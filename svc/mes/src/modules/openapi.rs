@@ -113,6 +113,7 @@ fn _home() {}
         crate::modules::wip::delete_wip,
         crate::modules::wip::transfer_wip,
         crate::modules::wip::list_wip_transfers,
+        crate::modules::wip::list_all_wip_transfers,
         crate::modules::wip::get_wip_statistics,
         // ── Production Kanban ───────────────────────────────────────
         crate::modules::production_kanban::get_dashboard,

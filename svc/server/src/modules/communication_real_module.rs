@@ -258,6 +258,10 @@ impl CommunicationRealModule {
                     delete(notification::delete_notification),
                 )
                 .route(
+                    "/notifications/read-all",
+                    put(notification::mark_all_as_read_rest),
+                )
+                .route(
                     "/notifications/{id}/unread",
                     put(notification::mark_as_unread),
                 )
@@ -268,10 +272,6 @@ impl CommunicationRealModule {
                 .route(
                     "/notifications/{id}/unarchive",
                     post(notification::unarchive_notification),
-                )
-                .route(
-                    "/notifications/read-all",
-                    put(notification::mark_all_as_read),
                 )
                 .route(
                     "/notifications/bulk-read",

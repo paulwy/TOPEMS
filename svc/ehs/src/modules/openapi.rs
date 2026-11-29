@@ -174,6 +174,7 @@ fn _detailed_health() {}
         super::hazardous_material::delete_material,
         super::hazardous_material::get_material_msds,
         super::hazardous_material::list_stock_records,
+        super::hazardous_material::list_msds,
         super::hazardous_material::get_stock_record,
         // === dict_center ===
         super::dict_center::list_dicts,

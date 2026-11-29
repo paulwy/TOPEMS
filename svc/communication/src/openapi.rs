@@ -92,6 +92,7 @@ fn _health() {}
         crate::mail::delete_email,
         crate::mail::mark_as_read,
         crate::notification::get_unread_count,
+        crate::notification::mark_all_as_read_rest,
         crate::mail::get_stats,
         crate::mail::resend_emails,
         crate::im::get_room,
