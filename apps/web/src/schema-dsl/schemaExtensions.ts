@@ -52,6 +52,27 @@ export interface NestedTableConfig {
    * 未配置时子表数据只留在前端（旧行为），需要落库的页面必须提供。
    */
   submit?: (parentId: string, rows: Record<string, unknown>[]) => Promise<void>;
+  /**
+   * 子表回填钩子：编辑弹窗打开时，把后端返回的原始值（可能是 JSON 文本）
+   * 还原成行数组。未配置时按"值本身已是数组"处理。
+   */
+  parse?: (raw: unknown) => Record<string, unknown>[];
+  /**
+   * 子表序列化钩子：主表提交时，把行数组转成后端可接受的列值
+   * （例如把多行压成 JSON 文本写进 text 列）。
+   * 未配置时保持旧行为（数组原样随主表提交）。
+   */
+  serialize?: (rows: Record<string, unknown>[]) => unknown;
+  /**
+   * 序列化后写入的主表字段名（默认同 field）。
+   * 后端列名与前端子表字段名不一致时使用，例如 team_members → d1Team。
+   */
+  apiField?: string;
+  /**
+   * 回填来源字段名（默认同 field）。
+   * 后端把子表存在别的列（如 d1Team）时，用它将该列解析回 field。
+   */
+  sourceField?: string;
 }
 
 // ============ 树形结构配置 ============

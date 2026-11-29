@@ -180,6 +180,10 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
     return initial as T;
   });
 
+  // 与 values 同步的最新值（供同步回调使用，避免异步闭包读到旧快照）
+  const valuesRef = React.useRef<T>(values);
+  valuesRef.current = values;
+
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   // A-09：内部再兜一层提交锁。父级未传 isSubmitting 时（老调用方），
   // 也能防止连点两次把同一条数据提交两次。
@@ -297,33 +301,28 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
 
   const handleChange = useCallback(
     (name: string, value: unknown) => {
-      setValues((prev) => {
-        const newValues = { ...prev, [name]: value } as T;
+      // 用 ref 取当前值，避免 setTimeout 里闭包拿到过期 values：
+      // 向导/受控父级下连续改两个字段（如输入文本后立即勾选）时，
+      // 异步回调会互相覆盖，导致父级 values 丢字段、下一步校验误报"请填写"。
+      const currentValues = { ...valuesRef.current, [name]: value } as T;
+      valuesRef.current = currentValues;
 
-        fields.forEach((field) => {
-          if (field.dependsOn?.includes(name)) {
-            const fieldErrors = validateField(
-              field,
-              newValues[field.name as keyof T] as unknown,
-              newValues
-            );
-            setErrors((e) => ({ ...e, [field.name]: fieldErrors }));
-          }
-        });
+      setValues(currentValues);
 
-        return newValues;
+      fields.forEach((field) => {
+        if (field.dependsOn?.includes(name)) {
+          const fieldErrors = validateField(field, currentValues[field.name as keyof T] as unknown, currentValues);
+          setErrors((e) => ({ ...e, [field.name]: fieldErrors }));
+        }
       });
 
       setErrors((prev) => ({ ...prev, [name]: '' }));
 
-      setTimeout(() => {
-        const currentValues = { ...values, [name]: value } as T;
-        const field = fields.find((f) => f.name === name);
-        field?.onChange?.(name, value, currentValues);
-        onFieldChange?.(name, value, currentValues);
-      }, 0);
+      const field = fields.find((f) => f.name === name);
+      field?.onChange?.(name, value, currentValues);
+      onFieldChange?.(name, value, currentValues);
     },
-    [fields, validateField, values, onFieldChange]
+    [fields, validateField, onFieldChange]
   );
 
   const handleAsyncOptionsSearch = useCallback(

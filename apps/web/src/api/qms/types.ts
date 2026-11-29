@@ -1037,6 +1037,8 @@ export interface EightDReport {
   report_no?: string;
   title: string;
   problemDescription: string;
+  /** 表单/列表 snake_case 键（schema 字段名就是 problem_description） */
+  problem_description?: string;
   severity: string;
   source?: string;
   relatedIssueId?: string;
@@ -1054,6 +1056,8 @@ export interface EightDReport {
   problem_date?: string;
   impact_scope?: string;
   d3_effectiveness_check?: string;
+  /** 根原因树（TreeBuilder 独立字段，需从 d4_root_cause 的 tree 节回填） */
+  root_cause_tree?: unknown[];
   d5_validation_standard?: string;
   d6_verification_result?: string;
   d6_data_comparison?: string;
@@ -1121,6 +1125,9 @@ export interface CreateEightDReportRequest {
   d6VerificationResult?: string;
   d7PreventiveAction?: string;
   d8Congratulations?: string;
+  /** 适配层原始串（避免 camelCase 经 toApiPayload 覆盖同名解析值） */
+  d6_verification_result_raw?: string;
+  d7_preventive_action_raw?: string;
 }
 
 export interface EightDAuditLog {

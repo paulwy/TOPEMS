@@ -1,3 +1,4 @@
+import { parseEightDSection } from '@/lib/eightDSections';
 import type {
   QualityStandardBackend,
   QualityStandard,
@@ -351,11 +352,49 @@ export const adaptCostTrendItemToFrontend = (backend: CostTrendItemBackend): Cos
 
 // 8D Report adapters
 export const adaptEightDReportToFrontend = (backend: EightDReportBackend): EightDReport => ({
+  ...(() => {
+    const d1 = parseEightDSection(backend.d1_team);
+    const d3 = parseEightDSection(backend.d3_containment_action);
+    const d4 = parseEightDSection(backend.d4_root_cause);
+    const d5 = parseEightDSection(backend.d5_permanent_action);
+    const d6 = parseEightDSection(backend.d6_verification_result);
+    const d7 = parseEightDSection(backend.d7_preventive_action);
+    const d8 = parseEightDSection(backend.d8_congratulations);
+    return {
+      teamMembers: (d1.rows.length > 0 ? d1.rows : undefined) as EightDReport['teamMembers'],
+      team_leader: d1.note ?? backend.d1_leader ?? backend.team_leader,
+      teamLeader: d1.note ?? backend.d1_leader ?? backend.team_leader,
+      d3_effectiveness_check: d3.note ?? '',
+      d5_validation_standard: d5.note ?? '',
+      d6_verification_result: (d6.note ?? '') as string,
+      d6_data_comparison: String(d6.extra.data_comparison ?? ''),
+      d6_is_effective: Boolean(d6.extra.is_effective ?? false),
+      d7_preventive_action: d7.note ?? '',
+      d7_updated_documents: String(d7.extra.docs ?? ''),
+      d7_target_date: String(d7.extra.target_date ?? ''),
+      d8_approver: String(d8.extra.approver ?? ''),
+      d8_sign_off_date: String(d8.extra.sign_off_date ?? ''),
+      d8_closure_summary: String(d8.extra.summary ?? d8.note ?? ''),
+      d1Team: backend.d1_team,
+      d3ContainmentAction: backend.d3_containment_action,
+      d4RootCause: backend.d4_root_cause,
+      // 根原因树是独立字段（TreeBuilder），需单独回填，否则编辑时 D4 校验不通过
+      root_cause_tree: (d4.extra.tree ?? []) as unknown[],
+      d5PermanentAction: backend.d5_permanent_action,
+      // 注意：不能用 camelCase 原名——toApiPayload 会把它转成 d6_verification_result，
+      // 把上面解析出的 note 覆盖成整段 JSON（编辑保存一次就把内容写坏）。
+      d6_verification_result_raw: backend.d6_verification_result,
+      d7_preventive_action_raw: backend.d7_preventive_action,
+      d8Congratulations: backend.d8_congratulations,
+    };
+  })(),
   id: backend.id,
   reportNo: backend.report_no,
   report_no: backend.report_no,
   title: backend.title,
   problemDescription: backend.d2_problem_description ?? backend.problem_description ?? '',
+  // 列表/编辑回填用 snake_case 键（schema 字段名）
+  problem_description: backend.d2_problem_description ?? backend.problem_description ?? '',
   severity: backend.severity,
   source: backend.source,
   relatedIssueId: backend.related_issue_id,
@@ -364,25 +403,10 @@ export const adaptEightDReportToFrontend = (backend: EightDReportBackend): Eight
   customer: backend.customer,
   status: backend.status,
   currentStage: backend.current_stage,
-  teamLeader: backend.d1_leader ?? backend.team_leader,
-  // 列表页 schema snake_case 列兼容（CrudPage 按字段名取值）
-  team_leader: backend.d1_leader ?? backend.team_leader,
   due_date: backend.due_date,
   created_at: backend.created_at,
   problem_date: backend.problem_date ?? '',
   impact_scope: backend.impact_scope ?? '',
-  d3_effectiveness_check: backend.d3_containment_action ?? '',
-  d5_validation_standard: backend.d5_permanent_action ?? '',
-  d6_verification_result: backend.d6_verification_result ?? '',
-  d6_data_comparison: backend.d6_verification_result ?? '',
-  d6_is_effective: backend.d6_verification_result?.includes('是否有效:true') ?? false,
-  d7_preventive_action: backend.d7_preventive_action ?? '',
-  d7_updated_documents: backend.d7_preventive_action ?? '',
-  d7_target_date: '',
-  d8_approver: backend.d8_congratulations ?? '',
-  d8_sign_off_date: backend.d8_congratulations ?? '',
-  d8_closure_summary: backend.d8_congratulations ?? '',
-  teamMembers: backend.team_members,
   d1TeamEstablished: backend.d1_team_established || false,
   d2ProblemDescribed: backend.d2_problem_described || false,
   d3ContainmentImplemented: backend.d3_containment_implemented || false,
@@ -399,15 +423,6 @@ export const adaptEightDReportToFrontend = (backend: EightDReportBackend): Eight
   d6Content: backend.d6_verification_result ?? backend.d6_content,
   d7Content: backend.d7_preventive_action ?? backend.d7_content,
   d8Content: backend.d8_congratulations ?? backend.d8_content,
-  d1Team: backend.d1_team,
-  d1Leader: backend.d1_leader,
-  d3ContainmentAction: backend.d3_containment_action,
-  d4RootCause: backend.d4_root_cause,
-  d4CauseAnalysis: backend.d4_cause_analysis,
-  d5PermanentAction: backend.d5_permanent_action,
-  d6VerificationResult: backend.d6_verification_result,
-  d7PreventiveAction: backend.d7_preventive_action,
-  d8Congratulations: backend.d8_congratulations,
   dueDate: backend.due_date,
   closedAt: backend.d8_closed_at ?? backend.closed_at,
   createdBy: backend.created_by,

@@ -263,6 +263,36 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const extensions = schema as SchemaExtensions;
   const hasWizard = !!extensions.wizard;
   const hasNestedTables = (extensions.nestedTables?.length ?? 0) > 0;
+
+  // 子表回填：后端把子表存在单个文本列（JSON）时，用 parse 还原成行数组
+  const hydrateNested = <R extends Record<string, unknown>>(row: R): R => {
+    let next = row;
+    for (const nt of extensions.nestedTables ?? []) {
+      if (!nt.parse) continue;
+      const source = nt.sourceField ?? nt.field;
+      const raw = (row as Record<string, unknown>)[source];
+      if (typeof raw === 'string') {
+        if (next === row) next = { ...row };
+        (next as Record<string, unknown>)[nt.field] = nt.parse(raw);
+      }
+    }
+    return next;
+  };
+
+  // 子表提交：用 serialize 把行数组压成后端列值，并按 apiField 改名
+  const collectNestedPayload = (values: Record<string, unknown>): Record<string, unknown> => {
+    let out = values;
+    for (const nt of extensions.nestedTables ?? []) {
+      if (!nt.serialize) continue;
+      const rows = values[nt.field];
+      if (!Array.isArray(rows)) continue;
+      if (out === values) out = { ...values };
+      const target = nt.apiField ?? nt.field;
+      out[target] = nt.serialize(rows as Record<string, unknown>[]);
+      if (target !== nt.field) delete out[nt.field];
+    }
+    return out;
+  };
   const treeConfig = extensions.tree;
   const hasTree = !!treeConfig;
   const effectiveTreeAdapter = hasTree ? treeDataAdapter : undefined;
@@ -405,7 +435,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         icon: <Pencil size={16} />,
         onClick: (row: T) => {
           setWizardValues({});
-          setEditTarget(row);
+          setEditTarget(hydrateNested(row as unknown as Record<string, unknown>) as unknown as T);
         },
       });
     }
@@ -1120,7 +1150,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 onComplete={async () => {
                   // A-09：await 真实结果，失败时不关弹窗、保留输入
                   try {
-                    const created = await createMutation.mutateAsync(wizardValues as Partial<T>);
+                    const created = await createMutation.mutateAsync(
+                      collectNestedPayload(wizardValues) as Partial<T>
+                    );
                     // 向导里的子表（FMEA 失效模式等）不在主表请求里，
                     // 主表拿到 id 后由各子表自己的 submit 钩子逐表落库。
                     const parentId = String(
@@ -1167,7 +1199,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     // camelCase 表单键 → snake_case 请求键（Rust DTO 只认 snake_case）
-                    const combinedValues = toApiPayload({ ...values, ...wizardValues });
+                    const combinedValues = collectNestedPayload(toApiPayload({ ...values, ...wizardValues }));
                     // A-08/A-09：必须 await —— 失败时异常回抛给 FormBuilder，
                     // 弹窗保持打开、已填内容不丢；同时在请求期间禁用提交按钮。
                     await createMutation.mutateAsync(combinedValues as Partial<T>);
@@ -1216,8 +1248,16 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 onComplete={() => {
                   const id = String(editTarget[idField]);
                   // A-09：与新建一致，按真实结果决定是否关闭
+                  // T24 修复：wizardValues 只含"用户交互过的字段"，直接提交会把
+                  // 未触碰的已有内容写成空（编辑一次就丢数据）。必须与初始回填值合并。
+                  const mergedValues = collectNestedPayload(
+                    toApiPayload({
+                      ...(editTarget as unknown as Record<string, unknown>),
+                      ...wizardValues,
+                    })
+                  );
                   void updateMutation
-                    .mutateAsync({ id, data: wizardValues as Partial<T> })
+                    .mutateAsync({ id, data: mergedValues as Partial<T> })
                     .then(() => {
                       setEditTarget(null);
                       setWizardValues({});
@@ -1252,7 +1292,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     const id = String(editTarget[idField]);
-                    const combinedValues = toApiPayload({ ...values, ...wizardValues });
+                    const combinedValues = collectNestedPayload(toApiPayload({ ...values, ...wizardValues }));
                     await updateMutation.mutateAsync({ id, data: combinedValues as Partial<T> });
                   }}
                 />
