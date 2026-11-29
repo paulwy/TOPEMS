@@ -255,6 +255,17 @@
       ],
       "evidence": "drill anchor 首跑 FAIL：psql:.../20261129240000_scm_purchase_contract_supplier_name.sql:20 ERROR operator does not exist: character varying = uuid (LINE 5: WHERE c.supplier_id = s.id)；修正后 drill 全量通过，见 docs/quality/finance-commit-error-visibility-2026-11-29.md §7",
       "approved": true
+    },
+    {
+      "id": "B20261129-scm-inquiry-award-txn",
+      "date": "2026-11-29",
+      "committer": "paulwy",
+      "reason": "20261129200000_scm_inquiry_award.sql 由 scm 定标批次（base 075a0eb69 及前序）带入文件级 BEGIN;/COMMIT; 包裹 DDL。apply-forward 外层用 psql --single-transaction，文件内 COMMIT 会提前结束外层事务、账本写入落到事务外（半应用态风险，validate.sh explicit-transaction 直接报错）。该迁移为未应用迁移（本地与 TEST 库账本均无该版本，版本高于 current_prod.anchor 20261118150000，状态 pending to_apply），属『未应用迁移的输入字节修正』，故剥掉文件级事务控制（DO $$ BEGIN 块保留），DDL 对象/RLS 策略/注释均不变，新迁移不进入 legacy 事务豁免清单。",
+      "files": [
+        "20261129200000_scm_inquiry_award.sql"
+      ],
+      "evidence": "本地 topems 账本 _sqlx_migrations 查 version in (20261129200000..20261129240000) 结果 0 行（未应用）；scripts/migration/validate.sh 修复后 Explicit transaction blocks 0 / Checksum errors 0 / Errors 0；gen-manifest.sh --check registered=335 disk=925 unregistered_pending=0 checksum_mismatch=0；migration-drill-anchor 空库前向 PASS（224s）",
+      "approved": true
     }
   ]
 }
