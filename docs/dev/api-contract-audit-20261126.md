@@ -1583,7 +1583,7 @@ mes 收口后跑全量冒烟，从 1215 条涨到 1232 条（spec 增大），�
 2. `mismatched types; Rust type i64 is not compatible with SQL type NUMERIC` —— `SUM(amount)` 是 `numeric`，helper 却按 `i64` 取。两处求和帮助函数在 SQL 里加 `::bigint`，不动结构体字段类型（前端契约不变）。
 3. `operator does not exist: approval_status = text` —— `core_finance_approval_workflows.status` 是枚举 `approval_status`，不是 text。按状态计数的公共 helper 改成 `WHERE status::text = $1`，text 列上是恒等转换、枚举列上可用，一处修完对 vouchers/payments/approvals 三处都成立（枚举取值 `pending/approved/rejected/cancelled` 已核）。
 
-修完 `GET /api/finance/dashboard` 返回 200（`total_payments=3`，其余计数为 0，因 dev 库这些表本就空）。全量冒烟 **1399 条 OK=1308 / SOFT=90 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**，服务日志 `ERROR` 计数 **0**。
+修完 `GET /api/finance/dashboard` 返回 200（`total_payments=3`，其余计数为 0，因 dev 库这些表本就空）。全量冒烟 **1399 条 OK=1308 / SOFT=90 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**，服务日志 `ERROR` 计数 **0**（合并 `2ba1da894` 后终态复跑为 1400 条 / OK=1309，同样 FAIL=0、ERROR=0）。
 
 **三、base 带入的一项基线核销**
 
