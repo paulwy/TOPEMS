@@ -807,6 +807,7 @@ pub async fn get_quote(
                 FROM scm.supplier_quote_items sqi
                 JOIN scm.purchase_inquiry_items qi ON sqi.inquiry_item_id = qi.id
                 WHERE sqi.quote_id = $1 AND sqi.tenant_id = $2::uuid
+                  AND sqi.deleted_at IS NULL
                 "#
             ))
             .bind(id)

@@ -1,6 +1,8 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
+  InquiryAwardInfo,
+  InquiryQuoteComparison,
   InquirySupplier,
   InquirySupplierListResult,
   InviteInquirySuppliersRequest,
@@ -20,6 +22,8 @@ import type {
  *   POST /inquiries/{id}/publish|close|cancel
  *   GET/POST /inquiries/{id}/suppliers
  *   DELETE /inquiries/{id}/suppliers/{linkId}
+ *   GET  /inquiries/{id}/quote-comparison
+ *   POST/DELETE /inquiries/{id}/award
  */
 export const purchaseInquiryApi = {
   list: async (
@@ -70,6 +74,26 @@ export const purchaseInquiryApi = {
     data: InviteInquirySuppliersRequest
   ): Promise<ApiResponse<{ inquiryId: string; invitedCount: number }>> => {
     return apiClient.scm.post(`/inquiries/${id}/suppliers`, data);
+  },
+
+  /** 报价对比矩阵（只有已提交报价参与最低价判定） */
+  quoteComparison: async (id: string): Promise<ApiResponse<InquiryQuoteComparison>> => {
+    return apiClient.scm.get(`/inquiries/${id}/quote-comparison`);
+  },
+
+  /** 定标：把某张已提交报价设为中标，询价单转 completed */
+  awardQuote: async (
+    id: string,
+    quoteId: string
+  ): Promise<ApiResponse<{ inquiryId: string; status: string; award: InquiryAwardInfo | null }>> => {
+    return apiClient.scm.post(`/inquiries/${id}/award`, { quoteId });
+  },
+
+  /** 撤销定标：询价单回 active，名单按有无报价恢复 */
+  revokeAward: async (
+    id: string
+  ): Promise<ApiResponse<{ inquiryId: string; status: string; award: null }>> => {
+    return apiClient.scm.delete(`/inquiries/${id}/award`);
   },
 
   /** 撤销邀请 */

@@ -632,10 +632,57 @@ pub async fn get_inquiry(
             Err(e) => return ApiResponse::from(TopemsError::internal("统计受邀供应商失败", e)),
         };
     let refs: Vec<&PurchaseInquiryItemRow> = items.iter().collect();
-    ApiResponse::success(
-        inquiry_json(&row, &refs, quote_count, supplier_count),
-        "获取询价单成功",
+    let mut payload = inquiry_json(&row, &refs, quote_count, supplier_count);
+
+    // 定标结果（T32）：详情要能直接看出选中了哪家报价
+    let award = match sqlx::query_as::<_, (Option<Uuid>, Option<Uuid>, Option<DateTime<Utc>>)>(
+        only_own_schema_query!(
+            "scm",
+            "SELECT awarded_quote_id, awarded_supplier_id, awarded_at \
+             FROM scm.purchase_inquiries \
+             WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ),
     )
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some((Some(quote_id), Some(supplier_id), awarded_at))) => {
+            let quote_no = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+                "scm",
+                "SELECT quote_no FROM scm.supplier_quotes \
+                 WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1"
+            ))
+            .bind(quote_id)
+            .bind(tenant_bind)
+            .fetch_optional(&mut scope)
+            .await
+            .ok()
+            .flatten();
+            let supplier_name = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+                "scm",
+                "SELECT name FROM scm.suppliers WHERE id = $1 AND tenant_id = $2::uuid LIMIT 1"
+            ))
+            .bind(supplier_id)
+            .bind(tenant_bind)
+            .fetch_optional(&mut scope)
+            .await
+            .ok()
+            .flatten();
+            Some(serde_json::json!({
+                "quoteId": quote_id,
+                "quoteNo": quote_no,
+                "supplierId": supplier_id,
+                "supplierName": supplier_name,
+                "awardedAt": awarded_at,
+            }))
+        }
+        _ => None,
+    };
+    payload["award"] = award.unwrap_or(serde_json::Value::Null);
+
+    ApiResponse::success(payload, "获取询价单成功")
 }
 
 #[utoipa::path(

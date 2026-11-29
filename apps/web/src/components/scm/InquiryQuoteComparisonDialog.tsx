@@ -1,0 +1,427 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+  alpha,
+  useTheme,
+} from '@mui/material';
+import { Award, RotateCcw } from 'lucide-react';
+import { scmApi } from '@/api/scm';
+import type { InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
+import { useNotificationStore } from '@/store';
+import i18n from '@/i18n';
+
+interface InquiryQuoteComparisonDialogProps {
+  open: boolean;
+  inquiryId: string;
+  inquiryNo: string;
+  onClose: () => void;
+  onChanged: () => void;
+}
+
+const fmt = (value?: number | null, digits = 2): string =>
+  value == null || !Number.isFinite(value) ? '-' : value.toFixed(digits);
+
+/**
+ * 询价单报价对比与定标。
+ *
+ * 数据来源：GET /api/scm/inquiries/{id}/quote-comparison，只有 submitted 的报价单
+ * 参与最低价判定；draft 报价单独列在底部并标注「未提交」。
+ * 定标：POST /inquiries/{id}/award（询价单转 completed，其余未报价受邀方 declined）。
+ */
+const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> = ({
+  open,
+  inquiryId,
+  inquiryNo,
+  onClose,
+  onChanged,
+}) => {
+  const theme = useTheme();
+  const addNotification = useNotificationStore((state) => state.addNotification);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [data, setData] = useState<InquiryQuoteComparison | null>(null);
+  // 确认走弹窗内嵌条，不用 window.confirm（浏览器原生对话框在自动化与移动端都不可控）
+  const [pendingAward, setPendingAward] = useState<InquiryQuoteSummary | null>(null);
+  const [pendingRevoke, setPendingRevoke] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!inquiryId) return;
+    setLoading(true);
+    try {
+      const res = await scmApi.purchaseInquiries.quoteComparison(inquiryId);
+      if (!res.success || !res.data) {
+        throw new Error(res.message || i18n.t('scm.purchase_inquiry.c1'));
+      }
+      setData(res.data);
+    } catch (err) {
+      setData(null);
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c1'),
+        message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.c1'),
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, [addNotification, inquiryId]);
+
+  useEffect(() => {
+    if (open) {
+      void load();
+    } else {
+      setData(null);
+    }
+  }, [load, open]);
+
+  const submittedQuotes = useMemo(
+    () => (data?.quotes ?? []).filter((quote) => quote.submitted),
+    [data]
+  );
+
+  const handleAward = async (quote: InquiryQuoteSummary) => {
+    setSaving(true);
+    try {
+      const res = await scmApi.purchaseInquiries.awardQuote(inquiryId, quote.quoteId);
+      if (!res.success) {
+        throw new Error(res.message || i18n.t('scm.purchase_inquiry.c14'));
+      }
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c14'),
+        message: i18n.t('scm.purchase_inquiry.c14'),
+        type: 'success',
+      });
+      setPendingAward(null);
+      await load();
+      onChanged();
+    } catch (err) {
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c14'),
+        message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.c14'),
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRevoke = async () => {
+    setSaving(true);
+    try {
+      const res = await scmApi.purchaseInquiries.revokeAward(inquiryId);
+      if (!res.success) {
+        throw new Error(res.message || i18n.t('scm.purchase_inquiry.c11'));
+      }
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c11'),
+        message: i18n.t('scm.purchase_inquiry.c11'),
+        type: 'success',
+      });
+      setPendingRevoke(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      addNotification({
+        title: i18n.t('scm.purchase_inquiry.c11'),
+        message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.c11'),
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const award = data?.award ?? null;
+  const canAward = !award && (data?.status === 'active' || data?.status === 'completed');
+  const highlight = alpha(theme.palette.success.main, 0.1);
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+      <DialogTitle>
+        {i18n.t('scm.purchase_inquiry.c0')}
+        {inquiryNo ? ` · ${inquiryNo}` : ''}
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : !data ? (
+          <Typography variant='body2' color='text.secondary'>
+            {i18n.t('scm.purchase_inquiry.c1')}
+          </Typography>
+        ) : (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Chip size='small' label={data.title} />
+              <Chip size='small' variant='outlined' label={data.status} />
+              <Typography variant='body2' color='text.secondary'>
+                {data.submittedQuoteCount} {i18n.t('scm.purchase_inquiry.c23')}
+                {data.quoteCount > data.submittedQuoteCount
+                  ? `（${i18n.t('scm.purchase_inquiry.c17')} ${data.quoteCount - data.submittedQuoteCount}）`
+                  : ''}
+              </Typography>
+            </Box>
+
+            {award && (
+              <Alert
+                severity='success'
+                icon={<Award size={18} />}
+                action={
+                  <Button
+                    size='small'
+                    color='inherit'
+                    startIcon={<RotateCcw size={14} />}
+                    disabled={saving}
+                    onClick={() => setPendingRevoke(true)}
+                  >
+                    {i18n.t('scm.purchase_inquiry.c11')}
+                  </Button>
+                }
+              >
+                {i18n.t('scm.purchase_inquiry.c10')}：{award.supplierName || '-'}
+                {award.quoteNo ? ` · ${award.quoteNo}` : ''}
+                {award.totalAmount != null ? ` · ${fmt(award.totalAmount)}` : ''}
+              </Alert>
+            )}
+
+            {!award && data.status === 'draft' && (
+              <Alert severity='info'>{i18n.t('scm.purchase_inquiry.c19')}</Alert>
+            )}
+
+            {pendingAward && (
+              <Alert
+                severity='warning'
+                action={
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Button size='small' color='inherit' onClick={() => setPendingAward(null)}>
+                      {i18n.t('scm.purchase_inquiry.c26')}
+                    </Button>
+                    <Button
+                      size='small'
+                      variant='contained'
+                      color='warning'
+                      disabled={saving}
+                      onClick={() => void handleAward(pendingAward)}
+                    >
+                      {i18n.t('scm.purchase_inquiry.c9')}
+                    </Button>
+                  </Box>
+                }
+              >
+                {i18n.t('scm.purchase_inquiry.c13', {
+                  supplier: pendingAward.supplierName || pendingAward.quoteNo,
+                })}
+              </Alert>
+            )}
+
+            {pendingRevoke && (
+              <Alert
+                severity='warning'
+                action={
+                  <Box sx={{ display: 'flex', gap: 1 }}>
+                    <Button size='small' color='inherit' onClick={() => setPendingRevoke(false)}>
+                      {i18n.t('scm.purchase_inquiry.c26')}
+                    </Button>
+                    <Button
+                      size='small'
+                      variant='contained'
+                      color='warning'
+                      disabled={saving}
+                      onClick={() => void handleRevoke()}
+                    >
+                      {i18n.t('scm.purchase_inquiry.c11')}
+                    </Button>
+                  </Box>
+                }
+              >
+                {i18n.t('scm.purchase_inquiry.c15')}
+              </Alert>
+            )}
+
+            {submittedQuotes.length === 0 ? (
+              <Typography variant='body2' color='text.secondary'>
+                {i18n.t('scm.purchase_inquiry.c2')}
+              </Typography>
+            ) : (
+              <TableContainer>
+                <Table size='small'>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>{i18n.t('scm.purchase_inquiry.c22')}</TableCell>
+                      <TableCell align='right'>{i18n.t('scm.purchase_inquiry.c16')}</TableCell>
+                      {submittedQuotes.map((quote) => (
+                        <TableCell key={quote.quoteId} align='right'>
+                          <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                            <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                              {quote.supplierName || '-'}
+                            </Typography>
+                            <Typography variant='caption' color='text.secondary'>
+                              {quote.quoteNo} · {i18n.t('scm.purchase_inquiry.c8')}{' '}
+                              {fmt(quote.totalAmount)}
+                            </Typography>
+                          </Box>
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {data.items.map((item) => (
+                      <TableRow key={item.inquiryItemId}>
+                        <TableCell>
+                          <Typography variant='body2'>{item.itemName}</Typography>
+                          <Typography variant='caption' color='text.secondary'>
+                            {item.specification ? `${item.specification} · ` : ''}
+                            {fmt(item.quantity, 0)} {item.unit || ''}
+                          </Typography>
+                        </TableCell>
+                        <TableCell align='right'>{fmt(item.targetPrice)}</TableCell>
+                        {submittedQuotes.map((quote) => {
+                          const cell = item.quotes.find((c) => c.quoteId === quote.quoteId);
+                          if (!cell) {
+                            return (
+                              <TableCell key={quote.quoteId} align='right'>
+                                <Typography variant='caption' color='text.secondary'>
+                                  {i18n.t('scm.purchase_inquiry.c18')}
+                                </Typography>
+                              </TableCell>
+                            );
+                          }
+                          return (
+                            <TableCell
+                              key={quote.quoteId}
+                              align='right'
+                              sx={cell.lowest ? { backgroundColor: highlight } : undefined}
+                            >
+                              <Box
+                                sx={{
+                                  display: 'flex',
+                                  justifyContent: 'flex-end',
+                                  alignItems: 'center',
+                                  gap: 0.5,
+                                }}
+                              >
+                                <Typography
+                                  variant='body2'
+                                  sx={{ fontWeight: cell.lowest ? 700 : 400 }}
+                                >
+                                  {fmt(cell.unitPrice)}
+                                </Typography>
+                                {cell.lowest && (
+                                  <Chip
+                                    size='small'
+                                    variant='outlined'
+                                    color='success'
+                                    label={i18n.t('scm.purchase_inquiry.c5')}
+                                  />
+                                )}
+                              </Box>
+                            </TableCell>
+                          );
+                        })}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+
+            <Divider />
+
+            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              {data.quotes.map((quote) => {
+                const current = award?.quoteId === quote.quoteId;
+                return (
+                  <Box
+                    key={quote.quoteId}
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1.5,
+                      flexWrap: 'wrap',
+                      p: 1,
+                      border: 1,
+                      borderColor: current ? 'success.main' : 'divider',
+                      borderRadius: 1,
+                    }}
+                  >
+                    <Typography variant='body2' sx={{ fontWeight: 600, minWidth: 160 }}>
+                      {quote.supplierName || '-'}
+                    </Typography>
+                    <Typography variant='caption' color='text.secondary'>
+                      {quote.quoteNo}
+                    </Typography>
+                    <Chip
+                      size='small'
+                      variant={quote.submitted ? 'filled' : 'outlined'}
+                      color={quote.submitted ? 'primary' : 'default'}
+                      label={
+                        quote.submitted
+                          ? i18n.t('scm.purchase_inquiry.c24')
+                          : i18n.t('scm.purchase_inquiry.c17')
+                      }
+                    />
+                    <Typography variant='body2'>
+                      {i18n.t('scm.purchase_inquiry.c8')} {fmt(quote.totalAmount)}
+                    </Typography>
+                    <Typography variant='body2' color='text.secondary'>
+                      {i18n.t('scm.purchase_inquiry.c6')} {quote.deliveryDays ?? '-'}
+                    </Typography>
+                    <Typography variant='body2' color='text.secondary'>
+                      {i18n.t('scm.purchase_inquiry.c20')} {quote.lowestItemCount}
+                    </Typography>
+                    {quote.missingItemCount > 0 && (
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        color='warning'
+                        label={`${quote.missingItemCount} ${i18n.t('scm.purchase_inquiry.c25')}`}
+                      />
+                    )}
+                    <Box sx={{ flexGrow: 1 }} />
+                    {current ? (
+                      <Chip size='small' color='success' icon={<Award size={14} />} label={i18n.t('scm.purchase_inquiry.c10')} />
+                    ) : (
+                      canAward &&
+                      quote.submitted && (
+                        <Button
+                          size='small'
+                          variant='outlined'
+                          startIcon={<Award size={14} />}
+                          disabled={saving}
+                          onClick={() => setPendingAward(quote)}
+                        >
+                          {i18n.t('scm.purchase_inquiry.c9')}
+                        </Button>
+                      )
+                    )}
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{i18n.t('scm.purchase_inquiry.c21')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+};
+
+export default InquiryQuoteComparisonDialog;

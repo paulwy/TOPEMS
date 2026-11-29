@@ -61,8 +61,11 @@ pub struct InviteInquirySuppliersRequest {
 }
 
 fn invited_json(row: &InvitedSupplierRow) -> serde_json::Value {
-    // 有效状态：库里记 invited，但只要已存在报价单，对外即 quoted
-    let effective_status = if row.quote_id.is_some() {
+    // 有效状态：库里记 invited，但只要已存在报价单，对外即 quoted；
+    // 但 declined（未中标退出 / 主动谢绝）是终态，不能被报价单存在性盖掉。
+    let effective_status = if row.status == "declined" {
+        "declined"
+    } else if row.quote_id.is_some() {
         "quoted"
     } else {
         row.status.as_str()
@@ -76,7 +79,7 @@ fn invited_json(row: &InvitedSupplierRow) -> serde_json::Value {
         "supplierCode": row.supplier_code,
         "supplier_code": row.supplier_code,
         "status": effective_status,
-        "quoted": row.quote_id.is_some(),
+        "quoted": row.quote_id.is_some() && effective_status != "declined",
         "quoteId": row.quote_id,
         "quote_id": row.quote_id,
         "remarks": row.remarks,

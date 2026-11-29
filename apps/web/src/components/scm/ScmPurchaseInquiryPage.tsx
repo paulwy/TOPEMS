@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Send, UserPlus, XCircle } from 'lucide-react';
+import { CheckCircle2, Scale, Send, UserPlus, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -11,6 +11,7 @@ import type {
   CreatePurchaseInquiryRequest,
   UpdatePurchaseInquiryRequest,
 } from '@/api/scm';
+import InquiryQuoteComparisonDialog from '@/components/scm/InquiryQuoteComparisonDialog';
 import InquirySuppliersDialog from '@/components/scm/InquirySuppliersDialog';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
@@ -27,6 +28,7 @@ const ScmPurchaseInquiryPage: React.FC = () => {
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [supplierDialog, setSupplierDialog] = useState<PurchaseInquiry | null>(null);
+  const [comparisonDialog, setComparisonDialog] = useState<PurchaseInquiry | null>(null);
 
   const runAction = async (
     id: string,
@@ -61,6 +63,16 @@ const ScmPurchaseInquiryPage: React.FC = () => {
 
   const customRowActions: RowAction[] = useMemo(
     () => [
+      {
+        key: 'comparison',
+        label: i18n.t('scm.purchase_inquiry.c0'),
+        icon: <Scale size={16} />,
+        color: 'primary',
+        show: () => true,
+        onClick: (row) => {
+          setComparisonDialog(row as unknown as PurchaseInquiry);
+        },
+      },
       {
         key: 'suppliers',
         label: i18n.t('scm.purchase_inquiry.s11'),
@@ -130,6 +142,16 @@ const ScmPurchaseInquiryPage: React.FC = () => {
           { label: i18n.t('scm.nav.section'), href: DASHBOARD_PATHS.root },
           { label: i18n.t('scm.purchase_inquiry.k0'), href: SCM_PATHS.purchaseInquiry },
         ]}
+      />
+
+      <InquiryQuoteComparisonDialog
+        open={Boolean(comparisonDialog)}
+        inquiryId={String(comparisonDialog?.id ?? '')}
+        inquiryNo={String(comparisonDialog?.inquiry_no ?? '')}
+        onClose={() => setComparisonDialog(null)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
       />
 
       <InquirySuppliersDialog

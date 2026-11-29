@@ -724,6 +724,8 @@ export interface PurchaseInquiry {
   quote_count?: number | null;
   /** 已邀请（未撤销）的供应商家数，由后端统计 */
   supplier_count?: number | null;
+  /** 定标结果（后端 /inquiries/{id} 下发，列表不下发） */
+  award?: InquiryAwardInfo | null;
   items?: PurchaseInquiryItem[];
 }
 
@@ -751,6 +753,78 @@ export interface InquirySupplierListResult {
 export interface InviteInquirySuppliersRequest {
   supplierIds: string[];
   remarks?: string | null;
+}
+
+/** 定标结果（scm.purchase_inquiries.awarded_*） */
+export interface InquiryAwardInfo {
+  quoteId: string;
+  quoteNo?: string | null;
+  supplierId: string;
+  supplierName?: string | null;
+  totalAmount?: number | null;
+  awardedAt?: string | null;
+}
+
+/** 比价矩阵中的一个报价单元格 */
+export interface InquiryQuoteCell {
+  quoteId: string;
+  supplierId: string;
+  supplierName?: string | null;
+  unitPrice: number;
+  totalPrice: number;
+  leadTimeDays?: number | null;
+  /** 该行单价是否为已提交报价中的最低价（并列都为 true） */
+  lowest: boolean;
+  /** 相对目标价的节省额（单价 × 数量），正数为省钱 */
+  savingVsTarget?: number | null;
+}
+
+/** 比价矩阵的一行（一条询价明细） */
+export interface InquiryQuoteComparisonItem {
+  inquiryItemId: string;
+  itemName: string;
+  specification?: string | null;
+  unit?: string | null;
+  quantity: number;
+  targetPrice?: number | null;
+  minUnitPrice?: number | null;
+  quotedCount: number;
+  quotes: InquiryQuoteCell[];
+}
+
+/** 某家供应商在该询价下的报价汇总 */
+export interface InquiryQuoteSummary {
+  quoteId: string;
+  quoteNo: string;
+  supplierId: string;
+  supplierName?: string | null;
+  /** draft | submitted */
+  status: string;
+  submitted: boolean;
+  totalAmount?: number | null;
+  deliveryDays?: number | null;
+  validUntil?: string | null;
+  paymentTerms?: string | null;
+  createdAt?: string | null;
+  itemCount: number;
+  missingItemCount: number;
+  lowestItemCount: number;
+  lowestTotal: boolean;
+  savingVsTarget?: number | null;
+}
+
+export interface InquiryQuoteComparison {
+  inquiryId: string;
+  inquiryNo: string;
+  title: string;
+  status: string;
+  deadline?: string | null;
+  itemCount: number;
+  quoteCount: number;
+  submittedQuoteCount: number;
+  quotes: InquiryQuoteSummary[];
+  items: InquiryQuoteComparisonItem[];
+  award?: InquiryAwardInfo | null;
 }
 
 export interface CreatePurchaseInquiryItemRequest {
