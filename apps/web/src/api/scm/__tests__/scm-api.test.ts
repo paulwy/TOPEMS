@@ -902,7 +902,7 @@ describe('SCM purchaseContractApi', () => {
   it('should call POST /purchase-contracts/:id/renew for renew', async () => {
     mockApiClient.post.mockResolvedValue({ success: true, data: { id: '1' } });
     await purchaseContractApi.renew('1');
-    expect(mockApiClient.post).toHaveBeenCalledWith('/purchase-contracts/1/renew');
+    expect(mockApiClient.post).toHaveBeenCalledWith('/purchase-contracts/1/renew', {});
   });
 });
 
