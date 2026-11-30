@@ -149,7 +149,7 @@ pub async fn get_all_patrol_records(
         let records: Vec<PatrolRecord> = match sqlx::query_as::<_, PatrolRecord>(
         only_own_schema_query!("mobile", "SELECT id, title, description, location_lat::float8 AS location_lat, location_lng::float8 AS location_lng, address, patrol_type, status, checked_by, checked_at, created_at 
          FROM mobile.patrol_records 
-         WHERE deleted_at IS NULL AND checked_by = $1 
+         WHERE deleted_at IS NULL AND checked_by = $1::uuid 
          ORDER BY created_at DESC")
     )
     .bind(Some(user_id.clone()))
@@ -230,7 +230,7 @@ pub async fn get_patrol_record(
         let record = match sqlx::query_as::<_, PatrolRecord>(
         only_own_schema_query!("mobile", "SELECT id, title, description, location_lat::float8 AS location_lat, location_lng::float8 AS location_lng, address, patrol_type, status, checked_by, checked_at, created_at 
          FROM mobile.patrol_records 
-         WHERE id = $1 AND checked_by = $2 AND deleted_at IS NULL")
+         WHERE id = $1::uuid AND checked_by = $2::uuid AND deleted_at IS NULL")
     )
     .bind(id)
     .bind(Some(user_id.clone()))
@@ -408,7 +408,7 @@ pub async fn update_patrol_record(
 
     let current_record = match sqlx::query_as::<_, PatrolRecord>(
         only_own_schema_query!("mobile", "SELECT id, title, description, location_lat::float8 AS location_lat, location_lng::float8 AS location_lng, address, patrol_type, status, checked_by, checked_at, created_at 
-         FROM mobile.patrol_records WHERE id = $1 AND checked_by = $2 AND deleted_at IS NULL")
+         FROM mobile.patrol_records WHERE id = $1::uuid AND checked_by = $2::uuid AND deleted_at IS NULL")
     )
     .bind(id)
     .bind(Some(user_id.clone()))
@@ -454,7 +454,7 @@ pub async fn update_patrol_record(
     if let Err(e) = sqlx::query(
         only_own_schema_query!("mobile", "UPDATE mobile.patrol_records
          SET title = $1, description = $2, location_lat = $3, location_lng = $4, address = $5, status = $6
-         WHERE id = $7 AND checked_by = $8")
+         WHERE id = $7::uuid AND checked_by = $8::uuid")
     )
     .bind(&title)
     .bind(&description)
@@ -515,7 +515,7 @@ pub async fn delete_patrol_record(
     };
 
     let result = sqlx::query(
-        only_own_schema_query!("mobile", "UPDATE mobile.patrol_records SET deleted_at = NOW() WHERE id = $1 AND checked_by = $2 AND deleted_at IS NULL"),
+        only_own_schema_query!("mobile", "UPDATE mobile.patrol_records SET deleted_at = NOW() WHERE id = $1::uuid AND checked_by = $2::uuid AND deleted_at IS NULL"),
     )
     .bind(id)
     .bind(Some(user_id.clone()))

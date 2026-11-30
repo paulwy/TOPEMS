@@ -1685,7 +1685,8 @@ pub async fn export_kg(
                 "知识图谱导出成功",
             )
         }
-        Err(e) => ApiResponse::server_error(&e.classify().1),
+        // 业务性错误（如图谱为空）应按 4xx 语义回，不再一律 500
+        Err(e) => ApiResponse::from(e),
     }
 }
 

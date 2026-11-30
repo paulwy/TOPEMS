@@ -1827,7 +1827,9 @@ pub async fn list_sessions(
             }));
         }
         let r = sqlx::query_as::<_, (Uuid, Option<String>, Option<String>, Option<serde_json::Value>, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)>(
-            "SELECT id, ip_address::text, user_agent, device_info, created_at, last_active_at, expires_at \
+            "SELECT id, ip_address::text, user_agent, device_info, created_at, \
+                    COALESCE(last_active_at, created_at) AS last_active_at, \
+                    COALESCE(expires_at, created_at + interval \'30 days\') AS expires_at \
              FROM public.core_sessions \
              WHERE user_id = $1 AND tenant_id = $2::uuid \
                AND deleted_at IS NULL AND expires_at > now() \
