@@ -3689,3 +3689,9 @@ pending_forward_patches:
     effect: "流程模板与设置接真：新建 flow.core_workflow_templates / flow.core_flow_settings（tenant_id + RLS ENABLE/FORCE、(tenant_id, code)/(tenant_id, setting_key) 唯一、definition/value 用 jsonb）"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE（rollback 段仅为注释内的示例）"
     note: "B408 登记：base（流程模板/设置为真实现）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201130000"
+    file: "database/migrations/20261201130000_communication_im_rooms_real.sql"
+    status: to_apply
+    effect: "IM 聊天室接真：新建 communication.im_rooms / im_room_members / im_messages（三表 RLS ENABLE+FORCE，房间按 tenant 过滤，成员/消息按房间归属过滤）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / ALTER TABLE ... ENABLE|FORCE RLS；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B409 登记：base（IM 聊天室/成员/消息接真）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"

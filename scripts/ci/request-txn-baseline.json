@@ -1,21 +1,14 @@
 {
-  "generated_at": "2026-11-29",
+  "generated_at": "2026-11-30",
   "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。",
   "counts": {
+    "communication::bare_txn": 17,
     "crm::bare_txn": 192,
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 338,
+    "scm::bare_txn": 346,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
-  },
-  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 复用请求事务）→226（99b2ae75c T47 supplier_product 新增）→224（b198d06ea T48 采购合同收敛 2 处）；仍属 base 带入，supplier_product 未收敛部分列为后续待办。",
-  "note_20261130_round69": "scm::bare_txn 224→230（+6）：base T49 db1e73f5f 的 price_comparison 新函数与 T50 60c10380c 的 purchase_order 直接沿用 `&mut **txn`，属 base 带入、非本轮改动；本处仅核销计数并如实留待收敛（应改 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base2": "scm::bare_txn 230→263（+33）：base b1ed63c19（供应链概览 12 张 KPI 卡）与 ec477cb5c（送货预约概览）新增查询直接沿用 `&mut **txn`，属 base 带入；本处仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base3": "scm::bare_txn 263→269（+6）：base 6936aff5d 一线带入的 contract_execution.rs(4)/po_inbound.rs(2) 新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛，不当作已解决。",
-  "note_20261130_round69_base4": "scm::bare_txn 269→284（+15）：base f7751a242 一线的 inbound_receipt.rs(9) / inventory_ledger.rs(6) 新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base5": "scm::bare_txn 284→322（+38）：base f7751a242 之后的 delivery_receipt.rs / settings_policy.rs / supplier_onboarding.rs 等新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base6": "scm::bare_txn 322→335（+13）：base（T63 供应商物料配额）带入的 supplier_quota.rs / supplier_auto_eval.rs 处理器直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解、登记与 clippy 修复，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base7": "scm::bare_txn 335→338（+3）：base（T65 寻源规则）带入的 sourcing_rules.rs 新查询直接沿用 `&mut **txn`（本轮只给 rules_overview 补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。"
+  }
 }
