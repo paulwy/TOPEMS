@@ -127,7 +127,8 @@ const ScmPurchaseInquiryPage: React.FC = () => {
       <CrudPage
         schema={purchaseInquirySchema}
         apiAdapter={adapter}
-        writePermission='scm:purchase_order:write'
+        // 后端 create_inquiry 校验 scm:write（PurchaseOrderWrite → PermissionAction::Write）。
+        writePermission='scm:write'
         customRowActions={customRowActions}
         rowActionGuard={(action, row) =>
           action === 'edit' || action === 'delete'

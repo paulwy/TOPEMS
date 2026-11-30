@@ -41,8 +41,10 @@ const StockTakePage: React.FC = () => {
   const queryClient = useQueryClient();
   // 批 14：改为无 Provider 依赖判定（无权限信息时放行）
   const checkPermission = useOptionalPermission();
-  const canWrite = checkPermission('wms:stocktake:write');
-  const canAdmin = checkPermission('wms:stocktake:admin');
+  // 后端盘点全部写操作校验 wms:write（InventoryWrite）。
+  // wms:stocktake:admin 库里根本不存在 → 原写法让「调整库存」按钮对所有非超管永久隐藏。
+  const canWrite = checkPermission('wms:write');
+  const canAdmin = checkPermission('wms:write');
 
   const [showDetailDialog, setShowDetailDialog] = useState(false);
   const [showCountDialog, setShowCountDialog] = useState(false);

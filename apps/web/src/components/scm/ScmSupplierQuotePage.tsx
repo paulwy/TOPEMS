@@ -416,7 +416,8 @@ const ScmSupplierQuotePage: React.FC = () => {
       <CrudPage
         schema={supplierQuoteSchema}
         apiAdapter={adapter}
-        writePermission='scm:price_comparison:write'
+        // 后端 create_quote 校验 scm:write（PriceComparisonWrite → PermissionAction::Write）。
+        writePermission='scm:write'
         customRowActions={customRowActions}
         headerContent={headerContent}
         breadcrumbs={[{ label: 'SCM' }, { label: i18n.t('scm.supplier_quote.k0') }]}

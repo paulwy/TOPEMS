@@ -868,6 +868,14 @@ pre-push:
       glob: '{svc/**,scripts/audit-public-write-routes.mjs,scripts/ci/public-write-routes-allow.json}'
       run: node scripts/audit-public-write-routes.mjs
 
+    # [Gate FE-PERM-CODES] 前端权限码悬空：checkPermission / *Permission= 里引用的三段码
+    # 必须在库里存在（`:view` 可回退 `:read`）。库里没有 → 按钮对所有非超管永久不可见，
+    # 超管因 `*` 通配测不出来。无 DSN 时脚本自行 SKIP。
+    fe-permission-codes:
+      tags: frontend database
+      glob: '{apps/web/src/**,scripts/audit-fe-permission-codes.mjs,scripts/ci/fe-permission-codes-allow.json}'
+      run: node scripts/audit-fe-permission-codes.mjs --gate
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

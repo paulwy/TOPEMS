@@ -306,9 +306,10 @@ export default function ScmPurchaseContractPage() {
           { label: t('scm.scm_purchase_contract_page.k1') },
           { label: t('scm.scm_purchase_contract_page.k0') },
         ]}
-        createPermission='scm:contract:create'
-        editPermission='scm:contract:update'
-        deletePermission='scm:contract:delete'
+        // 后端合同增删改校验 scm:write（ModulePermission::PurchaseOrderWrite）。
+        createPermission='scm:write'
+        editPermission='scm:write'
+        deletePermission='scm:write'
       />
 
       <PurchaseContractItemsDialog
