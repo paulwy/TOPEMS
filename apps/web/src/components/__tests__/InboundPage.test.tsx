@@ -104,6 +104,9 @@ vi.mock('@tanstack/react-query', () => ({
     },
     isPending: false,
   }),
+  // useDynamicOptions（schema 字段动态选项）走 useQueries；mock 缺它会让页面渲染即抛
+  useQueries: (opts: { queries?: unknown[] }) =>
+    (opts?.queries ?? []).map(() => ({ data: [], isLoading: false, error: null })),
   useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
 
