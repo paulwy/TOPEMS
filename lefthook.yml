@@ -845,6 +845,19 @@ pre-push:
         fi
         python3 scripts/audit_permission_consistency.py --verify-db --gate
 
+    # [Gate SHADOW] 影子副本复活检测（B2/B3）：权威表在 X schema，禁止在 Y schema
+    # 再出现同名空副本（search_path 排序不对时写入会落到副本，请求成功但数据无人读）。
+    # 清单 scripts/ci/shadow-copies-watch.json；无 DSN 时 SKIP（与其它连库钩子同口径）。
+    shadow-copies:
+      tags: database migrations
+      glob: '{database/migrations/**,scripts/check-shadow-copies.mjs,scripts/ci/shadow-copies-watch.json}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate SHADOW] SKIP\033[0m 未配置 DSN，跳过影子副本校验\n'
+          exit 0
+        fi
+        node scripts/check-shadow-copies.mjs --gate
+
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
     # 是解析期强依赖，但 Dockerfile.server 曾"不 COPY vendor/"（那条注释只针对 swagger-ui
