@@ -901,6 +901,14 @@ pre-push:
       glob: '{docs/database/status-evidence-2026-11-30.json,docs/database/status-check-candidates-2026-11-30.*,migrations_deferred/**}'
       run: python3 scripts/gen-status-check-candidates.py --check
 
+    # [Gate STATUS-FLOW] 状态流转设计初稿必须与代码里的实际流转一致。
+    # code_ready 那 63 列的值集和迁移边是从 SQL 字面量里抽的，代码改了流转（新增状态、
+    # 改了前置条件）而文档没重生成，业务确认的就是过期流程。约 5 秒。
+    status-flow:
+      tags: database documentation
+      glob: '{svc/**,lib/**,docs/database/status-flow-design-2026-11-30.*}'
+      run: python3 scripts/gen-status-flow-design.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
