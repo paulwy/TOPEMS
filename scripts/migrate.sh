@@ -60,6 +60,8 @@
 #   TOPEMS_MIGRATE_DRY_RUN 1 时等价于 --dry-run
 #   TOPEMS_MIGRATE_SKIP_CORE  1 时跳过 database/migrations (顶层)
 #   TOPEMS_MIGRATE_ONLY       仅执行指定服务 (等价于 --service)
+#   TOPEMS_MIGRATE_ALLOW_DRILLS 1 时放行 drill/测试类迁移 (等价于 --allow-drills)
+#   TOPEMS_MIGRATE_ONLY       仅执行指定服务 (等价于 --service)
 #   SQLX_OFFLINE             1 时强制离线模式 (跳过 sqlx-cli 连接检查)
 # =============================================================================
 
@@ -77,6 +79,7 @@ VALIDATE_SCRIPT="$REPO_ROOT/scripts/migration/validate.sh"
 DRY_RUN="${TOPEMS_MIGRATE_DRY_RUN:-false}"
 SKIP_CORE="${TOPEMS_MIGRATE_SKIP_CORE:-false}"
 ONLY_SERVICE="${TOPEMS_MIGRATE_ONLY:-}"
+ALLOW_DRILLS="${TOPEMS_MIGRATE_ALLOW_DRILLS:-false}"
 DATABASE_URL="${DATABASE_URL:-}"
 
 # ----------------------------------------------------------------------------
@@ -165,13 +168,21 @@ TOPEMS 统一数据库迁移脚本
 选项 (Options):
   --service <name>   仅执行指定服务的迁移 (如 erp, finance, database)
   --dry-run          仅打印将执行的迁移，不实际执行
+  --allow-drills     放行 drill/测试类迁移 (默认拦截，见下)
   --help, -h         显示帮助信息
+
+注意: run 会拦截未应用的 drill/测试迁移
+  database/migrations 中有一批 2026-11 的 drill 迁移 (文件名含 _dbNN_ / _test_，
+  单条最多改动 174 列)，它们与业务迁移混在同一目录、同属 run 的执行范围。
+  在生产库执行会批量改列类型，因此 run 默认拒绝执行并列出这些文件。
+  确认要在演练库执行时，显式加 --allow-drills 或设 TOPEMS_MIGRATE_ALLOW_DRILLS=1。
 
 环境变量:
   DATABASE_URL                PostgreSQL 连接串 (必需)
   TOPEMS_MIGRATE_DRY_RUN      等价于 --dry-run
   TOPEMS_MIGRATE_SKIP_CORE    1 时跳过顶层 database/migrations
   TOPEMS_MIGRATE_ONLY         仅执行指定服务 (等价于 --service)
+  TOPEMS_MIGRATE_ALLOW_DRILLS 1 时放行 drill/测试类迁移
   SQLX_OFFLINE                1 时跳过 sqlx-cli 连接检查
 
 示例:
@@ -209,6 +220,10 @@ parse_args() {
         ;;
       --dry-run)
         DRY_RUN="true"
+        shift
+        ;;
+      --allow-drills)
+        ALLOW_DRILLS="true"
         shift
         ;;
       --help|-h)
@@ -414,6 +429,80 @@ is_migration_applied() {
 }
 
 # ----------------------------------------------------------------------------
+# 预检: 拦截未应用的 drill/测试类迁移
+#
+# 背景: database/migrations 里混有一批 2026-11 的 drill 迁移 (文件名含 _dbNN_
+#   或 _test_)，原本用于类型对齐演练，单条最多改动 174 列。它们与业务迁移同在
+#   run 的扫描目录内，一旦有人在前置 pending 清空后直接 run，会把测试载荷灌进
+#   生产库 (2026-11-30 上线菜单迁移时即遇到此情形)。
+#
+# 行为: 仅拦截「未应用」的 drill 文件；已应用的history不动。有拦截项时退出码 3，
+#   确认要执行需显式 --allow-drills / TOPEMS_MIGRATE_ALLOW_DRILLS=1。
+# ----------------------------------------------------------------------------
+guard_drill_migrations() {
+  local dirs_file="$1"
+
+  if [[ "$ALLOW_DRILLS" == "true" ]]; then
+    log_warn "已通过 --allow-drills 放行 drill/测试迁移，请确认目标库不是生产库"
+    return 0
+  fi
+
+  # 仅在「生产库」上拦截，避免误伤本地/CI 的建库链路
+  #   (scripts/dev/ensure-*-schema.sh 会调用本脚本补建本地 schema)
+  local url_no_q="${MIGRATION_URL%%\?*}"
+  local dbname="${url_no_q##*/}"
+  local enforce="false"
+  if [[ "$dbname" =~ (^|_)(prod|production)(_|$) ]] \
+     || [[ "$dbname" == *prod* ]] \
+     || [[ "${ENVIRONMENT:-}" =~ ^prod ]] \
+     || [[ "${TOPEMS_ENV:-}" =~ ^prod ]] \
+     || [[ "${TOPEMS_MIGRATE_ENFORCE_DRILL_GUARD:-}" == "1" ]]; then
+    enforce="true"
+  fi
+
+  if [[ "$enforce" != "true" ]]; then
+    log_detail "drill 迁移预检跳过 (目标库 $dbname 非生产库；需要强制检查请设 TOPEMS_MIGRATE_ENFORCE_DRILL_GUARD=1)"
+    return 0
+  fi
+
+  if ! has_psql; then
+    log_warn "psql 不可用，跳过 drill 迁移预检"
+    return 0
+  fi
+
+  # 注意: 不要匹配 _drill —— 那是 EHS 的「安全演练」业务表
+  #   (20261017000007_ehs_drill_records_cols.sql / 20261018000001_ehs_drill_evaluations_tenant_id.sql)
+  local drill_re='_db[0-9]+_|_test_'
+  local hits=""
+  local hit_count=0
+  local version name abs rel
+
+  while IFS=$'\t' read -r _type _name abs rel; do
+    [[ -d "$abs" ]] || continue
+    while IFS=$'\t' read -r version name _file; do
+      [[ -z "$name" ]] && continue
+      [[ "$name" =~ $drill_re ]] || continue
+      [[ -z "$version" ]] && continue
+      if ! is_migration_applied "$version"; then
+        hits+="  - $rel/$name"$'\n'
+        hit_count=$((hit_count + 1))
+      fi
+    done < <(list_migrations_in_dir "$abs")
+  done < "$dirs_file"
+
+  if [[ "$hit_count" -gt 0 ]]; then
+    log_error "检测到 $hit_count 条未应用的 drill/测试迁移，已拒绝执行 run"
+    printf '%s' "$hits"
+    log_error "这些迁移只用于类型对齐演练，含批量改列(单条最多 174 列)，不应进入生产库"
+    log_error "确认目标库是演练库时，加 --allow-drills 或设 TOPEMS_MIGRATE_ALLOW_DRILLS=1"
+    return 3
+  fi
+
+  log_detail "drill 迁移预检通过 (无未应用的 drill 文件)"
+  return 0
+}
+
+# ----------------------------------------------------------------------------
 # 在 fallback 模式下记录迁移
 # ----------------------------------------------------------------------------
 record_migration() {
@@ -490,7 +579,10 @@ run_migrations_with_sqlx() {
     return 0
   fi
 
-  if sqlx_cli migrate run --source "$dir" --database-url "$MIGRATION_URL"; then
+  # --ignore-missing: database/drills 中的演练迁移在部分库已应用过，迁出后文件不在
+  #   本目录，不加该参数 sqlx 会报 "previously applied but missing in the resolved migrations"
+  #   并中止整批迁移。checksum 按内容计算，路径变化不影响已应用记录。
+  if sqlx_cli migrate run --source "$dir" --database-url "$MIGRATION_URL" --ignore-missing; then
     log_ok "迁移目录 $name 完成"
     return 0
   else
@@ -653,6 +745,12 @@ cmd_run() {
   fi
 
   log_info "共发现 $total 个迁移目录"
+
+  local guard_rc=0
+  guard_drill_migrations "$dirs_file" || guard_rc=$?
+  if [[ "$guard_rc" -eq 3 ]]; then
+    exit 3
+  fi
 
   while IFS=$'\t' read -r type name abs rel; do
     PROCESSED_DIRS=$((PROCESSED_DIRS + 1))
