@@ -951,7 +951,7 @@ impl MasterDataRefService {
         let sql = format!(
             r#"
             SELECT master_data_id, domain, code, name, source_service, last_synced_at,
-                   EXTRACT(EPOCH FROM (NOW() - last_synced_at)) / 3600.0 as hours_since_sync
+                   (EXTRACT(EPOCH FROM (NOW() - last_synced_at)) / 3600.0)::float8 AS hours_since_sync
             FROM {}
             WHERE tenant_id = $1 AND status = 'active' AND last_synced_at < $2
             ORDER BY last_synced_at ASC

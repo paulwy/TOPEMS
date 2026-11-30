@@ -1157,18 +1157,24 @@ pub async fn record_lifecycle_event(
         }
     };
 
-    let sample_row =
-        sqlx::query("SELECT sample_no FROM public.qa_lab_samples WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2")
-            .bind(sample_id)
-            .bind(tenant_id)
-            .fetch_optional(&mut scope)
-            .await;
+    // 超级管理员 tenant_id 为 NULL，需按样品真实租户写入，避免 `tenant_id = NULL` 恒不命中
+    let sample_row = sqlx::query(
+        "SELECT sample_no, tenant_id FROM public.qa_lab_samples WHERE deleted_at IS NULL AND id = $1 AND ($2::uuid IS NULL OR tenant_id = $2)",
+    )
+    .bind(sample_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
 
-    let sample_no = match sample_row {
-        Ok(Some(row)) => row.get::<String, _>("sample_no"),
+    let (sample_no, sample_tenant_id) = match sample_row {
+        Ok(Some(row)) => (
+            row.get::<String, _>("sample_no"),
+            row.try_get::<Uuid, _>("tenant_id").ok(),
+        ),
         Ok(None) => return ApiResponse::not_found("样品不存在"),
         Err(e) => return ApiResponse::from(TopemsError::internal("查询样品失败", e)),
     };
+    let write_tenant_id = sample_tenant_id.unwrap_or(ctx.tenant_id);
 
     let lifecycle_stage = match LabSampleStatus::from_db_str(&req.lifecycle_stage) {
         Some(stage) => stage,
@@ -1188,7 +1194,7 @@ pub async fn record_lifecycle_event(
         "#,
     )
     .bind(record_id)
-    .bind(ctx.tenant_id)
+    .bind(write_tenant_id)
     .bind(sample_id)
     .bind(&sample_no)
     .bind(lifecycle_stage.as_db_str())

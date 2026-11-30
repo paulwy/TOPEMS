@@ -1640,7 +1640,7 @@ pub async fn create_comparison(
                 .bind(item.delivery_score)
                 .bind(item.service_score)
                 .bind(item_total)
-                .bind((rank + 1) as i32)
+                .bind(i32::try_from(rank + 1).unwrap_or(i32::MAX))
                 .bind(&item.remarks)
                 .bind(tenant_bind)
                 .execute(&mut **txn)
