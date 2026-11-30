@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 35 列。其中 **25 列已落地**（`20261202000016`, `20261202000017`, `20261202000018`，空表上 NOT VALID + VALIDATE），剩余 10 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
+来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 35 列。其中 **27 列已落地**（`20261202000016`, `20261202000017`, `20261202000018`, `20261202000019`，空表上 NOT VALID + VALIDATE），剩余 8 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -59,8 +59,8 @@
 
 | # | 列 | 候选值集 | 证据类型 | 依据 | 确认 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
-| 2 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
+| 1 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ✅ 20261202000019 |
+| 2 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ✅ 20261202000019 |
 | 3 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ✅ 20261202000018 |
 | 4 | `communication.core_notification_deliveries.status` | `failed`, `pending` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
 | 5 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |

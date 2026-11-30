@@ -42,7 +42,14 @@ BATCHES = {
     # C 批不是候选草稿里的某一段：它来自流转边的「闭合性」审计 ——
     # 值集本身是推出来的，但生产代码里出现的每个值都在集合内，且不是纯 tests/ 推的。
     'C': {'version': '20261202000018', 'source': 'closure'},
+    # D 批：S 段里的「继承」列 —— 明细行状态跟主单同词表，主单已落地且代码从不同步写
+    # 明细状态（只读），表 0 行，属于纯保险，不需要再逐行签字。
+    'D': {'version': '20261202000019', 'source': 'sibling'},
 }
+
+CANDS_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
+SIBLING_ROW = re.compile(
+    r"^\|\s*\d+\s*\|\s*`([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)`\s*\|\s*(.+?)\s*\|\s*其他\s*\|", re.M)
 
 ALTER = re.compile(
     r'ALTER TABLE ([a-z_]+\.[a-z_0-9]+)\s+ADD CONSTRAINT (\w+)\s+CHECK \((.*?)\) NOT VALID;', re.S)
@@ -92,9 +99,30 @@ def from_closure() -> list[dict]:
     return out
 
 
+def from_sibling() -> list[dict]:
+    """取候选清单里标「其他」（同主体继承）的列，值集照抄主单。"""
+    if not CANDS_MD.exists():
+        return []
+    out = []
+    for m in SIBLING_ROW.finditer(CANDS_MD.read_text(encoding='utf-8')):
+        key, raw = m.group(1), m.group(2)
+        schema, table, column = key.split('.')
+        values = re.findall(r"`([a-z_0-9]+)`", raw)
+        if not values:
+            continue
+        full = f'{schema}.{table}'
+        q = ', '.join("'" + v + "'" for v in values)
+        out.append({'key': key, 'table': full, 'cname': cname(full, column),
+                    'expr': f'{column} IN ({q})',
+                    'src': 'sibling-vocabulary（同主体同词表继承，主单已落地）'})
+    return out
+
+
 def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
     if batch == 'C':
         return from_closure()
+    if batch == 'D':
+        return from_sibling()
     if batch == 'A':
         return secs.get('A', [])
     # B 批：D 段全部 + C 段里依据是模块常量的（`*_status.rs` 或 `DB_VALUES`）。

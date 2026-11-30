@@ -1,7 +1,7 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
 -- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 11）
--- 其中 25 列已落地（20261202000016, 20261202000017, 20261202000018），
+-- 其中 27 列已落地（20261202000016, 20261202000017, 20261202000018, 20261202000019），
 -- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
@@ -224,14 +224,14 @@ ALTER TABLE lims.inspection_records
 -- S 级 · 同主体/外键继承或流转边（第六轮补证）（7 列）
 -- ======================================================================
 
--- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
+-- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）  -- ✅ 已落地（20261202000019）
 --   证据类型：其他
 ALTER TABLE wms.outbound_order_items
     ADD CONSTRAINT ck_outbound_order_items_packing_status_sc
     CHECK (packing_status IN ('completed', 'in_progress', 'pending')) NOT VALID;
 -- ALTER TABLE wms.outbound_order_items VALIDATE CONSTRAINT ck_outbound_order_items_packing_status_sc;
 
--- wms.outbound_order_items.picking_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
+-- wms.outbound_order_items.picking_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）  -- ✅ 已落地（20261202000019）
 --   证据类型：其他
 ALTER TABLE wms.outbound_order_items
     ADD CONSTRAINT ck_outbound_order_items_picking_status_sc
