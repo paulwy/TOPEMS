@@ -52,32 +52,32 @@ const BASE = '/master-data';
 
 export const materialApi = {
   list: (params: PaginationParams & { material_type?: string; status?: string; search?: string }) =>
-    apiClient.master.get<MasterListResponse>(`${BASE}/materials`, { params }),
-  get: (id: string) => apiClient.master.get<MasterMaterial>(`${BASE}/materials/${id}`),
+    apiClient.masterData.get<MasterListResponse>(`${BASE}/materials`, { params }),
+  get: (id: string) => apiClient.masterData.get<MasterMaterial>(`${BASE}/materials/${id}`),
   create: (data: Record<string, unknown>) =>
-    apiClient.master.post<MasterMaterial>(`${BASE}/materials`, data),
+    apiClient.masterData.post<MasterMaterial>(`${BASE}/materials`, data),
   update: (id: string, data: Record<string, unknown>) =>
-    apiClient.master.put<MasterMaterial>(`${BASE}/materials/${id}`, data),
-  remove: (id: string) => apiClient.master.delete<string>(`${BASE}/materials/${id}`),
+    apiClient.masterData.put<MasterMaterial>(`${BASE}/materials/${id}`, data),
+  remove: (id: string) => apiClient.masterData.delete<string>(`${BASE}/materials/${id}`),
 };
 
 export const uomApi = {
   list: (params: PaginationParams & { uom_type?: string; status?: string; search?: string }) =>
-    apiClient.master.get<MasterListResponse>(`${BASE}/uoms`, { params }),
-  get: (id: string) => apiClient.master.get<MasterUom>(`${BASE}/uoms/${id}`),
-  create: (data: Record<string, unknown>) => apiClient.master.post<MasterUom>(`${BASE}/uoms`, data),
+    apiClient.masterData.get<MasterListResponse>(`${BASE}/uoms`, { params }),
+  get: (id: string) => apiClient.masterData.get<MasterUom>(`${BASE}/uoms/${id}`),
+  create: (data: Record<string, unknown>) => apiClient.masterData.post<MasterUom>(`${BASE}/uoms`, data),
   update: (id: string, data: Record<string, unknown>) =>
-    apiClient.master.put<MasterUom>(`${BASE}/uoms/${id}`, data),
-  remove: (id: string) => apiClient.master.delete<string>(`${BASE}/uoms/${id}`),
+    apiClient.masterData.put<MasterUom>(`${BASE}/uoms/${id}`, data),
+  remove: (id: string) => apiClient.masterData.delete<string>(`${BASE}/uoms/${id}`),
 };
 
 export const sampleApi = {
   list: (params: PaginationParams & { sample_type?: string; status?: string; search?: string }) =>
-    apiClient.master.get<MasterListResponse>(`${BASE}/samples`, { params }),
-  get: (id: string) => apiClient.master.get<MasterSample>(`${BASE}/samples/${id}`),
+    apiClient.masterData.get<MasterListResponse>(`${BASE}/samples`, { params }),
+  get: (id: string) => apiClient.masterData.get<MasterSample>(`${BASE}/samples/${id}`),
   create: (data: Record<string, unknown>) =>
-    apiClient.master.post<MasterSample>(`${BASE}/samples`, data),
+    apiClient.masterData.post<MasterSample>(`${BASE}/samples`, data),
   update: (id: string, data: Record<string, unknown>) =>
-    apiClient.master.put<MasterSample>(`${BASE}/samples/${id}`, data),
-  remove: (id: string) => apiClient.master.delete<string>(`${BASE}/samples/${id}`),
+    apiClient.masterData.put<MasterSample>(`${BASE}/samples/${id}`, data),
+  remove: (id: string) => apiClient.masterData.delete<string>(`${BASE}/samples/${id}`),
 };

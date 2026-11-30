@@ -1,5 +1,5 @@
-import apiClient from '../client';
-import type { ApiResponse } from '../client';
+import apiClient from '../../client';
+import type { ApiResponse } from '../../client';
 
 interface ApsScheduleRequest {
   order_ids?: string[];
@@ -163,7 +163,7 @@ interface BottleneckAnalysis {
   };
 }
 
-export const apsApi = {
+export const apsOptimizationApi = {
   async schedule(data: ApsScheduleRequest): Promise<ApiResponse<ApsScheduleResult>> {
     return apiClient.mes.post('/aps/schedule', data);
   },

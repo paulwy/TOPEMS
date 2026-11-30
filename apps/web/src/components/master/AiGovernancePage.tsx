@@ -42,7 +42,7 @@ import {
   type ClassificationModel,
   type ClassificationResult,
   type ClassificationStats,
-} from '@/api/master/aiGovernance';
+} from '@/api/master-data/aiGovernance';
 import i18n from '@/i18n';
 
 const t = (key: string): string => i18n.t(`master.ai_governance.${key}`);

@@ -24,7 +24,7 @@ const sampleSubgraph = {
 };
 const sampleTags = [{ id: 't1', name: '核心资产', description: '高价值主数据', usage_count: 12 }];
 
-vi.mock('@/api/master/semanticSearch', () => ({
+vi.mock('@/api/master-data/semanticSearch', () => ({
   semanticSearchApi: {
     getSearchStats: vi.fn(async () => ({ code: 0, data: sampleStats })),
     searchSemantic: vi.fn(),

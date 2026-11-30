@@ -50,7 +50,7 @@ const samplePerms = [
   },
 ];
 
-vi.mock('@/api/master/versioning', () => ({
+vi.mock('@/api/master-data/versioning', () => ({
   versioningApi: {
     listHistory: vi.fn(async () => ({ code: 0, data: sampleHistory })),
     queryAuditLog: vi.fn(async () => ({ code: 0, data: sampleAudit })),

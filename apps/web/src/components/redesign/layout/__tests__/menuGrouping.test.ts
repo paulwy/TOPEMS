@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { navGroupFromDbMenu } from '../menuGrouping';
-import type { DbMenuItem } from '@/api/core/menus';
+import type { DbMenuItem } from '@/api/unified-core/menu';
 
 function item(groupCode?: string): DbMenuItem {
   return {

@@ -4,7 +4,7 @@ import type { ApiResponse } from '../client';
 /**
  * Mdm V55 API 商业化 / 计量计费 / SLA
  * 契约（svc/master-data/src/modules/commercial_v55.rs）：
- * /mdm-v55 下 23 端点；前端经 apiClient.master（/api/master-data）访问
+ * /mdm-v55 下 23 端点；前端经 apiClient.masterData（/api/master-data）访问
  */
 
 export interface APIProduct {
@@ -97,15 +97,15 @@ export const commercialApi = {
     features?: string[];
     price_monthly?: number;
   }): Promise<ApiResponse<APIProduct>> => {
-    return apiClient.master.post('/mdm-v55/products', data);
+    return apiClient.masterData.post('/mdm-v55/products', data);
   },
 
   listProducts: async (): Promise<ApiResponse<APIProduct[]>> => {
-    return apiClient.master.get('/mdm-v55/products');
+    return apiClient.masterData.get('/mdm-v55/products');
   },
 
   getProduct: async (id: string): Promise<ApiResponse<APIProduct>> => {
-    return apiClient.master.get(`/mdm-v55/products/${id}`);
+    return apiClient.masterData.get(`/mdm-v55/products/${id}`);
   },
 
   // ===== 订阅 =====
@@ -114,26 +114,26 @@ export const commercialApi = {
     tenant_id: string;
     tier?: string;
   }): Promise<ApiResponse<Subscription>> => {
-    return apiClient.master.post('/mdm-v55/subscribe', data);
+    return apiClient.masterData.post('/mdm-v55/subscribe', data);
   },
 
   listSubscriptions: async (): Promise<ApiResponse<Subscription[]>> => {
-    return apiClient.master.get('/mdm-v55/subscriptions');
+    return apiClient.masterData.get('/mdm-v55/subscriptions');
   },
 
   getSubscription: async (id: string): Promise<ApiResponse<Subscription>> => {
-    return apiClient.master.get(`/mdm-v55/subscriptions/${id}`);
+    return apiClient.masterData.get(`/mdm-v55/subscriptions/${id}`);
   },
 
   cancelSubscription: async (id: string): Promise<ApiResponse<{ cancelled: boolean }>> => {
-    return apiClient.master.put(`/mdm-v55/subscriptions/${id}/cancel`);
+    return apiClient.masterData.put(`/mdm-v55/subscriptions/${id}/cancel`);
   },
 
   upgradeSubscription: async (
     id: string,
     tier?: string
   ): Promise<ApiResponse<{ upgraded: boolean }>> => {
-    return apiClient.master.put(`/mdm-v55/subscriptions/${id}/upgrade`, tier ? { tier } : {});
+    return apiClient.masterData.put(`/mdm-v55/subscriptions/${id}/upgrade`, tier ? { tier } : {});
   },
 
   // ===== 用量 =====
@@ -145,7 +145,7 @@ export const commercialApi = {
     errors?: number;
     data_transferred?: number;
   }): Promise<ApiResponse<UsageRecordLike>> => {
-    return apiClient.master.post('/mdm-v55/usage/record', data);
+    return apiClient.masterData.post('/mdm-v55/usage/record', data);
   },
 
   getUsageSummary: async (params?: {
@@ -154,7 +154,7 @@ export const commercialApi = {
     start_time?: string;
     end_time?: string;
   }): Promise<ApiResponse<UsageSummary>> => {
-    return apiClient.master.get('/mdm-v55/usage/summary', { params });
+    return apiClient.masterData.get('/mdm-v55/usage/summary', { params });
   },
 
   // ===== 计费 =====
@@ -163,7 +163,7 @@ export const commercialApi = {
     period_start?: string;
     period_end?: string;
   }): Promise<ApiResponse<BillingRecord>> => {
-    return apiClient.master.post('/mdm-v55/bill/generate', data);
+    return apiClient.masterData.post('/mdm-v55/bill/generate', data);
   },
 
   getBillingHistory: async (params?: {
@@ -172,7 +172,7 @@ export const commercialApi = {
     page?: number;
     pageSize?: number;
   }): Promise<ApiResponse<BillingRecord[]>> => {
-    return apiClient.master.get('/mdm-v55/billing', { params });
+    return apiClient.masterData.get('/mdm-v55/billing', { params });
   },
 
   createRateCard: async (data: {
@@ -182,15 +182,15 @@ export const commercialApi = {
     overage_multiplier?: number;
     currency?: string;
   }): Promise<ApiResponse<RateCard>> => {
-    return apiClient.master.post('/mdm-v55/rate-cards', data);
+    return apiClient.masterData.post('/mdm-v55/rate-cards', data);
   },
 
   getRateCards: async (): Promise<ApiResponse<RateCard[]>> => {
-    return apiClient.master.get('/mdm-v55/rate-cards');
+    return apiClient.masterData.get('/mdm-v55/rate-cards');
   },
 
   markBillPaid: async (billId: string): Promise<ApiResponse<{ marked: boolean }>> => {
-    return apiClient.master.put(`/mdm-v55/billing/${billId}/mark-paid`);
+    return apiClient.masterData.put(`/mdm-v55/billing/${billId}/mark-paid`);
   },
 
   // ===== SLA =====
@@ -201,7 +201,7 @@ export const commercialApi = {
     penalty_per_min?: number;
     measurement_window?: number;
   }): Promise<ApiResponse<SLAConfig>> => {
-    return apiClient.master.post('/mdm-v55/sla/configure', data);
+    return apiClient.masterData.post('/mdm-v55/sla/configure', data);
   },
 
   measureSla: async (data: {
@@ -209,14 +209,14 @@ export const commercialApi = {
     tenant_id: string;
     measured_value: number;
   }): Promise<ApiResponse<SLAMeasurement>> => {
-    return apiClient.master.post('/mdm-v55/sla/measure', data);
+    return apiClient.masterData.post('/mdm-v55/sla/measure', data);
   },
 
   getSlaStatus: async (params?: {
     tenant_id?: string;
     config_id?: string;
   }): Promise<ApiResponse<SLAMeasurement[]>> => {
-    return apiClient.master.get('/mdm-v55/sla/status', { params });
+    return apiClient.masterData.get('/mdm-v55/sla/status', { params });
   },
 
   getSlaHistory: async (params?: {
@@ -225,14 +225,14 @@ export const commercialApi = {
     start_time?: string;
     end_time?: string;
   }): Promise<ApiResponse<SLAMeasurement[]>> => {
-    return apiClient.master.get('/mdm-v55/sla/history', { params });
+    return apiClient.masterData.get('/mdm-v55/sla/history', { params });
   },
 
   getSlaPenalty: async (
     configId: string,
     tenantId: string
   ): Promise<ApiResponse<{ penalty: number }>> => {
-    return apiClient.master.get('/mdm-v55/sla/penalty', {
+    return apiClient.masterData.get('/mdm-v55/sla/penalty', {
       params: { config_id: configId, tenant_id: tenantId },
     });
   },
@@ -244,14 +244,14 @@ export const commercialApi = {
     duration_min: number;
     impact_severity?: string;
   }): Promise<ApiResponse<SLAIncident>> => {
-    return apiClient.master.post('/mdm-v55/sla/incident', data);
+    return apiClient.masterData.post('/mdm-v55/sla/incident', data);
   },
 
   getIncidents: async (params?: {
     tenant_id?: string;
     status?: string;
   }): Promise<ApiResponse<SLAIncident[]>> => {
-    return apiClient.master.get('/mdm-v55/sla/incidents', { params });
+    return apiClient.masterData.get('/mdm-v55/sla/incidents', { params });
   },
 
   generateSlaReport: async (params?: {
@@ -259,7 +259,7 @@ export const commercialApi = {
     period_start?: string;
     period_end?: string;
   }): Promise<ApiResponse<{ report: unknown }>> => {
-    return apiClient.master.get('/mdm-v55/sla/report', { params });
+    return apiClient.masterData.get('/mdm-v55/sla/report', { params });
   },
 };
 

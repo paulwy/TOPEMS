@@ -20,7 +20,7 @@ import type {
   ReportTypeInfo,
   ReportTemplate,
   CreateTemplateRequest,
-} from '@/api/report';
+} from '@/api/bi/report';
 
 interface TemplateFormDialogProps {
   open: boolean;

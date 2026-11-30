@@ -18,8 +18,8 @@ import {
 } from 'recharts';
 import { Box, Grid, Paper, Typography, Alert, Button, useTheme } from '@mui/material';
 import i18n from '@/i18n';
-import { productionPlanApi } from '@/api/aps';
-import type { ProductionPlan } from '@/api/aps/types';
+import { productionPlanApi } from '@/api/mes/aps';
+import type { ProductionPlan } from '@/api/mes/aps/types';
 import { StatusBadge } from '@/components/aps/StatusBadge';
 import { useTranslation } from 'react-i18next';
 import { DetailPageTemplate } from '@/components/templates';

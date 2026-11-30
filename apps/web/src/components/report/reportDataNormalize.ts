@@ -1,4 +1,4 @@
-import type { ExportFormat, ReportData, ReportType } from '@/api/report';
+import type { ExportFormat, ReportData, ReportType } from '@/api/bi/report';
 
 /**
  * 报表列表行归一化（2026-11-27）

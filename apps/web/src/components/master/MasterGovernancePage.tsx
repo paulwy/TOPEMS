@@ -26,7 +26,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { governanceApi } from '@/api/master/governance';
+import { governanceApi } from '@/api/master-data/governance';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';

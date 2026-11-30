@@ -623,7 +623,7 @@ export const mobileApi = {
   // 批 37 (g1)：AI 智能助手子域（aiAssistant.ts 全部 15 个方法，对应 /ai/** 占位端点）
   // 前端页面走 @/api/ai/chat 等独立通道，不经过 mobile，死封装已删除。
   // 批 37 (g1)：数据报表子域（report.ts 全部 17 个方法，对应 /reports/**、/dashboards/**、/data/** 占位端点）
-  // 前端报表页面走 @/api/report 独立通道，死封装已删除。
+  // 前端报表页面走 @/api/bi/report 独立通道，死封装已删除。
 
   // ==================== 审批增强子域 ====================
 

@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
-import { productionPlanApi } from '@/api/aps';
-import type { ProductionPlan } from '@/api/aps/types';
+import { productionPlanApi } from '@/api/mes/aps';
+import type { ProductionPlan } from '@/api/mes/aps/types';
 import { StatusBadge } from '@/components/aps/StatusBadge';
 import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';

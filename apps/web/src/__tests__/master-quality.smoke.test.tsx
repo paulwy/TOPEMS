@@ -66,7 +66,7 @@ const sampleFix = [
   },
 ];
 
-vi.mock('@/api/master/quality', () => ({
+vi.mock('@/api/master-data/quality', () => ({
   qualityApi: {
     getDashboard: vi.fn(async () => ({ code: 0, data: sampleDashboard })),
     getScore: vi.fn(async () => ({ code: 0, data: sampleScore })),

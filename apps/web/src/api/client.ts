@@ -883,7 +883,6 @@ class ApiClient {
       'search',
       'integration',
       'master-data',
-      'master', // master-data 别名
       'mail',
       'im',
       'notification', // svc/communication NotificationQuery/ChannelQuery 均 page_size
@@ -974,9 +973,6 @@ class ApiClient {
   get tms() {
     return this.clients.tms;
   }
-  get aps() {
-    return this.clients.aps;
-  }
   get hrm() {
     return this.clients.hrm;
   }
@@ -1013,8 +1009,9 @@ class ApiClient {
   get monitor() {
     return this.clients.monitor;
   }
-  get master() {
-    return this.clients.master;
+  /** 主数据域唯一访问点（键名带连字符，getter 提供点号访问） */
+  get masterData() {
+    return this.clients['master-data'];
   }
   get portal() {
     return this.clients.portal;

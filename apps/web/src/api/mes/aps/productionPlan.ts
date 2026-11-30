@@ -1,5 +1,5 @@
-import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import apiClient from '../../client';
+import type { ApiResponse, PaginatedResponse } from '../../client';
 import type {
   ProductionPlan,
   CreateProductionPlanRequest,
@@ -13,26 +13,26 @@ export const productionPlanApi = {
   list: async (
     params?: PaginationParams
   ): Promise<ApiResponse<PaginatedResponse<ProductionPlan>>> => {
-    return apiClient.aps.get('/production-plans', { params });
+    return apiClient.mes.get('/production-plans', { params });
   },
 
   get: async (id: string): Promise<ApiResponse<ProductionPlan>> => {
-    return apiClient.aps.get(`/production-plans/${id}`);
+    return apiClient.mes.get(`/production-plans/${id}`);
   },
 
   create: async (data: CreateProductionPlanRequest): Promise<ApiResponse<ProductionPlan>> => {
-    return apiClient.aps.post('/production-plans', data);
+    return apiClient.mes.post('/production-plans', data);
   },
 
   update: async (
     id: string,
     data: UpdateProductionPlanRequest
   ): Promise<ApiResponse<ProductionPlan>> => {
-    return apiClient.aps.put(`/production-plans/${id}`, data);
+    return apiClient.mes.put(`/production-plans/${id}`, data);
   },
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
-    return apiClient.aps.delete(`/production-plans/${id}`);
+    return apiClient.mes.delete(`/production-plans/${id}`);
   },
 
   // ---- 审批端点 ----
@@ -41,7 +41,7 @@ export const productionPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/production-plans/${id}/submit`, {
+    return apiClient.mes.post(`/production-plans/${id}/submit`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -52,7 +52,7 @@ export const productionPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/production-plans/${id}/approve`, {
+    return apiClient.mes.post(`/production-plans/${id}/approve`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -63,7 +63,7 @@ export const productionPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/production-plans/${id}/reject`, {
+    return apiClient.mes.post(`/production-plans/${id}/reject`, {
       operator,
       comment,
     } as ApprovalRequest);

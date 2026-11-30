@@ -11,7 +11,7 @@ import {
   Columns,
 } from 'lucide-react';
 import i18n from '@/i18n';
-import type { ReportData, ExportFormat } from '@/api/report';
+import type { ReportData, ExportFormat } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { designTokens } from '@topems/tokens';
 

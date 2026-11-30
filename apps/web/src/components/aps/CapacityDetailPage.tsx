@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
-import { capacityApi } from '@/api/aps';
-import type { Capacity } from '@/api/aps/types';
+import { capacityApi } from '@/api/mes/aps';
+import type { Capacity } from '@/api/mes/aps/types';
 import { StatusBadge } from '@/components/aps/StatusBadge';
 import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';

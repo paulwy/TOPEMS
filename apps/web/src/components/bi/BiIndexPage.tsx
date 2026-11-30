@@ -25,7 +25,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { DashboardTemplate, type StatCard } from '@/components/templates';
 import { fetchDashboards, listDatasets, type Dashboard, type Report, type Dataset } from '@/api/bi';
-import { fetchReports } from '@/api/report';
+import { fetchReports } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { BI_PATHS } from '@/module-configs/bi/config';
 import { QUERY_KEYS } from '@/lib/reactQuery';

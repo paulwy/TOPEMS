@@ -10,9 +10,9 @@ import type {
   ReportTemplate,
   CreateTemplateRequest,
   CreateReportFromTemplateRequest,
-} from '@/api/report';
+} from '@/api/bi/report';
 import i18n from '@/i18n';
-import { reportApi } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
 import ReportBuilder from '../ReportBuilder';
 import { ReportViewer } from '../ReportViewer';
 import { ExportModal } from '@/components/export';

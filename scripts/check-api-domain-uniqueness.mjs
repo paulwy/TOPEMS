@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/**
+ * 门禁：前端 API 目录与后端域必须一一对应（P1-4）。
+ *
+ * 规则（全部可机读，不靠人工记忆）
+ * ------------------------------
+ * 1) 禁用的别名目录：`master`、`plugin-registry`、`report`、`crmFinance`、`aps`、`core`。
+ *    这些是历史上的二级目录，内容已并入 master-data / plugin / bi / finance / mes/aps / unified-core，
+ *    再出现说明有人按旧路径新建，必须挡住（否则 `apiClient.master` 之类的别名会重新长回来）。
+ * 2) 禁用的别名客户端键：`master`、`aps`（runtime.ts 已删）。代码里出现即失败。
+ * 3) 每个 api 目录必须能定位到唯一主客户端，且该客户端在 `config/runtime.ts` 的 `services` 里存在。
+ * 4) 同一个客户端键不能被两个目录当作主客户端（跨断领域聚合目录除外，见 ALLOWLIST）——
+ *    这条就是"一个后端域 = 一个前端 api 目录"的可执行版本。
+ *
+ * 用法
+ * ----
+ *   node scripts/check-api-domain-uniqueness.mjs            # 打印报告
+ *   node scripts/check-api-domain-uniqueness.mjs --gate     # 有违规时 exit 1
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const API_DIR = path.join(ROOT, 'apps/web/src/api');
+const RUNTIME = path.join(ROOT, 'apps/web/src/config/runtime.ts');
+const SRC = path.join(ROOT, 'apps/web/src');
+
+const BANNED_DIRS = ['master', 'plugin-registry', 'report', 'crmFinance', 'aps', 'core'];
+const BANNED_CLIENTS = ['master', 'aps'];
+/**
+ * 显式子域：目录本身是某个域下的子模块（同一后端域，页面按功能分目录）。
+ * 声明在这里而不是靠"名字猜"，review 时能直接看出谁是谁的子域。
+ */
+const SUBDOMAINS = {
+  addressbook: 'erp',
+  asset: 'erp',
+  im: 'communication',
+  mail: 'communication',
+  notification: 'communication',
+};
+
+/** 跨域聚合目录：本身不是业务域，允许主客户端与别的目录重复 */
+const ALLOWLIST = new Set(['admin', 'system', 'shared', 'bff', 'template', 'consolidation', 'unified-core']);
+
+const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
+
+function runtimeClients() {
+  const src = read(RUNTIME);
+  const start = src.indexOf('services: {');
+  const block = src.slice(start, src.indexOf('},', start));
+  const keys = new Set();
+  for (const m of block.matchAll(/^\s*'?([\w-]+)'?:\s*getEnv\(/gm)) keys.add(m[1]);
+  return keys;
+}
+
+/** client.ts 里的 getter → clients[...] 映射（masterData → master-data） */
+function getterMap() {
+  const src = read(path.join(ROOT, 'apps/web/src/api/client.ts'));
+  const map = new Map();
+  for (const m of src.matchAll(/get ([\w]+)\(\)\s*\{\s*return this\.clients(?:\['([\w-]+)'\]|\.([\w-]+));/g)) {
+    map.set(m[1], m[2] || m[3]);
+  }
+  return map;
+}
+
+function walk(dir, acc = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p, acc); }
+    else if (/\.(ts|tsx)$/.test(e.name)) acc.push(p);
+  }
+  return acc;
+}
+
+function dirProfile(dir) {
+  const counts = new Map();
+  let bypass = 0;
+  for (const f of walk(dir)) {
+    const text = read(f);
+    for (const m of text.matchAll(/apiClient\.([\w]+)/g)) {
+      counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+    }
+    for (const m of text.matchAll(/apiClient\.getClient\(\s*'([\w-]+)'/g)) {
+      counts.set(m[1], (counts.get(m[1]) || 0) + 1);
+    }
+    if (/createBaseAxiosClient\(/.test(text)) bypass += 1;
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  return { counts, primary: sorted[0]?.[0] || null, bypass };
+}
+
+function main() {
+  const known = runtimeClients();
+  const getters = getterMap();
+  const dirs = fs.readdirSync(API_DIR, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && e.name !== '__tests__')
+    .map((e) => e.name)
+    .sort();
+
+  const errors = [];
+  const warnings = [];
+
+  for (const d of dirs) if (BANNED_DIRS.includes(d)) errors.push(`禁用别名目录仍在：apps/web/src/api/${d}/`);
+
+  const byClient = new Map();
+  for (const d of dirs) {
+    if (BANNED_DIRS.includes(d)) continue;
+    const { primary, bypass } = dirProfile(path.join(API_DIR, d));
+    if (!primary) {
+      if (bypass > 0) warnings.push(`apps/web/src/api/${d}/ 绕过 apiClient（自建 axios），未接入 runtime 服务表`);
+      else warnings.push(`apps/web/src/api/${d}/ 无客户端调用（纯类型/工具目录？）`);
+      continue;
+    }
+    const resolved = getters.get(primary) || primary;
+    if (!known.has(resolved)) errors.push(`apps/web/src/api/${d}/ 主客户端 '${primary}' 不在 runtime.ts services 表中`);
+    if (BANNED_CLIENTS.includes(primary)) errors.push(`apps/web/src/api/${d}/ 仍在使用已删除的别名客户端 '${primary}'`);
+    if (!byClient.has(primary)) byClient.set(primary, []);
+    byClient.get(primary).push(d);
+  }
+
+  for (const [client, owners] of byClient) {
+    const real = owners.filter((d) => !ALLOWLIST.has(d));
+    if (real.length <= 1) continue;
+    // 允许「一个聚合目录 + 若干已声明的子域」
+    const subs = real.filter((d) => SUBDOMAINS[d]);
+    const parents = real.filter((d) => !SUBDOMAINS[d]);
+    const ok = parents.length === 1 && subs.every((d) => SUBDOMAINS[d] === parents[0]);
+    if (!ok) {
+      errors.push(`客户端 '${client}' 被多个目录当主域：${real.join(', ')}（应合并为一个目录，或在 SUBDOMAINS 里声明父子关系）`);
+    }
+    // 子域父目录必须真实存在
+    for (const d of subs) {
+      if (!fs.existsSync(path.join(API_DIR, SUBDOMAINS[d]))) errors.push(`SUBDOMAINS 声明了 ${d} → ${SUBDOMAINS[d]}，但父目录不存在`);
+    }
+  }
+
+  // 代码里残留的别名客户端
+  for (const c of BANNED_CLIENTS) {
+    const re = new RegExp(`apiClient\\.${c}\\b`, 'g');
+    const hits = walk(SRC).filter((f) => re.test(read(f)));
+    if (hits.length) errors.push(`仍在使用 apiClient.${c}：${hits.slice(0, 3).map((f) => path.relative(ROOT, f)).join(', ')}${hits.length > 3 ? ` 等 ${hits.length} 个文件` : ''}`);
+  }
+
+  const domains = [...byClient.keys()].sort();
+  console.log(`[Gate API-DOMAIN] ${dirs.length} 个 api 目录 / ${domains.length} 个后端域 / runtime ${known.size} 个服务键`);
+  for (const w of warnings) console.log(`  WARN  ${w}`);
+  if (errors.length) {
+    for (const e of errors) console.error(`  FAIL  ${e}`);
+    if (process.argv.includes('--gate')) process.exit(1);
+  } else {
+    console.log('[Gate API-DOMAIN] PASS：一个后端域 = 一个 api 目录，无别名残留');
+  }
+}
+
+main();

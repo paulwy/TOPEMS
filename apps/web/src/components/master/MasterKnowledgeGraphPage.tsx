@@ -25,7 +25,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { knowledgeGraphApi } from '@/api/master/knowledgeGraph';
+import { knowledgeGraphApi } from '@/api/master-data/knowledgeGraph';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';

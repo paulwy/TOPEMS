@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import AiGovernancePage from '../AiGovernancePage';
 
-vi.mock('@/api/master/aiGovernance', () => ({
+vi.mock('@/api/master-data/aiGovernance', () => ({
   aiGovernanceApi: {
     getSuggestions: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getModels: vi.fn().mockResolvedValue({ success: true, data: [] }),

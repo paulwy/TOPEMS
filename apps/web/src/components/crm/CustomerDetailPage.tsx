@@ -31,7 +31,7 @@ import {
   useExportSalesInvoices,
   useExportCollectionRecords,
 } from '@/hooks/useCrmFinance';
-import type { SalesInvoice, CollectionRecord } from '@/api/crmFinance';
+import type { SalesInvoice, CollectionRecord } from '@/api/finance/crmFinance';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { CRM_PATHS } from '@/module-configs/crm/config';

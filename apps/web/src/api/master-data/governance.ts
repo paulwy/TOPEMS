@@ -78,21 +78,21 @@ export const governanceApi = {
     dimensions?: string[];
     scope?: string;
   }): Promise<ApiResponse<MaturityAssessment>> => {
-    return apiClient.master.post('/mdm-v58/maturity/assess', data || {});
+    return apiClient.masterData.post('/mdm-v58/maturity/assess', data || {});
   },
 
   getAssessment: async (_id: string): Promise<ApiResponse<MaturityAssessment>> => {
-    return apiClient.master.get(`/mdm-v58/maturity/assessment`);
+    return apiClient.masterData.get(`/mdm-v58/maturity/assessment`);
   },
 
   getDimensionScores: async (): Promise<ApiResponse<MaturityDimension[]>> => {
-    return apiClient.master.get('/mdm-v58/maturity/scores');
+    return apiClient.masterData.get('/mdm-v58/maturity/scores');
   },
 
   createImprovementPlan: async (
     data: Omit<ImprovementPlan, 'id'>
   ): Promise<ApiResponse<ImprovementPlan>> => {
-    return apiClient.master.post('/mdm-v58/maturity/improvement-plan', data);
+    return apiClient.masterData.post('/mdm-v58/maturity/improvement-plan', data);
   },
 
   trackProgress: async (params?: {
@@ -105,14 +105,14 @@ export const governanceApi = {
       milestones: Array<{ date: string; score: number }>;
     }>
   > => {
-    return apiClient.master.get('/mdm-v58/maturity/progress', { params });
+    return apiClient.masterData.get('/mdm-v58/maturity/progress', { params });
   },
 
   getMaturityHistory: async (params?: {
     dimension?: string;
     limit?: number;
   }): Promise<ApiResponse<MaturityAssessment[]>> => {
-    return apiClient.master.get('/mdm-v58/maturity/history', { params });
+    return apiClient.masterData.get('/mdm-v58/maturity/history', { params });
   },
 
   getBenchmark: async (data: {
@@ -123,7 +123,7 @@ export const governanceApi = {
       benchmarks: Array<{ dimension: string; percentile: number; score: number }>;
     }>
   > => {
-    return apiClient.master.get('/mdm-v58/maturity/benchmark', {
+    return apiClient.masterData.get('/mdm-v58/maturity/benchmark', {
       params: data as unknown as Record<string, string>,
     });
   },
@@ -133,11 +133,11 @@ export const governanceApi = {
   createWorkflow: async (
     data: Omit<GovernanceWorkflow, 'id'>
   ): Promise<ApiResponse<GovernanceWorkflow>> => {
-    return apiClient.master.post('/mdm-v58/workflow', data);
+    return apiClient.masterData.post('/mdm-v58/workflow', data);
   },
 
   startWorkflow: async (id: string): Promise<ApiResponse<{ run_id: string; status: string }>> => {
-    return apiClient.master.post(`/mdm-v58/workflow/${id}/start`, {});
+    return apiClient.masterData.post(`/mdm-v58/workflow/${id}/start`, {});
   },
 
   advanceStep: async (
@@ -148,7 +148,7 @@ export const governanceApi = {
       comment?: string;
     }
   ): Promise<ApiResponse<GovernanceWorkflow>> => {
-    return apiClient.master.post(`/mdm-v58/workflow/${id}/advance`, data);
+    return apiClient.masterData.post(`/mdm-v58/workflow/${id}/advance`, data);
   },
 
   getWorkflowStatus: async (
@@ -161,14 +161,14 @@ export const governanceApi = {
       pending_steps: string[];
     }>
   > => {
-    return apiClient.master.get(`/mdm-v58/workflow/${id}/status`);
+    return apiClient.masterData.get(`/mdm-v58/workflow/${id}/status`);
   },
 
   listWorkflows: async (params?: {
     status?: string;
     type?: string;
   }): Promise<ApiResponse<GovernanceWorkflow[]>> => {
-    return apiClient.master.get('/mdm-v58/workflows', { params });
+    return apiClient.masterData.get('/mdm-v58/workflows', { params });
   },
 
   getWorkflowTemplates: async (): Promise<
@@ -182,39 +182,39 @@ export const governanceApi = {
       }>
     >
   > => {
-    return apiClient.master.get('/mdm-v58/workflow/templates');
+    return apiClient.masterData.get('/mdm-v58/workflow/templates');
   },
 
   approveStep: async (id: string, data?: { comment?: string }): Promise<ApiResponse<void>> => {
-    return apiClient.master.post(`/mdm-v58/workflow/step/${id}/approve`, data || {});
+    return apiClient.masterData.post(`/mdm-v58/workflow/step/${id}/approve`, data || {});
   },
 
   rejectStep: async (id: string, data?: { reason?: string }): Promise<ApiResponse<void>> => {
-    return apiClient.master.post(`/mdm-v58/workflow/step/${id}/reject`, data || {});
+    return apiClient.masterData.post(`/mdm-v58/workflow/step/${id}/reject`, data || {});
   },
 
   // ==================== 数据产品化 ====================
 
   createDataProduct: async (data: Omit<DataProduct, 'id'>): Promise<ApiResponse<DataProduct>> => {
-    return apiClient.master.post('/mdm-v58/data-product', data);
+    return apiClient.masterData.post('/mdm-v58/data-product', data);
   },
 
   getDataProduct: async (id: string): Promise<ApiResponse<DataProduct>> => {
-    return apiClient.master.get(`/mdm-v58/data-product/${id}`);
+    return apiClient.masterData.get(`/mdm-v58/data-product/${id}`);
   },
 
   listDataProducts: async (params?: {
     domain?: string;
     status?: string;
   }): Promise<ApiResponse<DataProduct[]>> => {
-    return apiClient.master.get('/mdm-v58/data-products', { params });
+    return apiClient.masterData.get('/mdm-v58/data-products', { params });
   },
 
   updateContract: async (
     id: string,
     data: Partial<DataContract>
   ): Promise<ApiResponse<DataContract>> => {
-    return apiClient.master.put(`/mdm-v58/data-product/${id}/contract`, data);
+    return apiClient.masterData.put(`/mdm-v58/data-product/${id}/contract`, data);
   },
 
   getContractStatus: async (
@@ -228,7 +228,7 @@ export const governanceApi = {
       data_quality_score: number;
     }>
   > => {
-    return apiClient.master.get(`/mdm-v58/data-product/${id}/contract/status`);
+    return apiClient.masterData.get(`/mdm-v58/data-product/${id}/contract/status`);
   },
 
   exposeAsApi: async (
@@ -239,7 +239,7 @@ export const governanceApi = {
       rate_limit?: number;
     }
   ): Promise<ApiResponse<{ api_id: string; url: string }>> => {
-    return apiClient.master.post(`/mdm-v58/data-product/${id}/expose`, data);
+    return apiClient.masterData.post(`/mdm-v58/data-product/${id}/expose`, data);
   },
 
   getConsumers: async (
@@ -254,7 +254,7 @@ export const governanceApi = {
       }>
     >
   > => {
-    return apiClient.master.get(`/mdm-v58/data-product/${id}/consumers`);
+    return apiClient.masterData.get(`/mdm-v58/data-product/${id}/consumers`);
   },
 
   getProductLineage: async (
@@ -265,7 +265,7 @@ export const governanceApi = {
       downstream_consumers: Array<{ entity_type: string; entity_id: string }>;
     }>
   > => {
-    return apiClient.master.get(`/mdm-v58/data-product/${id}/lineage`);
+    return apiClient.masterData.get(`/mdm-v58/data-product/${id}/lineage`);
   },
 };
 

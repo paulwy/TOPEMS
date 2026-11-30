@@ -26,7 +26,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { disasterRecoveryApi } from '@/api/master/disasterRecovery';
+import { disasterRecoveryApi } from '@/api/master-data/disasterRecovery';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';

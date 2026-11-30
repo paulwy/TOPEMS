@@ -15,7 +15,12 @@ import {
 import i18n from '@/i18n';
 import { Box, Typography, TextField, Checkbox, Button } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates/DesignerTemplate';
-import type { ReportTypeInfo, ReportType, ExportFormat, CreateReportRequest } from '@/api/report';
+import type {
+  ReportTypeInfo,
+  ReportType,
+  ExportFormat,
+  CreateReportRequest,
+} from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 
 interface ReportBuilderProps {

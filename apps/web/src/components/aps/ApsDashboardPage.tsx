@@ -19,8 +19,8 @@ import {
 } from '@/components/templates';
 import i18n from '@/i18n';
 import { APS_PATHS } from '@/module-configs/aps/config';
-import { productionPlanApi, scheduleApi } from '@/api/aps';
-import type { ProductionPlan, Schedule } from '@/api/aps';
+import { productionPlanApi, scheduleApi } from '@/api/mes/aps';
+import type { ProductionPlan, Schedule } from '@/api/mes/aps';
 
 const PAGE_SIZE = 200;
 

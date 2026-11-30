@@ -16,7 +16,7 @@ import { navigationRegistryV2 } from '@/lib/navigation';
 import { lucideIcons } from '@/lib/iconMapping';
 import { DOMAIN_GROUPS } from '@/config/moduleTiers';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
-import type { DbMenuItem } from '@/api/core/menus';
+import type { DbMenuItem } from '@/api/unified-core/menu';
 import { useMenuAuthority } from '@/hooks/useMenuAuthority';
 import { navGroupFromDbMenu } from '@/components/redesign/layout/menuGrouping';
 import { useTenantModules } from '@/hooks/useTenantModules';

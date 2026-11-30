@@ -1,7 +1,7 @@
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { materialPlanSchema } from '@/schemas/aps';
-import { materialPlanApi } from '@/api/aps';
+import { materialPlanApi } from '@/api/mes/aps';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter({

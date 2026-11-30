@@ -134,4 +134,14 @@ export {
   retrySync,
 } from './sync';
 
+// report 子域（原 api/report，2026-11-30 并入）；只导出运行入口，类型以 './types' 为准，避免重名歧义
+export {
+  reportApi,
+  fetchReports,
+  createReport,
+  updateReport,
+  deleteReport,
+  exportReport,
+} from './report';
+
 export default apiClient.bi;

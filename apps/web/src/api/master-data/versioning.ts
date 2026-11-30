@@ -167,7 +167,7 @@ interface QueryAuditParams {
 export const versioningApi = {
   // ===== 版本管理 =====
   async createSnapshot(data: CreateSnapshotRequest): Promise<ApiResponse<VersionSnapshot>> {
-    return apiClient.master.post<VersionSnapshot>('/mdm-v54/version/snapshot', data);
+    return apiClient.masterData.post<VersionSnapshot>('/mdm-v54/version/snapshot', data);
   },
 
   async getVersion(
@@ -178,7 +178,7 @@ export const versioningApi = {
     const qs = new URLSearchParams();
     if (params?.version) qs.set('version', params.version);
     const s = qs.toString();
-    return apiClient.master.get<VersionSnapshot>(
+    return apiClient.masterData.get<VersionSnapshot>(
       `/mdm-v54/version/${entityType}/${entityId}${s ? `?${s}` : ''}`
     );
   },
@@ -189,11 +189,11 @@ export const versioningApi = {
     qs.set('entity_id', params.entity_id);
     qs.set('from', params.from_version);
     qs.set('to', params.to_version);
-    return apiClient.master.get<VersionDiff>(`/mdm-v54/version/diff?${qs.toString()}`);
+    return apiClient.masterData.get<VersionDiff>(`/mdm-v54/version/diff?${qs.toString()}`);
   },
 
   async restoreVersion(data: RestoreVersionRequest): Promise<ApiResponse<VersionSnapshot>> {
-    return apiClient.master.post<VersionSnapshot>('/mdm-v54/version/restore', data);
+    return apiClient.masterData.post<VersionSnapshot>('/mdm-v54/version/restore', data);
   },
 
   async listHistory(
@@ -206,17 +206,17 @@ export const versioningApi = {
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     if (params?.action) qs.set('action', params.action);
     const s = qs.toString();
-    return apiClient.master.get<{ items: VersionHistoryEntry[]; total: number }>(
+    return apiClient.masterData.get<{ items: VersionHistoryEntry[]; total: number }>(
       `/mdm-v54/version/history/${entityType}/${entityId}${s ? `?${s}` : ''}`
     );
   },
 
   async createBranch(data: CreateBranchRequest): Promise<ApiResponse<VersionBranch>> {
-    return apiClient.master.post<VersionBranch>('/mdm-v54/version/branch', data);
+    return apiClient.masterData.post<VersionBranch>('/mdm-v54/version/branch', data);
   },
 
   async mergeBranch(data: MergeBranchRequest): Promise<ApiResponse<VersionSnapshot>> {
-    return apiClient.master.post<VersionSnapshot>('/mdm-v54/version/merge', data);
+    return apiClient.masterData.post<VersionSnapshot>('/mdm-v54/version/merge', data);
   },
 
   // ===== 审计日志 =====
@@ -233,7 +233,7 @@ export const versioningApi = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<{ items: AuditLogEntry[]; total: number }>(
+    return apiClient.masterData.get<{ items: AuditLogEntry[]; total: number }>(
       `/mdm-v54/audit/log${s ? `?${s}` : ''}`
     );
   },
@@ -245,7 +245,7 @@ export const versioningApi = {
     const qs = new URLSearchParams();
     if (params?.days !== undefined) qs.set('days', String(params.days));
     const s = qs.toString();
-    return apiClient.master.get<AuditLogEntry[]>(
+    return apiClient.masterData.get<AuditLogEntry[]>(
       `/mdm-v54/audit/user/${userId}${s ? `?${s}` : ''}`
     );
   },
@@ -254,7 +254,7 @@ export const versioningApi = {
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<AuditLogEntry[]>> {
-    return apiClient.master.get<AuditLogEntry[]>(`/mdm-v54/audit/entity/${entityType}/${entityId}`);
+    return apiClient.masterData.get<AuditLogEntry[]>(`/mdm-v54/audit/entity/${entityType}/${entityId}`);
   },
 
   async exportAuditLog(params?: {
@@ -262,7 +262,7 @@ export const versioningApi = {
     from?: string;
     to?: string;
   }): Promise<ApiResponse<{ job_id: string; download_url?: string }>> {
-    return apiClient.master.post<{ job_id: string; download_url?: string }>(
+    return apiClient.masterData.post<{ job_id: string; download_url?: string }>(
       '/mdm-v54/audit/export',
       params || {}
     );
@@ -272,18 +272,18 @@ export const versioningApi = {
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<ComplianceAudit>> {
-    return apiClient.master.get<ComplianceAudit>(
+    return apiClient.masterData.get<ComplianceAudit>(
       `/mdm-v54/audit/compliance?entity_type=${entityType}&entity_id=${entityId}`
     );
   },
 
   // ===== 权限管理 =====
   async grantPermission(data: GrantPermissionRequest): Promise<ApiResponse<Permission>> {
-    return apiClient.master.post<Permission>('/mdm-v54/permissions/grant', data);
+    return apiClient.masterData.post<Permission>('/mdm-v54/permissions/grant', data);
   },
 
   async revokePermission(id: string): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.delete<{ success: boolean }>(`/mdm-v54/permissions/${id}`);
+    return apiClient.masterData.delete<{ success: boolean }>(`/mdm-v54/permissions/${id}`);
   },
 
   async checkPermission(params: {
@@ -297,13 +297,13 @@ export const versioningApi = {
     qs.set('resource_type', params.resource_type);
     if (params.resource_id) qs.set('resource_id', params.resource_id);
     if (params.action) qs.set('action', params.action);
-    return apiClient.master.get<{ allowed: boolean; reason?: string }>(
+    return apiClient.masterData.get<{ allowed: boolean; reason?: string }>(
       `/mdm-v54/permissions/check?${qs.toString()}`
     );
   },
 
   async getUserPermissions(userId: string): Promise<ApiResponse<UserPermissions>> {
-    return apiClient.master.get<UserPermissions>(`/mdm-v54/permissions/user/${userId}`);
+    return apiClient.masterData.get<UserPermissions>(`/mdm-v54/permissions/user/${userId}`);
   },
 
   async getResourcePermissions(params?: {
@@ -314,20 +314,20 @@ export const versioningApi = {
     if (params?.resource_type) qs.set('resource_type', params.resource_type);
     if (params?.resource_id) qs.set('resource_id', params.resource_id);
     const s = qs.toString();
-    return apiClient.master.get<Permission[]>(`/mdm-v54/permissions/resource${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<Permission[]>(`/mdm-v54/permissions/resource${s ? `?${s}` : ''}`);
   },
 
   // ===== 角色管理 =====
   async createRole(data: CreateRoleRequest): Promise<ApiResponse<Role>> {
-    return apiClient.master.post<Role>('/mdm-v54/roles', data);
+    return apiClient.masterData.post<Role>('/mdm-v54/roles', data);
   },
 
   async assignRole(data: AssignRoleRequest): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.post<{ success: boolean }>('/mdm-v54/roles/assign', data);
+    return apiClient.masterData.post<{ success: boolean }>('/mdm-v54/roles/assign', data);
   },
 
   async revokeRole(data: AssignRoleRequest): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.delete<{ success: boolean }>('/mdm-v54/roles/revoke', { data });
+    return apiClient.masterData.delete<{ success: boolean }>('/mdm-v54/roles/revoke', { data });
   },
 };
 

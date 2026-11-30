@@ -5,7 +5,7 @@ import type { ApiResponse, PaginatedResponse } from '../client';
  * Schema Registry 元数据驱动动态 API
  * 契约（svc/master-data/src/modules/schema_registry.rs）：
  * Schema CRUD /schemas + 动态数据 CRUD /schemas/{id}/data
- * 前端经 apiClient.master 访问（/api/master-data/schema-registry）
+ * 前端经 apiClient.masterData 访问（/api/master-data/schema-registry）
  */
 
 export interface SchemaDefinition {
@@ -56,23 +56,23 @@ export const schemaRegistryApi = {
   list: async (
     params?: SchemaQueryParams
   ): Promise<ApiResponse<PaginatedResponse<SchemaDefinition>>> => {
-    return apiClient.master.get('/schema-registry/schemas', { params });
+    return apiClient.masterData.get('/schema-registry/schemas', { params });
   },
 
   get: async (id: string): Promise<ApiResponse<SchemaDefinition>> => {
-    return apiClient.master.get(`/schema-registry/schemas/${id}`);
+    return apiClient.masterData.get(`/schema-registry/schemas/${id}`);
   },
 
   create: async (data: CreateSchemaRequest): Promise<ApiResponse<SchemaDefinition>> => {
-    return apiClient.master.post('/schema-registry/schemas', data);
+    return apiClient.masterData.post('/schema-registry/schemas', data);
   },
 
   update: async (id: string, data: UpdateSchemaRequest): Promise<ApiResponse<SchemaDefinition>> => {
-    return apiClient.master.put(`/schema-registry/schemas/${id}`, data);
+    return apiClient.masterData.put(`/schema-registry/schemas/${id}`, data);
   },
 
   remove: async (id: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.master.delete(`/schema-registry/schemas/${id}`);
+    return apiClient.masterData.delete(`/schema-registry/schemas/${id}`);
   },
 
   // ===== 动态数据 CRUD =====
@@ -80,18 +80,18 @@ export const schemaRegistryApi = {
     schemaId: string,
     params?: { page?: number; pageSize?: number; search?: string }
   ): Promise<ApiResponse<PaginatedResponse<DynamicDataRecord>>> => {
-    return apiClient.master.get(`/schema-registry/schemas/${schemaId}/data`, { params });
+    return apiClient.masterData.get(`/schema-registry/schemas/${schemaId}/data`, { params });
   },
 
   getData: async (schemaId: string, recordId: string): Promise<ApiResponse<DynamicDataRecord>> => {
-    return apiClient.master.get(`/schema-registry/schemas/${schemaId}/data/${recordId}`);
+    return apiClient.masterData.get(`/schema-registry/schemas/${schemaId}/data/${recordId}`);
   },
 
   createData: async (
     schemaId: string,
     data: Record<string, unknown>
   ): Promise<ApiResponse<DynamicDataRecord>> => {
-    return apiClient.master.post(`/schema-registry/schemas/${schemaId}/data`, data);
+    return apiClient.masterData.post(`/schema-registry/schemas/${schemaId}/data`, data);
   },
 
   updateData: async (
@@ -99,14 +99,14 @@ export const schemaRegistryApi = {
     recordId: string,
     data: Record<string, unknown>
   ): Promise<ApiResponse<DynamicDataRecord>> => {
-    return apiClient.master.put(`/schema-registry/schemas/${schemaId}/data/${recordId}`, data);
+    return apiClient.masterData.put(`/schema-registry/schemas/${schemaId}/data/${recordId}`, data);
   },
 
   removeData: async (
     schemaId: string,
     recordId: string
   ): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.master.delete(`/schema-registry/schemas/${schemaId}/data/${recordId}`);
+    return apiClient.masterData.delete(`/schema-registry/schemas/${schemaId}/data/${recordId}`);
   },
 };
 

@@ -5,7 +5,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 import MaterialPlanPage from '../MaterialPlanPage';
 
 // CrudPage 包装页：mock materialPlanApi.list 返回 data.items。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   materialPlanApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

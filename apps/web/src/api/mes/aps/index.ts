@@ -12,6 +12,10 @@ export { default as capacityApi } from './capacity';
 export { default as materialPlanApi } from './materialPlan';
 export { default as forecastApi } from './forecast';
 
+// APS 排程/优化引擎（原 api/mes/aps.ts，2026-11-30 并入本目录，避免与 aps/ 目录同名冲突）
+export * from './scheduling';
+export { apsOptimizationApi } from './scheduling';
+
 export const apsApi = {
   // Production Plan
   listPlans: productionPlanApi.list,

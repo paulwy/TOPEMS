@@ -1,4 +1,4 @@
-export type { PaginationParams } from '../client';
+export type { PaginationParams } from '../../client';
 
 // APS 高级计划与排程 - 类型定义
 

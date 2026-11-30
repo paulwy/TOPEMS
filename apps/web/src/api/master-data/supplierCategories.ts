@@ -31,7 +31,7 @@ export interface MasterDataSupplierCategory {
 export const masterDataSupplierCategoriesApi = {
   /** GET /api/master-data/supplier-categories —— 只读列表 */
   list: async (): Promise<ApiResponse<MasterDataSupplierCategory[]>> => {
-    return apiClient.master.get<MasterDataSupplierCategory[]>('/supplier-categories');
+    return apiClient.masterData.get<MasterDataSupplierCategory[]>('/supplier-categories');
   },
 };
 

@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterDisasterRecoveryPage from '../MasterDisasterRecoveryPage';
 
-vi.mock('@/api/master/disasterRecovery', () => ({
+vi.mock('@/api/master-data/disasterRecovery', () => ({
   disasterRecoveryApi: {
     getRecoveryStatus: vi.fn().mockResolvedValue({
       data: { state: 'healthy', pending_jobs: 2, last_recovery_at: '2026-11-01T00:00:00Z' },

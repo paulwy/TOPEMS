@@ -131,7 +131,7 @@ export const qualityApi = {
   // ==================== 质量仪表盘 ====================
 
   getDashboard: async (): Promise<ApiResponse<QualityDashboard>> => {
-    return apiClient.master.get('/quality-v51/dashboard');
+    return apiClient.masterData.get('/quality-v51/dashboard');
   },
 
   // ==================== 质量检查 ====================
@@ -141,18 +141,18 @@ export const qualityApi = {
     status?: QualityStatus;
     rule_id?: string;
   }): Promise<ApiResponse<QualityCheckV51[]>> => {
-    return apiClient.master.get('/quality-v51/checks', { params });
+    return apiClient.masterData.get('/quality-v51/checks', { params });
   },
 
   getCheckResults: async (
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<QualityCheckV51[]>> => {
-    return apiClient.master.get(`/quality-v51/checks/${entityType}/${entityId}`);
+    return apiClient.masterData.get(`/quality-v51/checks/${entityType}/${entityId}`);
   },
 
   runCheck: async (data: RunQualityCheckRequest): Promise<ApiResponse<QualityCheckV51>> => {
-    return apiClient.master.post('/quality-v51/checks', data);
+    return apiClient.masterData.post('/quality-v51/checks', data);
   },
 
   // ==================== 质量规则 ====================
@@ -163,32 +163,32 @@ export const qualityApi = {
     severity?: string;
     enabled?: boolean;
   }): Promise<ApiResponse<QualityRule[]>> => {
-    return apiClient.master.get('/quality-v51/rules', { params });
+    return apiClient.masterData.get('/quality-v51/rules', { params });
   },
 
   createRule: async (data: CreateQualityRuleRequest): Promise<ApiResponse<QualityRule>> => {
-    return apiClient.master.post('/quality-v51/rules', data);
+    return apiClient.masterData.post('/quality-v51/rules', data);
   },
 
   getRule: async (id: string): Promise<ApiResponse<QualityRule>> => {
-    return apiClient.master.get(`/quality-v51/rules/${id}`);
+    return apiClient.masterData.get(`/quality-v51/rules/${id}`);
   },
 
   updateRule: async (
     id: string,
     data: UpdateQualityRuleRequest
   ): Promise<ApiResponse<QualityRule>> => {
-    return apiClient.master.put(`/quality-v51/rules/${id}`, data);
+    return apiClient.masterData.put(`/quality-v51/rules/${id}`, data);
   },
 
   deleteRule: async (id: string): Promise<ApiResponse<void>> => {
-    return apiClient.master.delete(`/quality-v51/rules/${id}`);
+    return apiClient.masterData.delete(`/quality-v51/rules/${id}`);
   },
 
   // ==================== 质量评分 ====================
 
   getScore: async (params?: { entity_type?: string }): Promise<ApiResponse<QualityScore>> => {
-    return apiClient.master.get('/quality-v51/score', { params });
+    return apiClient.masterData.get('/quality-v51/score', { params });
   },
 
   // ==================== 自动修复 ====================
@@ -202,32 +202,32 @@ export const qualityApi = {
       actions: AutoFixAction[];
     }>
   > => {
-    return apiClient.master.post('/quality-v51/auto-fix/run', data || {});
+    return apiClient.masterData.post('/quality-v51/auto-fix/run', data || {});
   },
 
   getFixActions: async (params?: {
     status?: FixStatus;
     entity_type?: string;
   }): Promise<ApiResponse<AutoFixAction[]>> => {
-    return apiClient.master.get('/quality-v51/auto-fix/actions', { params });
+    return apiClient.masterData.get('/quality-v51/auto-fix/actions', { params });
   },
 
   revertFixAction: async (id: string): Promise<ApiResponse<void>> => {
-    return apiClient.master.post(`/quality-v51/auto-fix/actions/${id}/revert`, {});
+    return apiClient.masterData.post(`/quality-v51/auto-fix/actions/${id}/revert`, {});
   },
 
   getFixHistory: async (params?: {
     entity_type?: string;
     limit?: number;
   }): Promise<ApiResponse<Array<{ action: AutoFixAction; reverted?: boolean }>>> => {
-    return apiClient.master.get('/quality-v51/auto-fix/history', { params });
+    return apiClient.masterData.get('/quality-v51/auto-fix/history', { params });
   },
 
   runFixWorkflow: async (data?: {
     entity_type?: string;
     strategy?: string;
   }): Promise<ApiResponse<{ workflow_id: string; status: string }>> => {
-    return apiClient.master.post('/quality-v51/auto-fix/workflow', data || {});
+    return apiClient.masterData.post('/quality-v51/auto-fix/workflow', data || {});
   },
 
   // ==================== AI 治理 ====================
@@ -235,7 +235,7 @@ export const qualityApi = {
   generateSuggestions: async (
     data: GenerateSuggestionsRequest
   ): Promise<ApiResponse<GovernanceSuggestion[]>> => {
-    return apiClient.master.post('/quality-v51/ai/suggest', data);
+    return apiClient.masterData.post('/quality-v51/ai/suggest', data);
   },
 
   getSuggestions: async (params?: {
@@ -243,21 +243,21 @@ export const qualityApi = {
     status?: SuggestionStatus;
     suggestion_type?: SuggestionType;
   }): Promise<ApiResponse<GovernanceSuggestion[]>> => {
-    return apiClient.master.get('/quality-v51/ai/suggestions', { params });
+    return apiClient.masterData.get('/quality-v51/ai/suggestions', { params });
   },
 
   approveSuggestion: async (id: string): Promise<ApiResponse<void>> => {
-    return apiClient.master.post(`/quality-v51/ai/suggestions/${id}/approve`, {});
+    return apiClient.masterData.post(`/quality-v51/ai/suggestions/${id}/approve`, {});
   },
 
   rejectSuggestion: async (id: string): Promise<ApiResponse<void>> => {
-    return apiClient.master.post(`/quality-v51/ai/suggestions/${id}/reject`, {});
+    return apiClient.masterData.post(`/quality-v51/ai/suggestions/${id}/reject`, {});
   },
 
   getGovernanceInsights: async (params?: {
     severity?: string;
   }): Promise<ApiResponse<GovernanceInsight[]>> => {
-    return apiClient.master.get('/quality-v51/ai/insights', { params });
+    return apiClient.masterData.get('/quality-v51/ai/insights', { params });
   },
 
   predictQualityTrend: async (data: {
@@ -268,7 +268,7 @@ export const qualityApi = {
       predictions: Array<{ period: string; predicted_score: number; confidence: number }>;
     }>
   > => {
-    return apiClient.master.post('/quality-v51/ai/predict', data);
+    return apiClient.masterData.post('/quality-v51/ai/predict', data);
   },
 };
 

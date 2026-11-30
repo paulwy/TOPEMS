@@ -6,7 +6,7 @@ import ProductionPlanPage from '../ProductionPlanPage';
 
 // CrudPage 包装页：mock api 使 adapter.list 命中确定性数据；
 // schema title 走 @/i18n（setup-mocks 已注入真实 zh 文案）→ 真实中文标题。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   productionPlanApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

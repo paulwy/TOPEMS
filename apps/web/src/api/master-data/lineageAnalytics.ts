@@ -4,7 +4,7 @@ import type { ApiResponse } from '../client';
 /**
  * Lineage V52 数据血缘登记 / 影响分析 / 变更传播
  * 契约（svc/master-data/src/modules/lineage_v52.rs）：
- * /lineage-v52 下 15 端点；前端经 apiClient.master（/api/master-data）访问
+ * /lineage-v52 下 15 端点；前端经 apiClient.masterData（/api/master-data）访问
  */
 
 export type EdgeType = 'derives_from' | 'transforms' | 'depends_on' | 'implements';
@@ -139,11 +139,11 @@ export interface PropagationLog {
 export const lineageAnalyticsApi = {
   // ===== 血缘登记 =====
   register: async (data: RegisterLineageRequest): Promise<ApiResponse<{ success: boolean }>> => {
-    return apiClient.master.post('/lineage-v52/register', data);
+    return apiClient.masterData.post('/lineage-v52/register', data);
   },
 
   getGraph: async (): Promise<ApiResponse<LineageGraph>> => {
-    return apiClient.master.get('/lineage-v52/graph');
+    return apiClient.masterData.get('/lineage-v52/graph');
   },
 
   getUpstream: async (
@@ -151,7 +151,7 @@ export const lineageAnalyticsApi = {
     id: string,
     depth?: number
   ): Promise<ApiResponse<LineageNode[]>> => {
-    return apiClient.master.get(`/lineage-v52/upstream/${entityType}/${id}`, {
+    return apiClient.masterData.get(`/lineage-v52/upstream/${entityType}/${id}`, {
       params: depth ? { depth } : undefined,
     });
   },
@@ -161,68 +161,68 @@ export const lineageAnalyticsApi = {
     id: string,
     depth?: number
   ): Promise<ApiResponse<LineageNode[]>> => {
-    return apiClient.master.get(`/lineage-v52/downstream/${entityType}/${id}`, {
+    return apiClient.masterData.get(`/lineage-v52/downstream/${entityType}/${id}`, {
       params: depth ? { depth } : undefined,
     });
   },
 
   export: async (format?: string): Promise<ApiResponse<{ exported: boolean }>> => {
-    return apiClient.master.get('/lineage-v52/export', {
+    return apiClient.masterData.get('/lineage-v52/export', {
       params: format ? { format } : undefined,
     });
   },
 
   remove: async (nodeId: string): Promise<ApiResponse<{ deleted: boolean }>> => {
-    return apiClient.master.post('/lineage-v52/delete', { node_id: nodeId });
+    return apiClient.masterData.post('/lineage-v52/delete', { node_id: nodeId });
   },
 
   // ===== 影响分析 =====
   analyzeImpact: async (
     data: ImpactAnalysisRequest
   ): Promise<ApiResponse<ImpactAnalysisResult>> => {
-    return apiClient.master.post('/lineage-v52/impact/analyze', data);
+    return apiClient.masterData.post('/lineage-v52/impact/analyze', data);
   },
 
   getImpactReport: async (id: string): Promise<ApiResponse<ImpactAnalysisResult>> => {
-    return apiClient.master.get(`/lineage-v52/impact/report/${id}`);
+    return apiClient.masterData.get(`/lineage-v52/impact/report/${id}`);
   },
 
   simulateChange: async (data: SimulateChangeRequest): Promise<ApiResponse<ImpactSimulation>> => {
-    return apiClient.master.post('/lineage-v52/impact/simulate', data);
+    return apiClient.masterData.post('/lineage-v52/impact/simulate', data);
   },
 
   getAffectedScope: async (
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<{ affected: unknown }>> => {
-    return apiClient.master.get('/lineage-v52/impact/scope', {
+    return apiClient.masterData.get('/lineage-v52/impact/scope', {
       params: { entity_type: entityType, entity_id: entityId },
     });
   },
 
   // ===== 变更传播 =====
   propagate: async (data: PropagateChangeRequest): Promise<ApiResponse<{ success: boolean }>> => {
-    return apiClient.master.post('/lineage-v52/propagate', data);
+    return apiClient.masterData.post('/lineage-v52/propagate', data);
   },
 
   getPropagationRules: async (): Promise<ApiResponse<PropagationRule[]>> => {
-    return apiClient.master.get('/lineage-v52/propagation/rules');
+    return apiClient.masterData.get('/lineage-v52/propagation/rules');
   },
 
   addPropagationRule: async (
     data: AddPropagationRuleRequest
   ): Promise<ApiResponse<PropagationRule>> => {
-    return apiClient.master.post('/lineage-v52/propagation/rules', data);
+    return apiClient.masterData.post('/lineage-v52/propagation/rules', data);
   },
 
   getPropagationLog: async (): Promise<ApiResponse<PropagationLog[]>> => {
-    return apiClient.master.get('/lineage-v52/propagation/log');
+    return apiClient.masterData.get('/lineage-v52/propagation/log');
   },
 
   rollbackPropagation: async (
     propagationId: string
   ): Promise<ApiResponse<{ success: boolean }>> => {
-    return apiClient.master.post('/lineage-v52/propagation/rollback', {
+    return apiClient.masterData.post('/lineage-v52/propagation/rollback', {
       propagation_id: propagationId,
     });
   },

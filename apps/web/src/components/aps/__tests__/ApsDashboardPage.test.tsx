@@ -7,7 +7,7 @@ import ApsDashboardPage from '../ApsDashboardPage';
 // 仪表盘页：DashboardTemplate 已全局 mock（渲染 stat-card-${id}，内含 title/value span）。
 // 页面用 useQuery 取 productionPlanApi.list / scheduleApi.list 的 total；LazyChart 未全局 mock，
 // 按规范 §D 在测试内 mock 为占位 div。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   productionPlanApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

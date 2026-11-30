@@ -30,7 +30,6 @@ const GROUP2_SERVICES = [
   'scm',
   'wms',
   'tms',
-  'aps',
   'srm',
   'qms',
   'lims',
@@ -51,7 +50,7 @@ const GROUP2_SERVICES = [
   'ticket',
   // [V2026.08 已合并] feedback 已合并至 ticket（customer_feedback 类型）
   // master-data 已从 unified-core 外迁，路径 /api/master-data（无 /core 前缀）
-  'master',
+  // 2026-11-30：master / aps 客户端别名已移除，只保留标准名
   'master-data',
 ];
 

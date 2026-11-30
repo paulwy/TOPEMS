@@ -13,7 +13,7 @@ const listEnvelope = vi.hoisted(() => (items: unknown[]) => ({
   data: { items, total: items.length },
 }));
 
-vi.mock('@/api/master/masterData', () => ({
+vi.mock('@/api/master-data/masterData', () => ({
   materialApi: {
     list: vi.fn().mockResolvedValue(
       listEnvelope([

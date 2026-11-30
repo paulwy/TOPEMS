@@ -4,7 +4,7 @@ import type { ApiResponse } from '../client';
 /**
  * Mdm V59 数据治理 AI / 智能匹配 / 自动分类
  * 契约（svc/master-data/src/modules/ai_governance_v59.rs）：
- * /mdm-v59 下 23 端点；前端经 apiClient.master（/api/master-data）访问
+ * /mdm-v59 下 23 端点；前端经 apiClient.masterData（/api/master-data）访问
  */
 
 export interface GovernanceSuggestion {
@@ -89,37 +89,37 @@ export const aiGovernanceApi = {
     entity_type: string;
     entity_id: string;
   }): Promise<ApiResponse<GovernanceSuggestion[]>> => {
-    return apiClient.master.post('/mdm-v59/governance/analyze', data);
+    return apiClient.masterData.post('/mdm-v59/governance/analyze', data);
   },
 
   getSuggestions: async (params?: {
     entity_type?: string;
     entity_id?: string;
   }): Promise<ApiResponse<GovernanceSuggestion[]>> => {
-    return apiClient.master.get('/mdm-v59/governance/suggestions', { params });
+    return apiClient.masterData.get('/mdm-v59/governance/suggestions', { params });
   },
 
   getEntitySuggestions: async (
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<GovernanceSuggestion[]>> => {
-    return apiClient.master.get(`/mdm-v59/governance/entity/${entityType}/${entityId}`);
+    return apiClient.masterData.get(`/mdm-v59/governance/entity/${entityType}/${entityId}`);
   },
 
   applySuggestion: async (suggestionId: string): Promise<ApiResponse<{ applied: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/governance/apply/${suggestionId}`);
+    return apiClient.masterData.post(`/mdm-v59/governance/apply/${suggestionId}`);
   },
 
   dismissSuggestion: async (suggestionId: string): Promise<ApiResponse<{ dismissed: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/governance/dismiss/${suggestionId}`);
+    return apiClient.masterData.post(`/mdm-v59/governance/dismiss/${suggestionId}`);
   },
 
   getModels: async (): Promise<ApiResponse<GovernanceModel[]>> => {
-    return apiClient.master.get('/mdm-v59/governance/models');
+    return apiClient.masterData.get('/mdm-v59/governance/models');
   },
 
   trainModel: async (modelId: string): Promise<ApiResponse<{ trained: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/governance/train/${modelId}`);
+    return apiClient.masterData.post(`/mdm-v59/governance/train/${modelId}`);
   },
 
   // ===== 智能匹配 =====
@@ -129,11 +129,11 @@ export const aiGovernanceApi = {
     field_config: Record<string, unknown>;
     threshold?: number;
   }): Promise<ApiResponse<MatchRule>> => {
-    return apiClient.master.post('/mdm-v59/matching/rule', data);
+    return apiClient.masterData.post('/mdm-v59/matching/rule', data);
   },
 
   getMatchRules: async (): Promise<ApiResponse<MatchRule[]>> => {
-    return apiClient.master.get('/mdm-v59/matching/rules');
+    return apiClient.masterData.get('/mdm-v59/matching/rules');
   },
 
   matchEntities: async (data: {
@@ -141,30 +141,30 @@ export const aiGovernanceApi = {
     target_id: string;
     entity_type?: string;
   }): Promise<ApiResponse<MatchResult>> => {
-    return apiClient.master.post('/mdm-v59/matching/entities', data);
+    return apiClient.masterData.post('/mdm-v59/matching/entities', data);
   },
 
   getMatchResults: async (): Promise<ApiResponse<MatchResult[]>> => {
-    return apiClient.master.get('/mdm-v59/matching/results');
+    return apiClient.masterData.get('/mdm-v59/matching/results');
   },
 
   reviewMatch: async (
     matchId: string,
     action: string
   ): Promise<ApiResponse<{ reviewed: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/matching/review/${matchId}`, { action });
+    return apiClient.masterData.post(`/mdm-v59/matching/review/${matchId}`, { action });
   },
 
   confirmMatch: async (matchId: string): Promise<ApiResponse<{ confirmed: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/matching/confirm/${matchId}`);
+    return apiClient.masterData.post(`/mdm-v59/matching/confirm/${matchId}`);
   },
 
   rejectMatch: async (matchId: string): Promise<ApiResponse<{ rejected: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/matching/reject/${matchId}`);
+    return apiClient.masterData.post(`/mdm-v59/matching/reject/${matchId}`);
   },
 
   getMatchStats: async (): Promise<ApiResponse<MatchStats>> => {
-    return apiClient.master.get('/mdm-v59/matching/stats');
+    return apiClient.masterData.get('/mdm-v59/matching/stats');
   },
 
   // ===== 自动分类 =====
@@ -174,31 +174,31 @@ export const aiGovernanceApi = {
     categories: string[];
     algorithm?: string;
   }): Promise<ApiResponse<ClassificationModel>> => {
-    return apiClient.master.post('/mdm-v59/classifier', data);
+    return apiClient.masterData.post('/mdm-v59/classifier', data);
   },
 
   getClassifiers: async (): Promise<ApiResponse<ClassificationModel[]>> => {
-    return apiClient.master.get('/mdm-v59/classifiers');
+    return apiClient.masterData.get('/mdm-v59/classifiers');
   },
 
   classifyEntity: async (
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<ClassificationResult>> => {
-    return apiClient.master.post(`/mdm-v59/classify/${entityType}/${entityId}`);
+    return apiClient.masterData.post(`/mdm-v59/classify/${entityType}/${entityId}`);
   },
 
   getClassification: async (
     entityType: string,
     entityId: string
   ): Promise<ApiResponse<ClassificationResult>> => {
-    return apiClient.master.get(`/mdm-v59/classification/${entityType}/${entityId}`);
+    return apiClient.masterData.get(`/mdm-v59/classification/${entityType}/${entityId}`);
   },
 
   getEntityCategories: async (
     entityType: string
   ): Promise<ApiResponse<{ categories: string[] }>> => {
-    return apiClient.master.get(`/mdm-v59/classification/categories/${entityType}`);
+    return apiClient.masterData.get(`/mdm-v59/classification/categories/${entityType}`);
   },
 
   reviewClassification: async (
@@ -206,21 +206,21 @@ export const aiGovernanceApi = {
     approved: boolean,
     correctedCategory?: string
   ): Promise<ApiResponse<{ reviewed: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/classification/review/${classificationId}`, {
+    return apiClient.masterData.post(`/mdm-v59/classification/review/${classificationId}`, {
       approved,
       corrected_category: correctedCategory,
     });
   },
 
   getClassificationStats: async (): Promise<ApiResponse<ClassificationStats>> => {
-    return apiClient.master.get('/mdm-v59/classification/stats');
+    return apiClient.masterData.get('/mdm-v59/classification/stats');
   },
 
   updateClassifierRules: async (
     classifierId: string,
     rules: unknown[]
   ): Promise<ApiResponse<{ updated: boolean }>> => {
-    return apiClient.master.post(`/mdm-v59/classifier/rules/${classifierId}`, { rules });
+    return apiClient.masterData.post(`/mdm-v59/classifier/rules/${classifierId}`, { rules });
   },
 };
 

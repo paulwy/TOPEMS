@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './ReportList.module.css';
 import { Box, Typography, Chip, Button } from '@mui/material';
 import { FileText, Eye, Download, Trash2, Calendar, Columns } from 'lucide-react';
-import type { ReportData, ReportTypeInfo } from '@/api/report';
+import type { ReportData, ReportTypeInfo } from '@/api/bi/report';
 import {
   getModuleColor,
   getFormatIcon,

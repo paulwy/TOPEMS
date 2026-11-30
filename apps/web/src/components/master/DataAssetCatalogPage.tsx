@@ -31,13 +31,13 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import DatasetIcon from '@mui/icons-material/Dataset';
 import DescriptionIcon from '@mui/icons-material/Description';
 import ApiIcon from '@mui/icons-material/Api';
-import { dataAssetCatalogApiV66 } from '@/api/master/dataAssetCatalogV66';
+import { dataAssetCatalogApiV66 } from '@/api/master-data/dataAssetCatalogV66';
 import type {
   DataAsset,
   AssetCatalogDashboard,
   V60LineageImpact,
   V60LifecycleHistory,
-} from '@/api/master/dataAssetCatalogV66';
+} from '@/api/master-data/dataAssetCatalogV66';
 import i18n from '@/i18n';
 import { assetTypeColors } from '@/theme/presets';
 

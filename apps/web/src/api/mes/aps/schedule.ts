@@ -1,5 +1,5 @@
-import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import apiClient from '../../client';
+import type { ApiResponse, PaginatedResponse } from '../../client';
 import type {
   Schedule,
   CreateScheduleRequest,
@@ -11,35 +11,35 @@ import type {
 
 export const scheduleApi = {
   list: async (params?: PaginationParams): Promise<ApiResponse<PaginatedResponse<Schedule>>> => {
-    return apiClient.aps.get('/schedules', { params });
+    return apiClient.mes.get('/schedules', { params });
   },
 
   get: async (id: string): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.get(`/schedules/${id}`);
+    return apiClient.mes.get(`/schedules/${id}`);
   },
 
   create: async (data: CreateScheduleRequest): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.post('/schedules', data);
+    return apiClient.mes.post('/schedules', data);
   },
 
   update: async (id: string, data: UpdateScheduleRequest): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.put(`/schedules/${id}`, data);
+    return apiClient.mes.put(`/schedules/${id}`, data);
   },
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
-    return apiClient.aps.delete(`/schedules/${id}`);
+    return apiClient.mes.delete(`/schedules/${id}`);
   },
 
   start: async (id: string): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.post(`/schedules/${id}/start`);
+    return apiClient.mes.post(`/schedules/${id}/start`);
   },
 
   complete: async (id: string): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.post(`/schedules/${id}/complete`);
+    return apiClient.mes.post(`/schedules/${id}/complete`);
   },
 
   cancel: async (id: string): Promise<ApiResponse<Schedule>> => {
-    return apiClient.aps.post(`/schedules/${id}/cancel`);
+    return apiClient.mes.post(`/schedules/${id}/cancel`);
   },
 
   // ---- 审批端点 ----
@@ -48,7 +48,7 @@ export const scheduleApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/schedules/${id}/submit`, {
+    return apiClient.mes.post(`/schedules/${id}/submit`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -59,7 +59,7 @@ export const scheduleApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/schedules/${id}/release`, {
+    return apiClient.mes.post(`/schedules/${id}/release`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -70,7 +70,7 @@ export const scheduleApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/schedules/${id}/hold`, {
+    return apiClient.mes.post(`/schedules/${id}/hold`, {
       operator,
       comment,
     } as ApprovalRequest);

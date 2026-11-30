@@ -24,7 +24,7 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { semanticSearchApi } from '@/api/master/semanticSearch';
+import { semanticSearchApi } from '@/api/master-data/semanticSearch';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';

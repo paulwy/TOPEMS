@@ -1,5 +1,5 @@
 import { FileSpreadsheet, File, FileText } from 'lucide-react';
-import type { ReportTypeInfo } from '@/api/report';
+import type { ReportTypeInfo } from '@/api/bi/report';
 
 export const getModuleColor = (module: string) => {
   const colors: Record<string, 'warning' | 'info' | 'success' | 'error' | 'secondary' | 'default'> =

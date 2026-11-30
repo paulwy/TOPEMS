@@ -1,5 +1,5 @@
-import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import apiClient from '../../client';
+import type { ApiResponse, PaginatedResponse } from '../../client';
 import type {
   MaterialPlan,
   CreateMaterialPlanRequest,
@@ -13,26 +13,26 @@ export const materialPlanApi = {
   list: async (
     params?: PaginationParams
   ): Promise<ApiResponse<PaginatedResponse<MaterialPlan>>> => {
-    return apiClient.aps.get('/material-plans', { params });
+    return apiClient.mes.get('/material-plans', { params });
   },
 
   get: async (id: string): Promise<ApiResponse<MaterialPlan>> => {
-    return apiClient.aps.get(`/material-plans/${id}`);
+    return apiClient.mes.get(`/material-plans/${id}`);
   },
 
   create: async (data: CreateMaterialPlanRequest): Promise<ApiResponse<MaterialPlan>> => {
-    return apiClient.aps.post('/material-plans', data);
+    return apiClient.mes.post('/material-plans', data);
   },
 
   update: async (
     id: string,
     data: UpdateMaterialPlanRequest
   ): Promise<ApiResponse<MaterialPlan>> => {
-    return apiClient.aps.put(`/material-plans/${id}`, data);
+    return apiClient.mes.put(`/material-plans/${id}`, data);
   },
 
   delete: async (id: string): Promise<ApiResponse<string>> => {
-    return apiClient.aps.delete(`/material-plans/${id}`);
+    return apiClient.mes.delete(`/material-plans/${id}`);
   },
 
   // ---- 审批端点 ----
@@ -41,7 +41,7 @@ export const materialPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/material-plans/${id}/submit`, {
+    return apiClient.mes.post(`/material-plans/${id}/submit`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -52,7 +52,7 @@ export const materialPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/material-plans/${id}/requisition`, {
+    return apiClient.mes.post(`/material-plans/${id}/requisition`, {
       operator,
       comment,
     } as ApprovalRequest);
@@ -63,7 +63,7 @@ export const materialPlanApi = {
     operator: string,
     comment?: string
   ): Promise<ApiResponse<ApprovalResponse>> => {
-    return apiClient.aps.post(`/material-plans/${id}/cancel`, {
+    return apiClient.mes.post(`/material-plans/${id}/cancel`, {
       operator,
       comment,
     } as ApprovalRequest);

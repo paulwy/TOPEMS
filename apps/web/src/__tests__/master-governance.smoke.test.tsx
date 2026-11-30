@@ -45,7 +45,7 @@ const sampleProducts = [
   },
 ];
 
-vi.mock('@/api/master/governance', () => ({
+vi.mock('@/api/master-data/governance', () => ({
   governanceApi: {
     assessMaturity: vi.fn(),
     getDimensionScores: vi.fn(async () => ({ code: 0, data: sampleDims })),

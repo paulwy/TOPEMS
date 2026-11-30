@@ -29,7 +29,7 @@ import {
   MenuItem,
   useTheme,
 } from '@mui/material';
-import { versioningApi } from '@/api/master/versioning';
+import { versioningApi } from '@/api/master-data/versioning';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';

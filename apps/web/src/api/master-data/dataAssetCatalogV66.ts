@@ -513,12 +513,12 @@ export interface BulkTransitionV60LifecycleRequest {
 export const dataAssetCatalogApiV66 = {
   // ===== 数据资产编目 CRUD =====
   async createAsset(data: CreateDataAssetRequest): Promise<ApiResponse<DataAsset>> {
-    const res = await apiClient.master.post<V60MetadataObject>('/mdm-v60/metadata', data);
+    const res = await apiClient.masterData.post<V60MetadataObject>('/mdm-v60/metadata', data);
     return mapResp(res, toDataAsset);
   },
 
   async getAsset(id: string): Promise<ApiResponse<DataAsset>> {
-    const res = await apiClient.master.get<V60MetadataObject>(`/mdm-v60/metadata/${id}`);
+    const res = await apiClient.masterData.get<V60MetadataObject>(`/mdm-v60/metadata/${id}`);
     return mapResp(res, toDataAsset);
   },
 
@@ -540,27 +540,27 @@ export const dataAssetCatalogApiV66 = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    const res = await apiClient.master.get<{ items: V60MetadataObject[]; total: number }>(
+    const res = await apiClient.masterData.get<{ items: V60MetadataObject[]; total: number }>(
       `/mdm-v60/metadata${s ? `?${s}` : ''}`
     );
     return mapResp(res, (d) => ({ items: (d.items ?? []).map(toDataAsset), total: d.total }));
   },
 
   async updateAsset(id: string, data: UpdateDataAssetRequest): Promise<ApiResponse<DataAsset>> {
-    const res = await apiClient.master.put<V60MetadataObject>(`/mdm-v60/metadata/${id}`, data);
+    const res = await apiClient.masterData.put<V60MetadataObject>(`/mdm-v60/metadata/${id}`, data);
     return mapResp(res, toDataAsset);
   },
 
   async deleteAsset(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.master.delete<{ deleted: boolean }>(`/mdm-v60/metadata/${id}`);
+    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v60/metadata/${id}`);
   },
 
   async getAssetColumns(id: string): Promise<ApiResponse<AssetColumn[]>> {
-    return apiClient.master.get<AssetColumn[]>(`/mdm-v66/assets/${id}/columns`);
+    return apiClient.masterData.get<AssetColumn[]>(`/mdm-v66/assets/${id}/columns`);
   },
 
   async updateAssetColumns(id: string, columns: AssetColumn[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.master.put<DataAsset>(`/mdm-v66/assets/${id}/columns`, { columns });
+    return apiClient.masterData.put<DataAsset>(`/mdm-v66/assets/${id}/columns`, { columns });
   },
 
   async bulkUpdateAssets(data: {
@@ -571,11 +571,11 @@ export const dataAssetCatalogApiV66 = {
     owner?: string;
     owner_team?: string;
   }): Promise<ApiResponse<{ updated: number }>> {
-    return apiClient.master.patch<{ updated: number }>('/mdm-v66/assets/bulk', data);
+    return apiClient.masterData.patch<{ updated: number }>('/mdm-v66/assets/bulk', data);
   },
 
   async batchDeleteAssets(assetIds: string[]): Promise<ApiResponse<{ deleted: number }>> {
-    return apiClient.master.post<{ deleted: number }>('/mdm-v66/assets/bulk-delete', {
+    return apiClient.masterData.post<{ deleted: number }>('/mdm-v66/assets/bulk-delete', {
       asset_ids: assetIds,
     });
   },
@@ -587,7 +587,7 @@ export const dataAssetCatalogApiV66 = {
   }): Promise<
     ApiResponse<{ imported: number; updated: number; failed: number; errors?: string[] }>
   > {
-    return apiClient.master.post<{
+    return apiClient.masterData.post<{
       imported: number;
       updated: number;
       failed: number;
@@ -607,7 +607,7 @@ export const dataAssetCatalogApiV66 = {
     if (params?.format) qs.set('format', params.format);
     if (params?.include_lineage !== undefined)
       qs.set('include_lineage', String(params.include_lineage));
-    return apiClient.master.get<{ download_url: string; count: number }>(
+    return apiClient.masterData.get<{ download_url: string; count: number }>(
       `/mdm-v66/assets/export?${qs.toString()}`
     );
   },
@@ -623,7 +623,7 @@ export const dataAssetCatalogApiV66 = {
     if (params.filters?.types) qs.set('types', params.filters.types.join(','));
     if (params.filters?.min_confidence !== undefined)
       qs.set('min_confidence', String(params.filters.min_confidence));
-    return apiClient.master.get<AssetLineageGraph>(`/mdm-v66/lineage?${qs.toString()}`);
+    return apiClient.masterData.get<AssetLineageGraph>(`/mdm-v66/lineage?${qs.toString()}`);
   },
 
   async getLineageUpstream(
@@ -633,7 +633,7 @@ export const dataAssetCatalogApiV66 = {
     const qs = new URLSearchParams();
     if (depth) qs.set('depth', String(depth));
     const s = qs.toString();
-    return apiClient.master.get<AssetLineageGraph>(
+    return apiClient.masterData.get<AssetLineageGraph>(
       `/mdm-v60/lineage/${assetId}/upstream${s ? `?${s}` : ''}`
     );
   },
@@ -645,7 +645,7 @@ export const dataAssetCatalogApiV66 = {
     const qs = new URLSearchParams();
     if (depth) qs.set('depth', String(depth));
     const s = qs.toString();
-    return apiClient.master.get<AssetLineageGraph>(
+    return apiClient.masterData.get<AssetLineageGraph>(
       `/mdm-v60/lineage/${assetId}/downstream${s ? `?${s}` : ''}`
     );
   },
@@ -657,7 +657,7 @@ export const dataAssetCatalogApiV66 = {
     const qs = new URLSearchParams();
     qs.set('asset_id', assetId);
     qs.set('column', columnName);
-    return apiClient.master.get<AssetLineageGraph>(`/mdm-v66/lineage/column?${qs.toString()}`);
+    return apiClient.masterData.get<AssetLineageGraph>(`/mdm-v66/lineage/column?${qs.toString()}`);
   },
 
   /**
@@ -667,7 +667,7 @@ export const dataAssetCatalogApiV66 = {
   async refreshLineage(assetId?: string): Promise<ApiResponse<{ refreshed: number }>> {
     const qs = new URLSearchParams();
     if (assetId) qs.set('asset_id', assetId);
-    return apiClient.master.post<{ refreshed: number }>(
+    return apiClient.masterData.post<{ refreshed: number }>(
       `/mdm-v66/lineage/refresh${qs.toString() ? `?${qs.toString()}` : ''}`,
       {}
     );
@@ -675,7 +675,7 @@ export const dataAssetCatalogApiV66 = {
 
   // ===== 资产标签 =====
   async createTag(data: CreateAssetTagRequest): Promise<ApiResponse<AssetTag>> {
-    return apiClient.master.post<AssetTag>('/mdm-v66/tags', data);
+    return apiClient.masterData.post<AssetTag>('/mdm-v66/tags', data);
   },
 
   /**
@@ -694,7 +694,7 @@ export const dataAssetCatalogApiV66 = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<{ items: AssetTag[]; total: number }>(
+    return apiClient.masterData.get<{ items: AssetTag[]; total: number }>(
       `/mdm-v66/tags${s ? `?${s}` : ''}`
     );
   },
@@ -703,30 +703,30 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: Partial<CreateAssetTagRequest>
   ): Promise<ApiResponse<AssetTag>> {
-    return apiClient.master.put<AssetTag>(`/mdm-v66/tags/${id}`, data);
+    return apiClient.masterData.put<AssetTag>(`/mdm-v66/tags/${id}`, data);
   },
 
   async deleteTag(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.master.delete<{ deleted: boolean }>(`/mdm-v66/tags/${id}`);
+    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/tags/${id}`);
   },
 
   async addTagsToAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.master.post<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, { tag_ids: tagIds });
+    return apiClient.masterData.post<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, { tag_ids: tagIds });
   },
 
   async removeTagsFromAsset(assetId: string, tagIds: string[]): Promise<ApiResponse<DataAsset>> {
-    return apiClient.master.delete<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, {
+    return apiClient.masterData.delete<DataAsset>(`/mdm-v66/assets/${assetId}/tags`, {
       data: { tag_ids: tagIds },
     });
   },
 
   // ===== 资产分类 =====
   async createCategory(data: CreateAssetCategoryRequest): Promise<ApiResponse<AssetCategory>> {
-    return apiClient.master.post<AssetCategory>('/mdm-v66/categories', data);
+    return apiClient.masterData.post<AssetCategory>('/mdm-v66/categories', data);
   },
 
   async getCategoryTree(): Promise<ApiResponse<AssetCategory[]>> {
-    return apiClient.master.get<AssetCategory[]>('/mdm-v66/categories/tree');
+    return apiClient.masterData.get<AssetCategory[]>('/mdm-v66/categories/tree');
   },
 
   /**
@@ -741,7 +741,7 @@ export const dataAssetCatalogApiV66 = {
     if (params?.parent_id) qs.set('parent_id', params.parent_id);
     if (params?.search) qs.set('q', params.search);
     const s = qs.toString();
-    return apiClient.master.get<{ items: AssetCategory[]; total: number }>(
+    return apiClient.masterData.get<{ items: AssetCategory[]; total: number }>(
       `/mdm-v66/categories${s ? `?${s}` : ''}`
     );
   },
@@ -750,20 +750,20 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: Partial<CreateAssetCategoryRequest>
   ): Promise<ApiResponse<AssetCategory>> {
-    return apiClient.master.put<AssetCategory>(`/mdm-v66/categories/${id}`, data);
+    return apiClient.masterData.put<AssetCategory>(`/mdm-v66/categories/${id}`, data);
   },
 
   async deleteCategory(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.master.delete<{ deleted: boolean }>(`/mdm-v66/categories/${id}`);
+    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/categories/${id}`);
   },
 
   // ===== 数据地图 =====
   async createDataMap(data: CreateDataMapRequest): Promise<ApiResponse<DataMap>> {
-    return apiClient.master.post<DataMap>('/mdm-v66/maps', data);
+    return apiClient.masterData.post<DataMap>('/mdm-v66/maps', data);
   },
 
   async getDataMap(id: string): Promise<ApiResponse<DataMap>> {
-    return apiClient.master.get<DataMap>(`/mdm-v66/maps/${id}`);
+    return apiClient.masterData.get<DataMap>(`/mdm-v66/maps/${id}`);
   },
 
   /**
@@ -784,7 +784,7 @@ export const dataAssetCatalogApiV66 = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<{ items: DataMap[]; total: number }>(
+    return apiClient.masterData.get<{ items: DataMap[]; total: number }>(
       `/mdm-v66/maps${s ? `?${s}` : ''}`
     );
   },
@@ -793,11 +793,11 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: Partial<CreateDataMapRequest>
   ): Promise<ApiResponse<DataMap>> {
-    return apiClient.master.put<DataMap>(`/mdm-v66/maps/${id}`, data);
+    return apiClient.masterData.put<DataMap>(`/mdm-v66/maps/${id}`, data);
   },
 
   async deleteDataMap(id: string): Promise<ApiResponse<{ deleted: boolean }>> {
-    return apiClient.master.delete<{ deleted: boolean }>(`/mdm-v66/maps/${id}`);
+    return apiClient.masterData.delete<{ deleted: boolean }>(`/mdm-v66/maps/${id}`);
   },
 
   async exportDataMap(
@@ -806,7 +806,7 @@ export const dataAssetCatalogApiV66 = {
   ): Promise<ApiResponse<{ download_url: string; size_kb: number }>> {
     const qs = new URLSearchParams();
     if (format) qs.set('format', format);
-    return apiClient.master.get<{ download_url: string; size_kb: number }>(
+    return apiClient.masterData.get<{ download_url: string; size_kb: number }>(
       `/mdm-v66/maps/${id}/export?${qs.toString()}`
     );
   },
@@ -818,25 +818,25 @@ export const dataAssetCatalogApiV66 = {
     if (data.page !== undefined) qs.set('page', String(data.page));
     if (data.pageSize !== undefined) qs.set('page_size', String(data.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<AssetSearchResult>(`/mdm-v60/metadata/search${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<AssetSearchResult>(`/mdm-v60/metadata/search${s ? `?${s}` : ''}`);
   },
 
   async quickSearch(query: string, limit?: number): Promise<ApiResponse<AssetSearchResult>> {
     const qs = new URLSearchParams();
     qs.set('q', query);
     if (limit !== undefined) qs.set('limit', String(limit));
-    return apiClient.master.get<AssetSearchResult>(`/mdm-v60/metadata/search?${qs.toString()}`);
+    return apiClient.masterData.get<AssetSearchResult>(`/mdm-v60/metadata/search?${qs.toString()}`);
   },
 
   async getSearchSuggestions(prefix: string): Promise<ApiResponse<string[]>> {
     const qs = new URLSearchParams();
     qs.set('prefix', prefix);
-    return apiClient.master.get<string[]>(`/mdm-v66/search/suggestions?${qs.toString()}`);
+    return apiClient.masterData.get<string[]>(`/mdm-v66/search/suggestions?${qs.toString()}`);
   },
 
   // ===== 仪表盘 =====
   async getDashboard(): Promise<ApiResponse<AssetCatalogDashboard>> {
-    const res = await apiClient.master.get<V60MetadataStats>('/mdm-v60/metadata/stats');
+    const res = await apiClient.masterData.get<V60MetadataStats>('/mdm-v60/metadata/stats');
     return mapResp(res, toDashboard);
   },
 
@@ -847,13 +847,13 @@ export const dataAssetCatalogApiV66 = {
   async getRecentAssets(limit?: number): Promise<ApiResponse<DataAsset[]>> {
     const qs = new URLSearchParams();
     if (limit !== undefined) qs.set('limit', String(limit));
-    return apiClient.master.get<DataAsset[]>(
+    return apiClient.masterData.get<DataAsset[]>(
       `/mdm-v66/dashboard/recent${qs.toString() ? `?${qs.toString()}` : ''}`
     );
   },
 
   async getOrphanAssets(): Promise<ApiResponse<DataAsset[]>> {
-    return apiClient.master.get<DataAsset[]>('/mdm-v66/dashboard/orphans');
+    return apiClient.masterData.get<DataAsset[]>('/mdm-v66/dashboard/orphans');
   },
 
   // ===== V60 血缘增强（B5 接线，metadata_v60.rs 契约） =====
@@ -861,29 +861,29 @@ export const dataAssetCatalogApiV66 = {
   async buildLineageGraph(
     data: BuildV60LineageGraphRequest
   ): Promise<ApiResponse<V60LineageGraph>> {
-    return apiClient.master.post<V60LineageGraph>('/mdm-v60/lineage/graph', data);
+    return apiClient.masterData.post<V60LineageGraph>('/mdm-v60/lineage/graph', data);
   },
 
   async getLineageGraph(id: string): Promise<ApiResponse<V60LineageGraph>> {
-    return apiClient.master.get<V60LineageGraph>(`/mdm-v60/lineage/graph/${id}`);
+    return apiClient.masterData.get<V60LineageGraph>(`/mdm-v60/lineage/graph/${id}`);
   },
 
   async getLineagePath(data: GetV60LineagePathRequest): Promise<ApiResponse<V60LineageEdge[]>> {
-    return apiClient.master.post<V60LineageEdge[]>('/mdm-v60/lineage/path', data);
+    return apiClient.masterData.post<V60LineageEdge[]>('/mdm-v60/lineage/path', data);
   },
 
   async getLineageImpact(id: string): Promise<ApiResponse<V60LineageImpact>> {
-    return apiClient.master.get<V60LineageImpact>(`/mdm-v60/lineage/${id}/impact`);
+    return apiClient.masterData.get<V60LineageImpact>(`/mdm-v60/lineage/${id}/impact`);
   },
 
   async getLineageDashboard(): Promise<ApiResponse<V60LineageDashboard>> {
-    return apiClient.master.get<V60LineageDashboard>('/mdm-v60/lineage/dashboard');
+    return apiClient.masterData.get<V60LineageDashboard>('/mdm-v60/lineage/dashboard');
   },
 
   async exportLineage(format?: 'json' | 'csv'): Promise<ApiResponse<V60LineageExport>> {
     const qs = new URLSearchParams();
     if (format) qs.set('format', format);
-    return apiClient.master.get<V60LineageExport>(
+    return apiClient.masterData.get<V60LineageExport>(
       `/mdm-v60/lineage/export${qs.toString() ? `?${qs.toString()}` : ''}`
     );
   },
@@ -891,46 +891,46 @@ export const dataAssetCatalogApiV66 = {
   // ===== V60 生命周期管理（B5 接线，metadata_v60.rs 契约） =====
 
   async getLifecycleStage(id: string): Promise<ApiResponse<{ stage: string }>> {
-    return apiClient.master.get<{ stage: string }>(`/mdm-v60/lifecycle/${id}/stage`);
+    return apiClient.masterData.get<{ stage: string }>(`/mdm-v60/lifecycle/${id}/stage`);
   },
 
   async transitionLifecycleStage(
     id: string,
     data: TransitionV60LifecycleRequest
   ): Promise<ApiResponse<V60LifecycleHistory>> {
-    return apiClient.master.post<V60LifecycleHistory>(`/mdm-v60/lifecycle/${id}/transition`, data);
+    return apiClient.masterData.post<V60LifecycleHistory>(`/mdm-v60/lifecycle/${id}/transition`, data);
   },
 
   async getLifecycleHistory(id: string): Promise<ApiResponse<V60LifecycleHistory[]>> {
-    return apiClient.master.get<V60LifecycleHistory[]>(`/mdm-v60/lifecycle/${id}/history`);
+    return apiClient.masterData.get<V60LifecycleHistory[]>(`/mdm-v60/lifecycle/${id}/history`);
   },
 
   async createLifecyclePolicy(
     data: CreateV60LifecyclePolicyRequest
   ): Promise<ApiResponse<V60LifecyclePolicy>> {
-    return apiClient.master.post<V60LifecyclePolicy>('/mdm-v60/lifecycle/policy', data);
+    return apiClient.masterData.post<V60LifecyclePolicy>('/mdm-v60/lifecycle/policy', data);
   },
 
   async getLifecyclePolicies(entityType?: string): Promise<ApiResponse<V60LifecyclePolicy[]>> {
     const qs = new URLSearchParams();
     if (entityType) qs.set('entity_type', entityType);
-    return apiClient.master.get<V60LifecyclePolicy[]>(
+    return apiClient.masterData.get<V60LifecyclePolicy[]>(
       `/mdm-v60/lifecycle/policies${qs.toString() ? `?${qs.toString()}` : ''}`
     );
   },
 
   async autoTransitionLifecycle(): Promise<ApiResponse<V60LifecycleHistory[]>> {
-    return apiClient.master.post<V60LifecycleHistory[]>('/mdm-v60/lifecycle/auto-transition', {});
+    return apiClient.masterData.post<V60LifecycleHistory[]>('/mdm-v60/lifecycle/auto-transition', {});
   },
 
   async getLifecycleDashboard(): Promise<ApiResponse<V60LifecycleDashboard>> {
-    return apiClient.master.get<V60LifecycleDashboard>('/mdm-v60/lifecycle/dashboard');
+    return apiClient.masterData.get<V60LifecycleDashboard>('/mdm-v60/lifecycle/dashboard');
   },
 
   async bulkTransitionLifecycle(
     data: BulkTransitionV60LifecycleRequest
   ): Promise<ApiResponse<{ results: V60LifecycleHistory[]; failed?: number }>> {
-    return apiClient.master.post<{ results: V60LifecycleHistory[]; failed?: number }>(
+    return apiClient.masterData.post<{ results: V60LifecycleHistory[]; failed?: number }>(
       '/mdm-v60/lifecycle/bulk',
       data
     );
@@ -942,11 +942,11 @@ export const dataAssetCatalogApiV66 = {
     id: string,
     data: AddV60AttributeRequest
   ): Promise<ApiResponse<V60MetadataAttribute>> {
-    return apiClient.master.post<V60MetadataAttribute>(`/mdm-v60/metadata/${id}/attribute`, data);
+    return apiClient.masterData.post<V60MetadataAttribute>(`/mdm-v60/metadata/${id}/attribute`, data);
   },
 
   async addMetadataTag(data: AddV60TagRequest): Promise<ApiResponse<V60MetadataTag>> {
-    return apiClient.master.post<V60MetadataTag>('/mdm-v60/metadata/tag', data);
+    return apiClient.masterData.post<V60MetadataTag>('/mdm-v60/metadata/tag', data);
   },
 };
 

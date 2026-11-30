@@ -25,7 +25,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { materialApi, uomApi, sampleApi } from '@/api/master/masterData';
+import { materialApi, uomApi, sampleApi } from '@/api/master-data/masterData';
 import { useNotificationStore } from '@/store';
 
 interface ListLike {

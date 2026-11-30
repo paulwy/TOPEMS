@@ -1,5 +1,5 @@
 import type { EntitySchema } from '@/schema-dsl';
-import type { SubscriptionFrequency } from '@/api/report';
+import type { SubscriptionFrequency } from '@/api/bi/report';
 import i18n from '@/i18n';
 
 const FREQUENCY_OPTIONS: { value: SubscriptionFrequency; label: string }[] = [

@@ -1,4 +1,4 @@
-import type { DbMenuItem } from '@/api/core/menus';
+import type { DbMenuItem } from '@/api/unified-core/menu';
 
 /** SideRail 支持的语义分组 code。 */
 const NAV_GROUP_CODES = new Set([

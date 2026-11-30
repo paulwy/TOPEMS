@@ -33,8 +33,8 @@ import {
 } from '@mui/material';
 import { PageContainer } from '@/components/common';
 import { ReportViewerTemplate } from '@/components/templates/ReportViewerTemplate';
-import { reportApi } from '@/api/report';
-import type { ReportData } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
+import type { ReportData } from '@/api/bi/report';
 
 const ReportViewerPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();

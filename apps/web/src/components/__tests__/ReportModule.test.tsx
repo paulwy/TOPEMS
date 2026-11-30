@@ -7,10 +7,10 @@ import ReportDesignPage from '../report/ReportDesignPage';
 import ReportPage from '../report/ReportPage';
 import { ReportViewer } from '../report/ReportViewer';
 import TemplateManagementPage from '../report/TemplateManagementPage';
-import { reportApi } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
 import { useNotificationStore, useAuthStore } from '@/store';
 
-vi.mock('@/api/report', () => ({
+vi.mock('@/api/bi/report', () => ({
   reportApi: {
     listReports: vi.fn().mockResolvedValue({ data: [], pagination: { total: 0 } }),
     getReport: vi.fn(),

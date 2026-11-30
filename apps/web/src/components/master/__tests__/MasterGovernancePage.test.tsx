@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterGovernancePage from '../MasterGovernancePage';
 
-vi.mock('@/api/master/governance', () => ({
+vi.mock('@/api/master-data/governance', () => ({
   governanceApi: {
     getDimensionScores: vi.fn().mockResolvedValue({ data: [] }),
     getMaturityHistory: vi.fn().mockResolvedValue({ data: [] }),

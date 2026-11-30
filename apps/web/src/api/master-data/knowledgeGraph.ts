@@ -119,18 +119,18 @@ interface SearchAssetsParams {
 export const knowledgeGraphApi = {
   // ===== 节点与边 =====
   async addNode(data: AddNodeRequest): Promise<ApiResponse<KGNode>> {
-    return apiClient.master.post<KGNode>('/kg-v53/nodes', data);
+    return apiClient.masterData.post<KGNode>('/kg-v53/nodes', data);
   },
 
   async addEdge(data: AddEdgeRequest): Promise<ApiResponse<KGEdge>> {
-    return apiClient.master.post<KGEdge>('/kg-v53/edges', data);
+    return apiClient.masterData.post<KGEdge>('/kg-v53/edges', data);
   },
 
   async getSubgraph(nodeId: string, params?: { depth?: number }): Promise<ApiResponse<KGSubgraph>> {
     const qs = new URLSearchParams();
     if (params?.depth !== undefined) qs.set('depth', String(params.depth));
     const s = qs.toString();
-    return apiClient.master.get<KGSubgraph>(`/kg-v53/subgraph/${nodeId}${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<KGSubgraph>(`/kg-v53/subgraph/${nodeId}${s ? `?${s}` : ''}`);
   },
 
   async findPath(params: {
@@ -142,7 +142,7 @@ export const knowledgeGraphApi = {
     qs.set('from', params.from);
     qs.set('to', params.to);
     if (params.max_depth !== undefined) qs.set('max_depth', String(params.max_depth));
-    return apiClient.master.get<KGPath>(`/kg-v53/path?${qs.toString()}`);
+    return apiClient.masterData.get<KGPath>(`/kg-v53/path?${qs.toString()}`);
   },
 
   async getSimilar(
@@ -152,7 +152,7 @@ export const knowledgeGraphApi = {
     const qs = new URLSearchParams();
     if (params?.limit !== undefined) qs.set('limit', String(params.limit));
     const s = qs.toString();
-    return apiClient.master.get<KGSimilarNode[]>(`/kg-v53/similar/${nodeId}${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<KGSimilarNode[]>(`/kg-v53/similar/${nodeId}${s ? `?${s}` : ''}`);
   },
 
   async exportKg(params?: {
@@ -163,16 +163,16 @@ export const knowledgeGraphApi = {
     if (params?.format) qs.set('format', params.format);
     if (params?.scope) qs.set('scope', params.scope);
     const s = qs.toString();
-    return apiClient.master.get<KGExport>(`/kg-v53/export${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<KGExport>(`/kg-v53/export${s ? `?${s}` : ''}`);
   },
 
   // ===== 推荐与交互 =====
   async getRecommendations(userId: string): Promise<ApiResponse<KGRecommendation[]>> {
-    return apiClient.master.get<KGRecommendation[]>(`/kg-v53/recommendations/${userId}`);
+    return apiClient.masterData.get<KGRecommendation[]>(`/kg-v53/recommendations/${userId}`);
   },
 
   async recordInteraction(data: AddInteractionRequest): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.post<{ success: boolean }>('/kg-v53/interactions', data);
+    return apiClient.masterData.post<{ success: boolean }>('/kg-v53/interactions', data);
   },
 
   async getSimilarItems(
@@ -182,7 +182,7 @@ export const knowledgeGraphApi = {
     const qs = new URLSearchParams();
     if (params?.limit !== undefined) qs.set('limit', String(params.limit));
     const s = qs.toString();
-    return apiClient.master.get<Array<{ id: string; name: string; similarity: number }>>(
+    return apiClient.masterData.get<Array<{ id: string; name: string; similarity: number }>>(
       `/kg-v53/similar-items/${itemId}${s ? `?${s}` : ''}`
     );
   },
@@ -195,14 +195,14 @@ export const knowledgeGraphApi = {
     if (params?.limit !== undefined) qs.set('limit', String(params.limit));
     if (params?.category) qs.set('category', params.category);
     const s = qs.toString();
-    return apiClient.master.get<Array<{ id: string; name: string; score: number }>>(
+    return apiClient.masterData.get<Array<{ id: string; name: string; score: number }>>(
       `/kg-v53/trending${s ? `?${s}` : ''}`
     );
   },
 
   // ===== 资产 =====
   async registerAsset(data: RegisterAssetRequest): Promise<ApiResponse<KGAsset>> {
-    return apiClient.master.post<KGAsset>('/kg-v53/assets', data);
+    return apiClient.masterData.post<KGAsset>('/kg-v53/assets', data);
   },
 
   async searchAssets(
@@ -215,7 +215,7 @@ export const knowledgeGraphApi = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<{ items: KGAsset[]; total: number }>(
+    return apiClient.masterData.get<{ items: KGAsset[]; total: number }>(
       `/kg-v53/assets${s ? `?${s}` : ''}`
     );
   },
@@ -227,7 +227,7 @@ export const knowledgeGraphApi = {
       by_category: Array<{ category: string; count: number }>;
     }>
   > {
-    return apiClient.master.get<{
+    return apiClient.masterData.get<{
       total: number;
       by_type: Array<{ type: string; count: number }>;
       by_category: Array<{ category: string; count: number }>;
@@ -235,18 +235,18 @@ export const knowledgeGraphApi = {
   },
 
   async getAsset(id: string): Promise<ApiResponse<KGAsset>> {
-    return apiClient.master.get<KGAsset>(`/kg-v53/assets/${id}`);
+    return apiClient.masterData.get<KGAsset>(`/kg-v53/assets/${id}`);
   },
 
   async updateAsset(
     id: string,
     data: Partial<RegisterAssetRequest>
   ): Promise<ApiResponse<KGAsset>> {
-    return apiClient.master.put<KGAsset>(`/kg-v53/assets/${id}`, data);
+    return apiClient.masterData.put<KGAsset>(`/kg-v53/assets/${id}`, data);
   },
 
   async listCategories(): Promise<ApiResponse<KGCategory[]>> {
-    return apiClient.master.get<KGCategory[]>('/kg-v53/categories');
+    return apiClient.masterData.get<KGCategory[]>('/kg-v53/categories');
   },
 };
 

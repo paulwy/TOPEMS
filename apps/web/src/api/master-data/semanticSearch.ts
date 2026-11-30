@@ -130,11 +130,11 @@ interface AutoTagRequest {
 export const semanticSearchApi = {
   // ===== 图谱增强 =====
   async addGraphNode(data: AddNodeRequest): Promise<ApiResponse<SemanticNode>> {
-    return apiClient.master.post<SemanticNode>('/mdm-v57/graph/node', data);
+    return apiClient.masterData.post<SemanticNode>('/mdm-v57/graph/node', data);
   },
 
   async addGraphEdge(data: AddEdgeRequest): Promise<ApiResponse<SemanticEdge>> {
-    return apiClient.master.post<SemanticEdge>('/mdm-v57/graph/edge', data);
+    return apiClient.masterData.post<SemanticEdge>('/mdm-v57/graph/edge', data);
   },
 
   async getNeighbors(
@@ -145,17 +145,17 @@ export const semanticSearchApi = {
     if (params?.depth !== undefined) qs.set('depth', String(params.depth));
     if (params?.relation) qs.set('relation', params.relation);
     const s = qs.toString();
-    return apiClient.master.get<SemanticNode[]>(
+    return apiClient.masterData.get<SemanticNode[]>(
       `/mdm-v57/graph/neighbors/${id}${s ? `?${s}` : ''}`
     );
   },
 
   async getCommunity(id: string): Promise<ApiResponse<Community>> {
-    return apiClient.master.get<Community>(`/mdm-v57/graph/community/${id}`);
+    return apiClient.masterData.get<Community>(`/mdm-v57/graph/community/${id}`);
   },
 
   async findShortestPath(data: FindPathRequest): Promise<ApiResponse<ShortestPath>> {
-    return apiClient.master.post<ShortestPath>('/mdm-v57/graph/path', data);
+    return apiClient.masterData.post<ShortestPath>('/mdm-v57/graph/path', data);
   },
 
   async getSubgraph(params?: {
@@ -168,7 +168,7 @@ export const semanticSearchApi = {
     if (params?.depth !== undefined) qs.set('depth', String(params.depth));
     if (params?.entity_type) qs.set('entity_type', params.entity_type);
     const s = qs.toString();
-    return apiClient.master.get<{ nodes: SemanticNode[]; edges: SemanticEdge[] }>(
+    return apiClient.masterData.get<{ nodes: SemanticNode[]; edges: SemanticEdge[] }>(
       `/mdm-v57/graph/subgraph${s ? `?${s}` : ''}`
     );
   },
@@ -177,7 +177,7 @@ export const semanticSearchApi = {
     texts: string[];
     model?: string;
   }): Promise<ApiResponse<{ embeddings: number[][]; model: string }>> {
-    return apiClient.master.post<{ embeddings: number[][]; model: string }>(
+    return apiClient.masterData.post<{ embeddings: number[][]; model: string }>(
       '/mdm-v57/graph/embeddings',
       data
     );
@@ -187,55 +187,55 @@ export const semanticSearchApi = {
     algorithm?: 'louvain' | 'label_propagation';
     resolution?: number;
   }): Promise<ApiResponse<Community[]>> {
-    return apiClient.master.post<Community[]>('/mdm-v57/graph/communities', data || {});
+    return apiClient.masterData.post<Community[]>('/mdm-v57/graph/communities', data || {});
   },
 
   // ===== 语义搜索 =====
   async indexEntity(
     data: IndexEntityRequest
   ): Promise<ApiResponse<{ indexed: boolean; embedding_id?: string }>> {
-    return apiClient.master.post<{ indexed: boolean; embedding_id?: string }>(
+    return apiClient.masterData.post<{ indexed: boolean; embedding_id?: string }>(
       '/mdm-v57/search/index',
       data
     );
   },
 
   async searchSemantic(data: SemanticSearchRequest): Promise<ApiResponse<SemanticSearchResult[]>> {
-    return apiClient.master.post<SemanticSearchResult[]>('/mdm-v57/search/semantic', data);
+    return apiClient.masterData.post<SemanticSearchResult[]>('/mdm-v57/search/semantic', data);
   },
 
   async searchHybrid(data: HybridSearchRequest): Promise<ApiResponse<SemanticSearchResult[]>> {
-    return apiClient.master.post<SemanticSearchResult[]>('/mdm-v57/search/hybrid', data);
+    return apiClient.masterData.post<SemanticSearchResult[]>('/mdm-v57/search/hybrid', data);
   },
 
   async reindexAll(): Promise<ApiResponse<{ reindexed: number; duration_ms: number }>> {
-    return apiClient.master.post<{ reindexed: number; duration_ms: number }>(
+    return apiClient.masterData.post<{ reindexed: number; duration_ms: number }>(
       '/mdm-v57/search/reindex',
       {}
     );
   },
 
   async getSearchStats(): Promise<ApiResponse<SemanticSearchStats>> {
-    return apiClient.master.get<SemanticSearchStats>('/mdm-v57/search/stats');
+    return apiClient.masterData.get<SemanticSearchStats>('/mdm-v57/search/stats');
   },
 
   async removeFromIndex(id: string): Promise<ApiResponse<{ removed: boolean }>> {
-    return apiClient.master.delete<{ removed: boolean }>(`/mdm-v57/search/index/${id}`);
+    return apiClient.masterData.delete<{ removed: boolean }>(`/mdm-v57/search/index/${id}`);
   },
 
   // ===== 智能标签 =====
   async createTag(data: CreateTagRequest): Promise<ApiResponse<SemanticTag>> {
-    return apiClient.master.post<SemanticTag>('/mdm-v57/tags', data);
+    return apiClient.masterData.post<SemanticTag>('/mdm-v57/tags', data);
   },
 
   async applyTag(data: ApplyTagRequest): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.post<{ success: boolean }>('/mdm-v57/tag/apply', data);
+    return apiClient.masterData.post<{ success: boolean }>('/mdm-v57/tag/apply', data);
   },
 
   async autoTag(
     data: AutoTagRequest
   ): Promise<ApiResponse<Array<{ tag_id: string; tag_name: string; confidence: number }>>> {
-    return apiClient.master.post<Array<{ tag_id: string; tag_name: string; confidence: number }>>(
+    return apiClient.masterData.post<Array<{ tag_id: string; tag_name: string; confidence: number }>>(
       '/mdm-v57/tag/auto',
       data
     );
@@ -245,7 +245,7 @@ export const semanticSearchApi = {
     entityType: GraphEntityType,
     id: string
   ): Promise<ApiResponse<SemanticTag[]>> {
-    return apiClient.master.get<SemanticTag[]>(`/mdm-v57/tags/entity/${entityType}/${id}`);
+    return apiClient.masterData.get<SemanticTag[]>(`/mdm-v57/tags/entity/${entityType}/${id}`);
   },
 
   async getEntitiesByTag(
@@ -258,28 +258,28 @@ export const semanticSearchApi = {
     if (params?.page !== undefined) qs.set('page', String(params.page));
     if (params?.pageSize !== undefined) qs.set('page_size', String(params.pageSize));
     const s = qs.toString();
-    return apiClient.master.get<{
+    return apiClient.masterData.get<{
       items: Array<{ id: string; name: string; type: string }>;
       total: number;
     }>(`/mdm-v57/entities/tag/${tag}${s ? `?${s}` : ''}`);
   },
 
   async removeTag(id: string): Promise<ApiResponse<{ success: boolean }>> {
-    return apiClient.master.delete<{ success: boolean }>(`/mdm-v57/tag/${id}`);
+    return apiClient.masterData.delete<{ success: boolean }>(`/mdm-v57/tag/${id}`);
   },
 
   async listTags(params?: { query?: string }): Promise<ApiResponse<SemanticTag[]>> {
     const qs = new URLSearchParams();
     if (params?.query) qs.set('q', params.query);
     const s = qs.toString();
-    return apiClient.master.get<SemanticTag[]>(`/mdm-v57/tags${s ? `?${s}` : ''}`);
+    return apiClient.masterData.get<SemanticTag[]>(`/mdm-v57/tags${s ? `?${s}` : ''}`);
   },
 
   async suggestTags(
     entityType: GraphEntityType,
     id: string
   ): Promise<ApiResponse<TagSuggestion[]>> {
-    return apiClient.master.get<TagSuggestion[]>(
+    return apiClient.masterData.get<TagSuggestion[]>(
       `/mdm-v57/tags/suggest?entity_type=${entityType}&id=${id}`
     );
   },

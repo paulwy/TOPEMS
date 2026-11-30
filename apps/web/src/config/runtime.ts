@@ -67,8 +67,6 @@ const config: RuntimeConfig = {
     workflow: getEnv('VITE_FLOW_SERVICE_URL', '/api/core/flow'),
     flow: getEnv('VITE_FLOW_SERVICE_URL', '/api/core/flow'),
     file: getEnv('VITE_FILE_SERVICE_URL', '/api/core/file'),
-    /** @deprecated 推荐使用标准名 `master-data`，master 将在后续版本移除 */
-    master: getEnv('VITE_MASTER_SERVICE_URL', '/api/master-data'),
     'master-data': getEnv('VITE_MASTER_SERVICE_URL', '/api/master-data'),
     // V514-2: 后端实际注册 /api/core/api/migrations/*（migration_routes 自身带 /api 前缀 + unified-core nest /api/core），
     // 旧值 /api/core/migration 导致 /api/core/migration/migrations/* 404，已对齐
@@ -95,8 +93,7 @@ const config: RuntimeConfig = {
     scm: getEnv('VITE_SCM_SERVICE_URL', '/api/scm'),
     wms: getEnv('VITE_WMS_SERVICE_URL', '/api/wms'),
     tms: getEnv('VITE_TMS_SERVICE_URL', '/api/tms'),
-    aps: getEnv('VITE_APS_SERVICE_URL', '/api/mes'),
-    /** aps 无独立服务：已并入 mes，直连 /api/mes（兼容层 /api/aps 已退役） */
+    /** aps 无独立服务：已并入 mes，统一用 apiClient.mes（/api/mes）；aps 客户端键 2026-11-30 移除 */
     srm: getEnv('VITE_SRM_SERVICE_URL', '/api/srm'),
     qms: getEnv('VITE_QMS_SERVICE_URL', '/api/qms'),
     lims: getEnv('VITE_LIMS_SERVICE_URL', '/api/lims'),

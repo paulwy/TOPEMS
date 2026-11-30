@@ -150,12 +150,12 @@ export const masterDataSuppliersApi = {
   list: async (
     params?: MasterDataSupplierListParams
   ): Promise<ApiResponse<MasterDataSupplierListResponse>> => {
-    return apiClient.master.get<MasterDataSupplierListResponse>('/suppliers', { params });
+    return apiClient.masterData.get<MasterDataSupplierListResponse>('/suppliers', { params });
   },
 
   /** GET /api/master-data/suppliers/:id —— 详情 */
   get: async (id: string): Promise<ApiResponse<MasterDataSupplier>> => {
-    return apiClient.master.get<MasterDataSupplier>(`/suppliers/${id}`);
+    return apiClient.masterData.get<MasterDataSupplier>(`/suppliers/${id}`);
   },
 
   /** POST /api/master-data/suppliers —— 创建 */
@@ -163,7 +163,7 @@ export const masterDataSuppliersApi = {
     data: CreateMasterDataSupplierRequest
   ): Promise<ApiResponse<MasterDataSupplier>> => {
     const payload = await fillCategoryFromCode(data);
-    return apiClient.master.post<MasterDataSupplier>('/suppliers', payload);
+    return apiClient.masterData.post<MasterDataSupplier>('/suppliers', payload);
   },
 
   /** PATCH /api/master-data/suppliers/:id —— 部分更新（注意是 PATCH 不是 PUT） */
@@ -172,12 +172,12 @@ export const masterDataSuppliersApi = {
     data: UpdateMasterDataSupplierRequest
   ): Promise<ApiResponse<MasterDataSupplier>> => {
     const payload = await fillCategoryFromCode(data);
-    return apiClient.master.patch<MasterDataSupplier>(`/suppliers/${id}`, payload);
+    return apiClient.masterData.patch<MasterDataSupplier>(`/suppliers/${id}`, payload);
   },
 
   /** DELETE /api/master-data/suppliers/:id —— 软删（list 不再出现，GET :id 返回 404） */
   delete: async (id: string): Promise<ApiResponse<unknown>> => {
-    return apiClient.master.delete<unknown>(`/suppliers/${id}`);
+    return apiClient.masterData.delete<unknown>(`/suppliers/${id}`);
   },
 };
 

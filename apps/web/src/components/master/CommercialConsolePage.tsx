@@ -40,7 +40,7 @@ import {
   type SLAMeasurement,
   type SLAIncident,
   type UsageSummary,
-} from '@/api/master/commercial';
+} from '@/api/master-data/commercial';
 import i18n from '@/i18n';
 
 const t = (key: string): string => i18n.t(`master.commercial.${key}`);
