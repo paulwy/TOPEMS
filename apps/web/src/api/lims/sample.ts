@@ -7,7 +7,7 @@ import type {
   CreateSampleRequest,
   UpdateSampleRequest,
   LifecycleStage,
-  LifecycleEvent,
+  SampleLifecycleRecord,
   CreateLifecycleEventRequest,
   TransitionStageRequest,
   SampleTraceability,
@@ -68,14 +68,26 @@ export const sampleApi = {
     });
   },
 
-  getSampleLifecycle: async (sampleId: string): Promise<ApiResponse<LifecycleEvent[]>> => {
+  getSampleLifecycle: async (
+    sampleId: string
+  ): Promise<ApiResponse<SampleLifecycleRecord[]>> => {
+    // 契约对齐：后端 GET /samples/{id}/lifecycle 返回 SampleLifecycleRecord
     return apiClient.lims.get(`/samples/${sampleId}/lifecycle`);
   },
 
   recordLifecycleEvent: async (
     data: CreateLifecycleEventRequest
-  ): Promise<ApiResponse<LifecycleEvent>> => {
-    return apiClient.lims.post('/samples/lifecycle-event', data);
+  ): Promise<ApiResponse<SampleLifecycleRecord>> => {
+    // 契约对齐：后端真实路由为 POST /samples/lifecycle（此前写成 /samples/lifecycle-event，实测 404）；
+    // 请求体按 CreateLifecycleRecordRequest 映射：stage→lifecycle_stage、description→stage_description、remarks→notes
+    return apiClient.lims.post('/samples/lifecycle', {
+      sample_id: data.sample_id,
+      lifecycle_stage: data.stage,
+      stage_description: data.description,
+      operator: data.operator,
+      notes: data.remarks,
+      location: data.location,
+    });
   },
 
   transitionSampleStage: async (
