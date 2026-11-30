@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""权限码三端对账（BE 强制点 ↔ FE 声明 ↔ DB core_permissions）。
+
+背景
+----
+权限码在本仓有三个落点：
+  1) DB   public.core_permissions.code        —— 运行时权威（RBAC 判定读它）
+  2) BE   svc/lib 里的 require_permission / check_permission / has_permission 字面量
+  3) FE   apps/web/src/config/permissions.ts 的 generated 块（由迁移生成）
+          + core_menus.permissions->>'permission'（菜单可见性依赖它）
+
+已有工具只覆盖其中两段：
+  - scripts/ci/gen-permissions.mjs       迁移 ↔ FE 常量（--check 已接入 lefthook）
+  - scripts/ci/check-menu-permission-codes.mjs  菜单权限 ⊆ DB（需 DSN）
+
+**缺的是 BE 这一段**。BE 里写了一个库里没有的码，后果不是"报错"而是静默失效：
+非超管用户永远 403（superuser 走短路所以开发和联调时看不出来）；反过来库里有的码
+BE 从不校验，则是"配了权限但拦不住"。这两类都只能靠集合比对发现。
+
+用法
+----
+  python3 scripts/audit_permission_consistency.py                 # 离线（DB 取 FE 生成块口径）
+  python3 scripts/audit_permission_consistency.py --verify-db --dsn "dbname=topems_prod"
+  python3 scripts/audit_permission_consistency.py --gate           # 门禁（有 BE 缺失即 exit 1）
+  python3 scripts/audit_permission_consistency.py --json
+
+退出码：0 通过 / 1 门禁失败 / 2 要求连库但连不上
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+FE_PERMISSIONS_TS = os.path.join(ROOT, 'apps', 'web', 'src', 'config', 'permissions.ts')
+
+# BE 的权限强制入口。新增入口时把函数名加进来，否则会漏检。
+BE_CALLS = (
+    'require_permission',
+    'require_any_permission',
+    'check_permission',
+    'check_permission_with_scope',
+    'check_permission_superuser',
+    'has_permission',
+)
+
+CODE_RE = re.compile(r'^[a-z][a-z0-9_\-]*(?::[a-z0-9_\-]+)+$')
+LITERAL_RE = re.compile(r'"([a-z][a-z0-9_:\-]{2,})"')
+
+SKIP_DIRS = {'target', 'node_modules', '.git', 'dist', 'build', '.next'}
+
+
+def _iter_files(base: str, exts: tuple[str, ...]):
+    for dirpath, dirnames, filenames in os.walk(os.path.join(ROOT, base)):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for name in filenames:
+            if name.endswith(exts):
+                yield os.path.join(dirpath, name)
+
+
+def _call_bodies(text: str, func: str):
+    """返回某个调用的括号内文本（按括号配平截取，支持多行）。"""
+    for m in re.finditer(re.escape(func) + r'\s*\(', text):
+        # 跳过函数定义（`pub fn require_permission(`）
+        head = text[max(0, m.start() - 8):m.start()]
+        if re.search(r'\bfn\s+$', head):
+            continue
+        i = m.end()
+        depth, j = 1, i
+        while j < len(text) and depth > 0:
+            ch = text[j]
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+            j += 1
+        yield text[i:j]
+
+
+CFG_TEST_RE = re.compile(r'#\[cfg\(test\)\]')
+SECURITY_ATTR_RE = re.compile(r'security\(\(\s*"BearerAuth"\s*=\s*\[([^\]]*)\]')
+
+
+def _strip_test_modules(text: str) -> str:
+    """砍掉文件里的 #[cfg(test)] 段（Rust 惯例放在文件末尾）。
+
+    不这么做，测试里造权限的字符串会被当成生产强制点——实测 13 条"缺失"里
+    有 9 条是测试夹具（data:read、tenant:manage、iam:users_read …）。
+    """
+    m = CFG_TEST_RE.search(text)
+    return text[:m.start()] if m else text
+
+
+def scan_backend() -> dict:
+    """扫描 BE 强制点。test 代码单独统计，不进门禁；OpenAPI 注解另算一类。"""
+    prod, tests, annotations = {}, {}, {}
+    files = list(_iter_files('svc', ('.rs',))) + list(_iter_files('lib', ('.rs',)))
+    for path in files:
+        try:
+            raw = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        rel = os.path.relpath(path, ROOT)
+        is_test = '/tests/' in '/' + rel or rel.endswith('_test.rs') or 'tests.rs' in rel
+        text = raw if is_test else _strip_test_modules(raw)
+        for m in SECURITY_ATTR_RE.finditer(text):
+            for lit in LITERAL_RE.findall(m.group(1)):
+                if CODE_RE.match(lit):
+                    annotations.setdefault(lit, set()).add(rel)
+        for func in BE_CALLS:
+            for body in _call_bodies(text, func):
+                for lit in LITERAL_RE.findall(body):
+                    if not CODE_RE.match(lit):
+                        continue
+                    bucket = tests if is_test else prod
+                    bucket.setdefault(lit, set()).add(rel)
+    return {
+        'prod': {k: sorted(v) for k, v in prod.items()},
+        'test': {k: sorted(v) for k, v in tests.items()},
+        'annotations': {k: sorted(v) for k, v in annotations.items()},
+    }
+
+
+def load_fe_declared() -> set:
+    """FE 声明口径：permissions.ts 的 generated 块。
+
+    该块与迁移的一致性由 scripts/ci/gen-permissions.mjs --check 保证（lefthook
+    perm-codegen 钩子），所以离线时可以用它代表「迁移里的码」。
+    """
+    if not os.path.exists(FE_PERMISSIONS_TS):
+        return set()
+    text = open(FE_PERMISSIONS_TS, encoding='utf-8', errors='replace').read()
+    begin = text.find('// <generated:core-permission-codes')
+    end = text.find('// </generated:core-permission-codes')
+    block = text[begin:end] if begin >= 0 and end > begin else text
+    return {c for c in re.findall(r"'([a-z][a-z0-9_:\-]+)'", block) if CODE_RE.match(c)}
+
+
+def load_db_codes(dsn: str | None) -> tuple[set, str | None, str]:
+    if not dsn:
+        return set(), None, 'none'
+    try:
+        out = subprocess.run(
+            ['psql', dsn, '-Atc', 'select code from public.core_permissions order by 1'],
+            capture_output=True, text=True, timeout=60,
+        )
+    except Exception as exc:  # noqa: BLE001
+        return set(), str(exc), 'error'
+    if out.returncode != 0:
+        return set(), out.stderr.strip()[:400], 'error'
+    return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None, 'ok'
+
+
+def load_menu_permissions(dsn: str) -> tuple[set, str | None]:
+    sql = ("select distinct permissions->>'permission' from public.core_menus "
+           "where deleted_at is null and coalesce(permissions->>'permission','') <> ''")
+    out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        return set(), out.stderr.strip()[:400]
+    return {line.strip() for line in out.stdout.splitlines() if line.strip()}, None
+
+
+def audit(dsn: str | None) -> dict:
+    be = scan_backend()
+    fe = load_fe_declared()
+    db, db_err, db_state = load_db_codes(dsn)
+
+    # 离线：拿 FE 生成块当权威代理（它 ≡ 迁移）
+    authority = db if db_state == 'ok' else fe
+    authority_label = 'db' if db_state == 'ok' else 'fe_generated(from migrations)'
+
+    be_codes = set(be['prod'])
+    report = {
+        'authority': authority_label,
+        'db_state': db_state,
+        'db_error': db_err,
+        'counts': {
+            'authority': len(authority),
+            'be_prod': len(be_codes),
+            'be_test': len(be['test']),
+            'fe_declared': len(fe),
+        },
+        'be_calls': {},
+        'gaps': {},
+    }
+    report['be_calls'] = {k: len(v) for k, v in sorted(be['prod'].items())}
+
+    report['gaps']['be_missing_in_authority'] = sorted(be_codes - authority)
+    report['gaps']['fe_missing_in_authority'] = sorted(fe - authority)
+    report['gaps']['authority_missing_in_fe'] = sorted(authority - fe)
+    report['gaps']['authority_unused_by_be'] = sorted(authority - be_codes)
+    # OpenAPI 注解里的权限清单也要能对上库；对不上属文档漂移（不阻断，但会误导前端与联调）
+    ann = set(be['annotations'])
+    report['counts']['be_annotations'] = len(ann)
+    report['gaps']['annotations_missing_in_authority'] = sorted(ann - authority)
+
+    if db_state == 'ok':
+        # 「能写不能读」：同资源有 create/update/delete 却没有任何 read。
+        # 不是硬错误（有些写操作没有列表页），但科目表这种就是真缺口，列出来供人工判读。
+        sql = r'''
+            with split as (
+              select (regexp_match(code, '^(.*):(read|create|update|delete|write|approve|export|import|view|list|manage)$'))[1] as res,
+                     (regexp_match(code, '^(.*):(read|create|update|delete|write|approve|export|import|view|list|manage)$'))[2] as act
+                from public.core_permissions
+            )
+            select res from split where res is not null group by res
+            having count(*) filter (where act in ('create','update','delete')) > 0
+               and count(*) filter (where act = 'read') = 0
+            order by 1
+        '''
+        out = subprocess.run(['psql', dsn, '-Atc', sql], capture_output=True, text=True, timeout=60)
+        if out.returncode == 0:
+            report['gaps']['write_without_read'] = [x for x in out.stdout.split() if x]
+
+        menus, menu_err = load_menu_permissions(dsn)
+        if menu_err:
+            report['menu_error'] = menu_err
+        else:
+            report['counts']['menu_permissions'] = len(menus)
+            report['gaps']['menu_missing_in_db'] = sorted(menus - db)
+    return report
+
+
+def print_report(r: dict) -> None:
+    tag = '[PERM]'
+    print(f'{tag} 权威口径 = {r["authority"]}')
+    c = r['counts']
+    print(f'{tag} 计数: 权威 {c["authority"]} / BE 生产 {c["be_prod"]} / BE 测试 {c["be_test"]}'
+          f' / FE 声明 {c["fe_declared"]}'
+          + (f' / 菜单权限 {c["menu_permissions"]}' if 'menu_permissions' in c else ''))
+    g = r['gaps']
+    keys = [
+        ('be_missing_in_authority', 'BE 用了但库里没有（非超管恒 403，最高危）'),
+        ('fe_missing_in_authority', 'FE 声明了但库里没有'),
+        ('authority_missing_in_fe', '库里有但 FE 生成块没有（gen-permissions 漂移）'),
+        ('menu_missing_in_db', '菜单引用了不存在的权限码'),
+        ('annotations_missing_in_authority',
+         'OpenAPI 注解写了库里没有的码（文档漂移，不阻断；真实鉴权看 require/check_permission）'),
+        ('write_without_read', '同资源有写无读（能改不能看，需人工判读）'),
+    ]
+    for k, label in keys:
+        vals = g.get(k) or []
+        if vals:
+            print(f'\n### {label} — {len(vals)} 项')
+            for v in vals[:60]:
+                print(f'  - {v}')
+            if len(vals) > 60:
+                print(f'  … 其余 {len(vals) - 60} 项见 --json')
+    unused = g.get('authority_unused_by_be') or []
+    print(f'\n### 库里存在但 BE 从不校验 — {len(unused)} 项（含菜单/前端专用码，仅提示）')
+    for v in unused[:10]:
+        print(f'  - {v}')
+    if len(unused) > 10:
+        print(f'  … 其余 {len(unused) - 10} 项见 --json')
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--dsn')
+    ap.add_argument('--verify-db', action='store_true', help='要求连库（无 DSN 即失败）')
+    ap.add_argument('--gate', action='store_true')
+    ap.add_argument('--json', action='store_true')
+    args = ap.parse_args()
+
+    dsn = args.dsn or os.environ.get('TOPEMS_AUDIT_DSN')
+    if args.verify_db and not dsn:
+        print('[PERM] FAIL: 要求连库但没有 DSN（--dsn / TOPEMS_AUDIT_DSN）', file=sys.stderr)
+        return 2
+
+    r = audit(dsn)
+    if args.json:
+        print(json.dumps(r, ensure_ascii=False, indent=2))
+    else:
+        print_report(r)
+
+    if not args.gate:
+        return 0
+
+    if r['db_state'] == 'error':
+        print(f'\n[GATE] FAIL: 连库失败：{r["db_error"]}', file=sys.stderr)
+        return 2
+
+    blocking = []
+    for key in ('be_missing_in_authority', 'fe_missing_in_authority',
+                'authority_missing_in_fe', 'menu_missing_in_db'):
+        vals = r['gaps'].get(key) or []
+        if vals:
+            blocking.append(f'{key}={len(vals)}')
+    if blocking:
+        print('\n[GATE] FAIL: ' + '/'.join(blocking), file=sys.stderr)
+        return 1
+    ann = len(r['gaps'].get('annotations_missing_in_authority') or [])
+    if ann:
+        print(f'[GATE] 提示: OpenAPI 注解另有 {ann} 个码不在库里（文档漂移，不阻断）', file=sys.stderr)
+    scope = 'DB' if r['db_state'] == 'ok' else '迁移生成块（离线）'
+    print(f'\n[GATE] PASS: 权限码三端一致（口径 {scope}）', file=sys.stderr)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

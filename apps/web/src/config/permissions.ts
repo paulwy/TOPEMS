@@ -1217,6 +1217,7 @@ export const CORE_PERMISSION_CODES: string[] = [
   'finance:account:update',
   'finance:accounting_subject:create',
   'finance:accounting_subject:delete',
+  'finance:accounting_subject:read',
   'finance:accounting_subject:update',
   'finance:admin',
   'finance:approval_config:create',

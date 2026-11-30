@@ -369,6 +369,15 @@ pre-commit:
       glob: "{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}"
       run: python3 scripts/audit_migration_state.py --gate
 
+    # [Gate PERM-3WAY] 权限码三端对账（2026-11-30）：BE 强制点 ↔ FE 声明 ↔ DB core_permissions。
+    # 最危险的一类是「BE 用了库里没有的码」：不报错、只让非超管恒 403（超管短路所以联调看不出来）。
+    # 实测抓到 finance:accounting_subject:read —— 三个角色能建能改能删却打不开科目列表。
+    # 离线时以 FE 生成块（≡迁移）为权威代理；连库校验在 pre-push 的 perm-3way-db。
+    perm-3way:
+      tags: permission security
+      glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
+      run: python3 scripts/audit_permission_consistency.py --gate
+
     # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
     baseline-integrity:
       tags: database migrations
@@ -729,6 +738,18 @@ pre-push:
           exit 0
         fi
         python3 scripts/audit_migration_state.py --gate
+
+    # [Gate PERM-3WAY-DB] 权限码对账连库版：以 public.core_permissions 为权威，顺带校验菜单权限。
+    # 无 DSN 时 SKIP+WARN（与 menu-db-verify 口径一致），有 DSN 但存在 BE 引用缺失码即阻断。
+    perm-3way-db:
+      tags: permission security database
+      glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate PERM-3WAY-DB] SKIP\033[0m 未配置 DSN，跳过权限码连库校验\n'
+          exit 0
+        fi
+        python3 scripts/audit_permission_consistency.py --verify-db --gate
 
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
