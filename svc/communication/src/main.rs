@@ -16,6 +16,7 @@ where
 }
 
 mod im;
+mod im_service;
 mod im_location;
 mod mail;
 mod models;
