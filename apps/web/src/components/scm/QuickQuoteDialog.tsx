@@ -28,6 +28,8 @@ interface QuickQuoteDialogProps {
   inquiryNo?: string;
   supplierId: string;
   supplierName: string;
+  /** 传入则进入改价模式：预填这份报价的单价，提交走 replace（T69） */
+  quoteId?: string;
   onClose: () => void;
   onDone: () => void;
 }
@@ -47,9 +49,11 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
   inquiryNo,
   supplierId,
   supplierName,
+  quoteId,
   onClose,
   onDone,
 }) => {
+  const editing = Boolean(quoteId);
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -62,16 +66,33 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await inquiryQuickQuote.lines(inquiryId);
-      if (!res.success || !res.data) {
-        throw new Error(res.message || '读取询价明细失败');
+      const [linesRes, detailRes] = await Promise.all([
+        inquiryQuickQuote.lines(inquiryId),
+        quoteId ? inquiryQuickQuote.detail(inquiryId, quoteId) : Promise.resolve(null),
+      ]);
+      if (!linesRes.success || !linesRes.data) {
+        throw new Error(linesRes.message || '读取询价明细失败');
       }
-      setLines(res.data);
+      setLines(linesRes.data);
       const init: Record<string, string> = {};
-      res.data.forEach((line) => {
-        init[line.inquiryItemId] =
-          line.targetPrice == null ? '' : String(line.targetPrice);
-      });
+      if (detailRes && detailRes.success && detailRes.data) {
+        // 改价：优先用原报价单价，缺失的行退回目标价
+        const quoted = new Map(
+          detailRes.data.items.map((item) => [item.inquiryItemId, item.unitPrice])
+        );
+        linesRes.data.forEach((line) => {
+          const value = quoted.get(line.inquiryItemId);
+          init[line.inquiryItemId] =
+            value != null ? String(value) : line.targetPrice == null ? '' : String(line.targetPrice);
+        });
+        setDeliveryDays(detailRes.data.deliveryDays != null ? String(detailRes.data.deliveryDays) : '');
+      } else {
+        linesRes.data.forEach((line) => {
+          init[line.inquiryItemId] =
+            line.targetPrice == null ? '' : String(line.targetPrice);
+        });
+        setDeliveryDays('');
+      }
       setPrices(init);
     } catch (err) {
       setLines([]);
@@ -79,11 +100,10 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [inquiryId]);
+  }, [inquiryId, quoteId]);
 
   useEffect(() => {
     if (open) {
-      setDeliveryDays('');
       void load();
     } else {
       setLines([]);
@@ -127,23 +147,25 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
           inquiryItemId: row.line.inquiryItemId,
           unitPrice: Number(row.price),
         }));
-      const res = await inquiryQuickQuote.create(inquiryId, {
-        supplierId,
+      const payload = {
         items,
         deliveryDays: deliveryDays.trim() ? Number(deliveryDays) : undefined,
-        submit: true,
-      });
+      };
+      const res =
+        editing && quoteId
+          ? await inquiryQuickQuote.replace(inquiryId, quoteId, payload)
+          : await inquiryQuickQuote.create(inquiryId, { ...payload, supplierId, submit: true });
       if (!res.success || !res.data) {
-        throw new Error(res.message || '录入报价失败');
+        throw new Error(res.message || (editing ? '修改报价失败' : '录入报价失败'));
       }
       addNotification({
-        title: '报价已录入',
+        title: editing ? '报价已更新' : '报价已录入',
         message: `${supplierName} · ${res.data.quoteNo} · 合计 ${fmt(res.data.totalAmount)}`,
         type: 'success',
       });
       onDone();
     } catch (err) {
-      setError((err as { message?: string })?.message || '录入报价失败');
+      setError((err as { message?: string })?.message || (editing ? '修改报价失败' : '录入报价失败'));
     } finally {
       setSaving(false);
     }
@@ -157,7 +179,8 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
       fullWidth
     >
       <DialogTitle>
-        录入报价{supplierName ? ` · ${supplierName}` : ''}
+        {editing ? '修改报价' : '录入报价'}
+        {supplierName ? ` · ${supplierName}` : ''}
         {inquiryNo ? `（${inquiryNo}）` : ''}
       </DialogTitle>
       <DialogContent dividers>
@@ -170,8 +193,9 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Alert severity='info'>
-              单价按目标价预填，按实际情况修改后提交。提交后该供应商立即计入「已提交」，
-              可回到比价弹窗定标。
+              {editing
+                ? '这是该供应商已提交的报价，改完直接保存即覆盖原报价；定标之后不能再改。'
+                : '单价按目标价预填，按实际情况修改后提交。提交后该供应商立即计入「已提交」，可回到比价弹窗定标。'}
             </Alert>
             <TableContainer>
               <Table size='small'>
@@ -258,7 +282,7 @@ const QuickQuoteDialog: React.FC<QuickQuoteDialogProps> = ({
           disabled={saving || loading || lines.length === 0 || invalid}
           onClick={() => void handleSubmit()}
         >
-          提交报价
+          {editing ? '保存修改' : '提交报价'}
         </Button>
       </DialogActions>
     </Dialog>

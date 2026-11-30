@@ -6,11 +6,15 @@ import QuickQuoteDialog from '@/components/scm/QuickQuoteDialog';
 
 const lines = vi.fn();
 const create = vi.fn();
+const detail = vi.fn();
+const replace = vi.fn();
 
 vi.mock('@/api/scm/inquiryQuickQuote', () => ({
   inquiryQuickQuote: {
     lines: (...args: unknown[]) => lines(...args),
     create: (...args: unknown[]) => create(...args),
+    detail: (...args: unknown[]) => detail(...args),
+    replace: (...args: unknown[]) => replace(...args),
   },
 }));
 
@@ -97,5 +101,55 @@ describe('QuickQuoteDialog', () => {
     fireEvent.change(screen.getByDisplayValue('5000'), { target: { value: '' } });
     const submit = screen.getByText('提交报价').closest('button') as HTMLButtonElement;
     await waitFor(() => expect(submit.disabled).toBe(true));
+  });
+
+  it('改价模式预填原报价单价，保存走 replace', async () => {
+    lines.mockResolvedValue({ success: true, data: [baseLine], message: '' });
+    detail.mockResolvedValue({
+      success: true,
+      data: {
+        quoteId: 'q1',
+        quoteNo: 'QT-1',
+        supplierId: 'sup-1',
+        status: 'submitted',
+        totalAmount: 24000,
+        deliveryDays: 20,
+        items: [{ inquiryItemId: baseLine.inquiryItemId, unitPrice: 1200 }],
+      },
+      message: '',
+    });
+    replace.mockResolvedValue({
+      success: true,
+      data: { quoteId: 'q1', quoteNo: 'QT-1', status: 'submitted', totalAmount: 22000, lineCount: 1 },
+      message: '',
+    });
+    const onDone = vi.fn();
+    render(
+      <QuickQuoteDialog
+        open
+        inquiryId='inq-1'
+        inquiryNo='RFQ-1'
+        supplierId='sup-1'
+        supplierName='河北恒力'
+        quoteId='q1'
+        onClose={vi.fn()}
+        onDone={onDone}
+      />
+    );
+
+    // 原报价 1200 覆盖目标价 5000
+    await waitFor(() => expect(screen.getByDisplayValue('1200')).toBeTruthy());
+    fireEvent.change(screen.getByDisplayValue('1200'), { target: { value: '1100' } });
+    fireEvent.click(screen.getByText('保存修改'));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    const [inquiryId, quoteId, payload] = replace.mock.calls[0];
+    expect(inquiryId).toBe('inq-1');
+    expect(quoteId).toBe('q1');
+    expect(payload).toMatchObject({
+      items: [{ inquiryItemId: baseLine.inquiryItemId, unitPrice: 1100 }],
+    });
+    expect(create).not.toHaveBeenCalled();
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
 });

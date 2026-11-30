@@ -46,6 +46,7 @@ pub mod purchase_order_status;
 pub mod purchase_requisition;
 pub mod purchase_requisition_approval_status;
 pub mod purchase_requisition_status;
+pub mod quote_revision;
 pub mod requisition_auto_convert;
 pub mod scm_plugin;
 pub mod settings;
@@ -146,4 +147,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(requisition_auto_convert::create_routes())
         .merge(inquiry_quote_gap::create_routes())
         .merge(inquiry_quick_quote::create_routes())
+        .merge(quote_revision::create_routes())
 }
