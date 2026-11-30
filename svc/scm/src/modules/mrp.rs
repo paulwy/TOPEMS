@@ -230,7 +230,7 @@ pub struct MaterialRequirementSummary {
     pub suggested_total: f64,
 }
 
-fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+pub(crate) fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
         "suggestion_number": row.try_get::<String, _>("suggestion_number").ok(),
@@ -253,6 +253,174 @@ fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value 
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
         "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
     })
+}
+
+/// 执行一次 MRP 运算并把结果落成建议。
+///
+/// 抽出来是为了让「临时算一次」（compute_mrp）和「计划归档运算」（计划的 calculate）
+/// 走同一套 SQL，口径不会两处漂移。plan_id 为 Some 时本次生成的建议全部归属该计划，
+/// 且清理旧草稿时只清没有归属的那些，不动别的计划已经归档的建议。
+pub(crate) async fn compute_into(
+    txn: &mut sqlx::PgConnection,
+    tenant: Uuid,
+    locale: &str,
+    req: &MrpComputeRequest,
+    plan_id: Option<Uuid>,
+) -> Result<(Vec<serde_json::Value>, String), String> {
+    let forecast_days = req.forecast_days.unwrap_or(30);
+    let safety_factor = req.safety_stock_factor.unwrap_or(1.2);
+    let include_sales = req.include_sales_orders.unwrap_or(true);
+    let include_forecast = req.include_forecast.unwrap_or(true);
+
+    // T45：旧批次清理由 draft 扩到 pending——新建议以 pending 落库（可被确认），
+    // 重新运算时同样视为"未处理草稿"，避免多轮运算把列表越堆越长
+    let clear_result = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status IN ('draft','pending') AND deleted_at IS NULL AND tenant_id = $1::uuid AND ($2::uuid IS NULL OR plan_id IS NULL)"
+    ))
+    .bind(tenant)
+    .bind(plan_id)
+    .execute(&mut *txn)
+    .await;
+
+    if let Err(e) = clear_result {
+        tracing::error!("清理草稿建议失败: {}", e);
+        return Err(format!("清理草稿建议失败: {e}"));
+    }
+
+    let now = Utc::now();
+    let suggestion_number = format!("MRP{}", now.format("%Y%m%d%H%M%S"));
+
+    let insert_result = sqlx::query(
+        only_own_schema_query!("scm", r#"
+        INSERT INTO scm.mrp_suggestions 
+        (id, suggestion_number, material_code, material_name, specification, unit,
+         current_stock, required_quantity, suggested_quantity, 
+         supplier_id, supplier_name, lead_time_days,
+         suggested_order_date, suggested_delivery_date, status, source_type,
+         remarks, created_at, updated_at, tenant_id, plan_id)
+        SELECT 
+            gen_random_uuid(),
+            $1 || '_' || ROW_NUMBER() OVER (),
+            COALESCE(m.material_code, 'UNKNOWN'),
+            COALESCE(CASE WHEN $8 = 'en' THEN COALESCE(m.name_en, m.material_name) ELSE m.material_name END, '未知物料'),
+            m.specification,
+            m.unit,
+            COALESCE(i.quantity, 0) as current_stock,
+            (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) as required_quantity,
+            GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) as suggested_quantity,
+            s.supplier_id as supplier_id,
+            s.name as supplier_name,
+            s.lead_time_days,
+            CASE 
+                WHEN s.lead_time_days IS NOT NULL THEN CURRENT_DATE + (s.lead_time_days * INTERVAL '1 day')
+                ELSE CURRENT_DATE + INTERVAL '7 days'
+            END as suggested_delivery_date,
+            CURRENT_DATE as suggested_order_date,
+            $9 as status,
+            CASE 
+                WHEN COALESCE(sales_orders.total, 0) > 0 AND COALESCE(forecast.total, 0) > 0 THEN 'both'
+                WHEN COALESCE(sales_orders.total, 0) > 0 THEN 'sales_order'
+                ELSE 'forecast'
+            END as source_type,
+            '系统自动生成' as remarks,
+            $3,
+            $3,
+            $7::uuid,
+            $10::uuid
+        FROM master_data.materials m
+        LEFT JOIN (
+            SELECT material_code, SUM(quantity) as total
+            FROM erp.sales_order_items
+            WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
+              AND deleted_at IS NULL
+              AND $4 = true
+              AND tenant_id = $7::uuid
+            GROUP BY material_code
+        ) sales_orders ON m.material_code = sales_orders.material_code
+        LEFT JOIN (
+            SELECT material_code, SUM(quantity) as total
+            FROM scm.demand_forecast
+            WHERE forecast_date >= CURRENT_DATE 
+              AND forecast_date <= CURRENT_DATE + ($5 || ' days')::INTERVAL
+              AND $6 = true
+              AND tenant_id = $7::uuid
+              AND deleted_at IS NULL
+            GROUP BY material_code
+        ) forecast ON m.material_code = forecast.material_code
+        LEFT JOIN (
+            SELECT material_code, SUM(available_quantity) as quantity
+            FROM wms.inventory
+            WHERE tenant_id = $7::uuid
+              AND deleted_at IS NULL
+            GROUP BY material_code
+        ) i ON m.material_code = i.material_code
+        LEFT JOIN (
+            -- T46：优先用供应商-物料维护关系；未维护时回退到该物料最近一次采购的供应商，
+            -- 否则生成的采购建议没有供应商，转采购申请后再也转不出订单。
+            SELECT DISTINCT ON (src.material_code)
+                   src.material_code, src.supplier_id, src.name, src.lead_time_days
+            FROM (
+                SELECT sp.material_code as material_code,
+                       sp.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
+                       s.lead_time_days as lead_time_days,
+                       0 as source_rank
+                FROM scm.supplier_products sp
+                JOIN scm.suppliers s ON sp.supplier_id = s.id
+                WHERE s.status = 'active'
+                  AND s.tenant_id = $7::uuid
+                  AND sp.material_code IS NOT NULL
+                  AND sp.deleted_at IS NULL
+                UNION ALL
+                SELECT pi.product_code as material_code,
+                       po.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s2.name_en, s2.name) ELSE s2.name END as name,
+                       s2.lead_time_days as lead_time_days,
+                       1 as source_rank
+                FROM scm.purchase_items pi
+                JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
+                JOIN scm.suppliers s2 ON s2.id = po.supplier_id
+                WHERE pi.deleted_at IS NULL
+                  AND pi.product_code IS NOT NULL
+                  AND po.tenant_id = $7::uuid
+            ) src
+            ORDER BY src.material_code, src.source_rank
+        ) s ON m.material_code = s.material_code
+        WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
+          -- T45：库存已覆盖需求时建议量为 0，这类建议没有执行价值，不再落库
+          AND GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) > 0
+          AND m.tenant_id = $7::uuid
+          AND m.deleted_at IS NULL
+          AND COALESCE(m.status, 'active') = 'active'
+        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
+                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
+                  source_type, source_order_id, remarks, created_at, updated_at
+        "#, "master_data", "wms", "erp"),
+    )
+    .bind(&suggestion_number)
+    .bind(safety_factor)
+    .bind(now.naive_utc())
+    .bind(include_sales)
+    .bind(forecast_days)
+    .bind(include_forecast)
+    .bind(tenant)
+    .bind(locale)
+    .bind(MrpSuggestionStatus::Pending.as_db_str())
+    .bind(plan_id)
+    .fetch_all(&mut *txn)
+    .await;
+
+    let items = insert_result.map_err(|e| {
+        tracing::error!("MRP计算失败: {}", e);
+        format!("MRP计算失败: {e}")
+    })?;
+
+    Ok((
+        items.iter().map(mrp_suggestion_row_to_json).collect(),
+        suggestion_number,
+    ))
 }
 
 #[utoipa::path(
@@ -587,6 +755,7 @@ pub async fn delete_suggestion(
     ),
     tag = "SCM"
 )]
+
 pub async fn compute_mrp(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -611,171 +780,30 @@ pub async fn compute_mrp(
     let request_data = serde_json::to_value(&req).ok();
     let forecast_days = req.forecast_days.unwrap_or(30);
     let safety_factor = req.safety_stock_factor.unwrap_or(1.2);
-    let include_sales = req.include_sales_orders.unwrap_or(true);
-    let include_forecast = req.include_forecast.unwrap_or(true);
-
-    // T45：旧批次清理由 draft 扩到 pending——新建议以 pending 落库（可被确认），
-    // 重新运算时同样视为"未处理草稿"，避免多轮运算把列表越堆越长
-    let clear_result = sqlx::query(only_own_schema_query!(
-        "scm",
-        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status IN ('draft','pending') AND tenant_id = $1::uuid"
-    ))
-    .bind(tenant_bind)
-    .execute(&mut **txn)
-    .await;
-
-    if let Err(e) = clear_result {
-        tracing::error!("清理草稿建议失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
-    }
-
-    let now = Utc::now();
-    let suggestion_number = format!("MRP{}", now.format("%Y%m%d%H%M%S"));
-
-    let insert_result = sqlx::query(
-        only_own_schema_query!("scm", r#"
-        INSERT INTO scm.mrp_suggestions 
-        (id, suggestion_number, material_code, material_name, specification, unit,
-         current_stock, required_quantity, suggested_quantity, 
-         supplier_id, supplier_name, lead_time_days,
-         suggested_order_date, suggested_delivery_date, status, source_type,
-         remarks, created_at, updated_at, tenant_id)
-        SELECT 
-            gen_random_uuid(),
-            $1 || '_' || ROW_NUMBER() OVER (),
-            COALESCE(m.material_code, 'UNKNOWN'),
-            COALESCE(CASE WHEN $8 = 'en' THEN COALESCE(m.name_en, m.material_name) ELSE m.material_name END, '未知物料'),
-            m.specification,
-            m.unit,
-            COALESCE(i.quantity, 0) as current_stock,
-            (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) as required_quantity,
-            GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) as suggested_quantity,
-            s.supplier_id as supplier_id,
-            s.name as supplier_name,
-            s.lead_time_days,
-            CASE 
-                WHEN s.lead_time_days IS NOT NULL THEN CURRENT_DATE + (s.lead_time_days * INTERVAL '1 day')
-                ELSE CURRENT_DATE + INTERVAL '7 days'
-            END as suggested_delivery_date,
-            CURRENT_DATE as suggested_order_date,
-            $9 as status,
-            CASE 
-                WHEN COALESCE(sales_orders.total, 0) > 0 AND COALESCE(forecast.total, 0) > 0 THEN 'both'
-                WHEN COALESCE(sales_orders.total, 0) > 0 THEN 'sales_order'
-                ELSE 'forecast'
-            END as source_type,
-            '系统自动生成' as remarks,
-            $3,
-            $3,
-            $7::uuid
-        FROM master_data.materials m
-        LEFT JOIN (
-            SELECT material_code, SUM(quantity) as total
-            FROM erp.sales_order_items
-            WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
-              AND deleted_at IS NULL
-              AND $4 = true
-              AND tenant_id = $7::uuid
-            GROUP BY material_code
-        ) sales_orders ON m.material_code = sales_orders.material_code
-        LEFT JOIN (
-            SELECT material_code, SUM(quantity) as total
-            FROM scm.demand_forecast
-            WHERE forecast_date >= CURRENT_DATE 
-              AND forecast_date <= CURRENT_DATE + ($5 || ' days')::INTERVAL
-              AND $6 = true
-              AND tenant_id = $7::uuid
-              AND deleted_at IS NULL
-            GROUP BY material_code
-        ) forecast ON m.material_code = forecast.material_code
-        LEFT JOIN (
-            SELECT material_code, SUM(available_quantity) as quantity
-            FROM wms.inventory
-            WHERE tenant_id = $7::uuid
-              AND deleted_at IS NULL
-            GROUP BY material_code
-        ) i ON m.material_code = i.material_code
-        LEFT JOIN (
-            -- T46：优先用供应商-物料维护关系；未维护时回退到该物料最近一次采购的供应商，
-            -- 否则生成的采购建议没有供应商，转采购申请后再也转不出订单。
-            SELECT DISTINCT ON (src.material_code)
-                   src.material_code, src.supplier_id, src.name, src.lead_time_days
-            FROM (
-                SELECT sp.material_code as material_code,
-                       sp.supplier_id as supplier_id,
-                       CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
-                       s.lead_time_days as lead_time_days,
-                       0 as source_rank
-                FROM scm.supplier_products sp
-                JOIN scm.suppliers s ON sp.supplier_id = s.id
-                WHERE s.status = 'active'
-                  AND s.tenant_id = $7::uuid
-                  AND sp.material_code IS NOT NULL
-                  AND sp.deleted_at IS NULL
-                UNION ALL
-                SELECT pi.product_code as material_code,
-                       po.supplier_id as supplier_id,
-                       CASE WHEN $8='en' THEN COALESCE(s2.name_en, s2.name) ELSE s2.name END as name,
-                       s2.lead_time_days as lead_time_days,
-                       1 as source_rank
-                FROM scm.purchase_items pi
-                JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
-                JOIN scm.suppliers s2 ON s2.id = po.supplier_id
-                WHERE pi.deleted_at IS NULL
-                  AND pi.product_code IS NOT NULL
-                  AND po.tenant_id = $7::uuid
-            ) src
-            ORDER BY src.material_code, src.source_rank
-        ) s ON m.material_code = s.material_code
-        WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
-          -- T45：库存已覆盖需求时建议量为 0，这类建议没有执行价值，不再落库
-          AND GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) > 0
-          AND m.tenant_id = $7::uuid
-          AND m.deleted_at IS NULL
-          AND COALESCE(m.status, 'active') = 'active'
-        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
-                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
-                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
-                  source_type, source_order_id, remarks, created_at, updated_at
-        "#, "master_data", "wms", "erp"),
-    )
-    .bind(&suggestion_number)
-    .bind(safety_factor)
-    .bind(now.naive_utc())
-    .bind(include_sales)
-    .bind(forecast_days)
-    .bind(include_forecast)
-    .bind(tenant_bind)
-    .bind(locale)
-    .bind(MrpSuggestionStatus::Pending.as_db_str())
-    .fetch_all(&mut **txn)
-    .await;
-
-    let items = match insert_result {
-        Ok(items) => items,
-        Err(e) => {
-            tracing::error!("MRP计算失败: {}", e);
-            log_audit_event(
-                &state.system_pool,
-                "compute".to_string(),
-                "mrp_suggestion".to_string(),
-                None,
-                None,
-                None,
-                None,
-                request_data,
-                None,
-                "error".to_string(),
-                Some(e.to_string()),
-                &headers,
-            )
-            .await;
-            return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
-        }
-    };
-
-    let items_json: Vec<serde_json::Value> = items.iter().map(mrp_suggestion_row_to_json).collect();
-    let count = items.len() as i64;
+    let (items_json, batch_no) =
+        match compute_into(&mut **txn, tenant_bind, locale, &req, None).await {
+            Ok((items, batch)) => (items, batch),
+            Err(e) => {
+                tracing::error!("MRP计算失败: {}", e);
+                log_audit_event(
+                    &state.system_pool,
+                    "compute".to_string(),
+                    "mrp_suggestion".to_string(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    request_data,
+                    None,
+                    "error".to_string(),
+                    Some(e),
+                    &headers,
+                )
+                .await;
+                return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
+            }
+        };
+    let count = items_json.len() as i64;
     let response_data = Some(serde_json::json!({ "generated_count": count }));
 
     // T45：0 条建议时必须能解释原因，否则页面只显示"生成0条"等于不可用。
@@ -829,7 +857,7 @@ pub async fn compute_mrp(
             "total_items": material_count,
             "purchase_suggestions": count,
             "production_suggestions": 0,
-            "plan_id": suggestion_number,
+            "plan_id": batch_no,
             "message": message,
             "forecast_days": forecast_days,
             "safety_stock_factor": safety_factor,

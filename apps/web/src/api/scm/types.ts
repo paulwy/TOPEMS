@@ -276,13 +276,18 @@ export interface SupplierEvaluationQueryParams extends PaginationParams {
  */
 export interface MrpPlan {
   id: string;
+  /** 计划号，形如 MP-20261201-0001（后端生成，前端只读） */
+  plan_no: string;
   plan_name: string;
-  plan_code?: string;
   start_date: string;
   end_date: string;
-  status: string;
+  status: 'draft' | 'calculated' | 'cancelled' | string;
+  /** 运算参数快照：forecast_days / safety_stock_factor / include_sales_orders / include_forecast */
+  parameters?: Record<string, unknown> | null;
+  /** 最近一次运算生成的建议条数 */
+  suggestion_count: number;
+  calculated_at?: string | null;
   description?: string;
-  calculated_at?: string;
   created_by?: string;
   created_at: string;
   updated_at: string;
@@ -290,23 +295,50 @@ export interface MrpPlan {
 
 export interface CreateMrpPlanRequest {
   plan_name: string;
-  plan_code?: string;
-  start_date: string;
-  end_date: string;
+  start_date?: string;
+  end_date?: string;
+  forecast_days?: number;
+  safety_stock_factor?: number;
+  include_sales_orders?: boolean;
+  include_forecast?: boolean;
   description?: string;
 }
 
 export interface UpdateMrpPlanRequest {
   plan_name?: string;
-  plan_code?: string;
   start_date?: string;
   end_date?: string;
-  status?: string;
   description?: string;
+  forecast_days?: number;
+  safety_stock_factor?: number;
+  include_sales_orders?: boolean;
+  include_forecast?: boolean;
 }
 
 export interface MrpPlanQueryParams extends PaginationParams {
   status?: string;
+  search?: string;
+}
+
+/** 计划详情：计划头 + 该计划名下的建议 + 状态分布 */
+export interface MrpPlanDetail {
+  plan: MrpPlan;
+  suggestions: MrpSuggestion[];
+  total: number;
+  stats: {
+    total: number;
+    pending: number;
+    confirmed: number;
+  };
+}
+
+/** 计划运算结果 */
+export interface MrpPlanCalculateResult {
+  plan: MrpPlan;
+  generated_count: number;
+  suggestions: MrpSuggestion[];
+  batch_no: string;
+  message?: string;
 }
 
 export interface MrpSuggestion {

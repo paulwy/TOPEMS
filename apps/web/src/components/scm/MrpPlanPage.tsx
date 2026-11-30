@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -10,17 +11,27 @@ import {
   DialogContentText,
   DialogTitle,
   FormControlLabel,
+  IconButton,
   Stack,
   Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
-import { Calculator, ListChecks, Plus } from 'lucide-react';
+import { Calculator, ListChecks, Plus, RefreshCw, Trash2, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
 import { scmApi } from '@/api/scm';
 import type { MrpComputeResult } from '@/api/scm/mrpSuggestion';
+import type { CreateMrpPlanRequest, MrpPlan } from '@/api/scm/types';
+import MrpPlanSuggestionsDialog from '@/components/scm/MrpPlanSuggestionsDialog';
 import { useNotificationStore } from '@/store';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { designTokens } from '@/theme/tokens';
@@ -28,19 +39,64 @@ import i18n from '@/i18n';
 
 const ct = designTokens.colors;
 
+const planStatusChip = (status: string) => {
+  const map: Record<
+    string,
+    { label: string; color: 'default' | 'primary' | 'success' | 'warning' | 'error' }
+  > = {
+    draft: { label: i18n.t('scm.mrp_plan_page.k72'), color: 'default' },
+    calculated: { label: i18n.t('scm.mrp_plan_page.k71'), color: 'success' },
+    cancelled: { label: i18n.t('scm.mrp_plan_page.k73'), color: 'error' },
+  };
+  const conf = map[status] ?? { label: status, color: 'default' as const };
+  return (
+    <Chip
+      size='small'
+      variant='outlined'
+      label={conf.label}
+      color={conf.color}
+    />
+  );
+};
+
 /**
- * MRP 运算页（T45）
+ * MRP 计划与运算（T51）
  *
- * 此页此前是一个"假 CRUD"：schema 字段是 plan_code/plan_name/start_date/end_date，
- * 但 API 全部指向 /mrp/suggestions —— 新建会触发一次运算、行内"运算"实际去确认建议，
- * 列表里所有计划字段都是空的。这里改为真正的运算工作台：
- * 填参数 → 执行运算 → 看统计与输入诊断 → 进建议列表。
+ * T45 把这一页从"假 CRUD"改成了临时运算工作台：填参数 → 算一次 → 看统计。
+ * 但算完就没了，没法留档、没法复盘"上次是按什么参数算出这些建议的"。
+ * T51 补上计划这一层：
+ *   新建计划（期间 + 参数快照）→ 在计划上运算 → 结果归属该计划 → 可回看建议明细。
+ * 临时试算与导入预测保留在下方，用作快速验证数据时跑一把。
  */
 const MrpPlanPage: React.FC = () => {
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
   const { addNotification } = useNotificationStore();
 
+  // ---- 计划列表 ----
+  const [plans, setPlans] = useState<MrpPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState('');
+  const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
+
+  // ---- 新建计划 ----
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createForm, setCreateForm] = useState<CreateMrpPlanRequest & { remark?: string }>({
+    plan_name: '',
+    start_date: '',
+    end_date: '',
+    forecast_days: 30,
+    safety_stock_factor: 1.2,
+    include_sales_orders: true,
+    include_forecast: true,
+    remark: '',
+  });
+
+  // ---- 建议明细 ----
+  const [detailPlanId, setDetailPlanId] = useState<string | null>(null);
+
+  // ---- 快速试算 ----
   const [forecastDays, setForecastDays] = useState('30');
   const [safetyFactor, setSafetyFactor] = useState('1.2');
   const [includeSales, setIncludeSales] = useState(true);
@@ -49,6 +105,7 @@ const MrpPlanPage: React.FC = () => {
   const [result, setResult] = useState<MrpComputeResult | null>(null);
   const [errorText, setErrorText] = useState('');
 
+  // ---- 需求预测 ----
   const [forecastOpen, setForecastOpen] = useState(false);
   const [forecastForm, setForecastForm] = useState({
     material_code: '',
@@ -56,6 +113,180 @@ const MrpPlanPage: React.FC = () => {
     forecast_date: '',
   });
   const [savingForecast, setSavingForecast] = useState(false);
+
+  const loadPlans = useCallback(async () => {
+    setPlansLoading(true);
+    setPlansError('');
+    try {
+      const res = await scmApi.mrpPlans.list({ page: 1, page_size: 50 });
+      if (res.success) {
+        const data = res.data as unknown as { items?: MrpPlan[]; plans?: MrpPlan[] };
+        setPlans(data?.items ?? data?.plans ?? []);
+      } else {
+        setPlansError(res.message || i18n.t('scm.mrp_plan_page.k75'));
+      }
+    } catch (err) {
+      setPlansError(err instanceof Error ? err.message : i18n.t('scm.mrp_plan_page.k75'));
+    } finally {
+      setPlansLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadPlans();
+  }, [loadPlans]);
+
+  const handleCreate = async () => {
+    if (!createForm.plan_name.trim()) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k50'),
+        message: i18n.t('scm.mrp_plan_page.k64'),
+      });
+      return;
+    }
+    if (createForm.start_date && createForm.end_date && createForm.end_date < createForm.start_date) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k50'),
+        message: i18n.t('scm.mrp_plan_page.k65'),
+      });
+      return;
+    }
+    setCreating(true);
+    try {
+      const res = await scmApi.mrpPlans.create({
+        plan_name: createForm.plan_name.trim(),
+        start_date: createForm.start_date || undefined,
+        end_date: createForm.end_date || undefined,
+        forecast_days: Number(createForm.forecast_days) || 30,
+        safety_stock_factor: Number(createForm.safety_stock_factor) || 1.2,
+        include_sales_orders: createForm.include_sales_orders,
+        include_forecast: createForm.include_forecast,
+        description: createForm.remark?.trim() || undefined,
+      });
+      if (res.success) {
+        addNotification({
+          type: 'success',
+          title: t('scm.mrp_plan_page.k66'),
+          message: res.data?.plan_no ?? '',
+        });
+        setCreateOpen(false);
+        setCreateForm({
+          plan_name: '',
+          start_date: '',
+          end_date: '',
+          forecast_days: 30,
+          safety_stock_factor: 1.2,
+          include_sales_orders: true,
+          include_forecast: true,
+          remark: '',
+        });
+        await loadPlans();
+      } else {
+        addNotification({
+          type: 'error',
+          title: t('scm.mrp_plan_page.k50'),
+          message: res.message || '',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k50'),
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCalculate = async (plan: MrpPlan) => {
+    setBusyPlanId(plan.id);
+    try {
+      const res = await scmApi.mrpPlans.calculate(plan.id);
+      if (res.success) {
+        addNotification({
+          type: 'success',
+          title: t('scm.mrp_plan_page.k67'),
+          message: res.data?.message ?? '',
+        });
+        await loadPlans();
+      } else {
+        addNotification({
+          type: 'error',
+          title: t('scm.mrp_plan_page.k67'),
+          message: res.message || '',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k67'),
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
+
+  const handleCancelPlan = async (plan: MrpPlan) => {
+    setBusyPlanId(plan.id);
+    try {
+      const res = await scmApi.mrpPlans.cancel(plan.id);
+      if (res.success) {
+        addNotification({
+          type: 'success',
+          title: t('scm.mrp_plan_page.k68'),
+          message: plan.plan_no,
+        });
+        await loadPlans();
+      } else {
+        addNotification({
+          type: 'error',
+          title: t('scm.mrp_plan_page.k61'),
+          message: res.message || '',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k61'),
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
+
+  const handleDeletePlan = async (plan: MrpPlan) => {
+    setBusyPlanId(plan.id);
+    try {
+      const res = await scmApi.mrpPlans.delete(plan.id);
+      if (res.success) {
+        addNotification({
+          type: 'success',
+          title: t('scm.mrp_plan_page.k69'),
+          message: plan.plan_no,
+        });
+        await loadPlans();
+      } else {
+        addNotification({
+          type: 'error',
+          title: t('scm.mrp_plan_page.k62'),
+          message: res.message || '',
+        });
+      }
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        title: t('scm.mrp_plan_page.k62'),
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setBusyPlanId(null);
+    }
+  };
 
   const handleRun = async () => {
     setRunning(true);
@@ -174,7 +405,7 @@ const MrpPlanPage: React.FC = () => {
             variant='body2'
             color='text.secondary'
           >
-            {t('scm.mrp_plan_page.k30')}
+            {t('scm.mrp_plan_page.k49')}
           </Typography>
         </Box>
         <Stack
@@ -195,9 +426,153 @@ const MrpPlanPage: React.FC = () => {
           >
             {t('scm.mrp_plan_page.k27')}
           </Button>
+          <Button
+            variant='contained'
+            startIcon={<Plus size={16} />}
+            onClick={() => setCreateOpen(true)}
+          >
+            {t('scm.mrp_plan_page.k50')}
+          </Button>
         </Stack>
       </Stack>
 
+      {/* 计划列表 */}
+      <Box
+        sx={{
+          p: 2.5,
+          border: `1px solid ${ct.border.default}`,
+          borderRadius: 1,
+          mb: 2,
+        }}
+      >
+        <Stack
+          direction='row'
+          sx={{ mb: 1.5, alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <Typography variant='subtitle1'>{t('scm.mrp_plan_page.k48')}</Typography>
+          <Tooltip title={t('scm.mrp_plan_page.k76')}>
+            <span>
+              <IconButton
+                size='small'
+                disabled={plansLoading}
+                onClick={() => void loadPlans()}
+              >
+                <RefreshCw size={16} />
+              </IconButton>
+            </span>
+          </Tooltip>
+        </Stack>
+
+        {plansError && (
+          <Alert
+            severity='error'
+            sx={{ mb: 2 }}
+          >
+            {plansError}
+          </Alert>
+        )}
+
+        {plansLoading && plans.length === 0 ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : plans.length === 0 ? (
+          <Alert severity='info'>{t('scm.mrp_plan_page.k51')}</Alert>
+        ) : (
+          <TableContainer sx={{ border: `1px solid ${ct.border.default}`, borderRadius: 1 }}>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('scm.mrp_plan_page.k52')}</TableCell>
+                  <TableCell>{t('scm.mrp_plan_page.k53')}</TableCell>
+                  <TableCell>{t('scm.mrp_plan_page.k54')}</TableCell>
+                  <TableCell>{t('scm.mrp_plan_page.k55')}</TableCell>
+                  <TableCell align='right'>{t('scm.mrp_plan_page.k56')}</TableCell>
+                  <TableCell>{t('scm.mrp_plan_page.k57')}</TableCell>
+                  <TableCell align='right'>{t('scm.mrp_plan_page.k58')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {plans.map((plan) => {
+                  const busy = busyPlanId === plan.id;
+                  const cancelled = plan.status === 'cancelled';
+                  return (
+                    <TableRow key={plan.id}>
+                      <TableCell>{plan.plan_no}</TableCell>
+                      <TableCell>{plan.plan_name}</TableCell>
+                      <TableCell>
+                        {plan.start_date} ~ {plan.end_date}
+                      </TableCell>
+                      <TableCell>{planStatusChip(plan.status)}</TableCell>
+                      <TableCell align='right'>{plan.suggestion_count}</TableCell>
+                      <TableCell>
+                        {plan.calculated_at
+                          ? new Date(plan.calculated_at).toLocaleString('zh-CN')
+                          : '-'}
+                      </TableCell>
+                      <TableCell align='right'>
+                        <Stack
+                          direction='row'
+                          spacing={0.5}
+                          sx={{ justifyContent: 'flex-end' }}
+                        >
+                          <Button
+                            size='small'
+                            variant='text'
+                            startIcon={<Calculator size={14} />}
+                            disabled={busy || cancelled}
+                            onClick={() => void handleCalculate(plan)}
+                          >
+                            {busy ? t('scm.mrp_plan_page.k74') : t('scm.mrp_plan_page.k59')}
+                          </Button>
+                          <Button
+                            size='small'
+                            variant='text'
+                            disabled={busy}
+                            onClick={() => setDetailPlanId(plan.id)}
+                          >
+                            {t('scm.mrp_plan_page.k60')}
+                          </Button>
+                          <Tooltip title={t('scm.mrp_plan_page.k61')}>
+                            <span>
+                              <IconButton
+                                size='small'
+                                aria-label={t('scm.mrp_plan_page.k61')}
+                                disabled={busy || cancelled}
+                                onClick={() => void handleCancelPlan(plan)}
+                              >
+                                <XCircle size={16} />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                          <Tooltip title={t('scm.mrp_plan_page.k62')}>
+                            <span>
+                              <IconButton
+                                size='small'
+                                aria-label={t('scm.mrp_plan_page.k62')}
+                                disabled={busy}
+                                onClick={() => {
+                                  if (window.confirm(i18n.t('scm.mrp_plan_page.k63'))) {
+                                    void handleDeletePlan(plan);
+                                  }
+                                }}
+                              >
+                                <Trash2 size={16} />
+                              </IconButton>
+                            </span>
+                          </Tooltip>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </Box>
+
+      {/* 快速试算 */}
       <Box
         sx={{
           p: 2.5,
@@ -208,9 +583,16 @@ const MrpPlanPage: React.FC = () => {
       >
         <Typography
           variant='subtitle1'
-          sx={{ mb: 1.5 }}
+          sx={{ mb: 0.5 }}
         >
           {t('scm.mrp_plan_page.k11')}
+        </Typography>
+        <Typography
+          variant='body2'
+          color='text.secondary'
+          sx={{ mb: 1.5 }}
+        >
+          {t('scm.mrp_plan_page.k77')}
         </Typography>
         <Stack
           direction={{ xs: 'column', md: 'row' }}
@@ -323,6 +705,137 @@ const MrpPlanPage: React.FC = () => {
         </Box>
       )}
 
+      {/* 新建计划 */}
+      <Dialog
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>{t('scm.mrp_plan_page.k50')}</DialogTitle>
+        <DialogContent>
+          <DialogContentText sx={{ mb: 2 }}>{t('scm.mrp_plan_page.k78')}</DialogContentText>
+          <Stack spacing={2}>
+            <TextField
+              label={t('scm.mrp_plan_page.k53')}
+              size='small'
+              required
+              value={createForm.plan_name}
+              onChange={(e) =>
+                setCreateForm((prev) => ({ ...prev, plan_name: e.target.value }))
+              }
+            />
+            <Stack
+              direction='row'
+              spacing={2}
+            >
+              <TextField
+                label={t('scm.mrp_plan_page.k79')}
+                size='small'
+                type='date'
+                value={createForm.start_date ?? ''}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, start_date: e.target.value }))
+                }
+                slotProps={{ inputLabel: { shrink: true } } as const}
+                sx={{ flex: 1 }}
+              />
+              <TextField
+                label={t('scm.mrp_plan_page.k80')}
+                size='small'
+                type='date'
+                value={createForm.end_date ?? ''}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({ ...prev, end_date: e.target.value }))
+                }
+                slotProps={{ inputLabel: { shrink: true } } as const}
+                sx={{ flex: 1 }}
+              />
+            </Stack>
+            <Stack
+              direction='row'
+              spacing={2}
+            >
+              <TextField
+                label={t('scm.mrp_plan_page.k12')}
+                size='small'
+                type='number'
+                value={createForm.forecast_days ?? 30}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    forecast_days: Number(e.target.value) || 30,
+                  }))
+                }
+                sx={{ flex: 1 }}
+              />
+              <TextField
+                label={t('scm.mrp_plan_page.k13')}
+                size='small'
+                type='number'
+                value={createForm.safety_stock_factor ?? 1.2}
+                onChange={(e) =>
+                  setCreateForm((prev) => ({
+                    ...prev,
+                    safety_stock_factor: Number(e.target.value) || 1.2,
+                  }))
+                }
+                sx={{ flex: 1 }}
+              />
+            </Stack>
+            <Stack
+              direction='row'
+              spacing={2}
+            >
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={createForm.include_sales_orders ?? true}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({
+                        ...prev,
+                        include_sales_orders: e.target.checked,
+                      }))
+                    }
+                  />
+                }
+                label={t('scm.mrp_plan_page.k14')}
+              />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={createForm.include_forecast ?? true}
+                    onChange={(e) =>
+                      setCreateForm((prev) => ({ ...prev, include_forecast: e.target.checked }))
+                    }
+                  />
+                }
+                label={t('scm.mrp_plan_page.k15')}
+              />
+            </Stack>
+            <TextField
+              label={t('scm.mrp_plan_page.k81')}
+              size='small'
+              multiline
+              minRows={2}
+              value={createForm.remark ?? ''}
+              onChange={(e) => setCreateForm((prev) => ({ ...prev, remark: e.target.value }))}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreateOpen(false)}>{t('scm.mrp_plan_page.k9')}</Button>
+          <Button
+            variant='contained'
+            disabled={creating}
+            onClick={() => void handleCreate()}
+          >
+            {t('scm.mrp_plan_page.k70')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 需求预测导入 */}
       <Dialog
         open={forecastOpen}
         onClose={() => setForecastOpen(false)}
@@ -371,6 +884,12 @@ const MrpPlanPage: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <MrpPlanSuggestionsDialog
+        open={detailPlanId !== null}
+        planId={detailPlanId}
+        onClose={() => setDetailPlanId(null)}
+      />
     </Box>
   );
 };
