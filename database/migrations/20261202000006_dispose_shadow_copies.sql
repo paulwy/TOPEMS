@@ -22,7 +22,7 @@ BEGIN
             RAISE EXCEPTION 'public.qa_ehs_hazards 有 % 行，不是空副本，拒绝改名（需人工判读来源）', n;
         END IF;
         EXECUTE 'ALTER TABLE public.qa_ehs_hazards RENAME TO _deprecated_qa_ehs_hazards_20261130';
-        moved := moved || 'public.qa_ehs_hazards';
+        moved := array_append(moved, 'public.qa_ehs_hazards');
     END IF;
 
     -- 2) qms.qa_ehs_hazards（integration 注释已明确"原直写 qms 为错写表"）
@@ -32,7 +32,7 @@ BEGIN
             RAISE EXCEPTION 'qms.qa_ehs_hazards 有 % 行，不是空副本，拒绝改名', n;
         END IF;
         EXECUTE 'ALTER TABLE qms.qa_ehs_hazards RENAME TO _deprecated_qa_ehs_hazards_20261130';
-        moved := moved || 'qms.qa_ehs_hazards';
+        moved := array_append(moved, 'qms.qa_ehs_hazards');
     END IF;
 
     -- 3) flow.core_menus / flow.core_menu_groups（权威在 public）
@@ -42,7 +42,7 @@ BEGIN
             RAISE EXCEPTION 'flow.core_menus 有 % 行，不是空副本，拒绝改名', n;
         END IF;
         EXECUTE 'ALTER TABLE flow.core_menus RENAME TO _deprecated_core_menus';
-        moved := moved || 'flow.core_menus';
+        moved := array_append(moved, 'flow.core_menus');
     END IF;
 
     IF to_regclass('flow.core_menu_groups') IS NOT NULL THEN
@@ -51,7 +51,7 @@ BEGIN
             RAISE EXCEPTION 'flow.core_menu_groups 有 % 行，不是空副本，拒绝改名', n;
         END IF;
         EXECUTE 'ALTER TABLE flow.core_menu_groups RENAME TO _deprecated_core_menu_groups';
-        moved := moved || 'flow.core_menu_groups';
+        moved := array_append(moved, 'flow.core_menu_groups');
     END IF;
 
     RAISE NOTICE '影子副本已改名（观察期一周，无查询后再 DROP）：%', array_to_string(moved, ', ');
