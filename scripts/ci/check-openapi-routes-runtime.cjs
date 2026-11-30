@@ -19,11 +19,19 @@
  * 安全性：只发 OPTIONS，不写任何数据、不触发业务逻辑，可对生产只读执行。
  *
  * 用法：
- *   node scripts/ci/check-openapi-routes-runtime.mjs --base https://www.topmap.net
- *   node scripts/ci/check-openapi-routes-runtime.mjs --spec docs/api/openapi.json --report-only
- *   node scripts/ci/check-openapi-routes-runtime.mjs --base http://127.0.0.1:8099 --module erp
+ *   node scripts/ci/check-openapi-routes-runtime.cjs --base https://www.topmap.net
+ *   node scripts/ci/check-openapi-routes-runtime.cjs --spec docs/api/openapi.json --report-only
+ *   node scripts/ci/check-openapi-routes-runtime.cjs --base http://127.0.0.1:8099 --module erp
+ *
+ * 基线棘轮（推荐用于发布后验收 / 定时巡检）：
+ *   node scripts/ci/check-openapi-routes-runtime.cjs --base https://www.topmap.net \
+ *     --baseline scripts/ci/openapi-routes-known-phantoms.json
+ *   # 首次生成 / 修复后收紧：
+ *   node scripts/ci/check-openapi-routes-runtime.cjs --base https://www.topmap.net \
+ *     --baseline scripts/ci/openapi-routes-known-phantoms.json --update-baseline
  *
  * 退出码：发现幻影端点（文档有、路由无）→ 1；仅「路由有、文档无」→ 0（提示级）。
+ *         提供 --baseline 时只对「基线外新增」判失败。
  */
 
 'use strict';
@@ -46,6 +54,8 @@ const MODULE_FILTER = arg('module', '');
 const CONCURRENCY = Number(arg('concurrency', 8));
 const TIMEOUT_MS = Number(arg('timeout', 15000));
 const REPORT_ONLY = Boolean(arg('report-only', false));
+const BASELINE_PATH = arg('baseline', null);
+const UPDATE_BASELINE = Boolean(arg('update-baseline', false));
 const JSON_OUT = arg('json', null);
 const UA = 'Mozilla/5.0 (topems-openapi-routes-check)';
 const TENANT = '00000000-0000-0000-0000-000000000001';
@@ -175,11 +185,54 @@ async function pool(items, limit, worker) {
     for (const r of errors.slice(0, 20)) console.log(`  ${r.path}  ${r.error}`);
   }
 
+  // ── 基线棘轮：已登记的已知幻影不阻断，新出现的才 fail ──────────────
+  const phantomKeys = phantoms.flatMap((r) => r.phantom.map((m) => `${r.path} ${m}`));
+  let known = new Set();
+  if (BASELINE_PATH && fs.existsSync(BASELINE_PATH)) {
+    try {
+      const b = JSON.parse(fs.readFileSync(BASELINE_PATH, 'utf8'));
+      known = new Set(Array.isArray(b) ? b : b.known || []);
+    } catch (e) {
+      console.error(`基线文件解析失败（按空基线处理）：${e.message}`);
+    }
+  }
+  if (UPDATE_BASELINE && BASELINE_PATH) {
+    fs.mkdirSync(require('path').dirname(BASELINE_PATH), { recursive: true });
+    fs.writeFileSync(
+      BASELINE_PATH,
+      JSON.stringify(
+        {
+          note: '已知的「spec 声明、路由未挂」幻影端点。修复后请重跑 --update-baseline 收紧。',
+          updated_at: new Date().toISOString().slice(0, 10),
+          known: phantomKeys.sort(),
+        },
+        null,
+        2,
+      ) + '\n',
+    );
+    console.log(`\n已写入基线 ${BASELINE_PATH}（${phantomKeys.length} 条）`);
+  }
+
+  const fresh = phantomKeys.filter((k) => !known.has(k));
+  const stale = [...known].filter((k) => !phantomKeys.includes(k));
+
+  if (BASELINE_PATH && known.size) {
+    console.log(`\n基线命中 ${phantomKeys.length - fresh.length} 条；新出现 ${fresh.length} 条；已修复待收紧 ${stale.length} 条`);
+    if (fresh.length) {
+      console.log('== 新增幻影（基线外，需处理）==');
+      for (const k of fresh) console.log(`  ${k}`);
+    }
+    if (stale.length) {
+      console.log('== 基线内已消失（可 --update-baseline 收紧）==');
+      for (const k of stale.slice(0, 20)) console.log(`  ${k}`);
+    }
+  }
+
   if (JSON_OUT) {
     fs.writeFileSync(
       JSON_OUT,
       JSON.stringify(
-        { base: BASE, generated_at: new Date().toISOString(), phantoms, undeclareds, dead, errors },
+        { base: BASE, generated_at: new Date().toISOString(), phantoms, undeclareds, dead, errors, fresh },
         null,
         2,
       ),
@@ -187,11 +240,12 @@ async function pool(items, limit, worker) {
     console.log(`\n明细已写入 ${JSON_OUT}`);
   }
 
-  if (!REPORT_ONLY && phantoms.length) {
-    console.error(`\n判定：FAIL（${phantoms.length} 个 path 存在幻影方法）`);
+  const failing = BASELINE_PATH && known.size ? fresh : phantomKeys;
+  if (!REPORT_ONLY && failing.length) {
+    console.error(`\n判定：FAIL（${failing.length} 条${BASELINE_PATH && known.size ? '新增' : ''}幻影方法）`);
     process.exit(1);
   }
-  console.log(`\n判定：${phantoms.length ? 'WARN（report-only）' : 'PASS'}`);
+  console.log(`\n判定：${failing.length ? 'WARN（report-only）' : 'PASS'}`);
 })().catch((e) => {
   console.error('执行失败：', e);
   process.exit(2);
