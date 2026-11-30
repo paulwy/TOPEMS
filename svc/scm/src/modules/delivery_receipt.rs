@@ -95,6 +95,7 @@ pub fn block_reason(
 }
 
 /// 准点率：已完成的预约里，实际到货日不晚于预约日的占比（百分比，1 位小数）。
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 计数→比率，量级远小于 2^53
 pub fn on_time_rate(completed: i64, on_time: i64) -> f64 {
     if completed <= 0 {
         return 0.0;
@@ -105,7 +106,7 @@ pub fn on_time_rate(completed: i64, on_time: i64) -> f64 {
 /// 近 7 天窗口（含今天）的日期，用于把「某天没有预约」也补齐成 0。
 pub fn next_days(today: chrono::NaiveDate, days: i64) -> Vec<chrono::NaiveDate> {
     (0..days)
-        .filter_map(|i| today.checked_add_days(chrono::Days::new(i as u64)))
+        .filter_map(|i| today.checked_add_days(chrono::Days::new(i.cast_unsigned())))
         .collect()
 }
 
@@ -192,6 +193,16 @@ pub struct ReceivePreview {
     pub block_reason: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/delivery/board",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/delivery"
+)]
 pub async fn delivery_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -338,6 +349,19 @@ pub async fn delivery_board(
     ApiResponse::success(board, "ok")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/delivery-appointments/{id}/receive-preview",
+    params(
+        ("id" = uuid::Uuid, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/delivery"
+)]
 pub async fn receive_preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -568,6 +592,19 @@ pub struct LinkOrderResult {
     pub total_quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:write"])),
+    path = "/api/scm/delivery-appointments/{id}/link-order",
+    params(
+        ("id" = uuid::Uuid, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/delivery"
+)]
 pub async fn link_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -741,6 +778,19 @@ pub struct ReceiveResult {
     pub stock_lines_skipped: i64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:write"])),
+    path = "/api/scm/delivery-appointments/{id}/receive",
+    params(
+        ("id" = uuid::Uuid, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/delivery"
+)]
 pub async fn receive_by_appointment(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -150,7 +150,15 @@ async function probeOnce(token, item) {
     const poolStarved = r.status === 503 && /数据库繁忙/.test(msg);
     // 503 且响应体显式声明「未接入」= 反编造口径（spec 已登记 503），不是接口坏了
     const notImplemented = r.status === 503 && /未接入/.test(msg);
+    // 502 = 本机没起上游（如 AI 网关/Dify、外部对接服务）。归一失败状态行之后，
+    // 这类「上游不可达」会如实返回 502，而不是被 200 兜住 —— 环境缺依赖，不是接口坏了。
+    // 只认冤有头债有主的文案（网络错误 / error sending request / Connection refused），
+    // 真 502 逻辑故障仍判 FAIL。
+    const upstreamDown =
+      r.status === 502 &&
+      /网络错误|error sending request|Connection refused|connection refused|dns error|上游/.test(msg);
     if (notImplemented) verdict = 'SOFT';
+    else if (upstreamDown) verdict = 'SOFT';
     else if (r.status >= 500 && r.status !== 501) verdict = poolStarved ? 'DEGRADED' : 'FAIL';
     else if (r.status === 401) verdict = 'SKIP';
     else if (r.status === 404 && (/接口不存在/.test(msg) || /路径/.test(msg))) verdict = 'FAIL';

@@ -61,6 +61,7 @@ pub fn next_supplier_code(seq: u32) -> String {
 
 /// 建档率（百分比，保留一位小数）：已建档 / 已进入可建档阶段的准入单。
 #[must_use]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 计数→比率，量级远小于 2^53
 pub fn materialization_rate(materialized: i64, eligible: i64) -> f64 {
     if eligible <= 0 {
         return 0.0;
@@ -279,6 +280,16 @@ async fn next_code(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String,
 }
 
 /// 准入漏斗。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/supplier-onboarding/overview",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-onboarding"
+)]
 pub async fn overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -308,7 +319,7 @@ pub async fn overview(
             GROUP BY status
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -350,7 +361,7 @@ pub async fn overview(
               AND supplier_id IS NULL AND status IN ('approved', 'active')
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or(0);
@@ -367,7 +378,7 @@ pub async fn overview(
             LIMIT 5
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -428,6 +439,19 @@ pub async fn overview(
 }
 
 /// 建档预览。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/supplier-onboarding/{id}/profile",
+    params(
+        ("id" = uuid::Uuid, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-onboarding"
+)]
 pub async fn profile(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -465,7 +489,7 @@ pub async fn profile(
             "#
     ))
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -495,7 +519,7 @@ pub async fn profile(
                 ),
             )
             .bind(uuid)
-            .bind(&tenant)
+            .bind(tenant)
             .fetch_optional(&mut **txn)
             .await
             .ok()
@@ -599,6 +623,19 @@ pub async fn profile(
 }
 
 /// 建档（或关联已有供应商）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/api/scm/supplier-onboarding/{id}/materialize",
+    params(
+        ("id" = uuid::Uuid, Path, description = "id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-onboarding"
+)]
 pub async fn materialize(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -637,7 +674,7 @@ pub async fn materialize(
             "#
     ))
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -664,7 +701,7 @@ pub async fn materialize(
                 ),
             )
             .bind(supplier_uuid)
-            .bind(&tenant)
+            .bind(tenant)
             .fetch_optional(&mut **txn)
             .await;
 
@@ -710,7 +747,7 @@ pub async fn materialize(
             ),
         )
         .bind(existing_id)
-        .bind(&tenant)
+        .bind(tenant)
         .fetch_optional(&mut **txn)
         .await;
 
@@ -738,7 +775,7 @@ pub async fn materialize(
         ))
         .bind(existing_id)
         .bind(admission_id)
-        .bind(&tenant)
+        .bind(tenant)
         .execute(&mut **txn)
         .await;
 
@@ -883,7 +920,7 @@ pub async fn materialize(
     )
     .bind(level)
     .bind(&remarks)
-    .bind(&tenant)
+    .bind(tenant)
     .bind(created_by)
     .fetch_one(&mut **txn)
     .await;
@@ -916,7 +953,7 @@ pub async fn materialize(
     ))
     .bind(supplier_uuid)
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 
