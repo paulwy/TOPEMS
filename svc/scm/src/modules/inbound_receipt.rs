@@ -109,6 +109,16 @@ pub struct ReceiveResult {
     pub purchase_order_completed: bool,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/inbound-orders",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inbound-orders"
+)]
 pub async fn list_inbound_orders(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -229,6 +239,16 @@ pub async fn list_inbound_orders(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/inbound-orders/receipt-summary",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inbound-orders"
+)]
 pub async fn receipt_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -296,6 +316,19 @@ pub async fn receipt_summary(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase:write"])),
+    path = "/api/scm/inbound-orders/{id}/receive",
+    params(
+        ("id" = uuid::Uuid, Path, description = "入库单 id"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inbound-orders"
+)]
 pub async fn receive_inbound_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
