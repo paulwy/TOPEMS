@@ -191,7 +191,7 @@ pub async fn contract_execution(
         supplier_name: head.try_get("supplier_name").unwrap_or_default(),
         contract_amount,
         ordered_amount: (ordered_amount * 100.0).round() / 100.0,
-        order_count: orders.len() as i64,
+        order_count: i64::try_from(orders.len()).unwrap_or(i64::MAX),
         by_status,
         remaining_amount: remaining_amount(contract_amount, ordered_amount),
         execution_rate: execution_rate(contract_amount, ordered_amount),

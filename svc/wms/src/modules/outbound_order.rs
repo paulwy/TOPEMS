@@ -19,9 +19,7 @@ use crate::modules::outbound_status::OutboundStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
 use crate::shared::publish::publish_all_after_commit;
-use crate::shared::scope::{
-    arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer,
-};
+use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::require_tenant;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
@@ -2044,12 +2042,8 @@ pub async fn ship_outbound_order(
                         }
                     })
                     .collect();
-                publish_all_after_commit(
-                    publisher,
-                    EventType::WmsInventoryItemShipped,
-                    payloads,
-                )
-                .await;
+                publish_all_after_commit(publisher, EventType::WmsInventoryItemShipped, payloads)
+                    .await;
             }
 
             let order_json = serde_json::to_value(order.clone()).ok();

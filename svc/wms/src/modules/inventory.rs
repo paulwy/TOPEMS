@@ -19,9 +19,7 @@ use crate::modules::inventory_quality_status::InventoryQualityStatus;
 use crate::modules::openapi::Inventory;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{
-    arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer,
-};
+use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, ListResponse};
 use topems_shared_db::decimal::{big_decimal_to_f64, big_decimal_to_f64_non_opt};

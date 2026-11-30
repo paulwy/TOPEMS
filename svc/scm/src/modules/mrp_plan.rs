@@ -18,10 +18,10 @@ use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
-use topems_shared_db::ScopedTxn;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
+use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::mrp::{compute_into, MrpComputeRequest};
@@ -66,7 +66,7 @@ fn row_to_plan(row: &PgRow) -> MrpPlan {
         end_date: row.get("end_date"),
         status: row.get("status"),
         parameters: row.try_get("parameters").ok().flatten(),
-        suggestion_count: row.try_get::<i32, _>("suggestion_count").unwrap_or(0) as i64,
+        suggestion_count: i64::from(row.try_get::<i32, _>("suggestion_count").unwrap_or(0)),
         calculated_at: row.try_get("calculated_at").ok().flatten(),
         description: row.get("description"),
         created_by: row.try_get("created_by").ok().flatten(),
@@ -106,7 +106,7 @@ fn plan_compute_request(plan: &MrpPlan) -> MrpComputeRequest {
         params
             .and_then(|p| p.get(k))
             .and_then(|v| v.as_i64())
-            .map(|v| v as i32)
+            .map(|v| i32::try_from(v).unwrap_or(i32::MAX))
     };
     let pick_f64 = |k: &str| params.and_then(|p| p.get(k)).and_then(|v| v.as_f64());
     let pick_bool = |k: &str| params.and_then(|p| p.get(k)).and_then(|v| v.as_bool());
@@ -116,7 +116,7 @@ fn plan_compute_request(plan: &MrpPlan) -> MrpComputeRequest {
     let span_days = (plan.end_date - Utc::now().date_naive()).num_days();
     let forecast_days = pick_i32("forecast_days").unwrap_or_else(|| {
         if span_days > 0 {
-            span_days.min(365) as i32
+            i32::try_from(span_days.min(365)).unwrap_or(365)
         } else {
             30
         }
@@ -801,7 +801,7 @@ pub async fn calculate_plan(
                 ));
             }
         };
-    let count = items_json.len() as i64;
+    let count = i64::try_from(items_json.len()).unwrap_or(i64::MAX);
 
     let row = match sqlx::query(only_own_schema_query!(
         "scm",
@@ -811,7 +811,7 @@ pub async fn calculate_plan(
            RETURNING id, plan_no, plan_name, start_date, end_date, status, parameters,
                      suggestion_count, calculated_at, description, created_by, created_at, updated_at"#
     ))
-    .bind(count as i32)
+    .bind(i32::try_from(count).unwrap_or(i32::MAX))
     .bind(id)
     .bind(tenant)
     .fetch_optional(&mut scope)

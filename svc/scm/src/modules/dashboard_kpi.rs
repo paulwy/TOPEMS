@@ -92,6 +92,7 @@ pub struct SupplierKpi {
 }
 
 /// 百分比，保留一位小数；分母为 0 时返回 0，避免除零。
+#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
 pub fn percent(part: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;

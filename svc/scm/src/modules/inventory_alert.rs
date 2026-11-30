@@ -221,7 +221,7 @@ pub async fn list_alerts(
                     "开始日期不能晚于结束日期".to_string(),
                 ));
             }
-            (days + 1).max(1) as f64
+            f64::from(i32::try_from((days + 1).max(1)).unwrap_or(i32::MAX))
         }
         _ => {
             return ApiResponse::from(TopemsError::ValidationFailed(
