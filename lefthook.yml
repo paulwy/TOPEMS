@@ -860,6 +860,14 @@ pre-push:
       glob: '{svc/unified-core/src/modules/iam/auth.rs,apps/web/src/lib/csrf.ts,apps/web/src/api/client.ts,scripts/check-auth-cookie-hardening.mjs}'
       run: node scripts/check-auth-cookie-hardening.mjs --gate
 
+    # [Gate PUBLIC-WRITE] 无鉴权层写路由：public_routes / stateful_public 上出现 post/put/patch/delete
+    # 且同一段代码里指认不出令牌/签名校验，即 FAIL（注释不算，脚本先剥注释）。
+    # 当前 2 条已登记：plugin 自注册（X-Plugin-Token，跨文件校验）、SSE session（零消费者）。
+    public-write-routes:
+      tags: backend security
+      glob: '{svc/**,scripts/audit-public-write-routes.mjs,scripts/ci/public-write-routes-allow.json}'
+      run: node scripts/audit-public-write-routes.mjs
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
