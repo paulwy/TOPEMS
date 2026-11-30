@@ -1,45 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Settings } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import { SettingsPageTemplate, type SettingSection } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-import { scmApi } from '@/api/scm';
+import { usePolicyForm } from './usePolicyForm';
+import PolicyImpactPanel from './PolicyImpactPanel';
 
 const CATEGORY = 'quota_template';
 
-const DEFAULT_SETTINGS: Record<string, string> = {
-  default_allocation_method: 'proportional',
-  min_quota_percentage: '10',
-  auto_balance_quota: 'true',
-};
-
 export const QuotaTemplatePage: React.FC = () => {
   const { t } = useTranslation('scm');
-  const [values, setValues] = useState<Record<string, string>>(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [success, setSuccess] = useState<string | undefined>();
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await scmApi.settings.get(CATEGORY);
-        if (!cancelled && res?.data?.settings) {
-          setValues({ ...DEFAULT_SETTINGS, ...res.data.settings });
-        }
-      } catch {
-        // 首次无数据时使用默认值
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { values, setValues, impact, loading, saving, error, success, save } = usePolicyForm(CATEGORY);
 
   const sections: SettingSection[] = [
     {
@@ -74,20 +46,15 @@ export const QuotaTemplatePage: React.FC = () => {
         },
       ],
     },
+    {
+      id: 'impact',
+      title: '影响面',
+      content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
   ];
 
   const handleSave = async () => {
-    setSaving(true);
-    setError(undefined);
-    setSuccess(undefined);
-    try {
-      await scmApi.settings.update(CATEGORY, values);
-      setSuccess(t('scm.quota_template_page.k9'));
-    } catch {
-      setError(t('scm.quota_template_page.k10'));
-    } finally {
-      setSaving(false);
-    }
+    await save();
   };
 
   return (

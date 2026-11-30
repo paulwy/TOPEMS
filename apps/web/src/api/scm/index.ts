@@ -28,6 +28,7 @@ import { inventoryLedgerApi } from './inventoryLedger';
 import { supplierAdmissionApi } from './supplierAdmission';
 import { supplierOnboardingApi } from './supplierOnboarding';
 import { scmSettingsApi } from './settings';
+import { settingsPolicyApi } from './settingsPolicy';
 import { supplierProductApi } from './supplierProduct';
 
 export * from './types';
@@ -95,6 +96,15 @@ export type {
   MaterializeResult,
 } from './supplierOnboarding';
 export { scmSettingsApi } from './settings';
+export { settingsPolicyApi } from './settingsPolicy';
+export type {
+  PolicyBundle,
+  PolicyImpact,
+  PolicyScope,
+  SupplierTierRow,
+  ThresholdPolicy,
+  TierPolicy,
+} from './settingsPolicy';
 export { supplierProductApi } from './supplierProduct';
 
 export const scmApi = {
@@ -126,6 +136,7 @@ export const scmApi = {
   supplierOnboarding: supplierOnboardingApi,
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,
+  settingsPolicy: settingsPolicyApi,
 
   health: async (): Promise<ApiResponse<string>> => {
     return apiClient.scm.get('/health');

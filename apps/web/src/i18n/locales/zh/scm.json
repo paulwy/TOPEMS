@@ -1677,5 +1677,9 @@
   "scm.supplier_onboarding.k40": "读取建档预览失败",
   "scm.supplier_onboarding.k41": "建档成功",
   "scm.supplier_onboarding.k42": "建档失败",
-  "scm.supplier_onboarding.k43": "该准入单暂无建档信息"
+  "scm.supplier_onboarding.k43": "该准入单暂无建档信息",
+  "scm.setting_sourcing_strategy_page.r1": "默认寻源方式、询价最少供应商数与报价有效期；保存后写入供应链配置，用于询价单与报价的默认值与达标判断。",
+  "scm.setting_quota_template_page.r1": "默认分配方式、最低配额比例与自动平衡开关；保存后作为供应商配额分配的默认口径。",
+  "scm.setting_purchase_threshold_page.r1": "最小采购金额、单笔上限、需审批阈值与自动通过阈值；金额达到需审批阈值的待审批采购订单必须先审批才能确认。",
+  "scm.setting_supplier_tier_page.r1": "A/B/C 三档分数线（严格递减）与评估周期；供应商按最近一次评估综合分自动归档，低于 C 线为 D 级。"
 }

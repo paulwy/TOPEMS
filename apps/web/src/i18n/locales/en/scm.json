@@ -2546,5 +2546,9 @@
   "scm.supplier_onboarding.k40": "Failed to load onboarding profile",
   "scm.supplier_onboarding.k41": "Profile created",
   "scm.supplier_onboarding.k42": "Profile creation failed",
-  "scm.supplier_onboarding.k43": "No onboarding data for this admission"
+  "scm.supplier_onboarding.k43": "No onboarding data for this admission",
+  "scm.setting_sourcing_strategy_page.r1": "Default sourcing method, minimum suppliers per RFQ and quote validity; saved to SCM settings and used for RFQ/quote defaults and checks.",
+  "scm.setting_quota_template_page.r1": "Default allocation method, minimum quota percentage and auto-balance switch; used as the default quota policy.",
+  "scm.setting_purchase_threshold_page.r1": "Minimum purchase amount, per-order cap, approval threshold and auto-approve threshold. Pending orders at or above the approval threshold must be approved before confirmation.",
+  "scm.setting_supplier_tier_page.r1": "Score boundaries for tiers A/B/C (strictly decreasing) and the evaluation period. Suppliers are tiered by their latest evaluation score; below C becomes D."
 }

@@ -46,6 +46,7 @@ pub mod purchase_requisition_approval_status;
 pub mod purchase_requisition_status;
 pub mod scm_plugin;
 pub mod settings;
+pub mod settings_policy;
 pub mod supplier;
 pub mod supplier_admission;
 pub mod supplier_admission_approval_status;
@@ -132,4 +133,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(data_sync::create_routes())
         .merge(sync_records::create_routes())
         .merge(settings::create_routes())
+        .merge(settings_policy::create_routes())
 }

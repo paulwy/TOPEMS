@@ -1,47 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Settings } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import { SettingsPageTemplate, type SettingSection } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-import { scmApi } from '@/api/scm';
+import { usePolicyForm } from './usePolicyForm';
+import PolicyImpactPanel from './PolicyImpactPanel';
+import SupplierTierTable from './SupplierTierTable';
 
 const CATEGORY = 'supplier_tier';
 
-const DEFAULT_SETTINGS: Record<string, string> = {
-  tier_a_score_min: '90',
-  tier_b_score_min: '75',
-  tier_c_score_min: '60',
-  auto_evaluate: 'true',
-  evaluation_period_days: '90',
-};
-
 export const SupplierTierPage: React.FC = () => {
   const { t } = useTranslation('scm');
-  const [values, setValues] = useState<Record<string, string>>(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [success, setSuccess] = useState<string | undefined>();
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await scmApi.settings.get(CATEGORY);
-        if (!cancelled && res?.data?.settings) {
-          setValues({ ...DEFAULT_SETTINGS, ...res.data.settings });
-        }
-      } catch {
-        // 首次无数据时使用默认值
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { values, setValues, impact, loading, saving, error, success, save } = usePolicyForm(CATEGORY);
 
   const sections: SettingSection[] = [
     {
@@ -85,20 +56,21 @@ export const SupplierTierPage: React.FC = () => {
         },
       ],
     },
+    {
+      id: 'impact',
+      title: '影响面',
+      content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
+    {
+      id: 'tiers_result',
+      title: '分级结果',
+      description: '按当前分数线对供应商归档，改分数线保存后立即重算。',
+      content: <SupplierTierTable />,
+    },
   ];
 
   const handleSave = async () => {
-    setSaving(true);
-    setError(undefined);
-    setSuccess(undefined);
-    try {
-      await scmApi.settings.update(CATEGORY, values);
-      setSuccess(t('scm.supplier_tier_page.k8'));
-    } catch {
-      setError(t('scm.supplier_tier_page.k9'));
-    } finally {
-      setSaving(false);
-    }
+    await save();
   };
 
   return (

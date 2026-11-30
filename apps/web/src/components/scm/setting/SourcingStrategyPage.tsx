@@ -1,46 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Settings } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import { SettingsPageTemplate, type SettingSection } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-import { scmApi } from '@/api/scm';
+import { usePolicyForm } from './usePolicyForm';
+import PolicyImpactPanel from './PolicyImpactPanel';
 
 const CATEGORY = 'sourcing_strategy';
 
-const DEFAULT_SETTINGS: Record<string, string> = {
-  default_sourcing_method: 'rfq',
-  auto_convert_requisition: 'false',
-  min_suppliers_for_rfq: '3',
-  default_quote_validity_days: '30',
-};
-
 export const SourcingStrategyPage: React.FC = () => {
   const { t } = useTranslation('scm');
-  const [values, setValues] = useState<Record<string, string>>(DEFAULT_SETTINGS);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | undefined>();
-  const [success, setSuccess] = useState<string | undefined>();
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await scmApi.settings.get(CATEGORY);
-        if (!cancelled && res?.data?.settings) {
-          setValues({ ...DEFAULT_SETTINGS, ...res.data.settings });
-        }
-      } catch {
-        // 首次无数据时使用默认值
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { values, setValues, impact, loading, saving, error, success, save } = usePolicyForm(CATEGORY);
 
   const sections: SettingSection[] = [
     {
@@ -82,20 +53,15 @@ export const SourcingStrategyPage: React.FC = () => {
         },
       ],
     },
+    {
+      id: 'impact',
+      title: '影响面',
+      content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
   ];
 
   const handleSave = async () => {
-    setSaving(true);
-    setError(undefined);
-    setSuccess(undefined);
-    try {
-      await scmApi.settings.update(CATEGORY, values);
-      setSuccess(t('scm.sourcing_strategy_page.k10'));
-    } catch (_e) {
-      setError(t('scm.sourcing_strategy_page.k11'));
-    } finally {
-      setSaving(false);
-    }
+    await save();
   };
 
   return (
