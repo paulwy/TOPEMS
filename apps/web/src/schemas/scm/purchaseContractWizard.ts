@@ -18,6 +18,7 @@ import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import type { NestedTableConfig, WizardConfig } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
 import { loadScmSupplierOptions, loadScmSupplierOptionsBySearch } from '@/schemas/dynamicLoaders';
+import { formatMoney } from '@/utils/format';
 
 // ============ 物料明细子表配置（字段与 CreatePurchaseContractItemRequest 对齐） ============
 
@@ -246,11 +247,7 @@ export const purchaseContractWizardSchema: EntitySchema & {
       listWidth: 130,
       renderCell: (row: Record<string, unknown>, _index: number) => {
         const amount = row.total_amount as number | undefined;
-        return React.createElement(
-          'span',
-          { style: { fontWeight: 600 } },
-          `¥${(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-        );
+        return React.createElement('span', { style: { fontWeight: 600 } }, formatMoney(amount));
       },
     },
     {

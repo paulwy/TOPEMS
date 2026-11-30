@@ -2,15 +2,12 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { formatMoney } from '@/utils/format';
 
-const formatCurrency = (amount: number | undefined, color?: string) => {
+const formatMoneyCell = (amount: number | undefined, color?: string) => {
   const style: React.CSSProperties = { fontWeight: 'bold' };
   if (color) (style as Record<string, string>).color = color;
-  return React.createElement(
-    'span',
-    { style },
-    `¥${(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-  );
+  return React.createElement('span', { style }, formatMoney(amount));
 };
 
 export const voucherSchema: EntitySchema = {
@@ -84,7 +81,7 @@ export const voucherSchema: EntitySchema = {
       sortable: true,
       listWidth: 130,
       renderCell: (row: Record<string, unknown>, _index: number) =>
-        formatCurrency(row.total_debit as number, designTokens.colors.error.dark),
+        formatMoneyCell(row.total_debit as number, designTokens.colors.error.dark),
     },
     {
       name: 'total_credit',
@@ -95,7 +92,7 @@ export const voucherSchema: EntitySchema = {
       sortable: true,
       listWidth: 130,
       renderCell: (row: Record<string, unknown>, _index: number) =>
-        formatCurrency(row.total_credit as number, designTokens.colors.success.dark),
+        formatMoneyCell(row.total_credit as number, designTokens.colors.success.dark),
     },
     {
       name: 'status',
