@@ -3671,3 +3671,15 @@ pending_forward_patches:
     effect: "供应商准入单增加指向正式供应商档案的字段（T61）：准入「激活」后能真正写进供应商主数据"
     destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 带 WHERE 守卫的回填；无 DELETE/TRUNCATE/DROP TABLE"
     note: "B405 登记：base（T61 准入→档案关联）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201100000"
+    file: "database/migrations/20261201100000_scm_supplier_quota.sql"
+    status: to_apply
+    effect: "供应商物料配额（T63）：scm.supplier_products 增加 quota_percentage（0–100，同物料合计 100），并按 (tenant_id, material_code) 建部分索引"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/TRUNCATE/DROP"
+    note: "B406 登记：base（T63 供应商物料配额）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201100100"
+    file: "database/migrations/20261201100100_scm_supplier_quota_demo.sql"
+    status: to_apply
+    effect: "配额演示数据（T63）：给 MAT-TEST-001 补两家供应商报价（单价/优先级不同），使配额校验与自动平衡有可操作对象"
+    destructive_scan: "仅 INSERT 演示数据（同物料同供应商判重，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B407 登记：base（T63 配额演示）带入，未入 manifest/checksums"
