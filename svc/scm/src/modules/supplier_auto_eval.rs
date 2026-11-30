@@ -50,6 +50,10 @@ pub fn create_routes() -> Router<ApiState> {
 pub struct EvalSamples {
     pub passed_qty: f64,
     pub failed_qty: f64,
+    /// T77：周期内因不合格真退回去的数量（退货单口径）
+    pub returned_qty: f64,
+    /// T77：周期内让步接收的数量（隐性质量风险）
+    pub concession_qty: f64,
     pub deliveries: i64,
     pub on_time_deliveries: i64,
     pub own_price: Option<f64>,
@@ -82,9 +86,14 @@ fn round1(v: f64) -> f64 {
 /// 按 40/30/20/10 加权，缺样本的维度取中性分。
 #[must_use]
 pub fn compute_scores(s: &EvalSamples) -> EvalScores {
-    // 质量：合格率；不合格数超过 0 才计入
+    // 质量：合格率打底，退货再扣运输与交期损失，让步扣隐性风险（T77）
+    // 退货/让步本身就是不合格的去向，所以不再重复扣"不合格"，只扣额外损失。
     let quality = if s.passed_qty + s.failed_qty > 0.0 {
-        clamp(s.passed_qty / (s.passed_qty + s.failed_qty) * 100.0)
+        let inspected = s.passed_qty + s.failed_qty;
+        let base = s.passed_qty / inspected * 100.0;
+        let extra = (s.returned_qty.clamp(0.0, inspected) / inspected) * 20.0
+            + (s.concession_qty.clamp(0.0, inspected) / inspected) * 8.0;
+        clamp(base - extra)
     } else {
         NEUTRAL
     };
@@ -136,6 +145,12 @@ pub fn score_basis(s: &EvalSamples) -> String {
         ));
     } else {
         parts.push("无来料检验样本，质量按中性分 70".to_string());
+    }
+    if s.returned_qty > 0.0 || s.concession_qty > 0.0 {
+        parts.push(format!(
+            "其中退货 {:.0}、让步接收 {:.0}（退货扣运输与交期、让步扣隐性风险）",
+            s.returned_qty, s.concession_qty
+        ));
     }
     if s.deliveries > 0 {
         parts.push(format!(
@@ -487,6 +502,41 @@ pub async fn run_evaluation(
         }
     }
 
+    // T77：处置数量（退货真退回去的量、让步接收量）按供应商汇总
+    let mut disposition: HashMap<String, (f64, f64)> = HashMap::new();
+    match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT sp.supplier_id::text AS sid,
+               COALESCE(sum(CASE WHEN ii.disposition_type = 'return' THEN ii.failed_quantity ELSE 0 END), 0)::float8 AS returned,
+               COALESCE(sum(CASE WHEN ii.disposition_type = 'accept' THEN ii.failed_quantity ELSE 0 END), 0)::float8 AS concession
+        FROM scm.incoming_inspections ii
+        JOIN scm.supplier_products sp
+          ON sp.material_code = ii.material_code AND sp.deleted_at IS NULL
+        WHERE ii.deleted_at IS NULL
+        GROUP BY sp.supplier_id
+        "#
+    ))
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Err(e) => {
+            tracing::warn!("读取处置数量失败，质量分按纯合格率计算: {}", e);
+        }
+        Ok(rows) => {
+            for row in rows {
+                let sid: String = row.try_get("sid").unwrap_or_default();
+                disposition.insert(
+                    sid,
+                    (
+                        row.try_get::<f64, _>("returned").unwrap_or(0.0),
+                        row.try_get::<f64, _>("concession").unwrap_or(0.0),
+                    ),
+                );
+            }
+        }
+    }
+
     let mut price: HashMap<String, (f64, f64)> = HashMap::new();
     match sqlx::query(only_own_schema_query!(
         "scm",
@@ -595,6 +645,8 @@ pub async fn run_evaluation(
             failed_qty: q_failed,
             deliveries: d_total,
             on_time_deliveries: d_on_time,
+            returned_qty: disposition.get(&sid).map(|v| v.0).unwrap_or(0.0),
+            concession_qty: disposition.get(&sid).map(|v| v.1).unwrap_or(0.0),
             own_price,
             market_price,
             order_count: orders.get(&sid).copied().unwrap_or(0),
@@ -724,6 +776,7 @@ mod tests {
             own_price: Some(10.0),
             market_price: Some(10.0),
             order_count: 5,
+            ..Default::default()
         };
         let r = compute_scores(&s);
         assert_eq!(r.quality, 100.0);
@@ -752,6 +805,33 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(compute_scores(&s).quality, 95.0);
+    }
+
+    #[test]
+    fn returns_and_concessions_cost_extra_quality_points() {
+        // 同样 90 合格 10 不合格：全报废退不回去 vs 退货 10 件
+        let plain = EvalSamples {
+            passed_qty: 90.0,
+            failed_qty: 10.0,
+            ..Default::default()
+        };
+        let returned = EvalSamples {
+            passed_qty: 90.0,
+            failed_qty: 10.0,
+            returned_qty: 10.0,
+            ..Default::default()
+        };
+        let concession = EvalSamples {
+            passed_qty: 90.0,
+            failed_qty: 10.0,
+            concession_qty: 10.0,
+            ..Default::default()
+        };
+        assert_eq!(compute_scores(&plain).quality, 90.0);
+        assert_eq!(compute_scores(&returned).quality, 88.0);
+        let c = compute_scores(&concession).quality;
+        assert!(c < 90.0 && c > 88.0, "让步扣分应介于不扣与退货之间");
+        assert!(score_basis(&returned).contains("退货"));
     }
 
     #[test]

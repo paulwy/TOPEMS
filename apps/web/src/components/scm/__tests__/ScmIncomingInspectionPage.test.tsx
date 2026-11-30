@@ -24,6 +24,8 @@ vi.mock('@/api/scm', () => ({
 }));
 
 vi.mock('@tanstack/react-query', () => ({
+  // 页面顶部还有一致性体检查询，这里统一返回空，避免 mock 缺 useQuery 报错
+  useQuery: () => ({ data: null, isPending: false, isLoading: false }),
   useQueryClient: vi.fn(() => ({ invalidateQueries: vi.fn() })),
 }));
 
@@ -34,6 +36,9 @@ vi.mock('@/store/notificationStore', () => ({
 vi.mock('lucide-react', () => ({
   CheckCircle: () => <div>icon</div>,
   XCircle: () => <div>icon</div>,
+  // T74/T76 之后页面还用这两个图标（处置提示与退货单号）
+  PackageCheck: () => <div>icon</div>,
+  ShieldAlert: () => <div>icon</div>,
 }));
 
 vi.mock('react-i18next', () => ({

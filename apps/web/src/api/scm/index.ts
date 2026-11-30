@@ -9,6 +9,7 @@ import { mrpPlanApi } from './mrpPlan';
 import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
 import { incomingReturnApi } from './incomingReturn';
+import { qualityLossApi } from './qualityLoss';
 export type {
   InspectionConsistencyItem,
   InspectionConsistencyOverview,
@@ -66,6 +67,13 @@ export type {
   ReturnActionResult,
   ReturnStatusBucket,
 } from './incomingReturn';
+export { qualityLossApi } from './qualityLoss';
+export type {
+  QualityLossOverview,
+  QualityLossSummary,
+  SupplierLossRow,
+  MaterialLossRow,
+} from './qualityLoss';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';
 export { deliveryAppointmentApi } from './deliveryAppointment';
@@ -162,6 +170,7 @@ export const scmApi = {
   mrpSuggestions: mrpSuggestionApi,
   incomingInspections: incomingInspectionApi,
   incomingReturns: incomingReturnApi,
+  qualityLoss: qualityLossApi,
   inspectionRecords: inspectionRecordApi,
   inventoryTurnover: inventoryTurnoverApi,
   dashboardSummary: dashboardSummaryApi,

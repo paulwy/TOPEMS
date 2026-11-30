@@ -211,6 +211,7 @@ export const SCM_PATHS = {
   incomingNotices: '/scm/incoming-notices',
   incomingInspections: '/scm/incoming-inspections',
   incomingReturns: '/scm/incoming-returns',
+  qualityLoss: '/scm/quality-loss',
   settingSourcingStrategy: '/scm/setting/sourcing-strategy',
   settingQuotaTemplate: '/scm/setting/quota-template',
   settingPurchaseThreshold: '/scm/setting/purchase-threshold',
@@ -535,6 +536,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
     {
+      path: SCM_PATHS.qualityLoss,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmQualityLossPage'),
+        'ScmQualityLossPage'
+      ),
+      module: 'scm',
+      code: 'scm-quality-loss',
+      title: i18n.t('scm.nav.scm-quality-loss'),
+      titleKey: 'scm.nav.scm-quality-loss',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    {
       path: SCM_PATHS.settingSourcingStrategy,
       element: lazyWithRetry(
         () => import('@/components/scm/setting/SourcingStrategyPage'),
@@ -843,7 +859,6 @@ export const scmNavConfig: ModuleNavConfig = {
       permission: 'scm:purchase_order:read',
       order: 8,
       group: 'process',
-      showInSidebar: false,
       description: i18n.t('scm.nav.scm-incoming-inspections_desc'),
     },
     {
@@ -856,6 +871,17 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'process',
       description: i18n.t('scm.nav.scm-incoming-returns_desc'),
+    },
+    {
+      code: 'scm-quality-loss',
+      label: i18n.t('scm.nav.scm-quality-loss'),
+      labelKey: 'scm.nav.scm-quality-loss',
+      icon: 'TrendingDown',
+      path: SCM_PATHS.qualityLoss,
+      permission: 'scm:purchase_order:read',
+      order: 10,
+      group: 'process',
+      description: i18n.t('scm.nav.scm-quality-loss_desc'),
     },
     {
       code: 'scm-sourcing-strategy',
