@@ -700,6 +700,12 @@ pub async fn approve_requisition(
                                         "采购申请审批通过后已自动转采购订单"
                                     );
                                 }
+                                Err(OrderInsertError::MissingItems(msg)) => {
+                                    tracing::warn!(
+                                        requisition = %requisition_id, reason = %msg,
+                                        "采购申请没有明细，跳过自动转单（审批照常通过）"
+                                    );
+                                }
                                 Err(OrderInsertError::AlreadyExists(_)) => {
                                     converted = true;
                                     item.status = PurchaseRequisitionStatus::Converted
@@ -923,6 +929,8 @@ pub async fn cancel_requisition(
 enum OrderInsertError {
     /// 并发下已有订单（返回既有单快照）
     AlreadyExists(serde_json::Value),
+    /// 申请没有明细行：转出来的订单只有表头金额，属空壳单，必须先在申请里补行
+    MissingItems(String),
     Failed(String),
 }
 
@@ -957,6 +965,26 @@ async fn insert_order_from_requisition(
             .unwrap_or_else(|| requisition_id.to_string())
     );
     let day = Utc::now().format("%Y%m%d").to_string();
+
+    // T71：申请没有明细行时不落单。此前会转出一张只有表头金额的「空壳订单」，
+    // 下游转入库单只能按 1 个到货单位兜底，收货数量与成本全部失真。
+    let requisition_lines = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT COUNT(*) FROM scm.purchase_requisition_items \
+         WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(requisition_id)
+    .bind(tenant_bind)
+    .fetch_one(&mut *scope)
+    .await
+    .unwrap_or(0);
+    if requisition_lines <= 0 {
+        return Err(OrderInsertError::MissingItems(
+            "采购申请没有明细行：请先在「申请明细」里补一行物料再转采购订单，\
+             否则生成的订单没有可执行的明细"
+                .to_string(),
+        ));
+    }
 
     let mut created: Option<(Uuid, String, Option<f64>)> = None;
     let mut last_error: Option<sqlx::Error> = None;
@@ -1201,6 +1229,9 @@ pub async fn convert_to_order(
                     }),
                     "该采购申请已生成采购订单",
                 );
+            }
+            Err(OrderInsertError::MissingItems(msg)) => {
+                return ApiResponse::from(TopemsError::ValidationFailed(msg));
             }
             Err(OrderInsertError::Failed(msg)) => {
                 tracing::error!("生成采购订单失败: {}", msg);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { Ban, List, PackageCheck, Pencil } from 'lucide-react';
+import { Ban, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -13,6 +13,9 @@ import type { PurchaseOrder, PurchaseInboundOverview } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
 import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
 import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialog';
+import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrityDialog';
+import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
+import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
 import PurchaseOrderTerminateDialog from '@/components/scm/PurchaseOrderTerminateDialog';
 import { useTranslation } from 'react-i18next';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -126,10 +129,21 @@ export default function ScmPurchaseOrderPage() {
   const [inboundDialog, setInboundDialog] = useState<InboundDialogState | null>(null);
   // T70：变更与终止剩余（仅执行中的订单）
   const [changeTarget, setChangeTarget] = useState<PurchaseOrder | null>(null);
+  const [integrityOpen, setIntegrityOpen] = useState(false);
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+
+  // T71：空壳订单/金额不一致的体检结果，用来在页头给出提示条
+  const { data: integrity } = useQuery<IntegrityOverview | null>({
+    queryKey: [...QUERY_KEYS.SCM.PURCHASE_ORDERS, 'integrity-overview'],
+    queryFn: async () => {
+      const res = await purchaseOrderIntegrity.overview();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 60 * 1000,
+  });
 
   // 列表"明细行数"列点击 → 打开同一明细弹窗（与行操作「明细」同一入口）
   useEffect(() => {
@@ -229,7 +243,22 @@ export default function ScmPurchaseOrderPage() {
         schema={purchaseOrderSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
-        headerContent={<InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />}
+        headerContent={
+          <>
+            {integrity && integrity.summary.shellOrders + integrity.summary.mismatchOrders > 0 ? (
+              <Alert
+                severity='warning'
+                icon={<ShieldAlert size={20} />}
+                onClick={() => setIntegrityOpen(true)}
+                sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
+              >
+                订单明细体检：{integrity.summary.shellOrders} 张没有明细行、
+                {integrity.summary.mismatchOrders} 张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
+              </Alert>
+            ) : null}
+            <InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />
+          </>
+        }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
       />
 
@@ -251,6 +280,22 @@ export default function ScmPurchaseOrderPage() {
         onClose={() => setChangeTarget(null)}
         onChanged={() => {
           setChangeTarget(null);
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PurchaseOrderIntegrityDialog
+        open={integrityOpen}
+        onClose={() => setIntegrityOpen(false)}
+        onFixLines={(item) => {
+          setIntegrityOpen(false);
+          setItemsDialog({
+            id: item.id,
+            order_number: item.poNo,
+            status: item.status,
+          } as unknown as PurchaseOrder);
+        }}
+        onChanged={() => {
           void queryClient.invalidateQueries();
         }}
       />

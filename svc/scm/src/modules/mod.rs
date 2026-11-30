@@ -43,6 +43,7 @@ pub mod purchase_inquiry;
 pub mod purchase_item;
 pub mod purchase_order;
 pub mod purchase_order_change;
+pub mod purchase_order_integrity;
 pub mod purchase_order_status;
 pub mod purchase_requisition;
 pub mod purchase_requisition_approval_status;
@@ -118,6 +119,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(delivery_receipt::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_order_change::create_routes())
+        .merge(purchase_order_integrity::create_routes())
         .merge(purchase_item::create_routes())
         .merge(purchase_inquiry::create_routes())
         .merge(inquiry_supplier::create_routes())

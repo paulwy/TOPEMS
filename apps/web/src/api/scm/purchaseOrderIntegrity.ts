@@ -1,0 +1,61 @@
+import apiClient from '../client';
+import type { ApiResponse } from '../client';
+
+/**
+ * 采购订单明细体检（T71）
+ *
+ * 申请没录明细就转单，会落出一张只有表头金额的空壳订单：明细页空白，
+ * 转入库单只能按 1 个到货单位兜底，收货数量和成本全错。这里把这类订单摆出来。
+ */
+
+export interface IntegrityItem {
+  id: string;
+  poNo: string;
+  status: string;
+  totalAmount: number;
+  lineCount: number;
+  lineSum: number;
+  delta: number;
+  receivedInbounds: number;
+  hasRequisition: boolean;
+  /** shell = 一行明细都没有；mismatch = 明细合计与表头金额不一致 */
+  issue: 'shell' | 'mismatch';
+  advice: string;
+}
+
+export interface IntegrityOverview {
+  summary: {
+    totalOrders: number;
+    shellOrders: number;
+    mismatchOrders: number;
+  };
+  items: IntegrityItem[];
+}
+
+export interface PlaceholderLineResult {
+  orderId: string;
+  poNo: string;
+  lineNo: number;
+  itemName: string;
+  quantity: number;
+  unitPrice: number;
+  totalAmount: number;
+}
+
+export interface RecalcResult {
+  orderId: string;
+  poNo: string;
+  beforeTotal: number;
+  afterTotal: number;
+  lineCount: number;
+}
+
+export const purchaseOrderIntegrity = {
+  overview: async (): Promise<ApiResponse<IntegrityOverview>> =>
+    apiClient.scm.get('/purchase-orders/integrity/overview'),
+  recalcTotal: async (orderId: string): Promise<ApiResponse<RecalcResult>> =>
+    apiClient.scm.post(`/purchase-orders/${orderId}/recalc-total`, {}),
+  /** 按表头金额生成一条「待补全」占位明细，先让订单具备可执行结构 */
+  placeholderLine: async (orderId: string): Promise<ApiResponse<PlaceholderLineResult>> =>
+    apiClient.scm.post(`/purchase-orders/${orderId}/placeholder-line`, {}),
+};
