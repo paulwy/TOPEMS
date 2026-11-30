@@ -30,6 +30,7 @@ import { supplierOnboardingApi } from './supplierOnboarding';
 import { scmSettingsApi } from './settings';
 import { settingsPolicyApi } from './settingsPolicy';
 import { supplierQuotaApi } from './supplierQuota';
+import { supplierAutoEvalApi } from './supplierAutoEval';
 import { supplierProductApi } from './supplierProduct';
 
 export * from './types';
@@ -99,6 +100,13 @@ export type {
 export { scmSettingsApi } from './settings';
 export { settingsPolicyApi } from './settingsPolicy';
 export { supplierQuotaApi } from './supplierQuota';
+export { supplierAutoEvalApi } from './supplierAutoEval';
+export type {
+  EvalOverview,
+  EvalResultRow,
+  EvalRunResult,
+  EvalScores,
+} from './supplierAutoEval';
 export type {
   MaterialQuota,
   QuotaOverview,
@@ -147,6 +155,7 @@ export const scmApi = {
   settings: scmSettingsApi,
   settingsPolicy: settingsPolicyApi,
   supplierQuota: supplierQuotaApi,
+  supplierAutoEval: supplierAutoEvalApi,
 
   health: async (): Promise<ApiResponse<string>> => {
     return apiClient.scm.get('/health');

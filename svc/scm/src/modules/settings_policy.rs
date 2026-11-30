@@ -461,6 +461,17 @@ pub async fn load_quota_policy(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Qu
     }
 }
 
+/// 供供应商自动评估使用：读当前分级策略（未配置时用默认值）。
+pub async fn load_tier_policy(txn: &mut sqlx::PgConnection, tenant: Uuid) -> TierPolicy {
+    match load_scope(txn, tenant, SCOPE_TIER).await {
+        Ok(values) => build_tier(&values),
+        Err(e) => {
+            tracing::warn!("读取供应商分级策略失败，使用默认值: {}", e);
+            TierPolicy::default()
+        }
+    }
+}
+
 fn build_sourcing(values: &HashMap<String, String>) -> SourcingPolicy {
     let d = SourcingPolicy::default();
     SourcingPolicy {

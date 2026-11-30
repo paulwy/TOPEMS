@@ -7,6 +7,7 @@ import i18n from '@/i18n';
 import { usePolicyForm } from './usePolicyForm';
 import PolicyImpactPanel from './PolicyImpactPanel';
 import SupplierTierTable from './SupplierTierTable';
+import SupplierEvalPanel from './SupplierEvalPanel';
 
 const CATEGORY = 'supplier_tier';
 
@@ -60,6 +61,12 @@ export const SupplierTierPage: React.FC = () => {
       id: 'impact',
       title: '影响面',
       content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
+    {
+      id: 'auto_eval',
+      title: '自动评估',
+      description: '按评估周期对到期供应商打分，结果直接决定档位。',
+      content: <SupplierEvalPanel />,
     },
     {
       id: 'tiers_result',

@@ -51,6 +51,7 @@ pub mod supplier;
 pub mod supplier_admission;
 pub mod supplier_admission_approval_status;
 pub mod supplier_admission_status;
+pub mod supplier_auto_eval;
 pub mod supplier_delivery_appointment;
 pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
@@ -136,4 +137,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(settings::create_routes())
         .merge(settings_policy::create_routes())
         .merge(supplier_quota::create_routes())
+        .merge(supplier_auto_eval::create_routes())
 }
