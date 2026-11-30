@@ -806,6 +806,24 @@
     },
     {
       "schema": "crm",
+      "table": "crm_master_data_refs",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "crm",
       "table": "customer_finance",
       "rls_enabled": true,
       "force_rls": true,
@@ -3198,6 +3216,24 @@
     },
     {
       "schema": "finance",
+      "table": "core_finance_approval_workflows",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "finance",
       "table": "core_finance_aux_accounts",
       "rls_enabled": true,
       "force_rls": true,
@@ -5054,6 +5090,24 @@
     },
     {
       "schema": "finance",
+      "table": "settlement_center_dashboards",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "finance",
       "table": "settlement_snapshots",
       "rls_enabled": true,
       "force_rls": true,
@@ -5954,6 +6008,24 @@
     },
     {
       "schema": "iam",
+      "table": "core_roles",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "iam",
       "table": "core_tenant_plugins",
       "rls_enabled": true,
       "force_rls": true,
@@ -6426,7 +6498,7 @@
     },
     {
       "schema": "lims",
-      "table": "inspection_processes",
+      "table": "_deprecated_inspection_processes_20261130",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -6444,7 +6516,7 @@
     },
     {
       "schema": "lims",
-      "table": "inspection_records",
+      "table": "_deprecated_inspection_records_20261130",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -6462,7 +6534,7 @@
     },
     {
       "schema": "lims",
-      "table": "inspection_tasks",
+      "table": "_deprecated_inspection_tasks_20261130",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -6480,7 +6552,7 @@
     },
     {
       "schema": "lims",
-      "table": "instrument_calibrations",
+      "table": "_deprecated_instrument_calibrations_20261130",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -6498,7 +6570,25 @@
     },
     {
       "schema": "lims",
-      "table": "instruments",
+      "table": "_deprecated_instruments_20261130",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "_deprecated_samples_20261130",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -6588,6 +6678,24 @@
     },
     {
       "schema": "lims",
+      "table": "qa_lab_inspection_reports",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "lims",
       "table": "qa_lab_instruments",
       "rls_enabled": true,
       "force_rls": true,
@@ -6624,6 +6732,42 @@
     },
     {
       "schema": "lims",
+      "table": "qa_lab_reagent_alerts",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lab_reagent_history",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "lims",
       "table": "qa_lab_reagents",
       "rls_enabled": true,
       "force_rls": true,
@@ -6643,6 +6787,24 @@
     {
       "schema": "lims",
       "table": "qa_lab_records",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lab_sample_lifecycle",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -7021,24 +7183,6 @@
     {
       "schema": "lims",
       "table": "qa_lims_uncertainty_sources",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
-        }
-      ]
-    },
-    {
-      "schema": "lims",
-      "table": "samples",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -11953,16 +12097,6 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
-        },
-        {
-          "name": "tenant_isolation_core_migration_history",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text), ''::text))::uuid))",
-          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text), ''::text))::uuid))"
         }
       ]
     },
@@ -12225,6 +12359,60 @@
     {
       "schema": "public",
       "table": "core_tenants",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_ticket_activities",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_ticket_comments",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tickets",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -12570,6 +12758,24 @@
     },
     {
       "schema": "public",
+      "table": "qa_qms_sync_records",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "table": "schema_registry",
       "rls_enabled": true,
       "force_rls": true,
@@ -12751,6 +12957,24 @@
           ],
           "using": "((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))",
           "with_check": "((tenant_id IS NULL) AND (company_id IS NULL) AND (COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "_deprecated_qa_ehs_hazards_20261130",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
         }
       ]
     },
@@ -12955,24 +13179,6 @@
     {
       "schema": "qms",
       "table": "qa_corrective_actions",
-      "rls_enabled": true,
-      "force_rls": true,
-      "policies": [
-        {
-          "name": "rls_tenant_isolation",
-          "cmd": "ALL",
-          "permissive": true,
-          "roles": [
-            "public"
-          ],
-          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
-          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
-        }
-      ]
-    },
-    {
-      "schema": "qms",
-      "table": "qa_ehs_hazards",
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
@@ -13692,6 +13898,24 @@
     },
     {
       "schema": "scm",
+      "table": "mrp_plans",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "mrp_suggestions",
       "rls_enabled": true,
       "force_rls": true,
@@ -13957,6 +14181,24 @@
           ],
           "using": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)",
           "with_check": "(COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text)"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "scm_master_data_refs",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
         }
       ]
     },
