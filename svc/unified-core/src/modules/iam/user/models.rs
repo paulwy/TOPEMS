@@ -2,6 +2,9 @@ use lazy_static::lazy_static;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
+use std::sync::OnceLock;
+use std::time::Instant;
+use tokio::sync::RwLock;
 use topems_shared_auth::security::audit_logger::current_audit_context;
 use topems_shared_core::audit::redact_sensitive_json;
 use topems_shared_db::scope::Db;
@@ -175,6 +178,16 @@ pub(crate) async fn resolve_user_grants(
 /// 超管回显：DB 全量权限目录 code（平台目录，系统通道读取，与 `resolve_user_grants` 同范式）。
 /// 取代 shared-auth 内存目录占位，保证超管/普通用户回显同源 DB 目录。
 pub(crate) async fn superuser_permission_codes(db: &Db) -> Vec<String> {
+    // 进程内目录缓存：平台级目录变化极慢，但每个超管请求都会读它。
+    // 不加缓存时，每个请求要多占一条池连接（RLS txn 之外再开一个作用域），
+    // 并发下会和中间件事务互相等连接形成自锁（见 docs/ops/prod-smoke-reviewer-2026-11-30.md 12.4）。
+    static CACHE: OnceLock<RwLock<Option<(Instant, Vec<String>)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| RwLock::new(None));
+    if let Some((at, value)) = cache.read().await.as_ref() {
+        if at.elapsed() < catalog_cache_ttl() {
+            return value.clone();
+        }
+    }
     let mut scope = match db.scope_read_system().await {
         Ok(scope) => scope,
         Err(e) => {
@@ -188,12 +201,32 @@ pub(crate) async fn superuser_permission_codes(db: &Db) -> Vec<String> {
             .await
             .unwrap_or_default();
     let _ = scope.commit().await;
+    if !codes.is_empty() {
+        *cache.write().await = Some((Instant::now(), codes.clone()));
+    }
     codes
+}
+
+/// 目录缓存 TTL，默认 60s；`IAM_CATALOG_CACHE_TTL_SECS=0` 可关闭缓存。
+fn catalog_cache_ttl() -> std::time::Duration {
+    let secs = std::env::var("IAM_CATALOG_CACHE_TTL_SECS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(60);
+    std::time::Duration::from_secs(secs)
 }
 
 /// 超管回显：DB 全量角色目录名（平台目录，系统通道读取，与 `superuser_permission_codes` 同范式）。
 /// 取代硬编码 `["admin","user"]` 占位，保证超管/普通用户回显同源 DB 目录。
 pub(crate) async fn superuser_role_names(db: &Db) -> Vec<String> {
+    // 与 superuser_permission_codes 同样的进程内 TTL 缓存，理由见该函数注释。
+    static CACHE: OnceLock<RwLock<Option<(Instant, Vec<String>)>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| RwLock::new(None));
+    if let Some((at, value)) = cache.read().await.as_ref() {
+        if at.elapsed() < catalog_cache_ttl() {
+            return value.clone();
+        }
+    }
     let mut scope = match db.scope_read_system().await {
         Ok(scope) => scope,
         Err(e) => {
@@ -208,6 +241,9 @@ pub(crate) async fn superuser_role_names(db: &Db) -> Vec<String> {
     .await
     .unwrap_or_default();
     let _ = scope.commit().await;
+    if !names.is_empty() {
+        *cache.write().await = Some((Instant::now(), names.clone()));
+    }
     names
 }
 
