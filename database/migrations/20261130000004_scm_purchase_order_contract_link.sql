@@ -11,6 +11,14 @@ CREATE INDEX IF NOT EXISTS idx_scm_purchase_orders_contract
 
 -- 2) 菜单里「合同管理 /scm/contracts」与「采购合同 /scm/purchase-contract」重复，
 --    前端 SCM_PATHS 只有后者有路由，前者点了必然白屏。软删保留可回溯。
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 软删指向死路由 /scm/contracts 的重复菜单，保留行可回溯，生产实测 0 行
+-- destructive-owner: scm
+-- destructive-ticket: PROD-BACKLOG-20261130
+-- destructive-expires: 2027-05-20
+-- destructive-max-rows: 0
+-- destructive-backup: 生产每日 pg_dump（backups/，2026-11-30 一份含 public schema）
 UPDATE public.core_menus
 SET deleted_at = now(), updated_at = now()
 WHERE path = '/scm/contracts'
