@@ -287,7 +287,7 @@ impl Default for ModuleRegistry {
 /// 全仓 ~850 处这种写法逐个改签名成本高、易引入回归，这里统一在路由汇总层兜底：
 /// 仅当「HTTP 2xx + application/json + body.success === false + body.code ∈ 4xx/5xx」
 /// 时把状态行改成 body.code，body 原样透传。
-/// 大响应（>2MB）与无 content-length 的非常规响应直接跳过，避免缓冲开销。
+/// 大响应（>64MB）直接跳过，避免缓冲开销。
 async fn normalize_error_status(req: Request, next: Next) -> Response {
     let resp = next.run(req).await;
     if !resp.status().is_success() {
@@ -307,14 +307,16 @@ async fn normalize_error_status(req: Request, next: Next) -> Response {
         .get(axum::http::header::CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<usize>().ok())
-        .map(|n| n > 2 * 1024 * 1024)
+        .map(|n| n > 64 * 1024 * 1024)
         .unwrap_or(false);
     if too_large {
         return resp;
     }
 
     let (mut parts, body) = resp.into_parts();
-    let bytes = match axum::body::to_bytes(body, 2 * 1024 * 1024).await {
+    // 上限 64MB：/api/openapi.json 已达 2.2MB（include_str! 静态体，无 content-length），
+    // 2MB 上限会把契约接口误伤成 500 —— 首版发布即踩到。JSON API 正常工作集远小于此。
+    let bytes = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
         Ok(bytes) => bytes,
         // body 已被消费，无法原样恢复：给出明确 500 而不是伪造成功。
         Err(_) => {
