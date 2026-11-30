@@ -1,5 +1,6 @@
 use crate::AppState;
 use axum::http::StatusCode;
+use axum::response::IntoResponse;
 use axum::Extension;
 use axum::{
     extract::{Path, Query, State},
@@ -39,7 +40,6 @@ pub async fn list_users(
     Query(params): Query<ListUsersParams>,
     headers: axum::http::HeaderMap,
 ) -> axum::response::Response {
-    use axum::response::IntoResponse;
     tracing::info!("IAM user list_users called");
 
     // 分页参数必须显式校验：此前 page=-1 / page_size=-5 会把负值直接拼进
@@ -49,14 +49,10 @@ pub async fn list_users(
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
     if page < 1 || page_size < 1 {
-        return (
-            axum::http::StatusCode::BAD_REQUEST,
-            Json(topems_shared_core::response::error_value(
-                400,
-                "参数错误：page 与 page_size 必须为正整数",
-            )),
-        )
-            .into_response();
+        return topems_shared_core::response::error_response(
+            400,
+            "参数错误：page 与 page_size 必须为正整数",
+        );
     }
     const MAX_PAGE_SIZE: i64 = 200;
     let page_size = page_size.min(MAX_PAGE_SIZE);
@@ -116,14 +112,10 @@ pub async fn list_users(
         Ok(t) => t,
         Err(e) => {
             tracing::error!("Failed to count users: {}", e);
-            return (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                Json(topems_shared_core::response::error_value(
-                    500,
-                    "获取用户列表失败，请稍后重试",
-                )),
-            )
-                .into_response();
+            return topems_shared_core::response::error_response(
+                500,
+                "获取用户列表失败，请稍后重试",
+            );
         }
     };
 
@@ -244,14 +236,10 @@ pub async fn list_users(
         }
         Err(e) => {
             tracing::error!("Failed to fetch users: {}", e);
-            (
-                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                Json(topems_shared_core::response::error_value(
-                    500,
-                    "获取用户列表失败，请稍后重试",
-                )),
+            topems_shared_core::response::error_response(
+                500,
+                "获取用户列表失败，请稍后重试",
             )
-                .into_response()
         }
     }
 }
