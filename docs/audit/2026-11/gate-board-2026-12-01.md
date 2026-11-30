@@ -1,7 +1,8 @@
 # 门禁看板（pre-push 52 条全量复跑 · 当轮快照）
 
 > 条数口径：本表是 2026-12-01 当轮复跑的**快照**，当时 pre-push 为 52 条。
-> 其后新增第 53 条 `migration-order`（见清单 §8.4），本表未重跑，条数不回填。
+> 其后新增第 53 条 `migration-order`（清单 §8.4）与第 54 条 `migration-txn-blocks`（§8.7），本表未重跑，条数不回填。
+> 状态变化：`migration-drill-anchor` 已于同日转绿（原 FAIL 归因有误，见 §8.7）。
 
 > 2026-12-01 00:5x CST 复跑；HEAD 为 scm 请求事务收敛 + clippy/fmt/shellcheck 收口之后的提交。
 > 复跑方式：`TOPEMS_AUDIT_DSN="dbname=topems_prod" python3 scripts/ci/run-gate-board.py`
@@ -79,7 +80,7 @@
 | `manifest-drift` | 68 条漂移（registered 342 / disk 937，missing_on_disk 30、unregistered_pending 38） | 其中 3 条是他人未应用的迁移（`20261201120000/130000/140000`） | 暂不 `gen-manifest.sh`：现在重写会把他人工地未提交的迁移登记进 manifest |
 | `cargo-fmt-check` | 92 处 `Diff in` | 全部落在 `lib/shared-auth/src/auth.rs`、`svc/ai/**`、`svc/communication/**`、`svc/erp/addressbook*`、`svc/server/**`、`svc/unified-core/**`——均为他人未提交文件 | 本轮已把自己动过的 10 个 Rust 文件 fmt 干净（提交 `7fde7289b`）|
 | `cargo-check-workspace` | `check-stale-base.sh` 判定分支落后 origin/main | 本地大量提交未推送（push 前必然存在） | 属工作流态，不是代码问题；推送后自然消失 |
-| `migration-drill-anchor` | `validate.sh` 失败（anchor 恢复后校验不过；注解里另有 `ck_scm_price_comparisons_status does not exist`） | 演练库侧：anchor 快照含 `CREATE EXTENSION`，非特权角色无法恢复；本机仅能以 superuser 豁免跑，结论不可用于发布判定 | 需 DBA 侧给出可恢复的 anchor 快照或用例裁剪 |
+| `migration-drill-anchor` | ~~`validate.sh` 失败~~ **已转绿（2026-12-01）** | 原归因（快照含 `CREATE EXTENSION`、非特权角色恢复不了）**是错的**：真正原因是演练角色 `topems_test_runner` 缺 `LOGIN`，第一步连库就 FATAL，后面 6 步一步未跑。修好 LOGIN 后依次暴露：11 条迁移自带 BEGIN/COMMIT（进 allowlist + 新增第 54 条门禁）、RLS 快照落后 14 张表（重出并 review） | 现 `drill:anchor` PASS 267s（anchor=20261117235500，6/6 步）。详见清单 §8.7、审计报告续三十三 |
 
 ## 本轮已消掉的红（对照上一轮 18 条）
 
