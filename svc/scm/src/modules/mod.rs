@@ -18,6 +18,7 @@ pub mod incoming_notice_status;
 pub mod inquiry_award;
 pub mod inquiry_order;
 pub mod inquiry_supplier;
+pub mod inventory_alert;
 pub mod inventory_turnover;
 pub mod master_data_ref_status;
 pub mod mrp;
@@ -106,6 +107,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(mrp_plan::create_routes())
         .merge(incoming_inspection::create_routes())
         .merge(inventory_turnover::create_routes())
+        .merge(inventory_alert::create_routes())
         .merge(supply_chain_dashboard::create_routes())
         .merge(analytics::create_routes())
         .merge(audit::create_routes())

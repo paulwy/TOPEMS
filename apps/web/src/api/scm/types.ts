@@ -576,62 +576,79 @@ export type { InspectionResultRequest as InspectionResultRequestAlias };
 /**
  * 库存周转分析
  */
+/**
+ * GET /inventory-turnover 单条明细
+ * 契约（svc/scm/src/modules/inventory_turnover.rs InventoryTurnoverItem）：
+ * 该接口按物料×仓库聚合，没有 id 与 abc_category，前端按 material_code 标识行。
+ */
 export interface InventoryTurnoverStat {
-  id: string;
-  product_code: string;
-  product_name: string;
-  specification?: string;
-  unit?: string;
-  category?: string;
-  period: string;
+  material_code: string;
+  material_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  category?: string | null;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  /** 期初 = 期末 - 期间入库 + 期间出库 */
+  beginning_inventory: number;
+  ending_inventory: number;
+  average_inventory: number;
+  /** 期间出库金额，即周转率公式里的 COGS */
+  cost_of_goods_sold: number;
   turnover_rate: number;
+  /** 期间无出库时后端给 999，表示「不动销」而非真实天数 */
   turnover_days: number;
-  beginning_inventory?: number;
-  ending_inventory?: number;
-  average_inventory?: number;
-  cost_of_goods_sold?: number;
-  sales_quantity?: number;
-  abc_category?: string;
-  calculated_at: string;
+  inventory_value: number;
 }
 
 export interface InventoryTurnoverQueryParams extends PaginationParams {
-  period?: string;
-  category?: string;
-  abc_category?: string;
-}
-
-export interface AbcClassification {
-  product_code: string;
-  product_name: string;
-  specification?: string;
-  category: string;
-  cumulative_value: number;
-  cumulative_percentage: number;
-  abclevel: string;
-  annual_usage_value: number;
-  percentage_of_total: number;
-}
-
-export interface AbcClassificationQueryParams {
-  period?: string;
-  category?: string;
-}
-
-export interface TurnoverTrendData {
-  date: string;
-  turnover_rate: number;
-  turnover_days: number;
-  average_inventory: number;
-  sales_amount: number;
-}
-
-export interface TurnoverTrendQueryParams {
-  product_code?: string;
-  category?: string;
   start_date?: string;
   end_date?: string;
-  granularity?: string;
+  warehouse_id?: string;
+  category?: string;
+}
+
+/** ABC 分类分析的行，按 abc_category 聚合，不按单品 */
+export interface AbcAnalysisItem {
+  category: string;
+  sku_count: number;
+  sku_percentage: number;
+  inventory_value: number;
+  value_percentage: number;
+  avg_turnover_rate: number;
+  avg_turnover_days: number;
+}
+
+/** GET /inventory-turnover/abc-analysis 的真实包络 */
+export interface AbcAnalysisResponse {
+  abc_analysis: AbcAnalysisItem[];
+  start_date: string;
+  end_date: string;
+}
+
+/** 趋势按月聚合，字段名与后端一致（month / *_value） */
+export interface TurnoverTrendPoint {
+  month?: string | null;
+  outbound_value: number;
+  inbound_value: number;
+  avg_inventory_value: number;
+  turnover_rate: number;
+  turnover_days: number;
+}
+
+/** GET /inventory-turnover/trend 的真实包络 */
+export interface TurnoverTrendResponse {
+  trend: TurnoverTrendPoint[];
+  start_date: string;
+  end_date: string;
+}
+
+/** 周转分析四个只读端点共用同一组查询条件 */
+export interface TurnoverAnalysisQueryParams {
+  start_date?: string;
+  end_date?: string;
+  warehouse_id?: string;
+  category?: string;
 }
 
 /**
@@ -651,11 +668,64 @@ export interface InventoryTurnoverDaysStat {
   end_date: string;
 }
 
-export interface TurnoverDaysQueryParams {
+export type TurnoverDaysQueryParams = TurnoverAnalysisQueryParams;
+
+/**
+ * 库存预警（GET /inventory-alerts）
+ * 契约（svc/scm/src/modules/inventory_alert.rs InventoryAlertItem）
+ */
+export type InventoryAlertType = 'slow_moving' | 'overstock' | 'stockout';
+
+export interface InventoryAlertItem {
+  material_code: string;
+  material_name: string;
+  specification?: string | null;
+  unit?: string | null;
+  category?: string | null;
+  warehouse_id?: string | null;
+  warehouse_name?: string | null;
+  inventory_qty: number;
+  inventory_value: number;
+  outbound_qty: number;
+  outbound_value: number;
+  /** 库存可支撑天数；期间零出库为 null */
+  coverage_days?: number | null;
+  /** 金额口径周转天数；期间零出库为 null */
+  turnover_days?: number | null;
+  alert_type: InventoryAlertType;
+  severity: 'high' | 'medium';
+}
+
+export interface InventoryAlertStats {
+  slow_moving: number;
+  overstock: number;
+  stockout: number;
+  slow_moving_value: number;
+  overstock_value: number;
+  total_risk_value: number;
+}
+
+export interface InventoryAlertResponse {
+  items: InventoryAlertItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  start_date: string;
+  end_date: string;
+  slow_days: number;
+  overstock_days: number;
+  stats: InventoryAlertStats;
+}
+
+export interface InventoryAlertQueryParams extends PaginationParams {
   start_date?: string;
   end_date?: string;
   warehouse_id?: string;
   category?: string;
+  /** all 或缺省表示全部 */
+  alert_type?: InventoryAlertType | 'all';
+  slow_days?: number;
+  overstock_days?: number;
 }
 
 /**

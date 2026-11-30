@@ -10,6 +10,7 @@ import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
 import { inspectionRecordApi } from './inspectionRecord';
 import { inventoryTurnoverApi } from './inventoryTurnover';
+import { inventoryAlertApi } from './inventoryAlert';
 import { supplyChainDashboardApi } from './supplyChainDashboard';
 import { priceComparisonApi } from './priceComparison';
 import { purchaseInquiryApi } from './inquiry';
@@ -39,6 +40,7 @@ export { mrpPlanApi } from './mrpPlan';
 export { mrpSuggestionApi } from './mrpSuggestion';
 export { inspectionRecordApi } from './inspectionRecord';
 export { inventoryTurnoverApi } from './inventoryTurnover';
+export { inventoryAlertApi } from './inventoryAlert';
 export { supplyChainDashboardApi } from './supplyChainDashboard';
 export { priceComparisonApi } from './priceComparison';
 export { purchaseInquiryApi } from './inquiry';
@@ -60,6 +62,7 @@ export const scmApi = {
   incomingInspections: incomingInspectionApi,
   inspectionRecords: inspectionRecordApi,
   inventoryTurnover: inventoryTurnoverApi,
+  inventoryAlerts: inventoryAlertApi,
   supplyChainDashboard: supplyChainDashboardApi,
   priceComparisons: priceComparisonApi,
   purchaseInquiries: purchaseInquiryApi,

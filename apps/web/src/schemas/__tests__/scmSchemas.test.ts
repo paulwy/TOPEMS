@@ -36,7 +36,7 @@ const SCHEMA_ROWS: Array<{
     schema: mrpPlanSchema,
     entity: 'mrpPlan',
     resource: 'mrpPlans',
-    fields: ['plan_code', 'plan_name', 'start_date'],
+    fields: ['plan_no', 'plan_name', 'start_date'],
   },
   {
     name: 'mrpSuggestion',
@@ -106,7 +106,7 @@ const SCHEMA_ROWS: Array<{
     schema: inventoryTurnoverSchema,
     entity: 'inventoryTurnover',
     resource: 'inventoryTurnover',
-    fields: ['product_code', 'product_name'],
+    fields: ['material_code', 'material_name'],
   },
   {
     name: 'priceComparison',

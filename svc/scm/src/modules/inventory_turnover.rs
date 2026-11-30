@@ -313,6 +313,7 @@ pub async fn calculate_turnover(
                 item_code as material_code,
                 warehouse_id,
                 SUM(CASE WHEN movement_type = 'inbound' THEN quantity ELSE 0 END) as total_inbound_qty,
+                SUM(CASE WHEN movement_type = 'inbound' THEN total_value ELSE 0 END) as total_inbound_value,
                 SUM(CASE WHEN movement_type = 'outbound' THEN quantity ELSE 0 END) as total_outbound_qty,
                 SUM(CASE WHEN movement_type = 'outbound' THEN total_value ELSE 0 END) as total_outbound_value
             FROM scm.wms_inventory_movement_snapshots
@@ -331,19 +332,19 @@ pub async fn calculate_turnover(
             ci.warehouse_id,
             ci.warehouse_name,
             COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory)::float8 as beginning_inventory,
-            ci.ending_inventory,
+            ci.ending_inventory::float8,
             (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2::float8 as average_inventory,
             COALESCE(ms.total_outbound_value, 0)::float8 as cost_of_goods_sold,
             CASE 
-                WHEN (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
-                THEN COALESCE(ms.total_outbound_value, 0) / ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2)
+                WHEN (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
+                THEN COALESCE(ms.total_outbound_value, 0) / ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2)
                 ELSE 0
             END::float8 as turnover_rate,
             CASE 
                 WHEN 
-                    (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
+                    (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
                     AND COALESCE(ms.total_outbound_value, 0) > 0
-                THEN ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
+                THEN ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
                 ELSE 999
             END::float8 as turnover_days,
             ci.ending_value::float8 as inventory_value
@@ -651,7 +652,7 @@ pub async fn abc_analysis(
         SELECT 
             abc_category as category,
             COUNT(*) as sku_count,
-            (COUNT(*) * 100.0 / NULLIF(MAX(total_count), 0)) as sku_percentage,
+            (COUNT(*) * 100.0 / NULLIF(MAX(total_count), 0))::float8 as sku_percentage,
             SUM(inventory_value)::float8 as inventory_value,
             (SUM(inventory_value) * 100.0 / NULLIF(MAX(total_value), 0))::float8 as value_percentage,
             AVG(CASE 
@@ -771,14 +772,14 @@ pub async fn turnover_trend(
         ),
         monthly_inventory AS (
             SELECT 
-                TO_CHAR(DATE_TRUNC('month', synced_at), 'YYYY-MM') as month,
+                TO_CHAR(DATE_TRUNC('month', snapshot_date), 'YYYY-MM') as month,
                 AVG(total_value)::float8 as avg_inventory_value
             FROM scm.wms_inventory_snapshots
-            WHERE synced_at >= $1::timestamptz
-              AND synced_at < ($2::timestamptz + INTERVAL '1 day')
+            WHERE snapshot_date >= $1::date
+              AND snapshot_date < ($2::date + INTERVAL '1 day')
               AND ($3::uuid IS NULL OR warehouse_id = $3)
               AND tenant_id = $4::uuid
-            GROUP BY DATE_TRUNC('month', synced_at)
+            GROUP BY DATE_TRUNC('month', snapshot_date)
         )
         SELECT 
             md.month,
@@ -903,6 +904,7 @@ pub async fn get_turnover_detail(
             SELECT 
                 item_code as material_code,
                 SUM(CASE WHEN movement_type = 'inbound' THEN quantity ELSE 0 END) as total_inbound_qty,
+                SUM(CASE WHEN movement_type = 'inbound' THEN total_value ELSE 0 END) as total_inbound_value,
                 SUM(CASE WHEN movement_type = 'outbound' THEN quantity ELSE 0 END) as total_outbound_qty,
                 SUM(CASE WHEN movement_type = 'outbound' THEN total_value ELSE 0 END) as total_outbound_value
             FROM scm.wms_inventory_movement_snapshots
@@ -919,19 +921,19 @@ pub async fn get_turnover_detail(
             ci.unit,
             ci.category,
             COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory)::float8 as beginning_inventory,
-            ci.ending_inventory,
+            ci.ending_inventory::float8,
             (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2::float8 as average_inventory,
             COALESCE(ms.total_outbound_value, 0)::float8 as cost_of_goods_sold,
             CASE 
-                WHEN (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
-                THEN COALESCE(ms.total_outbound_value, 0) / ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2)
+                WHEN (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
+                THEN COALESCE(ms.total_outbound_value, 0) / ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2)
                 ELSE 0
             END::float8 as turnover_rate,
             CASE 
                 WHEN 
-                    (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
+                    (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
                     AND COALESCE(ms.total_outbound_value, 0) > 0
-                THEN ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
+                THEN ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
                 ELSE 999
             END::float8 as turnover_days,
             ci.ending_value::float8 as inventory_value
