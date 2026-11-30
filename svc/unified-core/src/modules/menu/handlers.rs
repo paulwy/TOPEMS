@@ -29,6 +29,18 @@ use super::models::{
 const MENU_GROUP_COLUMNS: &str =
     "id, tenant_id, name, code, icon, sort_order, status, created_at, updated_at";
 
+/// 唯一约束冲突（SQLSTATE 23505）。
+///
+/// `core_menus` 上有两个相关约束：
+/// - `core_menus_tenant_id_code_key`：UNIQUE(tenant_id, code)
+/// - `uq_core_menus_global_code`：全局行（tenant_id IS NULL）的 code 唯一
+///
+/// 全局行口径自 2026-12 起由库层兜底（迁移 20261202000001），撞约束只会在写入时
+/// 暴露为 23505，必须映射为 409 而不是 500。
+fn is_unique_violation(err: &sqlx::Error) -> bool {
+    matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
+}
+
 const MENU_COLUMNS: &str =
     "id, tenant_id, group_id, parent_id, name, code, path, icon, sort_order, status, permissions, created_at, updated_at";
 
@@ -180,6 +192,13 @@ pub async fn get_group(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/menu/groups",
+    tag = "Core-Menu",
+    responses((status = 200, description = "Core menu/groups POST"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_group(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -239,6 +258,16 @@ pub async fn create_group(
     api_success(group)
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/menu/groups/{id}",
+    tag = "Core-Menu",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "Core menu/groups/{id} PUT"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_group(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -358,6 +387,16 @@ pub async fn update_group(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/menu/groups/{id}",
+    tag = "Core-Menu",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "Core menu/groups/{id} DELETE"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_group(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -563,6 +602,13 @@ pub async fn get_menu(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/menu/menus",
+    tag = "Core-Menu",
+    responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单项编码已存在"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -615,6 +661,12 @@ pub async fn create_menu(
         .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("创建菜单项撞唯一约束: {}", e);
+            return ApiResponse::from(TopemsError::ResourceAlreadyExists(
+                "菜单项编码已存在：同租户内或全局菜单中已有相同 code".to_string(),
+            ));
+        }
         Err(e) => {
             tracing::error!("创建菜单项失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("创建菜单项失败".to_string()));
@@ -626,6 +678,16 @@ pub async fn create_menu(
     api_success(menu)
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/menu/menus/{id}",
+    tag = "Core-Menu",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "Core menu/menus/{id} PUT"), (status = 409, description = "菜单项编码已存在"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -737,6 +799,12 @@ pub async fn update_menu(
         .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("更新菜单项撞唯一约束: {}", e);
+            return ApiResponse::from(TopemsError::ResourceAlreadyExists(
+                "菜单项编码与同租户或全局菜单冲突".to_string(),
+            ));
+        }
         Err(e) => {
             tracing::error!("更新菜单项失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("更新菜单项失败".to_string()));
@@ -753,6 +821,16 @@ pub async fn update_menu(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/menu/menus/{id}",
+    tag = "Core-Menu",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "Core menu/menus/{id} DELETE"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -933,6 +1011,13 @@ fn menu_etag(payload: &[u8]) -> String {
     format!("W/\"{:016x}\"", hasher.finish())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/menus",
+    tag = "Core-Menu",
+    responses((status = 200, description = "当前用户菜单树"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn my_menu_tree(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
