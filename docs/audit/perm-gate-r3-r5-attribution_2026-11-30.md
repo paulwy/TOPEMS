@@ -97,3 +97,17 @@ R3 基线为 8：HEAD 只用掉 1，工作区超到 10。
 
 **处置口径**：不要靠重启解决，也不要只重建单个 bin。等当前 `cargo` 释放后，从**本仓库、本分支**一次性重建 `topems-server` + `topems-master-data`（必要时含 `topems-search`、`topems-erp`），再 `restart server --force`；重建后用 `strings` 校验 `supplier-management` 存在再重启。
 **防复发**：`/Users/air/TOPEMS/TOPEMS` 这份嵌套 checkout 是错源的头号风险，建议移出仓库目录（如 `~/work/TOPEMS-main`），避免脚本或人再从这里拷二进制。
+
+## P1 已修复（实测）
+
+从本仓库本分支重建 `topems-server` + `topems-master-data`（13m48s），`restart` 后：
+
+| 入口 | `供应商` | `测试` | `SUP-2f32f0cf` |
+| --- | --- | --- | --- |
+| 网关 8099 | 20（全 supplier） | 4（1 product + 3 supplier） | 1（supplier） |
+
+`scripts/test/smoke-supplier-search.sh` 全绿 `SMOKE OK`（6 段：健康 5/5、token、检索内容含分类+信用、投影 288=在册、事件流消费者 1/pending 0/lag 0、列表字段域内）。
+
+样例：`测试**供应商**-ace336 | 编码 SUP-ace336fe | 分类 原材料 | 信用 AAA | 联系人 | active`。
+
+**遗留审计项**：`target/release/` 下仍可能有其它从 `main` 构建的 bin（本轮只确认并重建了 `topems-server`、`topems-master-data`）。收口动作是等并行会话停手后跑一次全量 `--bins` 重建，之后每轮改接口都先 `strings` 校验再 `restart`。
