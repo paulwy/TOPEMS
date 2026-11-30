@@ -540,6 +540,36 @@
       "file": "svc/mobile/src/modules/user.rs",
       "function": "upload_avatar",
       "reason": "预检已确认行存在；UPDATE rows_affected()==0 仅发生在预检后行被并发删除的竞态，DB 未产生写入，且分支内先删刚落盘的文件再返回 404，属合法分支"
+    },
+    {
+      "file": "svc/gis/src/modules/device.rs",
+      "function": "update_device",
+      "reason": "单条 UPDATE ... RETURNING *，fetch_one 返回 RowNotFound（0 行命中，未写入）→ 404；另 scope.commit() 失败分支事务已终结、数据未落库，均非「写入后丢弃」"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "award_inquiry_quote",
+      "reason": "单条 UPDATE（带 awarded_quote_id IS NULL 守卫）rows_affected()==0：0 行命中，未发生写入，返回 400 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "revoke_inquiry_award",
+      "reason": "单条 UPDATE 的 execute Err 分支：语句本身失败，未发生写入，返回 500 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "update_plan",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "cancel_plan",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier.rs",
+      "function": "update_supplier",
+      "reason": "单条 UPDATE ... RETURNING，Ok(None) 表示 0 行命中（不存在/已删），未发生写入，返回 404 属合法分支"
     }
   ]
 }

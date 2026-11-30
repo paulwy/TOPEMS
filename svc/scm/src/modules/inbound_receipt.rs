@@ -392,7 +392,12 @@ pub async fn receive_inbound_order(
 
     match updated {
         Ok(r) if r.rows_affected() == 0 => {
-            return ApiResponse::server_error("入库单状态已被其他操作改变，请刷新后重试")
+            // 0 行命中（状态已被并发改动）：本次没有写入，显式回滚收尾。
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::server_error("入库单状态已被其他操作改变，请刷新后重试");
         }
         Ok(_) => {}
         Err(e) => return ApiResponse::server_error(&format!("更新入库单失败: {e}")),
@@ -424,6 +429,14 @@ pub async fn receive_inbound_order(
     .await;
 
     if let Err(e) = movement {
+        // 入库单状态已改到 received，流水没落下来 → 必须整单退回；显式回滚让中止可审计。
+        tracing::error!("写库存流水失败，回滚本次收货: {e}");
+        drop(scope);
+        if let Some(t) = guard.take() {
+            if let Err(re) = t.rollback().await {
+                tracing::error!("写库存流水失败后回滚事务失败: {}", re);
+            }
+        }
         return ApiResponse::server_error(&format!("写库存流水失败: {e}"));
     }
 

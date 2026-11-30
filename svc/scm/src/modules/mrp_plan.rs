@@ -773,6 +773,11 @@ pub async fn calculate_plan(
     .await
     {
         tracing::error!("清理计划旧建议失败: {}", e);
+        // 语句本身失败（未产生写入）：显式回滚收尾，让中止路径可读。
+        drop(scope);
+        if let Some(t) = guard.take() {
+            let _ = t.rollback().await;
+        }
         return ApiResponse::from(TopemsError::Internal("清理计划旧建议失败".to_string()));
     }
 
@@ -783,6 +788,14 @@ pub async fn calculate_plan(
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("MRP 计划运算失败: {}", e);
+                // 本计划名下待处理建议已被软删，运算失败必须整批丢弃；显式回滚让
+                // 「主动中止」在代码与日志里可读，而不是依赖中间件按非 2xx 隐式回滚。
+                drop(scope);
+                if let Some(t) = guard.take() {
+                    if let Err(re) = t.rollback().await {
+                        tracing::error!("MRP 计划运算失败后回滚事务失败: {}", re);
+                    }
+                }
                 return ApiResponse::from(TopemsError::Internal(
                     "MRP 计划运算失败，请检查物料与需求数据".to_string(),
                 ));
