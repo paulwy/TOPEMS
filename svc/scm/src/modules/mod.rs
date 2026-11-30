@@ -24,6 +24,7 @@ pub mod inquiry_award;
 pub mod inquiry_order;
 pub mod inquiry_supplier;
 pub mod inventory_alert;
+pub mod inventory_ledger;
 pub mod inventory_turnover;
 pub mod master_data_ref_status;
 pub mod mrp;
@@ -101,6 +102,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(contract_execution::create_routes())
         .merge(po_inbound::create_routes())
         .merge(inbound_receipt::create_routes())
+        .merge(inventory_ledger::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_item::create_routes())
         .merge(purchase_inquiry::create_routes())

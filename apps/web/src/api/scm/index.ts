@@ -23,6 +23,7 @@ import { purchaseRequisitionApi } from './purchaseRequisition';
 import { purchaseContractApi } from './purchaseContract';
 import { contractExecutionApi } from './contractExecution';
 import { inboundReceiptApi } from './inboundReceipt';
+import { inventoryLedgerApi } from './inventoryLedger';
 import { supplierAdmissionApi } from './supplierAdmission';
 import { scmSettingsApi } from './settings';
 import { supplierProductApi } from './supplierProduct';
@@ -54,6 +55,7 @@ export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
 export { contractExecutionApi } from './contractExecution';
 export { inboundReceiptApi } from './inboundReceipt';
+export { inventoryLedgerApi } from './inventoryLedger';
 export type {
   PurchaseInboundOverview,
   InboundTransferLine,
@@ -61,6 +63,11 @@ export type {
   InboundReceiptListResult,
   InboundReceiptSummary,
   ReceiveInboundResult,
+  InventoryOverview,
+  InventoryStockLine,
+  InventoryStockResult,
+  InventoryMovementLine,
+  InventoryMovementResult,
 } from './types';
 export type {
   ContractExecution,
@@ -94,6 +101,7 @@ export const scmApi = {
   purchaseContracts: purchaseContractApi,
   contractExecution: contractExecutionApi,
   inboundReceipts: inboundReceiptApi,
+  inventoryLedger: inventoryLedgerApi,
   supplierAdmissions: supplierAdmissionApi,
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,

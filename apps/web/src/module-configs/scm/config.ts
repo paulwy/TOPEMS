@@ -125,6 +125,12 @@ interface ScmInventoryTurnoverPageProps {
   timeRange?: [string, string];
 }
 
+/** ScmInventoryLedgerPage 路由 Props · 模板=stats */
+interface ScmInventoryLedgerPageProps {
+  /** 默认展示的页签：0=库存快照 1=流水 */
+  defaultTab?: number;
+}
+
 /** ScmPriceComparisonPage 路由 Props · 模板=stats */
 interface ScmPriceComparisonPageProps {
   /** 统计面板展示的指标列表 */
@@ -199,6 +205,7 @@ export const SCM_PATHS = {
   mrpSuggestion: '/scm/mrp-suggestion',
   overview: '/scm/overview',
   inventoryTurnover: '/scm/inventory-turnover',
+  inventoryLedger: '/scm/inventory-ledger',
   priceComparison: '/scm/price-comparison',
   purchaseContract: '/scm/purchase-contract',
   incomingNotices: '/scm/incoming-notices',
@@ -436,6 +443,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['scm:inventory_turnover:read'],
       action: 'read',
     } satisfies RouteConfigV2<ScmInventoryTurnoverPageProps>,
+    {
+      path: SCM_PATHS.inventoryLedger,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmInventoryLedgerPage'),
+        'ScmInventoryLedgerPage'
+      ),
+      module: 'scm',
+      code: 'scm-inventory-ledger',
+      title: i18n.t('scm.nav.scm-inventory-ledger'),
+      titleKey: 'scm.nav.scm-inventory-ledger',
+      template: 'stats',
+      group: 'analytics',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmInventoryLedgerPageProps>,
     {
       path: SCM_PATHS.priceComparison,
       element: lazyWithRetry(
@@ -749,6 +771,18 @@ export const scmNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       description: i18n.t('scm.nav.scm-inventory-turnover_desc'),
+    },
+    {
+      code: 'scm-inventory-ledger',
+      label: i18n.t('scm.nav.scm-inventory-ledger'),
+      labelKey: 'scm.nav.scm-inventory-ledger',
+      icon: 'Warehouse',
+      path: SCM_PATHS.inventoryLedger,
+      permission: 'scm:purchase_order:read',
+      order: 3,
+      group: 'analytics',
+      showInSidebar: true,
+      description: i18n.t('scm.nav.scm-inventory-ledger_desc'),
     },
     {
       code: 'scm-price-comparison',

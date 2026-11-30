@@ -378,6 +378,60 @@ pub async fn receive_inbound_order(
     }
 
     // 库存流水快照：movement_no 固定派生自入库单号，重复收货已被上面的守卫挡住。
+    //
+    // T59：流水原来 item_name/item_code 全 NULL，库存台账里只有一串数字，
+    // 看不出"这批货是什么"。这里取采购明细首行补物料名与单位，
+    // 若能按名称精确匹配到库存快照，再补 item_code / item_id。
+    let mut item_name: Option<String> = None;
+    let mut unit: Option<String> = None;
+    let mut item_code: Option<String> = None;
+    let mut item_id: Option<uuid::Uuid> = None;
+
+    if let Some(po_id) = purchase_order_id {
+        let detail = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            SELECT i.item_name, i.unit
+            FROM scm.purchase_order_items i
+            WHERE i.order_id = $1::uuid AND i.deleted_at IS NULL
+            ORDER BY i.line_no
+            LIMIT 1
+            "#
+        ))
+        .bind(po_id)
+        .fetch_optional(&mut **txn)
+        .await;
+
+        if let Ok(Some(row)) = detail {
+            item_name = row.try_get("item_name").ok();
+            unit = row.try_get("unit").ok();
+        }
+    }
+
+    if let Some(name) = item_name.clone() {
+        let matched = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            SELECT s.item_code, s.item_id
+            FROM scm.wms_inventory_snapshots s
+            WHERE s.item_name = $1::text
+              AND s.tenant_id = $2::uuid
+              AND s.deleted_at IS NULL
+            ORDER BY s.snapshot_date DESC
+            LIMIT 1
+            "#
+        ))
+        .bind(&name)
+        .bind(tenant_bind)
+        .fetch_optional(&mut **txn)
+        .await;
+
+        if let Ok(Some(row)) = matched {
+            item_code = row.try_get("item_code").ok();
+            item_id = row.try_get::<uuid::Uuid, _>("item_id").ok();
+        }
+    }
+
     let movement_no = movement_number(&order_number);
     let movement = sqlx::query(only_own_schema_query!(
         "scm",
@@ -388,15 +442,19 @@ pub async fn receive_inbound_order(
             tenant_id, synced_at, created_at
         )
         VALUES (
-            $1, 'purchase_in', $2, NULL, NULL, NULL,
-            $3, NULL, 0, 'inbound_order', $4, now(),
-            $5::uuid, now(), now()
+            $1, 'purchase_in', $2, $3, $4, $5,
+            $6, $7, 0, 'inbound_order', $8, now(),
+            $9::uuid, now(), now()
         )
         "#
     ))
     .bind(&movement_no)
     .bind(warehouse_id)
+    .bind(item_id)
+    .bind(item_code.clone())
+    .bind(item_name.clone())
     .bind(quantity)
+    .bind(unit.clone())
     .bind(order_id)
     .bind(tenant_bind)
     .execute(&mut **txn)
