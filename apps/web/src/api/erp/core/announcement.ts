@@ -23,6 +23,10 @@ interface AnnouncementListResponse {
 export interface CreateAnnouncementRequest {
   title: string;
   content: string;
+  /** F-31：后端 CreateAnnouncementRequest.author 为必填 String，缺了直接 422 */
+  author: string;
+  title_en?: string;
+  content_en?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   publish_at?: string;
   expire_at?: string;
@@ -31,6 +35,7 @@ export interface CreateAnnouncementRequest {
 interface UpdateAnnouncementRequest {
   title?: string;
   content?: string;
+  author?: string;
   priority?: 'low' | 'normal' | 'high' | 'urgent';
   publish_at?: string;
   expire_at?: string;

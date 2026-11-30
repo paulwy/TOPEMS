@@ -48,7 +48,10 @@ function getEnvNumber(key: string, defaultValue: number): number {
 const config: RuntimeConfig = {
   api: {
     baseUrl: getEnv('VITEApiBaseUrl', '/api'),
-    timeout: getEnvNumber('VITE_API_TIMEOUT', 5000),
+    // F-21：全局 5s 太短——演示环境里报表/看板/大列表一次查询常超 5s，
+    // 直接被 abort 成“请求失败/超时”，页面停在骨架或空表。
+    // 统一放宽到 15s；确实更久的导出/AI 请求各自用 timeout 覆盖。
+    timeout: getEnvNumber('VITE_API_TIMEOUT', 15000),
   },
   ws: {
     reconnectInterval: getEnvNumber('VITE_WS_RECONNECT_INTERVAL', WS_TIMEOUT.RECONNECT_DELAY),

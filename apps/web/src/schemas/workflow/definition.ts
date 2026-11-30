@@ -74,9 +74,13 @@ export const workflowDefinitionSchema: EntitySchema = {
       name: 'code',
       label: i18n.t('shared.definition.k12'),
       type: 'text',
-      required: true,
+      // F-31：后端 Create/UpdateWorkflowRequest 都不接收 code（INSERT/UPDATE 均写 NULL），
+      // 表单里让用户填编码只会“填了不落库、列表永远空”，改为不由用户填写。
+      // 编码/版本真正落库待后端 B-19。
+      hideInForm: true,
       readonlyOnEdit: true,
       placeholder: i18n.t('shared.definition.k13'),
+      renderCell: (row: Record<string, unknown>, _index: number) => String(row.code ?? '') || '-',
     },
     {
       name: 'category',
@@ -93,7 +97,9 @@ export const workflowDefinitionSchema: EntitySchema = {
       name: 'version',
       label: i18n.t('shared.definition.k15'),
       type: 'text',
-      defaultValue: 'v1.0',
+      // F-31：后端创建时固定写 version = 1，前端手填不生效，同上改为只读展示。
+      hideInForm: true,
+      defaultValue: '1',
       placeholder: i18n.t('shared.definition.k16'),
     },
     {
@@ -160,7 +166,7 @@ export const workflowDefinitionSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.definition.k26'),
-      fields: ['name', 'code', 'category', 'version', 'status', 'description'],
+      fields: ['name', 'category', 'status', 'description'],
     },
     {
       title: i18n.t('shared.definition.k27'),

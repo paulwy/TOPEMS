@@ -3,14 +3,12 @@ import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions, NestedTableConfig } from '@/schema-dsl/schemaExtensions';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
+import { formatMoney as formatMoneyText } from '@/utils/format';
 
-const formatMoney = (amount: number | undefined) => {
+// F-33：金额口径统一走 utils/format —— 空值 '-'、0 显示 ¥0.00
+const formatMoney = (amount?: number | string | null) => {
   const style: React.CSSProperties = { fontWeight: 'medium' };
-  return React.createElement(
-    'span',
-    { style },
-    `¥${(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-  );
+  return React.createElement('span', { style }, formatMoneyText(amount));
 };
 
 const paymentDetailFields = [

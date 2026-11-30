@@ -352,7 +352,6 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
       void handleAsyncOptionsSearch(field.name, '');
     });
     // 仅需要在首次挂载时预载一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSubmit = useCallback(
@@ -484,7 +483,12 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               required={isRequired}
               disabled={isDisabled}
               value={value}
-              onChange={(e) => handleChange(field.name, e.target.value)}
+              onChange={(e) => {
+                // F-36：中文输入法拼写阶段（isComposing）不要联动校验/联动重置，
+                // 否则拼音中间态会触发受控重渲染，导致输入框失焦丢字。
+                if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+                handleChange(field.name, e.target.value);
+              }}
               error={!!error}
               helperText={error}
               fullWidth
@@ -524,7 +528,10 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               required={isRequired}
               disabled={isDisabled}
               value={value}
-              onChange={(e) => handleChange(field.name, e.target.value)}
+              onChange={(e) => {
+                if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+                handleChange(field.name, e.target.value);
+              }}
               error={!!error}
               helperText={error}
               fullWidth
@@ -550,6 +557,11 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
                 label={field.label}
                 onChange={(e) => handleChange(field.name, e.target.value)}
                 displayEmpty
+                // F-36：下拉菜单统一走 Portal 并抬到 Modal 之上，
+                // 避免在 Dialog/Drawer 里被遮罩压住（此前常见“点不开/看不见选项”）。
+                MenuProps={{
+                  sx: { zIndex: (theme) => theme.zIndex.modal + 2 },
+                }}
               >
                 {!isRequired && <MenuItem value=''>{i18n.t('shared.form_builder.k2')}</MenuItem>}
                 {(field.options || []).map((opt) => (

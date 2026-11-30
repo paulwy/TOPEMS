@@ -88,6 +88,27 @@ export const formatNumber = (num: number | string, decimals: number = 2): string
   return sharedFormatNumber(number, decimals);
 };
 
+/**
+ * F-33：空关联/空金额统一口径。
+ * 空值（null/undefined/''/NaN）→ '-'；真实 0 → '¥0.00'。
+ * 此前各页各写一套 `¥${(amount || 0)...}`，导致"没填"和"填了 0"显示成同一个样子。
+ */
+export const formatMoney = (amount?: number | string | null): string => {
+  if (amount === null || amount === undefined || amount === '') return '-';
+  const value = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(value)) return '-';
+  return `¥${sharedFormatNumber(value, 2)}`;
+};
+
+/**
+ * F-33：空关联（客户/订单/负责人等外键）统一显示 '-'，避免表格里出现 null/undefined 字样。
+ */
+export const formatRef = (value?: unknown): string => {
+  if (value === null || value === undefined) return '-';
+  const text = String(value).trim();
+  return text === '' || text === 'null' || text === 'undefined' ? '-' : text;
+};
+
 // 扩展货币符号支持
 export const formatCurrency = (amount: number | string, currency: string = 'CNY'): string => {
   const number = typeof amount === 'string' ? parseFloat(amount) : amount;

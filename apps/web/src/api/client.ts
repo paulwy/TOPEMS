@@ -693,15 +693,19 @@ const createAxiosClient = ({
       // 400 是后端业务校验（ValidationFailed）的常用状态码，透出后端文案后
       // 用户能看到"到底哪条规则没过"，而不是一句英文技术错误。
       const httpStatus = error.response?.status;
-      if (httpStatus === 404 || httpStatus === 403 || httpStatus === 400) {
+      if (httpStatus === 404 || httpStatus === 403 || httpStatus === 400 || httpStatus === 409) {
         const body = error.response?.data as { message?: string; error?: string } | undefined;
         const backendMsg = String(body?.message || body?.error || '').trim();
+        // F-04：唯一约束冲突此前只露 "Request failed with status code 409"，
+        // 用户看不出是编码/编号重复；后端未给文案时用中文兜底。
         const fallbackMsg =
           httpStatus === 404
             ? '记录不存在或已被删除'
             : httpStatus === 403
               ? '无权访问该记录'
-              : '请求未通过校验，请检查填写内容';
+              : httpStatus === 409
+                ? '数据重复：编码/编号已存在，请更换后重试'
+                : '请求未通过校验，请检查填写内容';
         (error as unknown as { originalMessage?: string }).originalMessage =
           (error as unknown as { originalMessage?: string }).originalMessage || error.message;
         error.message = backendMsg || fallbackMsg;
