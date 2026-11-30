@@ -26,6 +26,7 @@ import { inboundReceiptApi } from './inboundReceipt';
 import { deliveryReceiptApi } from './deliveryReceipt';
 import { inventoryLedgerApi } from './inventoryLedger';
 import { supplierAdmissionApi } from './supplierAdmission';
+import { supplierOnboardingApi } from './supplierOnboarding';
 import { scmSettingsApi } from './settings';
 import { supplierProductApi } from './supplierProduct';
 
@@ -85,6 +86,14 @@ export type {
   ExecutionSummary,
 } from './contractExecution';
 export { supplierAdmissionApi } from './supplierAdmission';
+export { supplierOnboardingApi } from './supplierOnboarding';
+export type {
+  OnboardingOverview,
+  OnboardingProfile,
+  PendingProfileItem,
+  SupplierConflict,
+  MaterializeResult,
+} from './supplierOnboarding';
 export { scmSettingsApi } from './settings';
 export { supplierProductApi } from './supplierProduct';
 
@@ -114,6 +123,7 @@ export const scmApi = {
   inventoryLedger: inventoryLedgerApi,
   deliveryReceipt: deliveryReceiptApi,
   supplierAdmissions: supplierAdmissionApi,
+  supplierOnboarding: supplierOnboardingApi,
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,
 

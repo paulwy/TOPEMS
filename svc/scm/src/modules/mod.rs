@@ -53,6 +53,7 @@ pub mod supplier_admission_status;
 pub mod supplier_delivery_appointment;
 pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
+pub mod supplier_onboarding;
 pub mod supplier_product;
 pub mod supplier_quote_status;
 pub mod supplier_status;
@@ -99,6 +100,7 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .merge(supplier::create_routes())
         .merge(supplier_admission::create_routes())
+        .merge(supplier_onboarding::create_routes())
         .merge(purchase_contract::create_routes())
         .merge(contract_execution::create_routes())
         .merge(po_inbound::create_routes())
