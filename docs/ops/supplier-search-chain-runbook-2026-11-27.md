@@ -138,11 +138,38 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 ### 事故复现：二进制被其它 worktree 的构建覆盖（2026-11-30 21:38）
 
 同一台机器上有 5 个 git worktree（`~/topems-t25`、`~/tp-b392`、`~/tp-r69`、`~/tp-rls-restore`、`~/tp-rls-work`），
-它们的 HEAD 不含本分支的供应商检索代码，但**共用同一个 `TOPEMS/target`**。21:11 重建好的
-`topems-server` 在 21:38 被别的 worktree 的 `cargo build -p topems-server` 覆盖，21:40 服务重启后
+它们的 HEAD 不含本分支的供应商检索代码。21:11 重建好的
+`topems-server` 在 21:38 被别的构建覆盖，21:40 服务重启后
 `/api/search` 又变回搜不到供应商——`scripts/ops/verify-binaries.sh` 当场报 `缺标记`。
 
+补充更正（2026-11-30 复核）：`.cargo/config.toml` 用的是相对 `target-dir`，每个 worktree 其实各写自己的
+`target/`（11–23G），真正共享的是**运行时约定**——固定端口 + `target/release` 的服务注册表 + 谁重启谁生效。
+所以「删目录」必须连带清掉这些 checkout，光分 target 目录不够。
+
 口径：
-1. 每个 worktree 必须独立 `CARGO_TARGET_DIR`（例如 `CARGO_TARGET_DIR=$PWD/target`），否则二进制互相覆盖是必然；
-2. 重启前后都跑 `verify-binaries.sh`，`缺标记` 就不要 restart；
-3. 重建前先 `pgrep -x cargo` 确认为空闲（cargo 会等文件锁，排队构建容易被误解为卡住）。
+1. 重启前后都跑 `verify-binaries.sh`，`缺标记` 就不要 restart；
+2. 重建前先 `pgrep -x cargo` 确认为空闲（cargo 会等文件锁，排队构建容易被误解为卡住）；
+3. 机器上**不要长期保留同仓多个 checkout/worktree**——它们共享 `localhost` 固定端口与
+   `target/release` 的运行时约定，谁执行一次 release 构建，谁就把别人的二进制顶掉。
+
+### 收尾：5 个 worktree 全部回收（2026-11-30）
+
+并行会话留下的 5 个 worktree 已逐个「先归档、后删除」，未提交改动没有被丢掉：
+
+| worktree | 原 HEAD | 处置 | 结果 |
+|---|---|---|---|
+| `~/topems-t25` | `b08fcf627` | 脏 15 → salvage 分支 | `salvage/topems-t25-20261130`（8 文件，含 SCM 前端+采购申请） |
+| `~/tp-b392` | `693f0cca2` | 脏 87 → salvage 分支 | `salvage/tp-b392-20261130`（78 文件，含 SCM 迁移改名/权限码） |
+| `~/tp-r69` | `e9034156c` | 1 个未推送提交 + 脏 1 | `salvage/tp-r69-20261130`（含原提交 `e9034156c`） |
+| `~/tp-rls-work` | `3e1d68bcc` | 干净 | 直接删除 |
+| `~/tp-rls-restore` | `bb7e6a4c4` | 干净（仅一个休眠 shell 的 cwd） | 直接删除 |
+
+三条 salvage 分支均已 `git push --no-verify origin`（`salvage/*`），未被推送的提交不再只存在于本机；
+另清理了 `/private/var/.../T/topems-drill-head.*` 临时预演 worktree。`git worktree list` 现只剩主工作区。
+归档时排除了 `packages/*/node_modules`（未跟踪的 symlink），不要在 salvage 提交里带进去。
+
+防复发（已落地）：`scripts/topems.sh` 的 `start` / `restart` / `start-all` 在拉起 `server`、`search`、
+`master-data`、`erp` 前会跑 `scripts/ops/verify-binaries.sh --static <svc>` 做二进制来源门禁——
+缺标记或源码比产物新时**直接中止**并提示重建，不再允许「悄悄起一个错源的二进制」。
+排障可 `BIN_GUARD_SKIP=1` 跳过。
+

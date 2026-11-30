@@ -7,8 +7,9 @@
 # 新文件」骗过，必须查符号。
 #
 # 用法：
-#   bash scripts/ops/verify-binaries.sh            # 校验默认清单
+#   bash scripts/ops/verify-binaries.sh            # 校验默认清单（以正在运行的进程为准）
 #   bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与 mtime
+#   bash scripts/ops/verify-binaries.sh --static   # 不看进程，只看 target/release 下的文件（启动前门禁用）
 #
 # 退出码：0 全部通过；1 有服务缺标记（二进制来自其它代码树或提交过旧）。
 
@@ -18,7 +19,22 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 VERBOSE=0
-[[ "${1:-}" == "--verbose" ]] && VERBOSE=1
+STATIC=0
+ONLY=()
+for a in "$@"; do
+  case "$a" in
+    --verbose) VERBOSE=1 ;;
+    --static)  STATIC=1 ;;
+    *) ONLY+=("$a") ;;
+  esac
+done
+
+_in_only() {  # 无位置参数 = 校验全部
+  (( ${#ONLY[@]} == 0 )) && return 0
+  local s
+  for s in "${ONLY[@]}"; do [[ "$s" == "$1" ]] && return 0; done
+  return 1
+}
 
 # svc|port|marker|源目录
 SPECS=(
@@ -44,6 +60,31 @@ has_marker() {
 
 for spec in "${SPECS[@]}"; do
   IFS='|' read -r svc port marker srcdir <<<"$spec"
+  _in_only "$svc" || continue
+  if (( STATIC )); then
+    # 静态模式：直接看本仓 target/release 下的产物，不依赖进程是否在跑
+    bin="$ROOT/target/release/topems-$svc"
+    if [[ ! -f "$bin" ]]; then
+      echo "SKIP  $svc: 尚未构建（$bin 不存在）"
+      continue
+    fi
+    if ! has_marker "$bin" "$marker"; then
+      echo "FAIL  $svc 缺标记「${marker}」→ $bin 不是从本分支构建的（换源码树或旧提交），需重建后再启动"
+      (( VERBOSE )) && echo "      bin=$bin ($(date -r "$bin" '+%m-%d %H:%M:%S'))"
+      FAIL=$((FAIL + 1))
+      continue
+    fi
+    newest="$(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null | head -1)"
+    if [[ -n "$newest" ]]; then
+      echo "FAIL  $svc 源码更新于二进制之后（${newest#"$srcdir"/}），改动未编译"
+      FAIL=$((FAIL + 1))
+      continue
+    fi
+    echo "PASS  $svc 含标记「${marker}」且源码未更新"
+    (( VERBOSE )) && echo "      bin=$bin ($(date -r "$bin" '+%m-%d %H:%M:%S'))"
+    continue
+  fi
+
   pid="$(port_pid "$port")"
   if [[ -z "$pid" ]]; then
     echo "FAIL  $svc:$port 未监听（服务没起来）"
@@ -75,7 +116,7 @@ done
 
 echo
 if (( FAIL == 0 )); then
-  echo "BINARIES OK（4 个关键服务均为本分支构建）"
+  echo "BINARIES OK（校验范围内服务均为本分支构建）"
   exit 0
 fi
 echo "BINARIES FAILED（${FAIL} 项）"

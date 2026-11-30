@@ -63,6 +63,33 @@ _parse_force_flag() {  # 用法: _parse_force_flag "${3:-}"（输出到 _topems_
   [ "$1" = "--force" ] && _topems_force_flag=true
 }
 
+# ── 二进制来源门禁（2026-11-30）──
+# 背景：运行栈被别的 checkout / 旧提交构建出的二进制顶替过——服务能起、日志干净，
+#   但网关 /api/search 搜不到供应商（二进制里根本没有本分支的检索代码）。只比 mtime
+#   会被「从别处拷来的新文件」骗过，必须查内嵌符号。
+# 语义：
+#   - 只在 start / restart 拉起关键服务前，校验该服务在 target/release 下的产物
+#   - 缺标记或源码比产物新 → 直接中止，提示先重建
+#   - BIN_GUARD_SKIP=1 可跳过（排障用）
+_assert_binaries_origin() {  # 用法: _assert_binaries_origin <svc>
+  local svc="$1"
+  case "$svc" in
+    server|search|master-data|erp) ;;
+    *) return 0 ;;
+  esac
+  if [ "${BIN_GUARD_SKIP:-0}" = "1" ]; then
+    warn "已跳过二进制来源校验（BIN_GUARD_SKIP=1）: $svc"
+    return 0
+  fi
+  local verifier="$PROJECT_ROOT/scripts/ops/verify-binaries.sh"
+  [ -f "$verifier" ] || return 0
+  bash "$verifier" --static "$svc" || {
+    error "二进制来源校验失败（$svc）：target/release 下的产物不是从本分支构建的，或源码改动未编译"
+    echo "  处理: SQLX_CHECK_SKIP=1 cargo build --release --bin topems-$svc  然后重试"
+    return 1
+  }
+}
+
 # ── 构建互斥锁（2026-11-29）──
 # 背景：air 上多次出现并发 cargo build 抢同一个 target/release/.cargo-lock，
 #   fingerprint 互相打穿，增量构建退化为反复全量重编（实测一次 20 分钟仍未完成，
@@ -325,6 +352,7 @@ case "${1:-help}" in
                 # V3xx SQLx 缓存新鲜度门禁（--skip-sqlx-check 可跳过）；--force 归一化
                 _topems_build_lock_acquire soft
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
+                _assert_binaries_origin "$2" || exit 1
                 if [ "${3:-}" = "--force" ]; then
                     start_service "$2" true
                 else
@@ -372,6 +400,7 @@ case "${1:-help}" in
             *)
                 _topems_build_lock_acquire soft
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
+                _assert_binaries_origin "$2" || exit 1
                 _parse_force_flag "${3:-}"
                 stop_service "$2" && sleep 1 && start_service "$2" "$_topems_force_flag"
                 ;;
@@ -416,6 +445,13 @@ case "${1:-help}" in
         ;;
     start-all)
         _topems_build_lock_acquire || exit 1
+        # 拉起全栈前校验关键服务二进制来源（BIN_GUARD_SKIP=1 可跳过）
+        if [ "${BIN_GUARD_SKIP:-0}" != "1" ] && [ -f "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" --static || {
+                error "关键服务二进制来源校验失败，已中止 start-all（BIN_GUARD_SKIP=1 可跳过）"
+                exit 1
+            }
+        fi
         start_all_services "${@:2}"
         show_all_status
         ;;
