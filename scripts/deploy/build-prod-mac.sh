@@ -140,6 +140,13 @@ do_deploy() {
     do_restart || log "回滚后重启仍失败，需人工介入"
     die "发布失败，已回滚到 ${bak}"
   fi
+  # 收尾：把新对象的库权限补给应用角色（迁移由超管执行，新表属主不是 topems_owner）
+  local grant="$ROOT/scripts/migration/grant-app-role.sh"
+  if [ -f "$grant" ]; then
+    log "补齐应用角色权限"
+    bash "$grant" 2>&1 | tail -3 | sed 's/^/[build-prod]   /' || log "权限补齐跳过（不影响发布）"
+  fi
+
   # 收尾：清理 Redis Streams 里的历史僵尸消费者（旧二进制带 UUID 命名留下的）。
   # 每轮发布都清一次，代价可忽略（全量扫一遍 ~1s），失败不影响发布结果。
   local prune="$ROOT/scripts/dev/prune-stale-redis-consumers.sh"
