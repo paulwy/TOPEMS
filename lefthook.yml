@@ -853,6 +853,13 @@ pre-push:
       glob: '{svc/portal/src/**,apps/web/src/api/**,scripts/audit-portal-frontend-coverage.mjs,scripts/ci/portal-frontend-coverage-baseline.json}'
       run: node scripts/audit-portal-frontend-coverage.mjs --gate
 
+    # [Gate AUTH-COOKIE] 认证 cookie 加固（A2 尾项）：后端无 CSRF 校验，真实防线只有 refresh
+    # cookie 的 HttpOnly + SameSite=Lax + Secure。这三个属性被改弱（尤其 SameSite=None）即 FAIL。
+    auth-cookie-hardening:
+      tags: frontend backend security
+      glob: '{svc/unified-core/src/modules/iam/auth.rs,apps/web/src/lib/csrf.ts,apps/web/src/api/client.ts,scripts/check-auth-cookie-hardening.mjs}'
+      run: node scripts/check-auth-cookie-hardening.mjs --gate
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
