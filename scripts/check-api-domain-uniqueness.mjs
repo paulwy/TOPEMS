@@ -88,6 +88,17 @@ function walk(dir, acc = []) {
   return acc;
 }
 
+/**
+ * 去掉 `/* *\/` 块注释与 `//` 行注释，只留代码本身。
+ * 2026-11-30 踩过：marketplace.ts 的历史注释里写了工厂函数名，被 bypass 计数误命中，
+ * 于是"修好了却仍报 WARN"。注释不是代码，判据必须在代码上做。
+ */
+function stripComments(src) {
+  return src
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => ' '.repeat(m.length))
+    .replace(/(^|[^:])\/\/[^\n]*/g, (m, p1) => p1 + ' '.repeat(m.length - p1.length));
+}
+
 function dirProfile(dir) {
   const counts = new Map();
   let bypass = 0;
@@ -99,7 +110,7 @@ function dirProfile(dir) {
     for (const m of text.matchAll(/apiClient\.getClient\(\s*'([\w-]+)'/g)) {
       counts.set(m[1], (counts.get(m[1]) || 0) + 1);
     }
-    if (/createBaseAxiosClient\(/.test(text)) bypass += 1;
+    if (/createBaseAxiosClient\(/.test(stripComments(text))) bypass += 1;
   }
   const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   return { counts, primary: sorted[0]?.[0] || null, bypass };
@@ -130,13 +141,20 @@ function main() {
     if (BANNED_DIRS.includes(d)) continue;
     const { primary, bypass } = dirProfile(path.join(API_DIR, d));
     if (!primary) {
-      if (bypass > 0) warnings.push(`apps/web/src/api/${d}/ 绕过 apiClient（自建 axios），未接入 runtime 服务表`);
+      if (bypass > 0)
+        errors.push(
+          `apps/web/src/api/${d}/ 绕过 apiClient（自建 axios），未接入 runtime 服务表——改用 apiClient.getClient('<服务键>') 或对应 getter，路径写相对片段`
+        );
       else warnings.push(`apps/web/src/api/${d}/ 无客户端调用（纯类型/工具目录？）`);
       continue;
     }
     const resolved = getters.get(primary) || primary;
     if (!known.has(resolved)) errors.push(`apps/web/src/api/${d}/ 主客户端 '${primary}' 不在 runtime.ts services 表中`);
     if (BANNED_CLIENTS.includes(primary)) errors.push(`apps/web/src/api/${d}/ 仍在使用已删除的别名客户端 '${primary}'`);
+    if (bypass > 0)
+      errors.push(
+        `apps/web/src/api/${d}/ 既用 apiClient 又自建 axios 实例，应只保留前者（自建实例会绕开 runtime 服务表）`
+      );
     if (!byClient.has(primary)) byClient.set(primary, []);
     byClient.get(primary).push(d);
   }

@@ -1,4 +1,4 @@
-import { createBaseAxiosClient } from '../client';
+import apiClient from '../client';
 import type { ApiResponse } from '../client';
 import type {
   MarketplaceSummary,
@@ -10,23 +10,32 @@ import type {
   PluginVersion,
 } from './types';
 
-// V64: /api/v1/ 前缀已废弃，统一使用 /api/plugin/marketplace（与 moduleMapping 对齐）
-const MARKETPLACE_API = '/api/plugin/marketplace';
-
-// 收敛共享 client（拍板 A，2026-10-25）：复用主 apiClient 的 axios 工厂
-// （token/租户头/Accept-Language/空串清洗/CSRF 统一注入），401 静默语义由
-// client.ts isPluginMarketplaceRequest 豁免保留
-const pluginAxios = createBaseAxiosClient('');
+/**
+ * 插件市场客户端（P0/A2 收敛，2026-11-30）
+ *
+ * 历史：这里用 createBaseAxiosClient 工厂自建实例（空基址）并写绝对路径 `/api/plugin/...`。
+ * 问题：基址为空 → 依赖浏览器同源，本地 3000 / nginx 8080 / 网关三种部署行为不一致；
+ *       且绕开 `runtime.ts` 服务表，`check-api-domain-uniqueness` 只能报警告。
+ *
+ * 现在：走 `apiClient.pluginRegistry`，baseURL = `/api/plugin`（runtime.ts 的
+ * `'plugin-registry'` 键，可被 `VITE_PLUGIN_REGISTRY_SERVICE_URL` 覆盖），
+ * 路径全部写**相对**片段。拼接结果与旧实现完全一致（`/api/plugin` + `/marketplace`
+ * = `/api/plugin/marketplace`），因此 401 静默豁免判据 `isPluginMarketplaceRequest(fullUrl)`
+ * 仍命中（它比的是拼接后的 fullUrl，见 client.ts 的 `fullUrl = baseURL + url`）。
+ *
+ * 注意：共享客户端 `returnData: true`，`get()` 直接返回响应体（`ApiResponse<T>`），
+ * 不再需要 `.data` 两层——这正是原来用 createBaseAxiosClient（returnData: false）
+ * 时每个方法都要 `response.data` 的原因。
+ */
+export const pluginAxios = apiClient.pluginRegistry;
 
 export const marketplaceApi = {
   getSummary: async (): Promise<ApiResponse<MarketplaceSummary>> => {
-    const response = await pluginAxios.get(MARKETPLACE_API);
-    return response.data;
+    return pluginAxios.get<MarketplaceSummary>('/marketplace');
   },
 
   getCategories: async (): Promise<ApiResponse<PluginCategory[]>> => {
-    const response = await pluginAxios.get(`${MARKETPLACE_API}/categories`);
-    return response.data;
+    return pluginAxios.get<PluginCategory[]>('/marketplace/categories');
   },
 
   listPlugins: async (params?: {
@@ -38,18 +47,15 @@ export const marketplaceApi = {
     page_size?: number;
     is_free?: boolean;
   }): Promise<ApiResponse<PluginListResponse>> => {
-    const response = await pluginAxios.get(`${MARKETPLACE_API}/list`, { params });
-    return response.data;
+    return pluginAxios.get<PluginListResponse>('/marketplace/list', { params });
   },
 
   getPlugin: async (code: string): Promise<ApiResponse<Plugin>> => {
-    const response = await pluginAxios.get(`/api/plugin/plugins/${code}`);
-    return response.data;
+    return pluginAxios.get<Plugin>(`/plugins/${code}`);
   },
 
   getVersions: async (code: string): Promise<ApiResponse<PluginVersion[]>> => {
-    const response = await pluginAxios.get(`/api/plugin/plugins/${code}/versions`);
-    return response.data;
+    return pluginAxios.get<PluginVersion[]>(`/plugins/${code}/versions`);
   },
 
   getReviews: async (
@@ -63,10 +69,7 @@ export const marketplaceApi = {
       is_verified?: boolean;
     }
   ): Promise<ApiResponse<PluginReviewListResponse>> => {
-    const response = await pluginAxios.get(`/api/plugin/plugins/${code}/reviews`, {
-      params,
-    });
-    return response.data;
+    return pluginAxios.get<PluginReviewListResponse>(`/plugins/${code}/reviews`, { params });
   },
 
   submitReview: async (
@@ -77,11 +80,8 @@ export const marketplaceApi = {
       content?: string;
     }
   ): Promise<ApiResponse<PluginReview>> => {
-    const response = await pluginAxios.post(`/api/plugin/plugins/${code}/reviews`, data);
-    return response.data;
+    return pluginAxios.post<PluginReview>(`/plugins/${code}/reviews`, data);
   },
 };
-
-export { pluginAxios };
 
 export default marketplaceApi;

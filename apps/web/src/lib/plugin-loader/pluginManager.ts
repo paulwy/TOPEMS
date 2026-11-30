@@ -639,14 +639,15 @@ export class PluginManager {
     }
 
     try {
-      // V64: 统一使用 /api/plugin（去除已废弃的 /v1/ 前缀）
       // 必须用带认证拦截器的 pluginAxios（fetch 无 Authorization 头会 401）
-      const response = await pluginAxios.get('/api/plugin/navigation-config');
-      const result = response?.data;
+      // P0/A2：pluginAxios 已是 apiClient.pluginRegistry（baseURL=/api/plugin），
+      // 因此这里写相对路径；共享客户端 returnData:true，返回的即响应体，不再取 .data
+      const result = await pluginAxios.get('/navigation-config');
 
       if (result?.success && result?.data?.modules) {
         const nextSignature = PluginManager.computeNavSignature(result.data.modules);
-        const configChanged = !!this.navConfigSignature && this.navConfigSignature !== nextSignature;
+        const configChanged =
+          !!this.navConfigSignature && this.navConfigSignature !== nextSignature;
 
         this.navigationConfigCache.clear();
 

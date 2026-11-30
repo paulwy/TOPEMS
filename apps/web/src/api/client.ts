@@ -1032,6 +1032,19 @@ class ApiClient {
     return this.clients.automation;
   }
 
+  /**
+   * 插件注册与市场（键名带连字符，getter 提供点号访问）。
+   *
+   * P0/A2：`api/plugin/marketplace.ts` 此前用 createBaseAxiosClient 工厂自建实例（空基址），
+   * 基址为空 → 依赖浏览器同源，跨环境（本地 3000 / nginx 8080 / 网关）行为不一致，
+   * 且绕开 runtime 服务表，`check-api-domain-uniqueness` 只能 WARN。
+   * 改为走统一客户端后：baseURL = `/api/plugin`（runtime.ts），CSRF / 401 语义 / 超时
+   * 全部由同一工厂提供。调用方改用相对路径（`/marketplace`），拼接结果不变。
+   */
+  get pluginRegistry() {
+    return this.clients['plugin-registry'];
+  }
+
   async get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
     return this.clients.core.get<T>(url, config);
   }
