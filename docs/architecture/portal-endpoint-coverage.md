@@ -1,0 +1,73 @@
+# portal 端点 × 前端覆盖盘点（C2）
+
+> 生成时间：2026-11-30T10:40:12.381Z；脚本：`scripts/audit-portal-frontend-coverage.mjs`（可复跑，`--gate` 已接 lefthook）
+>
+> 口径：端点取自 `svc/portal/src/embedded.rs` 的 `.route(...)` 挂载点（相对路径按 `/api/portal` 前缀归一）；
+> 前端触达只认两种写法——绝对字面量 `/api/portal/...`、以及 `apiClient.portal.<verb>('/path')`。
+> 裸字符串（如 `'/services'`）无法判定归属服务，一律不算触达，故已接数偏保守。
+
+## 结论
+
+- portal 挂载端点 **363** 个，前端实际触达 **8** 个（`/graphql` + `/help/*` 7 个），**未接 355 个**。
+- 32 个业务组里 **30 组零接入**，合计 **329** 个端点。
+- 未接的不是"8 组"——P1-7 记的 8 组是已删除的 `api/portal/` 客户端封装量，真实规模是整片运维面。
+- 前端对 portal 的依赖几乎只有 GraphQL 聚合入口；`admin_ops_routes`（orchestration / query-optimizer / edge-computing /
+  deployment-manager / gateway-* / streaming / deep-federation / persisted-query / version-control / realtime / ai-ops）整组没有页面。
+
+## 分组明细
+
+| 业务组 | 端点数 | 已接 | 未接 |
+| --- | ---: | ---: | ---: |
+| `graphql` | 27 | 1 | 26 |
+| `deployment-manager` | 25 | 0 | 25 |
+| `ai-ops` | 24 | 0 | 24 |
+| `gateway-monitoring` | 22 | 0 | 22 |
+| `streaming-processing` | 21 | 0 | 21 |
+| `deep-federation` | 19 | 0 | 19 |
+| `persisted-query` | 19 | 0 | 19 |
+| `version-control` | 19 | 0 | 19 |
+| `gateway-security` | 18 | 0 | 18 |
+| `realtime-processing` | 18 | 0 | 18 |
+| `query-optimizer` | 17 | 0 | 17 |
+| `orchestration` | 16 | 0 | 16 |
+| `edge-computing` | 14 | 0 | 14 |
+| `adaptive-execution` | 13 | 0 | 13 |
+| `security-v1` | 13 | 0 | 13 |
+| `subscription-manager` | 13 | 0 | 13 |
+| `intelligent-gateway` | 11 | 0 | 11 |
+| `schema-versioning` | 9 | 0 | 9 |
+| `dashboard` | 6 | 0 | 6 |
+| `monitoring` | 5 | 0 | 5 |
+| `announcements` | 4 | 0 | 4 |
+| `navigation` | 4 | 0 | 4 |
+| `quick-actions` | 4 | 0 | 4 |
+| `settings` | 4 | 0 | 4 |
+| `notifications` | 3 | 0 | 3 |
+| `search` | 2 | 0 | 2 |
+| `todos` | 2 | 0 | 2 |
+| `api-docs` | 1 | 0 | 1 |
+| `graphiql` | 1 | 0 | 1 |
+| `services` | 1 | 0 | 1 |
+| `user` | 1 | 0 | 1 |
+| `help` | 7 | 7 | 0 |
+
+## 判断与建议
+
+1. **不是"漏接"，是"没人排期"**：这些端点在 `admin_ops_routes` 里挂 `portal:admin`，开放给管理员；没有前端页面不等于不可用（可直接调用/脚本用），但意味着能力对业务用户不可见。
+2. **不要为了消除数字而建页面**：`deployment-manager` / `gateway-security` / `edge-computing` 这类属于运维面，
+   界面形态（是否做在 web、是否独立运维台、是否只保留 API）是产品决策，技术侧不该自发建"假页面"。
+3. **要防的是静默增长**：已把当前 355 个未接端点冻结进基线，后端再加端点而前端未接会 FAIL，
+   迫使每次新增都显式回答"这个能力有没有入口"。
+4. **候选退役面**：`graphql` 组 26 个非主入口端点、`persisted-query` / `realtime-processing` / `streaming-processing`
+   若确认无外部消费方可下线；下架前需确认无第三方调用 portal BFF（该服务 8063 对外）。
+
+## 复跑
+
+```bash
+# 摘要（未接 top 组）
+node scripts/audit-portal-frontend-coverage.mjs
+# 门禁：未接数量不得超基线
+node scripts/audit-portal-frontend-coverage.mjs --gate
+# 接了新端点后刷新基线
+node scripts/audit-portal-frontend-coverage.mjs --write-baseline
+```

@@ -845,6 +845,14 @@ pre-push:
         fi
         python3 scripts/audit_permission_consistency.py --verify-db --gate
 
+    # [Gate PORTAL-COVERAGE] portal 端点 × 前端覆盖（C2）：后端新增 /api/portal/* 端点而前端
+    # 未接即 FAIL。当前 363 个端点只有 8 个被触达（graphql + help），运维面整组没有页面——
+    # 这是产品排期问题，不是 bug；门禁只防"后端继续加能力、前端永远不知道"。
+    portal-coverage:
+      tags: frontend backend
+      glob: '{svc/portal/src/**,apps/web/src/api/**,scripts/audit-portal-frontend-coverage.mjs,scripts/ci/portal-frontend-coverage-baseline.json}'
+      run: node scripts/audit-portal-frontend-coverage.mjs --gate
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
