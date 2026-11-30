@@ -557,9 +557,14 @@ impl CommunicationRealModule {
         // ===== 邮件子路由（前端 base /api/communication/mail） =====
         let mail_router = {
             let mut r = Router::new()
-                .route("/emails", get(mail::list_emails))
-                .route("/emails", post(mail::send_email))
-                .route("/emails/{id}", get(mail::get_email))
+                .route("/emails", get(mail::list_emails).post(mail::send_email))
+                // 前端 api/mail 调 DELETE /emails/{id} 与 POST /emails/resend，
+                // handler 早已实现（delete_email / resend_emails），此前只是没挂路由 → 405
+                .route(
+                    "/emails/{id}",
+                    get(mail::get_email).delete(mail::delete_email),
+                )
+                .route("/emails/resend", post(mail::resend_emails))
                 .route("/emails/{id}/read", post(mail::mark_as_read))
                 .route("/emails/stats", get(mail::get_stats));
             for p in MAIL_STUB_GET {

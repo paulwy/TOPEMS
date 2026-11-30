@@ -282,6 +282,28 @@ pub fn create_routes() -> Router<AppState> {
                 .put(update_exam_record)
                 .delete(delete_exam_record),
         )
+        // 契约与前端（apps/web api/ehs/occupationalHealth.ts）用 exam-plans / exam-records，
+        // 历史路由是 check-plans / check-records。此处保留两套别名，避免前端 404。
+        .route(
+            "/occupational-health/exam-plans",
+            get(list_exam_plans).post(create_exam_plan),
+        )
+        .route(
+            "/occupational-health/exam-plans/{id}",
+            get(get_exam_plan)
+                .put(update_exam_plan)
+                .delete(delete_exam_plan),
+        )
+        .route(
+            "/occupational-health/exam-records",
+            get(list_exam_records).post(create_exam_record),
+        )
+        .route(
+            "/occupational-health/exam-records/{id}",
+            get(get_exam_record)
+                .put(update_exam_record)
+                .delete(delete_exam_record),
+        )
         .route(
             "/occupational-health/records",
             get(list_health_records).post(create_health_record),

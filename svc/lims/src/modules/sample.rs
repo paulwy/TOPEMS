@@ -29,6 +29,9 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/samples/{id}/lifecycle", get(get_sample_lifecycle))
         .route("/samples/lifecycle", post(record_lifecycle_event))
+        // 前端 apps/web api/lims/sample.ts 调 /samples/lifecycle-event（契约同名），
+        // 历史路由是 /samples/lifecycle。保留别名，避免前端 404。
+        .route("/samples/lifecycle-event", post(record_lifecycle_event))
         .route(
             "/samples/{id}/stage/{to_stage}",
             post(transition_sample_stage),
