@@ -8,6 +8,7 @@ import { supplierEvaluationApi } from './supplierEvaluation';
 import { mrpPlanApi } from './mrpPlan';
 import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
+import { incomingReturnApi } from './incomingReturn';
 export type {
   InspectionConsistencyItem,
   InspectionConsistencyOverview,
@@ -56,6 +57,15 @@ export type {
   DispositionRequest,
   DispositionResult,
 } from './incomingInspection';
+export { incomingReturnApi } from './incomingReturn';
+export type {
+  ReturnOrder,
+  ReturnOrderListData,
+  ReturnOrderSummary,
+  ReturnOrderQueryParams,
+  ReturnActionResult,
+  ReturnStatusBucket,
+} from './incomingReturn';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';
 export { deliveryAppointmentApi } from './deliveryAppointment';
@@ -151,6 +161,7 @@ export const scmApi = {
   mrpPlans: mrpPlanApi,
   mrpSuggestions: mrpSuggestionApi,
   incomingInspections: incomingInspectionApi,
+  incomingReturns: incomingReturnApi,
   inspectionRecords: inspectionRecordApi,
   inventoryTurnover: inventoryTurnoverApi,
   dashboardSummary: dashboardSummaryApi,

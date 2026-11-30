@@ -25,6 +25,7 @@ use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
+use super::incoming_return_order::{create_return_order, ReturnOrderDraft};
 use super::inspection_inbound::write_inbound_stock;
 use super::ApiState;
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
@@ -119,6 +120,8 @@ pub struct DispositionResult {
     pub failed_quantity: f64,
     /// 让步接收时才有：生成的让步入库单
     pub inbound_order_number: Option<String>,
+    /// 退货时才有：生成的来料退货单（RET-*）
+    pub return_order_number: Option<String>,
     pub movement_no: Option<String>,
     /// 让步接收时代为入库的数量
     pub quantity: Option<f64>,
@@ -132,7 +135,8 @@ async fn load_inspection(
     let row = sqlx::query(only_own_schema_query!(
         "scm",
         "SELECT id, inspection_number, notice_id, notice_number, material_code, material_name, \
-                specification, unit, status, passed_quantity::float8 AS passed_quantity, \
+                specification, unit, batch_number, status, \
+                passed_quantity::float8 AS passed_quantity, \
                 failed_quantity::float8 AS failed_quantity, disposition_type, disposition_reason \
          FROM scm.incoming_inspections \
          WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL FOR UPDATE"
@@ -309,6 +313,8 @@ pub async fn apply_disposition(
     let specification: Option<String> = row.try_get("specification").ok();
     let unit: Option<String> = row.try_get("unit").ok();
     let disposition_type: Option<String> = row.try_get("disposition_type").ok();
+    let notice_number: Option<String> = row.try_get("notice_number").ok();
+    let batch_number: Option<String> = row.try_get("batch_number").ok();
 
     if let Some(reason) =
         disposition_block_reason(&status, failed_quantity, disposition_type.is_some())
@@ -319,6 +325,7 @@ pub async fn apply_disposition(
     let now = Utc::now();
     let reason_text = req.reason.clone().filter(|v| !v.trim().is_empty());
     let mut inbound_number: Option<String> = None;
+    let mut return_number: Option<String> = None;
     let mut movement_no: Option<String> = None;
     let mut quantity: Option<f64> = None;
 
@@ -392,6 +399,55 @@ pub async fn apply_disposition(
             }
         }
     } else {
+        // 退货要真的留下单据：退货单是采购找供应商要货、仓库发货的唯一凭证
+        if action == "return" {
+            let (warehouse_id, warehouse_name, supplier_id, purchase_order_number) =
+                load_notice_context(&mut scope, notice_id, tenant).await;
+            let supplier_name = match supplier_id {
+                Some(sid) => {
+                    let row = sqlx::query(only_own_schema_query!(
+                        "scm",
+                        "SELECT name FROM scm.suppliers \
+                         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+                    ))
+                    .bind(sid)
+                    .bind(tenant)
+                    .fetch_optional(&mut scope)
+                    .await;
+                    row.ok()
+                        .flatten()
+                        .and_then(|r| r.try_get::<String, _>("name").ok())
+                }
+                None => None,
+            };
+
+            let draft = ReturnOrderDraft {
+                tenant,
+                inspection_id: id,
+                inspection_number: inspection_number.clone(),
+                notice_id,
+                notice_number: notice_number.clone(),
+                purchase_order_number,
+                supplier_id,
+                supplier_name,
+                warehouse_id,
+                warehouse_name,
+                material_code: material_code.clone(),
+                material_name: material_name.clone(),
+                specification: specification.clone(),
+                unit: unit.clone(),
+                batch_number: batch_number.clone(),
+                return_quantity: failed_quantity,
+                reason: reason_text.clone(),
+                now,
+            };
+
+            match create_return_order(&mut scope, draft).await {
+                Ok(order) => return_number = Some(order.number),
+                Err(msg) => return ApiResponse::server_error(&msg),
+            }
+        }
+
         let written = sqlx::query(only_own_schema_query!(
             "scm",
             "UPDATE scm.incoming_inspections SET \
@@ -438,6 +494,7 @@ pub async fn apply_disposition(
             disposition_label: label.clone(),
             failed_quantity,
             inbound_order_number: inbound_number,
+            return_order_number: return_number,
             movement_no,
             quantity,
         },

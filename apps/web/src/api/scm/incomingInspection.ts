@@ -227,6 +227,8 @@ export interface DispositionResult {
   dispositionLabel: string;
   failedQuantity: number;
   inboundOrderNumber?: string | null;
+  /** T76 退货时生成：来料退货单（RET-*） */
+  returnOrderNumber?: string | null;
   movementNo?: string | null;
   quantity?: number | null;
 }

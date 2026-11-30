@@ -140,7 +140,9 @@ const ScmIncomingInspectionPage: React.FC = () => {
                   number: data.inboundOrderNumber,
                   quantity: data.quantity ?? data.failedQuantity,
                 })
-              : t('scm.scm_incoming_inspection_page.k43'),
+              : data?.returnOrderNumber != null
+                ? t('scm.scm_incoming_inspection_page.k45', { number: data.returnOrderNumber })
+                : t('scm.scm_incoming_inspection_page.k43'),
         });
         setDispositionTarget(null);
         invalidate();
