@@ -6,8 +6,8 @@
 ## 结论
 
 - **L1 有 tenant 列却无策略（真裸奔）**：0 张
-- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：16 张
-- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：194 张
+- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：55 张
+- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：155 张
 
 口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，不是「策略写了但没生效」这种伪问题。
 
@@ -29,7 +29,46 @@
 | `flow._deprecated_core_menu_groups` |
 | `flow._deprecated_core_menus` |
 | `flow._deprecated_core_operation_logs` |
+| `lims._deprecated_ai_analyses_20261130` |
 | `lims._deprecated_audit_logs_20261130` |
+| `lims._deprecated_document_relations_20261130` |
+| `lims._deprecated_lab_ledger_20261130` |
+| `lims._deprecated_reagent_usages_20261130` |
+| `lims._deprecated_reagents_20261130` |
+| `portal._deprecated_federation_compensation_logs_20261130` |
+| `portal._deprecated_federation_execution_logs_20261130` |
+| `portal._deprecated_federation_subgraphs_20261130` |
+| `portal._deprecated_federation_transaction_steps_20261130` |
+| `portal._deprecated_federation_transactions_20261130` |
+| `portal._deprecated_graphql_streams_20261130` |
+| `portal._deprecated_intelligent_gw_conflicts_20261130` |
+| `portal._deprecated_intelligent_gw_stitch_logs_20261130` |
+| `portal._deprecated_intelligent_gw_stitch_plans_20261130` |
+| `portal._deprecated_portal_api_versions_20261130` |
+| `portal._deprecated_portal_canary_configs_20261130` |
+| `portal._deprecated_portal_consistency_checks_20261130` |
+| `portal._deprecated_portal_dead_letter_queue_20261130` |
+| `portal._deprecated_portal_deployment_steps_20261130` |
+| `portal._deprecated_portal_deployments_20261130` |
+| `portal._deprecated_portal_distributed_queries_20261130` |
+| `portal._deprecated_portal_edge_deployments_20261130` |
+| `portal._deprecated_portal_edge_entries_20261130` |
+| `portal._deprecated_portal_edge_replication_20261130` |
+| `portal._deprecated_portal_execution_steps_20261130` |
+| `portal._deprecated_portal_healing_actions_20261130` |
+| `portal._deprecated_portal_orchestration_plans_20261130` |
+| `portal._deprecated_portal_persisted_queries_20261130` |
+| `portal._deprecated_portal_persisted_query_versions_20261130` |
+| `portal._deprecated_portal_recovery_plans_20261130` |
+| `portal._deprecated_portal_replay_requests_20261130` |
+| `portal._deprecated_portal_replay_results_20261130` |
+| `portal._deprecated_portal_rollback_actions_20261130` |
+| `portal._deprecated_portal_service_descriptors_20261130` |
+| `portal._deprecated_portal_service_heartbeats_20261130` |
+| `portal._deprecated_portal_streams_20261130` |
+| `portal._deprecated_portal_sub_queries_20261130` |
+| `portal._deprecated_portal_subscribers_20261130` |
+| `portal._deprecated_portal_subscription_records_20261130` |
 | `public._archive_core_doc_documents` |
 | `public._archive_core_doc_folders` |
 | `public._archive_core_doc_templates` |
@@ -40,12 +79,11 @@
 
 | schema | 表数 |
 | --- | --- |
-| portal | 112 |
+| portal | 78 |
 | erp | 10 |
 | public | 10 |
 | core | 6 |
 | rs | 6 |
-| lims | 5 |
 | master_data | 5 |
 | finance | 4 |
 | iam | 4 |
