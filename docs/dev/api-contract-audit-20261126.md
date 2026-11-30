@@ -1740,3 +1740,34 @@ manifest 补登 base 带入的四条迁移：B404（T60 送货预约演示）、
 **七、如实留缺口**
 
 已登记缺口仍是 **19 条**，一条未减：doc 共享/签出、flow due-soon、ehs 危险品 4 条、erp 导出与 popular、erp 三条 `*-handler`（前端脚手架占位名，后端无对应实现）、mobile 审批 5 条、monitor 导出与自检。这些都要么缺数据模型、要么缺产品口径，本轮不碰、不改名糊过去。
+
+## 11. 第 69 轮收尾：base 三次推进后的契约/台账/迁移收口（spec 3901/5273，缺口 19）
+
+**一、base 推进到 `1d1f25c2f` 带来的四批新代码**
+
+`bff2c0b1c`（finance 合并报表）→ `af310da1b`（flow 模板 DELETE 路由）→ `42729d3cc`（IM 聊天室/成员/消息接真）→ `1e46808c5`（SCM 审批转采购单）→ `1d1f25c2f`（IM 路由合并修 405）。每批都要重新 release 重建 + spec 重建 + 全量门禁，这是本轮最耗时的部分。
+
+**二、契约：唯一一条新缺口 `GET /api/scm/sourcing/rules/overview`**
+
+base 的 `svc/scm/src/modules/sourcing_rules.rs` 是零注解新文件，路由挂了但 spec 里没有。补 `#[utoipa::path]`（权限码 `scm:quote:read`，tag `SCM/sourcing`，`body = serde_json::Value` 规避 ToSchema 约束）+ `scm/openapi.rs` 登记。spec 3901 paths / 5273 ops，地板线同步。flow 的 DELETE 路由是 base 自己补的（`openapi` 早声明、路由缺失 → 405），本轮只验证不重复改。
+
+**三、迁移：两条 base 带入的硬伤**
+
+1. `20261201120000_flow_templates_settings_real.sql` 自带外层 `BEGIN;` / `COMMIT;`。`apply-forward.sh` 用 `psql --single-transaction` 把「DDL + `_sqlx_migrations` 写入」包在一个事务里，文件内的 `COMMIT` 会提前结束这个事务，账本 INSERT 落到事务外——正是 `legacy-transaction-block-allowlist.txt` 开头记录的 2026-11-14 半应用态复现路径。`validate.sh` 直接报 `1 migration(s) contain explicit BEGIN/COMMIT/ROLLBACK`，drill 在 validate 阶段 FAIL。**处理：去掉外层事务块（保留 `DO $$ BEGIN ... END $$` 内部块），checksums 同步，dev 库账本 checksum 一并更新到新 SHA-384。**没有把新迁移塞进豁免清单。
+2. `20261201130000_communication_im_rooms_real.sql`（IM 三表）未进 manifest，`unregistered_pending` 阻塞 pre-push → 登 **B409**。
+
+**四、dev 库应用迁移的两个坑**
+
+- `apply-forward.sh` 只扫 `version > anchor`，anchor 必须等于账本 max。账本 max 在 `20261201120000` 时，`20261201040000`–`20261201100100` 这批（demo 种子）在锚点以下，**永远扫不到**，硬塞进 `--only` 会报「白名单版本未被扫描到，疑似扫描截断」。这批在 dev 库保持未应用（只影响演示数据，不影响契约/冒烟判定），不在别处硬凑。
+- 应用时仍需 DSN 带 `?options=-c%20app.rls_system%3Don`，否则 demo seed 的 INSERT 被 RLS 拦。
+
+**五、台账：B408–B409 + request-txn 再次核销**
+
+B408（flow 模板/设置两表）、B409（IM 三表 + 成员 + 消息，三表 RLS ENABLE/FORCE）。`request-txn` 随 base 从 1788 涨到 **1813**：`communication/src/im.rs`（17）是 base 新写的 IM 实现、`scm` 从 338 涨到 346（`requisition.rs` 审批转单等）。同样是「base 带入、本轮补登记不改事务写法、待收敛」口径，基线核销并留痕。
+
+**六、门禁终态**
+
+- 契约：**4887 调用 / 4618 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**
+- spec：**3901 paths / 5273 ops**，地板线一致
+- manifest `--check` 无漂移（registered=358 / disk=949），`validate.sh` **0 error / 4 warning**
+- 全量冒烟：**1418 条 OK=1285 / SOFT=132 / FAIL=0 / SKIP=1**，判定 OK；服务日志 `ERROR` 0
