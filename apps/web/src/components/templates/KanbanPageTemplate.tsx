@@ -602,7 +602,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                   fontSize: designTokens.typography.fontSize.scale['0.7rem'],
                 }}
               >
-                {card.assignee.name.charAt(0)}
+                {card.assignee.name?.charAt(0) || '?'}
               </Avatar>
             )}
           </Box>

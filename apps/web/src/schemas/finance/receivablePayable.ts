@@ -88,7 +88,7 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
 
   fields: [
     {
-      name: 'invoice_no',
+      name: 'invoice_number',
       label: i18n.t('finance.receivable_payable.k12'),
       type: 'text',
       required: true,
@@ -118,6 +118,7 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       label: i18n.t('finance.receivable_payable.k15'),
       type: 'number',
       defaultValue: 0,
+      hideInForm: true,
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
         formatMoney(row.tax_amount as number),
@@ -139,6 +140,7 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       label: i18n.t('finance.receivable_payable.k18'),
       type: 'select',
       defaultValue: 'normal',
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -168,17 +170,8 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
   ],
 
   list: {
-    columns: [
-      'invoice_no',
-      'customer_name',
-      'amount',
-      'tax_amount',
-      'invoice_date',
-      'due_date',
-      'invoice_type',
-      'status',
-    ],
-    searchFields: ['invoice_no', 'customer_name'],
+    columns: ['invoice_number', 'customer_name', 'amount', 'invoice_date', 'due_date', 'status'],
+    searchFields: ['invoice_number', 'customer_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -196,16 +189,6 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
       },
     },
     filters: [
-      {
-        id: 'invoice_type',
-        label: i18n.t('finance.receivable_payable.k30'),
-        type: 'select',
-        options: [
-          { label: i18n.t('finance.receivable_payable.k31'), value: 'all' },
-          { label: i18n.t('finance.receivable_payable.k32'), value: 'normal' },
-          { label: i18n.t('finance.receivable_payable.k33'), value: 'special' },
-        ],
-      },
       {
         id: 'status',
         label: i18n.t('finance.receivable_payable.k34'),
@@ -226,11 +209,11 @@ export const receivableSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('finance.receivable_payable.k40'),
-      fields: ['invoice_no', 'customer_name', 'invoice_type'],
+      fields: ['invoice_number', 'customer_name'],
     },
     {
       title: i18n.t('finance.receivable_payable.k41'),
-      fields: ['amount', 'tax_amount', 'invoice_date', 'due_date'],
+      fields: ['amount', 'invoice_date', 'due_date'],
     },
     {
       title: i18n.t('finance.receivable_payable.k42'),
@@ -257,7 +240,7 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
 
   fields: [
     {
-      name: 'invoice_no',
+      name: 'invoice_number',
       label: i18n.t('finance.receivable_payable.k47'),
       type: 'text',
       required: true,
@@ -287,6 +270,7 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       label: i18n.t('finance.receivable_payable.k50'),
       type: 'number',
       defaultValue: 0,
+      hideInForm: true,
       listWidth: 120,
       renderCell: (row: Record<string, unknown>, _index: number) =>
         formatMoney(row.tax_amount as number),
@@ -308,6 +292,7 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       label: i18n.t('finance.receivable_payable.k53'),
       type: 'select',
       defaultValue: 'normal',
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -337,17 +322,8 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
   ],
 
   list: {
-    columns: [
-      'invoice_no',
-      'supplier_name',
-      'amount',
-      'tax_amount',
-      'invoice_date',
-      'due_date',
-      'invoice_type',
-      'status',
-    ],
-    searchFields: ['invoice_no', 'supplier_name'],
+    columns: ['invoice_number', 'supplier_name', 'amount', 'invoice_date', 'due_date', 'status'],
+    searchFields: ['invoice_number', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -365,16 +341,6 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
       },
     },
     filters: [
-      {
-        id: 'invoice_type',
-        label: i18n.t('finance.receivable_payable.k65'),
-        type: 'select',
-        options: [
-          { label: i18n.t('finance.receivable_payable.k66'), value: 'all' },
-          { label: i18n.t('finance.receivable_payable.k67'), value: 'normal' },
-          { label: i18n.t('finance.receivable_payable.k68'), value: 'special' },
-        ],
-      },
       {
         id: 'status',
         label: i18n.t('finance.receivable_payable.k69'),
@@ -395,11 +361,11 @@ export const payableSchema: EntitySchema & SchemaExtensions = {
   formSections: [
     {
       title: i18n.t('finance.receivable_payable.k75'),
-      fields: ['invoice_no', 'supplier_name', 'invoice_type'],
+      fields: ['invoice_number', 'supplier_name'],
     },
     {
       title: i18n.t('finance.receivable_payable.k76'),
-      fields: ['amount', 'tax_amount', 'invoice_date', 'due_date'],
+      fields: ['amount', 'invoice_date', 'due_date'],
     },
     {
       title: i18n.t('finance.receivable_payable.k77'),

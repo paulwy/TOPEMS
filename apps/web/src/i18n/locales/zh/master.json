@@ -224,7 +224,6 @@
   "master.ai_governance.classify_failed": "自动分类失败",
   "master.ai_governance.col_actions": "操作",
   "master.ai_governance.refresh": "刷新",
-  "master.commercial": "商业化控制台",
   "master.commercial.desc": "API 商业化：产品、订阅、计量计费与 SLA",
   "master.commercial.title": "商业化控制台",
   "master.commercial.tab_products": "产品",

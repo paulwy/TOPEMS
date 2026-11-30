@@ -1124,6 +1124,7 @@
   "admin.audit_log_page.k29": "Status",
   "admin.audit_log_page.k30": "Details",
   "admin.audit_log_page.k31": "Start Date",
+  "admin.audit_log_page.time_range": "Time Range",
   "admin.audit_log_page.k32": "End Date",
   "admin.audit_log_page.k33": "Entity Type",
   "admin.audit_log_page.k34": "Entity Type",

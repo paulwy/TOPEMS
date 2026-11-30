@@ -224,7 +224,6 @@
   "master.ai_governance.classify_failed": "Failed to classify",
   "master.ai_governance.col_actions": "Actions",
   "master.ai_governance.refresh": "Refresh",
-  "master.commercial": "Commercial Console",
   "master.commercial.desc": "API commercialization: products, subscriptions, billing and SLA",
   "master.commercial.title": "Commercial Console",
   "master.commercial.tab_products": "Products",

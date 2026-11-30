@@ -2505,6 +2505,7 @@
   "admin.audit_log_page.k29": "状态",
   "admin.audit_log_page.k30": "详情",
   "admin.audit_log_page.k31": "开始时间",
+  "admin.audit_log_page.time_range": "时间范围",
   "admin.audit_log_page.k32": "结束时间",
   "admin.audit_log_page.k33": "实体类型",
   "admin.audit_log_page.k34": "实体类型",

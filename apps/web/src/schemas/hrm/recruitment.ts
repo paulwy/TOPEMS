@@ -1,4 +1,5 @@
 import type { EntitySchema } from '@/schema-dsl';
+import { loadHrmDepartmentOptions } from '@/schemas/dynamicLoaders';
 import i18n from '@/i18n';
 
 export const recruitmentSchema: EntitySchema = {
@@ -201,4 +202,12 @@ export const recruitmentSchema: EntitySchema = {
   createTitle: i18n.t('hrm.recruitment.k47'),
   editTitle: i18n.t('hrm.recruitment.k48'),
   detailTitle: i18n.t('hrm.recruitment.k49'),
+
+  dynamicOptions: [
+    {
+      field: 'department_id',
+      queryKey: ['hrm', 'departments', 'options'],
+      loader: loadHrmDepartmentOptions,
+    },
+  ],
 };

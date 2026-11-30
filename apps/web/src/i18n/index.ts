@@ -143,6 +143,7 @@ const ALL_NAMESPACES = Object.keys(moduleMaps.zh)
  */
 export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
   'shared', // shared.config / shared.error_handler / shared.format / shared.data_export ...
+  'common', // 通用按钮/提示（common.save/cancel），框架与业务页面均高频使用
   'validation', // 表单字段校验提示（任何带表单的页面都会用）
   'auth', // 登录/SSO/未授权相关文案
   'routes', // 导航标签 / 面包屑显示名（侧边栏和顶栏）
@@ -164,7 +165,6 @@ export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
 ]);
 
 const FRAMEWORK_NAMESPACES: readonly string[] = Object.freeze([
-  'common', // → 该部分当前实际位于 zh.json/en.json 根（common.save/cancel）
   'system', // system 参数设置、日志等平台功能
   'store', // 状态相关消息
   'lib', // 内部库

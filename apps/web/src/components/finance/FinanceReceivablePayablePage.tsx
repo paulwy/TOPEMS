@@ -13,17 +13,36 @@ import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
 
+const toRfc3339Date = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' || !value) return undefined;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+};
+
+/** 应收/应付的日期控件只产出 YYYY-MM-DD，后端 DateTime 只认 RFC3339 */
+const normalizeInvoiceDates = (data: unknown): Record<string, unknown> => {
+  const payload = { ...(data as Record<string, unknown>) };
+  if (payload.invoice_date) payload.invoice_date = toRfc3339Date(payload.invoice_date);
+  if (payload.due_date) payload.due_date = toRfc3339Date(payload.due_date);
+  return payload;
+};
+
 const receivableAdapter = createCrudPageAdapter({
   list: (params?: Record<string, unknown>) =>
     financeApi.receivablePayable.listSalesInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createSalesInvoice(
-      data as Parameters<typeof financeApi.receivablePayable.createSalesInvoice>[0]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.createSalesInvoice
+      >[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updateSalesInvoice(
       id,
-      data as Parameters<typeof financeApi.receivablePayable.updateSalesInvoice>[1]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.updateSalesInvoice
+      >[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deleteSalesInvoice(id),
 });
@@ -33,12 +52,16 @@ const payableAdapter = createCrudPageAdapter({
     financeApi.receivablePayable.listPurchaseInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createPurchaseInvoice(
-      data as Parameters<typeof financeApi.receivablePayable.createPurchaseInvoice>[0]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.createPurchaseInvoice
+      >[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updatePurchaseInvoice(
       id,
-      data as Parameters<typeof financeApi.receivablePayable.updatePurchaseInvoice>[1]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.updatePurchaseInvoice
+      >[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deletePurchaseInvoice(id),
 });

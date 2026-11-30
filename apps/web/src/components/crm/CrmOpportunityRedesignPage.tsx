@@ -99,14 +99,33 @@ const mapApiOpportunities = (apiOpportunities: RawApiOpportunity[]): Opportunity
     name: o.name || o.title || '-',
     customer_name: o.customer_name || o.customerName || '-',
     stage: (o.stage as Opportunity['stage']) || 'lead',
-    amount: o.amount || 0,
-    expected_date: o.expected_date || o.expectedDate || '-',
+    // 后端真实字段是 value / close_date / owner_id，页面兼容旧字段
+    amount: Number(o.value ?? o.amount ?? 0),
+    expected_date: o.close_date || o.expected_date || o.expectedDate || '-',
     probability: o.win_rate || 0,
-    owner: o.owner || '-',
+    owner: o.owner_name || o.owner_id || o.owner || '-',
     source: (o.source as Opportunity['source']) || 'other',
     created_at: o.created_at,
   }));
 };
+
+/** 日期控件产出 YYYY-MM-DD，后端 close_date 是 DateTime<Utc>，补成当天 00:00:00Z */
+const toRfc3339Date = (value?: string): string | undefined => {
+  if (!value) return undefined;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+};
+
+/** 商机提交体：只发后端 Create/UpdateOpportunityRequest 认识的字段 */
+const buildOpportunityPayload = (data: Partial<Opportunity>, isCreate: boolean) => ({
+  ...(isCreate ? { opp_no: '' } : {}),
+  name: data.name || '',
+  customer_name: data.customer_name || undefined,
+  value: String(data.amount ?? 0),
+  win_rate: Number(data.probability ?? 0),
+  close_date: toRfc3339Date(data.expected_date),
+});
 
 const formatDateTime = (value?: string) => {
   if (!value) return '-';
@@ -245,19 +264,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
 
   const createMutation = useMutation({
     mutationFn: async (data: Partial<Opportunity>) => {
-      // 请求体含 API 契约外的扩展字段（customer_name/amount/stage 等），
-      // 先赋变量再传参：保持现有 payload 形状不变，由结构类型兼容承载
-      const payload = {
-        name: data.name || '',
-        customer_name: data.customer_name,
-        amount: data.amount,
-        stage: data.stage,
-        expected_date: data.expected_date,
-        win_rate: data.probability,
-        owner: data.owner,
-        source: data.source,
-      };
-      await opportunityApi.create(payload);
+      await opportunityApi.create(buildOpportunityPayload(data, true));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -271,17 +278,7 @@ const CrmOpportunityRedesignPage: React.FC = () => {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: Partial<Opportunity> }) => {
-      const payload = {
-        name: data.name,
-        customer_name: data.customer_name,
-        amount: data.amount,
-        stage: data.stage,
-        expected_date: data.expected_date,
-        win_rate: data.probability,
-        owner: data.owner,
-        source: data.source,
-      };
-      await opportunityApi.update(id, payload);
+      await opportunityApi.update(id, buildOpportunityPayload(data, false));
       return { id, data };
     },
     onSuccess: () => {

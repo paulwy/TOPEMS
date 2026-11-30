@@ -154,6 +154,71 @@ const AppRoutes: React.FC = () => {
           {renderRoutes(dashboardRoutes)}
           {renderRoutes(commonRoutes)}
 
+          {/* 历史路径兼容：旧文档/旧菜单里的地址统一 301 到现行路由，避免 404 */}
+          <Route
+            path='/hrm/salary'
+            element={
+              <Navigate
+                to='/hrm/payroll'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/admin/audit-logs'
+            element={
+              <Navigate
+                to='/admin/audit-log'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/crm/funnel'
+            element={
+              <Navigate
+                to='/crm/opportunities'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/tms/orders'
+            element={
+              <Navigate
+                to='/tms/shipments'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/iam/users'
+            element={
+              <Navigate
+                to='/core/users'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/asset/transfer'
+            element={
+              <Navigate
+                to='/asset/transfers'
+                replace
+              />
+            }
+          />
+          <Route
+            path='/bi/spatial-analysis'
+            element={
+              <Navigate
+                to='/bi/gis'
+                replace
+              />
+            }
+          />
+
           <Route
             path='*'
             element={<DynamicRoutes />}

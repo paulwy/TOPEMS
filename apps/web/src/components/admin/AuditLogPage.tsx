@@ -690,7 +690,7 @@ const AuditLogPage: React.FC = () => {
                   variant='body2'
                   color='text.secondary'
                 >
-                  {i18n.t('pages.audit_log_page.k14')}:
+                  {i18n.t('admin.audit_log_page.time_range')}:
                 </Typography>
               </Box>
               <TextField

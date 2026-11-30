@@ -116,7 +116,17 @@ const ProjectTaskKanbanPage: React.FC = () => {
   const boardColumns = useMemo<KanbanColumn[]>(() => {
     const data = backendData as unknown as { columns?: KanbanColumn[] } | null;
     if (data && Array.isArray(data.columns)) {
-      return data.columns;
+      // 后端 pm_tasks.assignee 是 varchar，Kanban 组件需要 {id,name}，这里统一归一化
+      return data.columns.map((column) => ({
+        ...column,
+        cards: (column.cards || []).map((card) => {
+          const assignee = card.assignee as unknown;
+          if (typeof assignee === 'string') {
+            return { ...card, assignee: { id: assignee, name: assignee } };
+          }
+          return card;
+        }),
+      }));
     }
     return columns;
   }, [backendData, columns]);

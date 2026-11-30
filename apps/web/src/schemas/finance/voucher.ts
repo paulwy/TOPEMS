@@ -34,6 +34,7 @@ export const voucherSchema: EntitySchema = {
       type: 'text',
       required: true,
       readonlyOnEdit: true,
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
     },

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListPageTemplate } from '@/components/templates/ListPageTemplate';
 import type { RowAction } from '@/components/templates/list/types';
 import type { CrudOperations } from '@/hooks';
+import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
 import { getColumns, getFormFields } from '@/schema-dsl';
 import type { EntitySchema } from '@/schema-dsl';
 import { FormBuilder } from '@/components/common';
@@ -164,6 +165,9 @@ const OutboundStats: React.FC = () => {
 };
 
 export default function OutboundPage() {
+  const dynamicOptions = useDynamicOptions(
+    (outboundOrderSchema as unknown as EntitySchema).dynamicOptions
+  );
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
 
@@ -326,9 +330,12 @@ export default function OutboundPage() {
         queryKey: 'wms-outbound-orders',
         entityName: i18n.t('pages.outbound_page.k28'),
         renderForm: ({ mode, record, onSubmit, onClose }) => {
-          const fields = getFormFields<OutboundOrder>(
-            outboundOrderSchema as unknown as EntitySchema<OutboundOrder>,
-            mode === 'view' ? 'view' : mode
+          const fields = mergeDynamicOptions(
+            getFormFields<OutboundOrder>(
+              outboundOrderSchema as unknown as EntitySchema<OutboundOrder>,
+              mode === 'view' ? 'view' : mode
+            ),
+            dynamicOptions
           );
           return (
             <FormBuilder

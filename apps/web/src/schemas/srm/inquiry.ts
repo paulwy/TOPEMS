@@ -43,6 +43,7 @@ export const inquirySchema: EntitySchema = {
       type: 'text',
       required: true,
       readonlyOnEdit: true,
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
       validation: [{ type: 'maxLength', value: 50 }],
