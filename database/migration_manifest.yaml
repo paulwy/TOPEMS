@@ -3695,3 +3695,15 @@ pending_forward_patches:
     effect: "IM 聊天室接真：新建 communication.im_rooms / im_room_members / im_messages（三表 RLS ENABLE+FORCE，房间按 tenant 过滤，成员/消息按房间归属过滤）"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / ALTER TABLE ... ENABLE|FORCE RLS；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B409 登记：base（IM 聊天室/成员/消息接真）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201140000"
+    file: "database/migrations/20261201140000_erp_addressbook_graph_real.sql"
+    status: to_apply
+    effect: "ERP 通讯录关系图接真：新建 erp.addressbook_groups / group_contacts / favorites / tags / contact_tags / tasks（RLS 随表）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP（原文件外层 BEGIN/COMMIT 已去，交给 apply-forward 单事务）"
+    note: "B410 登记：base 带入且**自带外层 BEGIN;/COMMIT;**（validate 直接报错、drill 必挂），本轮去事务块后登记；同时新文件与 20261201120000 撞版本，见 B411"
+  - version: "20261201150000"
+    file: "database/migrations/20261201150000_scm_po_change_logs.sql"
+    status: to_apply
+    effect: "采购订单变更留痕：新建 scm.po_change_logs（订单变更前后值 + 变更人/原因），支撑已审批订单改数量/交期后的追溯"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B411 登记：base 原文件名 20261201120000_scm_po_change_logs.sql 与同批 flow 迁移**版本号重复**（validate: Duplicate migration version 20260120000 ×2），改名到 20261201150000 消重；两文件在任何库都尚未 applied，改名安全"
