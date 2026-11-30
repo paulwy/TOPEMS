@@ -38,6 +38,14 @@ export * from './types';
 export { supplierApi } from './supplier';
 export { purchaseOrderApi } from './purchaseOrder';
 export { incomingInspectionApi } from './incomingInspection';
+export type {
+  InspectionInboundPreview,
+  InspectionInboundResult,
+  NoticeClosure,
+  ConfirmArrivalResult,
+  AssignWarehouseRequest,
+  AssignWarehouseResult,
+} from './incomingInspection';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';
 export { deliveryAppointmentApi } from './deliveryAppointment';

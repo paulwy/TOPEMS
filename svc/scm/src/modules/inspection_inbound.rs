@@ -43,9 +43,20 @@ pub fn inspection_inbound_number(inspection_number: &str) -> String {
 }
 
 /// 入库前置校验：返回 `Some(原因)` 表示不能入库。
-pub fn block_reason(status: &str, passed_quantity: f64, already_inbound: bool) -> Option<String> {
+///
+/// 仓库也是硬条件：入库单和库存结存都按仓库记账，通知上没有仓库就只能记到
+/// "无仓库"，按仓盘账时对不上，所以宁可拦下来先去补仓库。
+pub fn block_reason(
+    status: &str,
+    passed_quantity: f64,
+    already_inbound: bool,
+    has_warehouse: bool,
+) -> Option<String> {
     if already_inbound {
         return Some("该检验单已经生成过质检入库单，不能重复入库".to_string());
+    }
+    if !has_warehouse {
+        return Some("到货通知还没有指定收货仓库，请先到「到货通知」页指定仓库".to_string());
     }
     if status != "passed" {
         return Some(format!("检验单状态是 {status}，只有检验合格的单据才能入库"));
@@ -174,7 +185,7 @@ pub async fn inbound_preview(
     }
 
     let already = inbound_order_id.is_some();
-    let reason = block_reason(&status, passed_quantity, already);
+    let reason = block_reason(&status, passed_quantity, already, warehouse_id.is_some());
 
     drop(scope);
     if let Some(t) = guard.take() {
@@ -248,11 +259,7 @@ pub async fn to_inbound(
     let material_name: Option<String> = row.try_get("material_name").ok();
     let unit: Option<String> = row.try_get("unit").ok();
 
-    if let Some(reason) = block_reason(&status, passed_quantity, inbound_order_id.is_some()) {
-        return ApiResponse::from(TopemsError::ValidationFailed(reason));
-    }
-
-    // 仓库与供应商来自到货通知；检验单可能没有关联通知，此时仓库为空（不阻塞入库）。
+    // 仓库与供应商来自到货通知。入账必须落到具体仓库，所以先查仓库再校验。
     let mut warehouse_id: Option<Uuid> = None;
     let mut warehouse_name: Option<String> = None;
     let mut supplier_id: Option<Uuid> = None;
@@ -273,6 +280,15 @@ pub async fn to_inbound(
             supplier_id = n.try_get("supplier_id").ok();
             purchase_order_number = n.try_get("purchase_order_number").ok();
         }
+    }
+
+    if let Some(reason) = block_reason(
+        &status,
+        passed_quantity,
+        inbound_order_id.is_some(),
+        warehouse_id.is_some(),
+    ) {
+        return ApiResponse::from(TopemsError::ValidationFailed(reason));
     }
 
     let now = Utc::now();
@@ -458,10 +474,13 @@ mod tests {
 
     #[test]
     fn only_passed_with_quantity_and_once() {
-        assert!(block_reason("pending", 10.0, false).is_some());
-        assert!(block_reason("failed", 10.0, false).is_some());
-        assert!(block_reason("passed", 0.0, false).is_some());
-        assert!(block_reason("passed", 10.0, true).is_some());
-        assert!(block_reason("passed", 10.0, false).is_none());
+        assert!(block_reason("pending", 10.0, false, true).is_some());
+        assert!(block_reason("failed", 10.0, false, true).is_some());
+        assert!(block_reason("passed", 0.0, false, true).is_some());
+        assert!(block_reason("passed", 10.0, true, true).is_some());
+        assert!(block_reason("passed", 10.0, false, true).is_none());
+        // 没有仓库同样不放行：否则入库单和结存会记到"无仓库"
+        let no_house = block_reason("passed", 10.0, false, false).unwrap_or_default();
+        assert!(no_house.contains("仓库"));
     }
 }

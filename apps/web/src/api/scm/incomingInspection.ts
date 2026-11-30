@@ -88,7 +88,59 @@ export const incomingInspectionApi = {
   deleteNotice: async (id: string): Promise<ApiResponse<{ id: string }>> => {
     return apiClient.scm.delete(`/incoming-notices/${id}`);
   },
+
+  /** T73 到货通知闭环摘要：到货 / 检验 / 入库进度与下一步 */
+  noticeClosure: async (id: string): Promise<ApiResponse<NoticeClosure>> => {
+    return apiClient.scm.get(`/incoming-notices/${id}/closure`);
+  },
+
+  /** T73 确认到货：pending -> arrived */
+  confirmNoticeArrival: async (id: string): Promise<ApiResponse<ConfirmArrivalResult>> => {
+    return apiClient.scm.post(`/incoming-notices/${id}/confirm-arrival`, {});
+  },
+
+  /** T73 指定收货仓库（已入库的通知后端会拒绝） */
+  assignNoticeWarehouse: async (
+    id: string,
+    data: AssignWarehouseRequest
+  ): Promise<ApiResponse<AssignWarehouseResult>> => {
+    return apiClient.scm.post(`/incoming-notices/${id}/assign-warehouse`, data);
+  },
 };
+
+/** T73 到货通知闭环摘要 */
+export interface NoticeClosure {
+  noticeId: string;
+  noticeNumber: string;
+  status: string;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+  totalQuantity: number;
+  inspectionCount: number;
+  passedCount: number;
+  inboundCount: number;
+  inboundNumbers: string[];
+  nextActions: string[];
+}
+
+export interface ConfirmArrivalResult {
+  noticeId: string;
+  noticeNumber: string;
+  status: string;
+  changed: boolean;
+}
+
+export interface AssignWarehouseRequest {
+  warehouseId: string;
+  warehouseName?: string;
+}
+
+export interface AssignWarehouseResult {
+  noticeId: string;
+  noticeNumber: string;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+}
 
 /** T72 质检入库预览 */
 export interface InspectionInboundPreview {

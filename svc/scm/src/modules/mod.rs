@@ -20,6 +20,7 @@ pub mod evaluation_logic;
 pub mod inbound_receipt;
 pub mod incoming_inspection;
 pub mod incoming_inspection_status;
+pub mod incoming_notice_closure;
 pub mod incoming_notice_status;
 pub mod inquiry_award;
 pub mod inquiry_order;
@@ -135,6 +136,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
         .merge(incoming_inspection::create_routes())
+        .merge(incoming_notice_closure::create_routes())
         .merge(inventory_turnover::create_routes())
         .merge(inventory_alert::create_routes())
         .merge(supply_chain_dashboard::create_routes())
