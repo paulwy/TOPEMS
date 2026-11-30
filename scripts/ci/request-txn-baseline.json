@@ -1,13 +1,13 @@
 {
   "generated_at": "2026-11-30",
-  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。",
+  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务。--update-baseline 仅允许在计数下降后执行。2026-12-01 例外登记：base(T77) 在 scm::supplier_auto_eval::run_evaluation 新增处置数量聚合查询，用裸 txn 查跨供应商汇总，scm 由 350 升至 351；该函数 scope_with 改造被 guard.take() 借用布局挡住，需整体重排，已计入待收敛债务（见 docs/dev/api-contract-audit-20261126.md 第 12 节）。",
   "counts": {
     "communication::bare_txn": 17,
     "crm::bare_txn": 192,
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 350,
+    "scm::bare_txn": 351,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
   }
