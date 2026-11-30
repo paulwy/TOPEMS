@@ -1,6 +1,8 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
--- 依据：docs/database/status-evidence-2026-11-30.json（A 级 13 / C 级 12）
+-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 12）
+-- 其中 15 列已落地（database/migrations/20261202000016_status_check_batch_a.sql），
+-- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
 --   1. 业务逐行确认值集（清单 docs/database/status-check-candidates-2026-11-30.md）
@@ -14,91 +16,91 @@
 -- A 级 · 模块声明为该列唯一值源（15 列）
 -- ======================================================================
 
--- core.knowledge_documents.status  ← svc/ai/src/modules/ai_knowledge/document_status.rs::KnowledgeDocumentStatus
+-- core.knowledge_documents.status  ← svc/ai/src/modules/ai_knowledge/document_status.rs::KnowledgeDocumentStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE core.knowledge_documents
     ADD CONSTRAINT ck_knowledge_documents_status_sc
     CHECK (status IN ('pending', 'processing', 'ready', 'failed')) NOT VALID;
 -- ALTER TABLE core.knowledge_documents VALIDATE CONSTRAINT ck_knowledge_documents_status_sc;
 
--- erp.consolidation_reports.approval_status  ← svc/erp/src/modules/consolidation_report_approval_status.rs::ConsolidationReportApprovalStatus
+-- erp.consolidation_reports.approval_status  ← svc/erp/src/modules/consolidation_report_approval_status.rs::ConsolidationReportApprovalStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE erp.consolidation_reports
     ADD CONSTRAINT ck_consolidation_reports_approval_status_sc
     CHECK (approval_status IN ('draft', 'pending', 'approved', 'rejected', 'cancelled')) NOT VALID;
 -- ALTER TABLE erp.consolidation_reports VALIDATE CONSTRAINT ck_consolidation_reports_approval_status_sc;
 
--- finance.reconciliation_item_snapshots.match_status  ← svc/finance/src/modules/settlement_center_status.rs::SnapshotMatchStatus
+-- finance.reconciliation_item_snapshots.match_status  ← svc/finance/src/modules/settlement_center_status.rs::SnapshotMatchStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE finance.reconciliation_item_snapshots
     ADD CONSTRAINT ck_reconciliation_item_snapshots_match_status_sc
     CHECK (match_status IN ('unmatched', 'matched', 'diff', 'manual')) NOT VALID;
 -- ALTER TABLE finance.reconciliation_item_snapshots VALIDATE CONSTRAINT ck_reconciliation_item_snapshots_match_status_sc;
 
--- hrm.leave_records.approval_status  ← svc/hrm/src/modules/leave_status.rs::LeaveApprovalStatus
+-- hrm.leave_records.approval_status  ← svc/hrm/src/modules/leave_status.rs::LeaveApprovalStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE hrm.leave_records
     ADD CONSTRAINT ck_leave_records_approval_status_sc
     CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
 -- ALTER TABLE hrm.leave_records VALIDATE CONSTRAINT ck_leave_records_approval_status_sc;
 
--- hrm.training_records.attendance_status  ← svc/hrm/src/modules/training_attendance_status.rs::TrainingAttendanceStatus
+-- hrm.training_records.attendance_status  ← svc/hrm/src/modules/training_attendance_status.rs::TrainingAttendanceStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE hrm.training_records
     ADD CONSTRAINT ck_training_records_attendance_status_sc
     CHECK (attendance_status IN ('registered', 'attended')) NOT VALID;
 -- ALTER TABLE hrm.training_records VALIDATE CONSTRAINT ck_training_records_attendance_status_sc;
 
--- hrm.training_records.completion_status  ← svc/hrm/src/modules/training_completion_status.rs::TrainingCompletionStatus
+-- hrm.training_records.completion_status  ← svc/hrm/src/modules/training_completion_status.rs::TrainingCompletionStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE hrm.training_records
     ADD CONSTRAINT ck_training_records_completion_status_sc
     CHECK (completion_status IN ('in_progress', 'completed', 'failed')) NOT VALID;
 -- ALTER TABLE hrm.training_records VALIDATE CONSTRAINT ck_training_records_completion_status_sc;
 
--- rd.bugs.status  ← svc/rd/src/modules/bug_status.rs::BugStatus
+-- rd.bugs.status  ← svc/rd/src/modules/bug_status.rs::BugStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE rd.bugs
     ADD CONSTRAINT ck_bugs_status_sc
     CHECK (status IN ('open', 'in_progress', 'resolved', 'closed')) NOT VALID;
 -- ALTER TABLE rd.bugs VALIDATE CONSTRAINT ck_bugs_status_sc;
 
--- scm.purchase_requisitions.approval_status  ← svc/scm/src/modules/purchase_requisition_approval_status.rs::PurchaseRequisitionApprovalStatus
+-- scm.purchase_requisitions.approval_status  ← svc/scm/src/modules/purchase_requisition_approval_status.rs::PurchaseRequisitionApprovalStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE scm.purchase_requisitions
     ADD CONSTRAINT ck_purchase_requisitions_approval_status_sc
     CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
 -- ALTER TABLE scm.purchase_requisitions VALIDATE CONSTRAINT ck_purchase_requisitions_approval_status_sc;
 
--- scm.supplier_admissions.approval_status  ← svc/scm/src/modules/supplier_admission_approval_status.rs::SupplierAdmissionApprovalStatus
+-- scm.supplier_admissions.approval_status  ← svc/scm/src/modules/supplier_admission_approval_status.rs::SupplierAdmissionApprovalStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE scm.supplier_admissions
     ADD CONSTRAINT ck_supplier_admissions_approval_status_sc
     CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
 -- ALTER TABLE scm.supplier_admissions VALIDATE CONSTRAINT ck_supplier_admissions_approval_status_sc;
 
--- wms.discrepancy_records.adjustment_status  ← svc/wms/src/modules/discrepancy_status.rs::DiscrepancyStatus
+-- wms.discrepancy_records.adjustment_status  ← svc/wms/src/modules/discrepancy_status.rs::DiscrepancyStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.discrepancy_records
     ADD CONSTRAINT ck_discrepancy_records_adjustment_status_sc
     CHECK (adjustment_status IN ('pending', 'approved', 'rejected', 'completed')) NOT VALID;
 -- ALTER TABLE wms.discrepancy_records VALIDATE CONSTRAINT ck_discrepancy_records_adjustment_status_sc;
 
--- wms.outbound_orders.packing_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
+-- wms.outbound_orders.packing_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.outbound_orders
     ADD CONSTRAINT ck_outbound_orders_packing_status_sc
     CHECK (packing_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
 -- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_packing_status_sc;
 
--- wms.outbound_orders.picking_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
+-- wms.outbound_orders.picking_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.outbound_orders
     ADD CONSTRAINT ck_outbound_orders_picking_status_sc
     CHECK (picking_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
 -- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_picking_status_sc;
 
--- wms.outbound_orders.shipping_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
+-- wms.outbound_orders.shipping_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.outbound_orders
     ADD CONSTRAINT ck_outbound_orders_shipping_status_sc
     CHECK (shipping_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
 -- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_shipping_status_sc;
 
--- wms.stock_take_items.adjustment_status  ← svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus
+-- wms.stock_take_items.adjustment_status  ← svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.stock_take_items
     ADD CONSTRAINT ck_stock_take_items_adjustment_status_sc
     CHECK (adjustment_status IN ('pending', 'completed')) NOT VALID;
 -- ALTER TABLE wms.stock_take_items VALIDATE CONSTRAINT ck_stock_take_items_adjustment_status_sc;
 
--- wms.stock_takes.adjustment_status  ← svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus
+-- wms.stock_takes.adjustment_status  ← svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus  -- ✅ 已落地（20261202000016）
 ALTER TABLE wms.stock_takes
     ADD CONSTRAINT ck_stock_takes_adjustment_status_sc
     CHECK (adjustment_status IN ('pending', 'completed')) NOT VALID;

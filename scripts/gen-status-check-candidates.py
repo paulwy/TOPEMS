@@ -95,6 +95,22 @@ def load_sibling_columns() -> list[dict]:
     return out
 
 
+APPLIED_MIGRATION = ROOT / 'database/migrations/20261202000016_status_check_batch_a.sql'
+
+
+def load_applied() -> set[str]:
+    """已经落地的候选：A 段 15 列已由 20261202000016 应用并 VALIDATE。
+
+    不标出来的话，这份清单会一直说「42 列待签字」，而其中 15 列库里已经有约束了，
+    业务签完也不知道该不该再执行一次。
+    """
+    import re as _re
+    if not APPLIED_MIGRATION.exists():
+        return set()
+    return set(_re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←',
+                           APPLIED_MIGRATION.read_text(encoding='utf-8'), _re.M))
+
+
 def values_of(item: dict) -> list[str]:
     """取该列所有证据来源的并集，保持稳定顺序。"""
     seen: list[str] = []
@@ -114,10 +130,13 @@ def lit(v: str) -> str:
 
 
 def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
-               s: list[dict] | None = None) -> str:
+               s: list[dict] | None = None, done: set[str] | None = None) -> str:
+    done = done or set()
     L = ['-- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束',
          '-- 生成：python3 scripts/gen-status-check-candidates.py --write',
-         '-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 13 / C 级 12）',
+         f'-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 {len(a)} / C 级 {len(c)}）',
+         f'-- 其中 {len(done)} 列已落地（database/migrations/20261202000016_status_check_batch_a.sql），',
+         '-- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。',
          '--',
          '-- 使用方式：',
          '--   1. 业务逐行确认值集（清单 docs/database/status-check-candidates-2026-11-30.md）',
@@ -139,7 +158,8 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
             vals = values_of(it)
             if not vals:
                 continue
-            L += [f"-- {it['key']}  ← {it['evidence'][0]['where'] if it.get('evidence') else '?'}"]
+            mark = '  -- ✅ 已落地（20261202000016）' if it['key'] in done else ''
+            L.append(f"-- {it['key']}  ← {it['evidence'][0]['where'] if it.get('evidence') else '?'}{mark}")
             L.append(f"ALTER TABLE {it['schema']}.{it['table']}")
             L.append(f"    ADD CONSTRAINT {cname(it)}")
             L.append(f"    CHECK ({it['column']} IN ({', '.join(lit(v) for v in vals)})) NOT VALID;")
@@ -149,17 +169,19 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
 
 
 def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
-              s: list[dict] | None = None) -> str:
-    d, s = d or [], s or []
+              s: list[dict] | None = None, done: set[str] | None = None) -> str:
+    d, s, done = d or [], s or [], done or set()
     total = len(a) + len(c) + len(d) + len(s)
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
          f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 {total} 列。'
-         '对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。', '',
+         f'其中 **{len(done)} 列已落地**（A 批 `20261202000016`，空表上 NOT VALID + VALIDATE），'
+         f'剩余 {total - len(done)} 列待签字。草稿在 '
+         '`migrations_deferred/20261203000001_status_check_candidates.sql`。', '',
          '确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，'
          '有异议直接写出正确值集——不需要重新描述业务，只要纠偏。', '']
 
     for title, items, note in (
-        ('A 级 · 可直接点头（13 列）', a,
+        ('A 级 · 可直接点头（%d 列）' % len(a), a,
          '模块头声明「该列唯一值源」，且归属服务的写入 SQL 里没有词表外字面量（已机械校验）。'),
         ('C 级 · 单源线索（12 列）', c,
          '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
@@ -177,7 +199,8 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
         for i, it in enumerate(items, 1):
             vals = ', '.join(f'`{v}`' for v in values_of(it))
             where = it['evidence'][0]['where'] if it.get('evidence') else '—'
-            L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` | ☐ |")
+            done_mark = '✅ 已落地' if it['key'] in done else '☐'
+            L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` | {done_mark} |")
         L.append('')
 
     L += ['## 复跑', '', '```bash', 'python3 scripts/gen-status-check-candidates.py --write',
@@ -195,7 +218,8 @@ def main() -> int:
     a, c = load()
     d = load_contract_columns()
     s = load_sibling_columns()
-    sql, md = render_sql(a, c, d, s), render_md(a, c, d, s)
+    done = load_applied()
+    sql, md = render_sql(a, c, d, s, done), render_md(a, c, d, s, done)
 
     if args.check:
         fails = []
