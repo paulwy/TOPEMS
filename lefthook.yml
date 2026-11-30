@@ -917,6 +917,13 @@ pre-push:
       glob: '{svc/**,lib/**,apps/web/src/**,docs/api/**,docs/database/status-undecided-2026-11-30.*,docs/database/status-flow-design-2026-11-30.json}'
       run: python3 scripts/gen-status-undecided-report.py --check
 
+    # [Gate STATUS-FROZEN] 冻结候选的前提：那 10 列仍然是「代码从不写」，且 DB DEFAULT 未变。
+    # DEFAULT 被改掉、或有人开始写这一列，冻结就不再成立，必须重跑。不连库，只比对快照。
+    status-frozen:
+      tags: database documentation
+      glob: '{svc/**,docs/database/status-frozen-candidates-2026-11-30.*,docs/database/status-undecided-2026-11-30.json}'
+      run: python3 scripts/gen-status-frozen-candidates.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

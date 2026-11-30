@@ -23,11 +23,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
+UNDECIDED = ROOT / 'docs/database/status-undecided-2026-11-30.json'
 OUT_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
 OUT_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
 CNAME_MAX = 63
@@ -36,6 +38,39 @@ CNAME_MAX = 63
 def load() -> tuple[list[dict], list[dict]]:
     d = json.loads(EVIDENCE.read_text(encoding='utf-8'))
     return d.get('A_confirmed', []), d.get('C_single', [])
+
+
+DB_VALUES_RE = re.compile(r"DB_VALUES:\s*&'static\s*\[&'static\s*str\]\s*=\s*&\[([^\]]*)\]")
+
+
+def load_contract_columns() -> list[dict]:
+    """值域没写进 SQL、但后端枚举里有 DB_VALUES 的列（status-undecided 的 has_contract）。
+
+    这类不需要业务设计值集 —— 值已经在代码里定死了，只是没进数据库。
+    """
+    if not UNDECIDED.exists():
+        return []
+    d = json.loads(UNDECIDED.read_text(encoding='utf-8'))
+    out = []
+    for c in d.get('columns', []):
+        if c.get('verdict') != 'has_contract':
+            continue
+        values: list[str] = []
+        where = ''
+        for hit in c.get('hits', []):
+            f = ROOT / hit['file']
+            if not f.suffix == '.rs' or not f.exists():
+                continue
+            m = DB_VALUES_RE.search(f.read_text(encoding='utf-8', errors='ignore'))
+            if m:
+                values = [v.strip().strip('\'"') for v in m.group(1).split(',') if v.strip()]
+                where = f"{hit['file']}::DB_VALUES"
+                break
+        if values:
+            schema, table, col = c['key'].split('.')
+            out.append({'key': c['key'], 'schema': schema, 'table': table, 'column': col,
+                        'evidence': [{'values': values, 'where': where}]})
+    return out
 
 
 def values_of(item: dict) -> list[str]:
@@ -56,7 +91,7 @@ def lit(v: str) -> str:
     return "'" + v.replace("'", "''") + "'"
 
 
-def render_sql(a: list[dict], c: list[dict]) -> str:
+def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str:
     L = ['-- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束',
          '-- 生成：python3 scripts/gen-status-check-candidates.py --write',
          '-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 13 / C 级 12）',
@@ -70,7 +105,9 @@ def render_sql(a: list[dict], c: list[dict]) -> str:
          '-- 有数据的列（hrm.employees 等）必须等 VALIDATE 通过才算真正落地。',
          '']
 
-    for title, items in (('A 级 · 模块声明为该列唯一值源', a), ('C 级 · 单源线索，需业务复核', c)):
+    for title, items in (('A 级 · 模块声明为该列唯一值源', a),
+                         ('C 级 · 单源线索，需业务复核', c),
+                         ('D 级 · 值在枚举 DB_VALUES 里，只是没进库', d or [])):
         if not items:
             continue
         L += [f'-- {"=" * 70}', f'-- {title}（{len(items)} 列）', f'-- {"=" * 70}', '']
@@ -87,8 +124,9 @@ def render_sql(a: list[dict], c: list[dict]) -> str:
     return '\n'.join(L)
 
 
-def render_md(a: list[dict], c: list[dict]) -> str:
-    total = len(a) + len(c)
+def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str:
+    d = d or []
+    total = len(a) + len(c) + len(d)
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
          f'来自 `docs/database/status-evidence-2026-11-30.md` 的 A/C 两级，共 {total} 列。'
          '对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。', '',
@@ -100,6 +138,9 @@ def render_md(a: list[dict], c: list[dict]) -> str:
          '模块头声明「该列唯一值源」，且归属服务的写入 SQL 里没有词表外字面量（已机械校验）。'),
         ('C 级 · 单源线索（12 列）', c,
          '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
+        ('D 级 · 枚举已定值（%d 列）' % len(d), d,
+         '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。',
+         ),
     ):
         if not items:
             continue
@@ -124,7 +165,8 @@ def main() -> int:
     args = ap.parse_args()
 
     a, c = load()
-    sql, md = render_sql(a, c), render_md(a, c)
+    d = load_contract_columns()
+    sql, md = render_sql(a, c, d), render_md(a, c, d)
 
     if args.check:
         fails = []
@@ -139,14 +181,14 @@ def main() -> int:
                 print(f'  - {f}', file=sys.stderr)
             print('[candidates] 重跑 --write', file=sys.stderr)
             return 1
-        print(f'[candidates] PASS 候选 {len(a) + len(c)} 列与 evidence 一致')
+        print(f'[candidates] PASS 候选 {len(a) + len(c) + len(d)} 列与 evidence 一致')
         return 0
 
     if args.write:
         OUT_SQL.parent.mkdir(exist_ok=True)
         OUT_SQL.write_text(sql, encoding='utf-8')
         OUT_MD.write_text(md, encoding='utf-8')
-        print(f'[candidates] 已写 {OUT_SQL.relative_to(ROOT)}（{len(a) + len(c)} 列）')
+        print(f'[candidates] 已写 {OUT_SQL.relative_to(ROOT)}（{len(a) + len(c) + len(d)} 列）')
         print(f'[candidates] 已写 {OUT_MD.relative_to(ROOT)}')
     return 0
 

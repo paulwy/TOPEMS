@@ -167,3 +167,19 @@ ALTER TABLE wms.stock_takes
     ADD CONSTRAINT ck_stock_takes_approval_status_sc
     CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
 -- ALTER TABLE wms.stock_takes VALIDATE CONSTRAINT ck_stock_takes_approval_status_sc;
+
+-- ======================================================================
+-- D 级 · 值在枚举 DB_VALUES 里，只是没进库（2 列）
+-- ======================================================================
+
+-- hrm.salary_adjustments.approval_status  ← svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES
+ALTER TABLE hrm.salary_adjustments
+    ADD CONSTRAINT ck_salary_adjustments_approval_status_sc
+    CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
+-- ALTER TABLE hrm.salary_adjustments VALIDATE CONSTRAINT ck_salary_adjustments_approval_status_sc;
+
+-- lims.inspection_records.status  ← svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES
+ALTER TABLE lims.inspection_records
+    ADD CONSTRAINT ck_inspection_records_status_sc
+    CHECK (status IN ('completed', 'needs_repair')) NOT VALID;
+-- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;

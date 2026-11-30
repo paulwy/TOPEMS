@@ -42,7 +42,7 @@
   },
   {
    "key": "gis.business_locations.status",
-   "verdict": "has_contract",
+   "verdict": "contract",
    "table_in_code": true,
    "hits": [
     {
@@ -51,7 +51,7 @@
     },
     {
      "file": "docs/api/ai-business-intelligence-openapi.yaml",
-     "kind": "contract_enum"
+     "kind": "contract"
     }
    ]
   },
@@ -403,7 +403,7 @@
   "unreferenced": 11,
   "fe_only": 2,
   "passthrough": 18,
-  "has_contract": 3,
-  "contract": 1
+  "contract": 2,
+  "has_contract": 2
  }
 }

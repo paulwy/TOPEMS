@@ -6,24 +6,24 @@
 
 | 判定 | 列数 | 含义 |
 | --- | --- | --- |
-| has_contract | 3 | 契约或枚举里已给出取值 |
-| contract | 1 | 契约里提到该字段但没给取值 |
+| has_contract | 2 | 契约或枚举里已给出取值 |
+| contract | 2 | 契约里提到该字段但没给取值 |
 | passthrough | 18 | 只出现在 DTO / SQL，无任何取值约束 |
 | fe_only | 2 | 只在页面代码里出现 |
 | unreferenced | 11 | 三处都没有，没有任何人定义过 |
 
-## has_contract · 有契约（3 列）
+## has_contract · 有契约（2 列）
 
 | 列 | 表是否在代码里 | 证据 | 建议动作 |
 | --- | --- | --- | --- |
-| `gis.business_locations.status` | 在用 | `svc/gis/src/modules/business.rs`（sql）<br>`docs/api/ai-business-intelligence-openapi.yaml`（contract_enum） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
 | `hrm.salary_adjustments.approval_status` | 在用 | `svc/hrm/src/modules/salary_adjustment_status.rs`（enum_def） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
 | `lims.inspection_records.status` | 在用 | `svc/mes/src/modules/equipment_inspection_record_status.rs`（enum_def）<br>`apps/web/src/api/ehs/types/inspection.ts`（fe_type） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
 
-## contract · 契约缺取值（1 列）
+## contract · 契约缺取值（2 列）
 
 | 列 | 表是否在代码里 | 证据 | 建议动作 |
 | --- | --- | --- | --- |
+| `gis.business_locations.status` | 在用 | `svc/gis/src/modules/business.rs`（sql）<br>`docs/api/ai-business-intelligence-openapi.yaml`（contract） | 契约里出现过但没给取值，补一段 enum 即可 |
 | `gis.devices.status` | 在用 | `svc/gis/src/modules/device.rs`（sql）<br>`docs/api/openapi.json`（contract） | 契约里出现过但没给取值，补一段 enum 即可 |
 
 ## passthrough · 纯透传（18 列）

@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `docs/database/status-evidence-2026-11-30.md` 的 A/C 两级，共 25 列。对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。
+来自 `docs/database/status-evidence-2026-11-30.md` 的 A/C 两级，共 27 列。对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -42,6 +42,15 @@
 | 10 | `wms.serial_numbers.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | `docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql` | ☐ |
 | 11 | `wms.stock_take_items.quality_status` | `qualified`, `unqualified`, `pending` | `svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus` | ☐ |
 | 12 | `wms.stock_takes.approval_status` | `pending`, `approved`, `rejected` | `docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql` | ☐ |
+
+## D 级 · 枚举已定值（2 列）
+
+这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。
+
+| # | 列 | 候选值集 | 依据 | 确认 |
+| --- | --- | --- | --- | --- |
+| 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ☐ |
+| 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ☐ |
 
 ## 复跑
 

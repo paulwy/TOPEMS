@@ -119,7 +119,9 @@ def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, st
             hits.append((path, 'fe_type' if path.startswith('apps/web/src') else 'dto', col))
             continue
         if is_contract and col in low:
-            kind = 'contract_enum' if re.search(r'(?i)enum:', text) else 'contract'
+            # yaml 里只要出现 status 和任意 enum: 就会被误当取值来源，
+            # 所以契约只记 contract，不升 has_contract —— 取值必须由后端枚举兜住
+            kind = 'contract'
             hits.append((path, kind, col))
             continue
         for sm in SQL_LIT.finditer(text):
@@ -139,7 +141,7 @@ def evidence_for(col: str, schema: str, table: str, src: list[tuple[str, str, st
         for _, _, low in src
     )
     kinds = {k for _, k, _ in hits}
-    if 'contract_enum' in kinds or 'enum_def' in kinds:
+    if 'enum_def' in kinds:
         verdict = 'has_contract'
     elif 'contract' in kinds:
         verdict = 'contract'
