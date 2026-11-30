@@ -111,3 +111,16 @@ R3 基线为 8：HEAD 只用掉 1，工作区超到 10。
 样例：`测试**供应商**-ace336 | 编码 SUP-ace336fe | 分类 原材料 | 信用 AAA | 联系人 | active`。
 
 **遗留审计项**：`target/release/` 下仍可能有其它从 `main` 构建的 bin（本轮只确认并重建了 `topems-server`、`topems-master-data`）。收口动作是等并行会话停手后跑一次全量 `--bins` 重建，之后每轮改接口都先 `strings` 校验再 `restart`。
+
+## 收尾结论（2026-11-30 晚）
+
+1. **嵌套 checkout 已移出仓库**：`/Users/air/TOPEMS/TOPEMS` → `~/.Trash/TOPEMS-main-copy-20261130`。
+   移前核过：工作树 0 改动（含未跟踪）、`main` 仅落后 origin 46 个提交（无本地领先提交）、
+   无 `target/`、`node_modules/`、`.env` 等唯一产物，忽略文件只有一个 `.DS_Store`。⇒ 技术上可直接
+   `rm -rf`，实际用废纸篓保留可恢复性。
+2. **全量 `--bins` 重建：不做，理由改为「按需重建 + 守卫」**。核查发现 Nov 29 那批 28 个 bin
+   本身就是本分支构建的（`topems-erp`/`topems-search` 都含 `searchable-snapshot` 这个本分支独有串），
+   只有 `topems-server`、`topems-master-data` 混入了 `main` 构建，已在 21:11 前重建。此刻跑全量重建
+   会把并行会话未提交的半成品编译进全部 30 个服务，风险大于收益。
+3. **新增守卫** `scripts/ops/verify-binaries.sh`：查 4 个关键服务二进制里是否含本分支标记串，
+   顺带提示「源码新于二进制」的未生效改动；已实测 4/4 PASS。

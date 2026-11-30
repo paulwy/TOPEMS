@@ -115,3 +115,22 @@ redis-cli -a "$(grep -E '^REDIS_URL' .env | sed -E 's#.*redis://[^:]*:([^@]*)@.*
 
 `20261127250000_search_projection_supplier_extra.sql`、`20261127251000_search_projection_tombstones.sql`、`20261127252000_supplier_credit_rating_backfill.sql`、`20261127253000_supplier_credit_rating_domain.sql`（均已提交并在账本）。
 空库/新环境重建走 `scripts/migration/rebuild-from-baseline.sh`（见 `database/migration-debt-register.md` 第 5 节 E-05），**不要**跑 909 笔全链重放。
+
+## 二进制来源校验（2026-11-30 新增，重启前后必跑）
+
+```bash
+bash scripts/ops/verify-binaries.sh            # 4 个关键服务
+bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与构建时间
+```
+
+校验方式不是比 mtime，而是查二进制里有没有本分支独有的字符串（`supplier-management`、
+`internal/searchable-snapshot` 等）。原因：2026-11-30 出现过运行栈混入 `main` 分支构建产物，
+网关 `/api/search` 搜不到供应商、服务直连正常、日志无任何报错；mtime 反而比源码新，直接把人
+带偏成「租户上下文/RLS 问题」。查符号是唯一可靠的判据。
+
+`BINARIES OK` 才 `restart`；出现 `缺标记` 说明该服务跑的是别的代码树构建的产物，需从本仓库
+重建对应 bin（`cargo build --release --bin <svc>`）后重启。
+
+另：项目目录内**不允许**存在第二份 checkout。曾有 `/Users/air/TOPEMS/TOPEMS`（`main` 分支），
+二进制的错源就来自它，2026-11-30 已移入废纸篓，如需保留 `main` 分支工作请放到仓库目录之外
+（例如 `~/work/TOPEMS-main`）。
