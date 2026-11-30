@@ -679,56 +679,119 @@ export interface SupplyChainRealTimeStatus {
 
 /**
  * 价格比价
+ *
+ * T49：原类型（title / product_code / quantity / result_*）与后端 scm.price_comparisons
+ * 完全不是一套字段，页面靠 schema 名字侥幸对上几个列，详情/评分字段全是空的。
+ * 这里对齐 `svc/scm/src/modules/price_comparison.rs` 的 ComparisonListRecord。
  */
 export interface PriceComparison {
   id: string;
+  inquiry_id?: string | null;
   comparison_no: string;
-  title: string;
-  product_code?: string;
-  product_name: string;
-  specification?: string;
-  unit?: string;
-  quantity: number;
-  deadline?: string;
-  status: string;
-  result_supplier_id?: string;
-  result_supplier_name?: string;
-  result_price?: number;
-  result_amount?: number;
-  creator?: string;
+  compared_at?: string | null;
+  recommended_supplier_id?: string | null;
+  recommended_quote_id?: string | null;
+  total_score?: number | null;
+  quality_score?: number | null;
+  price_score?: number | null;
+  delivery_score?: number | null;
+  service_score?: number | null;
+  remarks?: string | null;
+  /** T49：draft 待审批 / approved 已通过 */
+  status: 'draft' | 'approved' | string;
+  recommended_supplier_name?: string | null;
+  inquiry_title?: string | null;
   created_at: string;
   updated_at: string;
 }
 
+/** 比价明细（单个供应商的评分与排名） */
+export interface PriceComparisonItem {
+  id: string;
+  supplier_id: string;
+  supplier_name?: string | null;
+  quote_id: string;
+  quote_no?: string | null;
+  quote_total_amount?: number | string | null;
+  quote_delivery_days?: number | null;
+  quality_score?: number | null;
+  price_score?: number | null;
+  delivery_score?: number | null;
+  service_score?: number | null;
+  total_score?: number | null;
+  rank?: number | null;
+  remarks?: string | null;
+}
+
+/** 详情：顶层平铺合同头字段 + items（后端 load_comparison_detail_json） */
+export interface PriceComparisonDetail extends PriceComparison {
+  items: PriceComparisonItem[];
+  items_count: number;
+  items_empty: boolean;
+  comparison?: PriceComparison;
+}
+
+/** 比价候选报价（GET /comparisons/candidates?inquiry_id=） */
+export interface PriceComparisonCandidate {
+  quote_id: string;
+  quote_no: string;
+  supplier_id: string;
+  supplier_name?: string | null;
+  total_amount?: number | string | null;
+  currency?: string | null;
+  delivery_days?: number | null;
+  status?: string;
+  items_count?: number;
+  /** 后端按最低价折算（最低价 = 100） */
+  price_score: number;
+  /** 后端按最短交期折算（最短 = 100） */
+  delivery_score: number;
+}
+
+export interface PriceComparisonCandidatesResult {
+  inquiry_id: string;
+  inquiry_no: string;
+  inquiry_title?: string | null;
+  candidates: PriceComparisonCandidate[];
+  count: number;
+}
+
+export interface PriceComparisonSupplierScore {
+  supplier_id: string;
+  quote_id: string;
+  quality_score: number;
+  price_score: number;
+  delivery_score: number;
+  service_score: number;
+  remarks?: string;
+}
+
 export interface CreatePriceComparisonRequest {
-  comparison_no: string;
-  title: string;
-  product_code?: string;
-  product_name: string;
-  specification?: string;
-  unit?: string;
-  quantity: number;
-  deadline?: string;
-  supplier_ids?: string[];
+  inquiry_id?: string | null;
+  recommended_supplier_id: string;
+  recommended_quote_id?: string | null;
+  quality_score?: number;
+  price_score?: number;
+  delivery_score?: number;
+  service_score?: number;
+  remarks?: string;
+  supplier_scores?: PriceComparisonSupplierScore[];
 }
 
 export interface UpdatePriceComparisonRequest {
-  title?: string;
-  product_code?: string;
-  product_name?: string;
-  specification?: string;
-  unit?: string;
-  quantity?: number;
-  deadline?: string;
-  status?: string;
-  result_supplier_id?: string;
-  result_price?: number;
-  result_amount?: number;
+  compared_at?: string;
+  recommended_supplier_id?: string;
+  recommended_quote_id?: string;
+  quality_score?: number;
+  price_score?: number;
+  delivery_score?: number;
+  service_score?: number;
+  remarks?: string;
 }
 
 export interface PriceComparisonQueryParams extends PaginationParams {
   status?: string;
-  product_code?: string;
+  inquiry_id?: string;
 }
 
 export interface SupplierQuoteItem {

@@ -41,6 +41,7 @@ export const priceComparisonSchema: EntitySchema = {
       name: 'inquiry_id',
       label: i18n.t('scm.price_comparison.k51'),
       type: 'select',
+      required: true,
       showInList: false,
       listWidth: 160,
     },
@@ -128,6 +129,22 @@ export const priceComparisonSchema: EntitySchema = {
       },
     },
     {
+      name: 'status',
+      label: i18n.t('scm.price_comparison.k52'),
+      type: 'select',
+      defaultValue: 'draft',
+      listWidth: 100,
+      // 后端创建时固定 draft，通过 approve 端点置 approved，不能在表单里改
+      readonly: true,
+      options: {
+        type: 'static',
+        options: [
+          { label: i18n.t('scm.price_comparison.k53'), value: 'draft' },
+          { label: i18n.t('scm.price_comparison.k54'), value: 'approved' },
+        ],
+      },
+    },
+    {
       name: 'remarks',
       label: i18n.t('scm.price_comparison.k45'),
       type: 'textarea',
@@ -156,6 +173,7 @@ export const priceComparisonSchema: EntitySchema = {
       'quality_score',
       'price_score',
       'total_score',
+      'status',
       'compared_at',
     ],
     searchFields: ['comparison_no'],
