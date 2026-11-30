@@ -3719,3 +3719,9 @@ pending_forward_patches:
     effect: "检验不合格品处置：给 scm.incoming_inspections 增加处置方式/处置数量/处置时间等列，支撑让步接收、退货、报废三条处置路径"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B413 登记：base（检验单一致性体检与入库后锁数）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201180000"
+    file: "database/migrations/20261201180000_scm_incoming_return_orders.sql"
+    status: to_apply
+    effect: "来料退货单：新建 scm.incoming_return_orders（检验不合格退货的发运/办结闭环），随表 RLS"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B414 登记：base（来料退货单与退货发运/办结闭环）带入，未入 manifest/checksums"

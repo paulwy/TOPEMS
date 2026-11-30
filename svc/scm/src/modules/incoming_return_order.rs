@@ -265,6 +265,16 @@ fn row_to_json(row: &sqlx::postgres::PgRow) -> ReturnOrderRow {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/incoming-returns",
+    responses(
+        (status = 200, description = "来料退货单列表", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_return_orders(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -519,6 +529,18 @@ async fn advance_status(
     Ok((number, to.to_string(), true))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-returns/{id}/ship",
+    params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "退货发运", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn ship_return_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -529,6 +551,18 @@ pub async fn ship_return_order(
     handle_return_action(state, claims, txn_arc, id, "shipped", req.remark).await
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-returns/{id}/complete",
+    params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "退货办结", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn complete_return_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
