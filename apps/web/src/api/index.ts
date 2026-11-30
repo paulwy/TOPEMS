@@ -36,7 +36,6 @@ export { srmApi } from './srm';
 export { searchApi } from './search';
 export { ticketApi } from './ticket';
 export { tenantApi } from './tenant';
-export { addressbookApi } from './addressbook';
 export { crmFinanceApi } from './finance/crmFinance';
 export { templateApi } from './template';
 export { integrationApi } from './integration';
@@ -47,7 +46,6 @@ export * as consolidationApi from './consolidation';
 // Domain modules - Platform APIs
 export * as aiApi from './ai';
 export * as docApi from './doc';
-export * as fileApi from './file';
 export * as mailApi from './mail';
 export * as imApi from './im';
 export * as notificationApi from './notification';

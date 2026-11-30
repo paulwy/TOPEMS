@@ -378,7 +378,15 @@ pre-commit:
       glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
       run: python3 scripts/audit_permission_consistency.py --gate
 
-    # [Gate API-DOMAIN] 一个后端域 = 一个前端 api 目录（禁别名目录/别名客户端）
+    # [Gate MODULE-TIER] tier 词表唯一：basic/standard/enterprise，域级只由 DOMAIN_TIER_MAP 决定
+    module-tier:
+      tags: frontend architecture
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/(module-configs/|routes/|config/moduleTiers\.ts)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/check-module-tier-vocabulary.mjs --gate
+
+    # [Gate API-DOMAIN] 一个后端域 = 一个前端 api 目录（禁别名目录/别名客户端/死目录）
     api-domain:
       tags: frontend architecture
       run: |

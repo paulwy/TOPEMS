@@ -143,6 +143,20 @@ function main() {
     if (hits.length) errors.push(`仍在使用 apiClient.${c}：${hits.slice(0, 3).map((f) => path.relative(ROOT, f)).join(', ')}${hits.length > 3 ? ` 等 ${hits.length} 个文件` : ''}`);
   }
 
+  // 死 API 层：目录内没有任何外部 import（只有 barrel 或注释提到不算）——防止再长出 api/portal 这类 0 引用目录
+  const srcFiles = walk(SRC);
+  for (const d of dirs) {
+    const selfPrefix = path.join(API_DIR, d) + path.sep;
+    const re = new RegExp(`['"](?:@/api|\\.\\./api|\\.\\./\\.\\./api)/${d.replace(/[-]/g, '\\-')}(?:['"/])`);
+    const users = srcFiles.filter((f) => {
+      if (f.startsWith(selfPrefix)) return false;
+      if (f === path.join(API_DIR, 'index.ts')) return false; // 纯 barrel 再导出不算消费
+      if (f.includes(`${path.sep}__tests__${path.sep}`)) return false;
+      return re.test(read(f));
+    });
+    if (users.length === 0) errors.push(`apps/web/src/api/${d}/ 无任何外部引用（死 API 层，应删除）`);
+  }
+
   const domains = [...byClient.keys()].sort();
   console.log(`[Gate API-DOMAIN] ${dirs.length} 个 api 目录 / ${domains.length} 个后端域 / runtime ${known.size} 个服务键`);
   for (const w of warnings) console.log(`  WARN  ${w}`);
