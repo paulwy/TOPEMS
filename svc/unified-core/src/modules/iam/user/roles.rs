@@ -677,8 +677,8 @@ pub async fn assign_user_role(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = [])),
-    path = "/users/{user_id}/roles/{role_id}",
-    tag = "Auto-Backfill",
+    path = "/iam/users/{user_id}/roles/{role_id}",
+    tag = "IAM-User",
     params(
         ("user_id" = String, Path, description = "user_id"),
         ("role_id" = String, Path, description = "role_id"),

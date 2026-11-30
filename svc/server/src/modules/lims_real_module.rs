@@ -121,8 +121,14 @@ impl LimsRealModule {
             .layer(axum::middleware::from_fn(require_module_write("lims")))
             .layer(axum::middleware::from_fn(require_module_access("lims")))
             .with_state(state);
+        // 与 ehs 同理：integration_routes 内是带 /api/internal/lims/... 的绝对路径，
+        // nest 到 /api/lims 后变成 /api/lims/api/internal/lims/...，与 integration
+        // crate 调用的地址不一致。根级补挂一份。
+        let internal_routes =
+            topems_lims::modules::integration::integration_routes().with_state(state.clone());
         let routes = axum::Router::new()
             .nest(config.api_prefix, protected_routes)
+            .merge(internal_routes)
             .layer(axum::middleware::from_fn_with_state(
                 ctx.auth_state.clone(),
                 topems_shared_auth::auth::auth_middleware,

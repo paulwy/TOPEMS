@@ -630,7 +630,6 @@ pub struct VehicleRequest {
         crate::modules::bank_account::create_bank_account,
         crate::modules::bank_account::update_bank_account,
         crate::modules::bank_account::delete_bank_account,
-        crate::modules::db_structure::execute_drop_column,
         crate::modules::asset_category::create_asset_category,
         crate::modules::asset_category::update_asset_category,
         crate::modules::asset_category::delete_asset_category,

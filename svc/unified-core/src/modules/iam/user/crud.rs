@@ -948,8 +948,8 @@ pub async fn update_user(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = [])),
-    path = "/users/{id}",
-    tag = "Auto-Backfill",
+    path = "/iam/users/{id}",
+    tag = "IAM-User",
     params(
         ("id" = String, Path, description = "id"),
     ),

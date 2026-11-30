@@ -317,17 +317,11 @@ pub async fn execute_modify_column(
     );
     ApiResponse::success(sql, MIGRATION_CHAIN_NOTICE)
 }
-#[utoipa::path(
-    delete,
-    security(("BearerAuth" = ["erp:delete"])),
-    path = "/erp/db-structure/execute-drop-column",
-    tag = "DbStructure",
-    operation_id = "execute_drop_column",
-    responses(
-        (status = 200, description = "只读迁移建议模式：不再执行任何 DDL；返回幂等 DROP COLUMN IF EXISTS 建议 SQL，库不会变更。DDL 必须走迁移链 database/migrations + scripts/migrate.sh", body = ApiResponse<String>),
-    ),
-)]
-pub async fn execute_drop_column(
+// 说明：本函数被 PUT(/db/columns/{table}/{column}) 与 DELETE 复用，对外契约由
+// `execute_drop_column_delete`（/db/columns/{table}/{column}）声明。此前这里还挂着一条
+// 不带路径参数的 `/erp/db-structure/execute-drop-column` 声明，指向运行时并不存在的
+// 地址（实测 404），已删除，避免契约继续长出幻影端点。
+pub(crate) async fn execute_drop_column(
     Path((table_name, column_name)): Path<(String, String)>,
 ) -> ApiResponse<String> {
     let sql = format!(
