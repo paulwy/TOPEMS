@@ -7,12 +7,14 @@ import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrit
 const overview = vi.fn();
 const recalcTotal = vi.fn();
 const placeholderLine = vi.fn();
+const placeholderLines = vi.fn();
 
 vi.mock('@/api/scm/purchaseOrderIntegrity', () => ({
   purchaseOrderIntegrity: {
     overview: (...args: unknown[]) => overview(...args),
     recalcTotal: (...args: unknown[]) => recalcTotal(...args),
     placeholderLine: (...args: unknown[]) => placeholderLine(...args),
+    placeholderLines: (...args: unknown[]) => placeholderLines(...args),
   },
 }));
 
@@ -72,6 +74,7 @@ describe('PurchaseOrderIntegrityDialog', () => {
     overview.mockReset();
     recalcTotal.mockReset();
     placeholderLine.mockReset();
+    placeholderLines.mockReset();
     notify.mockReset();
   });
 
@@ -155,6 +158,49 @@ describe('PurchaseOrderIntegrityDialog', () => {
         expect.objectContaining({
           title: '金额已对齐',
           message: 'PO-20261130-009：1,000.00 → 1,200.00',
+        })
+      )
+    );
+  });
+
+  it('批量生成占位只选中金额大于 0 的空壳单，并回报跳过的张数', async () => {
+    const zeroItem = {
+      ...shellItem,
+      id: 'po-zero',
+      poNo: 'PO-20261130-003',
+      totalAmount: 0,
+      delta: 0,
+      advice: '表头金额为 0',
+    };
+    overview.mockResolvedValue({
+      success: true,
+      data: {
+        summary: { totalOrders: 3, shellOrders: 2, mismatchOrders: 0 },
+        items: [shellItem, zeroItem],
+      },
+    });
+    placeholderLines.mockResolvedValue({
+      success: true,
+      data: {
+        processed: 1,
+        skipped: [{ orderId: 'po-zero', poNo: 'PO-20261130-003', reason: '表头金额为 0' }],
+        dryRun: false,
+      },
+    });
+    renderDialog();
+
+    await waitFor(() => expect(screen.getByText('PO-20261130-002')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /批量生成占位（1）/ }));
+    await waitFor(() => expect(screen.getByText(/1 张表头金额为 0 会跳过/)).toBeInTheDocument());
+    expect(placeholderLines).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '确认批量生成' }));
+    await waitFor(() => expect(placeholderLines).toHaveBeenCalledWith(['po-shell']));
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: '已批量生成占位明细',
+          message: '处理 1 张订单，跳过 1 张（表头金额为 0，需直接补明细）',
         })
       )
     );

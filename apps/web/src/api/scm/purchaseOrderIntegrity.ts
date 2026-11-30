@@ -50,6 +50,18 @@ export interface PlaceholderLineResult {
   totalAmount: number;
 }
 
+export interface BatchPlaceholderSkip {
+  orderId: string;
+  poNo: string;
+  reason: string;
+}
+
+export interface BatchPlaceholderResult {
+  processed: number;
+  skipped: BatchPlaceholderSkip[];
+  dryRun: boolean;
+}
+
 export const purchaseOrderIntegrity = {
   overview: async (): Promise<ApiResponse<IntegrityOverview>> =>
     apiClient.scm.get('/purchase-orders/integrity/overview'),
@@ -58,4 +70,10 @@ export const purchaseOrderIntegrity = {
   /** 按表头金额生成一条「待补全」占位明细，先让订单具备可执行结构 */
   placeholderLine: async (orderId: string): Promise<ApiResponse<PlaceholderLineResult>> =>
     apiClient.scm.post(`/purchase-orders/${orderId}/placeholder-line`, {}),
+  /** 批量生成占位明细：orderIds 为空表示处理全部可处理的空壳单；dryRun 只预览 */
+  placeholderLines: async (
+    orderIds: string[] = [],
+    dryRun = false
+  ): Promise<ApiResponse<BatchPlaceholderResult>> =>
+    apiClient.scm.post('/purchase-orders/integrity/placeholder-lines', { orderIds, dryRun }),
 };

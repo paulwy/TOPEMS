@@ -13,10 +13,10 @@
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
-    Router,
+    Json, Router,
 };
 use chrono::Utc;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -38,6 +38,10 @@ pub fn create_routes() -> Router<ApiState> {
         .route(
             "/purchase-orders/{id}/placeholder-line",
             post(placeholder_line),
+        )
+        .route(
+            "/purchase-orders/integrity/placeholder-lines",
+            post(placeholder_lines_batch),
         )
 }
 
@@ -503,6 +507,176 @@ pub async fn placeholder_line(
             total_amount: recalculated,
         },
         "已按表头生成占位明细",
+    )
+}
+
+/// 批量按表头金额生成占位明细。
+///
+/// 只处理「一行明细都没有且表头金额 > 0」的订单；表头金额为 0 的单子生成
+/// 0 元占位行没有业务意义，仍然转入库不了，直接跳过并回报原因，由业务补明细。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchPlaceholderRequest {
+    /// 不传或空数组 = 全部可处理的空壳单
+    #[serde(default)]
+    pub order_ids: Vec<Uuid>,
+    /// 只预览不落库
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchPlaceholderSkip {
+    pub order_id: String,
+    pub po_no: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BatchPlaceholderResult {
+    pub processed: i64,
+    pub skipped: Vec<BatchPlaceholderSkip>,
+    pub dry_run: bool,
+}
+
+const BATCH_PLACEHOLDER_LIMIT: usize = 500;
+
+pub async fn placeholder_lines_batch(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(body): Json<BatchPlaceholderRequest>,
+) -> ApiResponse<BatchPlaceholderResult> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立订单作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    let shells = match sqlx::query(only_own_schema_query!(
+        "scm",
+        "SELECT po.id, po.po_no, po.total_amount::float8 AS total_amount \
+         FROM scm.purchase_orders po \
+         WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
+           AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \
+                           WHERE i.order_id = po.id AND i.deleted_at IS NULL) \
+           AND NOT EXISTS (SELECT 1 FROM scm.purchase_items i \
+                           WHERE i.order_id = po.id AND i.deleted_at IS NULL) \
+         ORDER BY po.created_at"
+    ))
+    .bind(tenant)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("查询空壳订单失败: {}", e);
+            return ApiResponse::server_error("查询空壳订单失败");
+        }
+    };
+
+    let wanted: Option<std::collections::HashSet<Uuid>> = if body.order_ids.is_empty() {
+        None
+    } else {
+        Some(body.order_ids.iter().copied().collect())
+    };
+
+    let mut payable: Vec<Uuid> = Vec::new();
+    let mut skipped: Vec<BatchPlaceholderSkip> = Vec::new();
+    for row in shells {
+        let id: Uuid = row.try_get("id").unwrap_or_default();
+        if let Some(set) = &wanted {
+            if !set.contains(&id) {
+                continue;
+            }
+        }
+        let po_no: String = row.try_get("po_no").unwrap_or_default();
+        let total: f64 = row.try_get("total_amount").unwrap_or(0.0);
+        if total <= 0.0 {
+            skipped.push(BatchPlaceholderSkip {
+                order_id: id.to_string(),
+                po_no,
+                reason: "表头金额为 0，按表头生成只会得到 0 元占位行，请直接补明细".to_string(),
+            });
+            continue;
+        }
+        payable.push(id);
+    }
+
+    if payable.len() > BATCH_PLACEHOLDER_LIMIT {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "单次最多处理 {BATCH_PLACEHOLDER_LIMIT} 张订单，请分批执行"
+        )));
+    }
+
+    if !body.dry_run && !payable.is_empty() {
+        let now = Utc::now();
+        let inserted = sqlx::query(only_own_schema_query!(
+            "scm",
+            "INSERT INTO scm.purchase_order_items \
+             (id, tenant_id, order_id, line_no, item_name, specification, unit, quantity, \
+              unit_price, total_price, remarks, created_at, updated_at) \
+             SELECT gen_random_uuid(), $1::uuid, o.id, 1, \
+                    '[待补全] ' || o.po_no || ' 表头金额', NULL, '批', 1, \
+                    o.total_amount, o.total_amount, \
+                    '由订单表头金额批量生成的占位明细，请补全物料信息', $2, $2 \
+             FROM scm.purchase_orders o WHERE o.id = ANY($3::uuid[])"
+        ))
+        .bind(tenant)
+        .bind(now)
+        .bind(&payable)
+        .execute(&mut scope)
+        .await;
+
+        match inserted {
+            Ok(r) => tracing::info!("批量生成占位明细 {} 行", r.rows_affected()),
+            Err(e) => {
+                tracing::error!("批量生成占位明细失败: {}", e);
+                return ApiResponse::server_error("批量生成占位明细失败");
+            }
+        }
+    }
+
+    let processed = payable.len() as i64;
+    drop(scope);
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    let msg = if body.dry_run {
+        "预览完成，未写入数据库"
+    } else {
+        "已按表头金额批量生成占位明细"
+    };
+    ApiResponse::success(
+        BatchPlaceholderResult {
+            processed,
+            skipped,
+            dry_run: body.dry_run,
+        },
+        msg,
     )
 }
 

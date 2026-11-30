@@ -55,6 +55,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
   const [busyId, setBusyId] = useState<string | null>(null);
   /** 生成占位明细是写操作，先让用户确认一次再执行 */
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [batchConfirm, setBatchConfirm] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,6 +82,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       setError(null);
       setBusyId(null);
       setConfirmId(null);
+      setBatchConfirm(false);
+      setBatchBusy(false);
     }
   }, [load, open]);
 
@@ -130,6 +134,36 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
 
   const shell = data?.summary.shellOrders ?? 0;
   const mismatch = data?.summary.mismatchOrders ?? 0;
+  const payableShell = (data?.items ?? []).filter(
+    (i) => i.issue === 'shell' && i.totalAmount > 0
+  );
+  const zeroShell = shell - payableShell.length;
+
+  const handleBatchPlaceholder = async () => {
+    setBatchBusy(true);
+    setError(null);
+    try {
+      const res = await purchaseOrderIntegrity.placeholderLines(payableShell.map((i) => i.id));
+      if (!res.success || !res.data) {
+        throw new Error(res.message || '批量生成占位明细失败');
+      }
+      const skipped = res.data.skipped.length;
+      addNotification({
+        title: '已批量生成占位明细',
+        message: `处理 ${res.data.processed} 张订单${
+          skipped > 0 ? `，跳过 ${skipped} 张（表头金额为 0，需直接补明细）` : ''
+        }`,
+        type: 'success',
+      });
+      setBatchConfirm(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError((err as Error)?.message || '批量生成占位明细失败');
+    } finally {
+      setBatchBusy(false);
+    }
+  };
 
   return (
     <Dialog
@@ -313,19 +347,56 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
           </Stack>
         )}
       </DialogContent>
-      <DialogActions>
-        <Button
-          onClick={() => void load()}
-          disabled={loading}
-        >
-          刷新
-        </Button>
-        <Button
-          onClick={onClose}
-          variant='contained'
-        >
-          关闭
-        </Button>
+      <DialogActions sx={{ gap: 1 }}>
+        {batchConfirm ? (
+          <>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+              sx={{ mr: 'auto' }}
+            >
+              将为 {payableShell.length} 张订单按表头金额生成占位明细
+              {zeroShell > 0 ? `；${zeroShell} 张表头金额为 0 会跳过，需直接补明细` : ''}
+            </Typography>
+            <Button
+              color='warning'
+              variant='contained'
+              disabled={batchBusy}
+              onClick={() => void handleBatchPlaceholder()}
+            >
+              确认批量生成
+            </Button>
+            <Button
+              disabled={batchBusy}
+              onClick={() => setBatchConfirm(false)}
+            >
+              取消
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button
+              startIcon={<FilePlus size={16} />}
+              disabled={loading || payableShell.length === 0}
+              sx={{ mr: 'auto' }}
+              onClick={() => setBatchConfirm(true)}
+            >
+              批量生成占位（{payableShell.length}）
+            </Button>
+            <Button
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              刷新
+            </Button>
+            <Button
+              onClick={onClose}
+              variant='contained'
+            >
+              关闭
+            </Button>
+          </>
+        )}
       </DialogActions>
     </Dialog>
   );
