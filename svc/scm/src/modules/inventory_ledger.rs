@@ -126,6 +126,16 @@ pub struct MovementQuery {
     pub keyword: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/inventory/overview",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inventory-ledger"
+)]
 pub async fn inventory_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -231,6 +241,16 @@ pub async fn inventory_overview(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/inventory/stock",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inventory-ledger"
+)]
 pub async fn inventory_stock(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -303,7 +323,7 @@ pub async fn inventory_stock(
         }
     }
 
-    let total = items.len() as i64;
+    let total = i64::try_from(items.len()).unwrap_or(i64::MAX);
     let out = StockResult { items, total };
     ApiResponse::success(
         serde_json::to_value(out).unwrap_or_else(|_| serde_json::json!({})),
@@ -311,6 +331,16 @@ pub async fn inventory_stock(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/inventory/movements",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/inventory-ledger"
+)]
 pub async fn inventory_movements(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
