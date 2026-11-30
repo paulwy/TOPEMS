@@ -134,3 +134,15 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 另：项目目录内**不允许**存在第二份 checkout。曾有 `/Users/air/TOPEMS/TOPEMS`（`main` 分支），
 二进制的错源就来自它，2026-11-30 已移入废纸篓，如需保留 `main` 分支工作请放到仓库目录之外
 （例如 `~/work/TOPEMS-main`）。
+
+### 事故复现：二进制被其它 worktree 的构建覆盖（2026-11-30 21:38）
+
+同一台机器上有 5 个 git worktree（`~/topems-t25`、`~/tp-b392`、`~/tp-r69`、`~/tp-rls-restore`、`~/tp-rls-work`），
+它们的 HEAD 不含本分支的供应商检索代码，但**共用同一个 `TOPEMS/target`**。21:11 重建好的
+`topems-server` 在 21:38 被别的 worktree 的 `cargo build -p topems-server` 覆盖，21:40 服务重启后
+`/api/search` 又变回搜不到供应商——`scripts/ops/verify-binaries.sh` 当场报 `缺标记`。
+
+口径：
+1. 每个 worktree 必须独立 `CARGO_TARGET_DIR`（例如 `CARGO_TARGET_DIR=$PWD/target`），否则二进制互相覆盖是必然；
+2. 重启前后都跑 `verify-binaries.sh`，`缺标记` 就不要 restart；
+3. 重建前先 `pgrep -x cargo` 确认为空闲（cargo 会等文件锁，排队构建容易被误解为卡住）。
