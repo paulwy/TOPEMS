@@ -15,6 +15,7 @@ pub mod dashboard_summary;
 pub mod data_sync;
 pub mod delivery_appointment_status;
 pub mod delivery_overview;
+pub mod delivery_receipt;
 pub mod evaluation_logic;
 pub mod inbound_receipt;
 pub mod incoming_inspection;
@@ -103,6 +104,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(po_inbound::create_routes())
         .merge(inbound_receipt::create_routes())
         .merge(inventory_ledger::create_routes())
+        .merge(delivery_receipt::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_item::create_routes())
         .merge(purchase_inquiry::create_routes())

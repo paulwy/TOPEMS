@@ -23,6 +23,7 @@ import { purchaseRequisitionApi } from './purchaseRequisition';
 import { purchaseContractApi } from './purchaseContract';
 import { contractExecutionApi } from './contractExecution';
 import { inboundReceiptApi } from './inboundReceipt';
+import { deliveryReceiptApi } from './deliveryReceipt';
 import { inventoryLedgerApi } from './inventoryLedger';
 import { supplierAdmissionApi } from './supplierAdmission';
 import { scmSettingsApi } from './settings';
@@ -55,6 +56,15 @@ export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
 export { contractExecutionApi } from './contractExecution';
 export { inboundReceiptApi } from './inboundReceipt';
+export { deliveryReceiptApi } from './deliveryReceipt';
+export type {
+  DeliveryBoard,
+  ReceivePreview,
+  ReceivePreviewItem,
+  ReceiveCandidateOrder,
+  ReceiveByAppointmentResult,
+  LinkOrderResult,
+} from './deliveryReceipt';
 export { inventoryLedgerApi } from './inventoryLedger';
 export type {
   PurchaseInboundOverview,
@@ -102,6 +112,7 @@ export const scmApi = {
   contractExecution: contractExecutionApi,
   inboundReceipts: inboundReceiptApi,
   inventoryLedger: inventoryLedgerApi,
+  deliveryReceipt: deliveryReceiptApi,
   supplierAdmissions: supplierAdmissionApi,
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,

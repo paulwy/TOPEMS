@@ -26,11 +26,31 @@ vi.mock('@/components/templates/CrudPage', () => ({
   default: (props: any) => <div data-testid='crud-page'>{props.headerContent}</div>,
 }));
 
+const { boardFixture } = vi.hoisted(() => ({
+  boardFixture: {
+    total: 2,
+    pending_approval: 2,
+    awaiting_arrival: 0,
+    arrived: 0,
+    completed: 0,
+    overdue: 2,
+    today_arrivals: 0,
+    completed_this_month: 0,
+    on_time_this_month: 0,
+    on_time_rate: 0,
+    suppliers: [],
+    upcoming: [],
+  },
+}));
+
 vi.mock('@/api/scm', () => ({
   scmApi: {
     deliveryAppointments: {
       overview: vi.fn().mockResolvedValue({ success: true, data: overviewFixture }),
       stats: vi.fn().mockResolvedValue({ success: true, data: null }),
+    },
+    deliveryReceipt: {
+      board: vi.fn().mockResolvedValue({ success: true, data: boardFixture }),
     },
   },
 }));
@@ -44,7 +64,11 @@ vi.mock('@/lib/reactQuery', () => ({
 vi.mock('@/utils/logger', () => ({ apiLogger: { error: vi.fn() } }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: overviewFixture, isPending: false, isLoading: false }),
+  useQuery: ({ queryKey }: any) => ({
+    data: String(queryKey?.[1] ?? '').includes('overview') ? overviewFixture : boardFixture,
+    isPending: false,
+    isLoading: false,
+  }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -66,7 +90,7 @@ describe('ScmDeliveryAppointmentPage 概览卡', () => {
   it('逾期只算未完结的排期桶，不再重复计入总数', () => {
     render(<ScmDeliveryAppointmentPage />);
     const overdue = screen
-      .getByText('scm.scm_delivery_appointment_page.k2')
+      .getByText('scm.delivery_receipt.k41')
       .parentElement?.textContent;
     expect(overdue).toContain('2');
   });
