@@ -8,22 +8,22 @@
      "form": "short",
      "threads": 20,
      "seconds": 20,
-     "elapsed_s": 10.49,
+     "elapsed_s": 10.88,
      "txns": 100000,
      "failed": 0,
-     "tps": 9577.4,
+     "tps": 9220.2,
      "latency_ms": {
-      "p50": 1.378,
-      "p95": 6.182,
-      "p99": 10.144,
-      "max": 115.409,
-      "avg": 2.076
+      "p50": 1.462,
+      "p95": 6.438,
+      "p99": 10.364,
+      "max": 56.902,
+      "avg": 2.156
      },
      "lock_wait": {
-      "samples": 137,
-      "samples_with_wait": 136,
+      "samples": 146,
+      "samples_with_wait": 145,
       "max_waiters": 19,
-      "avg_waiters": 15.79,
+      "avg_waiters": 15.45,
       "share_pct": 99.3
      }
     },
@@ -31,22 +31,22 @@
      "form": "long",
      "threads": 20,
      "seconds": 20,
-     "elapsed_s": 16.74,
+     "elapsed_s": 15.51,
      "txns": 100000,
      "failed": 0,
-     "tps": 5983.3,
+     "tps": 6462.9,
      "latency_ms": {
-      "p50": 2.173,
-      "p95": 9.829,
-      "p99": 16.003,
-      "max": 306.511,
-      "avg": 3.325
+      "p50": 2.115,
+      "p95": 9.11,
+      "p99": 14.134,
+      "max": 53.422,
+      "avg": 3.074
      },
      "lock_wait": {
-      "samples": 215,
-      "samples_with_wait": 214,
+      "samples": 207,
+      "samples_with_wait": 206,
       "max_waiters": 19,
-      "avg_waiters": 15.03,
+      "avg_waiters": 15.35,
       "share_pct": 99.5
      }
     }
@@ -60,46 +60,46 @@
      "form": "short",
      "threads": 4,
      "seconds": 20,
-     "elapsed_s": 1.38,
+     "elapsed_s": 1.41,
      "txns": 20000,
      "failed": 0,
-     "tps": 14695.7,
+     "tps": 14413.9,
      "latency_ms": {
-      "p50": 0.233,
-      "p95": 0.516,
-      "p99": 0.774,
-      "max": 5.792,
-      "avg": 0.271
+      "p50": 0.237,
+      "p95": 0.53,
+      "p99": 0.777,
+      "max": 6.763,
+      "avg": 0.276
      },
      "lock_wait": {
       "samples": 20,
-      "samples_with_wait": 18,
+      "samples_with_wait": 19,
       "max_waiters": 3,
-      "avg_waiters": 1.9,
-      "share_pct": 90.0
+      "avg_waiters": 2.3,
+      "share_pct": 95.0
      }
     },
     {
      "form": "long",
      "threads": 4,
      "seconds": 20,
-     "elapsed_s": 2.04,
+     "elapsed_s": 1.99,
      "txns": 20000,
      "failed": 0,
-     "tps": 9892.9,
+     "tps": 10120.4,
      "latency_ms": {
-      "p50": 0.376,
-      "p95": 0.67,
-      "p99": 0.939,
-      "max": 7.818,
-      "avg": 0.402
+      "p50": 0.369,
+      "p95": 0.658,
+      "p99": 0.882,
+      "max": 6.038,
+      "avg": 0.393
      },
      "lock_wait": {
       "samples": 28,
-      "samples_with_wait": 25,
+      "samples_with_wait": 22,
       "max_waiters": 3,
-      "avg_waiters": 1.68,
-      "share_pct": 89.3
+      "avg_waiters": 1.36,
+      "share_pct": 78.6
      }
     }
    ]

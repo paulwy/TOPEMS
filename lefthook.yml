@@ -1365,3 +1365,11 @@ pre-push:
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/.*\.(ts|tsx)$' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-frontend-mock-fallback.mjs
+
+    # [Gate WMS-LOCK-BUDGET] wms B 路线的锁预算：行锁持有期被请求事务拉长后，
+    # p99 ≤ short×1.5 / 吞吐 ≥ short×0.6 / 最大等锁 ≤ 线程数-1 / 失败=0。
+    # 只在动到 wms 写路径、迁移或压测脚本时跑（约 16 秒），基线由同一次压测现测。
+    wms-lock-budget:
+      tags: database
+      glob: '{svc/wms/**,scripts/wms/**,scripts/audit-wms-lock-budget.py,database/migrations/**wms**}'
+      run: python3 scripts/audit-wms-lock-budget.py --check

@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""wms B 路线的锁预算门禁（DEC-WMS-B-03 的四条相对判据）。
+
+判据来自 `docs/database/wms-b-route-bench-2026-11-30.md` 的实测：把写路径从短事务
+迁进请求事务后，行锁持有期变长，代价表现为 p99 抬升与吞吐下降。业务方签的是**相对
+口径**而不是绝对值，因为绝对值随机器变：
+
+    1. p99        ≤ short 基线 × 1.5
+    2. 吞吐        ≥ short 基线 × 0.6
+    3. 最大等锁会话 ≤ 线程数 − 1（锁队列不加深）
+    4. 失败事务    = 0
+
+每次运行都在同一次压测里现测 short 基线，所以不需要维护「上次的数字」这份会过期的
+基线文件——基线就是同一台机器上的现状形态。
+
+用法：
+    python3 scripts/audit-wms-lock-budget.py --check          # 门禁（PASS/FAIL）
+    python3 scripts/audit-wms-lock-budget.py --check --verbose
+    python3 scripts/audit-wms-lock-budget.py --probe-degrade 0.01
+        # 反向探针：往 long 形态的事务里塞 2×pg_sleep，门禁必须 FAIL。
+        # 用来证明「门禁真能拦住劣化」，而不是只会打印 PASS。
+
+跳过规则：连不上库时输出 SKIP 并返回 0（不让 Postgres 没起来卡住 push），
+要强制要求数据库用 `--require-db`。
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import sys
+import tempfile
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BENCH = ROOT / 'scripts/wms/bench-lock-contention.py'
+
+P99_RATIO_MAX = 1.5
+TPS_RATIO_MIN = 0.6
+THREADS = 20
+TXNS = 3000          # 每客户端事务数；20×3000 = 6 万样本，够算 p99 且几十秒内跑完
+RETRY_ON_FAIL = True  # p99 抖动会让临界通过变失败，失败时加大样本复测一次再判
+
+
+def load_bench():
+    spec = importlib.util.spec_from_file_location('wms_bench', BENCH)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f'无法加载压测脚本：{BENCH}')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def db_ok(bench) -> bool:
+    try:
+        return bench.psql('select 1', check=False).strip() == '1'
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def degraded_long(sql: str, sleep_s: float) -> str:
+    """模拟一次真实劣化：事务内多两次 I/O 往返，锁持有期被拉长。"""
+    probe = f'SELECT pg_sleep({sleep_s});\nSELECT pg_sleep({sleep_s});\n'
+    marker = f'UPDATE {bench_schema()}.inventory'
+    idx = sql.index(marker)
+    return sql[:idx] + probe + sql[idx:]
+
+
+def bench_schema() -> str:
+    return 'bench_wms'
+
+
+def measure(bench, txns: int, sleep_s: float = 0.0) -> dict:
+    workdir = Path(tempfile.mkdtemp(prefix='wms_gate_'))
+    long_sql = bench.LONG_SQL if not sleep_s else degraded_long(bench.LONG_SQL, sleep_s)
+    try:
+        bench.psql(bench.SETUP_SQL, check=True)
+        out = {}
+        for name, sql in (('short', bench.SHORT_SQL), ('long', long_sql)):
+            bench.psql(bench.RESET_SQL, check=True)
+            out[name] = bench.run_form(name, sql, THREADS, 0, workdir, txns)
+        return out
+    finally:
+        bench.psql(f'DROP SCHEMA IF EXISTS {bench_schema()} CASCADE;', check=False)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def judge(res: dict) -> tuple[list[str], list[str]]:
+    s, l = res['short'], res['long']
+    fails, notes = [], []
+
+    sp99, lp99 = s['latency_ms']['p99'], l['latency_ms']['p99']
+    ratio = lp99 / sp99 if sp99 else float('inf')
+    notes.append(f'p99 {sp99} ms → {lp99} ms（{ratio:.2f}×，上限 {P99_RATIO_MAX}×）')
+    if ratio > P99_RATIO_MAX:
+        fails.append(f'p99 劣化 {ratio:.2f}× 超过 {P99_RATIO_MAX}×')
+
+    tpsr = l['tps'] / s['tps'] if s['tps'] else 0.0
+    notes.append(f'吞吐 {s["tps"]} → {l["tps"]} TPS（保留 {tpsr:.0%}，下限 {TPS_RATIO_MIN:.0%}）')
+    if tpsr < TPS_RATIO_MIN:
+        fails.append(f'吞吐只剩 {tpsr:.0%}，低于 {TPS_RATIO_MIN:.0%}')
+
+    waiters = l['lock_wait']['max_waiters']
+    notes.append(f'最大等锁会话 {waiters}（上限 {THREADS - 1}）')
+    if waiters > THREADS - 1:
+        fails.append(f'最大等锁会话 {waiters} 超过线程数−1（{THREADS - 1}）')
+
+    failed = s['failed'] + l['failed']
+    notes.append(f'失败事务 {s["failed"]} / {l["failed"]}')
+    if failed:
+        fails.append(f'有 {failed} 个失败事务（死锁或锁超时）')
+    return fails, notes
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--check', action='store_true', help='门禁模式：不通过返回 1')
+    ap.add_argument('--require-db', action='store_true', help='连不上库算失败而不是跳过')
+    ap.add_argument('--probe-degrade', type=float, default=0.0,
+                    help='反向探针：给 long 形态注入 N 秒 pg_sleep，门禁应 FAIL')
+    ap.add_argument('--txns', type=int, default=TXNS)
+    ap.add_argument('--verbose', action='store_true')
+    a = ap.parse_args()
+
+    bench = load_bench()
+    if not db_ok(bench):
+        msg = '[Gate WMS-LOCK-BUDGET] SKIP：连不上 topems_prod（可用 --require-db 改为失败）'
+        print(msg)
+        return 1 if a.require_db else 0
+
+    res = measure(bench, a.txns, a.probe_degrade)
+    fails, notes = judge(res)
+
+    if fails and RETRY_ON_FAIL and not a.probe_degrade:
+        print('[Gate WMS-LOCK-BUDGET] 首轮未通过，加大样本复测一次（p99 抖动重跑是标准做法）')
+        res = measure(bench, a.txns * 2)
+        fails, notes = judge(res)
+
+    tag = 'probe' if a.probe_degrade else 'gate'
+    if a.verbose or fails:
+        for n in notes:
+            print(f'  - {n}')
+
+    if fails:
+        print(f'[Gate WMS-LOCK-BUDGET] FAIL（{tag}）：' + '；'.join(fails))
+        return 1
+    print(f'[Gate WMS-LOCK-BUDGET] PASS（{tag}）：' + '；'.join(notes[:2]))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
