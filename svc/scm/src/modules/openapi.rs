@@ -242,6 +242,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::price_comparison::list_comparison_candidates,
         crate::modules::dashboard_summary::supply_summary,
         crate::modules::inventory_alert::list_alerts,
+        crate::modules::delivery_overview::delivery_overview,
+        crate::modules::dashboard_kpi::kpi_summary,
         crate::modules::mrp_plan::list_plans,
         crate::modules::mrp_plan::create_plan,
         crate::modules::mrp_plan::get_plan,
