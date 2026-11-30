@@ -25,7 +25,8 @@ import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
 import { sourcingRules } from '@/api/scm/sourcingRules';
 import { inquiryQuoteGap } from '@/api/scm/inquiryQuoteGap';
-import type { QuoteGap } from '@/api/scm/inquiryQuoteGap';
+import type { GapInvited, QuoteGap } from '@/api/scm/inquiryQuoteGap';
+import QuickQuoteDialog from './QuickQuoteDialog';
 import type { InquiryOrderSummary, InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
@@ -71,6 +72,8 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   // T67：受邀名单里谁还没报价、可以补邀谁
   const [gap, setGap] = useState<QuoteGap | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState(false);
+  // T68：给未报价的受邀供应商就地录报价
+  const [quoteTarget, setQuoteTarget] = useState<GapInvited | null>(null);
   // T33：定标后一键落采购订单，同一询价只允许一张有效单
   const [orders, setOrders] = useState<InquiryOrderSummary[]>([]);
   const [pendingCreateOrder, setPendingCreateOrder] = useState(false);
@@ -285,13 +288,26 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 </Box>
                 <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
                   {gap.invited.map((row) => (
-                    <Chip
+                    <Box
                       key={row.supplierId}
-                      size='small'
-                      color={row.submitted ? 'success' : 'default'}
-                      variant={row.submitted ? 'filled' : 'outlined'}
-                      label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
-                    />
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+                    >
+                      <Chip
+                        size='small'
+                        color={row.submitted ? 'success' : 'default'}
+                        variant={row.submitted ? 'filled' : 'outlined'}
+                        label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
+                      />
+                      {!row.submitted && data.status !== 'cancelled' && (
+                        <Button
+                          size='small'
+                          sx={{ minWidth: 0, px: 0.75, fontSize: 12 }}
+                          onClick={() => setQuoteTarget(row)}
+                        >
+                          录入报价
+                        </Button>
+                      )}
+                    </Box>
                   ))}
                 </Box>
               </Box>
@@ -655,6 +671,25 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
       <DialogActions>
         <Button onClick={onClose}>{i18n.t('scm.purchase_inquiry.c21')}</Button>
       </DialogActions>
+      <QuickQuoteDialog
+        open={Boolean(quoteTarget)}
+        inquiryId={inquiryId}
+        inquiryNo={inquiryNo}
+        supplierId={quoteTarget?.supplierId ?? ''}
+        supplierName={quoteTarget?.supplierName ?? ''}
+        onClose={() => setQuoteTarget(null)}
+        onDone={() => {
+          setQuoteTarget(null);
+          void load();
+          inquiryQuoteGap
+            .get(inquiryId)
+            .then((res) => {
+              if (res.success && res.data) setGap(res.data);
+            })
+            .catch(() => undefined);
+          onChanged();
+        }}
+      />
     </Dialog>
   );
 };
