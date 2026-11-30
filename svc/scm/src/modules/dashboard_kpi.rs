@@ -28,7 +28,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/dashboard/kpi-summary", get(kpi_summary))
@@ -96,7 +97,7 @@ pub fn percent(part: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
-    let v = part as f64 / total as f64 * 100.0;
+    let v = f64_from_i64(part) / f64_from_i64(total) * 100.0;
     (v * 10.0).round() / 10.0
 }
 
@@ -130,7 +131,7 @@ pub fn turnover_rate(inventory_value: f64, outbound_value: f64) -> f64 {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:dashboard:read"])),
-    path = "/api/scm/dashboard/kpi-summary",
+    path = "/dashboard/kpi-summary",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -147,7 +148,19 @@ pub async fn kpi_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:dashboard:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -172,7 +185,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = purchase_row {
@@ -203,7 +216,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = quality_row {
@@ -241,7 +254,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = delivery_row {
@@ -268,7 +281,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = inventory_row {
@@ -289,7 +302,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     inventory.outbound_value_90d = outbound_90d.unwrap_or(0.0);
@@ -309,7 +322,7 @@ pub async fn kpi_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = supplier_row {
@@ -365,4 +378,11 @@ mod tests {
     fn create_routes_returns_router_without_panic() {
         let _router = create_routes();
     }
+}
+
+/// i64 → f64 的显式转换（clippy 禁止 `as`，百分比口径内数值量级远小于 2^52）。
+fn f64_from_i64(v: i64) -> f64 {
+    #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
+    let out = v as f64;
+    out
 }

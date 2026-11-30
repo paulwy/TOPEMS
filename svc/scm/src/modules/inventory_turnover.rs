@@ -10,7 +10,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -256,7 +256,7 @@ pub struct InventoryTurnoverItem {
     tag = "SCM/inventory-turnover"
 )]
 pub async fn calculate_turnover(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Query(pagination): Query<PaginationParams>,
@@ -267,7 +267,11 @@ pub async fn calculate_turnover(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -455,7 +459,7 @@ pub async fn calculate_turnover(
     tag = "SCM/inventory-turnover"
 )]
 pub async fn turnover_days(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -465,7 +469,11 @@ pub async fn turnover_days(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -583,7 +591,7 @@ pub struct AbcAnalysisResult {
     tag = "SCM/inventory-turnover"
 )]
 pub async fn abc_analysis(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -593,7 +601,11 @@ pub async fn abc_analysis(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -728,7 +740,7 @@ pub async fn abc_analysis(
     tag = "SCM/inventory-turnover"
 )]
 pub async fn turnover_trend(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -738,7 +750,11 @@ pub async fn turnover_trend(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -844,8 +860,8 @@ pub async fn turnover_trend(
 /// id 语义：material_code（物料编码）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/inventory-turnover/{id}",
+    security(("BearerAuth" = ["scm:inventory-turnover:read"])),
+    path = "/inventory-turnover/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -856,7 +872,7 @@ pub async fn turnover_trend(
     tag = "SCM"
 )]
 pub async fn get_turnover_detail(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(material_code): Path<String>,
     Query(params): Query<TurnoverQueryParams>,
@@ -867,7 +883,11 @@ pub async fn get_turnover_detail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

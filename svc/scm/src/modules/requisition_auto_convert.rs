@@ -18,7 +18,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::sourcing_rules::load_auto_convert_requisition;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route(
@@ -59,7 +59,7 @@ pub struct ConvertPreview {
 }
 
 pub async fn convert_preview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ConvertPreview> {
@@ -68,8 +68,11 @@ pub async fn convert_preview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

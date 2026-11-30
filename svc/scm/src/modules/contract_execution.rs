@@ -29,7 +29,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -101,6 +102,12 @@ pub struct ExecutionSummary {
     pub order_unlinked_amount: f64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-contract:read"])),
+    path = "/purchase-contracts/{id}/execution",
+    tag = "scm"
+)]
 pub async fn contract_execution(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -112,7 +119,19 @@ pub async fn contract_execution(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -131,7 +150,7 @@ pub async fn contract_execution(
     ))
     .bind(tenant_bind)
     .bind(id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let head = match head {
@@ -152,7 +171,7 @@ pub async fn contract_execution(
     ))
     .bind(tenant_bind)
     .bind(id)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let mut by_status = std::collections::BTreeMap::new();
@@ -184,7 +203,7 @@ pub async fn contract_execution(
         supplier_name: head.try_get("supplier_name").unwrap_or_default(),
         contract_amount,
         ordered_amount: (ordered_amount * 100.0).round() / 100.0,
-        order_count: orders.len() as i64,
+        order_count: i64::try_from(orders.len()).unwrap_or(i64::MAX),
         by_status,
         remaining_amount: remaining_amount(contract_amount, ordered_amount),
         execution_rate: execution_rate(contract_amount, ordered_amount),
@@ -198,6 +217,12 @@ pub async fn contract_execution(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-contract:read"])),
+    path = "/purchase-contracts/execution-summary",
+    tag = "scm"
+)]
 pub async fn execution_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -208,7 +233,19 @@ pub async fn execution_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -231,7 +268,7 @@ pub async fn execution_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = contract_row {
@@ -254,7 +291,7 @@ pub async fn execution_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = order_row {

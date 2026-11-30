@@ -213,6 +213,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::price_comparison::get_quote,
         crate::modules::price_comparison::submit_quote,
         crate::modules::price_comparison::list_comparisons,
+        crate::modules::price_comparison::list_comparison_candidates,
         crate::modules::price_comparison::get_comparison,
         crate::modules::price_comparison::approve_comparison,
         crate::modules::scm_plugin::get_plugin_info,
@@ -226,6 +227,23 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::incoming_inspection::update_inspection_record,
         crate::modules::incoming_inspection::delete_inspection_record,
         crate::modules::inventory_turnover::get_turnover_detail,
+        crate::modules::mrp_plan::list_plans,
+        crate::modules::mrp_plan::create_plan,
+        crate::modules::mrp_plan::get_plan,
+        crate::modules::mrp_plan::update_plan,
+        crate::modules::mrp_plan::delete_plan,
+        crate::modules::mrp_plan::calculate_plan,
+        crate::modules::mrp_plan::cancel_plan,
+        crate::modules::inventory_alert::list_alerts,
+        crate::modules::contract_execution::contract_execution,
+        crate::modules::contract_execution::execution_summary,
+        crate::modules::dashboard_kpi::kpi_summary,
+        crate::modules::dashboard_summary::supply_summary,
+        crate::modules::inbound_receipt::list_inbound_orders,
+        crate::modules::inbound_receipt::receipt_summary,
+        crate::modules::inbound_receipt::receive_inbound_order,
+        crate::modules::po_inbound::inbound_overview,
+        crate::modules::delivery_overview::delivery_overview,
         crate::modules::mrp::update_suggestion,
         crate::modules::mrp::delete_suggestion,
         crate::modules::mrp::compute_mrp,
@@ -294,7 +312,7 @@ pub struct SupplierDeliveryAppointment {
         description = "供应链管理系统 API - 包含供应商管理、采购订单、供应商评价、送货预约等功能"
     ),
     servers(
-        (url = "http://localhost:8063", description = "本地开发环境"),
+        (url = "http://localhost:8063/api/scm", description = "本地开发环境（路径均相对此处）"),
     )
 )]
 pub struct ScmApiDoc;

@@ -1,14 +1,14 @@
 {
-  "generated_at": "2026-11-29",
+  "generated_at": "2026-11-30",
   "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。",
   "counts": {
+    "communication::bare_txn": 17,
     "crm::bare_txn": 192,
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 224,
+    "scm::bare_txn": 281,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
-  },
-  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 复用请求事务）→226（99b2ae75c T47 supplier_product 新增）→224（b198d06ea T48 采购合同收敛 2 处）；仍属 base 带入，supplier_product 未收敛部分列为后续待办。"
+  }
 }

@@ -19,7 +19,6 @@
 --   DROP TABLE IF EXISTS flow.core_workflow_templates;
 --   COMMIT;
 
-BEGIN;
 
 -- 1) 模板表
 CREATE TABLE IF NOT EXISTS flow.core_workflow_templates (
@@ -126,4 +125,3 @@ $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON flow.core_workflow_templates TO topems_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON flow.core_flow_settings TO topems_app;
 
-COMMIT;

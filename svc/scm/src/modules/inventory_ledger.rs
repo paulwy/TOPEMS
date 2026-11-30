@@ -29,7 +29,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -127,7 +127,7 @@ pub struct MovementQuery {
 }
 
 pub async fn inventory_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -136,8 +136,11 @@ pub async fn inventory_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -232,7 +235,7 @@ pub async fn inventory_overview(
 }
 
 pub async fn inventory_stock(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -241,8 +244,11 @@ pub async fn inventory_stock(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -303,7 +309,7 @@ pub async fn inventory_stock(
         }
     }
 
-    let total = items.len() as i64;
+    let total = i64::try_from(items.len()).unwrap_or(i64::MAX);
     let out = StockResult { items, total };
     ApiResponse::success(
         serde_json::to_value(out).unwrap_or_else(|_| serde_json::json!({})),
@@ -312,7 +318,7 @@ pub async fn inventory_stock(
 }
 
 pub async fn inventory_movements(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<MovementQuery>,
@@ -322,8 +328,11 @@ pub async fn inventory_movements(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {

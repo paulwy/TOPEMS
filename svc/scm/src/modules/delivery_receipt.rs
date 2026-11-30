@@ -41,7 +41,7 @@ use uuid::Uuid;
 
 use super::inbound_receipt::movement_number;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -95,6 +95,7 @@ pub fn block_reason(
 }
 
 /// 准点率：已完成的预约里，实际到货日不晚于预约日的占比（百分比，1 位小数）。
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)]
 pub fn on_time_rate(completed: i64, on_time: i64) -> f64 {
     if completed <= 0 {
         return 0.0;
@@ -105,7 +106,7 @@ pub fn on_time_rate(completed: i64, on_time: i64) -> f64 {
 /// 近 7 天窗口（含今天）的日期，用于把「某天没有预约」也补齐成 0。
 pub fn next_days(today: chrono::NaiveDate, days: i64) -> Vec<chrono::NaiveDate> {
     (0..days)
-        .filter_map(|i| today.checked_add_days(chrono::Days::new(i as u64)))
+        .filter_map(|i| today.checked_add_days(chrono::Days::new(u64::try_from(i).unwrap_or(0))))
         .collect()
 }
 
@@ -193,7 +194,7 @@ pub struct ReceivePreview {
 }
 
 pub async fn delivery_board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DeliveryBoard> {
@@ -202,13 +203,11 @@ pub async fn delivery_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
+    if let Err(e) = check_scm_code(
         &claims,
+        "scm:supplier-delivery:read",
         &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -339,7 +338,7 @@ pub async fn delivery_board(
 }
 
 pub async fn receive_preview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -353,13 +352,11 @@ pub async fn receive_preview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
+    if let Err(e) = check_scm_code(
         &claims,
+        "scm:supplier-delivery:read",
         &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -569,7 +566,7 @@ pub struct LinkOrderResult {
 }
 
 pub async fn link_order(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -589,13 +586,11 @@ pub async fn link_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
+    if let Err(e) = check_scm_code(
         &claims,
+        "scm:supplier-delivery:write",
         &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -742,7 +737,7 @@ pub struct ReceiveResult {
 }
 
 pub async fn receive_by_appointment(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -772,13 +767,11 @@ pub async fn receive_by_appointment(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
+    if let Err(e) = check_scm_code(
         &claims,
+        "scm:supplier-delivery:write",
         &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {

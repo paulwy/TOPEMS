@@ -27,7 +27,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 预警类型常量：滞销
 pub const ALERT_SLOW_MOVING: &str = "slow_moving";
@@ -173,7 +173,19 @@ pub async fn list_alerts(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -214,7 +226,7 @@ pub async fn list_alerts(
                     "开始日期不能晚于结束日期".to_string(),
                 ));
             }
-            (days + 1).max(1) as f64
+            f64::from(i32::try_from((days + 1).max(1)).unwrap_or(i32::MAX))
         }
         _ => {
             return ApiResponse::from(TopemsError::ValidationFailed(
@@ -345,7 +357,7 @@ pub async fn list_alerts(
     .bind(&search_pattern)
     .bind(page_size)
     .bind(offset)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let rows = match rows {

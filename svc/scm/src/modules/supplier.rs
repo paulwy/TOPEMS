@@ -23,7 +23,7 @@ use crate::models::supplier::{CreateSupplierRequest, Supplier, UpdateSupplierReq
 use crate::modules::audit::log_audit_event;
 use crate::modules::supplier_status::SupplierStatus;
 use crate::services::mdm_event_service::MdmEventService;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::resolve_create_tenant;
 
@@ -352,7 +352,11 @@ pub async fn list_suppliers(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -499,7 +503,11 @@ pub async fn create_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -707,7 +715,11 @@ pub async fn get_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -811,7 +823,11 @@ pub async fn update_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1047,7 +1063,7 @@ pub async fn delete_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(&claims, "scm:supplier:admin", &ModulePermission::All) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

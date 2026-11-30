@@ -13,7 +13,9 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sqlx::{PgPool, Postgres, Row, Transaction};
+use sqlx::Row;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_db::{Db, ScopedTxn};
 use uuid::Uuid;
 
 use crate::AppState;
@@ -31,26 +33,15 @@ const READ_PREDICATE: &str = "deleted_at IS NULL AND (COALESCE(current_setting('
 const SOURCE: &str = "unified-core.flow.template";
 
 fn scope_of(claims: &Claims) -> Result<TenantScope, ApiResponse<Value>> {
-    TenantScope::from_claims(claims, SOURCE, TABLE).map_err(|(code, message)| ApiResponse::error(code, &message))
+    TenantScope::from_claims(claims, SOURCE, TABLE)
+        .map_err(|(code, message)| ApiResponse::error(code, &message))
 }
 
-async fn begin(
-    pool: &PgPool,
-    scope: &TenantScope,
-) -> Result<Transaction<'static, Postgres>, sqlx::Error> {
-    let mut tx = pool.begin().await?;
-    let rls_tenant = scope
-        .tenant_id()
-        .map(|t| t.to_string())
-        .unwrap_or_else(|| Uuid::nil().to_string());
-    sqlx::query(
-        "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', $2, true)",
-    )
-    .bind(rls_tenant)
-    .bind(if scope.is_system() { "on" } else { "off" })
-    .execute(&mut *tx)
-    .await?;
-    Ok(tx)
+async fn begin<'a>(
+    db: &Db,
+    txn: &'a mut sqlx::Transaction<'_, sqlx::Postgres>,
+) -> sqlx::Result<ScopedTxn<'a>> {
+    db.scope_with(txn).await
 }
 
 fn write_tenant(scope: &TenantScope) -> Result<Uuid, ApiResponse<Value>> {
@@ -103,13 +94,18 @@ pub struct TemplateQuery {
 pub async fn list_templates(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<TemplateQuery>,
 ) -> ApiResponse<Value> {
-    let scope = match scope_of(&claims) {
+    let _scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template list: begin txn failed: {}", e);
@@ -144,7 +140,7 @@ pub async fn list_templates(
     for b in &binds {
         count_q = count_q.bind(b);
     }
-    let total: i64 = match count_q.fetch_one(&mut *tx).await {
+    let total: i64 = match count_q.fetch_one(&mut tx).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("flow template list count failed: {}", e);
@@ -161,19 +157,13 @@ pub async fn list_templates(
     for b in &binds {
         list_q = list_q.bind(b);
     }
-    let rows = match list_q
-        .bind(page_size)
-        .bind(offset)
-        .fetch_all(&mut *tx)
-        .await
-    {
+    let rows = match list_q.bind(page_size).bind(offset).fetch_all(&mut tx).await {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("flow template list failed: {}", e);
             return ApiResponse::server_error("查询失败");
         }
     };
-    let _ = tx.commit().await;
     let items: Vec<Value> = rows.iter().map(row_to_json).collect();
     ApiResponse::success(
         json!({ "items": items, "total": total, "page": page, "page_size": page_size }),
@@ -194,6 +184,7 @@ pub async fn list_templates(
 pub async fn create_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
     let scope = match scope_of(&claims) {
@@ -211,7 +202,11 @@ pub async fn create_template(
     let code = str_field(&payload, "code").unwrap_or_else(|| {
         format!(
             "tpl-{}",
-            Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+            Uuid::new_v4()
+                .to_string()
+                .split('-')
+                .next()
+                .unwrap_or("0000")
         )
     });
     let description = str_field(&payload, "description");
@@ -225,7 +220,11 @@ pub async fn create_template(
         .and_then(|v| v.as_bool())
         .unwrap_or(true);
 
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template create: begin txn failed: {}", e);
@@ -237,7 +236,7 @@ pub async fn create_template(
     )
     .bind(tenant)
     .bind(&code)
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut tx)
     .await
     {
         Ok(v) => v,
@@ -263,7 +262,7 @@ pub async fn create_template(
         .bind(&definition)
         .bind(is_active)
         .bind(&claims.username)
-        .fetch_one(&mut *tx)
+        .fetch_one(&mut tx)
         .await
     {
         Ok(r) => r,
@@ -272,10 +271,6 @@ pub async fn create_template(
             return ApiResponse::server_error("创建失败");
         }
     };
-    if let Err(e) = tx.commit().await {
-        tracing::error!("flow template create: commit failed: {}", e);
-        return ApiResponse::server_error("创建失败");
-    }
     ApiResponse::success(row_to_json(&row), "创建模板成功")
 }
 
@@ -294,16 +289,21 @@ pub async fn create_template(
 pub async fn get_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<Value> {
-    let scope = match scope_of(&claims) {
+    let _scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
     };
     let Ok(template_id) = Uuid::parse_str(&id) else {
         return ApiResponse::bad_request("模板 ID 不合法");
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template get: begin txn failed: {}", e);
@@ -313,11 +313,10 @@ pub async fn get_template(
     let sql = format!("SELECT {COLS} FROM {TABLE} WHERE id = $1 AND {READ_PREDICATE}");
     match sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut tx)
         .await
     {
         Ok(Some(row)) => {
-            let _ = tx.commit().await;
             ApiResponse::success(row_to_json(&row), "查询成功")
         }
         Ok(None) => ApiResponse::not_found("模板不存在"),
@@ -344,17 +343,22 @@ pub async fn get_template(
 pub async fn update_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
-    let scope = match scope_of(&claims) {
+    let _scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
     };
     let Ok(template_id) = Uuid::parse_str(&id) else {
         return ApiResponse::bad_request("模板 ID 不合法");
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template update: begin txn failed: {}", e);
@@ -385,14 +389,10 @@ pub async fn update_template(
         .bind(&category)
         .bind(&definition)
         .bind(is_active)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut tx)
         .await
     {
         Ok(Some(row)) => {
-            if let Err(e) = tx.commit().await {
-                tracing::error!("flow template update: commit failed: {}", e);
-                return ApiResponse::server_error("更新失败");
-            }
             ApiResponse::success(row_to_json(&row), "更新成功")
         }
         Ok(None) => ApiResponse::not_found("模板不存在"),
@@ -418,16 +418,21 @@ pub async fn update_template(
 pub async fn delete_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<Value> {
-    let scope = match scope_of(&claims) {
+    let _scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
     };
     let Ok(template_id) = Uuid::parse_str(&id) else {
         return ApiResponse::bad_request("模板 ID 不合法");
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template delete: begin txn failed: {}", e);
@@ -439,14 +444,10 @@ pub async fn delete_template(
     );
     match sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut tx)
         .await
     {
         Ok(Some(_)) => {
-            if let Err(e) = tx.commit().await {
-                tracing::error!("flow template delete: commit failed: {}", e);
-                return ApiResponse::server_error("删除失败");
-            }
             ApiResponse::success(json!({ "id": template_id, "deleted": true }), "删除成功")
         }
         Ok(None) => ApiResponse::not_found("模板不存在"),
@@ -472,6 +473,7 @@ pub async fn delete_template(
 pub async fn copy_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<Value> {
     let scope = match scope_of(&claims) {
@@ -485,7 +487,11 @@ pub async fn copy_template(
     let Ok(template_id) = Uuid::parse_str(&id) else {
         return ApiResponse::bad_request("模板 ID 不合法");
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template copy: begin txn failed: {}", e);
@@ -495,7 +501,7 @@ pub async fn copy_template(
     let sql = format!("SELECT {COLS} FROM {TABLE} WHERE id = $1 AND {READ_PREDICATE}");
     let src = match sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut tx)
         .await
     {
         Ok(Some(r)) => r,
@@ -514,7 +520,11 @@ pub async fn copy_template(
     let new_code = format!(
         "{}-copy-{}",
         src_code,
-        Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+        Uuid::new_v4()
+            .to_string()
+            .split('-')
+            .next()
+            .unwrap_or("0000")
     );
 
     let insert_sql = format!(
@@ -529,14 +539,10 @@ pub async fn copy_template(
         .bind(&category)
         .bind(&definition)
         .bind(&claims.username)
-        .fetch_one(&mut *tx)
+        .fetch_one(&mut tx)
         .await
     {
         Ok(row) => {
-            if let Err(e) = tx.commit().await {
-                tracing::error!("flow template copy: commit failed: {}", e);
-                return ApiResponse::server_error("复制失败");
-            }
             ApiResponse::success(row_to_json(&row), "复制成功")
         }
         Err(e) => {
@@ -559,6 +565,7 @@ pub async fn copy_template(
 pub async fn import_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
     let scope = match scope_of(&claims) {
@@ -583,7 +590,11 @@ pub async fn import_template(
         return ApiResponse::bad_request("templates 不能为空");
     }
 
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template import: begin txn failed: {}", e);
@@ -602,7 +613,11 @@ pub async fn import_template(
         let code = str_field(item, "code").unwrap_or_else(|| {
             format!(
                 "tpl-{}",
-                Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+                Uuid::new_v4()
+                    .to_string()
+                    .split('-')
+                    .next()
+                    .unwrap_or("0000")
             )
         });
         let description = str_field(item, "description");
@@ -626,7 +641,7 @@ pub async fn import_template(
             .bind(&category)
             .bind(&definition)
             .bind(&claims.username)
-            .fetch_one(&mut *tx)
+            .fetch_one(&mut tx)
             .await
         {
             Ok(row) => {
@@ -642,10 +657,6 @@ pub async fn import_template(
                 skipped.push(json!({ "index": idx, "code": code, "reason": e.to_string() }));
             }
         }
-    }
-    if let Err(e) = tx.commit().await {
-        tracing::error!("flow template import: commit failed: {}", e);
-        return ApiResponse::server_error("导入失败");
     }
     ApiResponse::success(
         json!({ "created": created, "updated": updated, "skipped": skipped }),
@@ -668,16 +679,21 @@ pub async fn import_template(
 pub async fn export_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<Value> {
-    let scope = match scope_of(&claims) {
+    let _scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
     };
     let Ok(template_id) = Uuid::parse_str(&id) else {
         return ApiResponse::bad_request("模板 ID 不合法");
     };
-    let mut tx = match begin(&state.pool, &scope).await {
+    let mut guard = txn_arc.lock().await;
+    let Some(db_txn) = guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match begin(&state.db, db_txn).await {
         Ok(t) => t,
         Err(e) => {
             tracing::error!("flow template export: begin txn failed: {}", e);
@@ -687,11 +703,10 @@ pub async fn export_template(
     let sql = format!("SELECT {COLS} FROM {TABLE} WHERE id = $1 AND {READ_PREDICATE}");
     match sqlx::query(sqlx::AssertSqlSafe(sql))
         .bind(template_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut tx)
         .await
     {
         Ok(Some(row)) => {
-            let _ = tx.commit().await;
             let v = row_to_json(&row);
             ApiResponse::success(
                 json!({ "format": "topems.flow.template.v1", "template": v }),

@@ -266,6 +266,26 @@
       ],
       "evidence": "本地 topems 账本 _sqlx_migrations 查 version in (20261129200000..20261129240000) 结果 0 行（未应用）；scripts/migration/validate.sh 修复后 Explicit transaction blocks 0 / Checksum errors 0 / Errors 0；gen-manifest.sh --check registered=335 disk=925 unregistered_pending=0 checksum_mismatch=0；migration-drill-anchor 空库前向 PASS（224s）",
       "approved": true
+    },
+    {
+      "id": "B20261130-flow-settings-txn-control",
+      "date": "2026-11-30",
+      "committer": "paulwy",
+      "reason": "20261201120000_flow_templates_settings_real.sql 自带 BEGIN;/COMMIT; 与外层 --single-transaction 冲突（validate.sh 硬错误：账本可能落在事务外产生半应用态）。去除文件内事务控制语句，语句本身与幂等语义不变；validate.sh Errors 0 / Duplicate 0，check-migrations 除本条豁免外无其他 ❌。",
+      "approved": true,
+      "files": [
+        "database/migrations/20261201120000_flow_templates_settings_real.sql"
+      ]
+    },
+    {
+      "id": "B20261130-ledger-menu-group-fk",
+      "date": "2026-11-30",
+      "committer": "paulwy",
+      "reason": "20261201070000_scm_inventory_ledger_menu.sql 写死 prod 残值 group_id 且漏 tenant_id，空库前向 drill 撞 core_menus_group_id_fkey（292 迁移 anchor 档必挂）。改为按 core_menu_groups.code='scm_analytics' 解析 g.id/g.tenant_id，判重补 tenant 维度；语义不变、幂等更强。drill 复跑通过前不得移除本豁免。",
+      "approved": true,
+      "files": [
+        "database/migrations/20261201070000_scm_inventory_ledger_menu.sql"
+      ]
     }
   ]
 }

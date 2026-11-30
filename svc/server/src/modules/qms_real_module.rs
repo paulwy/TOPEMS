@@ -98,13 +98,12 @@ impl QmsRealModule {
             .with_state(tier_gate_config);
         // 同 ehs/lims：/api/internal/qms/* 的绝对路径在 nest 后会被套上前缀，根级补挂。
         // 安全：根级副本显式套认证中间件（同 ehs，外层 layer 不保证覆盖 merge 进来的路由）。
-        let internal_routes =
-            topems_qms::modules::integration::integration_routes()
-                .with_state(state.clone())
-                .layer(axum::middleware::from_fn_with_state(
-                    ctx.auth_state.clone(),
-                    topems_shared_auth::auth::auth_middleware,
-                ));
+        let internal_routes = topems_qms::modules::integration::integration_routes()
+            .with_state(state.clone())
+            .layer(axum::middleware::from_fn_with_state(
+                ctx.auth_state.clone(),
+                topems_shared_auth::auth::auth_middleware,
+            ));
         let routes = axum::Router::new()
             .nest(config.api_prefix, protected_routes)
             .merge(internal_routes)

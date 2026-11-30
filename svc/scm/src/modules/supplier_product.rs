@@ -14,7 +14,7 @@ use super::ApiState;
 use crate::models::supplier_product::{
     CreateSupplierProductRequest, SupplierProduct, UpdateSupplierProductRequest,
 };
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -91,8 +91,8 @@ pub fn create_routes() -> Router<ApiState> {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-materials",
+    security(("BearerAuth" = ["scm:supplier-product:read"])),
+    path = "/supplier-materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -100,7 +100,7 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/supplier_product"
 )]
 pub async fn list_supplier_products(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Query(params): Query<SupplierProductQueryParams>,
@@ -111,7 +111,11 @@ pub async fn list_supplier_products(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier-product:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -213,8 +217,8 @@ pub async fn list_supplier_products(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-materials",
+    security(("BearerAuth" = ["scm:supplier-product:write"])),
+    path = "/supplier-materials",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 400, description = "Bad request")
@@ -222,7 +226,7 @@ pub async fn list_supplier_products(
     tag = "SCM/supplier_product"
 )]
 pub async fn create_supplier_product(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierProductRequest>,
@@ -232,7 +236,11 @@ pub async fn create_supplier_product(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier-product:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -371,8 +379,8 @@ pub async fn create_supplier_product(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-materials/{id}",
+    security(("BearerAuth" = ["scm:supplier-product:read"])),
+    path = "/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -381,7 +389,7 @@ pub async fn create_supplier_product(
     tag = "SCM/supplier_product"
 )]
 pub async fn get_supplier_product(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -391,7 +399,11 @@ pub async fn get_supplier_product(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier-product:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -425,8 +437,8 @@ pub async fn get_supplier_product(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-materials/{id}",
+    security(("BearerAuth" = ["scm:supplier-product:write"])),
+    path = "/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -435,7 +447,7 @@ pub async fn get_supplier_product(
     tag = "SCM/supplier_product"
 )]
 pub async fn update_supplier_product(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -446,7 +458,11 @@ pub async fn update_supplier_product(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier-product:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -611,8 +627,8 @@ pub async fn update_supplier_product(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-materials/{id}",
+    security(("BearerAuth" = ["scm:supplier-product:write"])),
+    path = "/supplier-materials/{id}",
     params(("id" = String, Path, description = "id")),
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -621,7 +637,7 @@ pub async fn update_supplier_product(
     tag = "SCM/supplier_product"
 )]
 pub async fn delete_supplier_product(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -631,7 +647,11 @@ pub async fn delete_supplier_product(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier-product:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

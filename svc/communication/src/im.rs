@@ -72,7 +72,10 @@ impl MsgQuery {
             let size = ps.clamp(1, 200);
             return (size, (page - 1) * size);
         }
-        (self.limit.unwrap_or(50).clamp(1, 200), self.offset.unwrap_or(0).max(0))
+        (
+            self.limit.unwrap_or(50).clamp(1, 200),
+            self.offset.unwrap_or(0).max(0),
+        )
     }
 }
 
@@ -396,7 +399,10 @@ pub async fn send_message(
     tag = "im"
 )]
 pub async fn list_contacts(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((501, "通讯录联系人列表尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "通讯录联系人列表尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -411,9 +417,12 @@ pub async fn list_contacts(State(_db): State<Db>) -> Json<serde_json::Value> {
 )]
 pub async fn add_contact(
     State(_db): State<Db>,
-    Json(payload): Json<serde_json::Value>,
+    Json(_payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((501, "通讯录联系人新增尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "通讯录联系人新增尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
@@ -429,9 +438,12 @@ pub async fn add_contact(
 )]
 pub async fn get_online_status(
     State(_db): State<Db>,
-    Path(user_id): Path<String>,
+    Path(_user_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((501, "在线状态尚未接入：无实时在线心跳存储，不能凭猜测返回在线/离线".to_string()))
+    fail((
+        501,
+        "在线状态尚未接入：无实时在线心跳存储，不能凭猜测返回在线/离线".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -572,7 +584,10 @@ pub async fn add_member(
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let role = payload.get("role").and_then(|v| v.as_str()).unwrap_or("member");
+    let role = payload
+        .get("role")
+        .and_then(|v| v.as_str())
+        .unwrap_or("member");
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return fail((500, "数据库事务上下文缺失".to_string()));
@@ -815,9 +830,12 @@ pub async fn mark_messages_read(
 )]
 pub async fn list_im_notifications(
     State(_db): State<Db>,
-    Path(user_id): Path<String>,
+    Path(_user_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((501, "IM 通知尚未接入：应改用 /api/communication/notification/* 真实通知端点".to_string()))
+    fail((
+        501,
+        "IM 通知尚未接入：应改用 /api/communication/notification/* 真实通知端点".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -828,7 +846,10 @@ pub async fn list_im_notifications(
     responses((status = 200, description = "get /im/project-groups"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((501, "项目群组尚未接入：待与项目主数据联动后实现".to_string()))
+    fail((
+        501,
+        "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -840,9 +861,12 @@ pub async fn list_project_groups(State(_db): State<Db>) -> Json<serde_json::Valu
 )]
 pub async fn create_project_group(
     State(_db): State<Db>,
-    Json(payload): Json<serde_json::Value>,
+    Json(_payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((501, "项目群组尚未接入：待与项目主数据联动后实现".to_string()))
+    fail((
+        501,
+        "项目群组尚未接入：待与项目主数据联动后实现".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -853,29 +877,41 @@ pub async fn create_project_group(
     responses((status = 200, description = "get /im/contact-groups"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn list_contact_groups(State(_db): State<Db>) -> Json<serde_json::Value> {
-    fail((501, "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 pub async fn create_contact_group(
     State(_db): State<Db>,
-    Json(payload): Json<serde_json::Value>,
+    Json(_payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((501, "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 pub async fn update_contact_group(
     State(_db): State<Db>,
-    Path(id): Path<String>,
-    Json(payload): Json<serde_json::Value>,
+    Path(_id): Path<String>,
+    Json(_payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((501, "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 pub async fn delete_contact_group(
     State(_db): State<Db>,
-    Path(id): Path<String>,
+    Path(_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((501, "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "联系人分组尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 #[utoipa::path(
@@ -903,7 +939,10 @@ pub async fn mute_room(
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let muted = payload.get("muted").and_then(|v| v.as_bool()).unwrap_or(true);
+    let muted = payload
+        .get("muted")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return fail((500, "数据库事务上下文缺失".to_string()));
@@ -943,7 +982,10 @@ pub async fn pin_message(
         Ok(v) => v,
         Err(e) => return fail(e),
     };
-    let pinned = payload.get("pinned").and_then(|v| v.as_bool()).unwrap_or(true);
+    let pinned = payload
+        .get("pinned")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return fail((500, "数据库事务上下文缺失".to_string()));
@@ -1037,23 +1079,35 @@ pub async fn search_messages(
     ),
     responses((status = 200, description = "get /im/contacts/{id}"), (status = 500, description = "服务内部错误")),
 )]
-pub async fn get_contact(State(_db): State<Db>, Path(id): Path<String>) -> Json<serde_json::Value> {
-    fail((501, "通讯录联系人详情尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+pub async fn get_contact(
+    State(_db): State<Db>,
+    Path(_id): Path<String>,
+) -> Json<serde_json::Value> {
+    fail((
+        501,
+        "通讯录联系人详情尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 pub async fn remove_contact(
     State(_db): State<Db>,
-    Path(id): Path<String>,
+    Path(_id): Path<String>,
 ) -> Json<serde_json::Value> {
-    fail((501, "通讯录联系人删除尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "通讯录联系人删除尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 pub async fn update_contact(
     State(_db): State<Db>,
-    Path(id): Path<String>,
-    Json(payload): Json<serde_json::Value>,
+    Path(_id): Path<String>,
+    Json(_payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
-    fail((501, "通讯录联系人修改尚未接入：待连通 HRM 通讯录服务后实现".to_string()))
+    fail((
+        501,
+        "通讯录联系人修改尚未接入：待连通 HRM 通讯录服务后实现".to_string(),
+    ))
 }
 
 #[cfg(test)]

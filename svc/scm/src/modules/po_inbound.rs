@@ -28,7 +28,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/inbound-overview", get(inbound_overview))
@@ -71,6 +72,12 @@ pub struct PurchaseInboundOverview {
     pub recent: Vec<InboundTransferLine>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/inbound-overview",
+    tag = "scm"
+)]
 pub async fn inbound_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -81,7 +88,19 @@ pub async fn inbound_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -111,7 +130,7 @@ pub async fn inbound_overview(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = summary {
@@ -139,7 +158,7 @@ pub async fn inbound_overview(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = recent {

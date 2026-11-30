@@ -17,6 +17,16 @@
 //! - `GET  /api/scm/supplier-eval/overview` 周期 / 到期家数 / 上次评估概况
 //! - `POST /api/scm/supplier-eval/run`      执行一轮评估（可指定供应商或全部到期）
 
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::cast_lossless,
+    clippy::cast_unsigned
+)]
+
 use axum::{
     extract::{Extension, State},
     routing::{get, post},
@@ -33,7 +43,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::settings_policy::{classify_tier, TierPolicy};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -231,7 +241,7 @@ pub struct RunResult {
 // ---------------------------------------------------------------------------
 
 pub async fn eval_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<EvalOverview> {
@@ -240,7 +250,11 @@ pub async fn eval_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -360,7 +374,7 @@ pub async fn eval_overview(
 }
 
 pub async fn run_evaluation(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<RunRequest>,
@@ -370,7 +384,11 @@ pub async fn run_evaluation(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

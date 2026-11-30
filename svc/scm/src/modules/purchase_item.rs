@@ -18,7 +18,7 @@ use crate::models::purchase_item::{
     CreatePurchaseItemRequest, PurchaseItem, UpdatePurchaseItemRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -87,7 +87,7 @@ async fn recalc_order_total(
     tag = "SCM/purchase-item"
 )]
 pub async fn list_items(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PurchaseItemQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -97,7 +97,11 @@ pub async fn list_items(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-item:read",
+        &ModulePermission::PurchaseItemRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -178,8 +182,8 @@ pub async fn list_items(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items",
+    security(("BearerAuth" = ["scm:purchase-item:write"])),
+    path = "/purchase-items",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -199,7 +203,11 @@ pub async fn create_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseItemWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-item:write",
+        &ModulePermission::PurchaseItemWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -355,7 +363,7 @@ pub async fn create_item(
     tag = "SCM/purchase-item"
 )]
 pub async fn get_item(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -365,7 +373,11 @@ pub async fn get_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-item:read",
+        &ModulePermission::PurchaseItemRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -401,8 +413,8 @@ pub async fn get_item(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items/{id}",
+    security(("BearerAuth" = ["scm:purchase-item:write"])),
+    path = "/purchase-items/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -426,7 +438,11 @@ pub async fn update_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseItemWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-item:write",
+        &ModulePermission::PurchaseItemWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -590,8 +606,8 @@ pub async fn update_item(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items/{id}",
+    security(("BearerAuth" = ["scm:purchase-item:write"])),
+    path = "/purchase-items/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -614,7 +630,11 @@ pub async fn delete_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseItemWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-item:write",
+        &ModulePermission::PurchaseItemWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

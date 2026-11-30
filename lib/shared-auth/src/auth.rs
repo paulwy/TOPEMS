@@ -745,9 +745,9 @@ pub(crate) fn is_public_path(path: &str) -> bool {
         || path.starts_with("/api/v1/integration/webhooks")
         // 各服务/模块挂载后的健康检查端点（如 /api/finance/health），无敏感信息
         || path.ends_with("/health")
-        // 注：/api/internal/* 不再免认证。改为 auth_middleware 顶部的 X-Internal-Token
-        // 共享密钥校验（未配置即 fail-closed 拒绝），避免"仅靠网关挡公网"这一单点假设：
-        // 2026-11-30 生产实测该假设并未被 nginx 落实，公网可匿名写库。
+    // 注：/api/internal/* 不再免认证。改为 auth_middleware 顶部的 X-Internal-Token
+    // 共享密钥校验（未配置即 fail-closed 拒绝），避免"仅靠网关挡公网"这一单点假设：
+    // 2026-11-30 生产实测该假设并未被 nginx 落实，公网可匿名写库。
 }
 
 fn is_websocket_path(path: &str) -> bool {

@@ -18,6 +18,16 @@
 //!
 //! 口径：一律 `deleted_at IS NULL`；数量显式 `::int8`，比率在 Rust 侧算完再出。
 
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::cast_lossless,
+    clippy::cast_unsigned
+)]
+
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -33,7 +43,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -280,7 +290,7 @@ async fn next_code(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String,
 
 /// 准入漏斗。
 pub async fn overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<OnboardingOverview> {
@@ -289,7 +299,11 @@ pub async fn overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -308,7 +322,7 @@ pub async fn overview(
             GROUP BY status
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -350,7 +364,7 @@ pub async fn overview(
               AND supplier_id IS NULL AND status IN ('approved', 'active')
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_one(&mut **txn)
     .await
     .unwrap_or(0);
@@ -367,7 +381,7 @@ pub async fn overview(
             LIMIT 5
             "#
     ))
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_all(&mut **txn)
     .await;
 
@@ -429,7 +443,7 @@ pub async fn overview(
 
 /// 建档预览。
 pub async fn profile(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -439,7 +453,11 @@ pub async fn profile(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -465,7 +483,7 @@ pub async fn profile(
             "#
     ))
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -495,7 +513,7 @@ pub async fn profile(
                 ),
             )
             .bind(uuid)
-            .bind(&tenant)
+            .bind(tenant)
             .fetch_optional(&mut **txn)
             .await
             .ok()
@@ -600,7 +618,7 @@ pub async fn profile(
 
 /// 建档（或关联已有供应商）。
 pub async fn materialize(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -611,7 +629,11 @@ pub async fn materialize(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -637,7 +659,7 @@ pub async fn materialize(
             "#
     ))
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .fetch_optional(&mut **txn)
     .await;
 
@@ -664,7 +686,7 @@ pub async fn materialize(
                 ),
             )
             .bind(supplier_uuid)
-            .bind(&tenant)
+            .bind(tenant)
             .fetch_optional(&mut **txn)
             .await;
 
@@ -710,7 +732,7 @@ pub async fn materialize(
             ),
         )
         .bind(existing_id)
-        .bind(&tenant)
+        .bind(tenant)
         .fetch_optional(&mut **txn)
         .await;
 
@@ -738,7 +760,7 @@ pub async fn materialize(
         ))
         .bind(existing_id)
         .bind(admission_id)
-        .bind(&tenant)
+        .bind(tenant)
         .execute(&mut **txn)
         .await;
 
@@ -883,7 +905,7 @@ pub async fn materialize(
     )
     .bind(level)
     .bind(&remarks)
-    .bind(&tenant)
+    .bind(tenant)
     .bind(created_by)
     .fetch_one(&mut **txn)
     .await;
@@ -916,7 +938,7 @@ pub async fn materialize(
     ))
     .bind(supplier_uuid)
     .bind(admission_id)
-    .bind(&tenant)
+    .bind(tenant)
     .execute(&mut **txn)
     .await;
 

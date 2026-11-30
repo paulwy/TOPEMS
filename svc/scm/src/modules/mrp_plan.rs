@@ -26,7 +26,8 @@ use uuid::Uuid;
 use super::mrp::{compute_into, MrpComputeRequest};
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_db::ScopedTxn;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -65,7 +66,7 @@ fn row_to_plan(row: &PgRow) -> MrpPlan {
         end_date: row.get("end_date"),
         status: row.get("status"),
         parameters: row.try_get("parameters").ok().flatten(),
-        suggestion_count: row.try_get::<i32, _>("suggestion_count").unwrap_or(0) as i64,
+        suggestion_count: i64::from(row.try_get::<i32, _>("suggestion_count").unwrap_or(0)),
         calculated_at: row.try_get("calculated_at").ok().flatten(),
         description: row.get("description"),
         created_by: row.try_get("created_by").ok().flatten(),
@@ -105,7 +106,7 @@ fn plan_compute_request(plan: &MrpPlan) -> MrpComputeRequest {
         params
             .and_then(|p| p.get(k))
             .and_then(|v| v.as_i64())
-            .map(|v| v as i32)
+            .map(|v| i32::try_from(v).unwrap_or(i32::MAX))
     };
     let pick_f64 = |k: &str| params.and_then(|p| p.get(k)).and_then(|v| v.as_f64());
     let pick_bool = |k: &str| params.and_then(|p| p.get(k)).and_then(|v| v.as_bool());
@@ -115,7 +116,7 @@ fn plan_compute_request(plan: &MrpPlan) -> MrpComputeRequest {
     let span_days = (plan.end_date - Utc::now().date_naive()).num_days();
     let forecast_days = pick_i32("forecast_days").unwrap_or_else(|| {
         if span_days > 0 {
-            span_days.min(365) as i32
+            i32::try_from(span_days.min(365)).unwrap_or(365)
         } else {
             30
         }
@@ -145,7 +146,7 @@ fn is_unique_violation(e: &sqlx::Error) -> bool {
         .unwrap_or(false)
 }
 
-async fn next_plan_no(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String, TopemsError> {
+async fn next_plan_no(txn: &mut ScopedTxn<'_>, tenant: Uuid) -> Result<String, TopemsError> {
     let prefix = format!("MP-{}", Utc::now().format("%Y%m%d"));
     let used: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -163,7 +164,7 @@ async fn next_plan_no(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<Stri
 }
 
 async fn load_plan(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
 ) -> Result<MrpPlan, TopemsError> {
@@ -212,8 +213,19 @@ pub async fn list_plans(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -253,7 +265,7 @@ pub async fn list_plans(
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     {
         Ok(rows) => rows,
@@ -274,7 +286,7 @@ pub async fn list_plans(
     .bind(&search_pattern)
     .bind(&status_filter)
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -310,9 +322,19 @@ pub async fn create_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -347,7 +369,7 @@ pub async fn create_plan(
 
     // 计划号按当日流水生成，并发下可能撞唯一索引：撞了取下一个号重试
     for _ in 0..3 {
-        let plan_no = match next_plan_no(&mut **txn, tenant).await {
+        let plan_no = match next_plan_no(&mut scope, tenant).await {
             Ok(no) => no,
             Err(e) => return ApiResponse::from(e),
         };
@@ -367,7 +389,7 @@ pub async fn create_plan(
             .bind(&req.description)
             .bind(tenant)
             .bind(user_id)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await
         {
             Ok(row) => {
@@ -436,8 +458,19 @@ pub async fn get_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -445,7 +478,7 @@ pub async fn get_plan(
         Err(e) => return e.0,
     };
 
-    let plan = match load_plan(&mut **txn, tenant, id).await {
+    let plan = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -464,7 +497,7 @@ pub async fn get_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     .unwrap_or_default();
 
@@ -522,9 +555,19 @@ pub async fn update_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -532,7 +575,7 @@ pub async fn update_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -600,7 +643,7 @@ pub async fn update_plan(
         .bind(&params)
         .bind(id)
         .bind(tenant)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await
     {
         Ok(Some(row)) => row,
@@ -636,9 +679,19 @@ pub async fn delete_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -646,7 +699,7 @@ pub async fn delete_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -663,7 +716,7 @@ pub async fn delete_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
@@ -695,9 +748,20 @@ pub async fn calculate_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -706,7 +770,7 @@ pub async fn calculate_plan(
     };
     let locale = Locale::from_headers(&headers).as_sql();
 
-    let plan = match load_plan(&mut **txn, tenant, id).await {
+    let plan = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -726,7 +790,7 @@ pub async fn calculate_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await
     {
         tracing::error!("清理计划旧建议失败: {}", e);
@@ -736,7 +800,7 @@ pub async fn calculate_plan(
     let req = plan_compute_request(&plan);
     let forecast_days = req.forecast_days.unwrap_or(30);
     let (items_json, batch_no) =
-        match compute_into(&mut **txn, tenant, locale, &req, Some(id)).await {
+        match compute_into(&mut scope, tenant, locale, &req, Some(id)).await {
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("MRP 计划运算失败: {}", e);
@@ -745,7 +809,7 @@ pub async fn calculate_plan(
                 ));
             }
         };
-    let count = items_json.len() as i64;
+    let count = i64::try_from(items_json.len()).unwrap_or(i64::MAX);
 
     let row = match sqlx::query(only_own_schema_query!(
         "scm",
@@ -755,10 +819,10 @@ pub async fn calculate_plan(
            RETURNING id, plan_no, plan_name, start_date, end_date, status, parameters,
                      suggestion_count, calculated_at, description, created_by, created_at, updated_at"#
     ))
-    .bind(count as i32)
+    .bind(i32::try_from(count).unwrap_or(i32::MAX))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(Some(row)) => row,
@@ -823,9 +887,19 @@ pub async fn cancel_plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -833,7 +907,7 @@ pub async fn cancel_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -852,7 +926,7 @@ pub async fn cancel_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(Some(row)) => row,

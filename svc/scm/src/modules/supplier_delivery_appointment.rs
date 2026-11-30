@@ -18,7 +18,7 @@ use crate::models::supplier_delivery_appointment::{
     UpdateSupplierDeliveryAppointmentRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -351,26 +351,24 @@ const SELECT_COLUMNS: &str = "id, appointment_no, purchase_order_id, purchase_or
     tag = "SCM/supplier"
 )]
 pub async fn list_appointments(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<SupplierDeliveryAppointmentQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierDeliveryAppointmentRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -468,8 +466,8 @@ fn generate_appointment_no() -> String {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/delivery-appointments",
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    path = "/delivery-appointments",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -484,21 +482,19 @@ pub async fn create_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierDeliveryAppointmentRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -619,26 +615,24 @@ pub async fn create_appointment(
     tag = "SCM/supplier"
 )]
 pub async fn get_appointment(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierDeliveryAppointmentRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -666,8 +660,8 @@ pub async fn get_appointment(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/delivery-appointments/{id}",
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    path = "/delivery-appointments/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -686,21 +680,19 @@ pub async fn update_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierDeliveryAppointmentRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -854,8 +846,8 @@ pub async fn update_appointment(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/delivery-appointments/{id}",
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
+    path = "/delivery-appointments/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -873,21 +865,19 @@ pub async fn delete_appointment(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -965,7 +955,7 @@ pub struct ApprovalBody {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:approve"])),
     path = "/delivery-appointments/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -984,21 +974,19 @@ pub async fn approve_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApprovalBody>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:approve",
+        &ModulePermission::SupplierDeliveryAppointmentApprove,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentApprove,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1119,7 +1107,7 @@ pub async fn approve_appointment(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:approve"])),
     path = "/delivery-appointments/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -1138,21 +1126,19 @@ pub async fn reject_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApprovalBody>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:approve",
+        &ModulePermission::SupplierDeliveryAppointmentApprove,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentApprove,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1276,7 +1262,7 @@ pub async fn reject_appointment(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
     path = "/delivery-appointments/{id}/confirm-arrival",
     params(
 ("id" = String, Path, description = "id")
@@ -1295,21 +1281,19 @@ pub async fn confirm_arrival(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ArrivalConfirmRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1420,7 +1404,7 @@ pub async fn confirm_arrival(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
     path = "/delivery-appointments/{id}/complete",
     params(
 ("id" = String, Path, description = "id")
@@ -1439,21 +1423,19 @@ pub async fn complete_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CompleteRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1561,7 +1543,7 @@ pub async fn complete_appointment(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:write"])),
     path = "/delivery-appointments/{id}/cancel",
     params(
 ("id" = String, Path, description = "id")
@@ -1580,21 +1562,19 @@ pub async fn cancel_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CancelRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-delivery:write",
+        &ModulePermission::SupplierDeliveryAppointmentWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1711,26 +1691,24 @@ pub async fn cancel_appointment(
     tag = "SCM/supplier"
 )]
 pub async fn appointment_stats(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierDeliveryAppointmentRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

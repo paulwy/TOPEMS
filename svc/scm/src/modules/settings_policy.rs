@@ -13,6 +13,16 @@
 //! 金额达到「需审批阈值」的订单不能从 pending 直接确认，必须走审批；
 //! 金额低于「自动通过阈值」的订单不受影响。
 
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::cast_lossless,
+    clippy::cast_unsigned
+)]
+
 use axum::{
     extract::{Extension, Path, State},
     http::HeaderMap,
@@ -31,7 +41,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub const SCOPE_SOURCING: &str = "sourcing_strategy";
 pub const SCOPE_QUOTA: &str = "quota_template";
@@ -383,6 +393,7 @@ fn get_f64(values: &HashMap<String, String>, key: &str, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
+#[allow(clippy::cast_possible_truncation, clippy::as_conversions)]
 fn get_i64(values: &HashMap<String, String>, key: &str, default: i64) -> i64 {
     get_f64(values, key, default as f64).round() as i64
 }
@@ -652,7 +663,7 @@ async fn count_impact(
 
 /// 四组策略 + 影响面。
 pub async fn get_policy(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PolicyBundle> {
@@ -661,8 +672,11 @@ pub async fn get_policy(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:settings:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -743,9 +757,11 @@ pub async fn update_policy(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:settings:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -957,7 +973,7 @@ pub async fn confirm_block_reason(
 
 /// 按当前分级分数线列出供应商档位。
 pub async fn list_supplier_tiers(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<SupplierTierRow>> {
@@ -966,7 +982,11 @@ pub async fn list_supplier_tiers(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

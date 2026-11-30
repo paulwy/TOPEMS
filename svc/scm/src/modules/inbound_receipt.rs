@@ -32,7 +32,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -109,6 +110,12 @@ pub struct ReceiveResult {
     pub purchase_order_completed: bool,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders",
+    tag = "scm"
+)]
 pub async fn list_inbound_orders(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -120,8 +127,19 @@ pub async fn list_inbound_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -152,7 +170,7 @@ pub async fn list_inbound_orders(
     .bind(tenant_bind)
     .bind(status.clone())
     .bind(keyword.clone())
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -189,7 +207,7 @@ pub async fn list_inbound_orders(
     .bind(keyword)
     .bind(page_size)
     .bind(offset)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let mut items = Vec::new();
@@ -229,6 +247,12 @@ pub async fn list_inbound_orders(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders/receipt-summary",
+    tag = "scm"
+)]
 pub async fn receipt_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -239,8 +263,19 @@ pub async fn receipt_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -276,7 +311,7 @@ pub async fn receipt_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = summary {
@@ -296,6 +331,12 @@ pub async fn receipt_summary(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:inbound-receipt:write"])),
+    path = "/inbound-orders/{id}/receive",
+    tag = "scm"
+)]
 pub async fn receive_inbound_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -312,9 +353,19 @@ pub async fn receive_inbound_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -335,7 +386,7 @@ pub async fn receive_inbound_order(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let current = match current {
@@ -352,7 +403,6 @@ pub async fn receive_inbound_order(
     let order_number: String = current.try_get("order_number").unwrap_or_default();
     let quantity: f64 = current.try_get("quantity").unwrap_or(0.0);
     let purchase_order_id: Option<uuid::Uuid> = current.try_get("purchase_order_id").ok();
-    let supplier_id: Option<uuid::Uuid> = current.try_get("supplier_id").ok();
     let warehouse_id: Option<uuid::Uuid> = current.try_get("warehouse_id").ok();
 
     let updated = sqlx::query(only_own_schema_query!(
@@ -366,7 +416,7 @@ pub async fn receive_inbound_order(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match updated {
@@ -399,7 +449,7 @@ pub async fn receive_inbound_order(
             "#
         ))
         .bind(po_id)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         if let Ok(Some(row)) = detail {
@@ -423,7 +473,7 @@ pub async fn receive_inbound_order(
         ))
         .bind(&name)
         .bind(tenant_bind)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         if let Ok(Some(row)) = matched {
@@ -457,7 +507,7 @@ pub async fn receive_inbound_order(
     .bind(unit.clone())
     .bind(order_id)
     .bind(tenant_bind)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     if let Err(e) = movement {
@@ -479,7 +529,7 @@ pub async fn receive_inbound_order(
         ))
         .bind(po_id)
         .bind(tenant_bind)
-        .execute(&mut **txn)
+        .execute(&mut scope)
         .await;
 
         match r {
@@ -487,8 +537,6 @@ pub async fn receive_inbound_order(
             Err(e) => return ApiResponse::server_error(&format!("回写采购订单失败: {e}")),
         }
     }
-
-    let _ = supplier_id;
 
     let out = ReceiveResult {
         id: order_id.to_string(),

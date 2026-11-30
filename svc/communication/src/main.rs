@@ -16,8 +16,8 @@ where
 }
 
 mod im;
-mod im_service;
 mod im_location;
+mod im_service;
 mod mail;
 mod models;
 mod notification;
@@ -235,7 +235,10 @@ async fn main() -> anyhow::Result<()> {
             put(im::update_contact_group).delete(im::delete_contact_group),
         )
         .route("/im/online-status/{user_id}", get(im::get_online_status))
-        .route("/im/notifications/{user_id}", get(im::list_im_notifications))
+        .route(
+            "/im/notifications/{user_id}",
+            get(im::list_im_notifications),
+        )
         .route(
             "/im/project-groups",
             get(im::list_project_groups).post(im::create_project_group),

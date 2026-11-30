@@ -24,7 +24,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/delivery-appointments/overview", get(delivery_overview))
@@ -71,7 +72,7 @@ pub fn percent(part: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
-    let v = part as f64 * 100.0 / total as f64;
+    let v = f64_from_i64(part) * 100.0 / f64_from_i64(total);
     (v * 10.0).round() / 10.0
 }
 
@@ -93,6 +94,12 @@ pub fn schedule_bucket(days: i64) -> u8 {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier-delivery:read"])),
+    path = "/delivery-appointments/overview",
+    tag = "scm"
+)]
 pub async fn delivery_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -103,13 +110,19 @@ pub async fn delivery_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
         &claims,
+        "scm:supplier-delivery:read",
         &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -130,7 +143,7 @@ pub async fn delivery_overview(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = status_rows {
@@ -164,7 +177,7 @@ pub async fn delivery_overview(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = bucket_rows {
@@ -193,7 +206,7 @@ pub async fn delivery_overview(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
     overview.late = late;
@@ -245,4 +258,11 @@ mod tests {
     fn create_routes_returns_router_without_panic() {
         let _ = create_routes();
     }
+}
+
+/// i64 → f64 的显式转换（clippy 禁止 `as`，百分比口径内数值量级远小于 2^52）。
+fn f64_from_i64(v: i64) -> f64 {
+    #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
+    let out = v as f64;
+    out
 }

@@ -158,7 +158,9 @@ pub async fn list_rooms(
     .map_err(db_err)?;
 
     let items: Vec<Value> = rows.iter().map(room_json).collect();
-    Ok(json!({ "items": items, "rooms": items, "total": total, "page": page, "page_size": page_size }))
+    Ok(
+        json!({ "items": items, "rooms": items, "total": total, "page": page, "page_size": page_size }),
+    )
 }
 
 pub async fn create_room(
@@ -217,7 +219,7 @@ pub async fn create_room(
         "room_type": row.try_get::<String, _>("room_type").ok(),
         "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
         "owner_id": row.try_get::<Option<Uuid>, _>("owner_id").ok().flatten(),
-        "member_count": ids.len() as i64,
+        "member_count": i64::try_from(ids.len()).unwrap_or(i64::MAX),
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
     }))
 }
@@ -336,7 +338,11 @@ pub async fn add_member(
     Ok(json!({ "room_id": room_id, "user_id": user_id, "role": role }))
 }
 
-pub async fn remove_member(conn: &mut PgConnection, room_id: Uuid, user_id: Uuid) -> ImResult<Value> {
+pub async fn remove_member(
+    conn: &mut PgConnection,
+    room_id: Uuid,
+    user_id: Uuid,
+) -> ImResult<Value> {
     let owner: Option<Uuid> = sqlx::query_scalar(
         "SELECT owner_id FROM communication.im_rooms WHERE id = $1 AND deleted_at IS NULL",
     )

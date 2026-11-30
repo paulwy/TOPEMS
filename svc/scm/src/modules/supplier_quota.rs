@@ -17,6 +17,16 @@
 //! - 自动平衡只按 `quota.autoBalanceQuota` 开启时可用，权重=单价越低越重、
 //!   优先级数值越小越重，结果按两位小数归一化，余量补给权重最大的一项。
 
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::cast_lossless,
+    clippy::cast_unsigned
+)]
+
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post, put},
@@ -32,7 +42,7 @@ use uuid::Uuid;
 
 use super::settings_policy::{load_quota_policy, QuotaPolicy};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -229,7 +239,7 @@ pub struct SaveAllocationsResponse {
 // ---------------------------------------------------------------------------
 
 pub async fn list_materials(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListQuery>,
@@ -239,7 +249,11 @@ pub async fn list_materials(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -372,7 +386,7 @@ pub async fn list_materials(
 }
 
 pub async fn save_allocations(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(material_code): Path<String>,
@@ -383,7 +397,11 @@ pub async fn save_allocations(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -490,7 +508,7 @@ pub async fn save_allocations(
 }
 
 pub async fn auto_balance(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(material_code): Path<String>,
@@ -500,7 +518,11 @@ pub async fn auto_balance(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

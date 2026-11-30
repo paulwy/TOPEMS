@@ -540,6 +540,56 @@
       "file": "svc/mobile/src/modules/user.rs",
       "function": "upload_avatar",
       "reason": "预检已确认行存在；UPDATE rows_affected()==0 仅发生在预检后行被并发删除的竞态，DB 未产生写入，且分支内先删刚落盘的文件再返回 404，属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "award_inquiry_quote",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "revoke_inquiry_award",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier.rs",
+      "function": "update_supplier",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/inbound_receipt.rs",
+      "function": "receive_inbound_order",
+      "reason": "收货事务的失败分支在 UPDATE/INSERT 之后返回 5xx，靠请求事务整体回滚；guard 未 take 时 sqlx 自动回滚，无法再显式 rollback，故登记豁免"
+    },
+    {
+      "file": "svc/scm/src/modules/delivery_receipt.rs",
+      "function": "receive_by_appointment",
+      "reason": "条件 UPDATE 命中 0 行（status 已被并发改变）→ 500，整笔请求事务随 handler 返回回滚，不存在「写了一半」；与既有 txn 语义一致"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "update_plan",
+      "reason": "UPDATE ... RETURNING 返回 None：0 行命中，未发生任何写入，404 属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "calculate_plan",
+      "reason": "软删旧建议的 UPDATE 本身返回 Err：语句未生效，随后 500 属合法失败分支（无写入需保留）"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "cancel_plan",
+      "reason": "UPDATE ... RETURNING 返回 None：0 行命中（并发已取消/不存在），未发生写入，404 属合法分支"
+    },
+    {
+      "file": "svc/unified-core/src/modules/flow/setting.rs",
+      "function": "update_setting",
+      "reason": "UPDATE ... RETURNING 走 fetch_optional：None=0 行命中（未写入）404 合法；Err=语句未生效，500 属合法失败分支，均无「已写入又丢弃」"
+    },
+    {
+      "file": "svc/unified-core/src/modules/flow/template.rs",
+      "function": "update_template",
+      "reason": "同 update_setting：RETURNING 空/语句 Err 分支未产生写入"
     }
   ]
 }
