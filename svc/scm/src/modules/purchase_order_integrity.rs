@@ -587,6 +587,17 @@ pub struct BatchPlaceholderResult {
 
 const BATCH_PLACEHOLDER_LIMIT: usize = 500;
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/integrity/placeholder-lines",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量生成待补全占位明细（支持 dryRun）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn placeholder_lines_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -755,6 +766,17 @@ pub struct PurgeShellResult {
     pub dry_run: bool,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/integrity/purge-shell-drafts",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量软删空草稿单（支持 dryRun）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn purge_shell_drafts(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

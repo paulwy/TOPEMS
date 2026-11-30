@@ -178,6 +178,8 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::purchase_order_integrity::integrity_overview,
         crate::modules::purchase_order_integrity::recalc_total,
         crate::modules::purchase_order_integrity::placeholder_line,
+        crate::modules::purchase_order_integrity::placeholder_lines_batch,
+        crate::modules::purchase_order_integrity::purge_shell_drafts,
         crate::modules::sync_records::list_sync_records,
         crate::modules::sync_records::get_sync_record,
         crate::modules::sync_records::retry_sync_record,
