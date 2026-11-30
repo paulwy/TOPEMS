@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import prettier from 'prettier';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CATALOG = path.join(ROOT, 'docs/database/status-check-catalog.json');
@@ -103,7 +104,19 @@ function render({ constraints, enumTypes, uncovered, version }) {
 }
 
 const built = build();
-const text = render(built);
+
+/**
+ * 产物必须过 prettier：否则 `--check` 比的是"未格式化文本"，
+ * 一旦有人对仓库跑了 prettier（pre-commit 会），门禁就假报不一致。
+ * 与 scripts/generate-tokens.ts 同一教训：prettier.format 不自动读配置，
+ * 必须显式 resolveConfig，否则退回默认值（单引号/80 列）又和仓库风格打架。
+ */
+const config = (await prettier.resolveConfig(OUT)) || {};
+const text = await prettier.format(render(built), {
+  ...config,
+  parser: 'typescript',
+  filepath: OUT,
+});
 
 const summary =
   `[status-registry] ${built.constraints.size} 条 CHECK 约束 / ${built.enumTypes.size} 个 enum 类型` +
