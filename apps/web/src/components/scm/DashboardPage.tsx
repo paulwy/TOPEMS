@@ -9,7 +9,6 @@ import {
   ClipboardCheck,
   TrendingUp,
   DollarSign,
-  Package,
   AlertTriangle,
   Warehouse,
   Inbox,
@@ -23,12 +22,10 @@ import {
 import { PageContainer } from '@/components/common';
 import { scmApi, scmAnalyticsApi } from '@/api/scm';
 import type {
-  SupplyChainOverview,
   SupplyChainRealTimeStatus,
   MrpPlan,
   IncomingInspection,
   InventoryTurnoverStat,
-  InventoryTurnoverDaysStat,
   PriceComparison,
 } from '@/api/scm';
 import { SCM_PATHS } from '@/module-configs/scm/config';
@@ -60,12 +57,17 @@ export const DashboardPage: React.FC = () => {
     staleTime: 60_000,
   });
 
+  // T54：原来把 total_amount 除以 1 万再取整，小额订单一律变 0（演示数据 ¥3 → 0），
+  // 图上只剩空坐标轴。改为按元展示，并按金额降序取前 6 家，和卡片「本月采购额」同单位。
   const barData = useMemo(
     () =>
-      rankingData?.data?.map((item) => ({
-        name: item.supplier_name,
-        value: Math.round(item.total_amount / 10000),
-      })) ?? [],
+      [...(rankingData?.data ?? [])]
+        .sort((a, b) => b.total_amount - a.total_amount)
+        .slice(0, 6)
+        .map((item) => ({
+          name: item.supplier_name,
+          value: Math.round(item.total_amount),
+        })),
     [rankingData]
   );
   const pieData = useMemo(
@@ -85,16 +87,18 @@ export const DashboardPage: React.FC = () => {
     [trendData]
   );
 
-  const { data: overview, isPending: overviewLoading } = useQuery({
-    queryKey: QUERY_KEYS.SCM.OVERVIEW,
+  // T54：概览 KPI 走 /dashboard/kpi-summary（真实口径）。
+  // 原代码读 /dashboard/overview 上的 inventory_turnover_rate / quality_pass_rate /
+  // on_time_delivery_rate / order_completion_rate / total_amount_month 等扁平字段，
+  // 但后端从未返回过这些字段（真实响应是 period/purchase/suppliers/inventory/... 嵌套），
+  // 于是周转率、合格率、交付率、完成率、本月采购额一律显示 0。
+  const { data: kpi, isPending: kpiLoading } = useQuery({
+    queryKey: [...QUERY_KEYS.SCM.OVERVIEW, 'kpi'],
     queryFn: async () => {
-      const response = await scmApi.supplyChainDashboard.overview();
-      if (response.success && response.data) {
-        return response.data as SupplyChainOverview;
-      }
-      return null;
+      const response = await scmApi.supplyChainDashboard.kpiSummary();
+      return response.success && response.data ? response.data : null;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
   const { data: realtime } = useQuery({
@@ -150,19 +154,6 @@ export const DashboardPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  // C8 接线：GET /inventory-turnover/days 整体库存周转统计（近 90 天默认窗口）
-  const { data: turnoverDaysStat, isPending: turnoverDaysLoading } = useQuery({
-    queryKey: [QUERY_KEYS.SCM.INVENTORY_TURNOVER, 'days'],
-    queryFn: async () => {
-      const response = await scmApi.inventoryTurnover.days();
-      if (response.success && response.data) {
-        return response.data as InventoryTurnoverDaysStat;
-      }
-      return null;
-    },
-    staleTime: 5 * 60 * 1000,
-  });
-
   const { isPending: priceLoading } = useQuery({
     queryKey: QUERY_KEYS.SCM.PRICE_COMPARISONS,
     queryFn: async () => {
@@ -175,37 +166,32 @@ export const DashboardPage: React.FC = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  const loading =
-    overviewLoading ||
-    mrpLoading ||
-    inspectionLoading ||
-    inventoryLoading ||
-    turnoverDaysLoading ||
-    priceLoading;
+  const loading = kpiLoading || mrpLoading || inspectionLoading || inventoryLoading || priceLoading;
 
   const stats: StatCard[] = useMemo(
     () => [
       {
         id: 'suppliers',
         title: i18n.t('scm.dashboard_page.k10'),
-        value: (
-          (overview as unknown as { suppliers?: { active_count?: number } })?.suppliers
-            ?.active_count ??
-          overview?.active_suppliers ??
-          0
-        ).toString(),
+        value: String(kpi?.supplier.active ?? 0),
+        subtitle: `${i18n.t('scm.dashboard_page.supplier_total')} ${kpi?.supplier.total ?? 0}`,
         icon: <Users size={24} />,
         color: 'primary',
       },
       {
         id: 'orders',
         title: i18n.t('scm.dashboard_page.k12'),
-        value:
-          realtime?.pending_purchase_orders?.toString() ??
-          overview?.pending_orders?.toString() ??
-          '0',
+        value: String(kpi?.purchase.total_orders ?? 0),
+        subtitle: `${i18n.t('scm.dashboard_page.month_orders')} ${kpi?.purchase.month_orders ?? 0}`,
         icon: <ShoppingCart size={24} />,
         color: 'success',
+      },
+      {
+        id: 'pendingOrders',
+        title: i18n.t('scm.dashboard_page.pending_orders'),
+        value: String(kpi?.purchase.pending_orders ?? 0),
+        icon: <ClipboardCheck size={24} />,
+        color: 'warning',
       },
       {
         id: 'pendingInbound',
@@ -224,24 +210,26 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'lowStock',
         title: i18n.t('scm.dashboard_page.k35'),
-        value: realtime?.low_stock_items?.toString() ?? '0',
+        value: String(kpi?.inventory.low_stock ?? 0),
+        subtitle: `${i18n.t('scm.dashboard_page.zero_stock')} ${kpi?.inventory.zero_stock ?? 0}`,
         icon: <AlertTriangle size={24} />,
         color: 'error',
       },
       {
         id: 'turnover',
         title: i18n.t('scm.dashboard_page.k14'),
-        value: overview?.inventory_turnover_rate?.toFixed(1) ?? '0',
+        value: (kpi?.inventory.turnover_rate ?? 0).toFixed(2),
+        subtitle: `${i18n.t('scm.dashboard_page.turnover_basis')} ¥${Number(
+          kpi?.inventory.outbound_value_90d ?? 0
+        ).toLocaleString()}`,
         icon: <RefreshCw size={24} />,
         color: 'info',
       },
       {
         id: 'turnoverDays',
         title: i18n.t('scm.dashboard_page.k37'),
-        value: turnoverDaysStat
-          ? `${turnoverDaysStat.overall_turnover_days.toFixed(0)} ${i18n.t(
-              'scm.dashboard_page.k39'
-            )}`
+        value: kpi?.inventory.turnover_days
+          ? `${kpi.inventory.turnover_days.toFixed(0)} ${i18n.t('scm.dashboard_page.k39')}`
           : '—',
         icon: <RefreshCw size={24} />,
         color: 'info',
@@ -249,43 +237,40 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'quality',
         title: i18n.t('scm.dashboard_page.k16'),
-        value: `${overview?.quality_pass_rate || 0}%`,
+        value: `${kpi?.quality.pass_rate ?? 0}%`,
+        subtitle: `${i18n.t('scm.dashboard_page.inspected')} ${kpi?.quality.passed ?? 0}/${
+          kpi?.quality.inspected ?? 0
+        } · ${i18n.t('scm.dashboard_page.pending')} ${kpi?.quality.pending ?? 0}`,
         icon: <ClipboardCheck size={24} />,
         color: 'warning',
       },
       {
         id: 'delivery',
         title: i18n.t('scm.dashboard_page.k18'),
-        value: `${overview?.on_time_delivery_rate || 0}%`,
+        value: `${kpi?.delivery.on_time_rate ?? 0}%`,
+        subtitle: `${i18n.t('scm.dashboard_page.delivered')} ${kpi?.delivery.delivered ?? 0}/${
+          kpi?.delivery.total ?? 0
+        }`,
         icon: <Truck size={24} />,
         color: 'success',
       },
       {
         id: 'completion',
         title: t('scm.dashboard_page.k20'),
-        value: `${overview?.order_completion_rate || 0}%`,
+        value: `${kpi?.purchase.completion_rate ?? 0}%`,
+        subtitle: `${i18n.t('scm.dashboard_page.k43')} ${kpi?.purchase.completed_orders ?? 0}`,
         icon: <TrendingUp size={24} />,
         color: 'primary',
       },
       {
-        id: 'pendingInspection',
-        title: t('scm.dashboard_page.k22'),
-        value:
-          realtime?.pending_inspections?.toString() ??
-          overview?.pending_inspection_count?.toString() ??
-          '0',
-        icon: <Package size={24} />,
-        color: 'error',
-      },
-      {
         id: 'monthAmount',
         title: t('scm.dashboard_page.k24'),
-        value: `¥${(overview?.total_amount_month || 0).toLocaleString()}`,
+        value: `¥${Number(kpi?.purchase.month_amount ?? 0).toLocaleString('zh-CN')}`,
         icon: <DollarSign size={24} />,
         color: 'info',
       },
     ],
-    [overview, turnoverDaysStat, t]
+    [kpi, realtime, t]
   );
 
   const charts: ChartCard[] = useMemo(

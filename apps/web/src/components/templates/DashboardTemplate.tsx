@@ -111,6 +111,8 @@ export interface ChartConfig {
   height?: number;
   loading?: boolean;
   emptyText?: string;
+  /** 现成图表节点（旧页面传 ChartCard.chart）。有此值时直接渲染，不再看 data */
+  node?: React.ReactNode;
 }
 
 export interface DataTableColumn {
@@ -300,6 +302,26 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
             width='100%'
             height={height}
           />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // 现成图表节点优先：旧页面用 chart={<LazyChart/>} 传图，data 为空不能判成空态
+  if (config.node) {
+    return (
+      <Card
+        variant='outlined'
+        sx={{ borderRadius: 3, height: '100%' }}
+      >
+        <CardContent sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <Typography
+            variant='subtitle2'
+            sx={{ fontWeight: 600, mb: 1 }}
+          >
+            {title}
+          </Typography>
+          <Box sx={{ flex: 1, minHeight: height }}>{config.node}</Box>
         </CardContent>
       </Card>
     );
@@ -771,6 +793,9 @@ const legacyChartToConfig = (c: ChartCard): ChartConfig => ({
   yField: 'value',
   height: c.height,
   loading: c.loading,
+  // 16 个仪表盘页把图表写成 chart={<LazyChart .../>}，此前这里被丢弃，
+  // 于是这些页面全部走 data 为空 → 「暂无数据」。透传后由 PlaceholderChart 直接渲染。
+  node: c.chart,
 });
 
 export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({

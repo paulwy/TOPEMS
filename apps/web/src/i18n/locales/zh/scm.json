@@ -64,7 +64,7 @@
   "scm.dashboard_page.k23": "今日",
   "scm.dashboard_page.k24": "本月采购额",
   "scm.dashboard_page.k25": "较上月",
-  "scm.dashboard_page.k26": "供应商采购量",
+  "scm.dashboard_page.k26": "供应商采购额（元）",
   "scm.dashboard_page.k27": "每周采购趋势",
   "scm.dashboard_page.k28": "采购类型分布",
   "scm.dashboard_page.k29": "新增供应商",
@@ -1476,5 +1476,14 @@
   "scm.scm_overview_page.inventory_by_warehouse_hint": "按仓库汇总当前库存金额",
   "scm.scm_overview_page.delivery_overdue": "逾期送货预约",
   "scm.scm_overview_page.delivery_pending": "待审批",
-  "scm.scm_overview_page.delivery_due_7d": "7 天内到期"
+  "scm.scm_overview_page.delivery_due_7d": "7 天内到期",
+  "scm.dashboard_page.supplier_total": "供应商总数",
+  "scm.dashboard_page.month_orders": "本月新增",
+  "scm.dashboard_page.pending_orders": "待审批订单",
+  "scm.dashboard_page.zero_stock": "零库存",
+  "scm.dashboard_page.turnover_basis": "近90天出库额",
+  "scm.dashboard_page.inspected": "已检",
+  "scm.dashboard_page.delivered": "已交付",
+  "scm.dashboard_page.k43": "已完成",
+  "scm.dashboard_page.pending": "待检"
 }

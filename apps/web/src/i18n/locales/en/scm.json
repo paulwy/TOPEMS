@@ -64,7 +64,7 @@
   "scm.dashboard_page.k23": "Today",
   "scm.dashboard_page.k24": "This Month's Purchase Amount",
   "scm.dashboard_page.k25": "Vs Last Month",
-  "scm.dashboard_page.k26": "Supplier Procurement Amount",
+  "scm.dashboard_page.k26": "Supplier Purchase Amount (CNY)",
   "scm.dashboard_page.k27": "Weekly Procurement Trend",
   "scm.dashboard_page.k28": "Procurement Type Distribution",
   "scm.dashboard_page.k29": "Add Supplier",
@@ -2345,5 +2345,14 @@
   "scm.scm_overview_page.inventory_by_warehouse_hint": "Current inventory value grouped by warehouse",
   "scm.scm_overview_page.delivery_overdue": "Overdue delivery appointments",
   "scm.scm_overview_page.delivery_pending": "pending",
-  "scm.scm_overview_page.delivery_due_7d": "due in 7 days"
+  "scm.scm_overview_page.delivery_due_7d": "due in 7 days",
+  "scm.dashboard_page.supplier_total": "Total suppliers",
+  "scm.dashboard_page.month_orders": "New this month",
+  "scm.dashboard_page.pending_orders": "Pending approval",
+  "scm.dashboard_page.zero_stock": "Zero stock",
+  "scm.dashboard_page.turnover_basis": "Outbound (90d)",
+  "scm.dashboard_page.inspected": "Inspected",
+  "scm.dashboard_page.delivered": "Delivered",
+  "scm.dashboard_page.k43": "Completed",
+  "scm.dashboard_page.pending": "Pending"
 }
