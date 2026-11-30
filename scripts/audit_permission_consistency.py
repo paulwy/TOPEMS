@@ -102,9 +102,59 @@ def _strip_test_modules(text: str) -> str:
     return text[:m.start()] if m else text
 
 
+def _module_code_map() -> dict:
+    """ModuleCode::Mes => "mes"（以 shared-auth 的 as_str 为唯一真源）。"""
+    path = os.path.join(ROOT, 'lib', 'shared-auth', 'src', 'permission.rs')
+    try:
+        text = open(path, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return {}
+    return {m.group(1): m.group(2)
+            for m in re.finditer(r'ModuleCode::(\w+)\s*=>\s*"([a-z_]+)"', text)}
+
+
+ENUM_MAP_RE = re.compile(
+    r'\w+Permission::(\w+)\s*=>\s*\{?\s*SharedModulePermission::new\(\s*'
+    r'ModuleCode::(\w+)\s*,\s*PermissionAction::(\w+)\s*\)')
+ENUM_USE_RE = re.compile(r'\b\w*Permission::(\w+)')
+
+
+def load_enum_permission_maps() -> tuple[dict, dict]:
+    """枚举式权限校验 → 码。
+
+    后端大量用 `check_permission(&pool, &claims, &ModulePermission::EquipmentWrite)`，
+    码是从 `svc/<svc>/src/shared/permission.rs` 的 to_shared() 映射推出来的
+    （`mes:write`），调用点本身没有字面量。只按字符串扫会漏掉整批校验，
+    把"用模块级粗码加强制"误判成"从未使用"。
+
+    返回 (per_svc, variant→codes)；per_svc 用于让同名 variant 走本服务的映射。
+    """
+    modmap = _module_code_map()
+    per_svc: dict[str, dict[str, str]] = {}
+    for path in _iter_files('svc', ('.rs',)):
+        if not path.replace(os.sep, '/').endswith('src/shared/permission.rs'):
+            continue
+        svc = os.path.relpath(path, ROOT).split(os.sep)[1]
+        try:
+            text = open(path, encoding='utf-8', errors='replace').read()
+        except OSError:
+            continue
+        table = {}
+        for m in ENUM_MAP_RE.finditer(text):
+            variant, module, action = m.group(1), m.group(2), m.group(3)
+            table[variant] = f'{modmap.get(module, module.lower())}:{action.lower()}'
+        per_svc[svc] = table
+    variant_codes: dict[str, set] = {}
+    for table in per_svc.values():
+        for variant, code in table.items():
+            variant_codes.setdefault(variant, set()).add(code)
+    return per_svc, variant_codes
+
+
 def scan_backend() -> dict:
     """扫描 BE 强制点。test 代码单独统计，不进门禁；OpenAPI 注解另算一类。"""
     prod, tests, annotations = {}, {}, {}
+    per_svc, variant_codes = load_enum_permission_maps()
     files = list(_iter_files('svc', ('.rs',))) + list(_iter_files('lib', ('.rs',)))
     for path in files:
         try:
@@ -114,6 +164,8 @@ def scan_backend() -> dict:
         rel = os.path.relpath(path, ROOT)
         is_test = '/tests/' in '/' + rel or rel.endswith('_test.rs') or 'tests.rs' in rel
         text = raw if is_test else _strip_test_modules(raw)
+        svc = rel.split(os.sep)[1] if rel.startswith('svc' + os.sep) else ''
+        svc_table = per_svc.get(svc, {})
         for m in SECURITY_ATTR_RE.finditer(text):
             for lit in LITERAL_RE.findall(m.group(1)):
                 if CODE_RE.match(lit):
@@ -125,6 +177,18 @@ def scan_backend() -> dict:
                         continue
                     bucket = tests if is_test else prod
                     bucket.setdefault(lit, set()).add(rel)
+                # 枚举形式：&ModulePermission::EquipmentWrite / MesPermission::X.to_shared()
+                for m in ENUM_USE_RE.finditer(body):
+                    variant = m.group(1)
+                    code = svc_table.get(variant)
+                    if code is None:
+                        candidates = variant_codes.get(variant, set())
+                        # 只在全局无歧义时兜底，避免把 a 服务的同名 variant 记到 b 服务
+                        if len(candidates) != 1:
+                            continue
+                        code = next(iter(candidates))
+                    bucket = tests if is_test else prod
+                    bucket.setdefault(code, set()).add(rel)
     return {
         'prod': {k: sorted(v) for k, v in prod.items()},
         'test': {k: sorted(v) for k, v in tests.items()},
