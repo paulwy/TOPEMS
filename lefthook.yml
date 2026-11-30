@@ -893,6 +893,14 @@ pre-push:
       glob: '{svc/**,lib/**,apps/web/src/**,docs/database/status-liveness-2026-11-30.*}'
       run: python3 scripts/audit-status-liveness.py --check
 
+    # [Gate STATUS-CANDIDATES] migrations_deferred 里的状态约束草稿必须与 evidence json 同步。
+    # 草稿是拿去给业务逐行签字的东西，evidence 改了（A/C 级增减、值集变动）而草稿没重生成，
+    # 就会出现「业务签的是旧值集」。这条只在 pre-push 跑，不连库。
+    status-candidates:
+      tags: database documentation
+      glob: '{docs/database/status-evidence-2026-11-30.json,docs/database/status-check-candidates-2026-11-30.*,migrations_deferred/**}'
+      run: python3 scripts/gen-status-check-candidates.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

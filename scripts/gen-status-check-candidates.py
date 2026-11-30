@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""把 status-evidence 的 A/C 级口径写成候选迁移，放在 migrations_deferred/ 等业务点头。
+
+为什么不直接进 database/migrations/
+------------------------------------
+A 级是「代码这么说」，不等于「业务认这个」。批量上约束一旦口径错了，业务写第一个
+新状态就会被 CHECK 拒掉（B1 回退 330 个 borrowed 就是这么踩的）。所以这里的产物是
+**草稿**：`ADD CONSTRAINT ... NOT VALID` 只对未来写入生效，历史行不校验；等业务
+确认值集、人肉看过一遍数据分布，再把它挪进 database/migrations/ 并追加 VALIDATE。
+
+产物
+----
+  migrations_deferred/20261203000001_status_check_candidates.sql
+  docs/database/status-check-candidates-2026-11-30.md   （给人看的确认清单）
+
+用法
+----
+  python3 scripts/gen-status-check-candidates.py --write
+  python3 scripts/gen-status-check-candidates.py --check   # sql/md 与 evidence json 是否同步
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
+OUT_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
+OUT_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
+CNAME_MAX = 63
+
+
+def load() -> tuple[list[dict], list[dict]]:
+    d = json.loads(EVIDENCE.read_text(encoding='utf-8'))
+    return d.get('A_confirmed', []), d.get('C_single', [])
+
+
+def values_of(item: dict) -> list[str]:
+    """取该列所有证据来源的并集，保持稳定顺序。"""
+    seen: list[str] = []
+    for ev in item.get('evidence', []):
+        for v in ev.get('values', []):
+            if v not in seen:
+                seen.append(v)
+    return seen
+
+
+def cname(item: dict) -> str:
+    return f"ck_{item['table']}_{item['column']}_sc"[:CNAME_MAX]
+
+
+def lit(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+def render_sql(a: list[dict], c: list[dict]) -> str:
+    L = ['-- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束',
+         '-- 生成：python3 scripts/gen-status-check-candidates.py --write',
+         '-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 13 / C 级 12）',
+         '--',
+         '-- 使用方式：',
+         '--   1. 业务逐行确认值集（清单 docs/database/status-check-candidates-2026-11-30.md）',
+         '--   2. 挪进 database/migrations/ 并把版本号改成当前账本之后',
+         '--   3. 先跑 NOT VALID（本文件内容），再单独 VALIDATE，确认历史行没有违例',
+         '--',
+         '-- 全部用 NOT VALID：对既有行不做校验，只拦未来写入。空表上这是唯一安全的加法；',
+         '-- 有数据的列（hrm.employees 等）必须等 VALIDATE 通过才算真正落地。',
+         '']
+
+    for title, items in (('A 级 · 模块声明为该列唯一值源', a), ('C 级 · 单源线索，需业务复核', c)):
+        if not items:
+            continue
+        L += [f'-- {"=" * 70}', f'-- {title}（{len(items)} 列）', f'-- {"=" * 70}', '']
+        for it in items:
+            vals = values_of(it)
+            if not vals:
+                continue
+            L += [f"-- {it['key']}  ← {it['evidence'][0]['where'] if it.get('evidence') else '?'}"]
+            L.append(f"ALTER TABLE {it['schema']}.{it['table']}")
+            L.append(f"    ADD CONSTRAINT {cname(it)}")
+            L.append(f"    CHECK ({it['column']} IN ({', '.join(lit(v) for v in vals)})) NOT VALID;")
+            L.append(f"-- ALTER TABLE {it['schema']}.{it['table']} VALIDATE CONSTRAINT {cname(it)};")
+            L.append('')
+    return '\n'.join(L)
+
+
+def render_md(a: list[dict], c: list[dict]) -> str:
+    total = len(a) + len(c)
+    L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
+         f'来自 `docs/database/status-evidence-2026-11-30.md` 的 A/C 两级，共 {total} 列。'
+         '对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。', '',
+         '确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，'
+         '有异议直接写出正确值集——不需要重新描述业务，只要纠偏。', '']
+
+    for title, items, note in (
+        ('A 级 · 可直接点头（13 列）', a,
+         '模块头声明「该列唯一值源」，且归属服务的写入 SQL 里没有词表外字面量（已机械校验）。'),
+        ('C 级 · 单源线索（12 列）', c,
+         '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
+    ):
+        if not items:
+            continue
+        L += [f'## {title}', '', note, '',
+              '| # | 列 | 候选值集 | 依据 | 确认 |', '| --- | --- | --- | --- | --- |']
+        for i, it in enumerate(items, 1):
+            vals = ', '.join(f'`{v}`' for v in values_of(it))
+            where = it['evidence'][0]['where'] if it.get('evidence') else '—'
+            L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` | ☐ |")
+        L.append('')
+
+    L += ['## 复跑', '', '```bash', 'python3 scripts/gen-status-check-candidates.py --write',
+          'python3 scripts/gen-status-check-candidates.py --check', '```', '',
+          '`--check` 比对生成结果与已存文件，evidence json 变了而草稿没跟着变就 FAIL。', '']
+    return '\n'.join(L)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--check', action='store_true')
+    args = ap.parse_args()
+
+    a, c = load()
+    sql, md = render_sql(a, c), render_md(a, c)
+
+    if args.check:
+        fails = []
+        for path, text in ((OUT_SQL, sql), (OUT_MD, md)):
+            if not path.exists():
+                fails.append(f'缺少 {path.relative_to(ROOT)}')
+            elif path.read_text(encoding='utf-8') != text:
+                fails.append(f'{path.relative_to(ROOT)} 与 evidence json 不同步')
+        if fails:
+            print(f'[candidates] FAIL {len(fails)} 处：', file=sys.stderr)
+            for f in fails:
+                print(f'  - {f}', file=sys.stderr)
+            print('[candidates] 重跑 --write', file=sys.stderr)
+            return 1
+        print(f'[candidates] PASS 候选 {len(a) + len(c)} 列与 evidence 一致')
+        return 0
+
+    if args.write:
+        OUT_SQL.parent.mkdir(exist_ok=True)
+        OUT_SQL.write_text(sql, encoding='utf-8')
+        OUT_MD.write_text(md, encoding='utf-8')
+        print(f'[candidates] 已写 {OUT_SQL.relative_to(ROOT)}（{len(a) + len(c)} 列）')
+        print(f'[candidates] 已写 {OUT_MD.relative_to(ROOT)}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
