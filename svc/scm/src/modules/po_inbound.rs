@@ -71,6 +71,16 @@ pub struct PurchaseInboundOverview {
     pub recent: Vec<InboundTransferLine>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/purchase-orders/inbound-overview",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-orders"
+)]
 pub async fn inbound_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
