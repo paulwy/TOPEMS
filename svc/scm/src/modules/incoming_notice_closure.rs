@@ -161,6 +161,17 @@ async fn first_inbound_number(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/incoming-notices/{id}/closure",
+    params(("id" = uuid::Uuid, Path, description = "单据 ID")),
+    responses(
+        (status = 200, description = "到货通知闭环进度", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn closure(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -262,6 +273,18 @@ pub async fn closure(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-notices/{id}/confirm-arrival",
+    params(("id" = uuid::Uuid, Path, description = "单据 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "确认到货", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn confirm_arrival(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -354,6 +377,18 @@ pub async fn confirm_arrival(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-notices/{id}/assign-warehouse",
+    params(("id" = uuid::Uuid, Path, description = "单据 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "指定收货仓库", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn assign_warehouse(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
