@@ -29,6 +29,7 @@ import { supplierAdmissionApi } from './supplierAdmission';
 import { supplierOnboardingApi } from './supplierOnboarding';
 import { scmSettingsApi } from './settings';
 import { settingsPolicyApi } from './settingsPolicy';
+import { supplierQuotaApi } from './supplierQuota';
 import { supplierProductApi } from './supplierProduct';
 
 export * from './types';
@@ -97,6 +98,14 @@ export type {
 } from './supplierOnboarding';
 export { scmSettingsApi } from './settings';
 export { settingsPolicyApi } from './settingsPolicy';
+export { supplierQuotaApi } from './supplierQuota';
+export type {
+  MaterialQuota,
+  QuotaOverview,
+  QuotaSummary,
+  QuotaSupplierRow,
+  SaveAllocationsResult,
+} from './supplierQuota';
 export type {
   PolicyBundle,
   PolicyImpact,
@@ -137,6 +146,7 @@ export const scmApi = {
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,
   settingsPolicy: settingsPolicyApi,
+  supplierQuota: supplierQuotaApi,
 
   health: async (): Promise<ApiResponse<string>> => {
     return apiClient.scm.get('/health');

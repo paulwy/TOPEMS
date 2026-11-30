@@ -450,6 +450,17 @@ pub async fn load_threshold_policy(txn: &mut sqlx::PgConnection, tenant: Uuid) -
     }
 }
 
+/// 供供应商配额模块使用：读当前配额模板（未配置时用默认值）。
+pub async fn load_quota_policy(txn: &mut sqlx::PgConnection, tenant: Uuid) -> QuotaPolicy {
+    match load_scope(txn, tenant, SCOPE_QUOTA).await {
+        Ok(values) => build_quota(&values),
+        Err(e) => {
+            tracing::warn!("读取配额模板失败，使用默认值: {}", e);
+            QuotaPolicy::default()
+        }
+    }
+}
+
 fn build_sourcing(values: &HashMap<String, String>) -> SourcingPolicy {
     let d = SourcingPolicy::default();
     SourcingPolicy {

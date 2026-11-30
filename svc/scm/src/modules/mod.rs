@@ -56,6 +56,7 @@ pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
 pub mod supplier_onboarding;
 pub mod supplier_product;
+pub mod supplier_quota;
 pub mod supplier_quote_status;
 pub mod supplier_status;
 pub mod supply_chain_dashboard;
@@ -134,4 +135,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(sync_records::create_routes())
         .merge(settings::create_routes())
         .merge(settings_policy::create_routes())
+        .merge(supplier_quota::create_routes())
 }

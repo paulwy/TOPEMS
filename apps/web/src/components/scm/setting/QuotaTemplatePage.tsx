@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { usePolicyForm } from './usePolicyForm';
 import PolicyImpactPanel from './PolicyImpactPanel';
+import SupplierQuotaPanel from './SupplierQuotaPanel';
 
 const CATEGORY = 'quota_template';
 
@@ -50,6 +51,12 @@ export const QuotaTemplatePage: React.FC = () => {
       id: 'impact',
       title: '影响面',
       content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
+    {
+      id: 'material_quota',
+      title: '物料配额',
+      description: '同一物料的多家供应商按配额分配采购份额，合计需为 100%。',
+      content: <SupplierQuotaPanel />,
     },
   ];
 
