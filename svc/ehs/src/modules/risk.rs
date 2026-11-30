@@ -239,11 +239,11 @@ pub async fn create_risk(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
     let _now = chrono::Utc::now().to_rfc3339();
-    let title = req
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("未命名风险")
-        .to_string();
+    // title 必填：空体 {} 之前会落一条「未命名风险」脏记录。
+    let title = match req.get("title").and_then(|v| v.as_str()) {
+        Some(t) if !t.trim().is_empty() => t.trim().to_string(),
+        _ => return ApiResponse::bad_request("风险标题不能为空"),
+    };
     if let Some(raw) = req.get("status").and_then(|v| v.as_str()) {
         match RiskStatus::from_db_str(raw) {
             Some(RiskStatus::Identified) => {}

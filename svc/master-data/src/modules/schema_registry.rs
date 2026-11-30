@@ -314,12 +314,15 @@ pub async fn get_schema(
             "code": 200,
             "data": s,
         }))),
-        None => Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": None::<Value>,
-            "message": "Schema not found",
-        }))),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": None::<Value>,
+                "message": "Schema 不存在",
+            })),
+        )),
     }
 }
 
@@ -520,12 +523,15 @@ pub async fn update_schema(
             "code": 200,
             "data": s,
         }))),
-        None => Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": None::<Value>,
-            "message": "Schema not found",
-        }))),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": None::<Value>,
+                "message": "Schema 不存在",
+            })),
+        )),
     }
 }
 
@@ -593,12 +599,15 @@ pub async fn delete_schema(
     };
 
     if result.rows_affected() == 0 {
-        return Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": { "deleted": false },
-            "message": "Schema not found",
-        })));
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": { "deleted": false },
+                "message": "Schema 不存在",
+            })),
+        ));
     }
 
     Ok(Json(json!({
@@ -657,12 +666,15 @@ pub async fn create_data(
     let schema = match get_schema_def(&mut db_scope, &scope, id).await {
         Ok(s) => s,
         Err((StatusCode::NOT_FOUND, _)) => {
-            return Ok(Json(json!({
-                "success": true,
-                "code": 200,
-                "data": null,
-                "message": "Schema not found",
-            })));
+            return Err((
+                StatusCode::NOT_FOUND,
+                Json(json!({
+                    "success": false,
+                    "code": 404,
+                    "data": null,
+                    "message": "Schema 不存在",
+                })),
+            ));
         }
         Err(e) => return Err(e),
     };
@@ -776,7 +788,7 @@ pub async fn list_data(
                     "total_pages": 0,
                     "schema": null,
                 },
-                "message": "Schema not found",
+                "message": "Schema 不存在",
             })));
         }
         Err(e) => return Err(e),
@@ -944,12 +956,15 @@ pub async fn get_data(
                 "updated_at": updated_at,
             }
         }))),
-        None => Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": None::<Value>,
-            "message": "Record not found",
-        }))),
+        None => Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": None::<Value>,
+                "message": "记录不存在",
+            })),
+        )),
     }
 }
 
@@ -1028,12 +1043,15 @@ pub async fn update_data(
     };
 
     if result.rows_affected() == 0 {
-        return Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": { "updated": false },
-            "message": "Record not found",
-        })));
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": { "updated": false },
+                "message": "记录不存在",
+            })),
+        ));
     }
 
     Ok(Json(json!({
@@ -1115,12 +1133,15 @@ pub async fn delete_data(
     };
 
     if result.rows_affected() == 0 {
-        return Ok(Json(json!({
-            "success": true,
-            "code": 200,
-            "data": { "deleted": false },
-            "message": "Record not found",
-        })));
+        return Err((
+            StatusCode::NOT_FOUND,
+            Json(json!({
+                "success": false,
+                "code": 404,
+                "data": { "deleted": false },
+                "message": "记录不存在",
+            })),
+        ));
     }
 
     Ok(Json(json!({
@@ -1154,7 +1175,7 @@ async fn get_schema_def(
         })?
         .ok_or((
             StatusCode::NOT_FOUND,
-            Json(json!({ "success": false, "message": "Schema not found" })),
+            Json(json!({ "success": false, "message": "Schema 不存在" })),
         ))
 }
 

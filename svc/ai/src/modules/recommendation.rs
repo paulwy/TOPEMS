@@ -150,9 +150,14 @@ pub async fn recommend_documents(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "文档推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("文档推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("文档推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 
@@ -187,9 +192,14 @@ pub async fn recommend_opportunities(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "商机推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("商机推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("商机推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 
@@ -224,9 +234,14 @@ pub async fn recommend_knowledge(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "知识推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("知识推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("知识推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 

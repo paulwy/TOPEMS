@@ -165,14 +165,14 @@ pub async fn list_accounting_subjects(
         Some(txn) => txn,
         None => {
             tracing::error!("创建会计科目查询作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建会计科目查询作用域失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
 
@@ -185,7 +185,7 @@ pub async fn list_accounting_subjects(
         Ok(rows) => rows.first().copied().unwrap_or(0),
         Err(e) => {
             tracing::error!("查询会计科目总数失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
 
@@ -208,7 +208,7 @@ pub async fn list_accounting_subjects(
         Ok(items) => items,
         Err(e) => {
             tracing::error!("查询会计科目列表失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     Json(ApiResponse::success(PaginatedAccountingSubjects {
@@ -246,14 +246,14 @@ pub async fn get_accounting_subject(
         Some(txn) => txn,
         None => {
             tracing::error!("创建会计科目查询作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建会计科目查询作用域失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     let result = sqlx::query_as::<_, AccountingSubject>(sqlx::AssertSqlSafe(sql))
@@ -262,10 +262,10 @@ pub async fn get_accounting_subject(
         .await;
     match result {
         Ok(Some(subject)) => Json(ApiResponse::success(subject)),
-        Ok(None) => Json(ApiResponse::error("会计科目不存在")),
+        Ok(None) => Json(ApiResponse::not_found("会计科目不存在")),
         Err(e) => {
             tracing::error!("查询会计科目失败: {}", e);
-            Json(ApiResponse::error("查询失败"))
+            Json(ApiResponse::server_error("查询失败"))
         }
     }
 }
@@ -366,14 +366,14 @@ pub async fn update_accounting_subject(
         Some(txn) => txn,
         None => {
             tracing::error!("创建会计科目查询作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     let mut read_scope = match state.db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建会计科目查询作用域失败: {}", e);
-            return Json(ApiResponse::error("查询失败"));
+            return Json(ApiResponse::server_error("查询失败"));
         }
     };
     let existing: Option<AccountingSubject> =
@@ -385,13 +385,13 @@ pub async fn update_accounting_subject(
             Ok(s) => s,
             Err(e) => {
                 tracing::error!("查询会计科目失败: {}", e);
-                return Json(ApiResponse::error("查询失败"));
+                return Json(ApiResponse::server_error("查询失败"));
             }
         };
     drop(read_scope);
 
     let Some(existing) = existing else {
-        return Json(ApiResponse::error("会计科目不存在"));
+        return Json(ApiResponse::not_found("会计科目不存在"));
     };
 
     let name = req.name.unwrap_or(existing.name);
@@ -462,14 +462,14 @@ pub async fn delete_accounting_subject(
         Some(txn) => txn,
         None => {
             tracing::error!("创建会计科目写入作用域失败: 请求事务缺失");
-            return Json(ApiResponse::error("删除失败"));
+            return Json(ApiResponse::server_error("删除失败"));
         }
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("创建会计科目写入作用域失败: {}", e);
-            return Json(ApiResponse::error("删除失败"));
+            return Json(ApiResponse::server_error("删除失败"));
         }
     };
     let result = sqlx::query(sqlx::AssertSqlSafe(sql))
@@ -483,12 +483,12 @@ pub async fn delete_accounting_subject(
                     serde_json::json!({"id": id.to_string()}),
                 ))
             } else {
-                Json(ApiResponse::error("会计科目不存在"))
+                Json(ApiResponse::not_found("会计科目不存在"))
             }
         }
         Err(e) => {
             tracing::error!("删除会计科目失败: {}", e);
-            Json(ApiResponse::error("删除失败"))
+            Json(ApiResponse::server_error("删除失败"))
         }
     }
 }
