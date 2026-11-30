@@ -63,11 +63,6 @@
     },
     {
       "method": "POST",
-      "path": "/api/lims/samples/lifecycle-event",
-      "reason": "后端真实写入端为 POST /api/lims/samples/lifecycle（实测 405=存在、只收 POST），前端写成 /samples/lifecycle-event；未加别名，避免同一语义两个入口，需前端改路径或后端确认后再统一"
-    },
-    {
-      "method": "POST",
       "path": "/api/mobile/approvals/batch/approve",
       "reason": "移动审批批量化需要工作流引擎的单据模型（审批实例/任务表），当前 mobile 只有代理到流程服务的只读视图"
     },
