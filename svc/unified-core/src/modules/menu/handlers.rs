@@ -635,7 +635,7 @@ pub async fn get_menu(
 /// 唯一约束冲突（SQLSTATE 23505）判定。
 ///
 /// 菜单 code 自 2026-11-30 起有全局唯一索引 `uq_core_menus_global_code`
-/// （`deleted_at IS NULL` 谓词），同一 code 第二次写入必然撞 23505。
+/// （谓词 `tenant_id IS NULL AND deleted_at IS NULL`），同一全局 code 第二次写入必然撞 23505。
 /// 不映射的话，前端只会拿到 500 "服务器错误"，用户看不出是"编码重复"。
 /// 与 `modules/iam/role.rs::is_unique_violation` 同一口径。
 fn is_unique_violation(err: &sqlx::Error) -> bool {
@@ -645,7 +645,7 @@ fn is_unique_violation(err: &sqlx::Error) -> bool {
 /// 菜单 code 撞全局唯一索引时的响应（409）。
 fn menu_code_conflict() -> ApiResponse<Menu> {
     ApiResponse::from(TopemsError::ResourceAlreadyExists(
-        "菜单编码已存在（code 全局唯一，含已归档/其他租户的全局项）".to_string(),
+        "菜单编码已存在（全局菜单的 code 唯一；租户菜单与已删除项不受此约束）".to_string(),
     ))
 }
 
