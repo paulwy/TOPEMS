@@ -162,7 +162,7 @@ export const ProductionDashboardPage: React.FC = () => {
             id: 'eq-maint',
             level: 'warning',
             source: i18n.t('mes.index.k2'),
-            message: `${stats.maintenance}${i18n.t('pages.index.k0')}`,
+            message: `${stats.maintenance}${i18n.t('mes.index.eq_maint_suffix')}`,
             timestamp: new Date().toISOString(),
           });
         }
@@ -171,7 +171,7 @@ export const ProductionDashboardPage: React.FC = () => {
             id: 'eq-repair',
             level: 'critical',
             source: i18n.t('mes.index.k3'),
-            message: `${stats.pending_repairs}${i18n.t('pages.index.k1')}`,
+            message: `${stats.pending_repairs}${i18n.t('mes.index.eq_repair_suffix')}`,
             timestamp: new Date().toISOString(),
           });
         }
@@ -184,7 +184,7 @@ export const ProductionDashboardPage: React.FC = () => {
           id: 'order-abnormal',
           level: 'critical',
           source: i18n.t('mes.index.k4'),
-          message: `${i18n.t('pages.index.k2')}${abnormalOrders.length}${i18n.t('pages.index.k3')}`,
+          message: `${i18n.t('mes.index.order_abnormal_prefix')}${abnormalOrders.length}${i18n.t('mes.index.order_abnormal_suffix')}`,
           timestamp: new Date().toISOString(),
         });
       }
@@ -201,7 +201,7 @@ export const ProductionDashboardPage: React.FC = () => {
       setLastUpdated(new Date());
       setRefreshStatus('success');
     } catch (err) {
-      apiLogger.error(i18n.t('pages.index.k5'), err);
+      apiLogger.error(i18n.t('mes.index.dashboard_load_error'), err);
       setRefreshStatus('error');
     } finally {
       loadingRef.current = false;
@@ -423,7 +423,7 @@ export const ProductionDashboardPage: React.FC = () => {
               sx={{ color: 'text.secondary' }}
             >
               {refreshStatus === 'loading'
-                ? i18n.t('pages.index.k8')
+                ? i18n.t('mes.index.refreshing')
                 : refreshStatus === 'error'
                   ? i18n.t('mes.index.k21')
                   : i18n.t('mes.index.k22')}
@@ -444,7 +444,7 @@ export const ProductionDashboardPage: React.FC = () => {
               sx={{ color: 'text.secondary' }}
             >
               {lastUpdated
-                ? `${i18n.t('pages.index.k9')}${formatTime(lastUpdated)}`
+                ? `${i18n.t('mes.index.last_updated_prefix')}${formatTime(lastUpdated)}`
                 : i18n.t('mes.index.k23')}
             </Typography>
           </Stack>
@@ -487,9 +487,9 @@ export const ProductionDashboardPage: React.FC = () => {
               {wsStatus === 'connected'
                 ? i18n.t('mes.index.k24')
                 : wsStatus === 'connecting'
-                  ? i18n.t('pages.index.k10')
+                  ? i18n.t('mes.index.ws_connecting')
                   : wsStatus === 'reconnecting'
-                    ? `${i18n.t('pages.index.k11')}${wsReconnectCount})`
+                    ? `${i18n.t('mes.index.ws_reconnecting_prefix')}${wsReconnectCount})`
                     : i18n.t('mes.index.k25')}
             </Typography>
           </Stack>
@@ -537,7 +537,7 @@ export const ProductionDashboardPage: React.FC = () => {
             variant='caption'
             sx={{ color: 'text.secondary' }}
           >
-            {i18n.t('pages.index.k0')} {REFRESH_INTERVAL_MS / 1000}s
+            {i18n.t('mes.index.refresh_interval_label')} {REFRESH_INTERVAL_MS / 1000}s
           </Typography>
         </Stack>
         <Box
@@ -575,14 +575,14 @@ export const ProductionDashboardPage: React.FC = () => {
                   variant='subtitle1'
                   sx={{ fontWeight: 600 }}
                 >
-                  {i18n.t('pages.index.k1')}
+                  {i18n.t('mes.index.chart_output_trend')}
                 </Typography>
               </Stack>
               <Typography
                 variant='caption'
                 sx={{ color: 'text.secondary' }}
               >
-                {i18n.t('pages.index.k1')} {TREND_HOURS} {i18n.t('pages.index.vs_2')}
+                {i18n.t('mes.index.chart_output_trend')} {TREND_HOURS} {i18n.t('pages.index.vs_2')}
               </Typography>
             </Stack>
             <Divider sx={{ mb: 1.5 }} />
@@ -626,7 +626,7 @@ export const ProductionDashboardPage: React.FC = () => {
                   variant='subtitle1'
                   sx={{ fontWeight: 600 }}
                 >
-                  {i18n.t('pages.index.k2')}
+                  {i18n.t('mes.index.chart_equipment_status')}
                 </Typography>
               </Stack>
             </Stack>
@@ -703,14 +703,14 @@ export const ProductionDashboardPage: React.FC = () => {
                 variant='subtitle1'
                 sx={{ fontWeight: 600 }}
               >
-                {i18n.t('pages.index.k3')}
+                {i18n.t('mes.index.chart_ws_utilization')}
               </Typography>
             </Stack>
             <Typography
               variant='caption'
               sx={{ color: 'text.secondary' }}
             >
-              {i18n.t('pages.index.k4')}
+              {i18n.t('mes.index.chart_ws_utilization_desc')}
             </Typography>
           </Stack>
           <Divider sx={{ mb: 1.5 }} />
@@ -741,8 +741,8 @@ export const ProductionDashboardPage: React.FC = () => {
               variant='caption'
               sx={{ color: 'text.secondary' }}
             >
-              {i18n.t('pages.index.k3')} {REFRESH_INTERVAL_MS / 1000} {i18n.t('pages.index.k4')}
-              {wsConnected ? i18n.t('pages.index.websocket_18') : i18n.t('pages.index.k17')}
+              {i18n.t('mes.index.refresh_interval_label')} {REFRESH_INTERVAL_MS / 1000} {i18n.t('mes.index.refresh_unit_sec')}
+              {wsConnected ? i18n.t('mes.index.k24') : i18n.t('mes.index.k25')}
             </Typography>
           </Stack>
         </Box>
