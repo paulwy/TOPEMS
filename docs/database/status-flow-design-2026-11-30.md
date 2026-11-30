@@ -1,13 +1,13 @@
 # 状态流转业务设计初稿（2026-11-30）
 
-覆盖 `status-liveness` 里 code_ready 桶的 61 列——这些表的写入代码已经存在，但从未跑过，所以库里没有数据可以反推口径。本文件不猜业务，只把代码里已经写好的流转**抽出来给人确认**。
+覆盖 `status-liveness` 里 code_ready 桶的 56 列——这些表的写入代码已经存在，但从未跑过，所以库里没有数据可以反推口径。本文件不猜业务，只把代码里已经写好的流转**抽出来给人确认**。
 
 | 指标 | 数量 |
 | --- | --- |
-| 列 | 61 |
-| 有初始值（INSERT 里写死） | 23 |
-| 有迁移边（UPDATE 带前置状态） | 15 |
-| 迁移边总数 | 28 |
+| 列 | 56 |
+| 有初始值（INSERT 里写死） | 19 |
+| 有迁移边（UPDATE 带前置状态） | 13 |
+| 迁移边总数 | 25 |
 | 含「只读不写」值的列 | 0 |
 | 含「从未出现」值的列 | 0 |
 
@@ -60,10 +60,6 @@
 | `gis.spatial_analysis.status` | E2 | — | — | — | — |
 | `gis.warehouse_locations.status` | E2 | — | — | — | — |
 | `hrm.salary_adjustments.approval_status` | E1 | — | — | — | — |
-| `lims.inspection_processes.status` | E2 | `active` | — | `active`、`active` | — |
-| `lims.inspection_records.status` | E2 | — | — | — | — |
-| `lims.inspection_tasks.status` | E1 | `pending`, `in_progress`, `completed` | *→in_progress、*→completed | `pending`、`pending` | — |
-| `lims.instruments.status` | E1 | `active`, `archived` | *→archived | `active`、`active` | — |
 | `lims.lims_inspection_records.status` | E2 | `completed` | — | `completed` | — |
 | `lims.maintenance_records.status` | E2 | — | — | — | — |
 | `lims.qa_lab_instruments.status` | E1 | `normal`, `calibrated` | *→calibrated | `normal` | — |
@@ -80,7 +76,6 @@
 | `lims.qa_lims_sample_barcodes.status` | E2 | `active` | — | `active` | — |
 | `lims.qa_lims_sync_records.status` | E2 | `pending` | *→pending | — | — |
 | `lims.qa_lims_uncertainty_projects.status` | E2 | `draft` | — | `draft` | — |
-| `lims.samples.status` | E1 | `received` | — | `received`、`received` | — |
 | `mes.equipment_inspection_records.overall_status` | E2 | `normal`, `abnormal` | *→abnormal | `normal` | — |
 | `mes.quality_records.quality_status` | E2 | `pass`, `fail` | *→fail | `pass` | — |
 | `mobile.offline_operations.sync_status` | E2 | — | — | — | — |
@@ -133,7 +128,7 @@
 值集：`active`
 
 迁移边：
-- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:1050` · `refresh_datasource()`
+- 任意 → `active` ← `svc/analytics/src/modules/bi/datasource.rs:1063` · `refresh_datasource()`
 
 被判断过（说明有分支语义）：`running`
 
@@ -261,42 +256,6 @@
 
 > 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
 
-### `lims.inspection_processes.status`
-
-值集：`active`
-
-初始值：
-- `active` ← `svc/lims/tests/integration_tests.rs:114` · `test_inspection_record_crud()`
-- `active` ← `svc/lims/tests/integration_tests.rs:216` · `test_inspection_task_crud()`
-
-### `lims.inspection_records.status`
-
-
-> 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
-
-### `lims.inspection_tasks.status`
-
-值集：`pending`、`in_progress`、`completed`
-
-初始值：
-- `pending` ← `svc/lims/tests/integration_tests.rs:122` · `test_inspection_record_crud()`
-- `pending` ← `svc/lims/tests/integration_tests.rs:224` · `test_inspection_task_crud()`
-
-迁移边：
-- 任意 → `in_progress` ← `svc/lims/tests/integration_tests.rs:239` · `test_inspection_task_crud()`
-- 任意 → `completed` ← `svc/lims/tests/integration_tests.rs:244` · `test_inspection_task_crud()`
-
-### `lims.instruments.status`
-
-值集：`active`、`archived`
-
-初始值：
-- `active` ← `svc/lims/tests/integration_tests.rs:68` · `test_instrument_crud()`
-- `active` ← `svc/lims/tests/integration_tests.rs:166` · `test_instrument_calibration_crud()`
-
-迁移边：
-- 任意 → `archived` ← `svc/lims/tests/integration_tests.rs:85` · `test_instrument_crud()`
-
 ### `lims.lims_inspection_records.status`
 
 值集：`completed`
@@ -415,14 +374,6 @@
 
 初始值：
 - `draft` ← `svc/lims/src/modules/uncertainty.rs:402` · `create_project()`
-
-### `lims.samples.status`
-
-值集：`received`
-
-初始值：
-- `received` ← `svc/lims/tests/integration_tests.rs:118` · `test_inspection_record_crud()`
-- `received` ← `svc/lims/tests/integration_tests.rs:220` · `test_inspection_task_crud()`
 
 ### `mes.equipment_inspection_records.overall_status`
 

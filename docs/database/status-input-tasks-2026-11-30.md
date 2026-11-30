@@ -41,7 +41,7 @@
 | `lims.qa_lab_inspection_reports.status` | handler | `svc/lims/src/modules/report.rs:444` `approve_report`<br>`svc/lims/src/modules/report.rs:303` `generate_report` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | `lims.qa_lims_collection_tasks.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs:449` `create_collection_task` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 | `lims.qa_lims_instrument_data.status` | insert_only | `svc/lims/src/modules/instrument_data/collection_tasks.rs:117` `trigger_collection` | 插入时校验；值集确定后可加 NOT VALID 约束 |
-| `lims.qa_lims_method_validations.status` | insert_only | `svc/lims/src/modules/test_method.rs:1241` `create_validation` | 插入时校验；值集确定后可加 NOT VALID 约束 |
+| `lims.qa_lims_method_validations.status` | insert_only | `svc/lims/src/modules/test_method.rs:1259` `create_validation` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 | `lims.qa_lims_parse_rules.status` | insert_only | `svc/lims/src/modules/instrument_data/parse_rules.rs:250` `create_parse_rule` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 | `lims.qa_lims_pt_corrective_actions.status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs:1610` `create_corrective_action` | 插入时校验；值集确定后可加 NOT VALID 约束 |
 | `lims.qa_lims_pt_samples.sample_status` | insert_only | `svc/lims/src/modules/proficiency_testing.rs:896` `receive_sample` | 插入时校验；值集确定后可加 NOT VALID 约束 |

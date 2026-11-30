@@ -339,6 +339,25 @@ def render_md(blocks: list[dict]) -> str:
               '两档吞吐都掉到七成左右，这是行锁持有期变长的直接结果，不是抖动。', '',
               '所以上线后要盯的是**热点 SKU 的 p99**，不是全库平均：绝大多数 SKU 不会被打到 20 并发，'
               '全库平均会把这条成本稀释掉。', '',
+              '## 已门禁化（pre-push 第 50 条）', '',
+              '`scripts/audit-wms-lock-budget.py` 把上面四条判据做成门禁，**不需要维护基线文件**：'
+              '每次运行时在同一次压测里现测 short 形态当基线，再判 long 形态。只在动到 '
+              '`svc/wms/**`、`scripts/wms/**`、`database/migrations/**wms**` 或门禁脚本本身时触发，'
+              '约 16 秒（20 线程 × 3000 事务）；连不上库时输出 SKIP 而非阻塞 push。', '',
+              '```\n'
+              'python3 scripts/audit-wms-lock-budget.py --check\n'
+              '[Gate WMS-LOCK-BUDGET] PASS：p99 10.499 ms → 13.986 ms（1.33×，上限 1.5×）；'
+              '吞吐 9053.7 → 6542.8 TPS（保留 72%，下限 60%）\n'
+              '```', '',
+              '**反向探针（证明它能拦）**：`--probe-degrade 0.01` 往 long 形态的事务里塞两次 '
+              '`pg_sleep(0.01)`，模拟「事务内多两次 I/O」这种真实劣化——', '',
+              '```\n'
+              'python3 scripts/audit-wms-lock-budget.py --check --probe-degrade 0.01\n'
+              '  - p99 10.132 ms → 23.456 ms（2.32×，上限 1.5×）\n'
+              '  - 吞吐 9552.3 → 898.9 TPS（保留 9%，下限 60%）\n'
+              '[Gate WMS-LOCK-BUDGET] FAIL：p99 劣化 2.32× 超过 1.5×；吞吐只剩 9%，低于 60%  （exit 1）\n'
+              '```', '',
+              '首轮不过时会自动加大一倍样本复测一次再判，避免 p99 抖动把「临界通过」误判成失败。', '',
               '## 仍然缺的两项前置', '',
               '1. **独立上线窗口**（DEC-WMS-B-01）：B 路线要改 `svc/wms` 的 W-01..W-10 十处写短事务，'
               '与其它站点的同工作区改动冲突面大，必须独占窗口。',

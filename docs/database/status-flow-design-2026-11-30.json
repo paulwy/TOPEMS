@@ -83,7 +83,7 @@
     {
      "from": "*",
      "to": "active",
-     "where": "svc/analytics/src/modules/bi/datasource.rs:1050",
+     "where": "svc/analytics/src/modules/bi/datasource.rs:1063",
      "fn": "refresh_datasource"
     }
    ],
@@ -347,76 +347,6 @@
    "read_values": []
   },
   {
-   "key": "lims.inspection_processes.status",
-   "tier": "E2",
-   "values": [
-    "active"
-   ],
-   "insert_values": [
-    "active",
-    "active"
-   ],
-   "edges": [],
-   "read_values": []
-  },
-  {
-   "key": "lims.inspection_records.status",
-   "tier": "E2",
-   "values": [],
-   "insert_values": [],
-   "edges": [],
-   "read_values": []
-  },
-  {
-   "key": "lims.inspection_tasks.status",
-   "tier": "E1",
-   "values": [
-    "pending",
-    "in_progress",
-    "completed"
-   ],
-   "insert_values": [
-    "pending",
-    "pending"
-   ],
-   "edges": [
-    {
-     "from": "*",
-     "to": "in_progress",
-     "where": "svc/lims/tests/integration_tests.rs:239",
-     "fn": "test_inspection_task_crud"
-    },
-    {
-     "from": "*",
-     "to": "completed",
-     "where": "svc/lims/tests/integration_tests.rs:244",
-     "fn": "test_inspection_task_crud"
-    }
-   ],
-   "read_values": []
-  },
-  {
-   "key": "lims.instruments.status",
-   "tier": "E1",
-   "values": [
-    "active",
-    "archived"
-   ],
-   "insert_values": [
-    "active",
-    "active"
-   ],
-   "edges": [
-    {
-     "from": "*",
-     "to": "archived",
-     "where": "svc/lims/tests/integration_tests.rs:85",
-     "fn": "test_instrument_crud"
-    }
-   ],
-   "read_values": []
-  },
-  {
    "key": "lims.lims_inspection_records.status",
    "tier": "E2",
    "values": [
@@ -648,19 +578,6 @@
    "read_values": []
   },
   {
-   "key": "lims.samples.status",
-   "tier": "E1",
-   "values": [
-    "received"
-   ],
-   "insert_values": [
-    "received",
-    "received"
-   ],
-   "edges": [],
-   "read_values": []
-  },
-  {
    "key": "mes.equipment_inspection_records.overall_status",
    "tier": "E2",
    "values": [
@@ -808,9 +725,9 @@
   }
  ],
  "stats": {
-  "cols": 61,
-  "edges": 28,
-  "with_insert": 23,
-  "with_edge": 15
+  "cols": 56,
+  "edges": 25,
+  "with_insert": 19,
+  "with_edge": 13
  }
 }

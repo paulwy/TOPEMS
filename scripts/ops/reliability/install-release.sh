@@ -21,7 +21,8 @@ mkdir -p "$BASE/ops"
 log(){ echo "[$(date -Iseconds)] $*"; }
 
 health_ok(){
-  for i in $(seq 1 30); do
+  #SC2034 用不到循环变量，只做次数控制
+  for _ in $(seq 1 30); do
     if curl -fsS --max-time 3 http://127.0.0.1:8099/api/server/health 2>/dev/null | grep -q '"status":"ok"'; then
       return 0
     fi
