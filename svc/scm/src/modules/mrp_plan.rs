@@ -18,6 +18,7 @@ use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
+use topems_shared_db::ScopedTxn;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
@@ -145,7 +146,7 @@ fn is_unique_violation(e: &sqlx::Error) -> bool {
         .unwrap_or(false)
 }
 
-async fn next_plan_no(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String, TopemsError> {
+async fn next_plan_no(txn: &mut ScopedTxn<'_>, tenant: Uuid) -> Result<String, TopemsError> {
     let prefix = format!("MP-{}", Utc::now().format("%Y%m%d"));
     let used: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
@@ -163,7 +164,7 @@ async fn next_plan_no(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<Stri
 }
 
 async fn load_plan(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut ScopedTxn<'_>,
     tenant: Uuid,
     id: Uuid,
 ) -> Result<MrpPlan, TopemsError> {
@@ -208,9 +209,16 @@ pub async fn list_plans(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
     {
@@ -253,7 +261,7 @@ pub async fn list_plans(
     .bind(page_size)
     .bind(offset)
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     {
         Ok(rows) => rows,
@@ -274,7 +282,7 @@ pub async fn list_plans(
     .bind(&search_pattern)
     .bind(&status_filter)
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -306,9 +314,16 @@ pub async fn create_plan(
     Json(req): Json<CreateMrpPlanRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
@@ -347,7 +362,7 @@ pub async fn create_plan(
 
     // 计划号按当日流水生成，并发下可能撞唯一索引：撞了取下一个号重试
     for _ in 0..3 {
-        let plan_no = match next_plan_no(&mut **txn, tenant).await {
+        let plan_no = match next_plan_no(&mut scope, tenant).await {
             Ok(no) => no,
             Err(e) => return ApiResponse::from(e),
         };
@@ -367,7 +382,7 @@ pub async fn create_plan(
             .bind(&req.description)
             .bind(tenant)
             .bind(user_id)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await
         {
             Ok(row) => {
@@ -432,9 +447,16 @@ pub async fn get_plan(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
     {
@@ -445,7 +467,7 @@ pub async fn get_plan(
         Err(e) => return e.0,
     };
 
-    let plan = match load_plan(&mut **txn, tenant, id).await {
+    let plan = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -464,7 +486,7 @@ pub async fn get_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     .unwrap_or_default();
 
@@ -518,9 +540,16 @@ pub async fn update_plan(
     Json(req): Json<UpdateMrpPlanRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
@@ -532,7 +561,7 @@ pub async fn update_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -600,7 +629,7 @@ pub async fn update_plan(
         .bind(&params)
         .bind(id)
         .bind(tenant)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await
     {
         Ok(Some(row)) => row,
@@ -632,9 +661,16 @@ pub async fn delete_plan(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
@@ -646,7 +682,7 @@ pub async fn delete_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -663,7 +699,7 @@ pub async fn delete_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await;
 
     match result {
@@ -691,9 +727,16 @@ pub async fn calculate_plan(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
@@ -706,7 +749,7 @@ pub async fn calculate_plan(
     };
     let locale = Locale::from_headers(&headers).as_sql();
 
-    let plan = match load_plan(&mut **txn, tenant, id).await {
+    let plan = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -726,7 +769,7 @@ pub async fn calculate_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut scope)
     .await
     {
         tracing::error!("清理计划旧建议失败: {}", e);
@@ -736,7 +779,7 @@ pub async fn calculate_plan(
     let req = plan_compute_request(&plan);
     let forecast_days = req.forecast_days.unwrap_or(30);
     let (items_json, batch_no) =
-        match compute_into(&mut **txn, tenant, locale, &req, Some(id)).await {
+        match compute_into(&mut scope, tenant, locale, &req, Some(id)).await {
             Ok(v) => v,
             Err(e) => {
                 tracing::error!("MRP 计划运算失败: {}", e);
@@ -758,7 +801,7 @@ pub async fn calculate_plan(
     .bind(count as i32)
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(Some(row)) => row,
@@ -819,9 +862,16 @@ pub async fn cancel_plan(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
@@ -833,7 +883,7 @@ pub async fn cancel_plan(
         Err(e) => return e.0,
     };
 
-    let existing = match load_plan(&mut **txn, tenant, id).await {
+    let existing = match load_plan(&mut scope, tenant, id).await {
         Ok(plan) => plan,
         Err(e) => return ApiResponse::from(e),
     };
@@ -852,7 +902,7 @@ pub async fn cancel_plan(
     ))
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await
     {
         Ok(Some(row)) => row,

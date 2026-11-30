@@ -261,7 +261,7 @@ pub(crate) fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_j
 /// 走同一套 SQL，口径不会两处漂移。plan_id 为 Some 时本次生成的建议全部归属该计划，
 /// 且清理旧草稿时只清没有归属的那些，不动别的计划已经归档的建议。
 pub(crate) async fn compute_into(
-    txn: &mut sqlx::PgConnection,
+    txn: &mut topems_shared_db::ScopedTxn<'_>,
     tenant: Uuid,
     locale: &str,
     req: &MrpComputeRequest,
@@ -780,8 +780,16 @@ pub async fn compute_mrp(
     let request_data = serde_json::to_value(&req).ok();
     let forecast_days = req.forecast_days.unwrap_or(30);
     let safety_factor = req.safety_stock_factor.unwrap_or(1.2);
+    // §17.2：MRP 计算写路径复用请求事务，先建作用域再把作用域透传给 compute_into。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
+    };
     let (items_json, batch_no) =
-        match compute_into(&mut **txn, tenant_bind, locale, &req, None).await {
+        match compute_into(&mut scope, tenant_bind, locale, &req, None).await {
             Ok((items, batch)) => (items, batch),
             Err(e) => {
                 tracing::error!("MRP计算失败: {}", e);
@@ -813,7 +821,7 @@ pub async fn compute_mrp(
         "SELECT COUNT(*) FROM master_data.materials WHERE deleted_at IS NULL AND COALESCE(status,'active')='active' AND tenant_id = $1::uuid"
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -822,7 +830,7 @@ pub async fn compute_mrp(
         "SELECT COUNT(*) FROM erp.sales_order_items WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days' AND tenant_id = $1::uuid"
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -831,7 +839,7 @@ pub async fn compute_mrp(
         "SELECT COUNT(*) FROM scm.demand_forecast WHERE deleted_at IS NULL AND forecast_date >= CURRENT_DATE AND tenant_id = $1::uuid"
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 

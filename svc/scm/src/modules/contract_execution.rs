@@ -108,9 +108,16 @@ pub async fn contract_execution(
     Path(id): Path<uuid::Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
         Ok(_) => {}
@@ -131,7 +138,7 @@ pub async fn contract_execution(
     ))
     .bind(tenant_bind)
     .bind(id)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let head = match head {
@@ -152,7 +159,7 @@ pub async fn contract_execution(
     ))
     .bind(tenant_bind)
     .bind(id)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let mut by_status = std::collections::BTreeMap::new();
@@ -204,9 +211,16 @@ pub async fn execution_summary(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
         Ok(_) => {}
@@ -231,7 +245,7 @@ pub async fn execution_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = contract_row {
@@ -254,7 +268,7 @@ pub async fn execution_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = order_row {

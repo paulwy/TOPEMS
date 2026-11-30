@@ -126,9 +126,16 @@ pub async fn supply_summary(
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
         Ok(_) => {}
@@ -154,7 +161,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = totals {
@@ -180,7 +187,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = by_category {
@@ -212,7 +219,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = by_warehouse {
@@ -242,7 +249,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = supplier_stats {
@@ -260,7 +267,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     suppliers.with_material_relations = relation_count.unwrap_or(0);
@@ -288,7 +295,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = delivery_stats {
@@ -311,7 +318,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = evaluation_stats {
@@ -335,7 +342,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = purchase_stats {
