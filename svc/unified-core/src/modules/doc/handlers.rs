@@ -203,7 +203,8 @@ pub async fn update_document(
         .update_document(tenant_id, document_id, req, &updated_by)
         .await
     {
-        Ok(document) => ApiResponse::success(document, "更新成功"),
+        Ok(Some(document)) => ApiResponse::success(Some(document), "更新成功"),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_document", e)),
     }
 }
@@ -388,7 +389,8 @@ pub async fn update_template(
     let tenant_id = get_tenant_id_from_claims(&claims);
     let service = TemplateService::new(state.pool.clone());
     match service.update_template(tenant_id, template_id, req).await {
-        Ok(template) => ApiResponse::success(template, "更新成功"),
+        Ok(Some(template)) => ApiResponse::success(Some(template), "更新成功"),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_template", e)),
     }
 }
@@ -539,7 +541,8 @@ pub async fn update_folder(
     let tenant_id = get_tenant_id_from_claims(&claims);
     let service = FolderService::new(state.pool.clone());
     match service.update_folder(tenant_id, folder_id, req).await {
-        Ok(folder) => ApiResponse::success(folder, "更新成功"),
+        Ok(Some(folder)) => ApiResponse::success(Some(folder), "更新成功"),
+        Ok(None) => ApiResponse::not_found("文件夹不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_folder", e)),
     }
 }
