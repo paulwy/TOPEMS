@@ -887,6 +887,19 @@ pre-push:
         fi
         node scripts/check-shadow-copies.mjs --gate
 
+    # [Gate RLS-COVERAGE] 有 tenant_id 却无 RLS 策略（遗留清单 §8）：topems_app 不是表 owner、
+    # 不是 superuser、不走 BYPASSRLS，这类表对它就是跨租户全放行。2026-11-30 已补 13 张、基线清空；
+    # 此后新建带 tenant_id 的表却忘挂策略即阻断。无 DSN 时 SKIP（与其它连库钩子同口径）。
+    rls-coverage:
+      tags: database migrations
+      glob: '{database/migrations/**,scripts/audit-rls-coverage.py,scripts/ci/rls-coverage-baseline.json}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate RLS-COVERAGE] SKIP\033[0m 未配置 DSN，跳过 RLS 覆盖校验\n'
+          exit 0
+        fi
+        python3 scripts/audit-rls-coverage.py --dsn "${TOPEMS_AUDIT_DSN:-dbname=topems_prod}" --gate
+
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
     # 是解析期强依赖，但 Dockerfile.server 曾"不 COPY vendor/"（那条注释只针对 swagger-ui

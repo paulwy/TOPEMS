@@ -1,0 +1,71 @@
+# RLS 覆盖分层（2026-11-30）
+
+> 生成：`python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"`。
+> 回答遗留清单 §8 的「191 张无策略表」到底是什么。
+
+## 结论
+
+- **L1 有 tenant 列却无策略（真裸奔）**：0 张
+- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：15 张
+- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：195 张
+
+口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，不是「策略写了但没生效」这种伪问题。
+
+## L1：有 tenant 列却无策略
+
+无。全库所有带租户列的业务表均已挂策略。
+
+## L2：弃用 / 归档表
+
+| 表 |
+| --- |
+| `flow._deprecated_core_doc_document_versions` |
+| `flow._deprecated_core_doc_documents` |
+| `flow._deprecated_core_doc_folders` |
+| `flow._deprecated_core_doc_templates` |
+| `flow._deprecated_core_flow_categories` |
+| `flow._deprecated_core_master_data_change_log` |
+| `flow._deprecated_core_mdm_approvals` |
+| `flow._deprecated_core_menu_groups` |
+| `flow._deprecated_core_menus` |
+| `flow._deprecated_core_operation_logs` |
+| `public._archive_core_doc_documents` |
+| `public._archive_core_doc_folders` |
+| `public._archive_core_doc_templates` |
+| `public._archive_ctu_20261125_163913` |
+| `public._deprecated_qa_ehs_hazards_20261130` |
+
+## L3：无租户列（按 schema 汇总）
+
+| schema | 表数 |
+| --- | --- |
+| portal | 112 |
+| erp | 10 |
+| public | 10 |
+| core | 6 |
+| lims | 6 |
+| rs | 6 |
+| master_data | 5 |
+| finance | 4 |
+| iam | 4 |
+| rd | 4 |
+| ai | 3 |
+| bi | 3 |
+| qms | 3 |
+| communication | 2 |
+| integration | 2 |
+| mes | 2 |
+| mobile | 2 |
+| crm | 1 |
+| ehs | 1 |
+| flow | 1 |
+| gis | 1 |
+| hrm | 1 |
+| pdm | 1 |
+| pm | 1 |
+| srm | 1 |
+| ticket | 1 |
+| tms | 1 |
+| unified_core | 1 |
+
+L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。

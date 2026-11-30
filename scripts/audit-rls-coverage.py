@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""RLS 覆盖审计：找出「有租户列却无 RLS 策略」的业务表。
+
+背景（2026-11-30）
+------------------
+遗留清单 §8 记录「业务 schema 无策略表 191 张」，但这个数把三类完全不同的表混在一起：
+
+1. 有 `tenant_id` 列、app 角色有完整 DML 权限、却没有任何策略 —— 租户数据在 RLS 层面完全裸奔；
+2. `_deprecated_*` / `_archive_*` 弃用与归档表 —— 已无写入，不必补策略；
+3. 无租户列的表（字典、全局配置、日志）—— RLS 不适用于它们，补策略反而是错的。
+
+用同一个数字讨论「RLS 做完没」没有意义。本脚本按这三类拆分，并把第 1 类作为门禁
+基线：**新增一张「有 tenant_id 却无策略」的表即 FAIL**，防止新表再次裸奔。
+
+用法
+----
+  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod"           # 出报告
+  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod" --gate    # 门禁
+  python3 scripts/audit-rls-coverage.py --dsn "dbname=topems_prod" --write-baseline
+
+无 `--dsn` 或连不上库时，`--gate` 直接 SKIP（与仓库其他连库门禁一致），保证离线可用。
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+BASELINE = REPO_ROOT / "scripts" / "ci" / "rls-coverage-baseline.json"
+REPORT = REPO_ROOT / "docs" / "database" / "rls-coverage-2026-11-30.md"
+
+# 业务 schema：与 audit-resource-read-gaps.py / 权限盘点口径保持一致，排除 archive（归档区）
+BIZ_SCHEMAS = [
+    "portal", "finance", "public", "master_data", "ehs", "mes", "erp", "lims", "scm",
+    "pm", "wms", "qms", "mobile", "hrm", "pdm", "gis", "crm", "rs", "srm", "integration",
+    "bi", "flow", "core", "ai", "iam", "ticket", "communication", "tms", "rd",
+    "unified_core", "plugin_finance", "analytics",
+]
+
+TENANT_COLS = ("tenant_id", "tenant_code", "tenant")
+DISPOSABLE_PREFIXES = ("_deprecated_", "_archive_")
+
+SQL = r"""
+WITH biz AS (
+  SELECT n.nspname AS sch, c.relname AS tbl, c.relrowsecurity AS rls_on
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE c.relkind = 'r'
+    AND n.nspname = ANY(ARRAY[{schemas}])
+    AND c.relname NOT LIKE '\_sqlx%'
+), ten AS (
+  SELECT DISTINCT table_schema, table_name
+  FROM information_schema.columns
+  WHERE column_name = ANY(ARRAY[{cols}]) AND table_schema = ANY(ARRAY[{schemas}])
+), pol AS (
+  SELECT DISTINCT schemaname, tablename FROM pg_policies
+)
+SELECT b.sch, b.tbl, b.rls_on,
+       (t.table_name IS NOT NULL) AS has_tenant_col,
+       (p.tablename IS NOT NULL) AS has_policy
+FROM biz b
+LEFT JOIN ten t ON t.table_schema = b.sch AND t.table_name = b.tbl
+LEFT JOIN pol p ON p.schemaname = b.sch AND p.tablename = b.tbl
+ORDER BY b.sch, b.tbl;
+"""
+
+
+def q(dsn: str, sql: str) -> list[list[str]]:
+    psql = subprocess.run(
+        ["psql", "-d", dsn, "-At", "-F", "\t", "-c", sql],
+        capture_output=True, text=True, timeout=180,
+    )
+    if psql.returncode != 0:
+        raise RuntimeError(psql.stderr.strip())
+    return [line.split("\t") for line in psql.stdout.splitlines() if line]
+
+
+def collect(dsn: str) -> list[dict]:
+    schemas = ",".join(f"'{s}'" for s in BIZ_SCHEMAS)
+    cols = ",".join(f"'{c}'" for c in TENANT_COLS)
+    rows = q(dsn, SQL.format(schemas=schemas, cols=cols))
+    out = []
+    for sch, tbl, rls_on, has_tenant, has_policy in rows:
+        out.append({
+            "schema": sch,
+            "table": tbl,
+            "rls_enabled": rls_on == "t",
+            "has_tenant_col": has_tenant == "t",
+            "has_policy": has_policy == "t",
+        })
+    return out
+
+
+def classify(rows: list[dict]) -> tuple[list, list, list]:
+    uncovered, disposable, no_tenant = [], [], []
+    for r in rows:
+        if r["has_policy"]:
+            continue
+        if r["table"].startswith(DISPOSABLE_PREFIXES):
+            disposable.append(r)
+        elif r["has_tenant_col"]:
+            uncovered.append(r)
+        else:
+            no_tenant.append(r)
+    return uncovered, disposable, no_tenant
+
+
+def write_report(uncovered: list, disposable: list, no_tenant: list) -> None:
+    lines = [
+        "# RLS 覆盖分层（2026-11-30）",
+        "",
+        "> 生成：`python3 scripts/audit-rls-coverage.py --dsn \"dbname=topems_prod\"`。",
+        "> 回答遗留清单 §8 的「191 张无策略表」到底是什么。",
+        "",
+        "## 结论",
+        "",
+        f"- **L1 有 tenant 列却无策略（真裸奔）**：{len(uncovered)} 张",
+        f"- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：{len(disposable)} 张",
+        f"- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：{len(no_tenant)} 张",
+        "",
+        "口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，"
+        "而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，"
+        "不是「策略写了但没生效」这种伪问题。",
+        "",
+        "## L1：有 tenant 列却无策略",
+        "",
+    ]
+    if uncovered:
+        lines += ["| 表 | RLS 已启用 |", "| --- | --- |"]
+        lines += [f"| `{r['schema']}.{r['table']}` | {'是' if r['rls_enabled'] else '否'} |" for r in uncovered]
+    else:
+        lines.append("无。全库所有带租户列的业务表均已挂策略。")
+    lines += ["", "## L2：弃用 / 归档表", "", "| 表 |", "| --- |"]
+    lines += [f"| `{r['schema']}.{r['table']}` |" for r in disposable]
+    lines += ["", "## L3：无租户列（按 schema 汇总）", "", "| schema | 表数 |", "| --- | --- |"]
+    agg: dict[str, int] = {}
+    for r in no_tenant:
+        agg[r["schema"]] = agg.get(r["schema"], 0) + 1
+    lines += [f"| {k} | {v} |" for k, v in sorted(agg.items(), key=lambda x: -x[1])]
+    lines.append("")
+    lines.append("L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。"
+                 "若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。")
+    REPORT.parent.mkdir(parents=True, exist_ok=True)
+    REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def key(r: dict) -> str:
+    return f"{r['schema']}.{r['table']}"
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dsn")
+    ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--write-baseline", action="store_true")
+    args = ap.parse_args()
+
+    if not args.dsn:
+        if args.gate:
+            print("[Gate RLS-COVERAGE] SKIP：未提供 --dsn")
+            return 0
+        ap.error("缺少 --dsn")
+
+    try:
+        rows = collect(args.dsn)
+    except Exception as exc:  # noqa: BLE001
+        if args.gate:
+            print(f"[Gate RLS-COVERAGE] SKIP：连库失败 {exc}")
+            return 0
+        raise
+
+    uncovered, disposable, no_tenant = classify(rows)
+
+    if args.write_baseline:
+        BASELINE.write_text(json.dumps(sorted(key(r) for r in uncovered), ensure_ascii=False, indent=2) + "\n",
+                            encoding="utf-8")
+        print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
+
+    write_report(uncovered, disposable, no_tenant)
+
+    print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
+          f"L1 裸奔 {len(uncovered)} / L2 弃用 {len(disposable)} / L3 无租户列 {len(no_tenant)}")
+
+    if not args.gate:
+        return 0
+
+    base = set(json.loads(BASELINE.read_text(encoding="utf-8"))) if BASELINE.exists() else set()
+    current = {key(r) for r in uncovered}
+    added, fixed = sorted(current - base), sorted(base - current)
+    if added:
+        print(f"[Gate RLS-COVERAGE] FAIL：新增 {len(added)} 张有租户列却无策略的表")
+        for t in added:
+            print(f"  + {t}")
+        print("  修复：给这些表 ENABLE ROW LEVEL SECURITY + rls_tenant_isolation 策略，"
+              "或用 --write-baseline 明确登记为例外")
+        return 1
+    print(f"[Gate RLS-COVERAGE] PASS：L1 裸奔 {len(current)} 张（基线 {len(base)}）")
+    if fixed:
+        print(f"  可收紧基线：{len(fixed)} 张已补策略 → {', '.join(fixed[:5])}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
