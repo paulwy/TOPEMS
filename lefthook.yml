@@ -931,6 +931,13 @@ pre-push:
       glob: '{svc/**,docs/database/status-sibling-vocabulary-2026-11-30.*,docs/database/status-evidence-2026-11-30.json}'
       run: python3 scripts/audit-status-sibling-vocabulary.py --check
 
+    # [Gate STATUS-SCOPE] 剩余列的分层（谁看得见）。分层一变就要重出确认范围，
+    # 否则业务会被问到不该问的列、而真正用户可见的列漏掉。
+    status-scope:
+      tags: database documentation
+      glob: '{apps/web/**,svc/**,docs/database/status-confirm-scope-2026-11-30.*,docs/database/status-flow-design-2026-11-30.json}'
+      run: python3 scripts/gen-status-confirm-scope.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
