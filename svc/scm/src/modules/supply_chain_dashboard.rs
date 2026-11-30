@@ -115,8 +115,8 @@ pub async fn overview(
         only_own_schema_query!("scm", r#"
         SELECT 
             COUNT(*) as total_skus,
-            COALESCE(SUM(quantity), 0) as total_quantity,
-            COALESCE(SUM(total_value), 0) as total_value,
+            COALESCE(SUM(quantity)::float8, 0) as total_quantity,
+            COALESCE(SUM(total_value)::float8, 0) as total_value,
             COUNT(*) FILTER (WHERE available_quantity < COALESCE(min_quantity, 0)) as low_stock_count
         FROM scm.wms_inventory_snapshots
         WHERE ($1::uuid IS NULL OR warehouse_id = $1)

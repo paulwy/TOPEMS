@@ -1,11 +1,16 @@
 /**
- * SCM 供应链概览
+ * SCM 供应链概览（采购总览）
  *
  * 数据来源：
- *  - GET /api/scm/dashboard/overview：供应商/采购/库存真实统计
- *  - GET /api/scm/mrp/suggestions：MRP 建议数
+ *  - GET /api/scm/dashboard/supply-summary：库存结构（按分类/仓库）、供应商覆盖、
+ *    送货预约风险、评估进度（T53 新增）
+ *  - GET /api/scm/dashboard/overview：采购订单状态分布与近 30 天采购量
+ *  - GET /api/scm/mrp/plans：MRP 计划数
  *  - GET /api/scm/purchase-orders：最近采购订单
- * 原先写死的 128/56/13/8/92.5 与三张假趋势、五条示例动态已删除。
+ *
+ * 原先「库存总值」取自 /dashboard/overview 的 inventory.total_value，后端把 NUMERIC
+ * 直接按 f64 解码失败并吞成 0，页面长期显示 0；后端已补 ::float8，前端改用新端点
+ * 的库存结构数据，并补上按分类/按仓库的真实分布图。
  */
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -18,7 +23,7 @@ import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { useTheme } from '@mui/material';
-import { supplyChainDashboardApi, mrpPlanApi, purchaseOrderApi } from '@/api/scm';
+import { dashboardSummaryApi, mrpPlanApi, purchaseOrderApi, supplyChainDashboardApi } from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm/types';
 
 interface ScmOverview {
@@ -39,6 +44,15 @@ const ScmOverviewPage: React.FC = () => {
   const theme = useTheme();
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
+
+  const summaryQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE, 'supply-summary'],
+    queryFn: async () => {
+      const res = await dashboardSummaryApi.supplySummary();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 60 * 1000,
+  });
 
   const overviewQuery = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE,
@@ -67,18 +81,31 @@ const ScmOverviewPage: React.FC = () => {
     staleTime: 60 * 1000,
   });
 
-  const loading = overviewQuery.isLoading || mrpQuery.isLoading || recentQuery.isLoading;
+  const loading =
+    summaryQuery.isLoading || overviewQuery.isLoading || mrpQuery.isLoading || recentQuery.isLoading;
+  const summary = summaryQuery.data;
+  const inventory = summary?.inventory;
+  const suppliers = summary?.suppliers;
+  const delivery = summary?.delivery;
   const overview = overviewQuery.data;
   const purchase = overview?.purchase;
+
+  const formatMoney = (v: number | undefined) =>
+    Number(v ?? 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
 
   const stats: StatCard[] = useMemo(
     () => [
       {
-        id: 'supplier-total',
+        id: 'supplier-active',
         title: i18n.t('scm.scm_overview_page.active_suppliers'),
-        value: String(overview?.suppliers?.active_count ?? 0),
+        value: String(suppliers?.active ?? overview?.suppliers?.active_count ?? 0),
+        subtitle:
+          suppliers?.with_material_relations != null
+            ? `${i18n.t('scm.scm_overview_page.supplier_with_relation')} ${suppliers.with_material_relations}`
+            : undefined,
         icon: <Users size={24} />,
         color: 'primary',
+        onClick: () => navigate(SCM_PATHS.suppliers),
       },
       {
         id: 'purchase-orders',
@@ -86,6 +113,7 @@ const ScmOverviewPage: React.FC = () => {
         value: String(purchase?.total_orders ?? 0),
         icon: <ShoppingCart size={24} />,
         color: 'info',
+        onClick: () => navigate(SCM_PATHS.purchaseOrders),
       },
       {
         id: 'pending-approval',
@@ -93,6 +121,7 @@ const ScmOverviewPage: React.FC = () => {
         value: String(purchase?.pending_orders ?? 0),
         icon: <Clock size={24} />,
         color: 'warning',
+        onClick: () => navigate(SCM_PATHS.purchaseOrders),
       },
       {
         id: 'mrp-plans',
@@ -100,18 +129,52 @@ const ScmOverviewPage: React.FC = () => {
         value: String(mrpQuery.data ?? 0),
         icon: <Calculator size={24} />,
         color: 'success',
+        onClick: () => navigate(SCM_PATHS.mrpPlan),
       },
       {
         id: 'inventory-value',
         title: i18n.t('scm.scm_overview_page.inventory_value'),
-        value: Number(overview?.inventory?.total_value ?? 0).toLocaleString('zh-CN', {
-          maximumFractionDigits: 2,
-        }),
+        value: formatMoney(inventory?.total_value),
+        subtitle:
+          inventory != null
+            ? `${inventory.total_skus} SKU · ${i18n.t('scm.scm_overview_page.low_stock')} ${inventory.low_stock_count}`
+            : undefined,
         icon: <Package size={24} />,
         color: 'primary',
+        onClick: () => navigate(SCM_PATHS.inventoryTurnover),
+      },
+      {
+        id: 'delivery-overdue',
+        title: i18n.t('scm.scm_overview_page.delivery_overdue'),
+        value: String(delivery?.overdue ?? 0),
+        subtitle:
+          delivery != null
+            ? `${i18n.t('scm.scm_overview_page.delivery_pending')} ${delivery.pending_approval} · ${i18n.t('scm.scm_overview_page.delivery_due_7d')} ${delivery.due_next_7_days}`
+            : undefined,
+        icon: <Truck size={24} />,
+        color: 'error',
+        onClick: () => navigate(SCM_PATHS.deliveryAppointment),
       },
     ],
-    [overview, purchase, mrpQuery.data]
+    [summary, overview, purchase, inventory, suppliers, delivery, mrpQuery.data, navigate]
+  );
+
+  const categoryData = useMemo(
+    () =>
+      (inventory?.by_category ?? []).map((b) => ({
+        label: b.key,
+        value: Number(b.value.toFixed(2)),
+      })),
+    [inventory]
+  );
+
+  const warehouseData = useMemo(
+    () =>
+      (inventory?.by_warehouse ?? []).map((b) => ({
+        label: b.key,
+        value: Number(b.value.toFixed(2)),
+      })),
+    [inventory]
   );
 
   const statusData = useMemo(
@@ -136,36 +199,30 @@ const ScmOverviewPage: React.FC = () => {
     [purchase]
   );
 
-  const inventoryData = useMemo(
-    () => [
-      {
-        label: i18n.t('scm.scm_overview_page.inventory_skus'),
-        value: overview?.inventory?.total_skus ?? 0,
-      },
-      {
-        label: i18n.t('scm.scm_overview_page.inventory_low'),
-        value: overview?.inventory?.low_stock_count ?? 0,
-      },
-    ],
-    [overview]
-  );
-
   const charts: ChartCard[] = useMemo(
     () => [
+      {
+        id: 'inventory-by-category',
+        title: i18n.t('scm.scm_overview_page.inventory_by_category'),
+        subtitle: i18n.t('scm.scm_overview_page.inventory_by_category_hint'),
+        type: 'bar',
+        data: categoryData,
+      },
+      {
+        id: 'inventory-by-warehouse',
+        title: i18n.t('scm.scm_overview_page.inventory_by_warehouse'),
+        subtitle: i18n.t('scm.scm_overview_page.inventory_by_warehouse_hint'),
+        type: 'pie',
+        data: warehouseData,
+      },
       {
         id: 'po-status',
         title: i18n.t('scm.scm_overview_page.k39'),
         type: 'bar',
         data: statusData,
       },
-      {
-        id: 'inventory',
-        title: i18n.t('scm.scm_overview_page.k40'),
-        type: 'pie',
-        data: inventoryData,
-      },
     ],
-    [statusData, inventoryData]
+    [categoryData, warehouseData, statusData]
   );
 
   const quickActions: QuickAction[] = useMemo(
@@ -192,11 +249,11 @@ const ScmOverviewPage: React.FC = () => {
         color: theme.palette.success[700],
       },
       {
-        id: 'supplier-eval',
-        label: i18n.t('scm.scm_overview_page.k23'),
-        icon: <Users size={20} />,
-        onClick: () => navigate(SCM_PATHS.supplierEvaluation),
-        color: theme.palette.warning[700],
+        id: 'inventory-turnover',
+        label: i18n.t('scm.scm_overview_page.k41'),
+        icon: <Package size={20} />,
+        onClick: () => navigate(SCM_PATHS.inventoryTurnover),
+        color: theme.palette.info[700],
       },
       {
         id: 'delivery-appointment',
@@ -216,7 +273,7 @@ const ScmOverviewPage: React.FC = () => {
       title: po.order_number,
       description:
         po.total_amount != null ? `¥${Number(po.total_amount).toLocaleString('zh-CN')}` : '',
-      time: po.order_date || '',
+      time: po.order_date ? String(po.order_date).slice(0, 10) : '',
       icon: <ShoppingCart size={18} />,
       status:
         po.status === 'completed'

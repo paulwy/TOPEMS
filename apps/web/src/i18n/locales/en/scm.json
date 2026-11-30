@@ -2335,5 +2335,15 @@
   "scm.inventory_turnover_page.alert_slow_moving": "Slow-moving",
   "scm.inventory_turnover_page.alert_overstock": "Overstock",
   "scm.inventory_turnover_page.alert_stockout": "Stockout",
-  "scm.inventory_turnover_page.k87": "Net Inflow"
+  "scm.inventory_turnover_page.k87": "Net Inflow",
+  "scm.scm_overview_page.k41": "Inventory turnover",
+  "scm.scm_overview_page.low_stock": "low stock",
+  "scm.scm_overview_page.supplier_with_relation": "With material relations",
+  "scm.scm_overview_page.inventory_by_category": "Inventory value by category",
+  "scm.scm_overview_page.inventory_by_category_hint": "Current inventory value grouped by material category",
+  "scm.scm_overview_page.inventory_by_warehouse": "Inventory value by warehouse",
+  "scm.scm_overview_page.inventory_by_warehouse_hint": "Current inventory value grouped by warehouse",
+  "scm.scm_overview_page.delivery_overdue": "Overdue delivery appointments",
+  "scm.scm_overview_page.delivery_pending": "pending",
+  "scm.scm_overview_page.delivery_due_7d": "due in 7 days"
 }

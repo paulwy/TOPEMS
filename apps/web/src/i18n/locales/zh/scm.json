@@ -1466,5 +1466,15 @@
   "scm.inventory_turnover_page.alert_slow_moving": "滞销",
   "scm.inventory_turnover_page.alert_overstock": "超储",
   "scm.inventory_turnover_page.alert_stockout": "缺货",
-  "scm.inventory_turnover_page.k87": "净流入金额"
+  "scm.inventory_turnover_page.k87": "净流入金额",
+  "scm.scm_overview_page.k41": "库存周转",
+  "scm.scm_overview_page.low_stock": "低库存",
+  "scm.scm_overview_page.supplier_with_relation": "有供应物料关系",
+  "scm.scm_overview_page.inventory_by_category": "库存金额按分类",
+  "scm.scm_overview_page.inventory_by_category_hint": "按物料分类汇总当前库存金额",
+  "scm.scm_overview_page.inventory_by_warehouse": "库存金额按仓库",
+  "scm.scm_overview_page.inventory_by_warehouse_hint": "按仓库汇总当前库存金额",
+  "scm.scm_overview_page.delivery_overdue": "逾期送货预约",
+  "scm.scm_overview_page.delivery_pending": "待审批",
+  "scm.scm_overview_page.delivery_due_7d": "7 天内到期"
 }

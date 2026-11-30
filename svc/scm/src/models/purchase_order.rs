@@ -180,6 +180,7 @@ mod tests {
             delivery_date: Some(fixed_dt()),
             total_amount: d(500.0),
             remarks: Some("new order".to_string()),
+            contract_id: None,
         };
         roundtrip(&req);
     }
@@ -193,6 +194,7 @@ mod tests {
             delivery_date: None,
             total_amount: None,
             remarks: None,
+            contract_id: None,
         };
         let json = serde_json::to_string(&req).unwrap();
         let back: CreatePurchaseOrderRequest = serde_json::from_str(&json).unwrap();
@@ -208,6 +210,7 @@ mod tests {
             total_amount: None,
             status: None,
             remarks: None,
+            contract_id: None,
         };
         roundtrip(&req);
     }
@@ -220,6 +223,7 @@ mod tests {
             total_amount: d(999.0),
             status: Some("approved".to_string()),
             remarks: None,
+            contract_id: None,
         };
         let json = serde_json::to_string(&req).unwrap();
         let back: UpdatePurchaseOrderRequest = serde_json::from_str(&json).unwrap();
