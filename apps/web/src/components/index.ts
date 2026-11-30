@@ -116,7 +116,7 @@ export { LoadingSpinner } from '@topems/shared-components';
 export { RelativeTime, type RelativeTimeProps } from '@topems/shared-components';
 
 // ===== 日期选择组件 =====
-export { default as DateRangePicker } from './common/DateRangePicker';
+// DateRangePicker 已收敛到 @/components/ui 的 primitives 版（common 版零生产消费者，2026-11-30 删除）
 
 export { default as DateRangeQuickSelect } from './common/DateRangeQuickSelect';
 export type { DateRange } from './common/DateRangeQuickSelect';

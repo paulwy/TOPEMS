@@ -67,7 +67,15 @@ node scripts/check-token-layers.mjs --update  # 冲突下降后下调基线
 （P2-10，见 `docs/design/inline-style-inventory.md` §7）。
 
 **已知重叠**（两套都存在，API 不同，暂不合并——合并需逐个组件做视觉回归）：
-Button、Card、Input、Select、Tabs、Tag、EmptyState、DateRangePicker、FileUpload。
+
+| 组件 | 消费分布（现状实测） | 处置 |
+| --- | --- | --- |
+| `EmptyState` | shared 版 10 处 + 经 `@/components` 桶 13 处（templates 层）；`ui/feedback/EmptyState` 3 处（DataTable/ListPageTemplate/RedesignDemo，CSS Modules + variant） | **两份并存**：templates/业务页用 shared 版；ui 内部组件用 feedback 版（带 `variant` 与设计系统 token），不硬合 |
+| `DateRangePicker` | `ui/primitives` 1 处（MES 工单）；shared 版 **0**、`components/common` 版 **0**（仅 stories） | **shared 版与 common 版已删除（2026-11-30）**，唯一实现是 `ui/primitives` |
+| `FileUpload` | `ui/primitives` 3 处（erp/oa/mes）；`components/common` 1 处（`FormPageTemplate`，`value: string[]` 旧契约） | **两份并存**：新页面用 primitives（`UploadFile[]` + `customRequest`）；表单模板继续用 common 版（string[] value），迁移时一起改 |
+
+已删除的 3 个死实现（`packages/shared-components` 的 DateRangePicker/FileUpload、`components/common/DateRangePicker`）都是"只有测试/stories 引用"——C3 的原建议正是先查引用、零消费者再删。
+
 新增组件时先查 `packages/shared-components` 是否已有，不要默认在 `components/ui` 再写一份。
 
 ## 3. 类型：唯一源
