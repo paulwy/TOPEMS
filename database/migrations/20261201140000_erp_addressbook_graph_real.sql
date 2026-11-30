@@ -13,7 +13,6 @@
 -- 三个不可接真的能力（共享授权、批量改/删 HRM 员工、合并重复员工）不在本迁移内，
 -- 端点保持 501 并写明依赖，见 svc/erp/src/modules/addressbook_graph.rs。
 
-BEGIN;
 
 -- ─── 分组 ───────────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS erp.addressbook_groups (
@@ -152,4 +151,3 @@ BEGIN
 END
 $$;
 
-COMMIT;

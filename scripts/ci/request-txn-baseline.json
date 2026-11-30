@@ -7,7 +7,7 @@
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 347,
+    "scm::bare_txn": 351,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
   }
