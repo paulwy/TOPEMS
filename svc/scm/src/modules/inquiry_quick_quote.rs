@@ -93,6 +93,17 @@ pub struct QuickQuoteResult {
     pub line_count: usize,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:quote:read"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/lines",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
+    responses(
+        (status = 200, description = "报价明细行", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_quote_lines(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -151,6 +162,18 @@ pub async fn list_quote_lines(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/quick-quote",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "快速报价结果", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn create_quick_quote(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
