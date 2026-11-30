@@ -85,6 +85,7 @@ fn round1(v: f64) -> f64 {
 
 /// 按 40/30/20/10 加权，缺样本的维度取中性分。
 #[must_use]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 计数→比率，量级远小于 2^53
 pub fn compute_scores(s: &EvalSamples) -> EvalScores {
     // 质量：合格率打底，退货再扣运输与交期损失，让步扣隐性风险（T77）
     // 退货/让步本身就是不合格的去向，所以不再重复扣"不合格"，只扣额外损失。
@@ -245,6 +246,17 @@ pub struct RunResult {
 // 处理器
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/supplier-eval/overview",
+    responses(
+        (status = 200, description = "供应商自动评估概况", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier"
+)]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 评分汇总：计数→比率
 pub async fn eval_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -374,6 +386,17 @@ pub async fn eval_overview(
     ApiResponse::success(out, "供应商评估概况")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/api/scm/supplier-eval/run",
+    responses(
+        (status = 200, description = "执行一轮供应商评估", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier"
+)]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 评分汇总：计数→比率
 pub async fn run_evaluation(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -1700,3 +1700,43 @@ DETAIL: Key is not present in table "core_menu_groups".
 2. **语句没写 `tenant_id`**。`core_menus` 上唯一键是 `(tenant_id, code)`，插入 `tenant_id = NULL` 时唯一约束不生效（NULL 不等于 NULL），既会绕开幂等判重，也会让按租户过滤的侧边栏查不到这条菜单。
 
 改成：`FROM core_menu_groups g WHERE g.code = 'scm_analytics' AND g.tenant_id = '000…001'`，分组 id 与 tenant_id 都取自这一行；判重条件改成 `code + tenant_id`。查不到分组就整条不插 —— 宁可菜单缺失，也不插挂空分组的行。这条迁移在任何库都还没 applied，改内容是安全的；改完 drill 复跑见日志。
+
+## 10. 第 69 轮续：SCM 六类新端点的注解/登记补齐 + 4 次种子改号 + 冒烟 502 口径（spec 3900/5272，缺口 19）
+
+第 69 轮把 LIMS 那条缺口清掉之后，base 一线在 T56–T64 之间连续推了送货预约、入库闭环、库存台账、供应商准入关联、物料配额、供应商自动评估等一批功能，前端页面早已在调、后端没进 spec。这一轮把它们逐个对齐到「真路由 + 真注解 + 真登记」，没有留别名。
+
+**一、T58/T60/T61 六个端点（spec 3885 → 3895）**
+
+`delivery_receipt`（送货看板 / 收货预览 / 关联订单）、`settings_policy`（配额与分级策略的读/写）、`supplier_onboarding`（供应商准入概览）共 6 个 handler 补 `#[utoipa::path]` 并在 `scm/openapi.rs` 登记，spec 3895 paths / 5267 ops。
+
+**二、T63/T64 五个端点（spec 3895 → 3900）**
+
+rebase 到 `83a4a45f8` 后契约门禁又报 5 条未登记：`/supplier-eval/overview`、`/supplier-eval/run`、`/supplier-quota/materials`、`/supplier-quota/materials/{code}`、`/supplier-quota/materials/{code}/auto-balance`。后端 `supplier_auto_eval.rs` / `supplier_quota.rs` 的路由本就挂载（实测 `GET /supplier-eval/overview` 返回 `suppliersTotal=199 / evaluatedTotal=101 / dueTotal=98`，`GET /supplier-quota/materials` 返回真实配额行），缺的只是注解与登记表条目，补完 spec 到 **3900 paths / 5272 ops**，地板线同步抬起。
+
+顺带把这两个文件的严格 clippy 收拾干净：评分类「计数→比率」用 `#[allow(clippy::cast_precision_loss, clippy::as_conversions)]` 局部放行并注明理由（量级远小于 2^53），`m.suppliers.len() as i64` 改成 `i64::try_from(...).unwrap_or(i64::MAX)`，测试里的 `n as u128` 改成 `u128::from(n)` —— 不是全局 `#[allow]` 盖过去。
+
+**三、库存演示种子四次改号，最终落 20261201990000**
+
+这条种子先后被 T51（MRP 计划）、T56（合同执行演示）、T58（入库单演示）、T60（送货预约演示）四次撞号，每次都是 base 同步占号导致 `Duplicate migration version` 直接阻塞 validate。最终固定在当日尾部保留号 **20261201990000**（仍在 `20261202000000` 之前，语义上演示种子本就该排在所有业务演示之后）。B397 的 note 把四次改号的原因逐条写明，没有抹掉历史。
+
+**四、台账：B404–B407 + request-txn 核销**
+
+manifest 补登 base 带入的四条迁移：B404（T60 送货预约演示）、B405（T61 准入→档案关联）、B406（T63 `supplier_products.quota_percentage` + 物料索引）、B407（T63 配额演示数据）。`request-txn` 的 scm 计数随 base 从 224 一路涨到 335（`supplier_quota.rs` / `supplier_auto_eval.rs` 等新代码直接沿用 `&mut **txn`），每次都在基线里核销并写明「base 带入、本轮只补注解、未改事务写法、待收敛到 `Db::scope_with(&mut *txn)`」，不当作已解决。
+
+**五、冒烟脚本：502 不再一律算软失败**
+
+`api-smoke.mjs` 原来把 502 直接判 SOFT，导致 Dify 网关不可用也显示「软失败」，掩盖了「接口本身声明了但打不通」的情况。改成只有响应体显式说明上游依赖不可用时才判 SOFT，其余 502 仍按 FAIL 计。
+
+**六、门禁终态**
+
+- 契约：**4886 调用 / 4617 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**（4617 + 19 + 250 = 4886）
+- spec：**3900 paths / 5272 ops**，地板线一致；superset vs `origin/main`：新增 path 160 / 新增 method 2 / **丢失 0**
+- manifest `--check` 无漂移（registered=355 / disk=947），`migration/validate.sh` 0 error / 4 warning（既有）
+- `check-request-txn` bare_txn **1785**（基线同步），`check-scope-api` OK
+- `cargo clippy --workspace --all-targets -- -D warnings`：**0 error**
+- `drill:anchor`：**PASS**（215s），RLS 快照 829/891 一致，菜单权限码 341 条全部命中
+- 全量冒烟：**1416 条 OK=1283 / SOFT=132 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**；服务日志 `ERROR` 计数 **0**
+
+**七、如实留缺口**
+
+已登记缺口仍是 **19 条**，一条未减：doc 共享/签出、flow due-soon、ehs 危险品 4 条、erp 导出与 popular、erp 三条 `*-handler`（前端脚手架占位名，后端无对应实现）、mobile 审批 5 条、monitor 导出与自检。这些都要么缺数据模型、要么缺产品口径，本轮不碰、不改名糊过去。
