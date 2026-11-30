@@ -83,4 +83,10 @@
 | `public.core_permissions` | `rls_platform_read` | 已登记 |
 | `public.core_role_permissions` | `rls_platform_read` | 已登记 |
 
+## 策略模板一致性：current_setting 缺 missing_ok
+
+用 `current_setting('app.tenant_id')` 而不带 `true` 时，会话没设该 GUC 会直接报错（unrecognized configuration parameter），无上下文查询 500；带 `true` 则返回 NULL、策略判假。
+
+无。全库策略统一使用 `current_setting(..., true)`。
+
 L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。

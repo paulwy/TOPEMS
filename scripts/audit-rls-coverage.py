@@ -104,6 +104,25 @@ def collect(dsn: str) -> list[dict]:
     return out
 
 
+BAD_GUC_SQL = r"""
+SELECT schemaname, tablename, policyname
+FROM pg_policies
+WHERE COALESCE(qual, '') ~ 'current_setting\(''app\.tenant_id''::text\)'
+   OR COALESCE(with_check, '') ~ 'current_setting\(''app\.tenant_id''::text\)'
+ORDER BY schemaname, tablename, policyname;
+"""
+
+
+def collect_bad_guc(dsn: str) -> list[dict]:
+    """策略里用 current_setting('app.tenant_id') 而没带 missing_ok=true。
+
+    会话未设该 GUC 时 PostgreSQL 会抛 unrecognized configuration parameter，
+    而不是返回 NULL——无上下文查询直接 500。全库标准模板都带 true。
+    """
+    return [{"schema": sch, "table": tbl, "policy": pol}
+            for sch, tbl, pol in q(dsn, BAD_GUC_SQL)]
+
+
 def collect_allow_all(dsn: str) -> list[dict]:
     return [{"schema": sch, "table": tbl, "policy": pol}
             for sch, tbl, pol in q(dsn, ALLOW_ALL_SQL)]
@@ -123,7 +142,7 @@ def classify(rows: list[dict]) -> tuple[list, list, list]:
     return uncovered, disposable, no_tenant
 
 
-def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: list) -> None:
+def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: list, bad_guc: list) -> None:
     lines = [
         "# RLS 覆盖分层（2026-11-30）",
         "",
@@ -167,6 +186,14 @@ def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: 
             lines.append(f"| `{k}` | `{r['policy']}` | {'已登记' if k in registered else '**未登记**'} |")
     else:
         lines.append("无。")
+    lines += ["", "## 策略模板一致性：current_setting 缺 missing_ok", "",
+              "用 `current_setting('app.tenant_id')` 而不带 `true` 时，会话没设该 GUC 会直接报错"
+              "（unrecognized configuration parameter），无上下文查询 500；带 `true` 则返回 NULL、策略判假。", ""]
+    if bad_guc:
+        lines += ["| 表 | 策略 |", "| --- | --- |"]
+        lines += [f"| `{r['schema']}.{r['table']}` | `{r['policy']}` |" for r in bad_guc]
+    else:
+        lines.append("无。全库策略统一使用 `current_setting(..., true)`。")
     lines.append("")
     lines.append("L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。"
                  "若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。")
@@ -201,13 +228,14 @@ def main() -> int:
 
     uncovered, disposable, no_tenant = classify(rows)
     allow_all = collect_allow_all(args.dsn)
+    bad_guc = collect_bad_guc(args.dsn)
 
     if args.write_baseline:
         BASELINE.write_text(json.dumps(sorted(key(r) for r in uncovered), ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
         print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
 
-    write_report(uncovered, disposable, no_tenant, allow_all)
+    write_report(uncovered, disposable, no_tenant, allow_all, bad_guc)
 
     print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
           f"L1 裸奔 {len(uncovered)} / L2 弃用 {len(disposable)} / L3 无租户列 {len(no_tenant)}")
@@ -233,6 +261,14 @@ def main() -> int:
             print(f"  + {t}")
         print(f"  修复：在 {GLOBAL_ALLOW.relative_to(REPO_ROOT)} 登记并写明为何该表应全局可读；"
               "否则改成 rls_tenant_isolation 策略")
+        return 1
+
+    if bad_guc:
+        print(f"[Gate RLS-COVERAGE] FAIL：{len(bad_guc)} 条策略的 current_setting 缺 missing_ok")
+        for r in bad_guc:
+            print(f"  + {r['schema']}.{r['table']} :: {r['policy']}")
+        print("  修复：改成 current_setting('app.tenant_id', true)，"
+              "否则会话未设 GUC 时查询直接报错")
         return 1
 
     allow_tables = {r["schema"] + "." + r["table"] for r in allow_all}
