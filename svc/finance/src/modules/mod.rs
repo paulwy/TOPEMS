@@ -6818,7 +6818,11 @@ pub async fn year_end_close_v2(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    let year = req.year.unwrap_or_else(|| Utc::now().year());
+    // 年结是不可逆的账务动作：曾因 `year` 缺省回退当前年份，空 body 即执行结转
+    // 并生成凭证（2026-11-30 生产实测连出两张）。必须显式指定年度。
+    let Some(year) = req.year else {
+        return ApiResponse::bad_request("year 必填：年度结转不会隐式使用当前年份");
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     match service
         .year_end_close(tenant_id, year, &claims.username, None, locale, txn)

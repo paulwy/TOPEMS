@@ -967,6 +967,12 @@ pub async fn import_samples(
     Extension(ctx): Extension<TenantContext>,
     body: String,
 ) -> ApiResponse<BatchOperationResult> {
+    // 该端点收 text/csv 原文；JSON 请求体会被当成一条「CSV 行」导入，
+    // 2026-11-30 探测实测 POST {} 直接创建了名为 `{}` 的样本。此处显式拒绝。
+    let head = body.trim_start();
+    if head.starts_with('{') || head.starts_with('[') {
+        return ApiResponse::bad_request("请以 text/csv 提交，请求体不能是 JSON");
+    }
     let mut lines = body.lines().filter(|l| !l.trim().is_empty());
     let first = match lines.next() {
         Some(f) => f,

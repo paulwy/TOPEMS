@@ -52,13 +52,15 @@ pub async fn get_user_profile(
         .get("user_id")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
+    // 空/非法 user_id 属入参错误：此前走 TopemsError::internal → 500「内部错误」，
+    // 探测时 POST {} 直接打出 500 并暴露内部错误文案。
+    if user_id_str.is_empty() {
+        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+    }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
-        Err(e) => {
-            return Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-                "无效的用户ID",
-                e,
-            )));
+        Err(_) => {
+            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
         }
     };
 
@@ -94,13 +96,13 @@ pub async fn update_user_profile(
         .get("user_id")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
+    if user_id_str.is_empty() {
+        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+    }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
-        Err(e) => {
-            return Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-                "无效的用户ID",
-                e,
-            )));
+        Err(_) => {
+            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
         }
     };
 
