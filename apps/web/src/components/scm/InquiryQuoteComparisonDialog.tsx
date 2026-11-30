@@ -16,12 +16,14 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material';
 import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
+import { sourcingRules } from '@/api/scm/sourcingRules';
 import type { InquiryOrderSummary, InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
@@ -58,6 +60,9 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const [data, setData] = useState<InquiryQuoteComparison | null>(null);
   // 确认走弹窗内嵌条，不用 window.confirm（浏览器原生对话框在自动化与移动端都不可控）
   const [pendingAward, setPendingAward] = useState<InquiryQuoteSummary | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  // T65：寻源策略里的「询价最少供应商数」，用于在定标前提示会不会被拦
+  const [minSuppliers, setMinSuppliers] = useState<number | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState(false);
   // T33：定标后一键落采购订单，同一询价只允许一张有效单
   const [orders, setOrders] = useState<InquiryOrderSummary[]>([]);
@@ -92,6 +97,12 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   useEffect(() => {
     if (open) {
       void load();
+      sourcingRules
+        .overview()
+        .then((res) => {
+          if (res.success && res.data) setMinSuppliers(res.data.minSuppliersForRfq);
+        })
+        .catch(() => setMinSuppliers(null));
     } else {
       setData(null);
     }
@@ -105,7 +116,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const handleAward = async (quote: InquiryQuoteSummary) => {
     setSaving(true);
     try {
-      const res = await scmApi.purchaseInquiries.awardQuote(inquiryId, quote.quoteId);
+      const res = await scmApi.purchaseInquiries.awardQuote(
+        inquiryId,
+        quote.quoteId,
+        overrideReason.trim() || undefined
+      );
       if (!res.success) {
         throw new Error(res.message || i18n.t('scm.purchase_inquiry.c14'));
       }
@@ -115,6 +130,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
         type: 'success',
       });
       setPendingAward(null);
+      setOverrideReason('');
       await load();
       onChanged();
     } catch (err) {
@@ -227,8 +243,18 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 {data.quoteCount > data.submittedQuoteCount
                   ? `（${i18n.t('scm.purchase_inquiry.c17')} ${data.quoteCount - data.submittedQuoteCount}）`
                   : ''}
+                {minSuppliers != null ? ` · 最低要求 ${minSuppliers} 家` : ''}
               </Typography>
             </Box>
+
+            {minSuppliers != null &&
+              data.submittedQuoteCount < minSuppliers &&
+              !award && (
+                <Alert severity='warning'>
+                  已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
+                  {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
+                </Alert>
+              )}
 
             {award && (
               <Alert
@@ -311,6 +337,15 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
             )}
 
             {pendingAward && (
+              <Box>
+                <TextField
+                  fullWidth
+                  size='small'
+                  label='破例理由（报价供应商不足最低要求时必填，不少于 4 个字）'
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  sx={{ mb: 1 }}
+                />
               <Alert
                 severity='warning'
                 action={
@@ -326,7 +361,13 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       size='small'
                       variant='contained'
                       color='warning'
-                      disabled={saving}
+                      disabled={
+                        saving ||
+                        (minSuppliers != null &&
+                          data != null &&
+                          data.submittedQuoteCount < minSuppliers &&
+                          overrideReason.trim().length < 4)
+                      }
                       onClick={() => void handleAward(pendingAward)}
                     >
                       {i18n.t('scm.purchase_inquiry.c9')}
@@ -338,6 +379,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                   supplier: pendingAward.supplierName || pendingAward.quoteNo,
                 })}
               </Alert>
+              </Box>
             )}
 
             {pendingRevoke && (

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 import { usePolicyForm } from './usePolicyForm';
 import PolicyImpactPanel from './PolicyImpactPanel';
+import InquiryQuotePanel from './InquiryQuotePanel';
 
 const CATEGORY = 'sourcing_strategy';
 
@@ -57,6 +58,11 @@ export const SourcingStrategyPage: React.FC = () => {
       id: 'impact',
       title: '影响面',
       content: <PolicyImpactPanel scope={CATEGORY} impact={impact} values={values} />,
+    },
+    {
+      id: 'quote-coverage',
+      title: '询价报价达标',
+      content: <InquiryQuotePanel />,
     },
   ];
 

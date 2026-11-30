@@ -595,7 +595,8 @@ async fn count_impact(
 
     let inquiries_total: i64 = sqlx::query_scalar(only_own_schema_query!(
         "scm",
-        "SELECT count(*)::int8 FROM scm.purchase_inquiries WHERE deleted_at IS NULL AND tenant_id = $1::uuid"
+        "SELECT count(*)::int8 FROM scm.purchase_inquiries \
+         WHERE deleted_at IS NULL AND tenant_id = $1::uuid AND status IN ('active', 'completed')"
     ))
     .bind(tenant)
     .fetch_one(&mut *txn)
@@ -608,10 +609,12 @@ async fn count_impact(
             SELECT i.id
             FROM scm.purchase_inquiries i
             LEFT JOIN scm.supplier_quotes q
-                   ON q.inquiry_id = i.id AND q.deleted_at IS NULL
+                   ON q.inquiry_id = i.id AND q.deleted_at IS NULL AND q.status = 'submitted'
             WHERE i.deleted_at IS NULL AND i.tenant_id = $1::uuid
+              AND i.status IN ('active', 'completed')
+              AND i.awarded_quote_id IS NULL
             GROUP BY i.id
-            HAVING count(q.id) < $2
+            HAVING count(DISTINCT q.supplier_id) < $2
         ) t
         "#
     ))
