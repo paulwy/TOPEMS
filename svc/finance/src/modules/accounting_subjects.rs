@@ -89,25 +89,43 @@ pub struct PaginatedAccountingSubjects {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ApiResponse<T: Serialize> {
     pub success: bool,
+    /// 业务码：与 lib/shared-core 的 ApiResponse 对齐。
+    /// 之前这个本地结构没有 code 字段，Registry 的状态码归一层
+    /// （只认 success=false 且 code ∈ 4xx/5xx）识别不到失败，
+    /// 于是「会计科目不存在」一直是 HTTP 200。
+    pub code: u16,
     pub data: Option<T>,
     pub message: String,
 }
 
 impl<T: Serialize> ApiResponse<T> {
-    pub fn success(data: T) -> Self {
+    fn with_code(success: bool, code: u16, data: Option<T>, message: &str) -> Self {
         Self {
-            success: true,
-            data: Some(data),
-            message: "操作成功".to_string(),
+            success,
+            code,
+            data,
+            message: message.to_string(),
         }
     }
 
+    pub fn success(data: T) -> Self {
+        Self::with_code(true, 200, Some(data), "操作成功")
+    }
+
     pub fn error(message: &str) -> Self {
-        Self {
-            success: false,
-            data: None,
-            message: message.to_string(),
-        }
+        Self::with_code(false, 400, None, message)
+    }
+
+    pub fn bad_request(message: &str) -> Self {
+        Self::with_code(false, 400, None, message)
+    }
+
+    pub fn not_found(message: &str) -> Self {
+        Self::with_code(false, 404, None, message)
+    }
+
+    pub fn server_error(message: &str) -> Self {
+        Self::with_code(false, 500, None, message)
     }
 }
 
