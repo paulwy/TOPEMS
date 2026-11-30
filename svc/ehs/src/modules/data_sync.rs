@@ -41,6 +41,12 @@ pub fn create_routes() -> Router<AppState> {
         .route("/sync/retry", post(batch_retry_sync))
         .route("/sync/to-lims", post(sync_accident_to_lims))
         .route("/sync/to-qms", post(sync_hazard_to_qms))
+        // 前端 api/ehs/sync.ts 另有一套按语义命名的调用（accident-to-lims /
+        // hazard-to-qms），与 utoipa 契约里的路径一致，但此前只在 spec 里存在、
+        // 路由没挂，实测 404。这里挂上别名，落到同一处理器（当前均返回 501 待启用），
+        // 让「契约声明的端点」与「运行时行为」一致，避免前端把 404 当成网络故障。
+        .route("/sync/accident-to-lims", post(sync_accident_to_lims))
+        .route("/sync/hazard-to-qms", post(sync_hazard_to_qms))
 }
 
 // ==================== Data Structures ====================
