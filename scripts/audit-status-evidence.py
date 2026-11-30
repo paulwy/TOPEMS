@@ -339,26 +339,38 @@ def ui_markers(schema: str, table: str) -> list[str]:
     return [m for m in marks if len(m) >= 6]
 
 
-def scan_ui_presence(keys: list[tuple[str, str, str]]) -> dict[str, str]:
-    """粗略判断该表在前端是否有对应页面/表单，返回命中的前端文件（没有则为空串）。"""
+def scan_ui_presence(keys: list[tuple[str, str, str]]) -> dict[str, tuple[str, bool]]:
+    """判断该表在前端有没有页面，以及该列有没有在页面里出现过。
+
+    返回 {schema.table: (命中的前端文件, 该列是否在页面出现)}。
+
+    列级判定只对具名列（`inspection_status`、`marital_status` 这种）做；`status` / `state`
+    是通用列名，任何页面都会出现，判了也是假阳性，一律按 False 处理（保守）。
+    """
     files = walk_sources(('.ts', '.tsx'), ('apps/web/src/components', 'apps/web/src/schemas', 'apps/web/src/module-configs'))
-    names = [(rel(p), os.path.basename(p)) for p in files]
+    names = [(rel(p), os.path.basename(p), p) for p in files]
     out = {}
-    for schema, table, _col in keys:
+    for schema, table, col in keys:
         marks = ui_markers(schema, table)
         hit = ''
-        for path, base in names:
+        for path, base, full in names:
             low = base.lower()
             if any(m.lower() in low for m in marks):
                 hit = path
                 break
-        out[f'{schema}.{table}'] = hit
+        shown = False
+        if hit and col not in ('status', 'state'):
+            # 用完整列名判定，不拆词干：`approval_status` 拆成 `approval` 会被页面上的
+            # 「审批」按钮文案 / handleApprove 误命中，而页面实际判断的可能是另一列。
+            src = read(os.path.join(ROOT, hit))
+            shown = col in src or camel(col) in src
+        out[f'{schema}.{table}'] = (hit, shown)
     return out
 
 
 # ---------------------------------------------------------------- 汇总
 
-def classify(evidence: list[dict], ui_hit: str, table: str) -> str:
+def classify(evidence: list[dict], ui_hit: str, col_shown: bool, table: str) -> str:
     if table.startswith('_deprecated_'):
         return 'X_deprecated'
     vals = {tuple(sorted(set(e['values']))) for e in evidence}
@@ -370,11 +382,15 @@ def classify(evidence: list[dict], ui_hit: str, table: str) -> str:
         return 'A_confirmed'
     if len(evidence) >= 2 and len(vals) == 1:
         return 'A_confirmed'
-    if len(vals) >= 2:
-        return 'B_conflict'
     if evidence:
         return 'C_single'
-    return 'D_no_evidence_has_ui' if ui_hit else 'E_no_evidence_no_ui'
+    # 界面能直接看到这一列，业务看页面就能回答
+    if ui_hit and col_shown:
+        return 'D_has_ui_column'
+    # 表有页面但这列从没在页面出现 —— 字段只走接口，或功能没做
+    if ui_hit:
+        return 'E1_table_live_column_unused'
+    return 'E2_table_unused'
 
 
 def verify_doc() -> int:
@@ -502,18 +518,19 @@ def main() -> int:
     groups = collections.defaultdict(list)
     for c in cols:
         key = f"{c['schema']}.{c['table']}.{c['column']}"
-        g = classify(evidence.get(key, []), ui.get(f"{c['schema']}.{c['table']}", ''), c['table'])
+        ui_hit, col_shown = ui.get(f"{c['schema']}.{c['table']}", ('', False))
+        g = classify(evidence.get(key, []), ui_hit, col_shown, c['table'])
         groups[g].append({'key': key, 'schema': c['schema'], 'table': c['table'], 'column': c['column'],
                           'evidence': evidence.get(key, []),
-                          'ui': ui.get(f"{c['schema']}.{c['table']}", ''),
+                          'ui': ui_hit, 'ui_column_shown': col_shown,
                           'owner': owner.get(f"{c['schema']}.{c['table']}", '')})
 
-    order = ['A_confirmed', 'B_conflict', 'C_single', 'D_no_evidence_has_ui', 'E_no_evidence_no_ui', 'X_deprecated']
+    order = ['A_confirmed', 'B_conflict', 'C_single', 'D_has_ui_column',
+             'E1_table_live_column_unused', 'E2_table_unused', 'X_deprecated']
     print(f'[evidence] no_evidence {len(cols)} 列')
     for g in order:
-        print(f'  {g:22s} {len(groups.get(g, [])):3d}')
-    need_biz = len(groups.get('B_conflict', [])) + len(groups.get('C_single', [])) \
-        + len(groups.get('D_no_evidence_has_ui', [])) + len(groups.get('E_no_evidence_no_ui', []))
+        print(f'  {g:26s} {len(groups.get(g, [])):3d}')
+    need_biz = sum(len(groups.get(g, [])) for g in order[1:-1])
     print(f'  → 可由代码证据直接落地的 {len(groups.get("A_confirmed", []))} 列；'
           f'仍需业务处理 {need_biz} 列；建议剔除 {len(groups.get("X_deprecated", []))} 列')
 
@@ -529,11 +546,14 @@ HEAD = {
     'B_conflict': ('B 级 · 来源冲突', '多个来源都有值但互不一致。**不能用任何一方的值直接加约束**，'
                                     '必须业务裁定到底以哪套为准（或重新定义）。'),
     'C_single': ('C 级 · 单源线索', '只有一个来源有值。可作为候选提交业务确认，不能自动采用。'),
-    'D_no_evidence_has_ui': ('D 级 · 无代码证据但有界面', '代码里没有该列的取值口径，但前端有对应页面。'
-                                                        '业务可以直接看界面功能回答，成本较低。'),
-    'E_no_evidence_no_ui': ('E 级 · 无代码证据也无界面', '代码与前端文件名里都找不到对应页面。这类要么是未开发功能，'
-                                                       '要么是死列 —— 也可能页面用了别的命名。建议先判断'
-                                                       '「这张表还要不要」，再谈词表。'),
+    'D_has_ui_column': ('D 级 · 界面能看到这一列', '代码里没有取值口径，但该列名确实出现在前端页面里。'
+                                                '业务打开页面就能回答，成本最低。'),
+    'E1_table_live_column_unused': ('E1 · 表有页面，但这列界面上没有', '表本身是活的（有页面在读写），'
+                                                                   '可该列从没在页面出现过 —— 多半是只给接口用，'
+                                                                   '或者功能做到一半。业务要先判断「这个字段还要不要展示/使用」。'),
+    'E2_table_unused': ('E2 · 表也找不到页面', '代码与前端文件名里都找不到对应页面。这类要么是未开发功能，'
+                                             '要么是死表 —— 也可能页面用了别的命名。建议先判断'
+                                             '「这张表还要不要」，再谈词表。'),
     'X_deprecated': ('X · 已弃用表', '表已改名 `_deprecated_*`，列不该再进 B1 清单。'
                                     '建议从 `status-check-catalog.json` 剔除，不要拿去问业务。'),
 }
@@ -541,7 +561,7 @@ HEAD = {
 
 def write_docs(groups, order, total):
     lines = [
-        '# status 列代码侧证据挖掘（no_evidence 137）',
+        f'# status 列代码侧证据挖掘（no_evidence {total}）',
         '',
         '> 生成器：`scripts/audit-status-evidence.py --write`（重跑会覆盖本文件，勿手改）',
         f'> 输入：`docs/database/status-check-catalog.json` 的 no_evidence 分级，当前 **{total} 列**',
@@ -553,10 +573,17 @@ def write_docs(groups, order, total):
         n = len(groups.get(g, []))
         if n:
             lines.append(f'- **{HEAD[g][0]}**：{n} 列')
+    evidence_n = sum(len(groups.get(g, [])) for g in ('A_confirmed', 'B_conflict', 'C_single'))
+    blind_n = sum(len(groups.get(g, [])) for g in ('D_has_ui_column',
+                                                  'E1_table_live_column_unused', 'E2_table_unused'))
     lines += [
         '',
-        'A 级可以一次性确认后进批次 2；B 级需要业务裁定；D/E 两级按「有没有界面」区分，',
-        '回答成本不同；X 级建议直接剔除，不必再问。',
+        f'**一句话**：{total} 列里只有 {evidence_n} 列在代码里有取值口径，剩下 {blind_n} 列'
+        f'在界面上根本看不到（要么字段只给接口用，要么表本身没人用）。所以这批不该按「{total} 个词表」'
+        '去问业务，而应先问「这些表和字段还要不要」——不要的列，补约束没有意义。',
+        '',
+        'A 级可以一次性确认后进批次 2；B 级需要业务裁定；C 级是候选；',
+        'D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低、越往后越接近「删掉算了」。',
         '',
     ]
     for g in order:
@@ -572,9 +599,10 @@ def write_docs(groups, order, total):
                     lines.append(f"| `{it['key']}` | {vals} | {e['src']} · `{e['where']}` — {e['note']} |")
             lines.append('')
         else:
-            lines += ['| 列 | 表归属服务 | 前端命中 |', '| --- | --- | --- |']
+            lines += ['| 列 | 表归属服务 | 前端页面 | 该列在页面出现 |', '| --- | --- | --- | --- |']
             for it in sorted(items, key=lambda x: x['key']):
-                lines.append(f"| `{it['key']}` | {it['owner'] or '—'} | {it['ui'] or '（无）'} |")
+                lines.append(f"| `{it['key']}` | {it['owner'] or '—'} | {it['ui'] or '（无）'} | "
+                             f"{'是' if it.get('ui_column_shown') else '否'} |")
             lines.append('')
     lines += [
         '## 复跑',

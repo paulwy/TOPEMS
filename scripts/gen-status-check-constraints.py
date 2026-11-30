@@ -95,7 +95,9 @@ def classify(uncovered, constraints, probed):
             buckets['table_missing'].append(u)
             continue
         rows, vals = probed[i]
-        if u['schema'] == 'archive':
+        if u['schema'] == 'archive' or u['table'].startswith('_deprecated_'):
+            # 归档 schema 与已改名 `_deprecated_*` 的表都不该再进约束清单：
+            # 前者是历史数据回填，后者已确认弃用，给它们加约束只是噪声。
             buckets['archive'].append(u)
             continue
         v = vocab.get((u['schema'], u['column']), set())

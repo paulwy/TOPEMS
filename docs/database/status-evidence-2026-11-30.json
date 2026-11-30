@@ -1,5 +1,5 @@
 {
- "E_no_evidence_no_ui": [
+ "E2_table_unused": [
   {
    "key": "ai.document_chunks.embedding_status",
    "schema": "ai",
@@ -7,6 +7,7 @@
    "column": "embedding_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "ai"
   },
   {
@@ -16,6 +17,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -25,6 +27,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -34,6 +37,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -43,6 +47,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "communication"
   },
   {
@@ -52,6 +57,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "communication"
   },
   {
@@ -61,6 +67,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "master-data"
   },
   {
@@ -70,6 +77,7 @@
    "column": "runtime_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "unified-core"
   },
   {
@@ -79,6 +87,7 @@
    "column": "compensation_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "ehs"
   },
   {
@@ -88,6 +97,7 @@
    "column": "write_off_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "finance"
   },
   {
@@ -97,6 +107,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -106,6 +117,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -115,6 +127,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -124,6 +137,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -133,6 +147,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -142,6 +157,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -151,6 +167,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -160,6 +177,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -169,6 +187,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -178,6 +197,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -187,6 +207,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -196,6 +217,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -205,6 +227,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -214,6 +237,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -223,6 +247,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -232,6 +257,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -241,6 +267,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -250,6 +277,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -259,6 +287,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -268,6 +297,7 @@
    "column": "sample_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -277,6 +307,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -286,6 +317,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -295,6 +327,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -304,6 +337,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -313,6 +347,7 @@
    "column": "overall_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "mes"
   },
   {
@@ -322,6 +357,7 @@
    "column": "quality_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "mes"
   },
   {
@@ -331,6 +367,7 @@
    "column": "sync_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "mobile"
   },
   {
@@ -340,6 +377,7 @@
    "column": "upload_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "mobile"
   },
   {
@@ -349,6 +387,7 @@
    "column": "payment_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "pm"
   },
   {
@@ -358,6 +397,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -367,6 +407,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -376,6 +417,7 @@
    "column": "health_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -385,6 +427,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -394,6 +437,7 @@
    "column": "state",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -403,6 +447,7 @@
    "column": "state",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -412,6 +457,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -421,6 +467,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -430,6 +477,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -439,6 +487,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -448,6 +497,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -457,6 +507,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -466,6 +517,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -475,6 +527,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -484,6 +537,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -493,6 +547,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -502,6 +557,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -511,6 +567,7 @@
    "column": "sync_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -520,6 +577,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -529,6 +587,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -538,6 +597,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -547,6 +607,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -556,6 +617,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -565,6 +627,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -574,6 +637,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -583,6 +647,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -592,6 +657,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -601,6 +667,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -610,6 +677,7 @@
    "column": "health_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -619,6 +687,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -628,6 +697,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -637,6 +707,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -646,6 +717,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -655,6 +727,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -664,6 +737,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "portal"
   },
   {
@@ -673,6 +747,7 @@
    "column": "new_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "unified-core"
   },
   {
@@ -682,6 +757,7 @@
    "column": "previous_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "unified-core"
   },
   {
@@ -691,6 +767,7 @@
    "column": "action_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "qms"
   },
   {
@@ -700,6 +777,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "rd"
   },
   {
@@ -709,6 +787,7 @@
    "column": "acceptance_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "rd"
   },
   {
@@ -718,6 +797,7 @@
    "column": "status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -727,6 +807,7 @@
    "column": "inspection_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -736,6 +817,7 @@
    "column": "quality_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -745,6 +827,7 @@
    "column": "packing_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -754,10 +837,11 @@
    "column": "picking_status",
    "evidence": [],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   }
  ],
- "D_no_evidence_has_ui": [
+ "E1_table_live_column_unused": [
   {
    "key": "bi.analytics_datasets.status",
    "schema": "bi",
@@ -765,6 +849,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/bi/DatasetPage.tsx",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -774,6 +859,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/__tests__/BIDataSourcePage.test.tsx",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -783,6 +869,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/pm/PmReportPage.tsx",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -792,6 +879,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/ai/AiKnowledgeBasePage.tsx",
+   "ui_column_shown": false,
    "owner": "ai"
   },
   {
@@ -801,6 +889,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/__tests__/DevicePage.test.tsx",
+   "ui_column_shown": false,
    "owner": "gis"
   },
   {
@@ -810,6 +899,7 @@
    "column": "marital_status",
    "evidence": [],
    "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -819,6 +909,7 @@
    "column": "approval_status",
    "evidence": [],
    "ui": "apps/web/src/components/hrm/HrmSalaryAdjustmentPage.tsx",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -828,6 +919,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/InspectionTaskPage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -837,6 +929,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -846,6 +939,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -855,6 +949,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/LimsProcessPage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -864,6 +959,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/ReagentPage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -873,6 +969,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/AnalytePage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -882,6 +979,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/admin/AuditLogPage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -891,6 +989,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/MethodCategoryPage.tsx",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -900,6 +999,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/schemas/lims/ptPlan.ts",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -909,6 +1009,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/LimsTestMethodPage.tsx",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -918,6 +1019,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
+   "ui_column_shown": false,
    "owner": "lims"
   },
   {
@@ -927,6 +1029,7 @@
    "column": "status",
    "evidence": [],
    "ui": "apps/web/src/schemas/finance/accountingSubject.ts",
+   "ui_column_shown": false,
    "owner": ""
   },
   {
@@ -936,6 +1039,7 @@
    "column": "inspection_status",
    "evidence": [],
    "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -945,6 +1049,7 @@
    "column": "packing_status",
    "evidence": [],
    "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -954,6 +1059,7 @@
    "column": "shipping_status",
    "evidence": [],
    "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   }
  ],
@@ -978,6 +1084,7 @@
     }
    ],
    "ui": "apps/web/src/components/pm/components/PmReportScheduleChart.tsx",
+   "ui_column_shown": false,
    "owner": "analytics"
   },
   {
@@ -1000,6 +1107,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "finance"
   },
   {
@@ -1022,6 +1130,7 @@
     }
    ],
    "ui": "apps/web/src/components/wms/LocationPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1043,6 +1152,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "integration"
   },
   {
@@ -1065,6 +1175,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "integration"
   },
   {
@@ -1086,6 +1197,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "rd"
   },
   {
@@ -1110,6 +1222,7 @@
     }
    ],
    "ui": "apps/web/src/components/rd/RsDeployPage.tsx",
+   "ui_column_shown": false,
    "owner": "rd"
   },
   {
@@ -1132,6 +1245,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1153,6 +1267,7 @@
     }
    ],
    "ui": "apps/web/src/components/wms/InventoryReportPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1175,6 +1290,7 @@
     }
    ],
    "ui": "apps/web/src/components/wms/SerialNumberPage.tsx",
+   "ui_column_shown": true,
    "owner": "wms"
   },
   {
@@ -1196,6 +1312,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1217,6 +1334,7 @@
     }
    ],
    "ui": "apps/web/src/components/wms/WmsStocktakePage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   }
  ],
@@ -1241,6 +1359,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "ai"
   },
   {
@@ -1264,6 +1383,7 @@
     }
    ],
    "ui": "apps/web/src/components/finance/ConsolidationReportsPage.tsx",
+   "ui_column_shown": true,
    "owner": "erp"
   },
   {
@@ -1286,6 +1406,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "finance"
   },
   {
@@ -1307,6 +1428,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -1327,6 +1449,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -1348,6 +1471,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "hrm"
   },
   {
@@ -1382,6 +1506,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "rd"
   },
   {
@@ -1403,6 +1528,7 @@
     }
    ],
    "ui": "apps/web/src/components/scm/PurchaseRequisitionConvertDialog.tsx",
+   "ui_column_shown": false,
    "owner": "scm"
   },
   {
@@ -1424,6 +1550,7 @@
     }
    ],
    "ui": "apps/web/src/components/scm/SupplierAdmissionPage.tsx",
+   "ui_column_shown": false,
    "owner": "scm"
   },
   {
@@ -1446,6 +1573,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1467,6 +1595,7 @@
     }
    ],
    "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1487,6 +1616,7 @@
     }
    ],
    "ui": "",
+   "ui_column_shown": false,
    "owner": "wms"
   },
   {
@@ -1507,63 +1637,8 @@
     }
    ],
    "ui": "apps/web/src/components/wms/WmsStocktakePage.tsx",
+   "ui_column_shown": false,
    "owner": "wms"
-  }
- ],
- "X_deprecated": [
-  {
-   "key": "flow._deprecated_core_doc_documents.status",
-   "schema": "flow",
-   "table": "_deprecated_core_doc_documents",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
-  },
-  {
-   "key": "flow._deprecated_core_flow_categories.status",
-   "schema": "flow",
-   "table": "_deprecated_core_flow_categories",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
-  },
-  {
-   "key": "flow._deprecated_core_mdm_approvals.status",
-   "schema": "flow",
-   "table": "_deprecated_core_mdm_approvals",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
-  },
-  {
-   "key": "flow._deprecated_core_menu_groups.status",
-   "schema": "flow",
-   "table": "_deprecated_core_menu_groups",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
-  },
-  {
-   "key": "flow._deprecated_core_menus.status",
-   "schema": "flow",
-   "table": "_deprecated_core_menus",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
-  },
-  {
-   "key": "flow._deprecated_core_operation_logs.response_status",
-   "schema": "flow",
-   "table": "_deprecated_core_operation_logs",
-   "column": "response_status",
-   "evidence": [],
-   "ui": "",
-   "owner": ""
   }
  ]
 }
