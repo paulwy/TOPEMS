@@ -845,6 +845,14 @@ pre-push:
         fi
         python3 scripts/audit_permission_consistency.py --verify-db --gate
 
+    # [Gate STATUS-VOCAB] 状态字面量防新增（C4）：前端 status === 'x' / 后端 status = 'x'
+    # 出现基线外的值即阻断。词表散落 800+ 处、库里约束只覆盖一小部分（B1 borrowed 已撤回），
+    # 先冻结现状防止继续扩散；业务确认词表后用 --write-report 重刷基线。
+    status-vocab:
+      tags: frontend database
+      glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json}'
+      run: node scripts/audit-status-vocabulary.mjs --gate
+
     # [Gate SHADOW] 影子副本复活检测（B2/B3）：权威表在 X schema，禁止在 Y schema
     # 再出现同名空副本（search_path 排序不对时写入会落到副本，请求成功但数据无人读）。
     # 清单 scripts/ci/shadow-copies-watch.json；无 DSN 时 SKIP（与其它连库钩子同口径）。
