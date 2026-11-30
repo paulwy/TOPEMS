@@ -3617,12 +3617,12 @@ pending_forward_patches:
     effect: "补计量单位字典种子：向 master_data.uoms 写入 PCS/EA/SET/KG 等 20 余条标准单位（租户 000...001，表不存在时跳过）"
     destructive_scan: "仅 INSERT 种子数据（带 to_regclass 守卫与幂等写法）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B396 登记：base cff028f53（计量单位字典）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201040000"
-    file: "database/migrations/20261201040000_scm_inventory_demo_seed.sql"
+  - version: "20261201060000"
+    file: "database/migrations/20261201060000_scm_inventory_demo_seed.sql"
     status: to_apply
     effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
     destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
-    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改到空号 20261201040000 使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。"
+    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到当前空号 20261201060000。"
   - version: "20261201020000"
     file: "database/migrations/20261201020000_scm_mrp_plans.sql"
     status: to_apply
@@ -3635,3 +3635,15 @@ pending_forward_patches:
     effect: "RS 审计日志 ip_address 类型从 inet 对齐为 text（与其它模块一致），修共享审计写入层按 TEXT 绑定导致的静默失败"
     destructive_scan: "DO 块内仅当当前类型为 inet 时 ALTER COLUMN TYPE（幂等）；无 DELETE/TRUNCATE/DROP"
     note: "B399 登记：base f90ac0bb4 带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201040000"
+    file: "database/migrations/20261201040000_scm_contract_execution_demo.sql"
+    status: to_apply
+    effect: "采购合同→订单反向关联演示数据（T56）：补 1 条自洽演示合同 HT-DEMO-T56 + 2 行合同明细，并把该供应商两张待审批订单回填 contract_id"
+    destructive_scan: "仅 INSERT 演示数据 + 带 `contract_id IS NULL` 守卫的幂等 UPDATE；无 DELETE/TRUNCATE/DROP"
+    note: "B400 登记：base 8ef 系列（T56 合同执行）带入，未入 manifest/checksums；同批把本轮的库存演示种子从该号后移（见 B397）"
+  - version: "20261201050000"
+    file: "database/migrations/20261201050000_scm_po_inbound_demo.sql"
+    status: to_apply
+    effect: "采购订单转入库单链路演示数据（T57）：补 3 张 approved 状态采购订单（挂 HT-DEMO-T56），不预生成入库单"
+    destructive_scan: "仅 INSERT 演示数据（按 po_no + tenant_id 幂等判重）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B401 登记：base（T57 采购订单转入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
