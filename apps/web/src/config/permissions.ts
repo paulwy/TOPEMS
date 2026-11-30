@@ -891,9 +891,9 @@ const PERMISSION_DEFS: Record<string, string> = {
   'workflow:statistics:read': 'workflow:statistics:read',
   'workflow:template:read': 'workflow:template:read',
 
-  // plugin (2 codes · R4/R6 marker)
-  'plugin:dashboard:read': 'plugin:dashboard:read',
-  'plugin:marketplace:read': 'plugin:marketplace:read',
+  // plugin-registry (2 codes · R4/R6 marker，2026-11-30 前缀随 P3-13 归一)
+  'plugin-registry:dashboard:read': 'plugin-registry:dashboard:read',
+  'plugin-registry:marketplace:read': 'plugin-registry:marketplace:read',
 
   // registry (1 code · R4/R6 stub)
   'registry:dashboard:read': 'registry:dashboard:read',
@@ -1694,11 +1694,11 @@ export const CORE_PERMISSION_CODES: string[] = [
   'pdm:version:delete',
   'pdm:version:read',
   'pdm:version:update',
-  'plugin:dashboard:read',
-  'plugin:marketplace:read',
-  'plugin:plugin:create',
-  'plugin:plugin:delete',
-  'plugin:plugin:update',
+  'plugin-registry:dashboard:read',
+  'plugin-registry:marketplace:read',
+  'plugin-registry:plugin:create',
+  'plugin-registry:plugin:delete',
+  'plugin-registry:plugin:update',
   'pm:admin',
   'pm:contract:create',
   'pm:contract:delete',

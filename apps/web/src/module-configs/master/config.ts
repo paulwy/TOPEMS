@@ -63,7 +63,7 @@ const schemaRegistryRoute: RouteConfigV2<Record<string, never>> = {
     'SchemaRegistryPage'
   ),
   module: 'master',
-  code: 'master-schema-registry',
+  code: 'master-data-schema-registry',
   title: i18n.t('master.schemaRegistry'),
   titleKey: 'master.schemaRegistry',
   template: 'list',
@@ -79,7 +79,7 @@ const lineageAnalyticsRoute: RouteConfigV2<Record<string, never>> = {
     'LineageAnalyticsPage'
   ),
   module: 'master',
-  code: 'master-lineage-analytics',
+  code: 'master-data-lineage-analytics',
   title: i18n.t('master.lineageAnalytics'),
   titleKey: 'master.lineageAnalytics',
   template: 'list',
@@ -92,7 +92,7 @@ const aiGovernanceRoute: RouteConfigV2<Record<string, never>> = {
   path: MASTER_PATHS.aiGovernance,
   element: lazyWithRetry(() => import('@/components/master/AiGovernancePage'), 'AiGovernancePage'),
   module: 'master',
-  code: 'master-ai-governance',
+  code: 'master-data-ai-governance',
   title: i18n.t('master.aiGovernance'),
   titleKey: 'master.aiGovernance',
   template: 'list',
@@ -108,7 +108,7 @@ const commercialRoute: RouteConfigV2<Record<string, never>> = {
     'CommercialConsolePage'
   ),
   module: 'master',
-  code: 'master-commercial',
+  code: 'master-data-commercial',
   title: i18n.t('master.commercial.title'),
   titleKey: 'master.commercial.title',
   template: 'list',
@@ -123,7 +123,7 @@ const publicMasterDataRoute: RouteConfigV2<Record<string, never>> = {
     'PublicMasterDataPage'
   ),
   module: 'master',
-  code: 'master-public-master-data',
+  code: 'master-data-public',
   title: i18n.t('master.publicMasterData'),
   titleKey: 'master.publicMasterData',
   template: 'list',
@@ -138,7 +138,7 @@ const disasterRecoveryRoute: RouteConfigV2<Record<string, never>> = {
     'MasterDisasterRecoveryPage'
   ),
   module: 'master',
-  code: 'master-disaster-recovery',
+  code: 'master-data-disaster-recovery',
   title: i18n.t('master.disasterRecovery'),
   titleKey: 'master.disasterRecovery',
   template: 'list',
@@ -153,7 +153,7 @@ const semanticSearchRoute: RouteConfigV2<Record<string, never>> = {
     'MasterSemanticSearchPage'
   ),
   module: 'master',
-  code: 'master-semantic-search',
+  code: 'master-data-semantic-search',
   title: i18n.t('master.semanticSearch'),
   titleKey: 'master.semanticSearch',
   template: 'list',
@@ -168,7 +168,7 @@ const knowledgeGraphRoute: RouteConfigV2<Record<string, never>> = {
     'MasterKnowledgeGraphPage'
   ),
   module: 'master',
-  code: 'master-knowledge-graph',
+  code: 'master-data-knowledge-graph',
   title: i18n.t('master.knowledgeGraph'),
   titleKey: 'master.knowledgeGraph',
   template: 'list',
@@ -183,7 +183,7 @@ const qualityRoute: RouteConfigV2<Record<string, never>> = {
     'MasterQualityPage'
   ),
   module: 'master',
-  code: 'master-quality',
+  code: 'master-data-quality',
   title: i18n.t('master.quality'),
   titleKey: 'master.quality',
   template: 'list',
@@ -198,7 +198,7 @@ const closedLoopRoute: RouteConfigV2<Record<string, never>> = {
     'MdmClosedLoopPage'
   ),
   module: 'master',
-  code: 'master-closed-loop',
+  code: 'master-data-closed-loop',
   title: i18n.t('master.closedLoop.title'),
   titleKey: 'master.closedLoop.title',
   template: 'list',
@@ -214,7 +214,7 @@ const governanceRoute: RouteConfigV2<Record<string, never>> = {
     'MasterGovernancePage'
   ),
   module: 'master',
-  code: 'master-governance',
+  code: 'master-data-governance',
   title: i18n.t('master.governance'),
   titleKey: 'master.governance',
   template: 'list',
@@ -229,7 +229,7 @@ const versioningRoute: RouteConfigV2<Record<string, never>> = {
     'MasterVersioningPage'
   ),
   module: 'master',
-  code: 'master-versioning',
+  code: 'master-data-versioning',
   title: i18n.t('master.versioning'),
   titleKey: 'master.versioning',
   template: 'list',
@@ -291,7 +291,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.data_asset_catalog.desc'),
     },
     {
-      code: 'master-schema-registry',
+      code: 'master-data-schema-registry',
       label: i18n.t('master.schemaRegistry'),
       labelKey: 'master.schemaRegistry',
       icon: 'Database',
@@ -303,7 +303,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.schema_registry.desc'),
     },
     {
-      code: 'master-lineage-analytics',
+      code: 'master-data-lineage-analytics',
       label: i18n.t('master.lineageAnalytics'),
       labelKey: 'master.lineageAnalytics',
       icon: 'AccountTree',
@@ -315,7 +315,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.lineage_analytics.desc'),
     },
     {
-      code: 'master-ai-governance',
+      code: 'master-data-ai-governance',
       label: i18n.t('master.aiGovernance'),
       labelKey: 'master.aiGovernance',
       icon: 'AutoAwesome',
@@ -327,7 +327,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.ai_governance.desc'),
     },
     {
-      code: 'master-commercial',
+      code: 'master-data-commercial',
       label: i18n.t('master.commercial.title'),
       labelKey: 'master.commercial.title',
       icon: 'Storefront',
@@ -339,7 +339,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.commercial.desc'),
     },
     {
-      code: 'master-public-master-data',
+      code: 'master-data-public',
       label: i18n.t('master.publicMasterData'),
       labelKey: 'master.publicMasterData',
       icon: 'Boxes',
@@ -351,7 +351,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.public_master_data.desc'),
     },
     {
-      code: 'master-versioning',
+      code: 'master-data-versioning',
       label: i18n.t('master.versioning'),
       labelKey: 'master.versioning',
       icon: 'History',
@@ -363,7 +363,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.versioning.desc'),
     },
     {
-      code: 'master-governance',
+      code: 'master-data-governance',
       label: i18n.t('master.governance'),
       labelKey: 'master.governance',
       icon: 'Gauge',
@@ -375,7 +375,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.governance.desc'),
     },
     {
-      code: 'master-quality',
+      code: 'master-data-quality',
       label: i18n.t('master.quality'),
       labelKey: 'master.quality',
       icon: 'ShieldCheck',
@@ -387,7 +387,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.quality.desc'),
     },
     {
-      code: 'master-closed-loop',
+      code: 'master-data-closed-loop',
       label: i18n.t('master.closedLoop.title'),
       labelKey: 'master.closedLoop.title',
       icon: 'RefreshCw',
@@ -399,7 +399,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.closedLoop.subtitle'),
     },
     {
-      code: 'master-knowledge-graph',
+      code: 'master-data-knowledge-graph',
       label: i18n.t('master.knowledgeGraph'),
       labelKey: 'master.knowledgeGraph',
       icon: 'Network',
@@ -411,7 +411,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.knowledgeGraph.desc'),
     },
     {
-      code: 'master-semantic-search',
+      code: 'master-data-semantic-search',
       label: i18n.t('master.semanticSearch'),
       labelKey: 'master.semanticSearch',
       icon: 'Search',
@@ -423,7 +423,7 @@ export const masterNavConfig: ModuleNavConfig = {
       description: i18n.t('master.semanticSearch.desc'),
     },
     {
-      code: 'master-disaster-recovery',
+      code: 'master-data-disaster-recovery',
       label: i18n.t('master.disasterRecovery'),
       labelKey: 'master.disasterRecovery',
       icon: 'LifeBuoy',

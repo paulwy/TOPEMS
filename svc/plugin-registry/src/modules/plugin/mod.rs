@@ -325,7 +325,7 @@ pub fn create_routes() -> Router<AppState> {
     let plugin_prefix_marker = Router::new()
         .route("/api/plugins/internal/marker", get(|| async { "ok" }))
         .layer(axum::middleware::from_fn(require_permission(
-            "plugin:dashboard:read",
+            "plugin-registry:dashboard:read",
         )));
 
     marketplace_read
