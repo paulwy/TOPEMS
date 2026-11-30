@@ -53,6 +53,16 @@ export const incomingInspectionApi = {
     return apiClient.scm.post(`/incoming-inspections/${id}/reject`, data);
   },
 
+  /** T72：入库前预览——能不能入库、按多少合格数入、入库单号会是哪个 */
+  inboundPreview: async (id: string): Promise<ApiResponse<InspectionInboundPreview>> => {
+    return apiClient.scm.get(`/incoming-inspections/${id}/inbound-preview`);
+  },
+
+  /** T72：按合格数量生成质检入库单，并写库存流水、累加结存 */
+  toInbound: async (id: string): Promise<ApiResponse<InspectionInboundResult>> => {
+    return apiClient.scm.post(`/incoming-inspections/${id}/to-inbound`, {});
+  },
+
   // ── 到货通知（/incoming-notices）──
   listNotices: async (
     params?: PaginationParams
@@ -79,3 +89,32 @@ export const incomingInspectionApi = {
     return apiClient.scm.delete(`/incoming-notices/${id}`);
   },
 };
+
+/** T72 质检入库预览 */
+export interface InspectionInboundPreview {
+  inspectionId: string;
+  inspectionNumber: string;
+  noticeNumber?: string | null;
+  materialCode?: string | null;
+  materialName?: string | null;
+  unit?: string | null;
+  passedQuantity: number;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+  inboundNumber: string;
+  blockReason?: string | null;
+  alreadyInbound: boolean;
+  existingInboundNumber?: string | null;
+}
+
+/** T72 质检入库结果 */
+export interface InspectionInboundResult {
+  inspectionId: string;
+  inspectionNumber: string;
+  inboundOrderId: string;
+  inboundOrderNumber: string;
+  movementNo: string;
+  quantity: number;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+}

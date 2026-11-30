@@ -182,6 +182,14 @@ export const incomingInspectionSchema: EntitySchema = {
       hideInForm: true,
     },
     {
+      name: 'inbound_order_number',
+      label: i18n.t('scm.incoming_inspection.k29'),
+      type: 'text',
+      listWidth: 180,
+      readonlyOnEdit: true,
+      hideInForm: true,
+    },
+    {
       name: 'remarks',
       label: i18n.t('scm.incoming_inspection.k20'),
       type: 'textarea',
@@ -201,6 +209,7 @@ export const incomingInspectionSchema: EntitySchema = {
       'passed_quantity',
       'failed_quantity',
       'status',
+      'inbound_order_number',
       'inspection_date',
       'inspector_name',
     ],

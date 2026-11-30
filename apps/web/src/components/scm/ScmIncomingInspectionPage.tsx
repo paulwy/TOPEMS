@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, XCircle } from 'lucide-react';
+import { CheckCircle, PackageCheck, XCircle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -97,6 +97,38 @@ const ScmIncomingInspectionPage: React.FC = () => {
           addNotification({
             type: 'error',
             message: response.message || t('scm.scm_incoming_inspection_page.k7'),
+          });
+        }
+      },
+    },
+    {
+      key: 'toInbound',
+      label: t('scm.scm_incoming_inspection_page.k15'),
+      icon: <PackageCheck size={16} />,
+      color: 'primary',
+      // 只有「检验合格且还没入过库」的单据能转质检入库
+      show: (row) => {
+        const item = row as unknown as IncomingInspection;
+        return item.status === 'passed' && !item.inbound_order_number;
+      },
+      confirm: true,
+      confirmMessage: t('scm.scm_incoming_inspection_page.k16'),
+      onClick: async (row) => {
+        const item = row as unknown as IncomingInspection;
+        const response = await scmApi.incomingInspections.toInbound(item.id);
+        if (response.success && response.data) {
+          addNotification({
+            type: 'success',
+            message: t('scm.scm_incoming_inspection_page.k19', {
+              number: response.data.inboundOrderNumber,
+              quantity: response.data.quantity,
+            }),
+          });
+          invalidate();
+        } else {
+          addNotification({
+            type: 'error',
+            message: response.message || t('scm.scm_incoming_inspection_page.k20'),
           });
         }
       },

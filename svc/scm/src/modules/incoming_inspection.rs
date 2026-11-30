@@ -986,7 +986,8 @@ pub async fn list_inspections(
                material_code, material_name, specification, unit,
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
-               status, inspection_items, remarks, created_at, updated_at
+               status, inspection_items, remarks, created_at, updated_at,
+               inbound_order_id, inbound_order_number, inbound_at
         FROM scm.incoming_inspections
         WHERE ($1::text IS NULL OR inspection_number ILIKE $1 OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
@@ -1226,7 +1227,8 @@ pub async fn get_inspection(
                material_code, material_name, specification, unit,
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
-               status, inspection_items, remarks, created_at, updated_at
+               status, inspection_items, remarks, created_at, updated_at,
+               inbound_order_id, inbound_order_number, inbound_at
         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid
           AND deleted_at IS NULL
         "#
