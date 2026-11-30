@@ -180,6 +180,16 @@ pub struct SourcingOverview {
     pub summary: SourcingSummary,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:quote:read"])),
+    path = "/api/scm/sourcing/rules/overview",
+    responses(
+        (status = 200, description = "寻源规则概况", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn rules_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

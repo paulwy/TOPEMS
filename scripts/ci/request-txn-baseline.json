@@ -6,7 +6,7 @@
     "erp::bare_txn": 350,
     "hrm::bare_txn": 243,
     "rd::bare_txn": 162,
-    "scm::bare_txn": 335,
+    "scm::bare_txn": 338,
     "srm::bare_txn": 211,
     "wms::bare_txn": 292
   },
@@ -16,5 +16,6 @@
   "note_20261130_round69_base3": "scm::bare_txn 263→269（+6）：base 6936aff5d 一线带入的 contract_execution.rs(4)/po_inbound.rs(2) 新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛，不当作已解决。",
   "note_20261130_round69_base4": "scm::bare_txn 269→284（+15）：base f7751a242 一线的 inbound_receipt.rs(9) / inventory_ledger.rs(6) 新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
   "note_20261130_round69_base5": "scm::bare_txn 284→322（+38）：base f7751a242 之后的 delivery_receipt.rs / settings_policy.rs / supplier_onboarding.rs 等新查询直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
-  "note_20261130_round69_base6": "scm::bare_txn 322→335（+13）：base（T63 供应商物料配额）带入的 supplier_quota.rs / supplier_auto_eval.rs 处理器直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解、登记与 clippy 修复，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。"
+  "note_20261130_round69_base6": "scm::bare_txn 322→335（+13）：base（T63 供应商物料配额）带入的 supplier_quota.rs / supplier_auto_eval.rs 处理器直接沿用 `&mut **txn`（本轮只给它们补 utoipa 注解、登记与 clippy 修复，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。",
+  "note_20261130_round69_base7": "scm::bare_txn 335→338（+3）：base（T65 寻源规则）带入的 sourcing_rules.rs 新查询直接沿用 `&mut **txn`（本轮只给 rules_overview 补 utoipa 注解与登记，未改事务写法），属 base 带入；仅核销计数并如实留待收敛（应走 Db::scope_with(&mut *txn)），不当作已解决。"
 }
