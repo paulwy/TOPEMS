@@ -33,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCOPE = ROOT / 'docs/database/status-confirm-scope-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-business-confirm-2026-11-30.md'
+DEAD = ROOT / 'docs/database/status-dead-columns-2026-11-30.json'
 OUT_JSON = ROOT / 'docs/database/status-business-confirm-2026-11-30.json'
 
 # 业务域的中文说明：让业务一眼知道该找谁确认。
@@ -193,9 +194,23 @@ def find_writers(schema: str, table: str, col: str, owner: str | None) -> list[s
     return hits
 
 
-def build() -> list[dict]:
+def dead_keys() -> set[str]:
+    """已判定为死列的键：零非空值 + 代码零写 + 前端无字段。
+
+    这些列不再问业务值域——先回答「这字段还要不要」，删列比定词表便宜。
+    """
+    if not DEAD.exists():
+        return set()
+    return {r['key'] for r in json.loads(DEAD.read_text(encoding='utf-8'))['rows']
+            if r['verdict'] == 'dead'}
+
+
+def build() -> tuple[list[dict], list[str]]:
     d = json.loads(SCOPE.read_text(encoding='utf-8'))
     rows = [r for r in d['rows'] if r['tier'] in ('logic_read', 'page_pending')]
+    dead = dead_keys()
+    dropped = sorted(r['key'] for r in rows if r['key'] in dead)
+    rows = [r for r in rows if r['key'] not in dead]
     out = []
     for r in rows:
         schema, table, col = r['key'].split('.')
@@ -209,7 +224,7 @@ def build() -> list[dict]:
             'tier': r['tier'], 'read_values': r['read_values'], 'ui': r['ui'],
             'writers': writers,
         })
-    return out
+    return out, dropped
 
 
 def question(row: dict) -> list[str]:
@@ -222,7 +237,7 @@ def question(row: dict) -> list[str]:
             "　　□ 不展示 → 归为内部字段，不做数据字典约束"]
 
 
-def render(rows: list[dict]) -> str:
+def render(rows: list[dict], dropped: list[str]) -> str:
     order = ['AI 知识库', 'BI 分析', 'GIS 空间', '人力', '实验室 LIMS',
              '仓储 WMS', '财务', '财务插件']
     groups: dict[str, list[dict]] = {}
@@ -237,7 +252,12 @@ def render(rows: list[dict]) -> str:
          '为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），'
          f'要么根本没有消费者在读（{n_scope} 列里非业务项转开发侧入参校验），'
          f'要么已在冻结候选里定过（{n_settled} 列）。'
-         f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '',
+         f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '']
+    if dropped:
+        L += ['已经从这份单子里剔掉 ' + str(len(dropped)) + ' 列——它们被判定为死列（零非空值、'
+              '代码零写、前端无字段），问「允许哪些值」没有意义，先决定「删不删」：', '',
+              '　　' + '、'.join(f'`{k}`' for k in dropped), '']
+    L += [
          '确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，'
          '对应列就能生成 `NOT VALID` 约束候选。', '',
          '---', '']
@@ -278,8 +298,8 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
 
-    rows = build()
-    md = render(rows)
+    rows, dropped = build()
+    md = render(rows, dropped)
 
     if a.check:
         if not OUT_JSON.exists():

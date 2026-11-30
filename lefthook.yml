@@ -974,6 +974,13 @@ pre-push:
       glob: '{docs/database/status-flow-design-2026-11-30.json,docs/database/status-flow-closure-2026-11-30.*,scripts/audit-status-flow-closure.py,svc/**}'
       run: python3 scripts/audit-status-flow-closure.py --check
 
+    # [Gate STATUS-DEAD-COLUMNS] E1 列的死活判定会漂移：代码新增写入点、前端补了字段、
+    # 表开始有数据，都会让「这列是不是死的」变答案。只比判定不比行数（库随时在长）。
+    status-dead-columns:
+      tags: database
+      glob: '{docs/database/status-evidence-2026-11-30.json,scripts/gen-status-dead-column-report.py,svc/**,apps/web/src/api/**}'
+      run: python3 scripts/gen-status-dead-column-report.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
