@@ -5,7 +5,10 @@ import MuiLink from '@mui/material/Link';
 const ItemCountLink = MuiLink as unknown as React.ElementType;
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
-import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
+import {
+  loadScmPurchaseContractOptions,
+  loadScmSupplierOptions,
+} from '@/schemas/dynamicLoaders';
 
 /**
  * 明细下钻回调：列表"明细行数"列点击后交给页面打开明细弹窗。
@@ -39,6 +42,12 @@ export const purchaseOrderSchema: EntitySchema = {
       queryKey: ['scm', 'suppliers', 'forPurchaseOrder'],
       loader: loadScmSupplierOptions,
     },
+    {
+      // T50：订单可以挂到某份采购合同上，履约关系可追溯
+      field: 'contract_id',
+      queryKey: ['scm', 'purchaseContracts', 'forPurchaseOrder'],
+      loader: loadScmPurchaseContractOptions,
+    },
   ],
 
   fields: [
@@ -57,6 +66,8 @@ export const purchaseOrderSchema: EntitySchema = {
       name: 'supplier_id',
       label: i18n.t('scm.purchase_order.k10'),
       type: 'select',
+      // 库里 supplier_id 是 NOT NULL：不设必填，用户空着提交会撞 500
+      required: true,
       hideInList: true,
       listWidth: 160,
     },
@@ -155,6 +166,22 @@ export const purchaseOrderSchema: EntitySchema = {
       },
     },
     {
+      name: 'contract_id',
+      label: i18n.t('scm.purchase_order.k88'),
+      type: 'select',
+      hideInList: true,
+      listWidth: 180,
+      validation: [{ type: 'maxLength', value: 64 }],
+    },
+    {
+      // 后端 LEFT JOIN scm.purchase_contracts 带出合同号，列表直接可读
+      name: 'contract_no',
+      label: i18n.t('scm.purchase_order.k88'),
+      type: 'text',
+      hideInForm: true,
+      listWidth: 160,
+    },
+    {
       // 来源询价单号：定标下单生成时写入，手工建单为空
       name: 'inquiry_no',
       label: i18n.t('scm.purchase_order.k55'),
@@ -175,6 +202,7 @@ export const purchaseOrderSchema: EntitySchema = {
     columns: [
       'order_number',
       'supplier_name',
+      'contract_no',
       'item_count',
       'item_amount',
       'inquiry_no',
@@ -226,7 +254,7 @@ export const purchaseOrderSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.purchase_order.k36'),
-      fields: ['order_number', 'supplier_id', 'status'],
+      fields: ['order_number', 'supplier_id', 'contract_id', 'status'],
     },
     {
       title: i18n.t('scm.purchase_order.k37'),

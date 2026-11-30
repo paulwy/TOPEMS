@@ -2238,5 +2238,6 @@
   "scm.price_comparison.k71": "Comparison created",
   "scm.price_comparison.k72": "Failed to create comparison",
   "scm.price_comparison.k73": "No comparison details",
-  "scm.price_comparison.k74": "Quotes are pulled from the inquiry; price and delivery scores are computed, quality/service are manual, ranking is automatic"
+  "scm.price_comparison.k74": "Quotes are pulled from the inquiry; price and delivery scores are computed, quality/service are manual, ranking is automatic",
+  "scm.purchase_order.k88": "Contract"
 }

@@ -105,9 +105,11 @@ pub async fn list_orders(
         only_own_schema_query!("scm", r#"
         SELECT po.id, po.po_no AS order_number, po.supplier_id,
                s.supplier_no, s.name AS supplier_name,
+               po.contract_id, pc.contract_no,
                po.order_date, po.expected_date AS delivery_date, po.total_amount, po.status, po.remarks, po.created_at, po.updated_at
         FROM scm.purchase_orders po
         LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL
+        LEFT JOIN scm.purchase_contracts pc ON pc.id = po.contract_id AND pc.deleted_at IS NULL
         WHERE po.deleted_at IS NULL
           AND ($1::text IS NULL OR po.po_no ILIKE $1 OR s.name ILIKE $1 OR s.supplier_no ILIKE $1)
           AND ($2::text IS NULL OR po.status = $2)
@@ -293,6 +295,34 @@ pub async fn list_orders(
     }
 }
 
+/// T50：订单挂合同前的存在性校验。
+///
+/// 只认同租户、未软删的合同；返回合同编号便于审计与直接回显，
+/// 避免前端传了一个已删合同 id 仍然建单成功。
+async fn ensure_contract_available(
+    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant: Uuid,
+    contract_id: Uuid,
+) -> Result<(String, Option<String>), TopemsError> {
+    let result = sqlx::query_as::<_, (String, Option<String>)>(only_own_schema_query!(
+        "scm",
+        "SELECT contract_no, supplier_id FROM scm.purchase_contracts \
+         WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
+    ))
+    .bind(contract_id)
+    .bind(tenant)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    match result {
+        Ok(Some(row)) => Ok(row),
+        Ok(None) => Err(TopemsError::ValidationFailed(
+            "关联的采购合同不存在或已删除".to_string(),
+        )),
+        Err(e) => Err(TopemsError::internal("校验采购合同失败", e)),
+    }
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase:write"])),
@@ -327,16 +357,39 @@ pub async fn create_order(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
+    // 供应商在库里是 NOT NULL：不校验就会直接撞约束返回 500，这里翻成可读 400
+    let Some(supplier_id) = req.supplier_id else {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "请选择供应商后再创建采购订单".to_string(),
+        ));
+    };
+
+    if let Some(contract_id) = req.contract_id {
+        match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
+            Ok((_, contract_supplier)) => {
+                if let Some(cs) = contract_supplier.filter(|v| !v.trim().is_empty()) {
+                    if cs.trim() != supplier_id.to_string() {
+                        return ApiResponse::from(TopemsError::ValidationFailed(
+                            "所选合同的签约供应商与订单供应商不一致".to_string(),
+                        ));
+                    }
+                }
+            }
+            Err(e) => return ApiResponse::from(e),
+        }
+    }
+
     let result = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        INSERT INTO scm.purchase_orders (id, po_no, supplier_id, order_date, expected_date, total_amount, status, remarks, created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
+        INSERT INTO scm.purchase_orders (id, po_no, supplier_id, order_date, expected_date, total_amount, status, remarks, created_at, updated_at, tenant_id, contract_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id,
+                  (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no
         "#),
     )
     .bind(id)
     .bind(&req.order_number)
-    .bind(req.supplier_id)
+    .bind(supplier_id)
     .bind(req.order_date)
     .bind(req.delivery_date)
     .bind(req.total_amount)
@@ -345,6 +398,7 @@ pub async fn create_order(
     .bind(now)
     .bind(now)
     .bind(tenant_bind)
+    .bind(req.contract_id)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1135,9 +1189,11 @@ pub async fn get_order(
         only_own_schema_query!("scm", r#"
         SELECT po.id, po.po_no AS order_number, po.supplier_id,
                s.supplier_no, s.name AS supplier_name,
+               po.contract_id, pc.contract_no,
                po.order_date, po.expected_date AS delivery_date, po.total_amount, po.status, po.remarks, po.created_at, po.updated_at
         FROM scm.purchase_orders po
         LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL
+        LEFT JOIN scm.purchase_contracts pc ON pc.id = po.contract_id AND pc.deleted_at IS NULL
         WHERE po.id = $1 AND po.tenant_id = $2::uuid AND po.deleted_at IS NULL
         "#),
     )
@@ -1194,7 +1250,7 @@ pub async fn update_order(
     let request_data = serde_json::to_value(&req).ok();
 
     let existing = sqlx::query_as::<_, PurchaseOrder>(
-        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
+        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id, (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
     )
     .bind(id)
     .bind(tenant_bind)
@@ -1233,12 +1289,33 @@ pub async fn update_order(
     let remarks = req.remarks.or(existing.remarks);
     let now = Utc::now();
 
+    if let Some(contract_id) = req.contract_id {
+        match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
+            Ok((_, contract_supplier)) => {
+                let effective_supplier = req.supplier_id.or(existing.supplier_id);
+                if let (Some(cs), Some(sid)) = (
+                    contract_supplier.filter(|v| !v.trim().is_empty()),
+                    effective_supplier,
+                ) {
+                    if cs.trim() != sid.to_string() {
+                        return ApiResponse::from(TopemsError::ValidationFailed(
+                            "所选合同的签约供应商与订单供应商不一致".to_string(),
+                        ));
+                    }
+                }
+            }
+            Err(e) => return ApiResponse::from(e),
+        }
+    }
+
     let result = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
         UPDATE scm.purchase_orders SET
-            supplier_id = $2, expected_date = $3, total_amount = $4, status = $5, remarks = $6, updated_at = $7
+            supplier_id = $2, expected_date = $3, total_amount = $4, status = $5, remarks = $6, updated_at = $7,
+            contract_id = COALESCE($9::uuid, contract_id)
         WHERE id = $1 AND tenant_id = $8::uuid
-        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
+        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id,
+                  (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no
         "#),
     )
     .bind(id)
@@ -1249,6 +1326,7 @@ pub async fn update_order(
     .bind(&remarks)
     .bind(now)
     .bind(tenant_bind)
+    .bind(req.contract_id)
     .fetch_one(&mut **txn)
     .await;
 
@@ -1441,7 +1519,7 @@ pub async fn approve_order(
     };
 
     let existing = sqlx::query_as::<_, PurchaseOrder>(
-        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
+        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id, (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
     )
     .bind(id)
     .bind(tenant_bind)
@@ -1500,7 +1578,8 @@ pub async fn approve_order(
             status = $2, remarks = $3, updated_at = $4
         WHERE id = $1 AND status = $5 AND deleted_at IS NULL
           AND tenant_id = $6::uuid
-        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
+        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id,
+                  (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no
         "#),
     )
     .bind(id)
@@ -1649,7 +1728,7 @@ pub async fn reject_order(
     };
 
     let existing = sqlx::query_as::<_, PurchaseOrder>(
-        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
+        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id, (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
     )
     .bind(id)
     .bind(tenant_bind)
@@ -1703,7 +1782,8 @@ pub async fn reject_order(
             status = $2, remarks = $3, updated_at = $4
         WHERE id = $1 AND status = $5 AND deleted_at IS NULL
           AND tenant_id = $6::uuid
-        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
+        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id,
+                  (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no
         "#),
     )
     .bind(id)
@@ -1798,7 +1878,7 @@ async fn transition_order(
     };
 
     let existing = sqlx::query_as::<_, PurchaseOrder>(
-        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
+        only_own_schema_query!("scm", "SELECT id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id, (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no FROM scm.purchase_orders WHERE deleted_at IS NULL AND id = $1"),
     )
     .bind(id)
     .bind(tenant_bind)
@@ -1853,7 +1933,8 @@ async fn transition_order(
         UPDATE scm.purchase_orders SET
             status = $2, remarks = $3, updated_at = $4
         WHERE id = $1 AND tenant_id = $5::uuid
-        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at
+        RETURNING id, po_no AS order_number, supplier_id, order_date, expected_date AS delivery_date, total_amount, status, remarks, created_at, updated_at, contract_id,
+                  (SELECT pc.contract_no FROM scm.purchase_contracts pc WHERE pc.id = purchase_orders.contract_id) AS contract_no
         "#),
     )
     .bind(id)

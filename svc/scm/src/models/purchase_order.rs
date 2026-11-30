@@ -22,6 +22,11 @@ pub struct PurchaseOrder {
     pub supplier_no: Option<String>,
     #[sqlx(default)]
     pub supplier_name: Option<String>,
+    /// 关联采购合同（T50）：订单出自哪份合同的履约
+    pub contract_id: Option<Uuid>,
+    /// 合同编号（list/get 通过 LEFT JOIN scm.purchase_contracts 带出，非表列）
+    #[sqlx(default)]
+    pub contract_no: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -32,6 +37,8 @@ pub struct CreatePurchaseOrderRequest {
     pub delivery_date: Option<DateTime<Utc>>,
     pub total_amount: Option<Decimal>,
     pub remarks: Option<String>,
+    /// 关联采购合同（可选）；创建时校验合同存在且未删除
+    pub contract_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -41,6 +48,8 @@ pub struct UpdatePurchaseOrderRequest {
     pub total_amount: Option<Decimal>,
     pub status: Option<String>,
     pub remarks: Option<String>,
+    /// 关联采购合同（可选，传值即改关联；置空需走专门接口，避免误清）
+    pub contract_id: Option<Uuid>,
 }
 
 #[cfg(test)]
@@ -78,6 +87,8 @@ mod tests {
             supplier_id: Some(fixed_uuid()),
             supplier_no: None,
             supplier_name: None,
+            contract_id: None,
+            contract_no: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(12345.67),
@@ -97,6 +108,8 @@ mod tests {
             supplier_id: None,
             supplier_no: None,
             supplier_name: None,
+            contract_id: None,
+            contract_no: None,
             order_date: fixed_dt(),
             delivery_date: None,
             total_amount: None,
@@ -142,6 +155,8 @@ mod tests {
             supplier_id: Some(fixed_uuid()),
             supplier_no: None,
             supplier_name: None,
+            contract_id: None,
+            contract_no: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(100.0),

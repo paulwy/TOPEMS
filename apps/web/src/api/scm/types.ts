@@ -59,6 +59,9 @@ export interface PurchaseOrder {
   /** 明细行数（T33：后端按 order_id 聚合下发） */
   item_count?: number;
   itemCount?: number;
+  /** 关联采购合同（T50：订单出自哪份合同的履约） */
+  contract_id?: string | null;
+  contract_no?: string | null;
   /** 来源询价单（定标下单生成时写入） */
   inquiry_id?: string | null;
   inquiryId?: string | null;
@@ -166,6 +169,8 @@ export interface CreatePurchaseOrderRequest {
   delivery_date?: string;
   total_amount?: number;
   remarks?: string;
+  /** 关联采购合同（T50，可选） */
+  contract_id?: string;
 }
 
 export interface UpdatePurchaseOrderRequest {
@@ -174,6 +179,8 @@ export interface UpdatePurchaseOrderRequest {
   total_amount?: number;
   status?: string;
   remarks?: string;
+  /** 关联采购合同（T50，可选；传值即改关联） */
+  contract_id?: string;
 }
 
 /**

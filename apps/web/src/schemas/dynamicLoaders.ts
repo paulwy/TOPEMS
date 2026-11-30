@@ -13,6 +13,7 @@ import { srmApi } from '@/api/srm';
 import { supplierApi } from '@/api/scm/supplier';
 import { purchaseOrderApi } from '@/api/scm/purchaseOrder';
 import { purchaseInquiryApi } from '@/api/scm/inquiry';
+import { purchaseContractApi } from '@/api/scm/purchaseContract';
 import { employeeApi } from '@/api/hrm';
 import { productionOrderApi } from '@/api/mes/productionOrder';
 import apiClient from '@/api/client';
@@ -113,6 +114,20 @@ export async function loadScmPurchaseOrderOptions(): Promise<SelectOption[]> {
     'order_number',
     'order_no',
   ]);
+}
+
+/** SCM 采购合同（T50：订单挂合同，标签用「合同号 · 标题」） */
+export async function loadScmPurchaseContractOptions(): Promise<SelectOption[]> {
+  const res = await purchaseContractApi.list({ page: 1, page_size: 200 });
+  const rows = pickRows((res as { data?: unknown })?.data, ['items', 'contracts']);
+  return rows
+    .filter((row) => typeof row.id === 'string' && row.id)
+    .map((row) => {
+      const no = typeof row.contract_no === 'string' ? row.contract_no : '';
+      const title = typeof row.title === 'string' ? row.title : '';
+      const label = [no, title].filter(Boolean).join(' · ') || (row.id as string);
+      return { value: row.id as string, label };
+    });
 }
 
 /** SRM 询价单（srm.inquiries）：报价必须挂在一张询价上 */
