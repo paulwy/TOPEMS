@@ -36,6 +36,16 @@ OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
 LIT = re.compile(r"\b([a-z_]+)\s*=\s*'([a-z][a-z0-9_]*)'")
 
 
+def indirect(col: str) -> re.Pattern:
+    """`SET col = $1` / `SET col = var`：值在运行期才定，静态闭合证不了。
+
+    analytics_datasources 就是这种：探测失败写 `error`，而 `error` 不是字面量，
+    只在 `let new_status = if ok {"active"} else {"error"}` 里出现。闭合审计看不见它，
+    如果按「闭合」签下去，第一次探测失败就撞约束。
+    """
+    return re.compile(rf"\bSET\s+{re.escape(col)}\s*=\s*(?:\$|[:@]?\w)")
+
+
 def rel(p: Path) -> str:
     return str(p.relative_to(ROOT))
 
@@ -124,10 +134,18 @@ def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[
     if owner not in src_cache:
         base = ROOT / 'svc' / owner
         src_cache[owner] = [(rel(p), read(p)) for p in walk_rs(base)] if base.is_dir() else []
-    prod, test = [], []
+    prod, test, ind = [], [], []
+    pat_ind = indirect(item['column'])
     seen: set[str] = set()
     for path, src in src_cache[owner]:
         is_test = '/tests/' in path or path.endswith('_test.rs')
+        for m in pat_ind.finditer(src):
+            ctx = src[max(0, m.start() - 900):m.start() + 200]
+            if not re.search(rf"\b{re.escape(item['table'])}\b", ctx):
+                continue
+            line = src[:m.start()].count('\n') + 1
+            ind.append(f'{path}:{line} SET {item["column"]} = <运行期值>')
+            break
         for m in LIT.finditer(src):
             if m.group(1) != item['column']:
                 continue
@@ -143,26 +161,28 @@ def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[
                 continue
             seen.add(v)
             (test if is_test else prod).append(hit)
-    return prod, test
+    return prod, test, ind
 
 
 def build() -> tuple[list[dict], str]:
     cache: dict[str, list[tuple[str, str]]] = {}
     rows = []
     for it in candidates():
-        prod, test = scan(it, cache)
-        rows.append({**it, 'prod_leak': prod, 'test_leak': test,
-                     'closed': not it['test_only'] and not prod})
+        prod, test, ind = scan(it, cache)
+        rows.append({**it, 'prod_leak': prod, 'test_leak': test, 'indirect': ind,
+                     'closed': not it['test_only'] and not prod and not ind})
     closed = [r for r in rows if r['closed']]
     test_only = [r for r in rows if r['test_only']]
-    leaky = [r for r in rows if not r['closed'] and not r['test_only']]
+    mid = [r for r in rows if r['indirect'] and not r['test_only'] and not r['prod_leak']]
+    leaky = [r for r in rows if not r['closed'] and not r['test_only'] and not r['indirect']]
     L = ['# 流转边值集闭合性（2026-11-30）', '',
          f'对 `status-flow-design` 里有值集的 {len(rows)} 列，扫一遍该服务内所有 '
          '`列 = \'字面量\'`（上下文须提到表名），检查是否全部落在迁移边值集内。'
          '生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。', '',
          f'- 闭合 **{len(closed)} 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用',
          f'- 值集只来自测试 **{len(test_only)} 列**：集合本身不可信，先别签',
-         f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入', '',
+         f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入',
+         f'- 有参数化写入口 **{len(mid)} 列**：值在运行期才定（`SET col = $1`），闭合证不了', '',
          '## 闭合（可进候选）', '',
          '| 列 | 值集 | 依据服务 | 测试里出现集合外值 |', '| --- | --- | --- | --- |']
     for r in closed:
@@ -185,6 +205,15 @@ def build() -> tuple[list[dict], str]:
         for r in leaky:
             L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | "
                      + '<br>'.join(f'`{x}`' for x in r['prod_leak']) + ' |')
+        L.append('')
+    if mid:
+        L += ['## 有参数化写入口（闭合不可证）', '',
+              '这些列的写入是 `SET col = $1`，静态扫不到实际值。同表若有 `let x = if .. {"a"} else {"b"}`'
+              ' 这类分支，实际可能写入集合外的值——`bi.analytics_datasources` 的 `error` 就是这么漏的。', '',
+              '| 列 | 已知值集 | 参数化写入 |', '| --- | --- | --- |']
+        for r in mid:
+            L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | "
+                     + '<br>'.join(f'`{x}`' for x in r['indirect'][:3]) + ' |')
         L.append('')
     L += ['## 复跑', '', '```bash',
           'python3 scripts/audit-status-flow-closure.py --write',

@@ -1,7 +1,7 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
 -- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 11）
--- 其中 20 列已落地（20261202000016, 20261202000017），
+-- 其中 25 列已落地（20261202000016, 20261202000017, 20261202000018），
 -- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
@@ -221,7 +221,7 @@ ALTER TABLE lims.inspection_records
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
 
 -- ======================================================================
--- S 级 · 同主体/外键继承或流转边（第六轮补证）（9 列）
+-- S 级 · 同主体/外键继承或流转边（第六轮补证）（7 列）
 -- ======================================================================
 
 -- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
@@ -238,49 +238,35 @@ ALTER TABLE wms.outbound_order_items
     CHECK (picking_status IN ('completed', 'in_progress', 'pending')) NOT VALID;
 -- ALTER TABLE wms.outbound_order_items VALIDATE CONSTRAINT ck_outbound_order_items_picking_status_sc;
 
--- bi.analytics_comparison_analyses.status  ← status-flow-closure（生产写读闭合，analytics）
+-- bi.analytics_comparison_analyses.status  ← status-flow-closure（生产写读闭合，analytics）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
 ALTER TABLE bi.analytics_comparison_analyses
     ADD CONSTRAINT ck_analytics_comparison_analyses_status_sc
     CHECK (status IN ('completed', 'draft', 'failed', 'running')) NOT VALID;
 -- ALTER TABLE bi.analytics_comparison_analyses VALIDATE CONSTRAINT ck_analytics_comparison_analyses_status_sc;
 
--- bi.analytics_datasources.status  ← status-flow-closure（生产写读闭合，analytics）
---   证据类型：写读闭合
-ALTER TABLE bi.analytics_datasources
-    ADD CONSTRAINT ck_analytics_datasources_status_sc
-    CHECK (status IN ('active', 'running')) NOT VALID;
--- ALTER TABLE bi.analytics_datasources VALIDATE CONSTRAINT ck_analytics_datasources_status_sc;
-
--- communication.core_notification_deliveries.status  ← status-flow-closure（生产写读闭合，communication）
+-- communication.core_notification_deliveries.status  ← status-flow-closure（生产写读闭合，communication）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
 ALTER TABLE communication.core_notification_deliveries
     ADD CONSTRAINT ck_core_notification_deliveries_status_sc
     CHECK (status IN ('failed', 'pending')) NOT VALID;
 -- ALTER TABLE communication.core_notification_deliveries VALIDATE CONSTRAINT ck_core_notification_deliveries_status_sc;
 
--- communication.core_notification_subscriptions.status  ← status-flow-closure（生产写读闭合，communication）
+-- communication.core_notification_subscriptions.status  ← status-flow-closure（生产写读闭合，communication）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
 ALTER TABLE communication.core_notification_subscriptions
     ADD CONSTRAINT ck_core_notification_subscriptions_status_sc
     CHECK (status IN ('active', 'paused')) NOT VALID;
 -- ALTER TABLE communication.core_notification_subscriptions VALIDATE CONSTRAINT ck_core_notification_subscriptions_status_sc;
 
--- core.core_plugin_instances.runtime_status  ← status-flow-closure（生产写读闭合，plugin-registry）
---   证据类型：写读闭合
-ALTER TABLE core.core_plugin_instances
-    ADD CONSTRAINT ck_core_plugin_instances_runtime_status_sc
-    CHECK (runtime_status IN ('offline', 'running', 'stopped')) NOT VALID;
--- ALTER TABLE core.core_plugin_instances VALIDATE CONSTRAINT ck_core_plugin_instances_runtime_status_sc;
-
--- lims.qa_lims_pt_plans.status  ← status-flow-closure（生产写读闭合，lims）
+-- lims.qa_lims_pt_plans.status  ← status-flow-closure（生产写读闭合，lims）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
 ALTER TABLE lims.qa_lims_pt_plans
     ADD CONSTRAINT ck_qa_lims_pt_plans_status_sc
     CHECK (status IN ('evaluated', 'planning', 'sample_received', 'testing')) NOT VALID;
 -- ALTER TABLE lims.qa_lims_pt_plans VALIDATE CONSTRAINT ck_qa_lims_pt_plans_status_sc;
 
--- lims.qa_lims_rfid_tags.status  ← status-flow-closure（生产写读闭合，lims）
+-- lims.qa_lims_rfid_tags.status  ← status-flow-closure（生产写读闭合，lims）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
 ALTER TABLE lims.qa_lims_rfid_tags
     ADD CONSTRAINT ck_qa_lims_rfid_tags_status_sc

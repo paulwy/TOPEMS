@@ -15,6 +15,7 @@
    "owner": "analytics",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": true
   },
   {
@@ -30,7 +31,10 @@
    "owner": "analytics",
    "prod_leak": [],
    "test_leak": [],
-   "closed": true
+   "indirect": [
+    "svc/analytics/src/modules/bi/datasource.rs:926 SET status = <运行期值>"
+   ],
+   "closed": false
   },
   {
    "key": "bi.reports.status",
@@ -45,6 +49,7 @@
    "owner": "analytics",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   },
   {
@@ -60,6 +65,7 @@
    "owner": "communication",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": true
   },
   {
@@ -75,6 +81,7 @@
    "owner": "communication",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": true
   },
   {
@@ -91,7 +98,10 @@
    "owner": "plugin-registry",
    "prod_leak": [],
    "test_leak": [],
-   "closed": true
+   "indirect": [
+    "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>"
+   ],
+   "closed": false
   },
   {
    "key": "lims.inspection_tasks.status",
@@ -107,6 +117,7 @@
    "owner": "lims",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   },
   {
@@ -122,6 +133,7 @@
    "owner": "lims",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   },
   {
@@ -141,6 +153,7 @@
     "svc/lims/src/modules/statistics.rs:172 writes disabled"
    ],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   },
   {
@@ -160,6 +173,9 @@
     "svc/lims/src/modules/instrument_data/statistics.rs:76 writes active"
    ],
    "test_leak": [],
+   "indirect": [
+    "svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>"
+   ],
    "closed": false
   },
   {
@@ -177,6 +193,7 @@
    "owner": "lims",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": true
   },
   {
@@ -192,6 +209,7 @@
    "owner": "lims",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": true
   },
   {
@@ -207,6 +225,7 @@
    "owner": "mes",
    "prod_leak": [],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   },
   {
@@ -224,9 +243,10 @@
     "svc/mes/src/modules/anomaly_detection.rs:1206 writes rejected"
    ],
    "test_leak": [],
+   "indirect": [],
    "closed": false
   }
  ],
- "closed": 7,
- "leak": 7
+ "closed": 5,
+ "leak": 9
 }

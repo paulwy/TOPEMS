@@ -2,17 +2,18 @@
 
 第六轮之后有 56 列找不到任何词表参照。它们值都来自接口入参，所以不是「值不知道」，而是「该允许哪些值」没人定义过。
 
-其中 14 列后来已经被冻结候选/候选迁移定掉了（见末节），这里只谈剩下 42 列。
+其中 13 列后来已经被冻结候选/候选迁移定掉了（见末节），这里只谈剩下 43 列。
 
 但还有另一半问题没问：**这一列的值有谁在看**。没人读的列，DB 层加 `CHECK` 只是把没人校验的东西换个地方锁死；该治的是接口入参。
 
-## 一、逻辑依赖（logic_read）：2 列
+## 一、逻辑依赖（logic_read）：3 列
 
 代码里确实拿这个值和常量做过比较。值不对会直接导致分支走错。
 
 | 列 | 读取处用到的值 | 依据 |
 | --- | --- | --- |
 | `wms.inbound_order_items.quality_status` | `qualified` | 代码里按值做了比较：qualified |
+| `bi.analytics_datasources.status` | `running` | 代码里按值做了比较：running |
 | `gis.devices.status` | `active` | 代码里按值做了比较：active |
 
 ## 二、用户可见（user_visible）：0 列
@@ -80,7 +81,7 @@
 | `unified_core.inter_module_sync.status` | `wms` |
 | `wms.inbound_order_items.inspection_status` | `wms` |
 
-## 五、已定，不再询问（14 列）
+## 五、已定，不再询问（13 列）
 
 这几列在本轮分层之后又被冻结候选与候选迁移处理过。列在这里是为了让这份文档与`status-frozen-candidates` / `status-check-candidates` 对得上——同一列不该在两份清单里给出相反的结论。
 
@@ -96,16 +97,15 @@
 | `lims.maintenance_records.status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |
 | `mobile.photo_uploads.upload_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |
 | `rd.test_cases.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
-| `bi.analytics_datasources.status` | closure | 生产代码写读闭合，已进候选迁移，不必再问业务值集 |
 | `hrm.salary_adjustments.approval_status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |
 | `lims.qa_lab_processes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
 | `lims.qa_lims_analytes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
 
 ## 口径
 
-56 列 = 已定 14 + 待分层 42（逻辑依赖 2 + 用户可见 0 + 页面待定 10 + 纯内部 30）。
+56 列 = 已定 13 + 待分层 43（逻辑依赖 3 + 用户可见 0 + 页面待定 10 + 纯内部 30）。
 
-**需要业务给口径的只有 12 列**（逻辑依赖 + 用户可见 + 页面待定），其余编入开发侧的入参校验任务。
+**需要业务给口径的只有 13 列**（逻辑依赖 + 用户可见 + 页面待定），其余编入开发侧的入参校验任务。
 
 ## 复跑
 

@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 37 列。其中 **20 列已落地**（`20261202000016`, `20261202000017`，空表上 NOT VALID + VALIDATE），剩余 17 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
+来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 35 列。其中 **25 列已落地**（`20261202000016`, `20261202000017`, `20261202000018`，空表上 NOT VALID + VALIDATE），剩余 10 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -53,7 +53,7 @@
 | 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | 模块常量 | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ✅ 20261202000017 |
 | 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | 模块常量 | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ✅ 20261202000017 |
 
-## S 级 · 继承或流转边（9 列）
+## S 级 · 继承或流转边（7 列）
 
 「写读闭合」＝流转边抽出的值集，且该服务里所有 `列 = '值'`（生产代码，不含 `tests/`）都落在集合内，可当闸门用；「其他」＝外键/同主体继承，确认时要核对业务语义是否真的一致。
 
@@ -61,13 +61,11 @@
 | --- | --- | --- | --- | --- | --- |
 | 1 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
 | 2 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
-| 3 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ☐ |
-| 4 | `bi.analytics_datasources.status` | `active`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ☐ |
-| 5 | `communication.core_notification_deliveries.status` | `failed`, `pending` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ☐ |
-| 6 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ☐ |
-| 7 | `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | 写读闭合 | `status-flow-closure（生产写读闭合，plugin-registry）` | ☐ |
-| 8 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ☐ |
-| 9 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ☐ |
+| 3 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ✅ 20261202000018 |
+| 4 | `communication.core_notification_deliveries.status` | `failed`, `pending` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
+| 5 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ✅ 20261202000018 |
+| 6 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ✅ 20261202000018 |
+| 7 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ✅ 20261202000018 |
 
 ## 证据自相矛盾（1 列，不进候选）
 

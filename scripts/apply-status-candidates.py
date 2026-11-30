@@ -26,6 +26,7 @@ A 段是模块头声明的唯一值源（`DB_VALUES`），C 段只有单源线�
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -33,10 +34,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CAND_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
+CLOSURE = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 
 BATCHES = {
     'A': {'version': '20261202000016'},
     'B': {'version': '20261202000017'},
+    # C 批不是候选草稿里的某一段：它来自流转边的「闭合性」审计 ——
+    # 值集本身是推出来的，但生产代码里出现的每个值都在集合内，且不是纯 tests/ 推的。
+    'C': {'version': '20261202000018', 'source': 'closure'},
 }
 
 ALTER = re.compile(
@@ -68,7 +73,28 @@ def parse_sections() -> dict[str, list[dict]]:
     return out
 
 
+def cname(table: str, column: str) -> str:
+    return f"ck_{table.split('.')[-1]}_{column}_sc"[:63]
+
+
+def from_closure() -> list[dict]:
+    if not CLOSURE.exists():
+        return []
+    out = []
+    for r in json.loads(CLOSURE.read_text(encoding='utf-8')).get('rows', []):
+        if not r.get('closed'):
+            continue
+        table = f"{r['schema']}.{r['table']}"
+        vals = ', '.join("'" + v.replace("'", "''") + "'" for v in r['allowed'])
+        out.append({'key': r['key'], 'table': table, 'cname': cname(table, r['column']),
+                    'expr': f"{r['column']} IN ({vals})",
+                    'src': f"status-flow-closure（生产写读闭合，{r['owner']}）"})
+    return out
+
+
 def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
+    if batch == 'C':
+        return from_closure()
     if batch == 'A':
         return secs.get('A', [])
     # B 批：D 段全部 + C 段里依据是模块常量的（`*_status.rs` 或 `DB_VALUES`）。

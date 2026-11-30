@@ -2,19 +2,18 @@
 
 对 `status-flow-design` 里有值集的 14 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
-- 闭合 **7 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
+- 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
 - 值集只来自测试 **5 列**：集合本身不可信，先别签
-- 生产泄漏 **2 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
+- 生产泄漏 **1 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
+- 有参数化写入口 **2 列**：值在运行期才定（`SET col = $1`），闭合证不了
 
 ## 闭合（可进候选）
 
 | 列 | 值集 | 依据服务 | 测试里出现集合外值 |
 | --- | --- | --- | --- |
 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | `analytics` | — |
-| `bi.analytics_datasources.status` | `active`, `running` | `analytics` | — |
 | `communication.core_notification_deliveries.status` | `failed`, `pending` | `communication` | — |
 | `communication.core_notification_subscriptions.status` | `active`, `paused` | `communication` | — |
-| `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | `plugin-registry` | — |
 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `lims` | — |
 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `lims` | — |
 
@@ -35,7 +34,15 @@
 | 列 | 已有值集 | 生产代码里的值 |
 | --- | --- | --- |
 | `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `svc/lims/src/modules/statistics.rs:156 writes calibration`<br>`svc/lims/src/modules/statistics.rs:164 writes maintenance`<br>`svc/lims/src/modules/statistics.rs:172 writes disabled` |
-| `lims.qa_lims_instrument_data.status` | `collected`, `pending` | `svc/lims/src/modules/instrument_data/statistics.rs:50 writes parsed`<br>`svc/lims/src/modules/instrument_data/statistics.rs:57 writes parse_failed`<br>`svc/lims/src/modules/instrument_data/statistics.rs:76 writes active` |
+
+## 有参数化写入口（闭合不可证）
+
+这些列的写入是 `SET col = $1`，静态扫不到实际值。同表若有 `let x = if .. {"a"} else {"b"}` 这类分支，实际可能写入集合外的值——`bi.analytics_datasources` 的 `error` 就是这么漏的。
+
+| 列 | 已知值集 | 参数化写入 |
+| --- | --- | --- |
+| `bi.analytics_datasources.status` | `active`, `running` | `svc/analytics/src/modules/bi/datasource.rs:926 SET status = <运行期值>` |
+| `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>` |
 
 ## 复跑
 
