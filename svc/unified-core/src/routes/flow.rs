@@ -567,7 +567,8 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         .route("/templates", post(modules::flow::template::create_template))
         .route(
             "/templates/{id}",
-            put(modules::flow::template::update_template),
+            put(modules::flow::template::update_template)
+                .delete(modules::flow::template::delete_template),
         )
         .route(
             "/templates/{id}/copy",
