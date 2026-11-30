@@ -124,41 +124,6 @@
    "closed": false
   },
   {
-   "key": "lims.inspection_tasks.status",
-   "schema": "lims",
-   "table": "inspection_tasks",
-   "column": "status",
-   "allowed": [
-    "completed",
-    "in_progress",
-    "pending"
-   ],
-   "enum": null,
-   "test_only": true,
-   "owner": "lims",
-   "prod_leak": [],
-   "test_leak": [],
-   "indirect": [],
-   "closed": false
-  },
-  {
-   "key": "lims.instruments.status",
-   "schema": "lims",
-   "table": "instruments",
-   "column": "status",
-   "allowed": [
-    "active",
-    "archived"
-   ],
-   "enum": null,
-   "test_only": true,
-   "owner": "lims",
-   "prod_leak": [],
-   "test_leak": [],
-   "indirect": [],
-   "closed": false
-  },
-  {
    "key": "lims.qa_lab_instruments.status",
    "schema": "lims",
    "table": "qa_lab_instruments",
@@ -276,5 +241,5 @@
   }
  ],
  "closed": 6,
- "leak": 8
+ "leak": 6
 }

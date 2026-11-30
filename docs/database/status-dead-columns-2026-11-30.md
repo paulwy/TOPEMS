@@ -5,6 +5,7 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | 判定 | 列数 | 处理 |
 | --- | --- | --- |
 | 已落地约束（不在本裁决范围） | **3** | 已由 A/B/C/D 批落地，见 status-check-candidates |
+| 整表已归档（表级处理替代列级） | **3** | 表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理 |
 | 有数据 · 现役字段 | **0** | 必须定值集，不能删；按实测值 + 写点字面量并集出约束 |
 | 库里有同名枚举（值集权威，可直接进候选） | **0** | 值集取 `<schema>.<enum>` 的标签，不用问业务；写入口的参数化也被 enum 收口了 |
 | 表在用 · 该列从未启用 | **1** | 不要删：表在产用，补前端展示/写入渠道后再定值集 |
@@ -13,7 +14,7 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | 零写 · 仅前端有字段 | **1** | 契约虚设：先删前端字段，或补后端写入路径 |
 | 表在写别的列 · 这列没做 | **1** | 表是活的，这列缺实现；补写入后再定值集，别归档 |
 | 零写但被读 · 读逻辑恒空转 | **1** | 不能删：后端在 SELECT/WHERE 用它，但从不写。先定补写入还是删这段读 |
-| 零非空、零写、无前端字段 · 死列 | **4** | 建议删列或整表归档；留着只会让下一轮审计重复分类 |
+| 零非空、零写、无前端字段 · 死列 | **1** | 建议删列或整表归档；留着只会让下一轮审计重复分类 |
 
 ## 已落地约束（不在本裁决范围）（3 列）
 
@@ -24,6 +25,16 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | `bi.reports.status` | 0 | 0 | `svc/analytics/src/modules/report/report.rs:390 SET(param)` | `—` |
 | `hrm.salary_adjustments.approval_status` | 0 | 0 | `—` | `—` |
 | `lims.qa_lims_pt_plans.status` | 0 | 0 | `svc/lims/src/modules/proficiency_testing.rs:919 SET(param)` | `—` |
+
+## 整表已归档（表级处理替代列级）（3 列）
+
+> 表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理
+
+| 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
+| --- | --- | --- | --- | --- |
+| `lims.inspection_tasks.status` | 0 | 0 | `—` | `—` |
+| `lims.instruments.status` | 0 | 0 | `—` | `—` |
+| `lims.samples.status` | 0 | 0 | `—` | `—` |
 
 ## 表在用 · 该列从未启用（1 列）
 
@@ -80,37 +91,23 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | --- | --- | --- | --- | --- |
 | `lims.qa_lims_audit_logs.status` | 0 | 0 | `—` | `—` |
 
-## 零非空、零写、无前端字段 · 死列（4 列）
+## 零非空、零写、无前端字段 · 死列（1 列）
 
 > 建议删列或整表归档；留着只会让下一轮审计重复分类
 
 | 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
 | --- | --- | --- | --- | --- |
-| `lims.inspection_tasks.status` | 0 | 0 | `—` | `—` |
-| `lims.instruments.status` | 0 | 0 | `—` | `—` |
-| `lims.samples.status` | 0 | 0 | `—` | `—` |
 | `plugin_finance.accounting_subjects.status` | 0 | 0 | `—` | `—` |
 
 ## 附：lims 新旧表并存（表级，顺带）
 
-`lims` schema 里有 14 张没有 `qa_` 前缀的旧表，与另一套 `qa_` 前缀表并存。其中 **11 张零行、零代码引用**——这些都该整表归档，比逐列定词表彻底：
+`lims` schema 里有 3 张没有 `qa_` 前缀的旧表，与另一套 `qa_` 前缀表并存。其中 **0 张零行、零代码引用**——这些都该整表归档，比逐列定词表彻底：
 
 | 表 | 行数 | 代码引用文件数 | 建议 |
 | --- | --- | --- | --- |
-| `lims.ai_analyses` | 0 | 0 | 整表归档 |
-| `lims.document_relations` | 0 | 0 | 整表归档 |
-| `lims.inspection_processes` | 0 | 0 | 整表归档 |
-| `lims.inspection_records` | 0 | 0 | 整表归档 |
-| `lims.inspection_tasks` | 0 | 0 | 整表归档 |
-| `lims.instrument_calibrations` | 0 | 0 | 整表归档 |
-| `lims.instruments` | 0 | 0 | 整表归档 |
-| `lims.lab_ledger` | 0 | 0 | 整表归档 |
 | `lims.lims_inspection_records` | 0 | 1 | 有人用，逐表看 |
 | `lims.lims_safety_tasks` | 2 | 2 | 有人用，逐表看 |
 | `lims.maintenance_records` | 0 | 1 | 有人用，逐表看 |
-| `lims.reagent_usages` | 0 | 0 | 整表归档 |
-| `lims.reagents` | 0 | 0 | 整表归档 |
-| `lims.samples` | 0 | 0 | 整表归档 |
 
 ## 复跑
 

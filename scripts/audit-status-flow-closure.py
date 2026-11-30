@@ -50,6 +50,20 @@ ENUM_SQL = (
     "group by c.table_schema, c.table_name, c.column_name, t.typname")
 
 
+def _psql(sql: str) -> str:
+    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+                       capture_output=True, text=True)
+    return r.stdout
+
+
+def existing_tables() -> set[str]:
+    """现役表集合。整表已归档（`_deprecated_*`）之后，列级闭合审计没有对象可扫。"""
+    return {l.strip() for l in _psql(
+        "select n.nspname||'.'||c.relname from pg_class c "
+        "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')"
+    ).splitlines() if l.strip()}
+
+
 def pg_enums() -> dict[str, dict]:
     """列上有同义 PG enum 的，直接拿枚举标签当值集。
 
@@ -134,7 +148,9 @@ def owners(pairs: set[tuple[str, str]]) -> dict[str, str]:
 def candidates() -> list[dict]:
     d = json.loads(FLOW.read_text(encoding='utf-8'))
     enums = pg_enums()
+    tables = existing_tables()
     rows = []
+    archived: list[str] = []
     for c in d.get('columns', []):
         allowed: set[str] = set(c.get('values') or [])
         allowed |= set(c.get('insert_values') or [])
@@ -148,6 +164,9 @@ def candidates() -> list[dict]:
         if len(allowed) < 2:
             continue
         schema, table, column = c['key'].split('.')
+        if f'{schema}.{table}' not in tables:
+            archived.append(c['key'])
+            continue
         edges = c.get('edges') or []
         en = enums.get(c['key'])
         if en:
@@ -159,6 +178,9 @@ def candidates() -> list[dict]:
     own = owners({(r['schema'], r['table']) for r in rows})
     for r in rows:
         r['owner'] = own.get(f"{r['schema']}.{r['table']}", '')
+    if archived:
+        print(f'[flow-closure] 跳过 {len(archived)} 列（表已整表归档）：'
+              f'{", ".join(archived)}', file=sys.stderr)
     return rows
 
 
@@ -166,7 +188,7 @@ def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[
     """(生产泄漏, 测试泄漏)。生产泄漏是真缺陷；测试里的字面量只是用例数据。"""
     owner = item['owner']
     if not owner:
-        return ['<owner 未知，跳过扫描>'], []
+        return ['<owner 未知，跳过扫描>'], [], []
     if owner not in src_cache:
         base = ROOT / 'svc' / owner
         src_cache[owner] = [(rel(p), read(p)) for p in walk_rs(base)] if base.is_dir() else []

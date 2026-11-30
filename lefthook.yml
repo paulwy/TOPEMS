@@ -981,6 +981,13 @@ pre-push:
       glob: '{docs/database/status-evidence-2026-11-30.json,scripts/gen-status-dead-column-report.py,svc/**,apps/web/src/api/**}'
       run: python3 scripts/gen-status-dead-column-report.py --check
 
+    # [Gate LEGACY-SCHEMA] 归档区看门狗：_deprecated_* 表必须 0 行（只许读），
+    # 空 plugin_* schema 不许再长出来，lims 非 qa_ 表必须在白名单里。
+    status-legacy-schema:
+      tags: database
+      glob: '{database/migrations/**deprecated**,database/migrations/**archive**,scripts/audit-legacy-schema.py}'
+      run: python3 scripts/audit-legacy-schema.py --check
+
     # [Gate STATUS-DEFAULT] 状态列默认值必须落在自己的 CHECK 约束内：空表 VALIDATE
     # 看不出「默认值违约」——表里没数据，约束自然通过，等业务第一次不传 status 才 500。
     status-default-conflict:

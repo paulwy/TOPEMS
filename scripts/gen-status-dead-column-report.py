@@ -286,6 +286,12 @@ def collect() -> list[dict]:
     enums = pg_enums()
     for r in e1_rows():
         key, schema, table, column = r['key'], r['schema'], r['table'], r['column']
+        # 表已整表归档（20261202000023 把 lims 旧表改名成 _deprecated_*_20261130）：
+        # 列级裁决没有意义了，表级结论已经落地。
+        if psql(f"select to_regclass('{schema}.{table}') is null") .strip() == 't':
+            out.append({**r, 'rows': 0, 'nonnull': 0, 'writes': [], 'fe': [], 'reads': [],
+                        'enum': None, 'verdict': 'landed' if r['key'] in done else 'archived'})
+            continue
         total = int(psql(f'SELECT count(*) FROM {schema}.{table}') or 0)
         nonnull = int(psql(f'SELECT count({column}) FROM {schema}.{table}') or 0)
         svc_files = service_files(schema, table, r.get('owner', ''))
@@ -305,6 +311,7 @@ def collect() -> list[dict]:
 
 
 LABEL = {
+    'archived': '整表已归档（表级处理替代列级）',
     'live_data': '有数据 · 现役字段',
     'code_ready_literal': '零数据 · 写点全字面量（值集可直接推）',
     'code_ready_param': '零数据 · 写点含参数化（值集推不出完整集合）',
@@ -318,6 +325,7 @@ LABEL = {
 }
 
 ADVICE = {
+    'archived': '表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理',
     'live_data': '必须定值集，不能删；按实测值 + 写点字面量并集出约束',
     'code_ready_literal': '值集从写点直接推，可直接进候选（无需业务逐列点头）',
     'code_ready_param': '写入口是 `$N`，前端传什么写什么；必须业务给完整集合',
@@ -333,7 +341,7 @@ ADVICE = {
 
 def render(rows: list[dict]) -> str:
     n = len(rows)
-    order = ['landed', 'live_data', 'enum_typed', 'table_live_column_empty', 'code_ready_literal',
+    order = ['landed', 'archived', 'live_data', 'enum_typed', 'table_live_column_empty', 'code_ready_literal',
              'code_ready_param', 'fe_only', 'table_wired_column_unused', 'dead_but_read', 'dead']
     cnt = {k: sum(1 for r in rows if r['verdict'] == k) for k in order}
     L = ['# 状态列死活裁决（2026-11-30）', '',

@@ -40,11 +40,13 @@ SQL = """
 select con.conrelid::regclass||'|'||a.attname||'|'||pg_get_constraintdef(con.oid)||'|'
     ||coalesce(pg_get_expr(d.adbin, d.adrelid), '')
 from pg_constraint con
+join pg_class c on c.oid = con.conrelid
 join pg_attribute a on a.attrelid = con.conrelid and a.attnum = con.conkey[1]
 left join pg_attrdef d on d.adrelid = con.conrelid and d.adnum = a.attnum
 where con.conname like '%\\_sc' escape '\\'
   and con.contype = 'c'
   and array_length(con.conkey, 1) = 1
+  and c.relname not like '\\_deprecated\\_%' escape '\\'
 order by 1
 """
 

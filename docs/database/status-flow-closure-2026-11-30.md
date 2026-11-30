@@ -1,10 +1,10 @@
 # 流转边值集闭合性（2026-11-30）
 
-对 `status-flow-design` 里有值集的 14 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
+对 `status-flow-design` 里有值集的 12 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
 - 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
 - 枚举兜底 **1 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
-- 值集只来自测试 **4 列**：集合本身不可信，先别签
+- 值集只来自测试 **2 列**：集合本身不可信，先别签
 - 生产泄漏 **1 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
 - 有参数化写入口 **2 列**：值在运行期才定（`SET col = $1`），闭合证不了
 
@@ -32,8 +32,6 @@
 
 | 列 | 测试里抽到的值集 | 依据服务 | 生产代码里实际出现的值 |
 | --- | --- | --- | --- |
-| `lims.inspection_tasks.status` | `completed`, `in_progress`, `pending` | `lims` | — |
-| `lims.instruments.status` | `active`, `archived` | `lims` | — |
 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | `mes` | — |
 | `mes.quality_records.quality_status` | `fail`, `pass` | `mes` | `rejected` |
 

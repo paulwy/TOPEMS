@@ -198,11 +198,12 @@ def dead_keys() -> set[str]:
     """已判定为死列的键：零非空值 + 代码零写 + 前端无字段。
 
     这些列不再问业务值域——先回答「这字段还要不要」，删列比定词表便宜。
+    `archived` 同理：整表已改名成 `_deprecated_*`，列级问题已经不存在了。
     """
     if not DEAD.exists():
         return set()
     return {r['key'] for r in json.loads(DEAD.read_text(encoding='utf-8'))['rows']
-            if r['verdict'] == 'dead'}
+            if r['verdict'] in ('dead', 'archived')}
 
 
 def build() -> tuple[list[dict], list[str]]:

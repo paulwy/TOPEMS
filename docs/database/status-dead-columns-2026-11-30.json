@@ -167,7 +167,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "dead"
+      "verdict": "archived"
     },
     {
       "key": "lims.instruments.status",
@@ -184,7 +184,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "dead"
+      "verdict": "archived"
     },
     {
       "key": "lims.qa_lab_instruments.status",
@@ -363,7 +363,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "dead"
+      "verdict": "archived"
     },
     {
       "key": "plugin_finance.accounting_subjects.status",
