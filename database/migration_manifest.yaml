@@ -3713,3 +3713,9 @@ pending_forward_patches:
     effect: "T72 质检转入库：给 scm.incoming_inspections 增 inbound_order_id / inbound_order_number / inbound_at 三列 + 部分索引，形成检验单→入库单追溯链"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B412 登记：base（T72 来料检验转质检入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201170000"
+    file: "database/migrations/20261201170000_scm_inspection_disposition.sql"
+    status: to_apply
+    effect: "检验不合格品处置：给 scm.incoming_inspections 增加处置方式/处置数量/处置时间等列，支撑让步接收、退货、报废三条处置路径"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B413 登记：base（检验单一致性体检与入库后锁数）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"

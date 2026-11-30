@@ -250,6 +250,16 @@ fn issue_message(issue: ConsistencyIssue, snapshot: &InspectionSnapshot) -> Stri
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/incoming-inspections/consistency",
+    responses(
+        (status = 200, description = "检验单一致性体检", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn consistency_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -406,6 +416,18 @@ pub fn clamp_quantities(inspected: f64, passed: f64, failed: f64) -> (f64, f64) 
     (passed, failed)
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-inspections/{id}/consistency-fix",
+    params(("id" = uuid::Uuid, Path, description = "检验单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "检验单不一致修复", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn consistency_fix(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

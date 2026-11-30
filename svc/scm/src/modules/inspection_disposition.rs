@@ -183,6 +183,17 @@ async fn load_notice_context(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-inspections/{id}/disposition-preview",
+    params(("id" = uuid::Uuid, Path, description = "检验单 ID")),
+    responses(
+        (status = 200, description = "不合格品处置预检", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn disposition_preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -262,6 +273,18 @@ pub async fn disposition_preview(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-inspections/{id}/disposition",
+    params(("id" = uuid::Uuid, Path, description = "检验单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "不合格品处置落库", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn apply_disposition(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
