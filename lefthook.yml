@@ -1403,3 +1403,14 @@ pre-push:
           exit 0
         fi
         python3 scripts/ci/check-migration-order.py
+    # [Gate MIG-TXN] 迁移文件不得自带 BEGIN/COMMIT/ROLLBACK。
+    # 文件内 COMMIT 会提前结束 apply-forward 的 --single-transaction，账本 INSERT 落到
+    # 事务外；一旦账本写入被守卫拒绝，就留下「DDL 已提交、账本未写」的半应用态
+    # （2026-11-14 实测复现：18 条约束已放宽、账本行 0）。
+    # validate.sh 有同一判据，但只在分钟级的 migration-drill 里跑；这条是秒级的提交前快拦。
+    # scope=HEAD：只判已落库的迁移，工作区/他人 staged 的文件不判；两者共用同一份 allowlist。
+    migration-txn-blocks:
+      tags: database migrations
+      glob: '{database/migrations/**,svc/*/migrations/**,scripts/migration/legacy-transaction-block-allowlist.txt,scripts/ci/check-migration-txn-blocks.py}'
+      run: python3 scripts/ci/check-migration-txn-blocks.py
+
