@@ -711,7 +711,7 @@ pub async fn placeholder_lines_batch(
         }
     }
 
-    let processed = payable.len() as i64;
+    let processed = i64::try_from(payable.len()).unwrap_or(i64::MAX);
     drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -894,7 +894,7 @@ pub async fn purge_shell_drafts(
         }
     }
 
-    let purged = purgeable.len() as i64;
+    let purged = i64::try_from(purgeable.len()).unwrap_or(i64::MAX);
     drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
