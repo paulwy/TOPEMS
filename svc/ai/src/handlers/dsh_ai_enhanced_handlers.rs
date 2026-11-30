@@ -73,6 +73,9 @@ pub struct ExtractEntitiesRequest {
 pub struct ApiResponse<T: Serialize> {
     /// 是否成功
     pub success: bool,
+    /// 业务码：Registry 的状态码归一层只认 success=false 且 code ∈ 4xx/5xx，
+    /// 缺 code 时失败会一直以 HTTP 200 返回（与 finance::accounting_subjects 同一问题）。
+    pub code: u16,
     /// 数据
     pub data: Option<T>,
     /// 错误信息
@@ -83,6 +86,7 @@ impl<T: Serialize> ApiResponse<T> {
     pub fn ok(data: T) -> Self {
         Self {
             success: true,
+            code: 200,
             data: Some(data),
             error: None,
         }
@@ -91,9 +95,22 @@ impl<T: Serialize> ApiResponse<T> {
     pub fn error(message: &str) -> Self {
         Self {
             success: false,
+            code: 400,
             data: None,
             error: Some(message.to_string()),
         }
+    }
+
+    pub fn bad_request(message: &str) -> Self {
+        Self { code: 400, ..Self::error(message) }
+    }
+
+    pub fn not_found(message: &str) -> Self {
+        Self { code: 404, ..Self::error(message) }
+    }
+
+    pub fn server_error(message: &str) -> Self {
+        Self { code: 500, ..Self::error(message) }
     }
 }
 
