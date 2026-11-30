@@ -133,6 +133,15 @@ pub async fn get_quote_detail(
         Err(e) => return e.0,
     };
 
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立报价详情作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     let head = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
@@ -148,7 +157,7 @@ pub async fn get_quote_detail(
     .bind(quote_id)
     .bind(id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let head = match head {
@@ -171,7 +180,7 @@ pub async fn get_quote_detail(
     ))
     .bind(quote_id)
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match lines {

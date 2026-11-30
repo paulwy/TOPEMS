@@ -144,13 +144,21 @@ pub async fn integrity_overview(
         Err(e) => return e.0,
     };
 
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立订单体检作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     let total_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.purchase_orders \
          WHERE tenant_id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
 
@@ -194,7 +202,7 @@ pub async fn integrity_overview(
         "#
     ))
     .bind(tenant)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await
     {
         Ok(rows) => rows,
