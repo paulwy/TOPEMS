@@ -1,21 +1,6 @@
 {
  "rows": [
   {
-   "key": "bi.analytics_sync_records.status",
-   "domain": "BI 分析",
-   "schema": "bi",
-   "table": "analytics_sync_records",
-   "column": "status",
-   "object": "数据同步记录",
-   "field": "状态",
-   "tier": "logic_read",
-   "read_values": [
-    "running"
-   ],
-   "ui": "",
-   "writers": []
-  },
-  {
    "key": "wms.inbound_order_items.quality_status",
    "domain": "仓储 WMS",
    "schema": "wms",
@@ -110,32 +95,6 @@
    "writers": []
   },
   {
-   "key": "hrm.salary_adjustments.approval_status",
-   "domain": "人力",
-   "schema": "hrm",
-   "table": "salary_adjustments",
-   "column": "approval_status",
-   "object": "薪资调整单",
-   "field": "审批状态",
-   "tier": "page_pending",
-   "read_values": [],
-   "ui": "apps/web/src/components/hrm/HrmSalaryAdjustmentPage.tsx",
-   "writers": []
-  },
-  {
-   "key": "lims.qa_lab_processes.status",
-   "domain": "实验室 LIMS",
-   "schema": "lims",
-   "table": "qa_lab_processes",
-   "column": "status",
-   "object": "实验室流程配置",
-   "field": "状态",
-   "tier": "page_pending",
-   "read_values": [],
-   "ui": "apps/web/src/components/lims/LimsProcessPage.tsx",
-   "writers": []
-  },
-  {
    "key": "lims.qa_lab_reagents.status",
    "domain": "实验室 LIMS",
    "schema": "lims",
@@ -146,19 +105,6 @@
    "tier": "page_pending",
    "read_values": [],
    "ui": "apps/web/src/components/lims/ReagentPage.tsx",
-   "writers": []
-  },
-  {
-   "key": "lims.qa_lims_analytes.status",
-   "domain": "实验室 LIMS",
-   "schema": "lims",
-   "table": "qa_lims_analytes",
-   "column": "status",
-   "object": "分析物",
-   "field": "状态",
-   "tier": "page_pending",
-   "read_values": [],
-   "ui": "apps/web/src/components/lims/AnalytePage.tsx",
    "writers": []
   },
   {
@@ -242,39 +188,7 @@
    "read_values": [],
    "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
    "writers": []
-  },
-  {
-   "key": "wms.outbound_orders.packing_status",
-   "domain": "仓储 WMS",
-   "schema": "wms",
-   "table": "outbound_orders",
-   "column": "packing_status",
-   "object": "出库单",
-   "field": "打包状态",
-   "tier": "page_pending",
-   "read_values": [],
-   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
-   "writers": [
-    "svc/wms/src/modules/outbound_order.rs:1471 `pack_outbound_order`",
-    "svc/wms/src/modules/outbound_order.rs:1898 `ship_outbound_order`"
-   ]
-  },
-  {
-   "key": "wms.outbound_orders.shipping_status",
-   "domain": "仓储 WMS",
-   "schema": "wms",
-   "table": "outbound_orders",
-   "column": "shipping_status",
-   "object": "出库单",
-   "field": "发运状态",
-   "tier": "page_pending",
-   "read_values": [],
-   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
-   "writers": [
-    "svc/wms/src/modules/outbound_order.rs:1471 `pack_outbound_order`",
-    "svc/wms/src/modules/outbound_order.rs:1898 `ship_outbound_order`"
-   ]
   }
  ],
- "md": "# 状态值域确认单（2026-11-30）\n\n共 19 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。\n\n为什么只剩这些：其余列要么已经能从代码里推出完整词表（39 列已进候选，只需签字），要么根本没有消费者在读（40 列转开发侧入参校验）。这 19 列是**有人会看到或代码会依赖**的部分。\n\n确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，对应列就能生成 `NOT VALID` 约束候选。\n\n---\n\n## BI 分析（3 列）\n\n### 1. 数据同步记录 · 状态\n\n- 数据位置：`bi.analytics_sync_records.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n\n代码在判断分支里用了 `running`。业务允许的**完整**状态集是什么？（必须包含 `running`）\n答：◇ 允许的全部状态 = ____________________\n\n### 2. 数据集 · 状态\n\n- 数据位置：`bi.analytics_datasets.status`\n- 谁在写：svc/analytics/src/modules/bi/dataset.rs:598 `publish_dataset`\n- 相关页面：`apps/web/src/components/bi/DatasetPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 3. 数据源 · 状态\n\n- 数据位置：`bi.analytics_datasources.status`\n- 谁在写：svc/analytics/src/modules/bi/datasource.rs:925 `test_datasource`\n- 相关页面：`apps/web/src/components/__tests__/BIDataSourcePage.test.tsx`（该列目前未在页面渲染）\n\n代码在判断分支里用了 `running`。业务允许的**完整**状态集是什么？（必须包含 `running`）\n答：◇ 允许的全部状态 = ____________________\n\n## GIS 空间（1 列）\n\n### 1. 设备 · 状态\n\n- 数据位置：`gis.devices.status`\n- 谁在写：svc/gis/src/modules/device.rs:311 `update_device`\n- 相关页面：`apps/web/src/components/__tests__/DevicePage.test.tsx`（该列目前未在页面渲染）\n\n代码在判断分支里用了 `active`。业务允许的**完整**状态集是什么？（必须包含 `active`）\n答：◇ 允许的全部状态 = ____________________\n\n## 人力（2 列）\n\n### 1. 员工档案 · 婚姻状况\n\n- 数据位置：`hrm.employees.marital_status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 2. 薪资调整单 · 审批状态\n\n- 数据位置：`hrm.salary_adjustments.approval_status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/hrm/HrmSalaryAdjustmentPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 实验室 LIMS（7 列）\n\n### 1. 实验室流程配置 · 状态\n\n- 数据位置：`lims.qa_lab_processes.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/LimsProcessPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 2. 试剂 · 状态\n\n- 数据位置：`lims.qa_lab_reagents.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/ReagentPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 3. 分析物 · 状态\n\n- 数据位置：`lims.qa_lims_analytes.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/AnalytePage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 4. 实验室审计日志 · 状态\n\n- 数据位置：`lims.qa_lims_audit_logs.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/admin/AuditLogPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 5. 检测方法分类 · 状态\n\n- 数据位置：`lims.qa_lims_method_categories.status`\n- 谁在写：svc/lims/src/modules/test_method.rs:890 `create_category`\n- 相关页面：`apps/web/src/components/lims/MethodCategoryPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 6. 检测方法 · 状态\n\n- 数据位置：`lims.qa_lims_test_methods.status`\n- 谁在写：svc/lims/src/modules/test_method.rs:369 `create_method`\n- 相关页面：`apps/web/src/components/lims/LimsTestMethodPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 7. 样品 · 状态\n\n- 数据位置：`lims.samples.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/LimsSampleDetailPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 仓储 WMS（4 列）\n\n### 1. 入库单明细 · 质量判定\n\n- 数据位置：`wms.inbound_order_items.quality_status`\n- 谁在写：svc/wms/src/modules/inbound_order.rs:1090 `update_inbound_order_item`\n\n代码在判断分支里用了 `qualified`。业务允许的**完整**状态集是什么？（必须包含 `qualified`）\n答：◇ 允许的全部状态 = ____________________\n\n### 2. 入库单 · 检验状态\n\n- 数据位置：`wms.inbound_orders.inspection_status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/wms/InboundOrderPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 3. 出库单 · 打包状态\n\n- 数据位置：`wms.outbound_orders.packing_status`\n- 谁在写：svc/wms/src/modules/outbound_order.rs:1471 `pack_outbound_order`\n- 相关页面：`apps/web/src/components/wms/OutboundOrderPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 4. 出库单 · 发运状态\n\n- 数据位置：`wms.outbound_orders.shipping_status`\n- 谁在写：svc/wms/src/modules/outbound_order.rs:1471 `pack_outbound_order`\n- 相关页面：`apps/web/src/components/wms/OutboundOrderPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 财务插件（1 列）\n\n### 1. 会计科目 · 状态\n\n- 数据位置：`plugin_finance.accounting_subjects.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/schemas/finance/accountingSubject.ts`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 平台核心（1 列）\n\n### 1. 知识库 · 状态\n\n- 数据位置：`core.knowledge_bases.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/ai/AiKnowledgeBasePage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n---\n\n## 回收之后\n\n这份表填回来，每列按答案走两条路：\n\n1. 给了完整状态集 → 进 `migrations_deferred/` 生成 `ADD CONSTRAINT ... NOT VALID`，与已有 39 列候选同批签字\n2. 答「不展示、归为内部字段」 → 从字典治理里剔除，改为该 handler 的入参校验任务\n\n## 复跑\n\n```bash\npython3 scripts/gen-status-business-confirm.py --write\npython3 scripts/gen-status-business-confirm.py --check\n```\n"
+ "md": "# 状态值域确认单（2026-11-30）\n\n共 13 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。\n\n为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），要么根本没有消费者在读（44 列里非业务项转开发侧入参校验），要么已在冻结候选里定过（12 列）。这 13 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。\n\n确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，对应列就能生成 `NOT VALID` 约束候选。\n\n---\n\n## BI 分析（2 列）\n\n### 1. 数据集 · 状态\n\n- 数据位置：`bi.analytics_datasets.status`\n- 谁在写：svc/analytics/src/modules/bi/dataset.rs:598 `publish_dataset`\n- 相关页面：`apps/web/src/components/bi/DatasetPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 2. 数据源 · 状态\n\n- 数据位置：`bi.analytics_datasources.status`\n- 谁在写：svc/analytics/src/modules/bi/datasource.rs:925 `test_datasource`\n- 相关页面：`apps/web/src/components/__tests__/BIDataSourcePage.test.tsx`（该列目前未在页面渲染）\n\n代码在判断分支里用了 `running`。业务允许的**完整**状态集是什么？（必须包含 `running`）\n答：◇ 允许的全部状态 = ____________________\n\n## GIS 空间（1 列）\n\n### 1. 设备 · 状态\n\n- 数据位置：`gis.devices.status`\n- 谁在写：svc/gis/src/modules/device.rs:311 `update_device`\n- 相关页面：`apps/web/src/components/__tests__/DevicePage.test.tsx`（该列目前未在页面渲染）\n\n代码在判断分支里用了 `active`。业务允许的**完整**状态集是什么？（必须包含 `active`）\n答：◇ 允许的全部状态 = ____________________\n\n## 人力（1 列）\n\n### 1. 员工档案 · 婚姻状况\n\n- 数据位置：`hrm.employees.marital_status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 实验室 LIMS（5 列）\n\n### 1. 试剂 · 状态\n\n- 数据位置：`lims.qa_lab_reagents.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/ReagentPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 2. 实验室审计日志 · 状态\n\n- 数据位置：`lims.qa_lims_audit_logs.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/admin/AuditLogPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 3. 检测方法分类 · 状态\n\n- 数据位置：`lims.qa_lims_method_categories.status`\n- 谁在写：svc/lims/src/modules/test_method.rs:890 `create_category`\n- 相关页面：`apps/web/src/components/lims/MethodCategoryPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 4. 检测方法 · 状态\n\n- 数据位置：`lims.qa_lims_test_methods.status`\n- 谁在写：svc/lims/src/modules/test_method.rs:369 `create_method`\n- 相关页面：`apps/web/src/components/lims/LimsTestMethodPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n### 5. 样品 · 状态\n\n- 数据位置：`lims.samples.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/lims/LimsSampleDetailPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 仓储 WMS（2 列）\n\n### 1. 入库单明细 · 质量判定\n\n- 数据位置：`wms.inbound_order_items.quality_status`\n- 谁在写：svc/wms/src/modules/inbound_order.rs:1090 `update_inbound_order_item`\n\n代码在判断分支里用了 `qualified`。业务允许的**完整**状态集是什么？（必须包含 `qualified`）\n答：◇ 允许的全部状态 = ____________________\n\n### 2. 入库单 · 检验状态\n\n- 数据位置：`wms.inbound_orders.inspection_status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/wms/InboundOrderPage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 财务插件（1 列）\n\n### 1. 会计科目 · 状态\n\n- 数据位置：`plugin_finance.accounting_subjects.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/schemas/finance/accountingSubject.ts`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n## 平台核心（1 列）\n\n### 1. 知识库 · 状态\n\n- 数据位置：`core.knowledge_bases.status`\n- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。\n- 相关页面：`apps/web/src/components/ai/AiKnowledgeBasePage.tsx`（该列目前未在页面渲染）\n\n这个状态要不要在界面上展示给用户？\n答：□ 要展示 → 允许的全部状态 = ____________________\n　　□ 不展示 → 归为内部字段，不做数据字典约束\n\n---\n\n## 回收之后\n\n这份表填回来，每列按答案走两条路：\n\n1. 给了完整状态集 → 进 `migrations_deferred/` 生成 `ADD CONSTRAINT ... NOT VALID`，与已有 39 列候选同批签字\n2. 答「不展示、归为内部字段」 → 从字典治理里剔除，改为该 handler 的入参校验任务\n\n## 复跑\n\n```bash\npython3 scripts/gen-status-business-confirm.py --write\npython3 scripts/gen-status-business-confirm.py --check\n```\n"
 }

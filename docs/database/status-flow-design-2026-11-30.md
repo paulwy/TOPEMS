@@ -1,10 +1,10 @@
 # 状态流转业务设计初稿（2026-11-30）
 
-覆盖 `status-liveness` 里 code_ready 桶的 63 列——这些表的写入代码已经存在，但从未跑过，所以库里没有数据可以反推口径。本文件不猜业务，只把代码里已经写好的流转**抽出来给人确认**。
+覆盖 `status-liveness` 里 code_ready 桶的 61 列——这些表的写入代码已经存在，但从未跑过，所以库里没有数据可以反推口径。本文件不猜业务，只把代码里已经写好的流转**抽出来给人确认**。
 
 | 指标 | 数量 |
 | --- | --- |
-| 列 | 63 |
+| 列 | 61 |
 | 有初始值（INSERT 里写死） | 23 |
 | 有迁移边（UPDATE 带前置状态） | 15 |
 | 迁移边总数 | 28 |
@@ -96,8 +96,6 @@
 | `wms.inbound_orders.inspection_status` | E1 | — | — | — | — |
 | `wms.outbound_order_items.packing_status` | E2 | — | — | — | — |
 | `wms.outbound_order_items.picking_status` | E2 | — | — | — | — |
-| `wms.outbound_orders.packing_status` | E1 | — | — | — | — |
-| `wms.outbound_orders.shipping_status` | E1 | — | — | — | — |
 
 ### `ai.document_chunks.embedding_status`
 
@@ -507,16 +505,6 @@
 > 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
 
 ### `wms.outbound_order_items.picking_status`
-
-
-> 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
-
-### `wms.outbound_orders.packing_status`
-
-
-> 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。
-
-### `wms.outbound_orders.shipping_status`
 
 
 > 写入时该列的值是绑定参数（`$n`），不是字面量，代码里也没有状态比较 —— 值域只能从调用方（接口入参 / 前端下拉）反查。这一列需要开发先补一句「谁传的、传什么」，业务才能确认。

@@ -8,12 +8,13 @@
 
 本轮无此类列。
 
-## 二、同主体已确认词表（inherit_subject）：1 列
+## 二、同主体已确认词表（inherit_subject）：2 列
 
 同一业务对象在不同前缀下有多张表（如 `lims_inspection_records` 与 `inspection_records`），其中一张已经有 A/C 级确认的词表，另一张可以继承。
 
 | 列 | 继承词表 | 依据 |
 | --- | --- | --- |
+| `wms.outbound_order_items.packing_status` | `completed, in_progress, pending` | 同主体词的表 outbound_orders 已确认词表（来源 evidence） |
 | `wms.outbound_order_items.picking_status` | `completed, in_progress, pending` | 同主体词的表 outbound_orders 已确认词表（来源 evidence） |
 
 ## 三、可升格成候选（upgrade_flow）：11 列
@@ -46,7 +47,7 @@
 
 本轮无此类列。
 
-## 六、仍无参照（none）：59 列
+## 六、仍无参照（none）：56 列
 
 同 schema 内找不到任何同名列的既有约束。这部分只能业务从零给口径。
 
@@ -93,7 +94,6 @@
 | `unified_core.inter_module_sync.status` | 同 schema 内没有同名列的既有约束可比对 |
 | `wms.inbound_order_items.inspection_status` | 同 schema 内没有同名列的既有约束可比对 |
 | `wms.inbound_order_items.quality_status` | 同 schema 内没有同名列的既有约束可比对 |
-| `wms.outbound_order_items.packing_status` | 同 schema 内没有同名列的既有约束可比对 |
 | `bi.analytics_datasets.status` | 同 schema 内没有同名列的既有约束可比对 |
 | `bi.analytics_datasources.status` | 同 schema 内没有同名列的既有约束可比对 |
 | `core.knowledge_bases.status` | 同 schema 内没有同名列的既有约束可比对 |
@@ -109,8 +109,6 @@
 | `lims.samples.status` | 同 schema 内没有同名列的既有约束可比对 |
 | `plugin_finance.accounting_subjects.status` | 同 schema 内没有同名列的既有约束可比对 |
 | `wms.inbound_orders.inspection_status` | 同 schema 内没有同名列的既有约束可比对 |
-| `wms.outbound_orders.packing_status` | 同 schema 内没有同名列的既有约束可比对 |
-| `wms.outbound_orders.shipping_status` | 同 schema 内没有同名列的既有约束可比对 |
 
 ## 复跑
 

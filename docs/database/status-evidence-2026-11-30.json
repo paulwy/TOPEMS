@@ -391,346 +391,6 @@
    "owner": "pm"
   },
   {
-   "key": "portal.federation_compensation_logs.status",
-   "schema": "portal",
-   "table": "federation_compensation_logs",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.federation_execution_logs.status",
-   "schema": "portal",
-   "table": "federation_execution_logs",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.federation_subgraphs.health_status",
-   "schema": "portal",
-   "table": "federation_subgraphs",
-   "column": "health_status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.federation_transaction_steps.status",
-   "schema": "portal",
-   "table": "federation_transaction_steps",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.federation_transactions.state",
-   "schema": "portal",
-   "table": "federation_transactions",
-   "column": "state",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.graphql_streams.state",
-   "schema": "portal",
-   "table": "graphql_streams",
-   "column": "state",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.intelligent_gw_conflicts.status",
-   "schema": "portal",
-   "table": "intelligent_gw_conflicts",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.intelligent_gw_stitch_logs.status",
-   "schema": "portal",
-   "table": "intelligent_gw_stitch_logs",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.intelligent_gw_stitch_plans.status",
-   "schema": "portal",
-   "table": "intelligent_gw_stitch_plans",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_api_versions.status",
-   "schema": "portal",
-   "table": "portal_api_versions",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_canary_configs.status",
-   "schema": "portal",
-   "table": "portal_canary_configs",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_consistency_checks.status",
-   "schema": "portal",
-   "table": "portal_consistency_checks",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_dead_letter_queue.status",
-   "schema": "portal",
-   "table": "portal_dead_letter_queue",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_deployment_steps.status",
-   "schema": "portal",
-   "table": "portal_deployment_steps",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_deployments.status",
-   "schema": "portal",
-   "table": "portal_deployments",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_distributed_queries.status",
-   "schema": "portal",
-   "table": "portal_distributed_queries",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_edge_deployments.status",
-   "schema": "portal",
-   "table": "portal_edge_deployments",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_edge_entries.sync_status",
-   "schema": "portal",
-   "table": "portal_edge_entries",
-   "column": "sync_status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_edge_replication.status",
-   "schema": "portal",
-   "table": "portal_edge_replication",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_execution_steps.status",
-   "schema": "portal",
-   "table": "portal_execution_steps",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_healing_actions.status",
-   "schema": "portal",
-   "table": "portal_healing_actions",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_orchestration_plans.status",
-   "schema": "portal",
-   "table": "portal_orchestration_plans",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_persisted_queries.status",
-   "schema": "portal",
-   "table": "portal_persisted_queries",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_persisted_query_versions.status",
-   "schema": "portal",
-   "table": "portal_persisted_query_versions",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_recovery_plans.status",
-   "schema": "portal",
-   "table": "portal_recovery_plans",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_replay_requests.status",
-   "schema": "portal",
-   "table": "portal_replay_requests",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_replay_results.status",
-   "schema": "portal",
-   "table": "portal_replay_results",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_rollback_actions.status",
-   "schema": "portal",
-   "table": "portal_rollback_actions",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_service_descriptors.health_status",
-   "schema": "portal",
-   "table": "portal_service_descriptors",
-   "column": "health_status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_service_heartbeats.status",
-   "schema": "portal",
-   "table": "portal_service_heartbeats",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_streams.status",
-   "schema": "portal",
-   "table": "portal_streams",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_sub_queries.status",
-   "schema": "portal",
-   "table": "portal_sub_queries",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_subscribers.status",
-   "schema": "portal",
-   "table": "portal_subscribers",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
-   "key": "portal.portal_subscription_records.status",
-   "schema": "portal",
-   "table": "portal_subscription_records",
-   "column": "status",
-   "evidence": [],
-   "ui": "",
-   "ui_column_shown": false,
-   "owner": ""
-  },
-  {
    "key": "portal.portal_todos.status",
    "schema": "portal",
    "table": "portal_todos",
@@ -1039,26 +699,6 @@
    "column": "inspection_status",
    "evidence": [],
    "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
-   "ui_column_shown": false,
-   "owner": "wms"
-  },
-  {
-   "key": "wms.outbound_orders.packing_status",
-   "schema": "wms",
-   "table": "outbound_orders",
-   "column": "packing_status",
-   "evidence": [],
-   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
-   "ui_column_shown": false,
-   "owner": "wms"
-  },
-  {
-   "key": "wms.outbound_orders.shipping_status",
-   "schema": "wms",
-   "table": "outbound_orders",
-   "column": "shipping_status",
-   "evidence": [],
-   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
    "ui_column_shown": false,
    "owner": "wms"
   }
@@ -1577,6 +1217,28 @@
    "owner": "wms"
   },
   {
+   "key": "wms.outbound_orders.packing_status",
+   "schema": "wms",
+   "table": "outbound_orders",
+   "column": "packing_status",
+   "evidence": [
+    {
+     "key": "wms.outbound_orders.packing_status",
+     "values": [
+      "pending",
+      "in_progress",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
    "key": "wms.outbound_orders.picking_status",
    "schema": "wms",
    "table": "outbound_orders",
@@ -1590,7 +1252,29 @@
       "completed"
      ],
      "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
-     "note": "模块头声明唯一值源",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_orders.shipping_status",
+   "schema": "wms",
+   "table": "outbound_orders",
+   "column": "shipping_status",
+   "evidence": [
+    {
+     "key": "wms.outbound_orders.shipping_status",
+     "values": [
+      "pending",
+      "in_progress",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
+     "note": "模块头声明多列共用值集",
      "src": "S1_状态模块"
     }
    ],
@@ -1611,7 +1295,7 @@
       "completed"
      ],
      "where": "svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus",
-     "note": "模块头声明唯一值源",
+     "note": "模块头声明多列共用值集",
      "src": "S1_状态模块"
     }
    ],
@@ -1632,7 +1316,7 @@
       "completed"
      ],
      "where": "svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus",
-     "note": "模块头声明唯一值源",
+     "note": "模块头声明多列共用值集",
      "src": "S1_状态模块"
     }
    ],

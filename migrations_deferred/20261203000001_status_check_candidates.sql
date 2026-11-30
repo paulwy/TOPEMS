@@ -11,7 +11,7 @@
 -- 有数据的列（hrm.employees 等）必须等 VALIDATE 通过才算真正落地。
 
 -- ======================================================================
--- A 级 · 模块声明为该列唯一值源（13 列）
+-- A 级 · 模块声明为该列唯一值源（15 列）
 -- ======================================================================
 
 -- core.knowledge_documents.status  ← svc/ai/src/modules/ai_knowledge/document_status.rs::KnowledgeDocumentStatus
@@ -74,11 +74,23 @@ ALTER TABLE wms.discrepancy_records
     CHECK (adjustment_status IN ('pending', 'approved', 'rejected', 'completed')) NOT VALID;
 -- ALTER TABLE wms.discrepancy_records VALIDATE CONSTRAINT ck_discrepancy_records_adjustment_status_sc;
 
+-- wms.outbound_orders.packing_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
+ALTER TABLE wms.outbound_orders
+    ADD CONSTRAINT ck_outbound_orders_packing_status_sc
+    CHECK (packing_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
+-- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_packing_status_sc;
+
 -- wms.outbound_orders.picking_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
 ALTER TABLE wms.outbound_orders
     ADD CONSTRAINT ck_outbound_orders_picking_status_sc
     CHECK (picking_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
 -- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_picking_status_sc;
+
+-- wms.outbound_orders.shipping_status  ← svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus
+ALTER TABLE wms.outbound_orders
+    ADD CONSTRAINT ck_outbound_orders_shipping_status_sc
+    CHECK (shipping_status IN ('pending', 'in_progress', 'completed')) NOT VALID;
+-- ALTER TABLE wms.outbound_orders VALIDATE CONSTRAINT ck_outbound_orders_shipping_status_sc;
 
 -- wms.stock_take_items.adjustment_status  ← svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus
 ALTER TABLE wms.stock_take_items
@@ -185,7 +197,7 @@ ALTER TABLE lims.inspection_records
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
 
 -- ======================================================================
--- S 级 · 同主体/外键继承或流转边（第六轮补证）（12 列）
+-- S 级 · 同主体/外键继承或流转边（第六轮补证）（13 列）
 -- ======================================================================
 
 -- bi.analytics_comparison_analyses.status  ← 流转设计里已抽出 3 条迁移边（run_comparison），值集 4 个
@@ -223,6 +235,12 @@ ALTER TABLE mes.quality_records
     ADD CONSTRAINT ck_quality_records_quality_status_sc
     CHECK (quality_status IN ('fail', 'pass')) NOT VALID;
 -- ALTER TABLE mes.quality_records VALIDATE CONSTRAINT ck_quality_records_quality_status_sc;
+
+-- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
+ALTER TABLE wms.outbound_order_items
+    ADD CONSTRAINT ck_outbound_order_items_packing_status_sc
+    CHECK (packing_status IN ('completed', 'in_progress', 'pending')) NOT VALID;
+-- ALTER TABLE wms.outbound_order_items VALIDATE CONSTRAINT ck_outbound_order_items_packing_status_sc;
 
 -- wms.outbound_order_items.picking_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
 ALTER TABLE wms.outbound_order_items

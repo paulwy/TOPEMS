@@ -1,21 +1,21 @@
-# status 列代码侧证据挖掘（no_evidence 131）
+# status 列代码侧证据挖掘（no_evidence 97）
 
 > 生成器：`scripts/audit-status-evidence.py --write`（重跑会覆盖本文件，勿手改）
-> 输入：`docs/database/status-check-catalog.json` 的 no_evidence 分级，当前 **131 列**
+> 输入：`docs/database/status-check-catalog.json` 的 no_evidence 分级，当前 **97 列**
 
 ## 结论
 
-- **A 级 · 代码侧明确声明**：13 列
+- **A 级 · 代码侧明确声明**：15 列
 - **C 级 · 单源线索**：12 列
-- **E1 · 表有页面，但这列界面上没有**：22 列
-- **E2 · 表也找不到页面**：84 列
+- **E1 · 表有页面，但这列界面上没有**：20 列
+- **E2 · 表也找不到页面**：50 列
 
-**一句话**：131 列里只有 25 列在代码里有取值口径，剩下 106 列在界面上根本看不到（要么字段只给接口用，要么表本身没人用）。所以这批不该按「131 个词表」去问业务，而应先问「这些表和字段还要不要」——不要的列，补约束没有意义。
+**一句话**：97 列里只有 27 列在代码里有取值口径，剩下 70 列在界面上根本看不到（要么字段只给接口用，要么表本身没人用）。所以这批不该按「97 个词表」去问业务，而应先问「这些表和字段还要不要」——不要的列，补约束没有意义。
 
 A 级可以一次性确认后进批次 2；B 级需要业务裁定；C 级是候选；
 D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低、越往后越接近「删掉算了」。
 
-## A 级 · 代码侧明确声明（13 列）
+## A 级 · 代码侧明确声明（15 列）
 
 命中状态模块的「该列唯一值源」声明，或多个独立来源给出一致值集，且写入 SQL 里没有词表外的裸字面量（写入自洽已校验）。这是代码当前的口径，业务点头即可并入词表；但这不等于业务真相，确认时请顺带核一眼「代码现在的口径是否就是业务要的口径」。
 
@@ -32,9 +32,11 @@ D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低
 | `scm.purchase_requisitions.approval_status` | `pending`, `approved`, `rejected` | S1_状态模块 · `svc/scm/src/modules/purchase_requisition_approval_status.rs::PurchaseRequisitionApprovalStatus` — 模块头声明唯一值源 |
 | `scm.supplier_admissions.approval_status` | `pending`, `approved`, `rejected` | S1_状态模块 · `svc/scm/src/modules/supplier_admission_approval_status.rs::SupplierAdmissionApprovalStatus` — 模块头声明唯一值源 |
 | `wms.discrepancy_records.adjustment_status` | `pending`, `approved`, `rejected`, `completed` | S1_状态模块 · `svc/wms/src/modules/discrepancy_status.rs::DiscrepancyStatus` — 模块头声明唯一值源 |
-| `wms.outbound_orders.picking_status` | `pending`, `in_progress`, `completed` | S1_状态模块 · `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` — 模块头声明唯一值源 |
-| `wms.stock_take_items.adjustment_status` | `pending`, `completed` | S1_状态模块 · `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` — 模块头声明唯一值源 |
-| `wms.stock_takes.adjustment_status` | `pending`, `completed` | S1_状态模块 · `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` — 模块头声明唯一值源 |
+| `wms.outbound_orders.packing_status` | `pending`, `in_progress`, `completed` | S1_状态模块 · `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` — 模块头声明多列共用值集 |
+| `wms.outbound_orders.picking_status` | `pending`, `in_progress`, `completed` | S1_状态模块 · `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` — 模块头声明多列共用值集 |
+| `wms.outbound_orders.shipping_status` | `pending`, `in_progress`, `completed` | S1_状态模块 · `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` — 模块头声明多列共用值集 |
+| `wms.stock_take_items.adjustment_status` | `pending`, `completed` | S1_状态模块 · `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` — 模块头声明多列共用值集 |
+| `wms.stock_takes.adjustment_status` | `pending`, `completed` | S1_状态模块 · `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` — 模块头声明多列共用值集 |
 
 ## C 级 · 单源线索（12 列）
 
@@ -55,7 +57,7 @@ D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低
 | `wms.stock_take_items.quality_status` | `qualified`, `unqualified`, `pending` | S2_枚举名匹配 · `svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus` — 枚举名匹配，同属 wms |
 | `wms.stock_takes.approval_status` | `pending`, `approved`, `rejected` | S3_历史候选DDL · `docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql` —  |
 
-## E1 · 表有页面，但这列界面上没有（22 列）
+## E1 · 表有页面，但这列界面上没有（20 列）
 
 表本身是活的（有页面在读写），可该列从没在页面出现过 —— 多半是只给接口用，或者功能做到一半。业务要先判断「这个字段还要不要展示/使用」。
 
@@ -81,10 +83,8 @@ D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低
 | `lims.samples.status` | lims | apps/web/src/components/lims/LimsSampleDetailPage.tsx | 否 |
 | `plugin_finance.accounting_subjects.status` | — | apps/web/src/schemas/finance/accountingSubject.ts | 否 |
 | `wms.inbound_orders.inspection_status` | wms | apps/web/src/components/wms/InboundOrderPage.tsx | 否 |
-| `wms.outbound_orders.packing_status` | wms | apps/web/src/components/wms/OutboundOrderPage.tsx | 否 |
-| `wms.outbound_orders.shipping_status` | wms | apps/web/src/components/wms/OutboundOrderPage.tsx | 否 |
 
-## E2 · 表也找不到页面（84 列）
+## E2 · 表也找不到页面（50 列）
 
 代码与前端文件名里都找不到对应页面。这类要么是未开发功能，要么是死表 —— 也可能页面用了别的命名。建议先判断「这张表还要不要」，再谈词表。
 
@@ -129,40 +129,6 @@ D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低
 | `mobile.offline_operations.sync_status` | mobile | （无） | 否 |
 | `mobile.photo_uploads.upload_status` | mobile | （无） | 否 |
 | `pm.contract_milestones.payment_status` | pm | （无） | 否 |
-| `portal.federation_compensation_logs.status` | — | （无） | 否 |
-| `portal.federation_execution_logs.status` | — | （无） | 否 |
-| `portal.federation_subgraphs.health_status` | — | （无） | 否 |
-| `portal.federation_transaction_steps.status` | — | （无） | 否 |
-| `portal.federation_transactions.state` | — | （无） | 否 |
-| `portal.graphql_streams.state` | — | （无） | 否 |
-| `portal.intelligent_gw_conflicts.status` | — | （无） | 否 |
-| `portal.intelligent_gw_stitch_logs.status` | — | （无） | 否 |
-| `portal.intelligent_gw_stitch_plans.status` | — | （无） | 否 |
-| `portal.portal_api_versions.status` | — | （无） | 否 |
-| `portal.portal_canary_configs.status` | — | （无） | 否 |
-| `portal.portal_consistency_checks.status` | — | （无） | 否 |
-| `portal.portal_dead_letter_queue.status` | — | （无） | 否 |
-| `portal.portal_deployment_steps.status` | — | （无） | 否 |
-| `portal.portal_deployments.status` | — | （无） | 否 |
-| `portal.portal_distributed_queries.status` | — | （无） | 否 |
-| `portal.portal_edge_deployments.status` | — | （无） | 否 |
-| `portal.portal_edge_entries.sync_status` | — | （无） | 否 |
-| `portal.portal_edge_replication.status` | — | （无） | 否 |
-| `portal.portal_execution_steps.status` | — | （无） | 否 |
-| `portal.portal_healing_actions.status` | — | （无） | 否 |
-| `portal.portal_orchestration_plans.status` | — | （无） | 否 |
-| `portal.portal_persisted_queries.status` | — | （无） | 否 |
-| `portal.portal_persisted_query_versions.status` | — | （无） | 否 |
-| `portal.portal_recovery_plans.status` | — | （无） | 否 |
-| `portal.portal_replay_requests.status` | — | （无） | 否 |
-| `portal.portal_replay_results.status` | — | （无） | 否 |
-| `portal.portal_rollback_actions.status` | — | （无） | 否 |
-| `portal.portal_service_descriptors.health_status` | — | （无） | 否 |
-| `portal.portal_service_heartbeats.status` | — | （无） | 否 |
-| `portal.portal_streams.status` | — | （无） | 否 |
-| `portal.portal_sub_queries.status` | — | （无） | 否 |
-| `portal.portal_subscribers.status` | — | （无） | 否 |
-| `portal.portal_subscription_records.status` | — | （无） | 否 |
 | `portal.portal_todos.status` | portal | （无） | 否 |
 | `public.approval_records.new_status` | unified-core | （无） | 否 |
 | `public.approval_records.previous_status` | unified-core | （无） | 否 |

@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 39 列。对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。
+来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 42 列。对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -20,9 +20,11 @@
 | 8 | `scm.purchase_requisitions.approval_status` | `pending`, `approved`, `rejected` | `svc/scm/src/modules/purchase_requisition_approval_status.rs::PurchaseRequisitionApprovalStatus` | ☐ |
 | 9 | `scm.supplier_admissions.approval_status` | `pending`, `approved`, `rejected` | `svc/scm/src/modules/supplier_admission_approval_status.rs::SupplierAdmissionApprovalStatus` | ☐ |
 | 10 | `wms.discrepancy_records.adjustment_status` | `pending`, `approved`, `rejected`, `completed` | `svc/wms/src/modules/discrepancy_status.rs::DiscrepancyStatus` | ☐ |
-| 11 | `wms.outbound_orders.picking_status` | `pending`, `in_progress`, `completed` | `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` | ☐ |
-| 12 | `wms.stock_take_items.adjustment_status` | `pending`, `completed` | `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` | ☐ |
-| 13 | `wms.stock_takes.adjustment_status` | `pending`, `completed` | `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` | ☐ |
+| 11 | `wms.outbound_orders.packing_status` | `pending`, `in_progress`, `completed` | `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` | ☐ |
+| 12 | `wms.outbound_orders.picking_status` | `pending`, `in_progress`, `completed` | `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` | ☐ |
+| 13 | `wms.outbound_orders.shipping_status` | `pending`, `in_progress`, `completed` | `svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus` | ☐ |
+| 14 | `wms.stock_take_items.adjustment_status` | `pending`, `completed` | `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` | ☐ |
+| 15 | `wms.stock_takes.adjustment_status` | `pending`, `completed` | `svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus` | ☐ |
 
 ## C 级 · 单源线索（12 列）
 
@@ -52,7 +54,7 @@
 | 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ☐ |
 | 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ☐ |
 
-## S 级 · 继承或流转边（12 列）
+## S 级 · 继承或流转边（13 列）
 
 值集来自三条路：外键父表同名列的既有词表、同主体词已确认的词表、流转设计里已抽出的迁移边。都是代码侧依据，但都是「推出来的」，确认时要核对业务语义是否真的一致。
 
@@ -64,12 +66,13 @@
 | 4 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `流转设计里已抽出 2 条迁移边（assign_rfid_tag, unassign_rfid_tag），值集 2 个` | ☐ |
 | 5 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | `流转设计里已抽出 1 条迁移边（test_equipment_inspection_record_crud），值集 2 个` | ☐ |
 | 6 | `mes.quality_records.quality_status` | `fail`, `pass` | `流转设计里已抽出 1 条迁移边（test_quality_record_crud），值集 2 个` | ☐ |
-| 7 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
-| 8 | `bi.reports.status` | `draft`, `published` | `流转设计里已抽出 1 条迁移边（test_report_crud），值集 2 个` | ☐ |
-| 9 | `lims.inspection_tasks.status` | `completed`, `in_progress`, `pending` | `流转设计里已抽出 2 条迁移边（test_inspection_task_crud），值集 3 个` | ☐ |
-| 10 | `lims.instruments.status` | `active`, `archived` | `流转设计里已抽出 1 条迁移边（test_instrument_crud），值集 2 个` | ☐ |
-| 11 | `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `流转设计里已抽出 1 条迁移边（calibrate），值集 2 个` | ☐ |
-| 12 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `流转设计里已抽出 3 条迁移边（evaluate_result, receive_sample, submit_result），值集 4 个` | ☐ |
+| 7 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
+| 8 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
+| 9 | `bi.reports.status` | `draft`, `published` | `流转设计里已抽出 1 条迁移边（test_report_crud），值集 2 个` | ☐ |
+| 10 | `lims.inspection_tasks.status` | `completed`, `in_progress`, `pending` | `流转设计里已抽出 2 条迁移边（test_inspection_task_crud），值集 3 个` | ☐ |
+| 11 | `lims.instruments.status` | `active`, `archived` | `流转设计里已抽出 1 条迁移边（test_instrument_crud），值集 2 个` | ☐ |
+| 12 | `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `流转设计里已抽出 1 条迁移边（calibrate），值集 2 个` | ☐ |
+| 13 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `流转设计里已抽出 3 条迁移边（evaluate_result, receive_sample, submit_result），值集 4 个` | ☐ |
 
 ## 复跑
 

@@ -945,6 +945,13 @@ pre-push:
       glob: '{svc/**,docs/database/status-business-confirm-2026-11-30.*,docs/database/status-confirm-scope-2026-11-30.json}'
       run: python3 scripts/gen-status-business-confirm.py --check
 
+    # [Gate STATUS-INPUT] 只写不读的内部列，落成开发侧入参校验清单。
+    # 列集合或写入 handler 漂移就要重出，否则派给开发的任务对不上代码。
+    status-input:
+      tags: database documentation
+      glob: '{svc/**,docs/database/status-input-tasks-2026-11-30.*,docs/database/status-confirm-scope-2026-11-30.json}'
+      run: python3 scripts/gen-status-input-tasks.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

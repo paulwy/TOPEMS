@@ -805,26 +805,10 @@
    "insert_values": [],
    "edges": [],
    "read_values": []
-  },
-  {
-   "key": "wms.outbound_orders.packing_status",
-   "tier": "E1",
-   "values": [],
-   "insert_values": [],
-   "edges": [],
-   "read_values": []
-  },
-  {
-   "key": "wms.outbound_orders.shipping_status",
-   "tier": "E1",
-   "values": [],
-   "insert_values": [],
-   "edges": [],
-   "read_values": []
   }
  ],
  "stats": {
-  "cols": 63,
+  "cols": 61,
   "edges": 28,
   "with_insert": 23,
   "with_edge": 15

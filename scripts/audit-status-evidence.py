@@ -59,6 +59,23 @@ OUT_JSON = os.path.join(ROOT, 'docs', 'database', 'status-evidence-2026-11-30.js
 
 TRIP = re.compile(r'\b([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\b')
 VAL_LIT = re.compile(r'"([a-z][a-z0-9_]{1,24})"')
+# 头注释常把多列写成 `schema.table.col_a / col_b / col_c`——后两个是裸列名，
+# TRIP 抓不到。不展开就会漏证：outbound_execution_status.rs 明确声明了 3 列共用一套值，
+# 旧逻辑只绑到第一个 picking_status，packing_status / shipping_status 白掉进「无证据」。
+TRIP_BARE = re.compile(r'\b([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)\.([a-z][a-z0-9_]*)((?:\s*/\s*`?[a-z][a-z0-9_]*`?)+)')
+
+
+def trips_of(text: str) -> list[str]:
+    """注释里声明的所有「schema.table.column」，展开 `a.b.c / d / e` 的裸列名缩写。"""
+    out: list[str] = []
+    for m in TRIP_BARE.finditer(text):
+        s, t, c, tail = m.group(1), m.group(2), m.group(3), m.group(4)
+        out.append(f'{s}.{t}.{c}')
+        for b in re.findall(r'/\s*`?([a-z][a-z0-9_]*)`?', tail):
+            out.append(f'{s}.{t}.{b}')
+    for m in TRIP.finditer(text):
+        out.append('.'.join(m.groups()))
+    return list(dict.fromkeys(out))
 
 
 def load_gen():
@@ -146,16 +163,25 @@ def scan_status_modules() -> list[dict]:
         # 只绑注释里声明过的那前几个 enum，剩下的用自己的段前注释（settlement_center_status.rs
         # 就是这种：头注释声明 2 列，文件里有 3 个 enum）。
         head = src[:positions[0][1]] if positions else src[:3000]
-        head_trips = list(dict.fromkeys('.'.join(t) for t in TRIP.findall(head)))
+        head_trips = trips_of(head)
         if 1 < len(head_trips) <= len(parsed):
             for item, trip in zip(parsed, head_trips):
                 mods.append({'key': trip, 'values': item['values'],
                              'where': f"{rel(path)}::{item['enum']}", 'note': '模块头声明唯一值源'})
             continue
+        if len(head_trips) > len(parsed):
+            # 头注释声明 N 列、文件只有 1 个 enum：这是「一组列共用一套值」，
+            # 不是顺序绑定。全部绑同一个 enum，不要因为数量不等就丢掉。
+            if len(parsed) == 1:
+                for trip in head_trips:
+                    mods.append({'key': trip, 'values': parsed[0]['values'],
+                                 'where': f"{rel(path)}::{parsed[0]['enum']}",
+                                 'note': '模块头声明多列共用值集'})
+                continue
         for item in parsed:
-            trips = list(dict.fromkeys('.'.join(t) for t in TRIP.findall(item['ctx'])))
+            trips = trips_of(item['ctx'])
             if not trips:
-                trips = list(dict.fromkeys('.'.join(t) for t in TRIP.findall(src[max(0, positions[0][1] - 4000):positions[0][1]])))
+                trips = trips_of(src[max(0, positions[0][1] - 4000):positions[0][1]])
             for trip in trips:
                 mods.append({'key': trip, 'values': item['values'],
                              'where': f"{rel(path)}::{item['enum']}", 'note': '模块头声明唯一值源'})

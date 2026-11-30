@@ -30,11 +30,48 @@ ROOT = Path(__file__).resolve().parent.parent
 SIBLING = ROOT / 'docs/database/status-sibling-vocabulary-2026-11-30.json'
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 FLOW = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
+CAND_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
+FROZEN = ROOT / 'docs/database/status-frozen-candidates-2026-11-30.json'
 OUT_JSON = ROOT / 'docs/database/status-confirm-scope-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-confirm-scope-2026-11-30.md'
 
+SETTLED_NOTE = {
+    'candidate': '已并入候选迁移 `20261203000001`，等业务逐行签字即可',
+    'terminal': '已冻结并应用（`20261202000015`），状态集不可再增',
+    'transient': '不是终点态，加 `CHECK` 会锁死流转，待补流转代码',
+    'misdefault': '默认值本身是错的（默认已完成），待改起点值',
+    'applied': '已冻结并应用（`20261202000015`），状态集不可再增',
+    'dropped': '已判定为多余列',
+}
 
-def collect() -> list[dict]:
+
+def load_settled() -> dict[str, str]:
+    """在前几轮已经拿到结论的列。
+
+    这个脚本只覆盖「第六轮之后仍无参照」的 59 列，但后面几轮（冻结候选、候选迁移）
+    又把这批里的若干列定掉了。不扣掉这些列，同一列会同时出现在三份文档里，互相打脸：
+    候选迁移说「可以加约束了，签字吧」，确认单又反过来问业务「这列该有哪些值」。
+    """
+    import re as _re
+
+    done: dict[str, str] = {}
+    if CAND_SQL.exists():
+        for m in _re.finditer(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', CAND_SQL.read_text(encoding='utf-8'), _re.M):
+            done[m.group(1)] = 'candidate'
+    if FROZEN.exists():
+        for c in json.loads(FROZEN.read_text(encoding='utf-8'))['columns']:
+            sem = c.get('semantics')
+            if sem in SETTLED_NOTE:
+                done[c['key']] = sem
+    applied = ROOT / 'database/migrations/20261202000015_status_frozen_terminal.sql'
+    if applied.exists():
+        for m in _re.finditer(r'ALTER TABLE ([a-z_]+\.[a-z_0-9]+)\s+ADD CONSTRAINT ck_[a-z_0-9]+_\w+_frozen',
+                              applied.read_text(encoding='utf-8')):
+            done.setdefault(m.group(1), 'applied')
+    return done
+
+
+def collect() -> tuple[list[dict], list[dict]]:
     sib = json.loads(SIBLING.read_text(encoding='utf-8'))
     none = [r for r in sib['rows'] if r.get('verdict') == 'none']
 
@@ -48,7 +85,9 @@ def collect() -> list[dict]:
     if FLOW.exists():
         flow = {c['key']: c for c in json.loads(FLOW.read_text(encoding='utf-8'))['columns']}
 
+    settled = load_settled()
     out = []
+    done = []
     for r in none:
         k = r['key']
         e = evk.get(k, {})
@@ -56,6 +95,12 @@ def collect() -> list[dict]:
         reads = f.get('read_values') or []
         ui = e.get('ui') or ''
         shown = bool(e.get('ui_column_shown'))
+
+        if k in settled:
+            done.append({'key': k, 'schema': r['schema'], 'table': r['table'],
+                         'column': r['column'], 'kind': settled[k],
+                         'note': SETTLED_NOTE.get(settled[k], '')})
+            continue
 
         if reads:
             tier = 'logic_read'
@@ -74,10 +119,10 @@ def collect() -> list[dict]:
                     'column': r['column'], 'owner': e.get('owner') or r.get('owner'),
                     'tier': tier, 'why': why,
                     'read_values': reads, 'ui': ui, 'ui_column_shown': shown})
-    return out
+    return out, done
 
 
-def render(rows: list[dict]) -> str:
+def render(rows: list[dict], done: list[dict]) -> str:
     b: dict[str, list[dict]] = {}
     for r in rows:
         b.setdefault(r['tier'], []).append(r)
@@ -85,10 +130,14 @@ def render(rows: list[dict]) -> str:
     n_visible = len(b.get('user_visible', []))
     n_page = len(b.get('page_pending', []))
     n_internal = len(b.get('internal', []))
+    n_done = len(done)
+    n_all = len(rows) + n_done
 
     L = ['# 剩余列按「谁看得见」分层（2026-11-30）', '',
-         '第六轮之后有 59 列找不到任何词表参照。它们值都来自接口入参，所以不是「值不知道」，'
+         f'第六轮之后有 {n_all} 列找不到任何词表参照。它们值都来自接口入参，所以不是「值不知道」，'
          '而是「该允许哪些值」没人定义过。', '',
+         f'其中 {n_done} 列后来已经被冻结候选/候选迁移定掉了（见末节），'
+         f'这里只谈剩下 {len(rows)} 列。', '',
          '但还有另一半问题没问：**这一列的值有谁在看**。没人读的列，DB 层加 `CHECK` 只是'
          '把没人校验的东西换个地方锁死；该治的是接口入参。', '',
          f'## 一、逻辑依赖（logic_read）：{n_logic} 列', '',
@@ -134,8 +183,20 @@ def render(rows: list[dict]) -> str:
     else:
         L.append('本轮无此类列。')
 
+    L += ['', f'## 五、已定，不再询问（{n_done} 列）', '',
+          '这几列在本轮分层之后又被冻结候选与候选迁移处理过。列在这里是为了让这份文档与'
+          '`status-frozen-candidates` / `status-check-candidates` 对得上——同一列不该在两份清单里'
+          '给出相反的结论。', '']
+    if done:
+        L += ['| 列 | 归入 | 说明 |', '| --- | --- | --- |']
+        for r in done:
+            L.append(f"| `{r['key']}` | {r['kind']} | {r['note']} |")
+    else:
+        L.append('无。')
+
     L += ['', '## 口径', '',
-          f'59 列 = 逻辑依赖 {n_logic} + 用户可见 {n_visible} + 页面待定 {n_page} + 纯内部 {n_internal}。', '',
+          f'{n_all} 列 = 已定 {n_done} + 待分层 {len(rows)}'
+          f'（逻辑依赖 {n_logic} + 用户可见 {n_visible} + 页面待定 {n_page} + 纯内部 {n_internal}）。', '',
           f'**需要业务给口径的只有 {n_logic + n_visible + n_page} 列**'
           f'（逻辑依赖 + 用户可见 + 页面待定），其余编入开发侧的入参校验任务。', '',
           '## 复跑', '', '```bash',
@@ -150,8 +211,8 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
 
-    rows = collect()
-    md = render(rows)
+    rows, done = collect()
+    md = render(rows, done)
 
     if a.check:
         if not OUT_JSON.exists():
@@ -166,6 +227,8 @@ def main() -> int:
         for old, new in zip(saved['rows'], rows):
             if old['tier'] != new['tier']:
                 fails.append(f"{old['key']}: 分层从 {old['tier']} 变成 {new['tier']}")
+        if [r['key'] for r in saved.get('settled', [])] != [r['key'] for r in done]:
+            fails.append('已定列集合变了（冻结/候选又推进了？重出）')
         if fails:
             print(f'[scope] FAIL {len(fails)} 处：', file=sys.stderr)
             for f in fails:
@@ -178,8 +241,8 @@ def main() -> int:
         return 0
 
     if a.write:
-        OUT_JSON.write_text(json.dumps({'rows': rows, 'md': md}, ensure_ascii=False, indent=1),
-                            encoding='utf-8')
+        OUT_JSON.write_text(json.dumps({'rows': rows, 'settled': done, 'md': md},
+                                       ensure_ascii=False, indent=1), encoding='utf-8')
         OUT_MD.write_text(md, encoding='utf-8')
         by: dict[str, int] = {}
         for r in rows:

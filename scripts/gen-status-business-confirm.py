@@ -229,10 +229,15 @@ def render(rows: list[dict]) -> str:
     for r in rows:
         groups.setdefault(r['domain'], []).append(r)
 
+    n_scope = len(json.loads(SCOPE.read_text(encoding='utf-8'))['rows'])
+    n_settled = len(json.loads(SCOPE.read_text(encoding='utf-8')).get('settled', []))
+
     L = ['# 状态值域确认单（2026-11-30）', '',
          f'共 {len(rows)} 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。', '',
-         '为什么只剩这些：其余列要么已经能从代码里推出完整词表（39 列已进候选，只需签字），'
-         '要么根本没有消费者在读（40 列转开发侧入参校验）。这 19 列是**有人会看到或代码会依赖**的部分。', '',
+         '为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），'
+         f'要么根本没有消费者在读（{n_scope} 列里非业务项转开发侧入参校验），'
+         f'要么已在冻结候选里定过（{n_settled} 列）。'
+         f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '',
          '确认方式：每行打勾，需要填值集的写出全部允许值。填完把这份文档交回，'
          '对应列就能生成 `NOT VALID` 约束候选。', '',
          '---', '']
