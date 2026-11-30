@@ -83,12 +83,24 @@ def probe(dsn: str, cols: list[dict]) -> dict[int, tuple[int, set[str]]]:
     return res
 
 
+# 表的存活判定（scripts/audit-status-liveness.py 产出）。这里只读 untouched 一桶：
+# 0 行、代码里连表名都没有的表，是设计预留未实现，给它们的列定词表没有意义。
+# 文件不存在时退化为空集，保持本脚本可独立运行。
+def load_unimplemented():
+    path = os.path.join(ROOT, 'docs/database/status-liveness-2026-11-30.json')
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding='utf-8') as fh:
+        return set(json.load(fh).get('untouched', []))
+
+
 def classify(uncovered, constraints, probed):
     vocab: dict[tuple[str, str], set[str]] = defaultdict(set)
     for c in constraints:
         for col in c['columns']:
             vocab[(c['schema'], col)] |= set(c['values'])
 
+    unimplemented = load_unimplemented()
     buckets: dict[str, list[dict]] = defaultdict(list)
     for i, u in enumerate(uncovered):
         if i not in probed:
@@ -99,6 +111,9 @@ def classify(uncovered, constraints, probed):
             # 归档 schema 与已改名 `_deprecated_*` 的表都不该再进约束清单：
             # 前者是历史数据回填，后者已确认弃用，给它们加约束只是噪声。
             buckets['archive'].append(u)
+            continue
+        if f"{u['schema']}.{u['table']}" in unimplemented:
+            buckets['unimplemented'].append(u)
             continue
         v = vocab.get((u['schema'], u['column']), set())
         if rows > 0 and vals and v and vals <= v:
@@ -192,7 +207,7 @@ def main() -> int:
     probed = probe(args.dsn, uncovered)
     buckets = classify(uncovered, constraints, probed)
 
-    order = ['ready', 'borrowed', 'data_only', 'no_evidence', 'archive', 'table_missing']
+    order = ['ready', 'borrowed', 'data_only', 'no_evidence', 'unimplemented', 'archive', 'table_missing']
     if args.summary or not args.write:
         print(f'[B1] catalog v{cat.get("catalog_version")} / uncovered {len(uncovered)} 列')
         for k in order:

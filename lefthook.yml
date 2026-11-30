@@ -884,6 +884,15 @@ pre-push:
       glob: '{svc/**,lib/**,docs/database/status-evidence-2026-11-30.*}'
       run: python3 scripts/audit-status-evidence.py --check
 
+    # [Gate STATUS-LIVENESS] B1「该不该做」的前置判定：docs/database/status-liveness-2026-11-30.json
+    # 里 untouched 那 34 张表是「0 行且代码零提及」的设计预留表，它们不参与业务确认。
+    # 一旦有人给某张表补了写入或哪怕只是提到表名，这个前提就变了 —— 分层必须重跑，
+    # 否则表已经被实现，却还挂在 unimplemented 桶里永远没人管。
+    status-liveness:
+      tags: database documentation
+      glob: '{svc/**,lib/**,apps/web/src/**,docs/database/status-liveness-2026-11-30.*}'
+      run: python3 scripts/audit-status-liveness.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
