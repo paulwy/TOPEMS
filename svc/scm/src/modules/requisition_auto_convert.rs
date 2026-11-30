@@ -58,6 +58,16 @@ pub struct ConvertPreview {
     pub candidates: Vec<ConvertCandidate>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/sourcing/requisition-convert/preview",
+    responses(
+        (status = 200, description = "自动转单预检（可转/缺供应商/已转）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn convert_preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

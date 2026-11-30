@@ -69,6 +69,17 @@ pub struct QuoteGap {
     pub candidates: Vec<CandidateRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:quote:read"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/gap",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
+    responses(
+        (status = 200, description = "报价缺口视图", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn gap_view(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
