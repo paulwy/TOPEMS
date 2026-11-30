@@ -303,6 +303,44 @@ HTTP 400
 - `pnpm facts:check` → 一致（96 项）。
 - 本批未改动任何门禁基线/allowlist 文件；两组标记 18 处（W-01..W-10、R-01..R-06、B-01/B-02）与注册表一一对应。
 
+### 10.8 B 路线落地回填（2026-12-01，DEC-WMS-B-01）— 覆盖 10.1 / 10.3 / 10.6 的现状描述
+
+独立窗口已授予，B 路线正文已实施：**W-01..W-10 十处写事务 + R-01..R-06 六处提交后回读全部并入请求事务**，改用 `Db::scope_with(&mut *txn)` 复用中间件开好的请求事务，`release_request_txn` 不再出现在写路径内。
+
+**10.1 的三分类现状**
+
+| 类别 | 原状 | 现状 |
+| --- | --- | --- |
+| 写路径 16 处（W-01..W-10 + R-01..R-06） | 独立短事务 + 豁免标记 | 全部 `scope_with`，标记删除，计数归零 |
+| 请求只读路径 5 处（`analytics.rs`，共 10 个调用点） | `release_request_txn` + 只读短事务 | **保持原样**（迁 `scope_with` 会丢 `SET TRANSACTION READ ONLY`，属加固降级） |
+| 后台事件消费 2 处（`event_handlers/mod.rs`） | 豁免 | **保持豁免**（B-01/B-02 无请求事务，`defer_post_commit` 返回 false 即立即发布） |
+
+**10.3 三条豁免判据的实测裁决**
+
+1. **GUC 生命周期** —— 作废。`SET LOCAL` 本就随事务结束失效；迁入请求事务后 GUC 与 handler 生命周期一致，未观测到跨租户误过滤（`check-tenant-context.cjs` R1 仍 0）。
+2. **行锁边界** —— 真实且唯一代价，已量化并门禁化：20 线程同 SKU 争用 p99 1.37–1.43×、吞吐保留 67–72%、失败 0、最大等锁不加深；由四条相对判据（p99 ≤ ×1.5 / 吞吐 ≥ ×0.6 / 最大等锁 ≤ 线程−1 / 失败 = 0）在 pre-push 第 50 条 `wms-lock-budget` 守住。
+3. **每请求连接占用** —— 作废且反向。迁入后同一请求由「请求事务 + 独立短事务」2 条降为 1 条。
+
+**新增正确性处理：事件必须提交后发布**
+
+写并入请求事务后，提交发生在 handler 返回之后的中间件阶段，handler 内直接 `publish_event` 会让下游「先收到事件、后看到数据」。新增 `svc/wms/src/shared/publish.rs`：
+
+- `publish_one` / `publish_all_after_commit`：把发布挂到 `defer_post_commit`，提交成功才 flush，回滚/非 2xx 整队丢弃；无请求上下文（后台任务 / CLI）保持立即发布。
+- 改造点：`receive_inbound_order`（逐条 `WmsInventoryItemReceived`）、`ship_outbound_order`（逐条 `WmsInventoryItemShipped`）、`receive_transfer`（`WmsWarehouseTransferCompleted`）；一次调用只登记一个提交后动作，保持明细事件原始顺序。
+- `create_inbound_order` 在 handler 内显式 `guard.take().commit()`，发布本就在提交后，保持立即发布并打 `// post-commit-exempt:` 说明。
+- 门禁：pre-push 第 51 条 `wms-post-commit-publish`（`scripts/audit-wms-post-commit-publish.py`），wrapper 命名 `*_after_commit` / `*_with_retry` 或调用点豁免注释放行，`--probe` 反向探针证明注入违规后必然变红。
+
+**验收证据（2026-12-01 实测）**
+
+- `cargo check -p topems-wms --offline` → 0 error / 0 warning；`cargo test -p topems-wms --offline` → 595 + 596 + 12 + 12 全绿。
+- `check-scope-api.mjs` → PASS，wms 4 个文件 `scope_for_tenant` 下降 6 处（inbound 1 / outbound 1 / stock_take 2 / transfer 2），无上升。
+- `check-request-txn.mjs` → wms 分项 bare 292 / own 0 **不变**（改造用的是 `scope_with`，不计入该门禁）；全局 FAIL 仅来自工作区中他人未提交的 `svc/communication`（0→17）与 `svc/scm`（224→276），与 wms 无关。
+- `check-tenant-context.cjs` → 无 wms 项；全局 FAIL 仅来自 `svc/unified-core` 他人改动（4 个文件）。
+- `audit-wms-lock-budget.py --check` → PASS：p99 10.144 → 14.531 ms（1.43×，上限 1.5×），吞吐 9511.6 → 6563.6 TPS（保留 69%，下限 60%）。
+- `audit-wms-post-commit-publish.py --check` → PASS（3 处发布点，0 处未挂提交后）；`--probe` → 注入后变红 2 处，探针有效。
+
+**10.6 的三条前置条件** —— 全部落地：01 独立窗口（已授予）／02 20 线程同 SKU 压测（`docs/database/wms-b-route-bench-2026-11-30.md`）／03 阈值（转为四条相对判据并被业务认可，见 pre-push 第 50 条）。
+
 ## 11. B4 收口验收（2026-11-16 深夜）
 
 ### 11.1 各站处置一览（实测口径）

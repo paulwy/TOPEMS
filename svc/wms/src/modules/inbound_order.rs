@@ -18,8 +18,9 @@ use crate::modules::inbound_item_quality_status::InboundItemQualityStatus;
 use crate::modules::inbound_status::{InboundStatus, DELETABLE};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
+use crate::shared::publish::publish_all_after_commit;
 use crate::shared::scope::{
-    arm_short_txn, movement_no, release_request_txn, tenant_of, wms_db, ShortTxnTimer,
+    arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer,
 };
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::require_tenant;
@@ -352,6 +353,7 @@ pub async fn create_inbound_order(
                         tenant_id: Some(tenant_id),
                     };
                     // D6：commit 已成功（上 guard.take().commit），此处仅发布；失败入 ZSET 重试队列。
+                    // post-commit-exempt: handler 内已显式提交本请求事务，事件发出时数据已落库。
                     if let Err(e) = publisher
                         .publish_event(EventType::StockInbound, payload.clone())
                         .await
@@ -1397,20 +1399,19 @@ pub async fn receive_inbound_order(
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
-    // 释放请求级事务：收货要在独立短事务内完成「明细 + 库存 + movement + 状态」，
-    // 且不叠加占用连接。
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：收货的「明细 + 库存 + movement + 状态」并入请求事务，
+    // 行锁持有期延长到请求收尾；代价与门禁见 docs/database/wms-b-route-bench-2026-11-30.md
+    // 与 pre-push 50（wms-lock-budget）。
     let txn_timer = ShortTxnTimer::start("inbound.receive");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-05 入库收货独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启入库事务失败: {}", e);
+            tracing::error!("开启入库作用域失败: {}", e);
             return ApiResponse::server_error("开启事务失败");
         }
     };
@@ -1661,18 +1662,16 @@ pub async fn receive_inbound_order(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("入库事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("入库操作失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // 响应读取使用独立只读作用域（请求事务已释放）。
-    // wms-short-txn-exempt: R-03 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与被读的写入在同一请求事务里：读的是自己刚写、尚未提交的行，
+    // 既不会出现「提交后空窗」，也不必再开一条只读连接。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启入库只读作用域失败: {}", e);
+            tracing::error!("开启入库回读作用域失败: {}", e);
             return ApiResponse::server_error("入库失败");
         }
     };
@@ -1764,7 +1763,8 @@ pub async fn receive_inbound_order(
                     })
                     .collect();
 
-                let publisher = publisher.clone();
+                // B 路线：写已并入请求事务（提交在 handler 返回之后），事件改挂提交后发布，
+                // 避免下游「先收到事件、后看到数据」。
                 let inbound_id = order.id;
                 let inbound_no = order.order_number.clone();
                 let warehouse_id = order.warehouse_id;
@@ -1772,9 +1772,10 @@ pub async fn receive_inbound_order(
                 let tenant_id = order.tenant_id;
                 let reference_order_id = Some(order.id);
                 let received_at_val = order.actual_arrival.or_else(|| Some(Utc::now()));
-                tokio::spawn(async move {
-                    for (material_code, material_name, unit, quantity) in events {
-                        let payload = WmsInventoryItemReceivedPayload {
+                let payloads: Vec<WmsInventoryItemReceivedPayload> = events
+                    .into_iter()
+                    .map(|(material_code, material_name, unit, quantity)| {
+                        WmsInventoryItemReceivedPayload {
                             inbound_id,
                             inbound_no: inbound_no.clone(),
                             warehouse_id,
@@ -1792,30 +1793,15 @@ pub async fn receive_inbound_order(
                             received_by: None,
                             received_at: received_at_val,
                             tenant_id,
-                        };
-                        // D6：业务写事务 tx.commit() 已成功（上），此处仅发布；失败入 ZSET 重试队列。
-                        if let Err(e) = publisher
-                            .publish_event(EventType::WmsInventoryItemReceived, payload.clone())
-                            .await
-                        {
-                            tracing::warn!(
-                                "[wms] WmsInventoryItemReceived 事件发布失败: {}，入重试队列",
-                                e
-                            );
-                            commit_retry::push_retry_typed(
-                                "wms",
-                                EventType::WmsInventoryItemReceived,
-                                &payload,
-                            )
-                            .await;
-                        } else {
-                            tracing::info!(
-                                "[wms] WmsInventoryItemReceived 事件发布成功 - inbound_id={}, material_code={}, quantity={}",
-                                inbound_id, payload.material_code, payload.quantity
-                            );
                         }
-                    }
-                });
+                    })
+                    .collect();
+                publish_all_after_commit(
+                    publisher,
+                    EventType::WmsInventoryItemReceived,
+                    payloads,
+                )
+                .await;
             }
 
             let order_json = serde_json::to_value(order.clone()).ok();

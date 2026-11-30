@@ -1373,3 +1373,11 @@ pre-push:
       tags: database
       glob: '{svc/wms/**,scripts/wms/**,scripts/audit-wms-lock-budget.py,database/migrations/**wms**}'
       run: python3 scripts/audit-wms-lock-budget.py --check
+
+    # [Gate WMS-POST-COMMIT-PUBLISH] B 路线：写并进请求事务后，领域事件必须挂到提交后发布，
+    # 否则下游「先收到事件、后看到数据」。wrapper 命名（*_after_commit/*_with_retry）或
+    # 调用点上方 `// post-commit-exempt: <理由>` 放行；`--probe` 反向探针证明门禁真生效。
+    wms-post-commit-publish:
+      tags: database
+      glob: '{svc/wms/**,scripts/audit-wms-post-commit-publish.py}'
+      run: python3 scripts/audit-wms-post-commit-publish.py --check

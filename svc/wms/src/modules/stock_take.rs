@@ -20,7 +20,7 @@ use crate::modules::stock_take_item_status::StockTakeItemStatus;
 use crate::modules::stock_take_status::{StockTakeApprovalStatus, StockTakeStatus};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{arm_short_txn, release_request_txn, tenant_of, wms_db, ShortTxnTimer};
+use crate::shared::scope::{arm_short_txn, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::require_tenant;
 use topems_shared_core::response::ApiResponse;
@@ -730,15 +730,15 @@ pub async fn start_stock_take(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：盘点写路径并入请求事务，行锁持有期延长到请求收尾；
+    // 代价与判据见 docs/database/wms-b-route-bench-2026-11-30.md 与 pre-push 50。
     let txn_timer = ShortTxnTimer::start("stock_take.start");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-01 盘点开始独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点事务失败: {}", e);
@@ -858,14 +858,12 @@ pub async fn start_stock_take(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("盘点事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("开始盘点失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // wms-short-txn-exempt: R-01 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与写入同一请求事务：读自己刚写未提交的行，无「提交后空窗」。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点只读作用域失败: {}", e);
@@ -1355,15 +1353,15 @@ pub async fn count_stock_take(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：盘点写路径并入请求事务，行锁持有期延长到请求收尾；
+    // 代价与判据见 docs/database/wms-b-route-bench-2026-11-30.md 与 pre-push 50。
     let txn_timer = ShortTxnTimer::start("stock_take.count");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-02 盘点计数独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点计数事务失败: {}", e);
@@ -1469,10 +1467,8 @@ pub async fn count_stock_take(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("盘点计数事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("盘点计数失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
     ApiResponse::success(
@@ -1890,15 +1886,15 @@ pub async fn complete_stock_take(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：盘点写路径并入请求事务，行锁持有期延长到请求收尾；
+    // 代价与判据见 docs/database/wms-b-route-bench-2026-11-30.md 与 pre-push 50。
     let txn_timer = ShortTxnTimer::start("stock_take.complete");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-03 盘点完成独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点事务失败: {}", e);
@@ -2054,14 +2050,12 @@ pub async fn complete_stock_take(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("完成盘点事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("完成盘点失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // wms-short-txn-exempt: R-02 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与写入同一请求事务：读自己刚写未提交的行，无「提交后空窗」。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点只读作用域失败: {}", e);
@@ -2161,15 +2155,15 @@ pub async fn adjust_stock_take(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：盘点写路径并入请求事务，行锁持有期延长到请求收尾；
+    // 代价与判据见 docs/database/wms-b-route-bench-2026-11-30.md 与 pre-push 50。
     let txn_timer = ShortTxnTimer::start("stock_take.adjust");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-04 盘点调整独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("开启盘点调整事务失败: {}", e);
@@ -2388,10 +2382,8 @@ pub async fn adjust_stock_take(
         return ApiResponse::server_error("库存调整失败");
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("库存调整事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("库存调整失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
     ApiResponse::success(
