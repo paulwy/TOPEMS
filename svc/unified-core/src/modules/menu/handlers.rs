@@ -632,12 +632,29 @@ pub async fn get_menu(
     }
 }
 
+/// 唯一约束冲突（SQLSTATE 23505）判定。
+///
+/// 菜单 code 自 2026-11-30 起有全局唯一索引 `uq_core_menus_global_code`
+/// （`deleted_at IS NULL` 谓词），同一 code 第二次写入必然撞 23505。
+/// 不映射的话，前端只会拿到 500 "服务器错误"，用户看不出是"编码重复"。
+/// 与 `modules/iam/role.rs::is_unique_violation` 同一口径。
+fn is_unique_violation(err: &sqlx::Error) -> bool {
+    matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
+}
+
+/// 菜单 code 撞全局唯一索引时的响应（409）。
+fn menu_code_conflict() -> ApiResponse<Menu> {
+    ApiResponse::from(TopemsError::ResourceAlreadyExists(
+        "菜单编码已存在（code 全局唯一，含已归档/其他租户的全局项）".to_string(),
+    ))
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
     path = "/menu/menus",
     tag = "Core-Menu",
-    responses((status = 200, description = "Core menu/menus POST"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -691,6 +708,10 @@ pub async fn create_menu(
         .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("创建菜单项命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
+        }
         Err(e) => {
             tracing::error!("创建菜单项失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("创建菜单项失败".to_string()));
@@ -698,6 +719,10 @@ pub async fn create_menu(
     };
 
     if let Err(e) = scope.commit().await {
+        if is_unique_violation(&e) {
+            tracing::warn!("创建菜单提交时命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
+        }
         tracing::error!("创建菜单失败（提交事务失败）: {}", e);
         return ApiResponse::from(TopemsError::Internal(format!(
             "创建菜单失败（提交事务失败）: {}",
@@ -716,7 +741,7 @@ pub async fn create_menu(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "Core menu/menus/{id} PUT"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "Core menu/menus/{id} PUT"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -829,6 +854,10 @@ pub async fn update_menu(
         .await
     {
         Ok(v) => v,
+        Err(e) if is_unique_violation(&e) => {
+            tracing::warn!("更新菜单项命中唯一约束（改成已存在的 code）: {}", e);
+            return menu_code_conflict();
+        }
         Err(e) => {
             tracing::error!("更新菜单项失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("更新菜单项失败".to_string()));
@@ -836,6 +865,10 @@ pub async fn update_menu(
     };
 
     if let Err(e) = scope.commit().await {
+        if is_unique_violation(&e) {
+            tracing::warn!("更新菜单提交时命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
+        }
         tracing::error!("更新菜单失败（提交事务失败）: {}", e);
         return ApiResponse::from(TopemsError::Internal(format!(
             "更新菜单失败（提交事务失败）: {}",
