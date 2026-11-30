@@ -48,6 +48,9 @@ BATCHES = {
     # E 批：列上就有同义 PG enum。值集不是扫代码猜出来的，是库里写着的那串标签，
     # 而且写入端本来就 `$3::<enum>::text` 收口过 —— 比任何模块常量都硬。
     'E': {'version': '20261202000020', 'source': 'enum'},
+    # F 批：候选里剩下的最后几列。依据都是模块常量 / 硬编码 ARRAY / 库列注释，
+    # 逐列复核过写入值（见 docs/database/status-business-confirm-2026-11-30.md 的拍板记录）。
+    'F': {'version': '20261202000022', 'source': 'rest'},
 }
 
 ENUM_SQL = (
@@ -116,6 +119,10 @@ def from_closure() -> list[dict]:
     for r in json.loads(CLOSURE.read_text(encoding='utf-8')).get('rows', []):
         if not r.get('closed'):
             continue
+        # 靠 PG enum 判闭合的列归 E 批（权威值源是库类型，不是流转边），
+        # 否则同一列会同时出现在 C 和 E 两份迁移里。
+        if r.get('enum'):
+            continue
         table = f"{r['schema']}.{r['table']}"
         vals = ', '.join("'" + v.replace("'", "''") + "'" for v in r['allowed'])
         out.append({'key': r['key'], 'table': table, 'cname': cname(table, r['column']),
@@ -183,6 +190,19 @@ def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
         return from_sibling()
     if batch == 'E':
         return from_enum()
+    if batch == 'F':
+        # 「剩下没落地的全部」：A/C/D/S 段里凡是库里还没有 _sc 约束的。
+        done = applied()
+        out = []
+        for tag in sorted(secs):
+            out += [c for c in secs[tag] if c['key'] not in done]
+        for c in out:
+            # rd.builds 的 INSERT（rd_ci_cd.rs:563）不带 status，走默认 'active'；
+            # 而前端 STATUS_COLOR_MAP / LABEL_MAP 只有 failed/pending/running/success。
+            # 默认值不改，约束一加，新建构建就违约 —— 这就是 status-default-conflict 拦的那类。
+            if c['key'] == 'rd.builds.status':
+                c['default_fix'] = 'pending'
+        return out
     if batch == 'A':
         return secs.get('A', [])
     # B 批：D 段全部 + C 段里依据是模块常量的（`*_status.rs` 或 `DB_VALUES`）。
@@ -208,6 +228,10 @@ def render_migration(cols: list[dict], batch: str) -> str:
          '',
          'BEGIN;', '']
     for c in cols:
+        if c.get('default_fix'):
+            L += [f"-- {c['key']} 默认值也在词表外，先改：{c['default_fix']}",
+                  f"ALTER TABLE {c['table']} ALTER COLUMN {c['key'].split('.')[-1]} "
+                  f"SET DEFAULT '{c['default_fix']}';", '']
         L += [f"-- {c['key']}  ← {c['src']}",
               'DO $$',
               'BEGIN',
@@ -246,7 +270,7 @@ def main() -> int:
 
     cols = select(parse_sections(), a.batch)
     path = migration_path(a.batch)
-    if not cols and a.check and a.batch == 'E':
+    if not cols and a.check and a.batch in ('E', 'F'):
         # E 批是「enum 一次全收」，落地后 from_enum 自然返回空 —— 不能再用「重新生成
         # 比对」（会永远 FAIL）。改成幂等校验：迁移文件里的每列在库里都必须有已 VALIDATE 的约束。
         if not path.exists():
@@ -256,9 +280,9 @@ def main() -> int:
         done = applied()
         miss = [k for k in in_file if k not in done]
         if miss:
-            print(f'[apply] FAIL E 批 {len(miss)} 列约束未生效：{miss}', file=sys.stderr)
+            print(f'[apply] FAIL {a.batch} 批 {len(miss)} 列约束未生效：{miss}', file=sys.stderr)
             return 1
-        print(f'[apply] PASS E 批 {len(in_file)} 列（库内枚举）约束均已 VALIDATE')
+        print(f'[apply] PASS {a.batch} 批 {len(in_file)} 列约束均已 VALIDATE')
         return 0
     if not cols:
         print(f'[apply] FAIL {a.batch} 批没有可落地的列', file=sys.stderr)

@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级（含库内 PG 枚举），共 37 列。其中 **30 列已落地**（`20261202000016`, `20261202000017`, `20261202000018`, `20261202000019`, `20261202000020`，空表上 NOT VALID + VALIDATE），剩余 7 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
+来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级（含库内 PG 枚举），共 37 列。其中 **37 列已落地**（`20261202000016`, `20261202000017`, `20261202000018`, `20261202000019`, `20261202000020`, `20261202000022`，空表上 NOT VALID + VALIDATE），剩余 0 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -32,17 +32,17 @@
 
 | # | 列 | 候选值集 | 证据类型 | 依据 | 确认 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `bi.report_schedules.status` | `active`, `paused`, `completed`, `failed` | 历史草案 | `docs/database/analytics-integration-status-check-candidates-2026-11-22.sql` | ☐ |
+| 1 | `bi.report_schedules.status` | `active`, `paused`, `completed`, `failed` | 历史草案 | `docs/database/analytics-integration-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
 | 2 | `finance.finance_v55_reconciliation_results.match_status` | `unmatched`, `matched`, `diff`, `manual` | 库内枚举 | `pg-enum（match_status）` | ✅ 20261202000020 |
 | 3 | `gis.locations.status` | `available`, `partial`, `full`, `inactive` | 模块常量 | `svc/wms/src/modules/location_status.rs:15::LocationStatus` | ✅ 20261202000017 |
-| 4 | `integration.erp_connections.last_sync_status` | `running`, `success`, `failed` | 历史草案 | `docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql` | ☐ |
-| 5 | `integration.external_erp_staging.process_status` | `pending`, `processing`, `success`, `failed` | 库列注释 | `pg col_description` | ☐ |
-| 6 | `rd.builds.status` | `failed`, `pending`, `running`, `success` | 前端表 | `apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP` | ☐ |
-| 7 | `wms.batches.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | 历史草案 | `docs/database/wms-batch-status-check-candidates-2026-11-22.sql` | ☐ |
+| 4 | `integration.erp_connections.last_sync_status` | `running`, `success`, `failed` | 历史草案 | `docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
+| 5 | `integration.external_erp_staging.process_status` | `pending`, `processing`, `success`, `failed` | 库列注释 | `pg col_description` | ✅ 20261202000022 |
+| 6 | `rd.builds.status` | `failed`, `pending`, `running`, `success` | 前端表 | `apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP` | ✅ 20261202000022 |
+| 7 | `wms.batches.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | 历史草案 | `docs/database/wms-batch-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
 | 8 | `wms.inventory.quality_status` | `qualified`, `unqualified`, `pending` | 模块常量 | `svc/wms/src/modules/inventory_quality_status.rs:11::InventoryQualityStatus` | ✅ 20261202000017 |
-| 9 | `wms.serial_numbers.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | 历史草案 | `docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql` | ☐ |
+| 9 | `wms.serial_numbers.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | 历史草案 | `docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
 | 10 | `wms.stock_take_items.quality_status` | `qualified`, `unqualified`, `pending` | 模块常量 | `svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus` | ✅ 20261202000017 |
-| 11 | `wms.stock_takes.approval_status` | `pending`, `approved`, `rejected` | 历史草案 | `docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql` | ☐ |
+| 11 | `wms.stock_takes.approval_status` | `pending`, `approved`, `rejected` | 历史草案 | `docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql` | ✅ 20261202000022 |
 
 ## D 级 · 枚举已定值（2 列）
 

@@ -1,7 +1,7 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
 -- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 11）
--- 其中 30 列已落地（20261202000016, 20261202000017, 20261202000018, 20261202000019, 20261202000020），
+-- 其中 37 列已落地（20261202000016, 20261202000017, 20261202000018, 20261202000019, 20261202000020, 20261202000022），
 -- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
@@ -125,7 +125,7 @@ ALTER TABLE wms.stock_takes
 -- C 级 · 单源线索，需业务复核（11 列）
 -- ======================================================================
 
--- bi.report_schedules.status  ← docs/database/analytics-integration-status-check-candidates-2026-11-22.sql
+-- bi.report_schedules.status  ← docs/database/analytics-integration-status-check-candidates-2026-11-22.sql  -- ✅ 已落地（20261202000022）
 --   证据类型：历史草案
 ALTER TABLE bi.report_schedules
     ADD CONSTRAINT ck_report_schedules_status_sc
@@ -146,28 +146,28 @@ ALTER TABLE gis.locations
     CHECK (status IN ('available', 'partial', 'full', 'inactive')) NOT VALID;
 -- ALTER TABLE gis.locations VALIDATE CONSTRAINT ck_locations_status_sc;
 
--- integration.erp_connections.last_sync_status  ← docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql
+-- integration.erp_connections.last_sync_status  ← docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql  -- ✅ 已落地（20261202000022）
 --   证据类型：历史草案
 ALTER TABLE integration.erp_connections
     ADD CONSTRAINT ck_erp_connections_last_sync_status_sc
     CHECK (last_sync_status IN ('running', 'success', 'failed')) NOT VALID;
 -- ALTER TABLE integration.erp_connections VALIDATE CONSTRAINT ck_erp_connections_last_sync_status_sc;
 
--- integration.external_erp_staging.process_status  ← pg col_description
+-- integration.external_erp_staging.process_status  ← pg col_description  -- ✅ 已落地（20261202000022）
 --   证据类型：库列注释
 ALTER TABLE integration.external_erp_staging
     ADD CONSTRAINT ck_external_erp_staging_process_status_sc
     CHECK (process_status IN ('pending', 'processing', 'success', 'failed')) NOT VALID;
 -- ALTER TABLE integration.external_erp_staging VALIDATE CONSTRAINT ck_external_erp_staging_process_status_sc;
 
--- rd.builds.status  ← apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP
+-- rd.builds.status  ← apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP  -- ✅ 已落地（20261202000022）
 --   证据类型：前端表
 ALTER TABLE rd.builds
     ADD CONSTRAINT ck_builds_status_sc
     CHECK (status IN ('failed', 'pending', 'running', 'success')) NOT VALID;
 -- ALTER TABLE rd.builds VALIDATE CONSTRAINT ck_builds_status_sc;
 
--- wms.batches.quality_status  ← docs/database/wms-batch-status-check-candidates-2026-11-22.sql
+-- wms.batches.quality_status  ← docs/database/wms-batch-status-check-candidates-2026-11-22.sql  -- ✅ 已落地（20261202000022）
 --   证据类型：历史草案
 ALTER TABLE wms.batches
     ADD CONSTRAINT ck_batches_quality_status_sc
@@ -181,7 +181,7 @@ ALTER TABLE wms.inventory
     CHECK (quality_status IN ('qualified', 'unqualified', 'pending')) NOT VALID;
 -- ALTER TABLE wms.inventory VALIDATE CONSTRAINT ck_inventory_quality_status_sc;
 
--- wms.serial_numbers.quality_status  ← docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql
+-- wms.serial_numbers.quality_status  ← docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql  -- ✅ 已落地（20261202000022）
 --   证据类型：历史草案
 ALTER TABLE wms.serial_numbers
     ADD CONSTRAINT ck_serial_numbers_quality_status_sc
@@ -195,7 +195,7 @@ ALTER TABLE wms.stock_take_items
     CHECK (quality_status IN ('qualified', 'unqualified', 'pending')) NOT VALID;
 -- ALTER TABLE wms.stock_take_items VALIDATE CONSTRAINT ck_stock_take_items_quality_status_sc;
 
--- wms.stock_takes.approval_status  ← docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql
+-- wms.stock_takes.approval_status  ← docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql  -- ✅ 已落地（20261202000022）
 --   证据类型：历史草案
 ALTER TABLE wms.stock_takes
     ADD CONSTRAINT ck_stock_takes_approval_status_sc
