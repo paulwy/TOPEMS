@@ -2,6 +2,7 @@ use lazy_static::lazy_static;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
+use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Instant;
 use tokio::sync::RwLock;
@@ -127,6 +128,20 @@ pub(crate) async fn resolve_user_grants(
     db: &Db,
     user_id: uuid::Uuid,
 ) -> (Vec<String>, Vec<String>) {
+    // 短 TTL 缓存：授权表变化极慢，但 /users/me、/permissions/my-permissions
+    // 每个请求都要多开一条连接读它，并发下会和请求事务抢池（详见
+    // docs/ops/prod-smoke-reviewer-2026-11-30.md 12.4/12.7）。
+    // TTL 默认 5s（IAM_GRANTS_CACHE_TTL_SECS，0 关闭）；后端鉴权仍以 JWT claims 为准，
+    // 这里只影响回显，5s 内撤销的权限最多多显示 5s。
+    static CACHE: OnceLock<RwLock<HashMap<uuid::Uuid, (Instant, (Vec<String>, Vec<String>))>>> =
+        OnceLock::new();
+    let cache = CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    let ttl = grants_cache_ttl();
+    if let Some((at, value)) = cache.read().await.get(&user_id) {
+        if at.elapsed() < ttl {
+            return value.clone();
+        }
+    }
     // 「按 user_id 查授权」是系统读（设计文档 §6.4）：登录/刷新无 Claims，
     // 统一走系统通道，避免依赖请求上下文或裸池（裸池在严格 RLS 下恒 0 行）。
     let mut scope = match db.scope_read_system().await {
@@ -172,7 +187,22 @@ pub(crate) async fn resolve_user_grants(
 
     let _ = scope.commit().await;
 
+    if !roles.is_empty() || !permissions.is_empty() {
+        let mut guard = cache.write().await;
+        // 顺手清掉过期项，避免长期运行后 map 无限增长。
+        guard.retain(|_, (at, _)| at.elapsed() < ttl);
+        guard.insert(user_id, (Instant::now(), (roles.clone(), permissions.clone())));
+    }
     (roles, permissions)
+}
+
+/// 授权缓存 TTL，默认 5s；`IAM_GRANTS_CACHE_TTL_SECS=0` 关闭缓存。
+fn grants_cache_ttl() -> std::time::Duration {
+    let secs = std::env::var("IAM_GRANTS_CACHE_TTL_SECS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(5);
+    std::time::Duration::from_secs(secs)
 }
 
 /// 超管回显：DB 全量权限目录 code（平台目录，系统通道读取，与 `resolve_user_grants` 同范式）。

@@ -669,10 +669,15 @@ pub async fn audit_logger_middleware(
     }
 
     if is_sse_stream {
-        // 流式响应不做 body 快照，直接透传后落审计。
-        if let Err(e) = save_audit_log(&middleware.db_pool, audit_request).await {
-            tracing::error!("请求审计写入失败（不静默丢弃）: {}", e);
-        }
+        // 流式响应不做 body 快照，直接透传后异步落审计。
+        // 不能在这里 inline await：长流会整段占住一条池连接，并发下把池吃空
+        // （见 docs/ops/prod-smoke-reviewer-2026-11-30.md 12.4）。
+        let pool = middleware.db_pool.clone();
+        tokio::spawn(async move {
+            if let Err(e) = save_audit_log(&pool, audit_request).await {
+                tracing::error!("请求审计写入失败（不静默丢弃）: {}", e);
+            }
+        });
         return Response::from_parts(response_parts, body);
     }
 
