@@ -206,7 +206,7 @@ async fn create_analysis(
     let result: Result<AiAnalysis, sqlx::Error> = sqlx::query_as(
         "INSERT INTO rs.ai_analyses (
             id, entity_type, entity_id, analysis_type, prompt, response, ai_service_url, created_by, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::uuid, $9)
         RETURNING id, entity_type, entity_id, analysis_type, prompt, response, ai_service_url, created_by, created_at"
     )
     .bind(id)

@@ -299,7 +299,7 @@ pub async fn create_patent(
             id, name, patent_number, project_id, application_date, grant_date,
             status, type, inventors, assignee, description, abstract, created_by,
             created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        ) VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, $10, $11, $12, $13::uuid, $14, $15)
         RETURNING id, project_id, name, patent_number, application_date, grant_date,
                   status, type, inventors, assignee, description, abstract,
                   created_by, created_at, updated_at

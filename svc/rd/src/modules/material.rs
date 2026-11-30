@@ -320,7 +320,7 @@ pub async fn create_material_test(
         INSERT INTO rs.material_tests (
             id, project_id, experiment_id, material_name, supplier, batch_number,
             test_results, conclusion, tested_by, tested_at, created_at, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $10, $11, $12)
         RETURNING id, project_id, experiment_id, material_name, supplier, batch_number,
                   test_results, conclusion, tested_by, tested_at, created_at
         "#,

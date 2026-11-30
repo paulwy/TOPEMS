@@ -67,30 +67,6 @@
       "field_type": "Option<String>"
     },
     {
-      "file": "svc/pdm/src/modules/change_notice.rs",
-      "line": 272,
-      "column": "effective_date",
-      "placeholder": "$12",
-      "field": "effective_date",
-      "field_type": "Option<String>"
-    },
-    {
-      "file": "svc/rd/src/modules/patent.rs",
-      "line": 297,
-      "column": "application_date",
-      "placeholder": "$5",
-      "field": "application_date",
-      "field_type": "Option<String>"
-    },
-    {
-      "file": "svc/rd/src/modules/patent.rs",
-      "line": 297,
-      "column": "grant_date",
-      "placeholder": "$6",
-      "field": "grant_date",
-      "field_type": "Option<String>"
-    },
-    {
       "file": "svc/unified-core/src/middleware/versioning.rs",
       "line": 662,
       "column": "sunset_date",

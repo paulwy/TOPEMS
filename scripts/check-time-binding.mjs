@@ -85,9 +85,46 @@ function structFields(src) {
   return fields;
 }
 
+/**
+ * 局部变量 / 函数参数 → 它承接的 String 字段。
+ *
+ * 判据原先只认 bind 实参里直接写 `&req.<field>` 的形态，于是这些全被放过（B5 的 ~50 条盲区）：
+ *   let issued = req.issued_date.unwrap_or_else(|| now().to_rfc3339());   // 跨行 + unwrap_or
+ *   async fn create(..., validation_date: Option<String>)                // 参数直接就是 String
+ * 只在「赋值/参数位置早于 bind 位置」时认，避免同名变量跨函数串味。
+ * 右侧出现 parse / chrono:: / DateTime 等显式转换的，一律不算——那是正确绑定。
+ */
+function localStringVars(src) {
+  const out = new Map();
+  // 1) 函数参数：x: String / x: Option<String>
+  for (const m of src.matchAll(
+    /\bfn\s+\w+\s*(?:<[\s\S]{0,200}?>)?\s*\(([\s\S]{0,4000}?)\)\s*(?:->|where|\{)/g
+  )) {
+    for (const p of m[1].matchAll(/(\w+)\s*:\s*(?:Option\s*<\s*)?String\s*>?/g)) {
+      out.set(p[1], { field: p[1], index: m.index, ty: 'String' });
+    }
+  }
+  // 2) let VAR = req.field...;  —— 等号后必须紧跟 req/body 取字段，避免把
+  //    `let completed_at = if payload.status == "completed" { ... }` 这种条件表达式算进来
+  for (const m of src.matchAll(
+    /\blet\s+(?:mut\s+)?(\w+)\s*(?::\s*[^=;\n]+)?=\s*&?\s*(?:req|body|payload|dto)\s*\.\s*([\s\S]{0,260}?);/g
+  )) {
+    const rhs = m[2];
+    if (/(parse|from_str|DateTime|NaiveDate|NaiveDateTime|chrono::|::date|::timestamptz)/.test(rhs)) continue;
+    const fm = rhs.trimStart().match(/^(\w+)/);
+    if (!fm) continue;
+    // 右侧出现 to_rfc3339/to_string 之类的转换，说明变量已是 String 形态，
+    // 不必再靠同名字段猜类型（同名字段在不同 struct 里可能是 DateTime，会串味）
+    const stringish = /to_rfc3339|to_string\(\)|to_owned\(\)|format!/.test(rhs);
+    out.set(m[1], { field: fm[1], index: m.index, ty: stringish ? 'String' : undefined });
+  }
+  return out;
+}
+
 function scanFile(file) {
   const src = read(file);
   const fields = structFields(src);
+  const varMap = localStringVars(src);
   const hits = [];
 
   for (const lit of literals(src)) {
@@ -102,8 +139,12 @@ function scanFile(file) {
     );
 
     // 该 SQL 之后（同一表达式链）的 bind 实参序列，按 sqlx 约定对应 $1..$n
-    const tail = src.slice(lit.index + lit.text.length, lit.index + lit.text.length + 2500);
-    const params = [...tail.matchAll(/\.bind\(\s*([^)]*?)\s*\)/g)].map((m) => m[1]);
+    const tailStart = lit.index + lit.text.length;
+    const tail = src.slice(tailStart, tailStart + 2500);
+    const params = [...tail.matchAll(/\.bind\(\s*([^)]*?)\s*\)/g)].map((m) => ({
+      text: m[1],
+      abs: tailStart + m.index,
+    }));
 
     /** 列 → 占位符编号。两种写法都要覆盖：UPDATE 的 `col = $n`、INSERT 的列清单与 VALUES 位置对应 */
     const pairs = [];
@@ -124,10 +165,27 @@ function scanFile(file) {
       if (casted.has(String(n))) continue;
       if (!TEMPORAL_COL.test(col)) continue;
 
-      const param = params[n - 1] || '';
-      const fm = param.match(/&?\s*(?:req|body|payload|dto)\.(\w+)/);
-      if (!fm) continue; // 传的是 DateTime 变量或已转换，交给人判
-      const ty = fields.get(fm[1]);
+      const param = params[n - 1] || { text: '', abs: 0 };
+      const direct = param.text.match(/&?\s*(?:req|body|payload|dto)\.(\w+)/);
+      let fieldName = null;
+      let declaredType = null;
+      if (direct) {
+        fieldName = direct[1];
+      } else {
+        // 间接绑定：bind 里只有一个变量名，且该变量在本文件里由 req.<field> 赋值或是 String 参数
+        const bare = param.text.match(
+          /^&?\s*(\w+)\s*(?:\.(?:clone|as_deref|as_str|to_owned|to_string)\(\)\s*)?$/
+        );
+        if (bare) {
+          const decl = varMap.get(bare[1]);
+          if (decl && decl.index < param.abs) {
+            fieldName = decl.field;
+            declaredType = decl.ty || null;
+          }
+        }
+      }
+      if (!fieldName) continue; // 传的是 DateTime 变量或已转换，交给人判
+      const ty = declaredType || fields.get(fieldName);
       if (!ty || !/String/i.test(ty) || /Date|Time|Naive|Uuid/i.test(ty)) continue; // 正确绑定
 
       hits.push({
@@ -135,7 +193,7 @@ function scanFile(file) {
         line: lit.line,
         column: col,
         placeholder: `$${n}`,
-        field: fm[1],
+        field: fieldName,
         field_type: ty,
       });
     }

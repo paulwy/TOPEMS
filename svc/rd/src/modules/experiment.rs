@@ -778,7 +778,7 @@ pub async fn create_experiment_record(
         r#"
         INSERT INTO rs.experiment_records (
             id, experiment_id, record_type, content, attachments, recorded_by, recorded_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ) VALUES ($1, $2, $3, $4, $5, $6::uuid, $7)
         "#,
     )
     .bind(record_id)
