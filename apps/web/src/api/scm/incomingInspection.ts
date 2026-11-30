@@ -89,6 +89,19 @@ export const incomingInspectionApi = {
     return apiClient.scm.delete(`/incoming-notices/${id}`);
   },
 
+  /** T74 不合格处置预览：可处置性、不合格数量、可选方式 */
+  dispositionPreview: async (id: string): Promise<ApiResponse<DispositionPreview>> => {
+    return apiClient.scm.get(`/incoming-inspections/${id}/disposition-preview`);
+  },
+
+  /** T74 提交不合格处置：return 退货 / scrap 报废 / accept 让步接收 */
+  applyDisposition: async (
+    id: string,
+    data: DispositionRequest
+  ): Promise<ApiResponse<DispositionResult>> => {
+    return apiClient.scm.post(`/incoming-inspections/${id}/disposition`, data);
+  },
+
   /** T73 到货通知闭环摘要：到货 / 检验 / 入库进度与下一步 */
   noticeClosure: async (id: string): Promise<ApiResponse<NoticeClosure>> => {
     return apiClient.scm.get(`/incoming-notices/${id}/closure`);
@@ -169,4 +182,41 @@ export interface InspectionInboundResult {
   quantity: number;
   warehouseId?: string | null;
   warehouseName?: string | null;
+}
+
+/** T74 不合格处置预览 */
+export interface DispositionOption {
+  value: string;
+  label: string;
+}
+
+export interface DispositionPreview {
+  inspectionId: string;
+  inspectionNumber: string;
+  status: string;
+  failedQuantity: number;
+  passedQuantity: number;
+  hasDisposition: boolean;
+  dispositionType?: string | null;
+  dispositionReason?: string | null;
+  warehouseId?: string | null;
+  warehouseName?: string | null;
+  options: DispositionOption[];
+  blockReason?: string | null;
+}
+
+export interface DispositionRequest {
+  action: 'return' | 'scrap' | 'accept';
+  reason?: string;
+}
+
+export interface DispositionResult {
+  inspectionId: string;
+  inspectionNumber: string;
+  dispositionType: string;
+  dispositionLabel: string;
+  failedQuantity: number;
+  inboundOrderNumber?: string | null;
+  movementNo?: string | null;
+  quantity?: number | null;
 }

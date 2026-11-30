@@ -1,5 +1,18 @@
-import React from 'react';
-import { CheckCircle, PackageCheck, XCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { CheckCircle, PackageCheck, ShieldAlert, XCircle } from 'lucide-react';
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -13,6 +26,7 @@ import type {
   IncomingInspection,
   CreateIncomingInspectionRequest,
   UpdateIncomingInspectionRequest,
+  DispositionPreview,
 } from '@/api/scm';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
@@ -64,6 +78,68 @@ const ScmIncomingInspectionPage: React.FC = () => {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
   const addNotification = useNotificationStore((s) => s.addNotification);
+
+  const [dispositionTarget, setDispositionTarget] = useState<IncomingInspection | null>(null);
+  const [dispositionPreview, setDispositionPreview] = useState<DispositionPreview | null>(null);
+  const [dispositionAction, setDispositionAction] = useState<'return' | 'scrap' | 'accept' | ''>('');
+  const [dispositionReason, setDispositionReason] = useState('');
+  const [dispositionSaving, setDispositionSaving] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
+
+  useEffect(() => {
+    if (!dispositionTarget) return;
+    setDispositionPreview(null);
+    setDispositionAction('');
+    setDispositionReason('');
+    setPreviewError('');
+    setPreviewLoading(true);
+    void scmApi.incomingInspections
+      .dispositionPreview(dispositionTarget.id)
+      .then((res) => {
+        if (res.success && res.data) {
+          setDispositionPreview(res.data);
+          if (res.data.blockReason) setPreviewError(res.data.blockReason);
+        } else {
+          setPreviewError(res.message || i18n.t('scm.scm_incoming_inspection_page.k44'));
+        }
+      })
+      .catch(() => setPreviewError(i18n.t('scm.scm_incoming_inspection_page.k44')))
+      .finally(() => setPreviewLoading(false));
+  }, [dispositionTarget]);
+
+  const submitDisposition = async () => {
+    if (!dispositionTarget || !dispositionAction) return;
+    setDispositionSaving(true);
+    try {
+      const response = await scmApi.incomingInspections.applyDisposition(dispositionTarget.id, {
+        action: dispositionAction,
+        reason: dispositionReason.trim() || undefined,
+      });
+      if (response.success) {
+        const data = response.data;
+        addNotification({
+          type: 'success',
+          message:
+            data?.inboundOrderNumber != null
+              ? t('scm.scm_incoming_inspection_page.k42', {
+                  number: data.inboundOrderNumber,
+                  quantity: data.quantity ?? data.failedQuantity,
+                })
+              : t('scm.scm_incoming_inspection_page.k43'),
+        });
+        setDispositionTarget(null);
+        invalidate();
+      } else {
+        addNotification({
+          type: 'error',
+          message: response.message || t('scm.scm_incoming_inspection_page.k44'),
+        });
+      }
+    } finally {
+      setDispositionSaving(false);
+    }
+  };
 
   const invalidate = () => {
     queryClient.invalidateQueries({
@@ -162,19 +238,100 @@ const ScmIncomingInspectionPage: React.FC = () => {
         }
       },
     },
+    {
+      key: 'disposition',
+      label: t('scm.scm_incoming_inspection_page.k34'),
+      icon: <ShieldAlert size={16} />,
+      color: 'warning',
+      // 判不合格且还没处置的单据才需要处置（退货/报废/让步接收）
+      show: (row) => {
+        const item = row as unknown as IncomingInspection;
+        return item.status === 'failed' && !item.disposition_type;
+      },
+      onClick: (row) => setDispositionTarget(row as unknown as IncomingInspection),
+    },
   ];
 
   return (
-    <CrudPage
-      schema={incomingInspectionSchema}
-      apiAdapter={apiAdapter}
-      customRowActions={customRowActions}
-      // 已出检验结论（passed/failed）的单据是质量追溯凭证，不允许删除
-      rowActionGuard={(action, row) =>
-        action === 'delete' ? (row as unknown as IncomingInspection).status === 'pending' : true
-      }
-      breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_incoming_inspection_page.k14') }]}
-    />
+    <>
+      <CrudPage
+        schema={incomingInspectionSchema}
+        apiAdapter={apiAdapter}
+        customRowActions={customRowActions}
+        // 已出检验结论（passed/failed）的单据是质量追溯凭证，不允许删除
+        rowActionGuard={(action, row) =>
+          action === 'delete' ? (row as unknown as IncomingInspection).status === 'pending' : true
+        }
+        breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_incoming_inspection_page.k14') }]}
+      />
+
+      <Dialog
+        open={Boolean(dispositionTarget)}
+        onClose={() => setDispositionTarget(null)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>{t('scm.scm_incoming_inspection_page.k34')}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography variant='body2' color='text.secondary'>
+              {dispositionTarget?.inspection_number}
+              {dispositionPreview
+                ? ` · ${t('scm.scm_incoming_inspection_page.k35', {
+                    quantity: dispositionPreview.failedQuantity,
+                  })}`
+                : ''}
+            </Typography>
+            {previewLoading && <Typography variant='body2'>…</Typography>}
+            {previewError && (
+              <Typography variant='body2' color='error'>
+                {previewError}
+              </Typography>
+            )}
+            <RadioGroup
+              value={dispositionAction}
+              onChange={(e) => setDispositionAction(e.target.value as 'return' | 'scrap' | 'accept')}
+            >
+              <FormControlLabel
+                value='return'
+                control={<Radio size='small' />}
+                label={t('scm.scm_incoming_inspection_page.k36')}
+              />
+              <FormControlLabel
+                value='scrap'
+                control={<Radio size='small' />}
+                label={t('scm.scm_incoming_inspection_page.k37')}
+              />
+              <FormControlLabel
+                value='accept'
+                control={<Radio size='small' />}
+                label={t('scm.scm_incoming_inspection_page.k38')}
+              />
+            </RadioGroup>
+            <TextField
+              size='small'
+              multiline
+              minRows={2}
+              label={t('scm.scm_incoming_inspection_page.k39')}
+              value={dispositionReason}
+              onChange={(e) => setDispositionReason(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDispositionTarget(null)}>
+            {t('scm.scm_incoming_inspection_page.k40')}
+          </Button>
+          <Button
+            variant='contained'
+            disabled={!dispositionAction || dispositionSaving || Boolean(dispositionPreview?.blockReason)}
+            onClick={() => void submitDisposition()}
+          >
+            {t('scm.scm_incoming_inspection_page.k41')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   );
 };
 

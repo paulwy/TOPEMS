@@ -246,6 +246,9 @@ fn inspection_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "inspector_name": row.try_get::<Option<String>, _>("inspector_name").ok(),
         "inbound_order_id": row.try_get::<Option<Uuid>, _>("inbound_order_id").ok(),
         "inbound_order_number": row.try_get::<Option<String>, _>("inbound_order_number").ok(),
+        "disposition_type": row.try_get::<Option<String>, _>("disposition_type").ok(),
+        "disposition_reason": row.try_get::<Option<String>, _>("disposition_reason").ok(),
+        "disposition_at": row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("disposition_at").ok().flatten().map(|t| t.to_string()),
         "status": row.try_get::<String, _>("status").ok(),
         "inspection_items": row.try_get::<Option<serde_json::Value>, _>("inspection_items").ok(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
@@ -987,7 +990,8 @@ pub async fn list_inspections(
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
                status, inspection_items, remarks, created_at, updated_at,
-               inbound_order_id, inbound_order_number, inbound_at
+               inbound_order_id, inbound_order_number, inbound_at,
+               disposition_type, disposition_reason, disposition_at
         FROM scm.incoming_inspections
         WHERE ($1::text IS NULL OR inspection_number ILIKE $1 OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
@@ -1228,7 +1232,8 @@ pub async fn get_inspection(
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
                status, inspection_items, remarks, created_at, updated_at,
-               inbound_order_id, inbound_order_number, inbound_at
+               inbound_order_id, inbound_order_number, inbound_at,
+               disposition_type, disposition_reason, disposition_at
         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid
           AND deleted_at IS NULL
         "#

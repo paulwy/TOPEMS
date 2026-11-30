@@ -1700,5 +1700,20 @@
   "scm.scm_incoming_notice_page.k21": "检验 {{total}} 张 / 合格 {{passed}} 张 / 已入库 {{inbound}} 张",
   "scm.scm_incoming_notice_page.k22": "未指定仓库",
   "scm.scm_incoming_notice_page.k23": "待收货",
-  "scm.scm_incoming_notice_page.k24": "已到货"
+  "scm.scm_incoming_notice_page.k24": "已到货",
+  "scm.scm_incoming_inspection_page.k34": "不合格处置",
+  "scm.scm_incoming_inspection_page.k35": "不合格数量：{{quantity}}",
+  "scm.scm_incoming_inspection_page.k36": "退货（退回供应商）",
+  "scm.scm_incoming_inspection_page.k37": "报废（就地报废）",
+  "scm.scm_incoming_inspection_page.k38": "让步接收（按可用入库）",
+  "scm.scm_incoming_inspection_page.k39": "处置说明",
+  "scm.scm_incoming_inspection_page.k40": "取消",
+  "scm.scm_incoming_inspection_page.k41": "提交处置",
+  "scm.scm_incoming_inspection_page.k42": "让步接收入库完成：{{number}}，数量 {{quantity}}",
+  "scm.scm_incoming_inspection_page.k43": "不合格处置已提交",
+  "scm.scm_incoming_inspection_page.k44": "处置失败",
+  "scm.incoming_inspection.k30": "处置方式",
+  "scm.incoming_inspection.k31": "退货",
+  "scm.incoming_inspection.k32": "报废",
+  "scm.incoming_inspection.k33": "让步接收"
 }

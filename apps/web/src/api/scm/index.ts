@@ -45,6 +45,10 @@ export type {
   ConfirmArrivalResult,
   AssignWarehouseRequest,
   AssignWarehouseResult,
+  DispositionOption,
+  DispositionPreview,
+  DispositionRequest,
+  DispositionResult,
 } from './incomingInspection';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';

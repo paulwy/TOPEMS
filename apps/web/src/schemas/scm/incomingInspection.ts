@@ -190,6 +190,22 @@ export const incomingInspectionSchema: EntitySchema = {
       hideInForm: true,
     },
     {
+      name: 'disposition_type',
+      label: i18n.t('scm.incoming_inspection.k30'),
+      type: 'select',
+      listWidth: 110,
+      readonlyOnEdit: true,
+      hideInForm: true,
+      options: {
+        type: 'static',
+        options: [
+          { label: i18n.t('scm.incoming_inspection.k31'), value: 'return' },
+          { label: i18n.t('scm.incoming_inspection.k32'), value: 'scrap' },
+          { label: i18n.t('scm.incoming_inspection.k33'), value: 'accept' },
+        ],
+      },
+    },
+    {
       name: 'remarks',
       label: i18n.t('scm.incoming_inspection.k20'),
       type: 'textarea',
@@ -210,6 +226,7 @@ export const incomingInspectionSchema: EntitySchema = {
       'failed_quantity',
       'status',
       'inbound_order_number',
+      'disposition_type',
       'inspection_date',
       'inspector_name',
     ],

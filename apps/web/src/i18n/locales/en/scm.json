@@ -2569,5 +2569,20 @@
   "scm.scm_incoming_notice_page.k21": "{{total}} inspections / {{passed}} passed / {{inbound}} inbound",
   "scm.scm_incoming_notice_page.k22": "No warehouse",
   "scm.scm_incoming_notice_page.k23": "Pending",
-  "scm.scm_incoming_notice_page.k24": "Arrived"
+  "scm.scm_incoming_notice_page.k24": "Arrived",
+  "scm.scm_incoming_inspection_page.k34": "Nonconformance disposition",
+  "scm.scm_incoming_inspection_page.k35": "Failed qty: {{quantity}}",
+  "scm.scm_incoming_inspection_page.k36": "Return to supplier",
+  "scm.scm_incoming_inspection_page.k37": "Scrap on site",
+  "scm.scm_incoming_inspection_page.k38": "Concession (accept into stock)",
+  "scm.scm_incoming_inspection_page.k39": "Disposition note",
+  "scm.scm_incoming_inspection_page.k40": "Cancel",
+  "scm.scm_incoming_inspection_page.k41": "Submit",
+  "scm.scm_incoming_inspection_page.k42": "Concession inbound done: {{number}}, qty {{quantity}}",
+  "scm.scm_incoming_inspection_page.k43": "Disposition submitted",
+  "scm.scm_incoming_inspection_page.k44": "Disposition failed",
+  "scm.incoming_inspection.k30": "Disposition",
+  "scm.incoming_inspection.k31": "Return",
+  "scm.incoming_inspection.k32": "Scrap",
+  "scm.incoming_inspection.k33": "Concession"
 }

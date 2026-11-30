@@ -27,6 +27,7 @@ pub mod inquiry_order;
 pub mod inquiry_quick_quote;
 pub mod inquiry_quote_gap;
 pub mod inquiry_supplier;
+pub mod inspection_disposition;
 pub mod inspection_inbound;
 pub mod inventory_alert;
 pub mod inventory_ledger;
@@ -133,6 +134,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_delivery_appointment::create_routes())
         .merge(price_comparison::create_routes())
         .merge(inspection_inbound::create_routes())
+        .merge(inspection_disposition::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
         .merge(incoming_inspection::create_routes())

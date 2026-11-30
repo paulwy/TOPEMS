@@ -67,6 +67,147 @@ pub fn block_reason(
     None
 }
 
+/// 入库写库结果：入库单 ID 与对应的库存流水号。
+pub(crate) struct InboundWrite {
+    pub inbound_id: Uuid,
+    pub movement_no: String,
+}
+
+/// 把货记进库存：生成入库单、写一条 inbound 流水、按「仓库 + 物料」累加结存。
+///
+/// 质检入库（T72，order_type=quality_inspection）与让步接收（T74，
+/// order_type=quality_concession）共用，保证两条路径的库存口径一致。
+/// 只写库存三段，检验单的回写由调用方按各自语义处理。
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn write_inbound_stock(
+    scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    tenant: Uuid,
+    inspection_id: Uuid,
+    inbound_number: &str,
+    order_type: &str,
+    quantity: f64,
+    warehouse_id: Option<Uuid>,
+    warehouse_name: Option<String>,
+    supplier_id: Option<Uuid>,
+    purchase_order_number: Option<String>,
+    material_code: Option<String>,
+    material_name: Option<String>,
+    specification: Option<String>,
+    unit: Option<String>,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<InboundWrite, String> {
+    let inbound = sqlx::query(only_own_schema_query!(
+        "scm",
+        "INSERT INTO scm.wms_inbound_order_snapshots \
+         (order_number, warehouse_id, supplier_id, order_type, status, \
+          purchase_order_id, purchase_order_number, total_quantity, received_at, \
+          tenant_id, synced_at, created_at, updated_at) \
+         VALUES ($1, $2, $3, $8, 'received', NULL, $4, $5, $6, \
+                 $7::uuid, $6, $6, $6) \
+         RETURNING id"
+    ))
+    .bind(inbound_number)
+    .bind(warehouse_id)
+    .bind(supplier_id)
+    .bind(purchase_order_number)
+    .bind(quantity)
+    .bind(now)
+    .bind(tenant)
+    .bind(order_type)
+    .fetch_optional(&mut *scope)
+    .await;
+
+    let inbound_id: Uuid = match inbound {
+        Ok(Some(r)) => r.try_get("id").unwrap_or_default(),
+        Ok(None) => return Err("生成入库单失败：无返回行".to_string()),
+        Err(e) => {
+            tracing::error!("生成入库单失败: {}", e);
+            return Err("生成入库单失败".to_string());
+        }
+    };
+
+    let movement_no = format!("MV-{inbound_number}");
+    let movement = sqlx::query(only_own_schema_query!(
+        "scm",
+        "INSERT INTO scm.wms_inventory_movement_snapshots \
+         (movement_no, movement_type, warehouse_id, item_code, item_name, quantity, unit, \
+          total_value, reference_type, reference_id, movement_date, tenant_id, synced_at, created_at) \
+         VALUES ($1, 'inbound', $2, $3, $4, $5, $6, 0, 'incoming_inspection', $7, $8, \
+                 $9::uuid, $8, $8)"
+    ))
+    .bind(&movement_no)
+    .bind(warehouse_id)
+    .bind(material_code.clone())
+    .bind(material_name.clone())
+    .bind(quantity)
+    .bind(unit.clone())
+    .bind(inspection_id)
+    .bind(now)
+    .bind(tenant)
+    .execute(&mut *scope)
+    .await;
+
+    if let Err(e) = movement {
+        tracing::error!("写入库流水失败: {}", e);
+        return Err("写库存流水失败".to_string());
+    }
+
+    let updated = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.wms_inventory_snapshots SET \
+            quantity = quantity + $3, available_quantity = available_quantity + $3, \
+            updated_at = $4 \
+         WHERE tenant_id = $1::uuid AND deleted_at IS NULL \
+           AND warehouse_id IS NOT DISTINCT FROM $2 \
+           AND item_code IS NOT DISTINCT FROM $5"
+    ))
+    .bind(tenant)
+    .bind(warehouse_id)
+    .bind(quantity)
+    .bind(now)
+    .bind(material_code.clone())
+    .execute(&mut *scope)
+    .await;
+
+    match updated {
+        Ok(r) if r.rows_affected() > 0 => {}
+        Ok(_) => {
+            let inserted = sqlx::query(only_own_schema_query!(
+                "scm",
+                "INSERT INTO scm.wms_inventory_snapshots \
+                 (warehouse_id, warehouse_name, item_code, item_name, specification, unit, \
+                  quantity, available_quantity, min_quantity, total_value, \
+                  tenant_id, snapshot_date, synced_at, created_at, updated_at) \
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $7, 0, 0, $8::uuid, CURRENT_DATE, $9, $9, $9)"
+            ))
+            .bind(warehouse_id)
+            .bind(warehouse_name)
+            .bind(material_code)
+            .bind(material_name)
+            .bind(specification)
+            .bind(unit)
+            .bind(quantity)
+            .bind(tenant)
+            .bind(now)
+            .execute(&mut *scope)
+            .await;
+            if let Err(e) = inserted {
+                tracing::error!("新建库存结存失败: {}", e);
+                return Err("更新库存结存失败".to_string());
+            }
+        }
+        Err(e) => {
+            tracing::error!("更新库存结存失败: {}", e);
+            return Err("更新库存结存失败".to_string());
+        }
+    }
+
+    Ok(InboundWrite {
+        inbound_id,
+        movement_no,
+    })
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InboundPreview {
@@ -294,119 +435,34 @@ pub async fn to_inbound(
     let now = Utc::now();
     let inbound_number = inspection_inbound_number(&inspection_number);
 
-    // 入库单：采购订单号只做展示回填，purchase_order_id 留空——
-    // 质检入库是物料级入库，不能占用「一张采购订单只能有一张入库单」的唯一约束。
-    let inbound = sqlx::query(only_own_schema_query!(
-        "scm",
-        "INSERT INTO scm.wms_inbound_order_snapshots \
-         (order_number, warehouse_id, supplier_id, order_type, status, \
-          purchase_order_id, purchase_order_number, total_quantity, received_at, \
-          tenant_id, synced_at, created_at, updated_at) \
-         VALUES ($1, $2, $3, 'quality_inspection', 'received', NULL, $4, $5, $6, \
-                 $7::uuid, $6, $6, $6) \
-         RETURNING id"
-    ))
-    .bind(&inbound_number)
-    .bind(warehouse_id)
-    .bind(supplier_id)
-    .bind(purchase_order_number)
-    .bind(passed_quantity)
-    .bind(now)
-    .bind(tenant)
-    .fetch_optional(&mut scope)
-    .await;
-
-    let inbound_id: Uuid = match inbound {
-        Ok(Some(r)) => r.try_get("id").unwrap_or_default(),
-        Ok(None) => return ApiResponse::server_error("生成质检入库单失败：无返回行"),
-        Err(e) => {
-            tracing::error!("生成质检入库单失败: {}", e);
-            return ApiResponse::server_error("生成质检入库单失败");
-        }
+    // 三段写库交给 write_inbound_stock：让步接收（T74）也走同一条路径，
+    // 只是 order_type 与数量不同，避免两处各写一套库存口径。
+    let inbound_write = match write_inbound_stock(
+        &mut scope,
+        tenant,
+        id,
+        &inbound_number,
+        "quality_inspection",
+        passed_quantity,
+        warehouse_id,
+        warehouse_name.clone(),
+        supplier_id,
+        purchase_order_number.clone(),
+        material_code.clone(),
+        material_name.clone(),
+        row.try_get::<Option<String>, _>("specification")
+            .ok()
+            .flatten(),
+        unit.clone(),
+        now,
+    )
+    .await
+    {
+        Ok(w) => w,
+        Err(msg) => return ApiResponse::server_error(&msg),
     };
-
-    // 入库流水：movement_type 用 inbound（台账与总览的入库口径都认它）。
-    let movement_no = format!("MV-{inbound_number}");
-    let movement = sqlx::query(only_own_schema_query!(
-        "scm",
-        "INSERT INTO scm.wms_inventory_movement_snapshots \
-         (movement_no, movement_type, warehouse_id, item_code, item_name, quantity, unit, \
-          total_value, reference_type, reference_id, movement_date, tenant_id, synced_at, created_at) \
-         VALUES ($1, 'inbound', $2, $3, $4, $5, $6, 0, 'incoming_inspection', $7, $8, \
-                 $9::uuid, $8, $8)"
-    ))
-    .bind(&movement_no)
-    .bind(warehouse_id)
-    .bind(material_code.clone())
-    .bind(material_name.clone())
-    .bind(passed_quantity)
-    .bind(unit.clone())
-    .bind(id)
-    .bind(now)
-    .bind(tenant)
-    .execute(&mut scope)
-    .await;
-
-    if let Err(e) = movement {
-        tracing::error!("写质检入库流水失败: {}", e);
-        return ApiResponse::server_error("写库存流水失败");
-    }
-
-    // 结存：按「仓库 + 物料编码」累加。没有现成行就新建一条，
-    // 让质检合格的货能在库存台账/结存里看到，而不是只留一条流水。
-    let updated = sqlx::query(only_own_schema_query!(
-        "scm",
-        "UPDATE scm.wms_inventory_snapshots SET \
-            quantity = quantity + $3, available_quantity = available_quantity + $3, \
-            updated_at = $4 \
-         WHERE tenant_id = $1::uuid AND deleted_at IS NULL \
-           AND warehouse_id IS NOT DISTINCT FROM $2 \
-           AND item_code IS NOT DISTINCT FROM $5"
-    ))
-    .bind(tenant)
-    .bind(warehouse_id)
-    .bind(passed_quantity)
-    .bind(now)
-    .bind(material_code.clone())
-    .execute(&mut scope)
-    .await;
-
-    match updated {
-        Ok(r) if r.rows_affected() > 0 => {}
-        Ok(_) => {
-            let inserted = sqlx::query(only_own_schema_query!(
-                "scm",
-                "INSERT INTO scm.wms_inventory_snapshots \
-                 (warehouse_id, warehouse_name, item_code, item_name, specification, unit, \
-                  quantity, available_quantity, min_quantity, total_value, \
-                  tenant_id, snapshot_date, synced_at, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $7, 0, 0, $8::uuid, CURRENT_DATE, $9, $9, $9)"
-            ))
-            .bind(warehouse_id)
-            .bind(warehouse_name.clone())
-            .bind(material_code.clone())
-            .bind(material_name.clone())
-            .bind(
-                row.try_get::<Option<String>, _>("specification")
-                    .ok()
-                    .flatten(),
-            )
-            .bind(unit.clone())
-            .bind(passed_quantity)
-            .bind(tenant)
-            .bind(now)
-            .execute(&mut scope)
-            .await;
-            if let Err(e) = inserted {
-                tracing::error!("新建库存结存失败: {}", e);
-                return ApiResponse::server_error("更新库存结存失败");
-            }
-        }
-        Err(e) => {
-            tracing::error!("更新库存结存失败: {}", e);
-            return ApiResponse::server_error("更新库存结存失败");
-        }
-    }
+    let inbound_id = inbound_write.inbound_id;
+    let movement_no = inbound_write.movement_no;
 
     // 回写检验单：记下入库单与入库时间，这单不会再被重复入库。
     let written = sqlx::query(only_own_schema_query!(

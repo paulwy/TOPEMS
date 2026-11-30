@@ -461,6 +461,9 @@ export interface IncomingInspection {
   inspector_name?: string;
   inbound_order_id?: string;
   inbound_order_number?: string;
+  disposition_type?: string | null;
+  disposition_reason?: string | null;
+  disposition_at?: string | null;
   status: string;
   inspection_items?: unknown;
   remarks?: string;
