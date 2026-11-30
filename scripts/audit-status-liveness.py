@@ -58,6 +58,15 @@ def load_targets() -> list[str]:
     return sorted({f"{x['schema']}.{x['table']}" for x in keys})
 
 
+def live_tables(dsn: str) -> set[str]:
+    p = subprocess.run(['psql', dsn, '-tAc',
+                        "select n.nspname||'.'||c.relname from pg_class c "
+                        "join pg_namespace n on n.oid=c.relnamespace "
+                        "where c.relkind in ('r','p')"],
+                       capture_output=True, text=True)
+    return {l.strip() for l in p.stdout.splitlines() if l.strip()}
+
+
 def scan_sources() -> tuple[set[str], list[str]]:
     """返回 (被写入的表, 全部源码文本小写)"""
     written: set[str] = set()
@@ -175,6 +184,15 @@ def main() -> int:
     a = ap.parse_args()
 
     targets = load_targets()
+    if not a.check:
+        # 整表归档（`_deprecated_*`）之后，evidence 快照里的表名还在，但表已不存在。
+        # 继续给它们 count(*) 只会得到一句 warning，还会把它们算进分层里。
+        live = live_tables(a.dsn)
+        gone = [t for t in targets if t not in live]
+        if gone:
+            print(f'[liveness] 跳过 {len(gone)} 张表（已整表归档 / 不存在）：{gone[:5]}…',
+                  file=sys.stderr)
+            targets = [t for t in targets if t in live]
     written, blobs = scan_sources()
 
     if a.check:
