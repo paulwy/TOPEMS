@@ -8,6 +8,7 @@ const overview = vi.fn();
 const recalcTotal = vi.fn();
 const placeholderLine = vi.fn();
 const placeholderLines = vi.fn();
+const purgeShellDrafts = vi.fn();
 
 vi.mock('@/api/scm/purchaseOrderIntegrity', () => ({
   purchaseOrderIntegrity: {
@@ -15,6 +16,7 @@ vi.mock('@/api/scm/purchaseOrderIntegrity', () => ({
     recalcTotal: (...args: unknown[]) => recalcTotal(...args),
     placeholderLine: (...args: unknown[]) => placeholderLine(...args),
     placeholderLines: (...args: unknown[]) => placeholderLines(...args),
+    purgeShellDrafts: (...args: unknown[]) => purgeShellDrafts(...args),
   },
 }));
 
@@ -29,6 +31,7 @@ vi.mock('lucide-react', () => ({
   Check: () => <span aria-hidden='true' />,
   FilePlus: () => <span aria-hidden='true' />,
   Pencil: () => <span aria-hidden='true' />,
+  Trash2: () => <span aria-hidden='true' />,
 }));
 
 const shellItem = {
@@ -75,6 +78,7 @@ describe('PurchaseOrderIntegrityDialog', () => {
     recalcTotal.mockReset();
     placeholderLine.mockReset();
     placeholderLines.mockReset();
+    purgeShellDrafts.mockReset();
     notify.mockReset();
   });
 
@@ -201,6 +205,52 @@ describe('PurchaseOrderIntegrityDialog', () => {
         expect.objectContaining({
           title: '已批量生成占位明细',
           message: '处理 1 张订单，跳过 1 张（表头金额为 0，需直接补明细）',
+        })
+      )
+    );
+  });
+
+  it('清理空草稿只选草稿状态且金额为 0 的空壳单', async () => {
+    const draftZero = {
+      ...shellItem,
+      id: 'po-draft-zero',
+      poNo: 'PO-20261130-010',
+      status: 'draft',
+      totalAmount: 0,
+      delta: 0,
+      advice: '草稿空壳单',
+    };
+    const confirmedShell = {
+      ...shellItem,
+      id: 'po-confirmed',
+      poNo: 'PO-20261130-011',
+      status: 'confirmed',
+    };
+    overview.mockResolvedValue({
+      success: true,
+      data: {
+        summary: { totalOrders: 3, shellOrders: 2, mismatchOrders: 0 },
+        items: [draftZero, confirmedShell],
+      },
+    });
+    purgeShellDrafts.mockResolvedValue({
+      success: true,
+      data: { purged: 1, skipped: [], dryRun: false },
+    });
+    renderDialog();
+
+    await waitFor(() => expect(screen.getByText('PO-20261130-010')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: /清理空草稿（1）/ }));
+    await waitFor(() => expect(screen.getByText(/将软删 1 张/)).toBeInTheDocument());
+    expect(purgeShellDrafts).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '确认清理' }));
+    await waitFor(() => expect(purgeShellDrafts).toHaveBeenCalledWith(['po-draft-zero']));
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: '已清理空草稿单',
+          message: '软删 1 张没有明细、没有金额的草稿订单',
         })
       )
     );

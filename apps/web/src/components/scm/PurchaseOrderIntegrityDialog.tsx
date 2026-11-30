@@ -20,7 +20,7 @@ import {
   Tooltip,
   Typography,
 } from '@mui/material';
-import { Calculator, Check, FilePlus, Pencil } from 'lucide-react';
+import { Calculator, Check, FilePlus, Pencil, Trash2 } from 'lucide-react';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityItem, IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
 import { useNotificationStore } from '@/store';
@@ -57,6 +57,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [batchConfirm, setBatchConfirm] = useState(false);
   const [batchBusy, setBatchBusy] = useState(false);
+  const [purgeConfirm, setPurgeConfirm] = useState(false);
+  const [purgeBusy, setPurgeBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,6 +86,8 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       setConfirmId(null);
       setBatchConfirm(false);
       setBatchBusy(false);
+      setPurgeConfirm(false);
+      setPurgeBusy(false);
     }
   }, [load, open]);
 
@@ -138,6 +142,33 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
     (i) => i.issue === 'shell' && i.totalAmount > 0
   );
   const zeroShell = shell - payableShell.length;
+
+  const draftShell = (data?.items ?? []).filter(
+    (i) => i.issue === 'shell' && i.status === 'draft' && i.totalAmount <= 0
+  );
+
+  const handlePurgeShellDrafts = async () => {
+    setPurgeBusy(true);
+    setError(null);
+    try {
+      const res = await purchaseOrderIntegrity.purgeShellDrafts(draftShell.map((i) => i.id));
+      if (!res.success || !res.data) {
+        throw new Error(res.message || '清理空草稿单失败');
+      }
+      addNotification({
+        title: '已清理空草稿单',
+        message: `软删 ${res.data.purged} 张没有明细、没有金额的草稿订单`,
+        type: 'success',
+      });
+      setPurgeConfirm(false);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError((err as Error)?.message || '清理空草稿单失败');
+    } finally {
+      setPurgeBusy(false);
+    }
+  };
 
   const handleBatchPlaceholder = async () => {
     setBatchBusy(true);
@@ -348,7 +379,31 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
         )}
       </DialogContent>
       <DialogActions sx={{ gap: 1 }}>
-        {batchConfirm ? (
+        {purgeConfirm ? (
+          <>
+            <Typography
+              variant='body2'
+              color='text.secondary'
+              sx={{ mr: 'auto' }}
+            >
+              将软删 {draftShell.length} 张「草稿 + 无明细 + 金额为 0」的订单，列表里不再出现；已删除的单据可回溯恢复
+            </Typography>
+            <Button
+              color='error'
+              variant='contained'
+              disabled={purgeBusy}
+              onClick={() => void handlePurgeShellDrafts()}
+            >
+              确认清理
+            </Button>
+            <Button
+              disabled={purgeBusy}
+              onClick={() => setPurgeConfirm(false)}
+            >
+              取消
+            </Button>
+          </>
+        ) : batchConfirm ? (
           <>
             <Typography
               variant='body2'
@@ -382,6 +437,14 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
               onClick={() => setBatchConfirm(true)}
             >
               批量生成占位（{payableShell.length}）
+            </Button>
+            <Button
+              color='error'
+              startIcon={<Trash2 size={16} />}
+              disabled={loading || draftShell.length === 0}
+              onClick={() => setPurgeConfirm(true)}
+            >
+              清理空草稿（{draftShell.length}）
             </Button>
             <Button
               onClick={() => void load()}

@@ -43,6 +43,10 @@ pub fn create_routes() -> Router<ApiState> {
             "/purchase-orders/integrity/placeholder-lines",
             post(placeholder_lines_batch),
         )
+        .route(
+            "/purchase-orders/integrity/purge-shell-drafts",
+            post(purge_shell_drafts),
+        )
 }
 
 #[derive(Debug, Serialize)]
@@ -673,6 +677,178 @@ pub async fn placeholder_lines_batch(
     ApiResponse::success(
         BatchPlaceholderResult {
             processed,
+            skipped,
+            dry_run: body.dry_run,
+        },
+        msg,
+    )
+}
+
+/// 批量清理「空草稿单」：draft、没有任何明细行、表头金额 <= 0。
+///
+/// 这类单是采购申请没录明细就直接转单留下的残渣：没有可执行明细、没有金额，
+/// 转入库单必然被拦，留在列表里只会干扰业务。统一软删（deleted_at），可回溯。
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PurgeShellRequest {
+    /// 不传或空数组 = 全部符合条件（draft + 无明细 + 金额 <= 0）的订单
+    #[serde(default)]
+    pub order_ids: Vec<Uuid>,
+    /// 只预览不落库
+    #[serde(default)]
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PurgeShellSkip {
+    pub order_id: String,
+    pub po_no: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PurgeShellResult {
+    pub purged: i64,
+    pub skipped: Vec<PurgeShellSkip>,
+    pub dry_run: bool,
+}
+
+pub async fn purge_shell_drafts(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(body): Json<PurgeShellRequest>,
+) -> ApiResponse<PurgeShellResult> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立订单作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    // 一次扫出「无明细」且未删除的订单，状态与金额在下面逐条判定，
+    // 这样显式指定 ids 时也能把不符合条件的原因回报清楚。
+    let rows = match sqlx::query(only_own_schema_query!(
+        "scm",
+        "SELECT po.id, po.po_no, po.status, po.total_amount::float8 AS total_amount \
+         FROM scm.purchase_orders po \
+         WHERE po.deleted_at IS NULL AND po.tenant_id = $1::uuid \
+           AND NOT EXISTS (SELECT 1 FROM scm.purchase_order_items i \
+                           WHERE i.order_id = po.id AND i.deleted_at IS NULL) \
+           AND NOT EXISTS (SELECT 1 FROM scm.purchase_items i \
+                           WHERE i.order_id = po.id AND i.deleted_at IS NULL) \
+         ORDER BY po.created_at"
+    ))
+    .bind(tenant)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("查询空壳订单失败: {}", e);
+            return ApiResponse::server_error("查询空壳订单失败");
+        }
+    };
+
+    let wanted: Option<std::collections::HashSet<Uuid>> = if body.order_ids.is_empty() {
+        None
+    } else {
+        Some(body.order_ids.iter().copied().collect())
+    };
+
+    let mut purgeable: Vec<Uuid> = Vec::new();
+    let mut skipped: Vec<PurgeShellSkip> = Vec::new();
+    for row in rows {
+        let id: Uuid = row.try_get("id").unwrap_or_default();
+        if let Some(set) = &wanted {
+            if !set.contains(&id) {
+                continue;
+            }
+        }
+        let po_no: String = row.try_get("po_no").unwrap_or_default();
+        let status: String = row.try_get("status").unwrap_or_default();
+        let total: f64 = row.try_get("total_amount").unwrap_or(0.0);
+        if status != "draft" {
+            skipped.push(PurgeShellSkip {
+                order_id: id.to_string(),
+                po_no,
+                reason: format!("状态是 {status}，只有草稿单会自动清理，请走作废或终止流程"),
+            });
+            continue;
+        }
+        if total > 0.0 {
+            skipped.push(PurgeShellSkip {
+                order_id: id.to_string(),
+                po_no,
+                reason: "表头金额不为 0，可能是真实订单，请先确认补明细还是作废".to_string(),
+            });
+            continue;
+        }
+        purgeable.push(id);
+    }
+
+    if purgeable.len() > BATCH_PLACEHOLDER_LIMIT {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "单次最多清理 {BATCH_PLACEHOLDER_LIMIT} 张订单，请分批执行"
+        )));
+    }
+
+    if !body.dry_run && !purgeable.is_empty() {
+        let now = Utc::now();
+        let purged = sqlx::query(only_own_schema_query!(
+            "scm",
+            "UPDATE scm.purchase_orders SET deleted_at = $2, updated_at = $2 \
+             WHERE id = ANY($3::uuid[]) AND status = 'draft' AND deleted_at IS NULL"
+        ))
+        .bind(tenant)
+        .bind(now)
+        .bind(&purgeable)
+        .execute(&mut scope)
+        .await;
+        match purged {
+            Ok(r) => tracing::info!("批量软删空草稿单 {} 张", r.rows_affected()),
+            Err(e) => {
+                tracing::error!("批量软删空草稿单失败: {}", e);
+                return ApiResponse::server_error("批量软删空草稿单失败");
+            }
+        }
+    }
+
+    let purged = purgeable.len() as i64;
+    drop(scope);
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    let msg = if body.dry_run {
+        "预览完成，未写入数据库"
+    } else {
+        "已软删空草稿单"
+    };
+    ApiResponse::success(
+        PurgeShellResult {
+            purged,
             skipped,
             dry_run: body.dry_run,
         },

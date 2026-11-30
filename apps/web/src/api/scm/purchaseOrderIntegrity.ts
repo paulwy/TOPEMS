@@ -62,6 +62,18 @@ export interface BatchPlaceholderResult {
   dryRun: boolean;
 }
 
+export interface PurgeShellSkip {
+  orderId: string;
+  poNo: string;
+  reason: string;
+}
+
+export interface PurgeShellResult {
+  purged: number;
+  skipped: PurgeShellSkip[];
+  dryRun: boolean;
+}
+
 export const purchaseOrderIntegrity = {
   overview: async (): Promise<ApiResponse<IntegrityOverview>> =>
     apiClient.scm.get('/purchase-orders/integrity/overview'),
@@ -76,4 +88,10 @@ export const purchaseOrderIntegrity = {
     dryRun = false
   ): Promise<ApiResponse<BatchPlaceholderResult>> =>
     apiClient.scm.post('/purchase-orders/integrity/placeholder-lines', { orderIds, dryRun }),
+  /** 批量软删「空草稿单」：草稿 + 无明细 + 表头金额为 0；orderIds 为空表示全部 */
+  purgeShellDrafts: async (
+    orderIds: string[] = [],
+    dryRun = false
+  ): Promise<ApiResponse<PurgeShellResult>> =>
+    apiClient.scm.post('/purchase-orders/integrity/purge-shell-drafts', { orderIds, dryRun }),
 };
