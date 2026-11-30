@@ -952,6 +952,13 @@ pre-push:
       glob: '{svc/**,docs/database/status-input-tasks-2026-11-30.*,docs/database/status-confirm-scope-2026-11-30.json}'
       run: python3 scripts/gen-status-input-tasks.py --check
 
+    # [Gate STATUS-PARITY] 前端 DTO 声明值集 vs 后端写入值集。DB 的 CHECK 拦不住这种漂移：
+    # 两边各自自洽，编译也过，只是前端判断分支永远不命中。
+    status-parity:
+      tags: database documentation frontend
+      glob: '{apps/web/src/api/**,svc/**,docs/database/status-fe-be-parity-2026-11-30.*,status-fe-be-parity-baseline.json}'
+      run: python3 scripts/audit-status-fe-be-parity.py --gate
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

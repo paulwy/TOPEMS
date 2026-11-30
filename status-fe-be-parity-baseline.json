@@ -1,0 +1,14 @@
+{
+ "_comment": "已知的前后端值集不一致。这里每一条都是待修缺陷，不是豁免：修好后从 known_drift 移除，门禁会因『已不再不一致』而提醒。",
+ "allow": [],
+ "known_drift": [
+  {
+   "key": "mobile.offline_operations.sync_status",
+   "fe": ["idle", "syncing", "success", "failed"],
+   "be": ["pending", "syncing", "synced", "failed"],
+   "source": "apps/web/src/api/mobile/index.ts:260",
+   "be_source": "svc/mobile/src/modules/offline_sync.rs:891-900 + db/repository.rs:471",
+   "note": "前端多 idle/success，后端写 pending/synced；改前端类型为 pending|syncing|synced|failed 即可，不涉及 DB"
+  }
+ ]
+}
