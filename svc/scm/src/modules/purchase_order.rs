@@ -106,6 +106,7 @@ pub async fn list_orders(
         SELECT po.id, po.po_no AS order_number, po.supplier_id,
                s.supplier_no, s.name AS supplier_name,
                po.contract_id, pc.contract_no,
+               po.inbound_order_id, po.inbound_order_number, po.is_synced_to_wms,
                po.order_date, po.expected_date AS delivery_date, po.total_amount, po.status, po.remarks, po.created_at, po.updated_at
         FROM scm.purchase_orders po
         LEFT JOIN scm.suppliers s ON s.id = po.supplier_id AND s.deleted_at IS NULL

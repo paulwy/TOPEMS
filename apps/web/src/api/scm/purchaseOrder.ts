@@ -8,6 +8,7 @@ import type {
   PurchaseOrderItemInput,
   PurchaseOrderItemMutationResult,
   PurchaseOrderItemDeleteResult,
+  PurchaseInboundOverview as PurchaseInboundOverviewAlias,
 } from './types';
 
 export const purchaseOrderApi = {
@@ -84,5 +85,21 @@ export const purchaseOrderApi = {
 
   close: async (id: string, remarks?: string): Promise<ApiResponse<PurchaseOrder>> => {
     return apiClient.scm.post(`/purchase-orders/${id}/close`, { remarks });
+  },
+
+  /**
+   * 转入库单（T57）。
+   *
+   * 复用既有 `POST /sync/purchase-order/{id}/to-inbound`：后端会锁单、
+   * 校验 approved、写 wms_inbound_order_snapshots 并把订单回写为 in_transit。
+   * 前端此前只有 writeOps.ts 里一句没插值的占位串，从未有页面调用过。
+   */
+  toInbound: async (id: string): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.scm.post(`/sync/purchase-order/${id}/to-inbound`);
+  },
+
+  /** 转单概况：可转 / 已转 / 在途 / 失败待重试（T57） */
+  inboundOverview: async (): Promise<ApiResponse<PurchaseInboundOverviewAlias>> => {
+    return apiClient.scm.get('/purchase-orders/inbound-overview');
   },
 };

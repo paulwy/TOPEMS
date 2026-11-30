@@ -53,6 +53,10 @@ export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
 export { contractExecutionApi } from './contractExecution';
 export type {
+  PurchaseInboundOverview,
+  InboundTransferLine,
+} from './types';
+export type {
   ContractExecution,
   ContractOrderLine,
   ExecutionSummary,

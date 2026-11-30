@@ -1509,5 +1509,22 @@
   "scm.purchase_contract.k88": "合同总额",
   "scm.purchase_contract.k89": "已下单金额",
   "scm.purchase_contract.k90": "未挂合同订单",
-  "scm.purchase_contract.k91": "共 {{n}} 份"
+  "scm.purchase_contract.k91": "共 {{n}} 份",
+  "scm.purchase_order.k89": "入库单号",
+  "scm.purchase_order.k90": "可转入库",
+  "scm.purchase_order.k91": "已转入库",
+  "scm.purchase_order.k92": "可转金额",
+  "scm.purchase_order.k93": "待收货",
+  "scm.purchase_order.k94": "转单失败",
+  "scm.purchase_order.k95": "待审批",
+  "scm.purchase_order.k96": "订单总数",
+  "scm.purchase_order.k97": "草稿",
+  "scm.purchase_order.k98": "转入库单",
+  "scm.purchase_order.k99": "转单成功",
+  "scm.purchase_order.k100": "已生成入库单",
+  "scm.purchase_order.k101": "转入库单失败",
+  "scm.purchase_order.k102": "入库单 {{number}} 已生成，订单状态已更新为「已确认」",
+  "scm.purchase_order.k103": "将按该采购订单生成入库单，订单状态变为「已确认」并同步到 WMS。同一订单只会生成一次。",
+  "scm.purchase_order.k104": "取消",
+  "scm.purchase_order.k105": "确认转入库"
 }

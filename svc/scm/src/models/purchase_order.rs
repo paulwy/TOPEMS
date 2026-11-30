@@ -27,6 +27,14 @@ pub struct PurchaseOrder {
     /// 合同编号（list/get 通过 LEFT JOIN scm.purchase_contracts 带出，非表列）
     #[sqlx(default)]
     pub contract_no: Option<String>,
+    /// 已生成的入库单（T57）：转单成功后由 data_sync 回写
+    #[sqlx(default)]
+    pub inbound_order_id: Option<Uuid>,
+    #[sqlx(default)]
+    pub inbound_order_number: Option<String>,
+    /// 是否已同步到 WMS（与 inbound_order_id 同批回写）
+    #[sqlx(default)]
+    pub is_synced_to_wms: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -89,6 +97,9 @@ mod tests {
             supplier_name: None,
             contract_id: None,
             contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(12345.67),
@@ -110,6 +121,9 @@ mod tests {
             supplier_name: None,
             contract_id: None,
             contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: None,
             total_amount: None,
@@ -157,6 +171,9 @@ mod tests {
             supplier_name: None,
             contract_id: None,
             contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(100.0),

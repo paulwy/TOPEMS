@@ -367,7 +367,8 @@ pub async fn create_inbound_from_purchase_internal(
     // 后到的请求在锁释放后必然读到已回写的 status/inbound_order_id，从而走 409。
     let purchase_order = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at
+        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at,
+               contract_id, inbound_order_id, inbound_order_number, is_synced_to_wms
         FROM scm.purchase_orders
         WHERE id = $1 AND tenant_id = $2::uuid
         FOR UPDATE
@@ -419,7 +420,7 @@ pub async fn create_inbound_from_purchase_internal(
     };
 
     if purchase_order.status != "approved" {
-        // 行锁释放后读到非 approved：并发请求已被前一个请求回写（in_transit），
+        // 行锁释放后读到非 approved：并发请求已被前一个请求回写（confirmed），
         // 或采购单本来就不在可转入库单的状态。
         let existing_inbound_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
             "scm",
@@ -547,7 +548,7 @@ pub async fn create_inbound_from_purchase_internal(
                 "scm",
                 r#"
                 UPDATE scm.purchase_orders 
-                SET status = 'in_transit', inbound_order_id = $2, 
+                SET status = 'confirmed', inbound_order_id = $2, 
                     inbound_order_number = $3, is_synced_to_wms = TRUE, 
                     sync_retry_count = 0, sync_error = NULL, last_sync_at = $4,
                     updated_at = $4
@@ -1784,7 +1785,7 @@ async fn sync_single_purchase_order(
         "scm",
         r#"
         UPDATE scm.purchase_orders 
-        SET status = 'in_transit', inbound_order_id = $2, 
+        SET status = 'confirmed', inbound_order_id = $2, 
             inbound_order_number = $3, is_synced_to_wms = TRUE, 
             sync_retry_count = 0, sync_error = NULL, last_sync_at = $4,
             updated_at = $4
@@ -2167,7 +2168,7 @@ pub async fn check_purchase_inbound_consistency(
                io.id as wms_inbound_id, io.order_number as wms_inbound_number
         FROM scm.purchase_orders po
         LEFT JOIN scm.wms_inbound_order_snapshots io ON po.inbound_order_id = io.id
-        WHERE po.status IN ('in_transit', 'delivered')
+        WHERE po.inbound_order_id IS NOT NULL
           AND po.tenant_id = $1::uuid
         ORDER BY po.created_at DESC
         "#

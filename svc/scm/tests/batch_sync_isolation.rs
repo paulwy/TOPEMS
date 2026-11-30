@@ -273,7 +273,7 @@ async fn single_failure_does_not_poison_batch(pool: PgPool) {
     // 成功的条目正常落库。
     let (synced, retry, err, status, inbound_id) = po_state(&pool, ok).await;
     assert!(synced, "成功条目应标记已同步");
-    assert_eq!(status.as_deref(), Some("in_transit"));
+    assert_eq!(status.as_deref(), Some("confirmed"));
     assert!(inbound_id.is_some(), "成功条目应回写入库单 ID");
     assert_eq!(retry, 0);
     assert!(err.is_none());
@@ -324,7 +324,7 @@ async fn all_success_path_unchanged(pool: PgPool) {
         assert!(synced);
         assert_eq!(retry, 0);
         assert!(err.is_none());
-        assert_eq!(status.as_deref(), Some("in_transit"));
+        assert_eq!(status.as_deref(), Some("confirmed"));
         assert!(inbound_id.is_some());
     }
     assert_eq!(count_snapshots(&pool, tenant).await, 2);

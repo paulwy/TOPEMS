@@ -69,6 +69,33 @@ export interface PurchaseOrder {
   inquiryNo?: string | null;
   quote_id?: string | null;
   quoteId?: string | null;
+  /** 转单结果（T57）：转单成功后由后端回写 */
+  inbound_order_id?: string | null;
+  inbound_order_number?: string | null;
+  is_synced_to_wms?: boolean | null;
+}
+
+/** 采购订单转单概况（T57，GET /purchase-orders/inbound-overview） */
+export interface InboundTransferLine {
+  id: string;
+  po_no: string;
+  status: string;
+  inbound_order_number: string | null;
+  inbound_at: string | null;
+  total_amount: number;
+}
+
+export interface PurchaseInboundOverview {
+  transferable_count: number;
+  transferable_amount: number;
+  transferred_count: number;
+  /** 已确认待收货（转单后状态回写 confirmed） */
+  awaiting_receipt_count: number;
+  failed_count: number;
+  pending_count: number;
+  draft_count: number;
+  order_total: number;
+  recent: InboundTransferLine[];
 }
 
 /** 采购订单明细行写入参数（T34：手工维护） */

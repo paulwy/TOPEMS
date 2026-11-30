@@ -1,18 +1,95 @@
-import { useEffect, useMemo, useState } from 'react';
-import { List } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
+import { Alert, CircularProgress } from '@mui/material';
+import { List, PackageCheck } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { purchaseOrderSchema } from '@/schemas/scm';
 import { registerPurchaseOrderItemsHandler } from '@/schemas/scm/purchaseOrder';
 import { scmApi } from '@/api/scm';
-import type { PurchaseOrder } from '@/api/scm';
+import type { PurchaseOrder, PurchaseInboundOverview } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseOrders);
+
+/**
+ * 转单概况卡（T57）：可转 / 已转 / 失败待重试 / 待审批。
+ *
+ * 后端 `POST /sync/purchase-order/{id}/to-inbound` 早就完整，但前端一直没有入口，
+ * 而且全库没有一张 approved 订单 —— 这条链路在界面上等于不存在。
+ */
+const InboundStatsCards: React.FC = () => {
+  const { data: overview } = useQuery<PurchaseInboundOverview | null>({
+    queryKey: [...QUERY_KEYS.SCM.PURCHASE_ORDERS, 'inbound-overview'],
+    queryFn: async () => {
+      const res = await scmApi.purchaseOrders.inboundOverview();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 30 * 1000,
+  });
+
+  if (!overview) return null;
+
+  const money = (v: number) =>
+    v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const cards = [
+    {
+      label: i18n.t('scm.purchase_order.k90'),
+      value: String(overview.transferable_count),
+      sub: `${i18n.t('scm.purchase_order.k92')} ${money(overview.transferable_amount)}`,
+      color: overview.transferable_count > 0 ? 'primary.main' : 'text.secondary',
+    },
+    {
+      label: i18n.t('scm.purchase_order.k91'),
+      value: String(overview.transferred_count),
+      sub: `${i18n.t('scm.purchase_order.k93')} ${overview.awaiting_receipt_count}`,
+      color: 'success.main',
+    },
+    {
+      label: i18n.t('scm.purchase_order.k94'),
+      value: String(overview.failed_count),
+      sub: `${i18n.t('scm.purchase_order.k95')} ${overview.pending_count}`,
+      color: overview.failed_count > 0 ? 'error.main' : 'text.secondary',
+    },
+    {
+      label: i18n.t('scm.purchase_order.k96'),
+      value: String(overview.order_total),
+      sub: `${i18n.t('scm.purchase_order.k97')} ${overview.draft_count}`,
+      color: 'info.main',
+    },
+  ];
+
+  return (
+    <Stack
+      direction='row'
+      spacing={2}
+      sx={{ mb: 2 }}
+    >
+      {cards.map((c) => (
+        <Paper
+          key={c.label}
+          elevation={0}
+          sx={{ p: 2, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+        >
+          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
+          <Box sx={{ fontSize: 26, fontWeight: 600, color: c.color }}>{c.value}</Box>
+          <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+        </Paper>
+      ))}
+    </Stack>
+  );
+};
+
+interface InboundDialogState {
+  order: PurchaseOrder;
+}
 
 /**
  * SCM 采购订单页
@@ -20,17 +97,55 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseOrders);
  * 此前复用 erp/PurchaseOrderPage（接 /api/erp/purchase-orders 空端点，
  * SCM 65 条真采购单不可见）；改为 schema 驱动，接 scm purchaseOrderApi。
  * T33：补「明细」行操作 —— 订单此前只有表头，明细与来源询价都看不到。
+ * T57：补「转入库单」—— 后端链路完整但前端无入口，且 URL 里 `{id}` 从未插值。
  */
 export default function ScmPurchaseOrderPage() {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
+  const { addNotification } = useNotificationStore();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
+  const [inboundDialog, setInboundDialog] = useState<InboundDialogState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   // 列表"明细行数"列点击 → 打开同一明细弹窗（与行操作「明细」同一入口）
   useEffect(() => {
     registerPurchaseOrderItemsHandler((row) => setItemsDialog(row as unknown as PurchaseOrder));
     return () => registerPurchaseOrderItemsHandler(null);
   }, []);
+
+  const closeInbound = useCallback(() => {
+    setInboundDialog(null);
+    setDialogError(null);
+    setBusy(false);
+  }, []);
+
+  const confirmInbound = useCallback(async () => {
+    if (!inboundDialog) return;
+    const id = String(inboundDialog.order.id);
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const res = await scmApi.purchaseOrders.toInbound(id);
+      if (res && res.success === false) {
+        throw new Error(res.message || i18n.t('scm.purchase_order.k101'));
+      }
+      const number =
+        (res.data as { inbound_order_number?: string } | undefined)?.inbound_order_number ?? '';
+      addNotification({
+        type: 'success',
+        title: i18n.t('scm.purchase_order.k99'),
+        message: number
+          ? i18n.t('scm.purchase_order.k102', { number })
+          : i18n.t('scm.purchase_order.k100'),
+      });
+      void queryClient.invalidateQueries();
+      closeInbound();
+    } catch (e) {
+      setDialogError(e instanceof Error ? e.message : String(e ?? ''));
+      setBusy(false);
+    }
+  }, [inboundDialog, addNotification, queryClient, closeInbound]);
 
   const customRowActions: RowAction[] = useMemo(
     () => [
@@ -44,6 +159,20 @@ export default function ScmPurchaseOrderPage() {
           setItemsDialog(row as unknown as PurchaseOrder);
         },
       },
+      {
+        key: 'toInbound',
+        label: i18n.t('scm.purchase_order.k98'),
+        icon: <PackageCheck size={16} />,
+        color: 'success',
+        // 与后端守卫一致：只有 approved 且还没生成入库单的订单能转
+        show: (row) => {
+          const r = row as { status?: string; inbound_order_id?: string | null };
+          return r.status === 'approved' && !r.inbound_order_id;
+        },
+        onClick: (row) => {
+          setInboundDialog({ order: row as unknown as PurchaseOrder });
+        },
+      },
     ],
     []
   );
@@ -54,6 +183,7 @@ export default function ScmPurchaseOrderPage() {
         schema={purchaseOrderSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
+        headerContent={<InboundStatsCards />}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
       />
 
@@ -67,6 +197,45 @@ export default function ScmPurchaseOrderPage() {
           void queryClient.invalidateQueries();
         }}
       />
+
+      <Dialog
+        open={Boolean(inboundDialog)}
+        onClose={busy ? undefined : closeInbound}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>
+          {i18n.t('scm.purchase_order.k98')}
+          {inboundDialog?.order?.order_number ? ` · ${inboundDialog.order.order_number}` : ''}
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            {dialogError ? <Alert severity='error'>{dialogError}</Alert> : null}
+            <Alert severity='info'>{i18n.t('scm.purchase_order.k103')}</Alert>
+            {busy ? (
+              <Box sx={{ display: 'flex', justifyContent: 'center' }}>
+                <CircularProgress size={22} />
+              </Box>
+            ) : null}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={closeInbound}
+            disabled={busy}
+          >
+            {i18n.t('scm.purchase_order.k104')}
+          </Button>
+          <Button
+            variant='contained'
+            color='success'
+            onClick={() => void confirmInbound()}
+            disabled={busy}
+          >
+            {i18n.t('scm.purchase_order.k105')}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

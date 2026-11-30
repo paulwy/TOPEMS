@@ -2378,5 +2378,22 @@
   "scm.purchase_contract.k88": "Total contract amount",
   "scm.purchase_contract.k89": "Ordered amount",
   "scm.purchase_contract.k90": "Unlinked orders",
-  "scm.purchase_contract.k91": "{{n}} in total"
+  "scm.purchase_contract.k91": "{{n}} in total",
+  "scm.purchase_order.k89": "Inbound No.",
+  "scm.purchase_order.k90": "Ready to transfer",
+  "scm.purchase_order.k91": "Transferred",
+  "scm.purchase_order.k92": "Transferable amount",
+  "scm.purchase_order.k93": "Awaiting receipt",
+  "scm.purchase_order.k94": "Transfer failed",
+  "scm.purchase_order.k95": "Pending approval",
+  "scm.purchase_order.k96": "Total orders",
+  "scm.purchase_order.k97": "Draft",
+  "scm.purchase_order.k98": "Create inbound order",
+  "scm.purchase_order.k99": "Transferred",
+  "scm.purchase_order.k100": "Inbound order created",
+  "scm.purchase_order.k101": "Failed to create inbound order",
+  "scm.purchase_order.k102": "Inbound order {{number}} created; order status is now Confirmed",
+  "scm.purchase_order.k103": "An inbound order will be created from this purchase order; its status becomes Confirmed and is synced to WMS. Each order is transferred only once.",
+  "scm.purchase_order.k104": "Cancel",
+  "scm.purchase_order.k105": "Confirm transfer"
 }

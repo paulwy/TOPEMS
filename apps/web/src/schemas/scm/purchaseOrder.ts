@@ -182,6 +182,14 @@ export const purchaseOrderSchema: EntitySchema = {
       listWidth: 160,
     },
     {
+      // T57：转单成功后后端回写入库单号，未转单为空
+      name: 'inbound_order_number',
+      label: i18n.t('scm.purchase_order.k89'),
+      type: 'text',
+      hideInForm: true,
+      listWidth: 160,
+    },
+    {
       // 来源询价单号：定标下单生成时写入，手工建单为空
       name: 'inquiry_no',
       label: i18n.t('scm.purchase_order.k55'),
@@ -206,6 +214,7 @@ export const purchaseOrderSchema: EntitySchema = {
       'item_count',
       'item_amount',
       'inquiry_no',
+      'inbound_order_number',
       'total_amount',
       'status',
       'order_date',

@@ -5,10 +5,13 @@ import type { ApiResponse } from '../client';
 
 // ── v74 下线候选分流·批2（scm 写端点补绑，2026-10-29）──
 export const scmWriteApi = {
+  // T57：原来 URL 里的 `{id}` 是字面量，从来没被替换成真实订单 id，
+  // 请求必然 404。改为一参数必填、二参数可选的插值形式。
   createInboundFromPurchase: async (
+    orderId: string,
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.scm.post('/sync/purchase-order/{id}/to-inbound', data ?? {}),
+    apiClient.scm.post(`/sync/purchase-order/${orderId}/to-inbound`, data ?? {}),
   syncSupplierFromSrm: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
