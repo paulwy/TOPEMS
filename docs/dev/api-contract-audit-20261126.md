@@ -1599,3 +1599,67 @@ rebase 到 `99b2ae75c` 后门禁重跑，base 自己带了三处红，逐条清�
 4. **request-txn**：scm 212 → 226（`supplier_product.rs` 11 处 + mrp 3 处新代码直接 `&mut **txn`），base 带入，按现状核销并在 note 写明**这是后续待收敛项**（新模块应走 `Db::scope_with(&mut *txn)`），不当作已解决。
 
 **当前状态**：契约 4855 / 4585 / 未登记 0 / 已登记 20 / 桩豁免 250；spec 3874 paths / 5243 ops（地板线同步）；`spec-superset-check --base origin/main` 新增 method 8、丢失 0；`gen-manifest --check` 无漂移；`migration/validate.sh` 0 error；`check-scope-api` OK；全量冒烟 FAIL 0；日志 ERROR 0。20 条已登记缺口与第 66/67 轮完全一致。
+## 9. 第 69 轮：MDM 过期列表 500 + LIMS 生命周期事件「前端错路径 + 后端空租户」两处真修（spec 3875/5244，缺口 20 → 19）
+
+第 68 轮推上 main 后 base 走到 `07b2ad81f`（B391 mobile 写权限细分、B390b 修复、RUSTSEC-2026-0620 登记、cargo-deny 触发面）。worktree `/tmp/wt_p5` fast-forward 到该 base 后先跑门禁初检：契约 4855/4585/未登记 0/已登记 20、地板线 3874/5243、manifest 无漂移、request-txn 1674 持平、scope-api OK —— 说明 base 台账自洽，红灯只会来自运行时。
+
+**一、spec 重建结论：base 没有新增注解端点**
+
+`openapi-gen` 重建出 3745 端点 / 5077 ops，`restore_pruned_ops.py` 对比 base 快照：缺失 166、线上存活 166、真删 0，恢复后仍是 **3874 paths / 5243 ops**，`docs/api/openapi.json` 零 diff。本轮不动 spec、不动地板线。
+
+**二、冒烟唯一红灯：`GET /api/core/mdm/quality/stale` 500**
+
+日志：`list_stale_handler: ... column "hours_since_sync": Rust type f64 (FLOAT8) is not compatible with SQL type NUMERIC`。根因在 `lib/shared-db/src/master_data_refs.rs` 的 `EXTRACT(EPOCH FROM (NOW() - last_synced_at)) / 3600.0` —— PG 的 `EXTRACT` 返回 `numeric`，除法结果仍是 `numeric`，而 `StaleRecord.hours_since_sync` 是 `f64`。修法是在 SQL 里显式 `::float8`，**不动 Rust 字段类型**（对外 JSON 仍是数字，前端契约不变）。改完端点实测 200 并返回真实数据。
+
+**三、19 条已登记缺口里最划算的一条：LIMS 生命周期事件**
+
+前端 `apps/web/src/api/lims/sample.ts` 的 `recordLifecycleEvent` POST 的是 `/samples/lifecycle-event`，实测 **405**（该路径前缀被 `/samples/{id}` 通配吃掉），后端真路径是 `POST /api/lims/samples/lifecycle`；请求体字段也和 `CreateLifecycleRecordRequest`（`lifecycle_stage` / `stage_description` / `notes`）不一致。按真实路由改写，并在客户端做字段映射（`stage`→`lifecycle_stage`、`description`→`stage_description`、`remarks`→`notes`），返回类型从空的 `LifecycleEvent` 换成按后端结构新增的 `SampleLifecycleRecord`。
+
+改完按真实样品 id 实测，后端仍返回 **404「样品不存在」** —— 这是第二层真缺陷，不是路由问题：`record_lifecycle_event` 里写的是 `WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2`，而超管的 `tenant_id` 是 `Option<Uuid>` 的 `None`，绑定后是 `tenant_id = NULL`，**恒不命中**（`get_sample_lifecycle` 不做租户过滤，所以 GET 一直正常）。改成 `($2::uuid IS NULL OR tenant_id = $2)`，并顺带把记录写入用的租户改为**样品自身的租户**（`sample.tenant_id`，取不到才回落到上下文租户），避免超管跨租户操作把记录写错租户。
+
+终态实测：`POST /api/lims/samples/lifecycle` **200** 并回显完整记录；`GET /api/lims/samples/{id}/lifecycle` 能读到刚写入的记录；旧路径 `/samples/lifecycle-event` 仍 **405**。据此从 `api-contract-missing-allowlist.json` 删掉该条，已登记缺口 **20 → 19**。
+
+**四、rebase 到新 base `c051e37ec`（T49 价格对比闭环 + T50 采购订单挂合同）后，base 又带三处红灯**
+
+1. **1 条新契约缺口**：前端 `scm/priceComparison.ts` 调 `GET /comparisons/candidates`，后端 `price_comparison.rs::list_comparison_candidates` 有 `#[utoipa::path]` 却没进 `scm/src/modules/openapi.rs` 登记 → 补登记，spec 到 **3875 paths / 5244 ops**，地板线同步；实测该端点带假 inquiry_id 返回业务错误而非 405/404-route-miss，证明真实挂载。
+2. **4 条迁移未登记**：`20261130000003`（比价单 status 列 + 部分唯一索引）、`20261130000004`（采购订单 contract_id + 软删重名菜单）、`20261201002000`（MES 工站状态归一 + CHECK）、`20261201003000`（计量单位字典种子）→ 逐条登记 B393–B396（含 effect / destructive_scan / 来源提交），`gen-manifest --check` 恢复无漂移。
+3. **request-txn 上升 6**：`scm::bare_txn 224 → 230`，来自 base T49 的 `price_comparison` 新函数与 T50 的 `purchase_order`（都直接沿用 `&mut **txn`）→ 按既有做法在 `request-txn-baseline.json` 核销到 230 并写明来源与「后续待收敛、不当作已解决」，**未掩盖本轮自己的计数**（本轮两处改动均为 0 新增裸事务）。
+
+4. **clippy 两条 base 红**：`price_comparison.rs` 的 `(rank + 1) as i32` 触发 `cast_possible_truncation/wrap` 与 `as_conversions` → 改 `i32::try_from(rank + 1).unwrap_or(i32::MAX)`（与 `purchase_contract.rs`/`inquiry_order.rs` 既有写法一致）；`models/purchase_order.rs` 的 4 个测试初始化缺 T50 新增的 `contract_id` 字段 → 补 `None`/`Some(fixed_uuid())`。修完 `cargo clippy --workspace --all-targets -D warnings` 归零。
+
+**五、门禁终态**
+
+- 契约：**4856 调用 / 4587 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**（4587 + 19 + 250 = 4856）
+- spec：**3875 paths / 5244 ops**，地板线 OK；`spec-superset-check --base origin/main` 新增 path 1 / 新增 method 1 / 丢失 0
+- manifest `--check` 无漂移，`migration/validate.sh` 0 error / 4 warning（既有）
+- `check-request-txn` bare_txn **1680**（基线同步；scm 230，base 带入部分已写明待收敛），`check-scope-api` OK
+- 前端 `tsc --noEmit`：`apps/web/src` 下 **0 error**（`packages/*` 的 445 条是 worktree 里 workspace 包缺 node_modules 的环境噪声，非本轮改动引入）
+- `cargo clippy --workspace --all-targets -- -D warnings`：**0 error / 0 warning**
+- `drill:anchor`（anchor=20261117235500）：**PASS**（386s），RLS 快照 829 表 / 891 策略与实测一致，菜单权限码 341 条全部命中
+- 全量冒烟：**1401 条 OK=1309 / SOFT=91 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**（比上一轮多 1 条即新登记的 candidates，SOFT 也是它带假 inquiry_id 的 404）；服务日志 `ERROR` 计数 **0**
+
+**六、如实留缺口**
+
+剩余 19 条已登记缺口一条未动。其中 erp 的三条 `*-handler`（`query-records-handler` / `list-compliance-rules-handler` / `list-generated-reports-handler`）已核实是前端 `readOps2.ts` / `writeOps.ts` 里的脚手架占位名，后端 `svc/erp/src/modules/master_data_refs.rs` 只有 `/master-data-refs`、`/conflicts`、`/archived`、`/governance/assets` 等真实端点，**没有对应实现** —— 要么真写后端、要么前端改口径，本轮不动、不改名糊过去。其余（doc 共享/签出、flow due-soon、ehs 危险品、erp 导出与 popular、mobile 审批 5 条、monitor 导出与自检）维持既有登记理由。
+
+**七、继续跟到 `ae285a360`（T51 MRP 计划 + 库存种子）与 `ef66d9650` / `ec477cb5c`（供应链概览 12 卡 KPI、送货预约概览）**
+
+base 在这几小时里连续推了四个提交，每落一次都要重跑「重建 → spec → 门禁 → 冒烟」，本轮清了下面这些：
+
+1. **迁移版本号撞车（真缺陷，会静默丢数据）**：`20261201020000_scm_mrp_plans.sql` 与 `20261201020000_scm_inventory_demo_seed.sql` 同号。`_sqlx_migrations` 以 version 为主键，先到者占位，实测种子从未执行（`scm.wms_inventory_snapshots` 该租户 0 行）。`drill:anchor` 在干净库上直接 `duplicate key value violates unique constraint "_sqlx_migrations_pkey"` 失败，坐实了这点。修法：`git mv` 把种子改号到 **`20261201040000_scm_inventory_demo_seed.sql`**（不动已 applied 的 mrp_plans，不重排历史），登记 B397；另 `20261201030000_rs_audit_logs_ip_address_text.sql` 登记 B398/B399。改号后历史提交里那条同号文件已不存在，新库不再撞车。
+2. **T52 带 9 条 SCM 契约缺口**（`supply-summary`、`inventory-alerts`、`mrp-plans` 全套）：后端都已有 `#[utoipa::path]`，只是没进 `scm/src/modules/openapi.rs` 的登记表 → 全部补登记。
+3. **`ec477cb5c` 带 2 条新缺口**：
+   - `GET /api/scm/dashboard/kpi-summary`：有注解、未登记 → 补登记；
+   - `GET /api/scm/delivery-appointments/overview`：`delivery_overview` **根本没有 `#[utoipa::path]`** → 按真实路由补注解（`get`、`security scm:read`、`tag SCM/delivery-overview`，权限码对齐 `SupplierDeliveryAppointmentRead → ScmPermission → scm:read` 的实际映射，不新造权限码），再补登记。
+4. **`mobile patrol` 500**：`patrol_records.checked_by` 是 `varchar`，SQL 写 `= $n::uuid` → `operator does not exist: character varying = uuid`；5 处（1×`$1`、3×`$2`、1×`$8`）改 `::text`。
+5. **clippy 两批 base 红**：`inventory_alert.rs` / `mrp_plan.rs` 的 i64/f64 `as` 转换 11 条 → `try_from` / `f64::from`；`dashboard_kpi.rs` / `delivery_overview.rs` 的百分比计算 `part as f64 / total as f64` 4 条 → 就地 `#[allow(clippy::cast_precision_loss, clippy::as_conversions)]`（计数比率不可能溢出 f64 精度，收窄没有意义，故不做 try_from 噪声转换）。
+6. **request-txn**：`scm::bare_txn 230 → 263`，同样是 base 带入的 `&mut **txn` 沿用，基线核销并写明来源提交，标注「后续待收敛」。
+
+**八、本轮终态（base `ec477cb5c` + 本轮全部修复）**
+
+- spec：**3879 paths / 5251 ops**（`openapi-gen` 重建 3754 + `restore_pruned_ops.py` 从上一轮全量快照恢复 162 条 pruned ops；base 自己提交的 `openapi.json` 是「仅生成未并集」的 37xx/50xx 小文件，直接拿它当 base-file 会丢 162 条），地板线已 `--update`，`spec-superset-check --base origin/main` 丢失 0
+- 契约：**4861 调用 / 4592 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**（4592 + 19 + 250 = 4861）
+- manifest `--check` 无漂移（registered 349 / disk 939），`migration/validate.sh` 0 error / 4 warning
+- `check-request-txn` bare_txn **1713**（scm 263）、`check-scope-api` OK
+- `cargo clippy --workspace --all-targets -- -D warnings`：**0 error**
+- 全量冒烟：**1403 条 OK=1311 / SOFT=91 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**；服务日志 `ERROR` **0**
