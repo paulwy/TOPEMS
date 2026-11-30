@@ -18,6 +18,10 @@ const ROOT = resolve(import.meta.dirname, '..');
 const SVC_DIR = join(ROOT, 'svc');
 const MODULES_DIR = join(ROOT, 'apps', 'web', 'src', 'module-configs');
 const OUT_FILE = join(ROOT, 'docs', 'architecture', 'inventory.md');
+const GLOBAL_MIG_DIR = join(ROOT, 'database', 'migrations');
+const globalMigrations = existsSync(GLOBAL_MIG_DIR)
+  ? readdirSync(GLOBAL_MIG_DIR).filter((f) => f.endsWith('.sql')).length
+  : 0;
 
 // --- Scan backend services ---
 const services = [];
@@ -32,7 +36,7 @@ if (existsSync(SVC_DIR)) {
     const nameMatch = cargo.match(/^name\s*=\s*"([^"]+)"/m);
     const pkgName = nameMatch ? nameMatch[1] : entry.name;
 
-    // Count migrations
+    // Count migrations (历史上是每服务一份，现已集中到 database/migrations)
     const mgDir = join(svcPath, 'migrations');
     let migrationCount = 0;
     if (existsSync(mgDir)) {
@@ -88,8 +92,10 @@ if (existsSync(MODULES_DIR)) {
     const modName = nameMatch ? nameMatch[1] : entry.name;
 
     // Count routes and navItems
-    const routeCount = (config.match(/path:\s*['"]/g) || []).length;
-    const navItemCount = (config.match(/label:\s*['"]/g) || []).length;
+    // 配置里路径多用常量（MES_PATHS.xxx）、文案用 i18n.t(...)，不能按「带引号的字面量」计数，
+    // 否则统计恒为 0/1。改用语法键：path: 出现次数、labelKey: 出现次数（每个 navItem 必有）。
+    const routeCount = (config.match(/\bpath:\s*/g) || []).length;
+    const navItemCount = (config.match(/\blabelKey:\s*/g) || []).length;
 
     // Count .tsx files
     let tsxCount = 0;
@@ -132,11 +138,11 @@ let md = `# TOPEMS Module Inventory
 services
   .sort((a, b) => a.dir.localeCompare(b.dir))
   .forEach((s, i) => {
-    md += `| ${i + 1} | ${s.dir} | ${s.pkgName} | ${s.port} | ${s.migrations} | ${s.rustFiles} |\n`;
+    md += `| ${i + 1} | ${s.dir} | ${s.pkgName} | ${s.port} | ${s.migrations || '—'} | ${s.rustFiles} |\n`;
   });
 
 md += `
-**Totals**: ${services.length} services · ${services.reduce((s, x) => s + x.migrations, 0)} migrations · ${services.reduce((s, x) => s + x.rustFiles, 0)} Rust source files
+**Totals**: ${services.length} services · ${globalMigrations} migrations（全库集中，见 database/migrations） · ${services.reduce((s, x) => s + x.rustFiles, 0)} Rust source files
 
 ---
 
@@ -174,5 +180,5 @@ writeFileSync(OUT_FILE, md);
 console.log(`✅ Generated ${OUT_FILE}`);
 console.log(`   Backend services: ${services.length}`);
 console.log(`   Frontend modules: ${frontendModules.length}`);
-console.log(`   Total migrations: ${services.reduce((s, x) => s + x.migrations, 0)}`);
+console.log(`   Total migrations: ${globalMigrations}（database/migrations）`);
 console.log(`   Total Rust files: ${services.reduce((s, x) => s + x.rustFiles, 0)}`);

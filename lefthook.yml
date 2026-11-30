@@ -41,6 +41,16 @@ pre-commit:
       tags: database
       run: python3 scripts/ci/check-migration-deletion.py --changed-only
 
+    # [Gate MN] 菜单前端↔DB 权威一致（A 方案：public.core_menus 单一权威）
+    # 前端 navItems 的 code 必须在「全量菜单迁移并集」中有对应记录，且 path 一致；
+    # 仅在 module-configs / 菜单迁移 / init 变更时触发，避免无关提交空跑。
+    menu-consistency:
+      tags: database frontend menu
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/module-configs/|database/migrations/.*menu.*\.sql|database/init/)' || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/audit_menu_consistency.py --gate
+
     # [Gate A] Frontend lint (eslint + prettier)
     frontend-lint:
       tags: frontend lint
@@ -351,8 +361,15 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-prod-migration-entry.mjs
 
-    # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点
-    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
+    # [Gate MIG-STATE] 迁移基线状态（2026-11-30 接入）：版本号重复 / checksum 漂移 / pending 效应。
+    # 离线只查版本号重复等文件项；连库时（TOPEMS_AUDIT_DSN 或 .env DATABASE_URL）查漂移与 pending。
+    # 背景：20261201020000 撞号导致后者永久静默漏跑、SCM 五个库存页空集——纯静态门禁当时全绿。
+    migration-state:
+      tags: database migrations
+      glob: "{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}"
+      run: python3 scripts/audit_migration_state.py --gate
+
+    # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
     baseline-integrity:
       tags: database migrations
       run: |
@@ -687,6 +704,31 @@ pre-push:
     shellcheck-workspace:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh
+
+    # [Gate MN-DB] 菜单前端 ↔ 运行时 public.core_menus 真值校验（A 方案：DB 单一权威）
+    # 只在能连库时生效：无 DSN（本机 / 无库 CI）时 SKIP + WARN，不阻断团队流；
+    # 有 DSN 但运行时缺失 / 旧租户回潮 / 组悬空 / 全局重复 → 阻断 push（说明迁移未 apply 或补种漏项）。
+    menu-db-verify:
+      tags: database frontend menu
+      glob: "{apps/web/src/module-configs/**,database/migrations/*menu*.sql,database/init/**,scripts/audit_menu_consistency.py}"
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MN-DB] SKIP\033[0m 未配置 DSN（TOPEMS_AUDIT_DSN / DATABASE_URL / .env），跳过连库菜单校验\n'
+          exit 0
+        fi
+        python3 scripts/audit_menu_consistency.py --verify-db --gate
+
+    # [Gate MIG-STATE-DB] 迁移账本 ↔ 磁盘真值（连库）：无重复版本、无 checksum 漂移。
+    # 只在能连库时生效（同 menu-db-verify 口径），无 DSN 时 SKIP+WARN 不阻断团队流。
+    migration-state-db:
+      tags: database migrations
+      glob: "{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}"
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MIG-STATE-DB] SKIP\033[0m 未配置 DSN，跳过迁移账本连库校验\n'
+          exit 0
+        fi
+        python3 scripts/audit_migration_state.py --gate
 
     # [Gate DOCKER-CTX] Docker 构建上下文 vs Cargo patch 路径（<0.1s）
     # 事故：Cargo.toml [patch.crates-io] rsa = { path = "vendor/rsa" }（Marvin 私有补丁）
