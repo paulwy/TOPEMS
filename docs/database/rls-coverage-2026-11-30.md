@@ -6,8 +6,8 @@
 ## 结论
 
 - **L1 有 tenant 列却无策略（真裸奔）**：0 张
-- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：15 张
-- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：195 张
+- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：16 张
+- L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：194 张
 
 口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，不是「策略写了但没生效」这种伪问题。
 
@@ -29,6 +29,7 @@
 | `flow._deprecated_core_menu_groups` |
 | `flow._deprecated_core_menus` |
 | `flow._deprecated_core_operation_logs` |
+| `lims._deprecated_audit_logs_20261130` |
 | `public._archive_core_doc_documents` |
 | `public._archive_core_doc_folders` |
 | `public._archive_core_doc_templates` |
@@ -43,8 +44,8 @@
 | erp | 10 |
 | public | 10 |
 | core | 6 |
-| lims | 6 |
 | rs | 6 |
+| lims | 5 |
 | master_data | 5 |
 | finance | 4 |
 | iam | 4 |
@@ -88,5 +89,16 @@
 用 `current_setting('app.tenant_id')` 而不带 `true` 时，会话没设该 GUC 会直接报错（unrecognized configuration parameter），无上下文查询 500；带 `true` 则返回 NULL、策略判假。
 
 无。全库策略统一使用 `current_setting(..., true)`。
+
+
+## 无租户上下文时放行的策略（P7 的实质）
+
+标准模板在会话没设 `app.tenant_id` 时判假（0 行）；这类策略显式判空后放行，等于**任何后台任务、运维直连都能看到全表**。只允许出现在必须脱离请求上下文的系统路径。
+
+| 表 | 策略 | 命令 | 状态 |
+| --- | --- | --- | --- |
+| `iam.tenant_permissions` | `tenant_isolation_tenant_permissions` | ALL | 已登记 |
+| `master_data.mdm_suppliers` | `tenant_isolation_mdm_suppliers` | ALL | 已登记 |
+| `master_data.mdm_sync_dead_letter` | `tenant_isolation_mdm_sync_dead_letter` | ALL | 已登记 |
 
 L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。

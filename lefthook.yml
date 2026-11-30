@@ -892,7 +892,7 @@ pre-push:
     # 此后新建带 tenant_id 的表却忘挂策略即阻断。无 DSN 时 SKIP（与其它连库钩子同口径）。
     rls-coverage:
       tags: database migrations
-      glob: '{database/migrations/**,scripts/audit-rls-coverage.py,scripts/ci/rls-coverage-baseline.json,scripts/ci/rls-global-tables-allow.json}'
+      glob: '{database/migrations/**,scripts/audit-rls-coverage.py,scripts/ci/rls-coverage-baseline.json,scripts/ci/rls-global-tables-allow.json,scripts/ci/rls-empty-tenant-allow.json}'
       run: |
         if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
           printf '\033[33m[Gate RLS-COVERAGE] SKIP\033[0m 未配置 DSN，跳过 RLS 覆盖校验\n'

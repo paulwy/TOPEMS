@@ -32,6 +32,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE = REPO_ROOT / "scripts" / "ci" / "rls-coverage-baseline.json"
 GLOBAL_ALLOW = REPO_ROOT / "scripts" / "ci" / "rls-global-tables-allow.json"
+EMPTY_TENANT_ALLOW = REPO_ROOT / "scripts" / "ci" / "rls-empty-tenant-allow.json"
 REPORT = REPO_ROOT / "docs" / "database" / "rls-coverage-2026-11-30.md"
 
 # 业务 schema：与 audit-resource-read-gaps.py / 权限盘点口径保持一致，排除 archive（归档区）
@@ -104,6 +105,26 @@ def collect(dsn: str) -> list[dict]:
     return out
 
 
+EMPTY_TENANT_SQL = r"""
+SELECT schemaname, tablename, policyname, cmd
+FROM pg_policies
+WHERE COALESCE(qual, '') ~ 'current_setting\(''app\.tenant_id''::text, true\) IS NULL'
+   OR COALESCE(qual, '') ~ 'current_setting\(''app\.tenant_id''::text, true\) = ''''::text'
+   OR COALESCE(qual, '') ~ 'NULLIF\(current_setting\(''app\.tenant_id''::text, true\), ''''::text\) IS NULL'
+   OR COALESCE(with_check, '') ~ 'current_setting\(''app\.tenant_id''::text, true\) IS NULL'
+   OR COALESCE(with_check, '') ~ 'NULLIF\(current_setting\(''app\.tenant_id''::text, true\), ''''::text\) IS NULL'
+ORDER BY schemaname, tablename, policyname;
+"""
+
+
+def collect_empty_tenant(dsn: str) -> list[dict]:
+    # 策略在「会话没设 app.tenant_id」时直接放行。
+    # 标准模板 tenant_id = NULLIF(current_setting(...,true),'')::uuid 在无上下文时结果为 NULL → 拒绝；
+    # 这里显式判空后返回 true → 全表可读。只应出现在必须脱离请求上下文工作的系统路径。
+    return [{"schema": sch, "table": tbl, "policy": pol, "cmd": cmd}
+            for sch, tbl, pol, cmd in q(dsn, EMPTY_TENANT_SQL)]
+
+
 BAD_GUC_SQL = r"""
 SELECT schemaname, tablename, policyname
 FROM pg_policies
@@ -142,7 +163,8 @@ def classify(rows: list[dict]) -> tuple[list, list, list]:
     return uncovered, disposable, no_tenant
 
 
-def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: list, bad_guc: list) -> None:
+def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: list, bad_guc: list,
+                 empty_tenant: list) -> None:
     lines = [
         "# RLS 覆盖分层（2026-11-30）",
         "",
@@ -195,6 +217,18 @@ def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: 
     else:
         lines.append("无。全库策略统一使用 `current_setting(..., true)`。")
     lines.append("")
+    lines += ["", "## 无租户上下文时放行的策略（P7 的实质）", "",
+              "标准模板在会话没设 `app.tenant_id` 时判假（0 行）；这类策略显式判空后放行，"
+              "等于**任何后台任务、运维直连都能看到全表**。只允许出现在必须脱离请求上下文的系统路径。", ""]
+    if empty_tenant:
+        reg = json.loads(EMPTY_TENANT_ALLOW.read_text(encoding="utf-8")) if EMPTY_TENANT_ALLOW.exists() else {}
+        lines += ["| 表 | 策略 | 命令 | 状态 |", "| --- | --- | --- | --- |"]
+        for r in empty_tenant:
+            k = f"{r['schema']}.{r['table']}"
+            lines.append(f"| `{k}` | `{r['policy']}` | {r['cmd']} | {'已登记' if k in reg else '**未登记**'} |")
+    else:
+        lines.append("无。")
+    lines.append("")
     lines.append("L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。"
                  "若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。")
     REPORT.parent.mkdir(parents=True, exist_ok=True)
@@ -229,13 +263,14 @@ def main() -> int:
     uncovered, disposable, no_tenant = classify(rows)
     allow_all = collect_allow_all(args.dsn)
     bad_guc = collect_bad_guc(args.dsn)
+    empty_tenant = collect_empty_tenant(args.dsn)
 
     if args.write_baseline:
         BASELINE.write_text(json.dumps(sorted(key(r) for r in uncovered), ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
         print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
 
-    write_report(uncovered, disposable, no_tenant, allow_all, bad_guc)
+    write_report(uncovered, disposable, no_tenant, allow_all, bad_guc, empty_tenant)
 
     print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
           f"L1 裸奔 {len(uncovered)} / L2 弃用 {len(disposable)} / L3 无租户列 {len(no_tenant)}")
@@ -271,9 +306,20 @@ def main() -> int:
               "否则会话未设 GUC 时查询直接报错")
         return 1
 
+    empty_reg = json.loads(EMPTY_TENANT_ALLOW.read_text(encoding="utf-8")) if EMPTY_TENANT_ALLOW.exists() else {}
+    empty_bad = sorted({r["schema"] + "." + r["table"] for r in empty_tenant} - set(empty_reg))
+    if empty_bad:
+        print(f"[Gate RLS-COVERAGE] FAIL：{len(empty_bad)} 张表的策略在无租户上下文时放行且未登记")
+        for t in empty_bad:
+            print(f"  + {t}")
+        print(f"  修复：改成标准模板（无上下文即拒绝）；确属后台同步路径则在 "
+              f"{EMPTY_TENANT_ALLOW.relative_to(REPO_ROOT)} 登记并写明为什么必须脱离上下文")
+        return 1
+
     allow_tables = {r["schema"] + "." + r["table"] for r in allow_all}
+    empty_tables = {r["schema"] + "." + r["table"] for r in empty_tenant}
     print(f"[Gate RLS-COVERAGE] PASS：L1 裸奔 {len(current)} 张（基线 {len(base)}）；"
-          f"allow_all {len(allow_tables)} 张均已登记")
+          f"allow_all {len(allow_tables)} 张均已登记；空上下文放行 {len(empty_tables)} 张均已登记")
     if fixed:
         print(f"  可收紧基线：{len(fixed)} 张已补策略 → {', '.join(fixed[:5])}")
     return 0
