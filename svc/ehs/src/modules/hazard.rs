@@ -73,7 +73,10 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/hazards/{id}/controls/{measure_id}",
-            delete(delete_control_measure_db),
+            // PUT 此前只在 risk::update_control_measure 的 utoipa 声明里存在，路由没挂，
+            // 前端编辑管控措施（状态流转）实际 405。这里接到 risk 模块的实现上。
+            axum::routing::put(crate::modules::risk::update_control_measure)
+                .delete(delete_control_measure_db),
         )
 }
 
