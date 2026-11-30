@@ -18,6 +18,9 @@
 #   DB=topems_prod APP_ROLE=topems_app OWNER_ROLE=xingzhai bash ...
 set -euo pipefail
 
+# 非交互 ssh / launchd 的 PATH 不含 brew（psql 会 not found）
+export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
+
 DB="${DB:-topems_prod}"
 APP_ROLE="${APP_ROLE:-topems_app}"
 OWNER_ROLE="${OWNER_ROLE:-xingzhai}"
