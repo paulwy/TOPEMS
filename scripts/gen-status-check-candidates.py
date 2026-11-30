@@ -119,6 +119,43 @@ def load_sibling_columns() -> list[dict]:
     return out
 
 
+ENUM_SQL = (
+    "select c.table_schema||'.'||c.table_name||'.'||c.column_name||'='||t.typname||'='||"
+    "string_agg(e.enumlabel,',' order by e.enumsortorder) "
+    "from information_schema.columns c "
+    "join pg_namespace n on n.nspname=c.table_schema "
+    "join pg_type t on t.typtype='e' and t.typnamespace=n.oid "
+    " and (t.typname = c.table_name||'_'||c.column_name "
+    "   or t.typname = rtrim(c.table_name,'s')||'_'||c.column_name "
+    "   or t.typname = c.column_name) "
+    "join pg_enum e on e.enumtypid=t.oid "
+    "where c.column_name like '%status%' and c.data_type in ('character varying','text') "
+    "group by c.table_schema, c.table_name, c.column_name, t.typname "
+    "order by c.table_schema, c.table_name, c.column_name")
+
+
+def load_enum_columns() -> list[dict]:
+    """库里的 PG 枚举：比任何代码扫描都硬的值源。
+
+    `bi.reports.status` 的写入是 `$3::bi.report_status::text`，闭包审计按字面量扫不到，
+    把它判成「值集只来自 tests」。但库里 `bi.report_status` 本来就是六值枚举——
+    值在数据库里写着，反而没人看。这一档直接取枚举标签当值集。
+    """
+    import subprocess
+    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
+                       capture_output=True, text=True)
+    out = []
+    for line in r.stdout.splitlines():
+        if not line.strip():
+            continue
+        key, typ, vals = line.split('=')
+        schema, table, column = key.split('.')
+        out.append({'key': key, 'schema': schema, 'table': table, 'column': column,
+                    'evidence': [{'values': vals.split(','),
+                                  'where': f'pg-enum（{typ}）'}]})
+    return out
+
+
 APPLIED_GLOB = 'database/migrations/*_status_check_batch_*.sql'
 
 
@@ -171,6 +208,8 @@ def evidence_kind(item: dict) -> str:
         return 'Rust 枚举'
     if 'status-flow-closure' in where:
         return '写读闭合'
+    if 'pg-enum' in where:
+        return '库内枚举'
     return '其他'
 
 
@@ -199,7 +238,7 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
     for title, items in (('A 级 · 模块声明为该列唯一值源', a),
                          ('C 级 · 单源线索，需业务复核', c),
                          ('D 级 · 值在枚举 DB_VALUES 里，只是没进库', d or []),
-                         ('S 级 · 同主体/外键继承或流转边（第六轮补证）', s or [])):
+                         ('S 级 · 继承 / 流转边 / 库内枚举', s or [])):
         if not items:
             continue
         L += [f'-- {"=" * 70}', f'-- {title}（{len(items)} 列）', f'-- {"=" * 70}', '']
@@ -225,7 +264,8 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
     total = len(a) + len(c) + len(d) + len(s)
     vers = ', '.join(f'`{v}`' for v in sorted(set(done.values())))
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
-         f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 {total} 列。'
+         f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级'
+         f'（含库内 PG 枚举），共 {total} 列。'
          f'其中 **{len(done)} 列已落地**（{vers}，空表上 NOT VALID + VALIDATE），'
          f'剩余 {total - len(done)} 列待签字。草稿在 '
          '`migrations_deferred/20261203000001_status_check_candidates.sql`。', '',
@@ -239,10 +279,10 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
          '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
         ('D 级 · 枚举已定值（%d 列）' % len(d), d,
          '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。'),
-        ('S 级 · 继承或流转边（%d 列）' % len(s), s,
+        ('S 级 · 继承 / 流转边 / 库内枚举（%d 列）' % len(s), s,
          '「写读闭合」＝流转边抽出的值集，且该服务里所有 `列 = \'值\'`（生产代码，'
-         '不含 `tests/`）都落在集合内，可当闸门用；「其他」＝外键/同主体继承，'
-         '确认时要核对业务语义是否真的一致。'),
+         '不含 `tests/`）都落在集合内；「其他」＝外键/同主体继承；'
+         '「库内枚举」＝列上有对应的 PG enum 类型，标签就是值集（比代码扫描权威）。'),
     ):
         if not items:
             continue
@@ -288,8 +328,23 @@ def main() -> int:
 
     a, c, conflicts = load()
     d = load_contract_columns()
-    s = load_sibling_columns()
     done = load_applied()
+    # enum 命中优先：库里写着的标签比「代码里有枚举但没 DB_VALUES」硬。
+    enums = {it['key']: it for it in load_enum_columns()}
+    for group in (a, c, d):
+        for it in group:
+            if it['key'] in enums:
+                it['evidence'] = enums[it['key']]['evidence'] + it['evidence']
+    # 已落地列不过滤：S 段要给读者看全貌（落地项打 ✅），只有 A/C/D 已收录的才去重。
+    seen = {it['key'] for it in (*a, *c, *d)}
+    s = [it for it in (load_sibling_columns() + list(enums.values())) if it['key'] not in seen]
+    dedup, keys = [], set()
+    for it in s:
+        if it['key'] in keys:
+            continue
+        keys.add(it['key'])
+        dedup.append(it)
+    s = dedup
     sql = render_sql(a, c, d, s, done)
     md = render_md(a, c, d, s, done, conflicts)
 

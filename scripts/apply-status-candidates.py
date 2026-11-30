@@ -45,7 +45,32 @@ BATCHES = {
     # D 批：S 段里的「继承」列 —— 明细行状态跟主单同词表，主单已落地且代码从不同步写
     # 明细状态（只读），表 0 行，属于纯保险，不需要再逐行签字。
     'D': {'version': '20261202000019', 'source': 'sibling'},
+    # E 批：列上就有同义 PG enum。值集不是扫代码猜出来的，是库里写着的那串标签，
+    # 而且写入端本来就 `$3::<enum>::text` 收口过 —— 比任何模块常量都硬。
+    'E': {'version': '20261202000020', 'source': 'enum'},
 }
+
+ENUM_SQL = (
+    "select c.table_schema||'.'||c.table_name||'.'||c.column_name||'|'||t.typname||'|'||"
+    "string_agg(e.enumlabel,',' order by e.enumsortorder) "
+    "from information_schema.columns c "
+    "join pg_namespace n on n.nspname=c.table_schema "
+    "join pg_type t on t.typtype='e' and t.typnamespace=n.oid "
+    " and (t.typname = c.table_name||'_'||c.column_name "
+    "   or t.typname = rtrim(c.table_name,'s')||'_'||c.column_name "
+    "   or t.typname = c.column_name) "
+    "join pg_enum e on e.enumtypid=t.oid "
+    "where c.column_name like '%status%' and c.data_type in ('character varying','text') "
+    "group by c.table_schema, c.table_name, c.column_name, t.typname "
+    "order by c.table_schema, c.table_name, c.column_name")
+
+
+def psql(sql: str) -> str:
+    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit(f'psql 失败：{r.stderr.strip()}\n{sql}')
+    return r.stdout
 
 CANDS_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
 SIBLING_ROW = re.compile(
@@ -99,6 +124,39 @@ def from_closure() -> list[dict]:
     return out
 
 
+def from_enum() -> list[dict]:
+    """enum 命中的列，只收「已落地清单里没有」且「现有数据不越界」的。
+
+    入库前必须查一次真实值：列是 varchar，历史上可以塞进枚举外的值（enum 只约束
+    新写法，管不到老数据）。表 0 行时这一条自然成立。
+    """
+    landed = psql("select conname from pg_constraint where conname like '%\\_sc' escape '\\'")
+    have = set(landed.split())
+    out = []
+    for line in psql(ENUM_SQL).splitlines():
+        if not line.strip():
+            continue
+        key, typ, labels = line.split('|')
+        schema, table, column = key.split('.')
+        full = f'{schema}.{table}'
+        name = cname(full, column)
+        if name in have:
+            continue
+        bad = psql(f'select string_agg(distinct {column}::text, \',\') '
+                   f'from {full} where {column} is not null '
+                   f'and {column}::text not in ('
+                   + ', '.join("'" + v + "'" for v in labels.split(',')) + ')')
+        if bad.strip():
+            print(f'[enum] 跳过 {key}：已有越界值 {bad.strip()}', file=sys.stderr)
+            continue
+        vals = labels.split(',')
+        q = ', '.join("'" + v + "'" for v in vals)
+        out.append({'key': key, 'table': full, 'cname': name,
+                    'expr': f'{column} IN ({q})',
+                    'src': f'pg-enum（{typ}：{", ".join(vals)}）'})
+    return out
+
+
 def from_sibling() -> list[dict]:
     """取候选清单里标「其他」（同主体继承）的列，值集照抄主单。"""
     if not CANDS_MD.exists():
@@ -123,6 +181,8 @@ def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
         return from_closure()
     if batch == 'D':
         return from_sibling()
+    if batch == 'E':
+        return from_enum()
     if batch == 'A':
         return secs.get('A', [])
     # B 批：D 段全部 + C 段里依据是模块常量的（`*_status.rs` 或 `DB_VALUES`）。
@@ -186,6 +246,20 @@ def main() -> int:
 
     cols = select(parse_sections(), a.batch)
     path = migration_path(a.batch)
+    if not cols and a.check and a.batch == 'E':
+        # E 批是「enum 一次全收」，落地后 from_enum 自然返回空 —— 不能再用「重新生成
+        # 比对」（会永远 FAIL）。改成幂等校验：迁移文件里的每列在库里都必须有已 VALIDATE 的约束。
+        if not path.exists():
+            print(f'[apply] FAIL 缺迁移文件 {path.name}', file=sys.stderr)
+            return 1
+        in_file = re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', path.read_text(encoding='utf-8'), re.M)
+        done = applied()
+        miss = [k for k in in_file if k not in done]
+        if miss:
+            print(f'[apply] FAIL E 批 {len(miss)} 列约束未生效：{miss}', file=sys.stderr)
+            return 1
+        print(f'[apply] PASS E 批 {len(in_file)} 列（库内枚举）约束均已 VALIDATE')
+        return 0
     if not cols:
         print(f'[apply] FAIL {a.batch} 批没有可落地的列', file=sys.stderr)
         return 1

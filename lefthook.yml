@@ -964,8 +964,8 @@ pre-push:
     # 按批跑，--batch 新增批次时在这里加一行即可。
     status-apply:
       tags: database
-      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[6-9]_status_check_batch_*.sql,scripts/apply-status-candidates.py}'
-      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status-candidates.py --batch D --check
+      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[6-9]_status_check_batch_*.sql,database/migrations/2026120200002[0-1]_status_*.sql,scripts/apply-status-candidates.py}'
+      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status-candidates.py --batch D --check && python3 scripts/apply-status-candidates.py --batch E --check
 
     # [Gate STATUS-CLOSURE] 流转边值集必须闭合：生产代码里对该列的每个字面量
     # 都要落在集合内，否则签下去就是拒绝合法写入。值集只来自 tests/ 的列也会被拦。
@@ -980,6 +980,13 @@ pre-push:
       tags: database
       glob: '{docs/database/status-evidence-2026-11-30.json,scripts/gen-status-dead-column-report.py,svc/**,apps/web/src/api/**}'
       run: python3 scripts/gen-status-dead-column-report.py --check
+
+    # [Gate STATUS-DEFAULT] 状态列默认值必须落在自己的 CHECK 约束内：空表 VALIDATE
+    # 看不出「默认值违约」——表里没数据，约束自然通过，等业务第一次不传 status 才 500。
+    status-default-conflict:
+      tags: database
+      glob: '{database/migrations/**sc**,scripts/audit-status-default-conflict.py}'
+      run: python3 scripts/audit-status-default-conflict.py --check
 
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；

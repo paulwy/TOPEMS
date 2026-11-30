@@ -1,7 +1,7 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
 -- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 11）
--- 其中 27 列已落地（20261202000016, 20261202000017, 20261202000018, 20261202000019），
+-- 其中 30 列已落地（20261202000016, 20261202000017, 20261202000018, 20261202000019, 20261202000020），
 -- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
@@ -30,8 +30,8 @@ ALTER TABLE erp.consolidation_reports
     CHECK (approval_status IN ('draft', 'pending', 'approved', 'rejected', 'cancelled')) NOT VALID;
 -- ALTER TABLE erp.consolidation_reports VALIDATE CONSTRAINT ck_consolidation_reports_approval_status_sc;
 
--- finance.reconciliation_item_snapshots.match_status  ← svc/finance/src/modules/settlement_center_status.rs::SnapshotMatchStatus  -- ✅ 已落地（20261202000016）
---   证据类型：模块常量
+-- finance.reconciliation_item_snapshots.match_status  ← pg-enum（match_status）  -- ✅ 已落地（20261202000016）
+--   证据类型：库内枚举
 ALTER TABLE finance.reconciliation_item_snapshots
     ADD CONSTRAINT ck_reconciliation_item_snapshots_match_status_sc
     CHECK (match_status IN ('unmatched', 'matched', 'diff', 'manual')) NOT VALID;
@@ -132,8 +132,8 @@ ALTER TABLE bi.report_schedules
     CHECK (status IN ('active', 'paused', 'completed', 'failed')) NOT VALID;
 -- ALTER TABLE bi.report_schedules VALIDATE CONSTRAINT ck_report_schedules_status_sc;
 
--- finance.finance_v55_reconciliation_results.match_status  ← svc/finance/src/models/mod.rs:1474::MatchStatus
---   证据类型：Rust 枚举
+-- finance.finance_v55_reconciliation_results.match_status  ← pg-enum（match_status）  -- ✅ 已落地（20261202000020）
+--   证据类型：库内枚举
 ALTER TABLE finance.finance_v55_reconciliation_results
     ADD CONSTRAINT ck_finance_v55_reconciliation_results_match_status_sc
     CHECK (match_status IN ('unmatched', 'matched', 'diff', 'manual')) NOT VALID;
@@ -221,7 +221,7 @@ ALTER TABLE lims.inspection_records
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
 
 -- ======================================================================
--- S 级 · 同主体/外键继承或流转边（第六轮补证）（7 列）
+-- S 级 · 继承 / 流转边 / 库内枚举（9 列）
 -- ======================================================================
 
 -- wms.outbound_order_items.packing_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）  -- ✅ 已落地（20261202000019）
@@ -244,6 +244,13 @@ ALTER TABLE bi.analytics_comparison_analyses
     ADD CONSTRAINT ck_analytics_comparison_analyses_status_sc
     CHECK (status IN ('completed', 'draft', 'failed', 'running')) NOT VALID;
 -- ALTER TABLE bi.analytics_comparison_analyses VALIDATE CONSTRAINT ck_analytics_comparison_analyses_status_sc;
+
+-- bi.reports.status  ← status-flow-closure（生产写读闭合，analytics）  -- ✅ 已落地（20261202000020）
+--   证据类型：写读闭合
+ALTER TABLE bi.reports
+    ADD CONSTRAINT ck_reports_status_sc
+    CHECK (status IN ('archived', 'cancelled', 'draft', 'pending', 'published', 'scheduled')) NOT VALID;
+-- ALTER TABLE bi.reports VALIDATE CONSTRAINT ck_reports_status_sc;
 
 -- communication.core_notification_deliveries.status  ← status-flow-closure（生产写读闭合，communication）  -- ✅ 已落地（20261202000018）
 --   证据类型：写读闭合
@@ -272,3 +279,10 @@ ALTER TABLE lims.qa_lims_rfid_tags
     ADD CONSTRAINT ck_qa_lims_rfid_tags_status_sc
     CHECK (status IN ('assigned', 'unused')) NOT VALID;
 -- ALTER TABLE lims.qa_lims_rfid_tags VALIDATE CONSTRAINT ck_qa_lims_rfid_tags_status_sc;
+
+-- public.approvals.status  ← pg-enum（approval_status）  -- ✅ 已落地（20261202000020）
+--   证据类型：库内枚举
+ALTER TABLE public.approvals
+    ADD CONSTRAINT ck_approvals_status_sc
+    CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')) NOT VALID;
+-- ALTER TABLE public.approvals VALIDATE CONSTRAINT ck_approvals_status_sc;

@@ -72,7 +72,7 @@
           "cancelled"
         ]
       },
-      "verdict": "enum_typed"
+      "verdict": "landed"
     },
     {
       "key": "core.knowledge_bases.status",

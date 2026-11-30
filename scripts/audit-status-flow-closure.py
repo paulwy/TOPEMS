@@ -24,6 +24,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,6 +35,37 @@ OUT_JSON = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
 
 LIT = re.compile(r"\b([a-z_]+)\s*=\s*'([a-z][a-z0-9_]*)'")
+
+ENUM_SQL = (
+    "select c.table_schema||'.'||c.table_name||'.'||c.column_name||'|'||t.typname||'|'||"
+    "string_agg(e.enumlabel,',' order by e.enumsortorder) "
+    "from information_schema.columns c "
+    "join pg_namespace n on n.nspname=c.table_schema "
+    "join pg_type t on t.typtype='e' and t.typnamespace=n.oid "
+    " and (t.typname = c.table_name||'_'||c.column_name "
+    "   or t.typname = rtrim(c.table_name,'s')||'_'||c.column_name "
+    "   or t.typname = c.column_name) "
+    "join pg_enum e on e.enumtypid=t.oid "
+    "where c.column_name like '%status%' and c.data_type in ('character varying','text') "
+    "group by c.table_schema, c.table_name, c.column_name, t.typname")
+
+
+def pg_enums() -> dict[str, dict]:
+    """列上有同义 PG enum 的，直接拿枚举标签当值集。
+
+    `bi.reports.status` 的写入是 `COALESCE($3::bi.report_status::text, status)`，
+    静态扫描只能看到 tests 里的 draft/published，于是被判成「值集只来自测试」——
+    可库里 `bi.report_status` 明明是六值枚举，写入端还强制过类型转换。
+    """
+    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
+                       capture_output=True, text=True)
+    out = {}
+    for line in r.stdout.splitlines():
+        if not line.strip():
+            continue
+        key, typ, labels = line.split('|')
+        out[key] = {'type': typ, 'values': labels.split(',')}
+    return out
 
 
 def indirect(col: str) -> re.Pattern:
@@ -101,6 +133,7 @@ def owners(pairs: set[tuple[str, str]]) -> dict[str, str]:
 
 def candidates() -> list[dict]:
     d = json.loads(FLOW.read_text(encoding='utf-8'))
+    enums = pg_enums()
     rows = []
     for c in d.get('columns', []):
         allowed: set[str] = set(c.get('values') or [])
@@ -116,8 +149,11 @@ def candidates() -> list[dict]:
             continue
         schema, table, column = c['key'].split('.')
         edges = c.get('edges') or []
+        en = enums.get(c['key'])
+        if en:
+            allowed |= set(en['values'])
         rows.append({'key': c['key'], 'schema': schema, 'table': table,
-                     'column': column, 'allowed': sorted(allowed),
+                     'column': column, 'allowed': sorted(allowed), 'enum': en,
                      # 值集若全部来自 tests/，那只是测试断言用的字面量，不代表生产写什么
                      'test_only': bool(edges) and all('/tests/' in (e.get('where') or '') for e in edges)})
     own = owners({(r['schema'], r['table']) for r in rows})
@@ -170,25 +206,39 @@ def build() -> tuple[list[dict], str]:
     for it in candidates():
         prod, test, ind = scan(it, cache)
         rows.append({**it, 'prod_leak': prod, 'test_leak': test, 'indirect': ind,
-                     'closed': not it['test_only'] and not prod and not ind})
+                     # 有 enum 兜底的列不算「值集只来自测试」：值域是库类型定的，
+                     # 流转边只是它的子集。
+                     'closed': (not it['test_only'] or bool(it.get('enum'))) and not prod and not ind})
     closed = [r for r in rows if r['closed']]
-    test_only = [r for r in rows if r['test_only']]
+    enum_covered = [r for r in rows if r['closed'] and r['test_only'] and r.get('enum')]
+    test_only = [r for r in rows if r['test_only'] and not r['closed']]
     mid = [r for r in rows if r['indirect'] and not r['test_only'] and not r['prod_leak']]
     leaky = [r for r in rows if not r['closed'] and not r['test_only'] and not r['indirect']]
     L = ['# 流转边值集闭合性（2026-11-30）', '',
          f'对 `status-flow-design` 里有值集的 {len(rows)} 列，扫一遍该服务内所有 '
          '`列 = \'字面量\'`（上下文须提到表名），检查是否全部落在迁移边值集内。'
          '生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。', '',
-         f'- 闭合 **{len(closed)} 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用',
+         f'- 闭合 **{len(closed) - len(enum_covered)} 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用',
+         f'- 枚举兜底 **{len(enum_covered)} 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定',
          f'- 值集只来自测试 **{len(test_only)} 列**：集合本身不可信，先别签',
          f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入',
          f'- 有参数化写入口 **{len(mid)} 列**：值在运行期才定（`SET col = $1`），闭合证不了', '',
          '## 闭合（可进候选）', '',
          '| 列 | 值集 | 依据服务 | 测试里出现集合外值 |', '| --- | --- | --- | --- |']
     for r in closed:
+        if r in enum_covered:      # 值域靠 enum 定，另立一节，不在流转边闭合里重报
+            continue
         extra = '、'.join(f'`{x.split(" writes ")[-1]}`' for x in r['test_leak']) or '—'
         L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | `{r['owner']}` | {extra} |")
     L.append('')
+    if enum_covered:
+        L += ['## 枚举兜底（值域由 PG enum 定，不靠流转边）', '',
+              '这几列的流转边全抽自 `tests/`，单看流转边不可信；但列上有同义的 PG enum 类型，'
+              '写入端还做过 `::<enum>::text` 转换 —— 值域在库里有定义，比任何静态扫描权威。', '',
+              '| 列 | 枚举类型 | 值集 |', '| --- | --- | --- |']
+        for r in enum_covered:
+            L.append(f"| `{r['key']}` | `{r['enum']['type']}` | {', '.join(f'`{v}`' for v in r['enum']['values'])} |")
+        L.append('')
     if test_only:
         L += ['## 值集只来自测试（不可信）', '',
               '流转边全部抽自 `tests/`，说明这几个值只是用例里写过的，不代表生产口径。'
@@ -214,7 +264,16 @@ def build() -> tuple[list[dict], str]:
         for r in mid:
             L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | "
                      + '<br>'.join(f'`{x}`' for x in r['indirect'][:3]) + ' |')
-        L.append('')
+        L += ['', '**这 2 列的实参都直接来自请求体，不是内部分支**，所以不是「再扫一遍」能定的：',
+              '',
+              '- `bi.analytics_datasources`：INSERT 走 `req.status.unwrap_or("inactive")`'
+              '（`datasource.rs:383`），探测更新走 `if ok {"active"} else {"error"}`；'
+              '外部传什么都进库。',
+              '- `core.core_plugin_instances`：心跳 `SET runtime_status = $2` 绑 `&req.status`'
+              '（`runtime.rs:271`），平台级接口、无租户上下文，同样原样落库。',
+              '',
+              '动作顺序反了：这 2 列要先在代码里加**入参白名单**（枚举或 `match` 校验），'
+              '再谈约束——先加约束是把一个裸奔接口的脏值变成 500。', '']
     L += ['## 复跑', '', '```bash',
           'python3 scripts/audit-status-flow-closure.py --write',
           'python3 scripts/audit-status-flow-closure.py --check', '```', '']

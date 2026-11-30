@@ -11,6 +11,7 @@
     "failed",
     "running"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "analytics",
    "prod_leak": [],
@@ -27,6 +28,7 @@
     "active",
     "running"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "analytics",
    "prod_leak": [],
@@ -42,15 +44,30 @@
    "table": "reports",
    "column": "status",
    "allowed": [
+    "archived",
+    "cancelled",
     "draft",
-    "published"
+    "pending",
+    "published",
+    "scheduled"
    ],
+   "enum": {
+    "type": "report_status",
+    "values": [
+     "draft",
+     "published",
+     "archived",
+     "pending",
+     "scheduled",
+     "cancelled"
+    ]
+   },
    "test_only": true,
    "owner": "analytics",
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
-   "closed": false
+   "closed": true
   },
   {
    "key": "communication.core_notification_deliveries.status",
@@ -61,6 +78,7 @@
     "failed",
     "pending"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "communication",
    "prod_leak": [],
@@ -77,6 +95,7 @@
     "active",
     "paused"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "communication",
    "prod_leak": [],
@@ -94,6 +113,7 @@
     "running",
     "stopped"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "plugin-registry",
    "prod_leak": [],
@@ -113,6 +133,7 @@
     "in_progress",
     "pending"
    ],
+   "enum": null,
    "test_only": true,
    "owner": "lims",
    "prod_leak": [],
@@ -129,6 +150,7 @@
     "active",
     "archived"
    ],
+   "enum": null,
    "test_only": true,
    "owner": "lims",
    "prod_leak": [],
@@ -145,6 +167,7 @@
     "calibrated",
     "normal"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "lims",
    "prod_leak": [
@@ -165,6 +188,7 @@
     "collected",
     "pending"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "lims",
    "prod_leak": [
@@ -189,6 +213,7 @@
     "sample_received",
     "testing"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "lims",
    "prod_leak": [],
@@ -205,6 +230,7 @@
     "assigned",
     "unused"
    ],
+   "enum": null,
    "test_only": false,
    "owner": "lims",
    "prod_leak": [],
@@ -221,6 +247,7 @@
     "abnormal",
     "normal"
    ],
+   "enum": null,
    "test_only": true,
    "owner": "mes",
    "prod_leak": [],
@@ -237,6 +264,7 @@
     "fail",
     "pass"
    ],
+   "enum": null,
    "test_only": true,
    "owner": "mes",
    "prod_leak": [
@@ -247,6 +275,6 @@
    "closed": false
   }
  ],
- "closed": 5,
- "leak": 9
+ "closed": 6,
+ "leak": 8
 }
