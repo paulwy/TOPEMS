@@ -42,6 +42,7 @@ SETTLED_NOTE = {
     'misdefault': '默认值本身是错的（默认已完成），待改起点值',
     'applied': '已冻结并应用（`20261202000015`），状态集不可再增',
     'landed': '已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项',
+    'closure': '生产代码写读闭合，已进候选迁移，不必再问业务值集',
     'dropped': '已判定为多余列',
 }
 
@@ -69,6 +70,11 @@ def load_settled() -> dict[str, str]:
             sem = c.get('semantics')
             if sem in SETTLED_NOTE:
                 done[c['key']] = sem
+    closure = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
+    if closure.exists():
+        for r in json.loads(closure.read_text(encoding='utf-8')).get('rows', []):
+            if r.get('closed'):
+                done[r['key']] = 'closure'
     applied = ROOT / 'database/migrations/20261202000015_status_frozen_terminal.sql'
     if applied.exists():
         for m in _re.finditer(r'ALTER TABLE ([a-z_]+\.[a-z_0-9]+)\s+ADD CONSTRAINT ck_[a-z_0-9]+_\w+_frozen',

@@ -33,6 +33,7 @@ UNDECIDED = ROOT / 'docs/database/status-undecided-2026-11-30.json'
 OUT_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
 OUT_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
 SIBLING = ROOT / 'docs/database/status-sibling-vocabulary-2026-11-30.json'
+CLOSURE = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
 CNAME_MAX = 63
 
 
@@ -91,19 +92,30 @@ def load_sibling_columns() -> list[dict]:
 
     这三档的共同点是「值集有代码侧依据、但还没进库」。它们跟 A/C/D 一样只是候选，
     不因为是继承来的就少一次业务确认 —— 继承错一次，整条业务链一起错。
+
+    upgrade_flow 这一档要过 `status-flow-closure` 的闭合性检查才收：流转边只覆盖
+    被迁移过的值，生产代码里还可能存在只在 WHERE 里出现的值（`quality_status = 'rejected'`）。
+    没闭合的列在这里被剔掉 —— 它的值集本身就不成立，不是「待签字」的问题。
     """
-    if not SIBLING.exists():
-        return []
-    d = json.loads(SIBLING.read_text(encoding='utf-8'))
     out = []
-    for r in d.get('rows', []):
-        if r.get('verdict') not in ('inherit_fk', 'inherit_subject', 'upgrade_flow'):
-            continue
-        if not r.get('values'):
-            continue
-        out.append({'key': r['key'], 'schema': r['schema'], 'table': r['table'],
+    closed: dict[str, dict] = {}
+    if CLOSURE.exists():
+        for r in json.loads(CLOSURE.read_text(encoding='utf-8')).get('rows', []):
+            if r.get('closed'):
+                closed[r['key']] = r
+    if SIBLING.exists():
+        d = json.loads(SIBLING.read_text(encoding='utf-8'))
+        for r in d.get('rows', []):
+            if r.get('verdict') in ('inherit_fk', 'inherit_subject'):
+                if r.get('values'):
+                    out.append({'key': r['key'], 'schema': r['schema'], 'table': r['table'],
+                                'column': r['column'],
+                                'evidence': [{'values': r['values'], 'where': r.get('why', '')}]})
+    for key, r in sorted(closed.items()):
+        out.append({'key': key, 'schema': r['schema'], 'table': r['table'],
                     'column': r['column'],
-                    'evidence': [{'values': r['values'], 'where': r.get('why', '')}]})
+                    'evidence': [{'values': r['allowed'],
+                                  'where': f"status-flow-closure（生产写读闭合，{r['owner']}）"}]})
     return out
 
 
@@ -157,6 +169,8 @@ def evidence_kind(item: dict) -> str:
         return '库列注释'
     if 'models/mod.rs' in where:
         return 'Rust 枚举'
+    if 'status-flow-closure' in where:
+        return '写读闭合'
     return '其他'
 
 
@@ -226,8 +240,8 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
         ('D 级 · 枚举已定值（%d 列）' % len(d), d,
          '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。'),
         ('S 级 · 继承或流转边（%d 列）' % len(s), s,
-         '值集来自三条路：外键父表同名列的既有词表、同主体词已确认的词表、'
-         '流转设计里已抽出的迁移边。都是代码侧依据，但都是「推出来的」，'
+         '「写读闭合」＝流转边抽出的值集，且该服务里所有 `列 = \'值\'`（生产代码，'
+         '不含 `tests/`）都落在集合内，可当闸门用；「其他」＝外键/同主体继承，'
          '确认时要核对业务语义是否真的一致。'),
     ):
         if not items:

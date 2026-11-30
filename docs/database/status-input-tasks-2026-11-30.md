@@ -1,14 +1,14 @@
 # 只写不读列的入参校验任务（2026-11-30）
 
-共 31 列，既没有代码读取比较、也没有页面渲染。这类列**不问业务**——业务看不到它，答案只能是「随便」。
+共 30 列，既没有代码读取比较、也没有页面渲染。这类列**不问业务**——业务看不到它，答案只能是「随便」。
 
 真实风险在调用方：接口传什么就写什么，而这一列没有消费者，错值永远不会暴露。所以治理动作落在**写它的那个 handler**，不是 DB 的 `CHECK`。
 
-## 一、分布：9 列有更新 handler / 14 列只在插入时写 / 8 列无写语句
+## 一、分布：8 列有更新 handler / 14 列只在插入时写 / 8 列无写语句
 
 | 类型 | 动作 |
 | --- | --- |
-| handler（9） | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
+| handler（8） | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | insert_only（14） | 插入时校验；值集确定后可加 NOT VALID 约束 |
 | none（8） | 无写语句，插入即 DB 默认值；先确认是否还有人要用，否则考虑删除 |
 
@@ -55,11 +55,10 @@
 | --- | --- | --- | --- |
 | `wms.inbound_order_items.inspection_status` | none | — | 无写语句，插入即 DB 默认值；先确认是否还有人要用，否则考虑删除 |
 
-### 消息通知（2 列）
+### 消息通知（1 列）
 
 | 列 | 类型 | 写入点 | 动作 |
 | --- | --- | --- | --- |
-| `communication.core_notification_deliveries.status` | handler | `svc/communication/src/notification.rs:6078` `retry_delivery`<br>`svc/communication/src/notification.rs:6437` `retry_all_failed` | 在该 handler 入参处限定枚举；DB 层不加 CHECK |
 | `communication.notification_channels.status` | none | — | 无写语句，插入即 DB 默认值；先确认是否还有人要用，否则考虑删除 |
 
 ### 项目管理（1 列）
@@ -107,11 +106,11 @@
 
 ## 口径
 
-31 列纯内部 = 有更新 handler 9 + 只在插入时写 14 + 无写语句 8。
+30 列纯内部 = 有更新 handler 8 + 只在插入时写 14 + 无写语句 8。
 
 这三类的处置完全不同，不能混成一句「加约束」：
 
-- `handler` 的 9 列：DB 加 `CHECK` 能兜住「代码写错」，但调用方传错值是在 handler 内部被转成合法值的可能更大，必须在入参处拦。
+- `handler` 的 8 列：DB 加 `CHECK` 能兜住「代码写错」，但调用方传错值是在 handler 内部被转成合法值的可能更大，必须在入参处拦。
 - `insert_only` 的 14 列：值只有插入那一刻决定，值集确定后加 `NOT VALID` 是安全的。
 - `none` 的 8 列：连写都没有，`CHECK` 约束永远为真（除非有人改默认值）。这类要先回答「还有人要用这列吗」，否则是死列。
 

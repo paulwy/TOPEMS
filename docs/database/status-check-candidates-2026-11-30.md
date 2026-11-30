@@ -1,6 +1,6 @@
 # 状态 CHECK 约束候选清单（2026-11-30）
 
-来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 41 列。其中 **20 列已落地**（`20261202000016`, `20261202000017`，空表上 NOT VALID + VALIDATE），剩余 21 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
+来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 37 列。其中 **20 列已落地**（`20261202000016`, `20261202000017`，空表上 NOT VALID + VALIDATE），剩余 17 列待签字。草稿在 `migrations_deferred/20261203000001_status_check_candidates.sql`。
 
 确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，有异议直接写出正确值集——不需要重新描述业务，只要纠偏。
 
@@ -53,25 +53,21 @@
 | 1 | `hrm.salary_adjustments.approval_status` | `pending`, `approved`, `rejected` | 模块常量 | `svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES` | ✅ 20261202000017 |
 | 2 | `lims.inspection_records.status` | `completed`, `needs_repair` | 模块常量 | `svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES` | ✅ 20261202000017 |
 
-## S 级 · 继承或流转边（13 列）
+## S 级 · 继承或流转边（9 列）
 
-值集来自三条路：外键父表同名列的既有词表、同主体词已确认的词表、流转设计里已抽出的迁移边。都是代码侧依据，但都是「推出来的」，确认时要核对业务语义是否真的一致。
+「写读闭合」＝流转边抽出的值集，且该服务里所有 `列 = '值'`（生产代码，不含 `tests/`）都落在集合内，可当闸门用；「其他」＝外键/同主体继承，确认时要核对业务语义是否真的一致。
 
 | # | 列 | 候选值集 | 证据类型 | 依据 | 确认 |
 | --- | --- | --- | --- | --- | --- |
-| 1 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 其他 | `流转设计里已抽出 3 条迁移边（run_comparison），值集 4 个` | ☐ |
-| 2 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 其他 | `流转设计里已抽出 2 条迁移边（pause_subscription, resume_subscription），值集 2 个` | ☐ |
-| 3 | `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | 其他 | `流转设计里已抽出 6 条迁移边（evaluate_stale_plugin_heartbeats, main, register_plugin），值集 3 个` | ☐ |
-| 4 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | 其他 | `流转设计里已抽出 2 条迁移边（assign_rfid_tag, unassign_rfid_tag），值集 2 个` | ☐ |
-| 5 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | 其他 | `流转设计里已抽出 1 条迁移边（test_equipment_inspection_record_crud），值集 2 个` | ☐ |
-| 6 | `mes.quality_records.quality_status` | `fail`, `pass` | 其他 | `流转设计里已抽出 1 条迁移边（test_quality_record_crud），值集 2 个` | ☐ |
-| 7 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
-| 8 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
-| 9 | `bi.reports.status` | `draft`, `published` | 其他 | `流转设计里已抽出 1 条迁移边（test_report_crud），值集 2 个` | ☐ |
-| 10 | `lims.inspection_tasks.status` | `completed`, `in_progress`, `pending` | 其他 | `流转设计里已抽出 2 条迁移边（test_inspection_task_crud），值集 3 个` | ☐ |
-| 11 | `lims.instruments.status` | `active`, `archived` | 其他 | `流转设计里已抽出 1 条迁移边（test_instrument_crud），值集 2 个` | ☐ |
-| 12 | `lims.qa_lab_instruments.status` | `calibrated`, `normal` | 其他 | `流转设计里已抽出 1 条迁移边（calibrate），值集 2 个` | ☐ |
-| 13 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 其他 | `流转设计里已抽出 3 条迁移边（evaluate_result, receive_sample, submit_result），值集 4 个` | ☐ |
+| 1 | `wms.outbound_order_items.packing_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
+| 2 | `wms.outbound_order_items.picking_status` | `completed`, `in_progress`, `pending` | 其他 | `同主体词的表 outbound_orders 已确认词表（来源 evidence）` | ☐ |
+| 3 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ☐ |
+| 4 | `bi.analytics_datasources.status` | `active`, `running` | 写读闭合 | `status-flow-closure（生产写读闭合，analytics）` | ☐ |
+| 5 | `communication.core_notification_deliveries.status` | `failed`, `pending` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ☐ |
+| 6 | `communication.core_notification_subscriptions.status` | `active`, `paused` | 写读闭合 | `status-flow-closure（生产写读闭合，communication）` | ☐ |
+| 7 | `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | 写读闭合 | `status-flow-closure（生产写读闭合，plugin-registry）` | ☐ |
+| 8 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ☐ |
+| 9 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | 写读闭合 | `status-flow-closure（生产写读闭合，lims）` | ☐ |
 
 ## 证据自相矛盾（1 列，不进候选）
 

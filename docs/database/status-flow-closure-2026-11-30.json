@@ -1,0 +1,232 @@
+{
+ "rows": [
+  {
+   "key": "bi.analytics_comparison_analyses.status",
+   "schema": "bi",
+   "table": "analytics_comparison_analyses",
+   "column": "status",
+   "allowed": [
+    "completed",
+    "draft",
+    "failed",
+    "running"
+   ],
+   "test_only": false,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "bi.analytics_datasources.status",
+   "schema": "bi",
+   "table": "analytics_datasources",
+   "column": "status",
+   "allowed": [
+    "active",
+    "running"
+   ],
+   "test_only": false,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "bi.reports.status",
+   "schema": "bi",
+   "table": "reports",
+   "column": "status",
+   "allowed": [
+    "draft",
+    "published"
+   ],
+   "test_only": true,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "communication.core_notification_deliveries.status",
+   "schema": "communication",
+   "table": "core_notification_deliveries",
+   "column": "status",
+   "allowed": [
+    "failed",
+    "pending"
+   ],
+   "test_only": false,
+   "owner": "communication",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "communication.core_notification_subscriptions.status",
+   "schema": "communication",
+   "table": "core_notification_subscriptions",
+   "column": "status",
+   "allowed": [
+    "active",
+    "paused"
+   ],
+   "test_only": false,
+   "owner": "communication",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "core.core_plugin_instances.runtime_status",
+   "schema": "core",
+   "table": "core_plugin_instances",
+   "column": "runtime_status",
+   "allowed": [
+    "offline",
+    "running",
+    "stopped"
+   ],
+   "test_only": false,
+   "owner": "plugin-registry",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "lims.inspection_tasks.status",
+   "schema": "lims",
+   "table": "inspection_tasks",
+   "column": "status",
+   "allowed": [
+    "completed",
+    "in_progress",
+    "pending"
+   ],
+   "test_only": true,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "lims.instruments.status",
+   "schema": "lims",
+   "table": "instruments",
+   "column": "status",
+   "allowed": [
+    "active",
+    "archived"
+   ],
+   "test_only": true,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lab_instruments.status",
+   "schema": "lims",
+   "table": "qa_lab_instruments",
+   "column": "status",
+   "allowed": [
+    "calibrated",
+    "normal"
+   ],
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [
+    "svc/lims/src/modules/statistics.rs:156 writes calibration",
+    "svc/lims/src/modules/statistics.rs:164 writes maintenance",
+    "svc/lims/src/modules/statistics.rs:172 writes disabled"
+   ],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lims_instrument_data.status",
+   "schema": "lims",
+   "table": "qa_lims_instrument_data",
+   "column": "status",
+   "allowed": [
+    "collected",
+    "pending"
+   ],
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [
+    "svc/lims/src/modules/instrument_data/statistics.rs:50 writes parsed",
+    "svc/lims/src/modules/instrument_data/statistics.rs:57 writes parse_failed",
+    "svc/lims/src/modules/instrument_data/statistics.rs:76 writes active"
+   ],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lims_pt_plans.status",
+   "schema": "lims",
+   "table": "qa_lims_pt_plans",
+   "column": "status",
+   "allowed": [
+    "evaluated",
+    "planning",
+    "sample_received",
+    "testing"
+   ],
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "lims.qa_lims_rfid_tags.status",
+   "schema": "lims",
+   "table": "qa_lims_rfid_tags",
+   "column": "status",
+   "allowed": [
+    "assigned",
+    "unused"
+   ],
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": true
+  },
+  {
+   "key": "mes.equipment_inspection_records.overall_status",
+   "schema": "mes",
+   "table": "equipment_inspection_records",
+   "column": "overall_status",
+   "allowed": [
+    "abnormal",
+    "normal"
+   ],
+   "test_only": true,
+   "owner": "mes",
+   "prod_leak": [],
+   "test_leak": [],
+   "closed": false
+  },
+  {
+   "key": "mes.quality_records.quality_status",
+   "schema": "mes",
+   "table": "quality_records",
+   "column": "quality_status",
+   "allowed": [
+    "fail",
+    "pass"
+   ],
+   "test_only": true,
+   "owner": "mes",
+   "prod_leak": [
+    "svc/mes/src/modules/anomaly_detection.rs:1206 writes rejected"
+   ],
+   "test_leak": [],
+   "closed": false
+  }
+ ],
+ "closed": 7,
+ "leak": 7
+}

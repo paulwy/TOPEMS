@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""判断「流转边推出来的值集」是不是闭合的——闭了就能当闸门，没闭就只是个猜测。
+
+为什么需要这一步
+----------------
+S 段那 11 列的值集是从 SQL 里抽的迁移边（`UPDATE ... SET status='x' WHERE status='y'`），
+比「前端配色表」硬，但只覆盖被迁移过的值。真正的问题是：代码里还可能存在
+只被 INSERT 一次、或只被 WHERE 比较、但从不出现在 SET 里的值。那些值一旦漏掉，
+约束上线就拦住它们。
+
+判据很直接：把所有对该列的等值字面量（`col = 'x'`，且上下文提到该表）都捞出来，
+如果全部落在「迁移边值集 ∪ INSERT 值 ∪ 读值」里，说明集合闭合，可以当候选；
+漏了任何一个是 `leak`，列出位置——这种列加约束就是给自己埋雷。
+
+用法
+----
+  python3 scripts/audit-status-flow-closure.py --write
+  python3 scripts/audit-status-flow-closure.py --check
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+FLOW = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
+EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
+OUT_JSON = ROOT / 'docs/database/status-flow-closure-2026-11-30.json'
+OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
+
+LIT = re.compile(r"\b([a-z_]+)\s*=\s*'([a-z][a-z0-9_]*)'")
+
+
+def rel(p: Path) -> str:
+    return str(p.relative_to(ROOT))
+
+
+def read(p: Path) -> str:
+    return p.read_text(encoding='utf-8', errors='ignore')
+
+
+def walk_rs(base: Path):
+    for dirpath, _, names in os.walk(base):
+        if '/target' in dirpath or '/.git' in dirpath:
+            continue
+        for n in names:
+            if n.endswith('.rs'):
+                yield Path(dirpath) / n
+
+
+def owners(pairs: set[tuple[str, str]]) -> dict[str, str]:
+    """按「哪个服务目录里真的引用了这张表」定 owner，`schema.table` 全名权重更高。
+
+    不用 evidence 记录的 owner，也不按 schema 投票——两者都会串：
+    `bi.reports` 与 `hrm.reports` 同名；`core` schema 只有 3 条证据，
+    众数落到 ai，而 plugin_instances 的真身在 unified-core / plugin-registry。
+    只按裸表名也会串（`reports` 在 finance 也有一张），所以全名命中记 10 分。
+    """
+    if not pairs:
+        return {}
+    full = re.compile(r'\b(' + '|'.join(sorted(re.escape(f'{s}.{t}') for s, t in pairs)) + r')\b')
+    bare = re.compile(r'\b(' + '|'.join(sorted({re.escape(t) for _, t in pairs})) + r')\b')
+    score: dict[str, dict[str, int]] = {}
+    for p in walk_rs(ROOT / 'svc'):
+        svc = p.relative_to(ROOT / 'svc').parts[0]
+        src = read(p)
+        for m in full.finditer(src):
+            score.setdefault(m.group(1), {}).setdefault(svc, 0)
+            score[m.group(1)][svc] += 10
+        for m in bare.finditer(src):
+            score.setdefault(m.group(1), {}).setdefault(svc, 0)
+            score[m.group(1)][svc] += 1
+    out = {}
+    for s, t in pairs:
+        full_sc = score.get(f'{s}.{t}', {})
+        if full_sc:
+            # 全名出现过的服务就是真身，别再叠裸表名——裸名会被同名表带偏
+            out[f'{s}.{t}'] = max(full_sc, key=full_sc.get)
+            continue
+        bare_sc = score.get(t, {})
+        if len(bare_sc) == 1:
+            out[f'{s}.{t}'] = next(iter(bare_sc))
+        # 裸名命中多个服务且没有全名线索：归属不明，留空让报告说出来
+    return out
+
+
+def candidates() -> list[dict]:
+    d = json.loads(FLOW.read_text(encoding='utf-8'))
+    rows = []
+    for c in d.get('columns', []):
+        allowed: set[str] = set(c.get('values') or [])
+        allowed |= set(c.get('insert_values') or [])
+        allowed |= set(c.get('read_values') or [])
+        for e in c.get('edges') or []:
+            for side in ('from', 'to'):
+                v = e.get(side)
+                # '*' 表示「任意前置状态」，不是值
+                if isinstance(v, str) and v and v != '*':
+                    allowed.add(v)
+        if len(allowed) < 2:
+            continue
+        schema, table, column = c['key'].split('.')
+        edges = c.get('edges') or []
+        rows.append({'key': c['key'], 'schema': schema, 'table': table,
+                     'column': column, 'allowed': sorted(allowed),
+                     # 值集若全部来自 tests/，那只是测试断言用的字面量，不代表生产写什么
+                     'test_only': bool(edges) and all('/tests/' in (e.get('where') or '') for e in edges)})
+    own = owners({(r['schema'], r['table']) for r in rows})
+    for r in rows:
+        r['owner'] = own.get(f"{r['schema']}.{r['table']}", '')
+    return rows
+
+
+def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[str], list[str]]:
+    """(生产泄漏, 测试泄漏)。生产泄漏是真缺陷；测试里的字面量只是用例数据。"""
+    owner = item['owner']
+    if not owner:
+        return ['<owner 未知，跳过扫描>'], []
+    if owner not in src_cache:
+        base = ROOT / 'svc' / owner
+        src_cache[owner] = [(rel(p), read(p)) for p in walk_rs(base)] if base.is_dir() else []
+    prod, test = [], []
+    seen: set[str] = set()
+    for path, src in src_cache[owner]:
+        is_test = '/tests/' in path or path.endswith('_test.rs')
+        for m in LIT.finditer(src):
+            if m.group(1) != item['column']:
+                continue
+            ctx = src[max(0, m.start() - 900):m.start() + 200]
+            if not re.search(rf"\b{re.escape(item['table'])}\b", ctx):
+                continue
+            v = m.group(2)
+            if v in item['allowed']:
+                continue
+            line = src[:m.start()].count('\n') + 1
+            hit = f'{path}:{line} writes {v}'
+            if v in seen:
+                continue
+            seen.add(v)
+            (test if is_test else prod).append(hit)
+    return prod, test
+
+
+def build() -> tuple[list[dict], str]:
+    cache: dict[str, list[tuple[str, str]]] = {}
+    rows = []
+    for it in candidates():
+        prod, test = scan(it, cache)
+        rows.append({**it, 'prod_leak': prod, 'test_leak': test,
+                     'closed': not it['test_only'] and not prod})
+    closed = [r for r in rows if r['closed']]
+    test_only = [r for r in rows if r['test_only']]
+    leaky = [r for r in rows if not r['closed'] and not r['test_only']]
+    L = ['# 流转边值集闭合性（2026-11-30）', '',
+         f'对 `status-flow-design` 里有值集的 {len(rows)} 列，扫一遍该服务内所有 '
+         '`列 = \'字面量\'`（上下文须提到表名），检查是否全部落在迁移边值集内。'
+         '生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。', '',
+         f'- 闭合 **{len(closed)} 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用',
+         f'- 值集只来自测试 **{len(test_only)} 列**：集合本身不可信，先别签',
+         f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入', '',
+         '## 闭合（可进候选）', '',
+         '| 列 | 值集 | 依据服务 | 测试里出现集合外值 |', '| --- | --- | --- | --- |']
+    for r in closed:
+        extra = '、'.join(f'`{x.split(" writes ")[-1]}`' for x in r['test_leak']) or '—'
+        L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | `{r['owner']}` | {extra} |")
+    L.append('')
+    if test_only:
+        L += ['## 值集只来自测试（不可信）', '',
+              '流转边全部抽自 `tests/`，说明这几个值只是用例里写过的，不代表生产口径。'
+              '这里没有「泄漏」可言——集合本身就没依据。', '',
+              '| 列 | 测试里抽到的值集 | 依据服务 | 生产代码里实际出现的值 |',
+              '| --- | --- | --- | --- |']
+        for r in test_only:
+            prod_vals = '、'.join(f'`{x.split(" writes ")[-1]}`' for x in r['prod_leak']) or '—'
+            L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | `{r['owner']}` | {prod_vals} |")
+        L.append('')
+    if leaky:
+        L += ['## 生产泄漏（先定这些值去留）', '',
+              '| 列 | 已有值集 | 生产代码里的值 |', '| --- | --- | --- |']
+        for r in leaky:
+            L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | "
+                     + '<br>'.join(f'`{x}`' for x in r['prod_leak']) + ' |')
+        L.append('')
+    L += ['## 复跑', '', '```bash',
+          'python3 scripts/audit-status-flow-closure.py --write',
+          'python3 scripts/audit-status-flow-closure.py --check', '```', '']
+    return rows, '\n'.join(L)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--write', action='store_true')
+    ap.add_argument('--check', action='store_true')
+    a = ap.parse_args()
+    rows, md = build()
+    payload = json.dumps({'rows': rows,
+                          'closed': sum(1 for r in rows if r['closed']),
+                          'leak': sum(1 for r in rows if not r['closed'])},
+                         ensure_ascii=False, indent=1) + '\n'
+    if a.check:
+        ok = OUT_JSON.exists() and OUT_MD.exists()
+        if ok and OUT_JSON.read_text(encoding='utf-8') != payload:
+            ok = False
+        if ok and OUT_MD.read_text(encoding='utf-8') != md:
+            ok = False
+        if not ok:
+            print('[flow-closure] FAIL 生成物与当前代码/流转设计不同步，重跑 --write', file=sys.stderr)
+            return 1
+        print(f"[flow-closure] PASS {len(rows)} 列（闭合 {sum(1 for r in rows if r['closed'])}）")
+        return 0
+    if a.write:
+        OUT_JSON.write_text(payload, encoding='utf-8')
+        OUT_MD.write_text(md, encoding='utf-8')
+        print(f"[flow-closure] 已写 {rel(OUT_JSON)} 与 {rel(OUT_MD)}"
+              f"（{len(rows)} 列，闭合 {sum(1 for r in rows if r['closed'])}）")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
