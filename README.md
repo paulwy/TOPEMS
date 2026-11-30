@@ -45,8 +45,8 @@
 | 后端服务（`svc/`） | **29** |
 | 前端业务模块（`module-configs/`） | **35** |
 | 前端路由 / 导航项 | **1058** / **456** |
-| 数据库迁移 active / drills / retired | **928** / **15** / **18** |
-| docs Markdown / 一级目录 | **1197** / **24** |
+| 数据库迁移 active / drills / retired | **935** / **15** / **18** |
+| docs Markdown / 一级目录 | **1202** / **24** |
 <!-- END:repo-stats -->
 
 > 逐行清单见 [docs/architecture/inventory.md](docs/architecture/inventory.md)，数字由脚本生成，勿手写。
