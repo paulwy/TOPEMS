@@ -23,6 +23,7 @@ pub mod incoming_inspection_status;
 pub mod incoming_notice_status;
 pub mod inquiry_award;
 pub mod inquiry_order;
+pub mod inquiry_quote_gap;
 pub mod inquiry_supplier;
 pub mod inventory_alert;
 pub mod inventory_ledger;
@@ -142,4 +143,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_auto_eval::create_routes())
         .merge(sourcing_rules::create_routes())
         .merge(requisition_auto_convert::create_routes())
+        .merge(inquiry_quote_gap::create_routes())
 }

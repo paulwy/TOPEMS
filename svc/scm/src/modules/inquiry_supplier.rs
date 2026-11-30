@@ -6,7 +6,8 @@
 //!
 //! 状态：invited（已邀请）→ quoted（已有报价单，读时由 `scm.supplier_quotes` 推导）
 //! / declined（已谢绝，本期保留字段，暂不外露写接口）。
-//! 只有 draft 询价可增删受邀名单，发布后名单冻结（与询价内容冻结口径一致）。
+//! 草稿可自由增删；T67 起已发布（active）的询价单允许**追加**受邀供应商——
+//! 报价家数不足最低要求时，只有能补邀才谈得上补齐；删除仍只在草稿阶段开放。
 
 use axum::{
     extract::{Extension, Path, State},
@@ -302,9 +303,9 @@ pub async fn invite_inquiry_suppliers(
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    if status != "draft" {
+    if status != "draft" && status != "active" {
         return ApiResponse::from(TopemsError::ValidationFailed(
-            "只有草稿状态的询价单可以调整受邀供应商".to_string(),
+            "只有草稿或已发布的询价单可以追加受邀供应商".to_string(),
         ));
     }
 
@@ -421,10 +422,40 @@ pub async fn remove_inquiry_supplier(
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    if status != "draft" {
+    if status != "draft" && status != "active" {
         return ApiResponse::from(TopemsError::ValidationFailed(
-            "询价单已发布，不能撤销受邀供应商".to_string(),
+            "只有草稿或已发布的询价单可以撤销受邀供应商".to_string(),
         ));
+    }
+
+    // T67：已发布后只允许撤销「还没报价」的邀请，已提交报价的不能撤
+    if status == "active" {
+        let quoted = sqlx::query_scalar::<_, bool>(only_own_schema_query!(
+            "scm",
+            r#"
+            SELECT EXISTS (
+                SELECT 1
+                FROM scm.purchase_inquiry_suppliers s
+                JOIN scm.supplier_quotes q
+                  ON q.inquiry_id = s.inquiry_id AND q.supplier_id = s.supplier_id
+                 AND q.deleted_at IS NULL AND q.status = 'submitted'
+                WHERE s.id = $1 AND s.inquiry_id = $2 AND s.tenant_id = $3::uuid
+                  AND s.deleted_at IS NULL
+            )
+            "#
+        ))
+        .bind(link_id)
+        .bind(id)
+        .bind(tenant_bind)
+        .fetch_one(&mut scope)
+        .await
+        .unwrap_or(false);
+
+        if quoted {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "该供应商已提交报价，不能撤销邀请".to_string(),
+            ));
+        }
     }
 
     let result = sqlx::query(only_own_schema_query!(

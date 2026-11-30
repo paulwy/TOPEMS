@@ -148,13 +148,18 @@ const ScmPurchaseInquiryPage: React.FC = () => {
         onChanged={() => {
           void queryClient.invalidateQueries();
         }}
+        onInviteMore={() => {
+          const current = comparisonDialog;
+          setComparisonDialog(null);
+          if (current) setSupplierDialog(current);
+        }}
       />
 
       <InquirySuppliersDialog
         open={Boolean(supplierDialog)}
         inquiryId={String(supplierDialog?.id ?? '')}
         inquiryNo={String(supplierDialog?.inquiry_no ?? '')}
-        editable={supplierDialog?.status === 'draft'}
+        editable={supplierDialog?.status === 'draft' || supplierDialog?.status === 'active'}
         onClose={() => setSupplierDialog(null)}
         onChanged={() => {
           void queryClient.invalidateQueries();

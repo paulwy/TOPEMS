@@ -24,6 +24,8 @@ import {
 import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
 import { sourcingRules } from '@/api/scm/sourcingRules';
+import { inquiryQuoteGap } from '@/api/scm/inquiryQuoteGap';
+import type { QuoteGap } from '@/api/scm/inquiryQuoteGap';
 import type { InquiryOrderSummary, InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
@@ -34,6 +36,8 @@ interface InquiryQuoteComparisonDialogProps {
   inquiryNo: string;
   onClose: () => void;
   onChanged: () => void;
+  /** 报价不足时去补邀供应商（T67） */
+  onInviteMore?: () => void;
 }
 
 const fmt = (value?: number | null, digits = 2): string =>
@@ -52,6 +56,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   inquiryNo,
   onClose,
   onChanged,
+  onInviteMore,
 }) => {
   const theme = useTheme();
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -63,6 +68,8 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const [overrideReason, setOverrideReason] = useState('');
   // T65：寻源策略里的「询价最少供应商数」，用于在定标前提示会不会被拦
   const [minSuppliers, setMinSuppliers] = useState<number | null>(null);
+  // T67：受邀名单里谁还没报价、可以补邀谁
+  const [gap, setGap] = useState<QuoteGap | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState(false);
   // T33：定标后一键落采购订单，同一询价只允许一张有效单
   const [orders, setOrders] = useState<InquiryOrderSummary[]>([]);
@@ -103,10 +110,17 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
           if (res.success && res.data) setMinSuppliers(res.data.minSuppliersForRfq);
         })
         .catch(() => setMinSuppliers(null));
+      inquiryQuoteGap
+        .get(inquiryId)
+        .then((res) => {
+          if (res.success && res.data) setGap(res.data);
+        })
+        .catch(() => setGap(null));
     } else {
       setData(null);
+      setGap(null);
     }
-  }, [load, open]);
+  }, [load, open, inquiryId]);
 
   const submittedQuotes = useMemo(
     () => (data?.quotes ?? []).filter((quote) => quote.submitted),
@@ -255,6 +269,33 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                   {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
                 </Alert>
               )}
+
+            {gap && !award && gap.invited.length > 0 && (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    受邀供应商 {gap.invited.length} 家 · 已提交 {gap.submittedSuppliers} 家
+                    {gap.missing > 0 ? ` · 还差 ${gap.missing} 家` : ' · 已达标'}
+                  </Typography>
+                  {gap.missing > 0 && onInviteMore && (
+                    <Button size='small' variant='outlined' onClick={onInviteMore}>
+                      补邀供应商
+                    </Button>
+                  )}
+                </Box>
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                  {gap.invited.map((row) => (
+                    <Chip
+                      key={row.supplierId}
+                      size='small'
+                      color={row.submitted ? 'success' : 'default'}
+                      variant={row.submitted ? 'filled' : 'outlined'}
+                      label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
+                    />
+                  ))}
+                </Box>
+              </Box>
+            )}
 
             {award && (
               <Alert
