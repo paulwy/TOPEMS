@@ -64,7 +64,14 @@ pub async fn list_users(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")));
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
     let tenant_id = claims
         .tenant_id
         .as_deref()
@@ -233,10 +240,7 @@ pub async fn list_users(
         }
         Err(e) => {
             tracing::error!("Failed to fetch users: {}", e);
-            topems_shared_core::response::error_response(
-                500,
-                "获取用户列表失败，请稍后重试",
-            )
+            topems_shared_core::response::error_response(500, "获取用户列表失败，请稍后重试")
         }
     }
 }

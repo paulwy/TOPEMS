@@ -193,7 +193,10 @@ pub(crate) async fn resolve_user_grants(
         let mut guard = cache.write().await;
         // 顺手清掉过期项，避免长期运行后 map 无限增长。
         guard.retain(|_, (at, _)| at.elapsed() < ttl);
-        guard.insert(user_id, (Instant::now(), (roles.clone(), permissions.clone())));
+        guard.insert(
+            user_id,
+            (Instant::now(), (roles.clone(), permissions.clone())),
+        );
     }
     (roles, permissions)
 }
