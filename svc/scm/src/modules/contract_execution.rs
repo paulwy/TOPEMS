@@ -101,6 +101,20 @@ pub struct ExecutionSummary {
     pub order_unlinked_amount: f64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/purchase-contracts/{id}/execution",
+    params(
+        ("id" = uuid::Uuid, Path, description = "采购合同 id"),
+    ),
+
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-contracts"
+)]
 pub async fn contract_execution(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -184,7 +198,7 @@ pub async fn contract_execution(
         supplier_name: head.try_get("supplier_name").unwrap_or_default(),
         contract_amount,
         ordered_amount: (ordered_amount * 100.0).round() / 100.0,
-        order_count: orders.len() as i64,
+        order_count: i64::try_from(orders.len()).unwrap_or(i64::MAX),
         by_status,
         remaining_amount: remaining_amount(contract_amount, ordered_amount),
         execution_rate: execution_rate(contract_amount, ordered_amount),
@@ -198,6 +212,17 @@ pub async fn contract_execution(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase:read"])),
+    path = "/api/scm/purchase-contracts/execution-summary",
+    
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/purchase-contracts"
+)]
 pub async fn execution_summary(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
