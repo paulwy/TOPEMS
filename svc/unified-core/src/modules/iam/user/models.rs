@@ -24,6 +24,8 @@ lazy_static! {
 pub struct ListUsersParams {
     pub(crate) page: Option<i64>,
     pub(crate) page_size: Option<i64>,
+    /// 关键字模糊匹配用户名 / 邮箱 / 姓名（前端用户管理页搜索框）。
+    pub(crate) search: Option<String>,
 }
 
 pub(crate) async fn record_audit_log(
