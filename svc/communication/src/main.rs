@@ -190,76 +190,76 @@ async fn main() -> anyhow::Result<()> {
         );
 
     // ===== IM 路由（需要认证） =====
-    let im_read = Router::new()
-        .route("/im/rooms", get(im::list_rooms))
-        .route("/im/rooms/{id}", get(im::get_room))
-        .route("/im/rooms/{id}/messages", get(im::get_messages))
-        .route("/im/rooms/{id}/members", get(im::list_members))
+    // 同一 path 的读/写必须在**同一个** MethodRouter 上合并：此前拆成 im_read / im_write
+    // 两个 Router 再 merge，PUT/DELETE 与 /im/rooms/search 会被覆盖成 405/误匹配 {id}。
+    let im_routes = Router::new()
+        .route("/im/rooms", get(im::list_rooms).post(im::create_room))
         .route("/im/rooms/search", get(im::search_rooms))
-        .route("/im/rooms/{id}/messages/search", get(im::search_messages))
-        .route("/im/contacts", get(im::list_contacts))
-        .route("/im/contacts/{id}", get(im::get_contact))
-        .route("/im/contact-groups", get(im::list_contact_groups))
-        .route("/im/online-status/{user_id}", get(im::get_online_status))
         .route(
-            "/im/notifications/{user_id}",
-            get(im::list_im_notifications),
+            "/im/rooms/{id}",
+            get(im::get_room)
+                .put(im::update_room)
+                .delete(im::delete_room),
         )
-        .route("/im/project-groups", get(im::list_project_groups))
-        // Location & Geofence read endpoints
-        .nest(
-            "/im",
-            Router::new()
-                .route(
-                    "/locations/rooms/{chat_id}/messages",
-                    get(im_location::list_location_messages),
-                )
-                .route("/locations/geofences", get(im_location::list_geofences))
-                .route("/locations/geofences/{id}", get(im_location::get_geofence)),
-        );
-
-    let im_write = Router::new()
-        .route("/im/rooms", post(im::create_room))
-        .route("/im/rooms/{id}", put(im::update_room))
-        .route("/im/rooms/{id}", delete(im::delete_room))
-        .route("/im/rooms/{id}/messages", post(im::send_message))
-        .route("/im/rooms/{id}/members", post(im::add_member))
-        .route("/im/rooms/{id}/members", delete(im::remove_member))
-        .route("/im/messages/{id}", put(im::update_message))
-        .route("/im/messages/{id}", delete(im::delete_message))
+        .route(
+            "/im/rooms/{id}/messages",
+            get(im::get_messages).post(im::send_message),
+        )
+        .route("/im/rooms/{id}/messages/search", get(im::search_messages))
+        .route(
+            "/im/rooms/{id}/members",
+            get(im::list_members)
+                .post(im::add_member)
+                .delete(im::remove_member),
+        )
         .route("/im/rooms/{id}/read", post(im::mark_messages_read))
         .route("/im/rooms/{id}/mute", post(im::mute_room))
         .route("/im/rooms/{id}/pin", post(im::pin_message))
-        .route("/im/contacts", post(im::add_contact))
-        .route("/im/contacts/{id}", put(im::update_contact))
-        .route("/im/contacts/{id}", delete(im::remove_contact))
-        .route("/im/contact-groups", post(im::create_contact_group))
-        .route("/im/contact-groups/{id}", put(im::update_contact_group))
-        .route("/im/contact-groups/{id}", delete(im::delete_contact_group))
-        .route("/im/project-groups", post(im::create_project_group))
-        // Location & Geofence write endpoints
-        .nest(
-            "/im",
-            Router::new()
-                .route(
-                    "/locations/message",
-                    post(im_location::send_location_message),
-                )
-                // 围栏为组织级配置（影响全员定位判定）→ 管理类；POI 搜索与位置消息属个人行为
-                .route(
-                    "/locations/geofences",
-                    admin_only(post(im_location::create_geofence)),
-                )
-                .route(
-                    "/locations/geofences/{id}",
-                    admin_only(put(im_location::update_geofence)),
-                )
-                .route(
-                    "/locations/geofences/{id}",
-                    admin_only(delete(im_location::delete_geofence)),
-                )
-                .route("/pois/search", post(im_location::unified_search_pois)),
-        );
+        .route(
+            "/im/messages/{id}",
+            put(im::update_message).delete(im::delete_message),
+        )
+        .route("/im/contacts", get(im::list_contacts).post(im::add_contact))
+        .route(
+            "/im/contacts/{id}",
+            get(im::get_contact)
+                .put(im::update_contact)
+                .delete(im::remove_contact),
+        )
+        .route(
+            "/im/contact-groups",
+            get(im::list_contact_groups).post(im::create_contact_group),
+        )
+        .route(
+            "/im/contact-groups/{id}",
+            put(im::update_contact_group).delete(im::delete_contact_group),
+        )
+        .route("/im/online-status/{user_id}", get(im::get_online_status))
+        .route("/im/notifications/{user_id}", get(im::list_im_notifications))
+        .route(
+            "/im/project-groups",
+            get(im::list_project_groups).post(im::create_project_group),
+        )
+        // Location & Geofence（原 nest("/im")，与上面的 /im/* 路由同 Router 后改为全路径注册）
+        .route(
+            "/im/locations/rooms/{chat_id}/messages",
+            get(im_location::list_location_messages),
+        )
+        .route(
+            "/im/locations/geofences",
+            get(im_location::list_geofences).merge(admin_only(post(im_location::create_geofence))),
+        )
+        .route(
+            "/im/locations/geofences/{id}",
+            get(im_location::get_geofence)
+                .merge(admin_only(put(im_location::update_geofence)))
+                .merge(admin_only(delete(im_location::delete_geofence))),
+        )
+        .route(
+            "/im/locations/message",
+            post(im_location::send_location_message),
+        )
+        .route("/im/pois/search", post(im_location::unified_search_pois));
 
     // ===== 邮件路由（需要认证） =====
     let mail_read = Router::new()
@@ -278,8 +278,7 @@ async fn main() -> anyhow::Result<()> {
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
-        .merge(im_read)
-        .merge(im_write)
+        .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
         .layer(axum::middleware::from_fn_with_state(
