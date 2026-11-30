@@ -164,6 +164,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::supplier_quota::list_materials,
         crate::modules::supplier_quota::save_allocations,
         crate::modules::supplier_quota::auto_balance,
+        crate::modules::sourcing_rules::rules_overview,
         crate::modules::sync_records::list_sync_records,
         crate::modules::sync_records::get_sync_record,
         crate::modules::sync_records::retry_sync_record,

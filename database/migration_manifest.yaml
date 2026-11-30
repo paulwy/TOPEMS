@@ -3683,3 +3683,9 @@ pending_forward_patches:
     effect: "配额演示数据（T63）：给 MAT-TEST-001 补两家供应商报价（单价/优先级不同），使配额校验与自动平衡有可操作对象"
     destructive_scan: "仅 INSERT 演示数据（同物料同供应商判重，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B407 登记：base（T63 配额演示）带入，未入 manifest/checksums"
+  - version: "20261201120000"
+    file: "database/migrations/20261201120000_flow_templates_settings_real.sql"
+    status: to_apply
+    effect: "流程模板与设置接真：新建 flow.core_workflow_templates / flow.core_flow_settings（tenant_id + RLS ENABLE/FORCE、(tenant_id, code)/(tenant_id, setting_key) 唯一、definition/value 用 jsonb）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE（rollback 段仅为注释内的示例）"
+    note: "B408 登记：base（流程模板/设置为真实现）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
