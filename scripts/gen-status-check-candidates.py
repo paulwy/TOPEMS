@@ -32,6 +32,7 @@ EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 UNDECIDED = ROOT / 'docs/database/status-undecided-2026-11-30.json'
 OUT_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
 OUT_MD = ROOT / 'docs/database/status-check-candidates-2026-11-30.md'
+SIBLING = ROOT / 'docs/database/status-sibling-vocabulary-2026-11-30.json'
 CNAME_MAX = 63
 
 
@@ -73,6 +74,27 @@ def load_contract_columns() -> list[dict]:
     return out
 
 
+def load_sibling_columns() -> list[dict]:
+    """第六轮补证的产物：同主体已确认词表、外键继承、以及流转设计里已抽出迁移边的列。
+
+    这三档的共同点是「值集有代码侧依据、但还没进库」。它们跟 A/C/D 一样只是候选，
+    不因为是继承来的就少一次业务确认 —— 继承错一次，整条业务链一起错。
+    """
+    if not SIBLING.exists():
+        return []
+    d = json.loads(SIBLING.read_text(encoding='utf-8'))
+    out = []
+    for r in d.get('rows', []):
+        if r.get('verdict') not in ('inherit_fk', 'inherit_subject', 'upgrade_flow'):
+            continue
+        if not r.get('values'):
+            continue
+        out.append({'key': r['key'], 'schema': r['schema'], 'table': r['table'],
+                    'column': r['column'],
+                    'evidence': [{'values': r['values'], 'where': r.get('why', '')}]})
+    return out
+
+
 def values_of(item: dict) -> list[str]:
     """取该列所有证据来源的并集，保持稳定顺序。"""
     seen: list[str] = []
@@ -91,7 +113,8 @@ def lit(v: str) -> str:
     return "'" + v.replace("'", "''") + "'"
 
 
-def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str:
+def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
+               s: list[dict] | None = None) -> str:
     L = ['-- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束',
          '-- 生成：python3 scripts/gen-status-check-candidates.py --write',
          '-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 13 / C 级 12）',
@@ -107,7 +130,8 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str
 
     for title, items in (('A 级 · 模块声明为该列唯一值源', a),
                          ('C 级 · 单源线索，需业务复核', c),
-                         ('D 级 · 值在枚举 DB_VALUES 里，只是没进库', d or [])):
+                         ('D 级 · 值在枚举 DB_VALUES 里，只是没进库', d or []),
+                         ('S 级 · 同主体/外键继承或流转边（第六轮补证）', s or [])):
         if not items:
             continue
         L += [f'-- {"=" * 70}', f'-- {title}（{len(items)} 列）', f'-- {"=" * 70}', '']
@@ -124,11 +148,12 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str
     return '\n'.join(L)
 
 
-def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str:
-    d = d or []
-    total = len(a) + len(c) + len(d)
+def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
+              s: list[dict] | None = None) -> str:
+    d, s = d or [], s or []
+    total = len(a) + len(c) + len(d) + len(s)
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
-         f'来自 `docs/database/status-evidence-2026-11-30.md` 的 A/C 两级，共 {total} 列。'
+         f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 {total} 列。'
          '对应草稿 `migrations_deferred/20261203000001_status_check_candidates.sql`，**尚未应用**。', '',
          '确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，'
          '有异议直接写出正确值集——不需要重新描述业务，只要纠偏。', '']
@@ -139,8 +164,11 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None) -> str:
         ('C 级 · 单源线索（12 列）', c,
          '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
         ('D 级 · 枚举已定值（%d 列）' % len(d), d,
-         '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。',
-         ),
+         '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。'),
+        ('S 级 · 继承或流转边（%d 列）' % len(s), s,
+         '值集来自三条路：外键父表同名列的既有词表、同主体词已确认的词表、'
+         '流转设计里已抽出的迁移边。都是代码侧依据，但都是「推出来的」，'
+         '确认时要核对业务语义是否真的一致。'),
     ):
         if not items:
             continue
@@ -166,7 +194,8 @@ def main() -> int:
 
     a, c = load()
     d = load_contract_columns()
-    sql, md = render_sql(a, c, d), render_md(a, c, d)
+    s = load_sibling_columns()
+    sql, md = render_sql(a, c, d, s), render_md(a, c, d, s)
 
     if args.check:
         fails = []
@@ -181,14 +210,14 @@ def main() -> int:
                 print(f'  - {f}', file=sys.stderr)
             print('[candidates] 重跑 --write', file=sys.stderr)
             return 1
-        print(f'[candidates] PASS 候选 {len(a) + len(c) + len(d)} 列与 evidence 一致')
+        print(f'[candidates] PASS 候选 {len(a) + len(c) + len(d) + len(s)} 列与 evidence 一致')
         return 0
 
     if args.write:
         OUT_SQL.parent.mkdir(exist_ok=True)
         OUT_SQL.write_text(sql, encoding='utf-8')
         OUT_MD.write_text(md, encoding='utf-8')
-        print(f'[candidates] 已写 {OUT_SQL.relative_to(ROOT)}（{len(a) + len(c) + len(d)} 列）')
+        print(f'[candidates] 已写 {OUT_SQL.relative_to(ROOT)}（{len(a) + len(c) + len(d) + len(s)} 列）')
         print(f'[candidates] 已写 {OUT_MD.relative_to(ROOT)}')
     return 0
 

@@ -183,3 +183,79 @@ ALTER TABLE lims.inspection_records
     ADD CONSTRAINT ck_inspection_records_status_sc
     CHECK (status IN ('completed', 'needs_repair')) NOT VALID;
 -- ALTER TABLE lims.inspection_records VALIDATE CONSTRAINT ck_inspection_records_status_sc;
+
+-- ======================================================================
+-- S 级 · 同主体/外键继承或流转边（第六轮补证）（12 列）
+-- ======================================================================
+
+-- bi.analytics_comparison_analyses.status  ← 流转设计里已抽出 3 条迁移边（run_comparison），值集 4 个
+ALTER TABLE bi.analytics_comparison_analyses
+    ADD CONSTRAINT ck_analytics_comparison_analyses_status_sc
+    CHECK (status IN ('completed', 'draft', 'failed', 'running')) NOT VALID;
+-- ALTER TABLE bi.analytics_comparison_analyses VALIDATE CONSTRAINT ck_analytics_comparison_analyses_status_sc;
+
+-- communication.core_notification_subscriptions.status  ← 流转设计里已抽出 2 条迁移边（pause_subscription, resume_subscription），值集 2 个
+ALTER TABLE communication.core_notification_subscriptions
+    ADD CONSTRAINT ck_core_notification_subscriptions_status_sc
+    CHECK (status IN ('active', 'paused')) NOT VALID;
+-- ALTER TABLE communication.core_notification_subscriptions VALIDATE CONSTRAINT ck_core_notification_subscriptions_status_sc;
+
+-- core.core_plugin_instances.runtime_status  ← 流转设计里已抽出 6 条迁移边（evaluate_stale_plugin_heartbeats, main, register_plugin），值集 3 个
+ALTER TABLE core.core_plugin_instances
+    ADD CONSTRAINT ck_core_plugin_instances_runtime_status_sc
+    CHECK (runtime_status IN ('offline', 'running', 'stopped')) NOT VALID;
+-- ALTER TABLE core.core_plugin_instances VALIDATE CONSTRAINT ck_core_plugin_instances_runtime_status_sc;
+
+-- lims.qa_lims_rfid_tags.status  ← 流转设计里已抽出 2 条迁移边（assign_rfid_tag, unassign_rfid_tag），值集 2 个
+ALTER TABLE lims.qa_lims_rfid_tags
+    ADD CONSTRAINT ck_qa_lims_rfid_tags_status_sc
+    CHECK (status IN ('assigned', 'unused')) NOT VALID;
+-- ALTER TABLE lims.qa_lims_rfid_tags VALIDATE CONSTRAINT ck_qa_lims_rfid_tags_status_sc;
+
+-- mes.equipment_inspection_records.overall_status  ← 流转设计里已抽出 1 条迁移边（test_equipment_inspection_record_crud），值集 2 个
+ALTER TABLE mes.equipment_inspection_records
+    ADD CONSTRAINT ck_equipment_inspection_records_overall_status_sc
+    CHECK (overall_status IN ('abnormal', 'normal')) NOT VALID;
+-- ALTER TABLE mes.equipment_inspection_records VALIDATE CONSTRAINT ck_equipment_inspection_records_overall_status_sc;
+
+-- mes.quality_records.quality_status  ← 流转设计里已抽出 1 条迁移边（test_quality_record_crud），值集 2 个
+ALTER TABLE mes.quality_records
+    ADD CONSTRAINT ck_quality_records_quality_status_sc
+    CHECK (quality_status IN ('fail', 'pass')) NOT VALID;
+-- ALTER TABLE mes.quality_records VALIDATE CONSTRAINT ck_quality_records_quality_status_sc;
+
+-- wms.outbound_order_items.picking_status  ← 同主体词的表 outbound_orders 已确认词表（来源 evidence）
+ALTER TABLE wms.outbound_order_items
+    ADD CONSTRAINT ck_outbound_order_items_picking_status_sc
+    CHECK (picking_status IN ('completed', 'in_progress', 'pending')) NOT VALID;
+-- ALTER TABLE wms.outbound_order_items VALIDATE CONSTRAINT ck_outbound_order_items_picking_status_sc;
+
+-- bi.reports.status  ← 流转设计里已抽出 1 条迁移边（test_report_crud），值集 2 个
+ALTER TABLE bi.reports
+    ADD CONSTRAINT ck_reports_status_sc
+    CHECK (status IN ('draft', 'published')) NOT VALID;
+-- ALTER TABLE bi.reports VALIDATE CONSTRAINT ck_reports_status_sc;
+
+-- lims.inspection_tasks.status  ← 流转设计里已抽出 2 条迁移边（test_inspection_task_crud），值集 3 个
+ALTER TABLE lims.inspection_tasks
+    ADD CONSTRAINT ck_inspection_tasks_status_sc
+    CHECK (status IN ('completed', 'in_progress', 'pending')) NOT VALID;
+-- ALTER TABLE lims.inspection_tasks VALIDATE CONSTRAINT ck_inspection_tasks_status_sc;
+
+-- lims.instruments.status  ← 流转设计里已抽出 1 条迁移边（test_instrument_crud），值集 2 个
+ALTER TABLE lims.instruments
+    ADD CONSTRAINT ck_instruments_status_sc
+    CHECK (status IN ('active', 'archived')) NOT VALID;
+-- ALTER TABLE lims.instruments VALIDATE CONSTRAINT ck_instruments_status_sc;
+
+-- lims.qa_lab_instruments.status  ← 流转设计里已抽出 1 条迁移边（calibrate），值集 2 个
+ALTER TABLE lims.qa_lab_instruments
+    ADD CONSTRAINT ck_qa_lab_instruments_status_sc
+    CHECK (status IN ('calibrated', 'normal')) NOT VALID;
+-- ALTER TABLE lims.qa_lab_instruments VALIDATE CONSTRAINT ck_qa_lab_instruments_status_sc;
+
+-- lims.qa_lims_pt_plans.status  ← 流转设计里已抽出 3 条迁移边（evaluate_result, receive_sample, submit_result），值集 4 个
+ALTER TABLE lims.qa_lims_pt_plans
+    ADD CONSTRAINT ck_qa_lims_pt_plans_status_sc
+    CHECK (status IN ('evaluated', 'planning', 'sample_received', 'testing')) NOT VALID;
+-- ALTER TABLE lims.qa_lims_pt_plans VALIDATE CONSTRAINT ck_qa_lims_pt_plans_status_sc;
