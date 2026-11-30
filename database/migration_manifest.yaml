@@ -3617,12 +3617,12 @@ pending_forward_patches:
     effect: "补计量单位字典种子：向 master_data.uoms 写入 PCS/EA/SET/KG 等 20 余条标准单位（租户 000...001，表不存在时跳过）"
     destructive_scan: "仅 INSERT 种子数据（带 to_regclass 守卫与幂等写法）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B396 登记：base cff028f53（计量单位字典）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201080000"
-    file: "database/migrations/20261201080000_scm_inventory_demo_seed.sql"
+  - version: "20261201990000"
+    file: "database/migrations/20261201990000_scm_inventory_demo_seed.sql"
     status: to_apply
     effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
     destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
-    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，最终落 20261201080000（见 B402/B403）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
+    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
   - version: "20261201020000"
     file: "database/migrations/20261201020000_scm_mrp_plans.sql"
     status: to_apply
@@ -3659,3 +3659,15 @@ pending_forward_patches:
     effect: "库存台账页面菜单落库（T59）：向 public.core_menus 注册 /scm/inventory-ledger（GlobalLayoutV3 会按 code 二次过滤，缺菜单则入口不渲染）"
     destructive_scan: "仅 INSERT 菜单（幂等判重）；无 DELETE/TRUNCATE/DROP"
     note: "B403 登记：base（T59 库存台账）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push。**同批修正了它本身的前向缺陷**：原文件把 scm_analytics 分组 id 写死成某个库的 uuid，而 `20260724000005_seed_module_menus.sql` 里分组是 gen_random_uuid() 抽的，全新库必然 `core_menus_group_id_fkey` 违反（drill 实测 FAIL）；另外原语句没写 tenant_id，会插出 `(NULL, code)` 的行、绕开 `(tenant_id, code)` 唯一键。改为按 (tenant_id, code) 现场查分组、并显式写 tenant_id。该迁移在任何库都尚未 applied，改内容安全。"
+  - version: "20261201080000"
+    file: "database/migrations/20261201080000_scm_delivery_receipt_demo.sql"
+    status: to_apply
+    effect: "送货预约到货闭环演示数据（T60）：补一条 confirmed 采购订单 + 已审批送货预约，使「到货入库」有可收货对象"
+    destructive_scan: "仅 INSERT 演示数据（按单号/预约号 + tenant_id 判重）；无 DELETE/TRUNCATE/DROP"
+    note: "B404 登记：base（T60 送货预约到货闭环）带入，未入 manifest/checksums；同批把本轮库存种子第四次后移到 20261201990000（见 B397）"
+  - version: "20261201090000"
+    file: "database/migrations/20261201090000_scm_supplier_admission_link.sql"
+    status: to_apply
+    effect: "供应商准入单增加指向正式供应商档案的字段（T61）：准入「激活」后能真正写进供应商主数据"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 带 WHERE 守卫的回填；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B405 登记：base（T61 准入→档案关联）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"

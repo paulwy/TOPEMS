@@ -383,6 +383,8 @@ fn get_f64(values: &HashMap<String, String>, key: &str, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
+#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::as_conversions)]
+// 策略阈值是「天数 / 小时数 / 百分位」量级的整数，f64 往返无损
 fn get_i64(values: &HashMap<String, String>, key: &str, default: i64) -> i64 {
     get_f64(values, key, default as f64).round() as i64
 }
@@ -651,6 +653,16 @@ async fn count_impact(
 }
 
 /// 四组策略 + 影响面。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/settings/policy",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/settings-policy"
+)]
 pub async fn get_policy(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -730,6 +742,19 @@ pub async fn get_policy(
 }
 
 /// 保存一组策略（整组校验，任一不合法整组不落库）。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:purchase:write"])),
+    path = "/api/scm/settings/policy/{scope}",
+    params(
+        ("scope" = String, Path, description = "策略范围"),
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/settings-policy"
+)]
 pub async fn update_policy(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -956,6 +981,16 @@ pub async fn confirm_block_reason(
 }
 
 /// 按当前分级分数线列出供应商档位。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/settings/policy/supplier-tiers",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/settings-policy"
+)]
 pub async fn list_supplier_tiers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
