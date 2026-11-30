@@ -1663,3 +1663,16 @@ base 在这几小时里连续推了四个提交，每落一次都要重跑「重
 - `check-request-txn` bare_txn **1713**（scm 263）、`check-scope-api` OK
 - `cargo clippy --workspace --all-targets -- -D warnings`：**0 error**
 - 全量冒烟：**1403 条 OK=1311 / SOFT=91 / FAIL=0 / SKIP=1 / DEGRADED=0，判定 OK**；服务日志 `ERROR` **0**
+
+**九、再跟一层 base（`6936aff5d`：T56 合同执行 + T57 采购订单转入库 + shared-core `error_response`）**
+
+1. **3 条新契约缺口，全是「有实现、没注解」**：
+   - `GET /api/scm/purchase-contracts/execution-summary`、`GET /api/scm/purchase-contracts/{id}/execution`（`contract_execution.rs`）
+   - `GET /api/scm/purchase-orders/inbound-overview`（`po_inbound.rs`）
+
+   三个 handler 都在、路由也挂上了，但**一条 `#[utoipa::path]` 都没有**，spec 里完全查不到；前端 `contractExecution.ts` / `purchaseOrder.ts` 已经按这三条在调。按真实路由补注解（security 对齐 `ModulePermission::PurchaseOrderRead → scm:read`），并在 `scm/src/modules/openapi.rs` 登记。补完 spec 3754 → 3757 生成端点，恢复 pruned ops 后 **3882 paths / 5254 ops**。
+2. **库存演示种子二次改号**：上一版把它从 `20261201020000` 挪到 `20261201040000`，base 这一轮正好把 T56 的 `20261201040000_scm_contract_execution_demo.sql` 放到了同一个空号上 → `validate.sh` 直接报 `Duplicate migration version 20261201040000`。再挪到 **`20261201060000_scm_inventory_demo_seed.sql`**（排在 T56/T57 之后，语义上也不该抢在它们的演示数据前面），B397 的 note 里把「改号两次」的经过写清楚，不粉饰。同时登记 B400（T56 演示合同 + 两条明细 + 回填 `contract_id`）、B401（T57 三张 approved 采购单）。manifest 现为 registered 351 / disk 941，`--check` 无漂移，validate 0 error / 4 warning（既有）。
+3. **RLS 策略快照落后于迁移**：`drill:anchor` 在干净库上跑出 `scm.mrp_plans` 多一张表 + 一条 `rls_tenant_isolation`（base T51 建表时带的策略，快照没跟着更新，829/891 → 830/892）。按脚本规定入口 `MIGRATION_DRILL_WRITE_POLICY_SNAPSHOT=1` 重生成快照，diff 逐条 review 只多这一张表、策略表达式与其它表逐字一致 → 与迁移同批提交；随后普通模式复跑 drill:anchor **PASS（333s 写入态 / 复跑见日志）**，菜单权限码 341 条全命中。
+4. **clippy**：`contract_execution.rs` 的 `orders.len() as i64` 触发 `cast_possible_wrap` + `as_conversions` → 改 `i64::try_from(...).unwrap_or(i64::MAX)`；其余 0 报。
+5. **终态（base `6936aff5d`）**：spec **3882 / 5254**；契约 **4865 调用 / 4596 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**（4596+19+250=4865）；`request-txn` bare_txn **1719**（scm 269）；冒烟 **1405 条 OK=1313 / SOFT=91 / FAIL=0 / SKIP=1**，判定 OK；服务日志 `ERROR` 0。
+6. **如实留缺口**：T56/T57 的两条演示数据迁移（`20261201040000` / `20261201050000`）和库存种子（`20261201060000`）在本机 dev 库仍是 `to_apply`，**未在本地库执行**（drill 只在一次性演练库里验证过前向可执行）。要让合同页/转入库页真有数据，需要在 dev 库跑一次 `apply-forward`，这一步是数据写入，等确认后再做。
