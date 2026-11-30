@@ -1381,3 +1381,11 @@ pre-push:
       tags: database
       glob: '{svc/wms/**,scripts/audit-wms-post-commit-publish.py}'
       run: python3 scripts/audit-wms-post-commit-publish.py --check
+
+    # [Gate PLUGIN-TOKEN] 插件注册令牌结构性回归：读了 PLUGIN_REGISTRATION_TOKEN 的注册方必须发
+    # X-Plugin-Token 头，校验方必须保持「强制开关 / 请求头校验 / 无令牌即拒绝」。
+    # 部署侧是否已开强制属于生产窗口事项，此处只判结构，不阻塞未开窗口的环境。
+    plugin-token-enforce:
+      tags: security
+      glob: '{svc/*/src/**/*_plugin.rs,svc/plugin-registry/**,deploy/docker/docker-compose.yml,deploy/k8s/**,scripts/audit-plugin-token-enforce.py}'
+      run: python3 scripts/audit-plugin-token-enforce.py --readiness
