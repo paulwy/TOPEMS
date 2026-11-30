@@ -3658,4 +3658,4 @@ pending_forward_patches:
     status: to_apply
     effect: "库存台账页面菜单落库（T59）：向 public.core_menus 注册 /scm/inventory-ledger（GlobalLayoutV3 会按 code 二次过滤，缺菜单则入口不渲染）"
     destructive_scan: "仅 INSERT 菜单（幂等判重）；无 DELETE/TRUNCATE/DROP"
-    note: "B403 登记：base（T59 库存台账）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+    note: "B403 登记：base（T59 库存台账）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push。**同批修正了它本身的前向缺陷**：原文件把 scm_analytics 分组 id 写死成某个库的 uuid，而 `20260724000005_seed_module_menus.sql` 里分组是 gen_random_uuid() 抽的，全新库必然 `core_menus_group_id_fkey` 违反（drill 实测 FAIL）；另外原语句没写 tenant_id，会插出 `(NULL, code)` 的行、绕开 `(tenant_id, code)` 唯一键。改为按 (tenant_id, code) 现场查分组、并显式写 tenant_id。该迁移在任何库都尚未 applied，改内容安全。"
