@@ -289,6 +289,10 @@ STATUS_CONST_OBJ = re.compile(r'(?:export\s+)?const\s+(\w*(?:STATUS|STATE)\w*)\s
 STATUS_CONST_ARR = re.compile(r'(?:export\s+)?const\s+(\w*(?:STATUS|STATE)\w*)\s*(?::[^=]+)?=\s*\[([^\[\]]*)\]', re.S)
 FE_NOISE = {'label', 'color', 'value', 'primary', 'success', 'warning', 'default', 'error',
             'info', 'secondary', 'text', 'title', 'icon'}
+# MUI 颜色名。`STATUS_COLOR_MAP` 这类对象是「状态值 → 颜色」的映射，键才是状态值；
+# 但 success / error / warning 这些词同时是状态名又是颜色名，按 FE_NOISE 一律剔键
+# 会把 rd.builds 的 success 状态整条抹掉，生成出一个会拒绝合法值的候选。
+PALETTE = {'default', 'primary', 'secondary', 'success', 'error', 'warning', 'info', 'text', 'inherit'}
 
 
 def scan_frontend(tables: set[str], ref_map: dict[str, list[str]]) -> list[dict]:
@@ -306,27 +310,45 @@ def scan_frontend(tables: set[str], ref_map: dict[str, list[str]]) -> list[dict]
         stem = singular(base).split('_')[-1] if '_' in base else singular(base)
         if len(stem) < 4:
             continue
-        values, where = set(), ''
+        values, wheres = set(), []
         for f in files:
             src = read(os.path.join(ROOT, f))
             fname = os.path.basename(f).lower()
             for m in STATUS_CONST_OBJ.finditer(src):
                 if stem not in m.group(1).lower() and stem not in fname:
                     continue
-                got = [v for v in re.findall(r'["\']?([a-z][a-z0-9_]*)["\']?\s*:', m.group(2))
-                       if v not in FE_NOISE]
+                pairs = re.findall(r'["\']?([A-Za-z][A-Za-z0-9_]*)["\']?\s*:\s*["\']([A-Za-z][A-Za-z0-9_]*)["\']',
+                                   m.group(2))
+                is_palette = bool(pairs) and all(v.lower() in PALETTE for _, v in pairs)
+                if is_palette:
+                    # 「状态 → 颜色」映射：键是值集，值只是配色，校验方向反过来用。
+                    got = [k for k, _ in pairs if not k.isupper()]
+                    got = [v for v in (x.lower() for x in got) if re.fullmatch(r'[a-z][a-z0-9_]*', v)]
+                else:
+                    got = [v for v in re.findall(r'["\']?([a-z][a-z0-9_]*)["\']?\s*:', m.group(2))
+                           if v not in FE_NOISE]
                 if len(got) >= 2:
                     values |= set(got)
-                    where = where or f'{f}#{m.group(1)}'
+                    wheres.append((f'{f}#{m.group(1)}', set(got)))
             for m in STATUS_CONST_ARR.finditer(src):
                 if stem not in m.group(1).lower() and stem not in fname:
                     continue
                 got = re.findall(r"value:\s*'([a-z][a-z0-9_]*)'", m.group(2))
                 if len(got) >= 2:
                     values |= set(got)
-                    where = where or f'{f}#{m.group(1)}'
+                    wheres.append((f'{f}#{m.group(1)}', set(got)))
         if values:
-            out.append({'table': key, 'values': sorted(values), 'where': where, 'note': '前端状态常量'})
+            # 值集是多源并集，where 也必须写全——只记第一个来源会让人以为值集来自那一个常量。
+            uniq = sorted({w for w, _ in wheres})
+            # 两个来源的值集互不包含＝前端自己都没定下来（rd.deploys 就是这样：
+            # release.ts 按 active/inactive/archived，deploy.ts 还留着 success/failed）。
+            # 这种并集不能当候选：合出来的集合两个页面都不认。
+            sets = [s for _, s in wheres if s]
+            conflict = any(not (a <= b or b <= a) for i, a in enumerate(sets) for b in sets[i + 1:])
+            out.append({'table': key, 'values': sorted(values),
+                        'where': ' + '.join(uniq),
+                        'note': '前端源冲突' if conflict else '前端状态常量',
+                        **({'conflict': True} if conflict else {})})
     return out
 
 
@@ -454,6 +476,32 @@ def classify(evidence: list[dict], ui_hit: str, col_shown: bool, table: str) -> 
     return 'E2_table_unused'
 
 
+def frontend_const_values(path: str, name: str) -> set[str] | None:
+    """从单个前端文件里取某个 STATUS/STATE 常量的值集，供 --check 复核。
+
+    抽取规则必须和 scan_frontend 保持一致：`X_COLOR_MAP` 是「状态 → 颜色」，
+    键才是值集。两条路径用了不同规则的话，门禁会把正确的写法和自己判成不一致。
+    """
+    full = os.path.join(ROOT, path)
+    if not os.path.isfile(full):
+        return None
+    src = read(full)
+    for m in STATUS_CONST_OBJ.finditer(src):
+        if m.group(1) != name:
+            continue
+        pairs = re.findall(r'["\']?([A-Za-z][A-Za-z0-9_]*)["\']?\s*:\s*["\']([A-Za-z][A-Za-z0-9_]*)["\']',
+                           m.group(2))
+        if pairs and all(v.lower() in PALETTE for _, v in pairs):
+            got = [re.sub(r'(?<!^)(?=[A-Z])', '_', k).lower() for k, _ in pairs if not k.isupper()]
+            return {v for v in got if re.fullmatch(r'[a-z][a-z0-9_]*', v)}
+        return {v for v in re.findall(r'["\']?([a-z][a-z0-9_]*)["\']?\s*:', m.group(2))
+                if v not in FE_NOISE}
+    for m in STATUS_CONST_ARR.finditer(src):
+        if m.group(1) == name:
+            return set(re.findall(r"value:\s*'([a-z][a-z0-9_]*)'", m.group(2)))
+    return None
+
+
 def verify_doc() -> int:
     """--check：JSON 里记录的每条证据必须仍然成立（文件在、enum 在、值集未变）。
 
@@ -500,6 +548,26 @@ def verify_doc() -> int:
                     if missing:
                         fails.append(f"{it['key']}: {enum} 已不含 {','.join(missing)}（文档 "
                                      f"{','.join(e['values'])}）")
+                elif '#' in where:
+                    # 前端常量证据：原来只查了「文件在」，常量被改名/改值都不会报。
+                    # 结果就是页面换了值域、文档里的候选仍在等人签字。
+                    # 值集是多源并集，所以校验也必须按并集比——逐源比会把正确结果判成缺值。
+                    total: set[str] = set()
+                    for part in where.split(' + '):
+                        fp, _, const = part.partition('#')
+                        got = frontend_const_values(fp, const)
+                        if got is None:
+                            fails.append(f"{it['key']}: {part} 里找不到该常量")
+                            continue
+                        total |= got
+                    missing = [v for v in e['values'] if v not in total]
+                    extra = sorted(total - set(e['values']))
+                    if missing:
+                        fails.append(f"{it['key']}: 前端常量已不含 {','.join(missing)}"
+                                     f"（文档 {','.join(e['values'])}）")
+                    if extra:
+                        # 代码多出来的值同样要报：候选少了值，签下去就是拒绝合法写入。
+                        fails.append(f"{it['key']}: 前端常量新增 {','.join(extra)} 未进文档")
     # A 级的词表还必须与写入代码一致：模块说一套、SQL 写另一套时，这份词表不能用
     for key, bad in scan_write_literals(groups.get('A_confirmed', [])).items():
         fails.append(f'{key}: 写入 SQL 出现词表外字面量 → {bad[0]}')
@@ -577,7 +645,8 @@ def main() -> int:
         key = f"{e['table']}.status"
         if key in idx:
             evidence[key].append({'key': key, 'values': e['values'], 'where': e['where'],
-                                  'note': e['note'], 'src': 'S4_前端CONFIG'})
+                                  'note': e['note'], 'src': 'S4_前端CONFIG',
+                                  **({'conflict': True} if e.get('conflict') else {})})
 
     ui = scan_ui_presence([(c['schema'], c['table'], c['column']) for c in cols])
     groups = collections.defaultdict(list)

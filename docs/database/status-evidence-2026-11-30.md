@@ -49,8 +49,8 @@ D/E1/E2 三级按「界面上能不能看到」区分，回答成本依次降低
 | `gis.locations.status` | `available`, `partial`, `full`, `inactive` | S2_枚举名匹配 · `svc/wms/src/modules/location_status.rs:15::LocationStatus` — 枚举名匹配，同属 wms |
 | `integration.erp_connections.last_sync_status` | `running`, `success`, `failed` | S3_历史候选DDL · `docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql` —  |
 | `integration.external_erp_staging.process_status` | `pending`, `processing`, `success`, `failed` | S5_列注释 · `pg col_description` — 处理状态：pending/processing/success/failed |
-| `rd.builds.status` | `failed`, `pending`, `running` | S4_前端CONFIG · `apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP` — 前端状态常量 |
-| `rd.deploys.status` | `active`, `archived`, `failed`, `inactive`, `pending`, `running` | S4_前端CONFIG · `apps/web/src/schemas/rd/deploy.ts#STATUS_COLOR_MAP` — 前端状态常量 |
+| `rd.builds.status` | `failed`, `pending`, `running`, `success` | S4_前端CONFIG · `apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP` — 前端状态常量 |
+| `rd.deploys.status` | `active`, `archived`, `failed`, `inactive`, `pending`, `running`, `success` | S4_前端CONFIG · `apps/web/src/schemas/rd/deploy.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/deploy.ts#STATUS_LABEL_MAP + apps/web/src/schemas/rd/release.ts#DEPLOY_STATUS_COLOR_MAP` — 前端源冲突 |
 | `wms.batches.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | S3_历史候选DDL · `docs/database/wms-batch-status-check-candidates-2026-11-22.sql` —  |
 | `wms.inventory.quality_status` | `qualified`, `unqualified`, `pending` | S2_枚举名匹配 · `svc/wms/src/modules/inventory_quality_status.rs:11::InventoryQualityStatus` — 枚举名匹配，同属 wms |
 | `wms.serial_numbers.quality_status` | `pending`, `inspecting`, `qualified`, `unqualified` | S3_历史候选DDL · `docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql` —  |

@@ -36,9 +36,21 @@ SIBLING = ROOT / 'docs/database/status-sibling-vocabulary-2026-11-30.json'
 CNAME_MAX = 63
 
 
-def load() -> tuple[list[dict], list[dict]]:
+def load() -> tuple[list[dict], list[dict], list[dict]]:
+    """A/C 两级，外加「证据自相矛盾」的一小撮单独拎出来。
+
+    前端两个文件对同一列给出互不包含的值集时（rd.deploys：发布页按 active/inactive/archived，
+    配置页还留着 success/failed/running），并集是两个页面都不认的第三种集合。
+    把它们混在候选里，等于拿一个错误的闸门去等业务签字。
+    """
     d = json.loads(EVIDENCE.read_text(encoding='utf-8'))
-    return d.get('A_confirmed', []), d.get('C_single', [])
+    c_ok, conflicts = [], []
+    for item in d.get('C_single', []):
+        if any(ev.get('conflict') for ev in item.get('evidence', [])):
+            conflicts.append(item)
+        else:
+            c_ok.append(item)
+    return d.get('A_confirmed', []), c_ok, conflicts
 
 
 DB_VALUES_RE = re.compile(r"DB_VALUES:\s*&'static\s*\[&'static\s*str\]\s*=\s*&\[([^\]]*)\]")
@@ -128,6 +140,26 @@ def cname(item: dict) -> str:
     return f"ck_{item['table']}_{item['column']}_sc"[:CNAME_MAX]
 
 
+def evidence_kind(item: dict) -> str:
+    """这一列的值集是从哪类证据得来的——决定它能不能不签字直接落地。
+
+    A/B 段都有「代码里写死的唯一值源」，这一类是可以机械判定的；其余三类
+    只是「有人这么设计过」或「页面这么显示」，照抄就等于把设计意图当成已实现事实。
+    """
+    where = (item.get('evidence') or [{}])[0].get('where', '')
+    if '_status.rs' in where or 'DB_VALUES' in where:
+        return '模块常量'
+    if '-check-candidates-' in where:
+        return '历史草案'
+    if 'STATUS_COLOR_MAP' in where or 'STATUS_LABEL_MAP' in where:
+        return '前端表'
+    if 'col_description' in where:
+        return '库列注释'
+    if 'models/mod.rs' in where:
+        return 'Rust 枚举'
+    return '其他'
+
+
 def lit(v: str) -> str:
     return "'" + v.replace("'", "''") + "'"
 
@@ -163,6 +195,7 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
                 continue
             mark = f'  -- ✅ 已落地（{done[it["key"]]}）' if it['key'] in done else ''
             L.append(f"-- {it['key']}  ← {it['evidence'][0]['where'] if it.get('evidence') else '?'}{mark}")
+            L.append(f"--   证据类型：{evidence_kind(it)}")
             L.append(f"ALTER TABLE {it['schema']}.{it['table']}")
             L.append(f"    ADD CONSTRAINT {cname(it)}")
             L.append(f"    CHECK ({it['column']} IN ({', '.join(lit(v) for v in vals)})) NOT VALID;")
@@ -172,8 +205,9 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
 
 
 def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
-              s: list[dict] | None = None, done: dict[str, str] | None = None) -> str:
-    d, s, done = d or [], s or [], done or {}
+              s: list[dict] | None = None, done: dict[str, str] | None = None,
+              conflicts: list[dict] | None = None) -> str:
+    d, s, done, conflicts = d or [], s or [], done or {}, conflicts or []
     total = len(a) + len(c) + len(d) + len(s)
     vers = ', '.join(f'`{v}`' for v in sorted(set(done.values())))
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
@@ -187,7 +221,7 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
     for title, items, note in (
         ('A 级 · 可直接点头（%d 列）' % len(a), a,
          '模块头声明「该列唯一值源」，且归属服务的写入 SQL 里没有词表外字面量（已机械校验）。'),
-        ('C 级 · 单源线索（12 列）', c,
+        ('C 级 · 单源线索（%d 列）' % len(c), c,
          '只有一个来源给出值集，没有第二个来源交叉验证。业务确认时请多看一眼是否有遗漏值。'),
         ('D 级 · 枚举已定值（%d 列）' % len(d), d,
          '这些列的值在 `*_status.rs` 的 `DB_VALUES` 里写死了，SQL 只是没写死。'),
@@ -199,13 +233,32 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
         if not items:
             continue
         L += [f'## {title}', '', note, '',
-              '| # | 列 | 候选值集 | 依据 | 确认 |', '| --- | --- | --- | --- | --- |']
+              '| # | 列 | 候选值集 | 证据类型 | 依据 | 确认 |', '| --- | --- | --- | --- | --- | --- |']
         for i, it in enumerate(items, 1):
             vals = ', '.join(f'`{v}`' for v in values_of(it))
             where = it['evidence'][0]['where'] if it.get('evidence') else '—'
             done_mark = f'✅ {done[it["key"]]}' if it['key'] in done else '☐'
-            L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` | {done_mark} |")
+            L.append(f"| {i} | `{it['key']}` | {vals} | {evidence_kind(it)} | `{where}` | {done_mark} |")
         L.append('')
+
+    if conflicts:
+        L += ['## 证据自相矛盾（%d 列，不进候选）' % len(conflicts), '',
+              '同一列在前端多个文件里的常量互不包含，并集是两个页面都不认的第三种集合。'
+              '这类列先生成不出闸门——先把页面统一，再回来看值集。', '',
+              '| # | 列 | 并集（不可用） | 冲突来源 |', '| --- | --- | --- | --- |']
+        for i, it in enumerate(conflicts, 1):
+            vals = ', '.join(f'`{v}`' for v in values_of(it))
+            where = it['evidence'][0]['where'] if it.get('evidence') else '—'
+            L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` |")
+        L.append('')
+
+    L += ['## 证据类型说明', '',
+          '- **模块常量**：`*_status.rs` 里的 `DB_VALUES`，代码写死的唯一值源。A/B 批已落地的全是这一类。',
+          '- **历史草案**：`docs/database/*-check-candidates-2026-11-22.sql`，上一轮的设计目标，未实施。'
+          '照抄前必须复核前提——这些草案假设的旧约束（如 `ck_batches_status_standard`）现在库里已不存在。',
+          '- **前端表**：`STATUS_COLOR_MAP` / `STATUS_LABEL_MAP`，页面只对认识的键配色，'
+          '未知值降级 `default` 而不报错，因此它证明「页面见过这些值」，不证明「只有这些值」。',
+          '- **库列注释 / Rust 枚举**：单点信息，无第二来源交叉。', '']
 
     L += ['## 复跑', '', '```bash', 'python3 scripts/gen-status-check-candidates.py --write',
           'python3 scripts/gen-status-check-candidates.py --check', '```', '',
@@ -219,11 +272,12 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     args = ap.parse_args()
 
-    a, c = load()
+    a, c, conflicts = load()
     d = load_contract_columns()
     s = load_sibling_columns()
     done = load_applied()
-    sql, md = render_sql(a, c, d, s, done), render_md(a, c, d, s, done)
+    sql = render_sql(a, c, d, s, done)
+    md = render_md(a, c, d, s, done, conflicts)
 
     if args.check:
         fails = []

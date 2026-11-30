@@ -829,9 +829,10 @@
      "values": [
       "failed",
       "pending",
-      "running"
+      "running",
+      "success"
      ],
-     "where": "apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP",
+     "where": "apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP",
      "note": "前端状态常量",
      "src": "S4_前端CONFIG"
     }
@@ -854,11 +855,13 @@
       "failed",
       "inactive",
       "pending",
-      "running"
+      "running",
+      "success"
      ],
-     "where": "apps/web/src/schemas/rd/deploy.ts#STATUS_COLOR_MAP",
-     "note": "前端状态常量",
-     "src": "S4_前端CONFIG"
+     "where": "apps/web/src/schemas/rd/deploy.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/deploy.ts#STATUS_LABEL_MAP + apps/web/src/schemas/rd/release.ts#DEPLOY_STATUS_COLOR_MAP",
+     "note": "前端源冲突",
+     "src": "S4_前端CONFIG",
+     "conflict": true
     }
    ],
    "ui": "apps/web/src/components/rd/RsDeployPage.tsx",
