@@ -31,6 +31,10 @@ no_evidence，一律推给业务。但这批列里有相当一部分在代码里
   S4 前端配置     apps/web 中直接引用该表的文件里的 STATUS/STATE 常量对象
   S5 列注释       pg col_description 里写了取值的（如 "success/failed"）
 
+A 级还要额外过一道「写入自洽」：模块声明了词表，但写入 SQL 里如果还写着词表外的裸字面量，
+说明声明与使用点已经脱节，这份词表不能算数，直接降 B 交业务裁定。判定只在「同一段 SQL 上下文
+里出现过该表名」时生效，否则 `status = 'active'` 这种会到处误命中。
+
 用法
 ----
   python3 scripts/audit-status-evidence.py                      # 只打印分层摘要
@@ -370,6 +374,37 @@ def scan_ui_presence(keys: list[tuple[str, str, str]]) -> dict[str, tuple[str, b
 
 # ---------------------------------------------------------------- 汇总
 
+def scan_write_literals(items: list[dict]) -> dict[str, list[str]]:
+    """写入自洽校验：模块声明了词表，但写入 SQL 里如果还写着词表外的裸字面量，那份词表就是假的。
+
+    只在「同一段 SQL 上下文里出现过该表名」时才计入 —— `status = 'active'` 这种在别的表的
+    语句里到处都是，不限定表名会把噪声当成证据（第一版就是这么误报 2 条的）。
+    """
+    if not items:
+        return {}
+    cache = {}
+    for svc in {it['owner'] for it in items if it['owner']}:
+        files = walk_sources('.rs', (f'svc/{svc}',))
+        cache[svc] = [(rel(p), read(p)) for p in files]
+    out = {}
+    for it in items:
+        allowed = set()
+        for e in it['evidence']:
+            allowed |= set(e['values'])
+        bad = []
+        for path, src in cache.get(it['owner'], []):
+            for m in re.finditer(rf"\b{re.escape(it['column'])}\s*=\s*'([a-z][a-z0-9_]*)'", src):
+                ctx = src[max(0, m.start() - 900):m.start() + 200]
+                if not re.search(rf'\b{re.escape(it["table"])}\b', ctx):
+                    continue
+                if m.group(1) not in allowed:
+                    line = src[:m.start()].count('\n') + 1
+                    bad.append(f'{path}:{line} 写了 {m.group(1)}')
+        if bad:
+            out[it['key']] = bad
+    return out
+
+
 def classify(evidence: list[dict], ui_hit: str, col_shown: bool, table: str) -> str:
     if table.startswith('_deprecated_'):
         return 'X_deprecated'
@@ -439,6 +474,10 @@ def verify_doc() -> int:
                     if missing:
                         fails.append(f"{it['key']}: {enum} 已不含 {','.join(missing)}（文档 "
                                      f"{','.join(e['values'])}）")
+    # A 级的词表还必须与写入代码一致：模块说一套、SQL 写另一套时，这份词表不能用
+    for key, bad in scan_write_literals(groups.get('A_confirmed', [])).items():
+        fails.append(f'{key}: 写入 SQL 出现词表外字面量 → {bad[0]}')
+
     if fails:
         print(f'[evidence] FAIL {len(fails)} 处证据与代码脱节：', file=sys.stderr)
         for f in fails:
@@ -525,6 +564,19 @@ def main() -> int:
                           'ui': ui_hit, 'ui_column_shown': col_shown,
                           'owner': owner.get(f"{c['schema']}.{c['table']}", '')})
 
+    # A 级还要过一道写入自洽：模块声明的词表，写入 SQL 里必须真的只用这些值。
+    # 出现词表外字面量说明「声明」与「使用点」已经脱节，那份词表不能算数，降 B 由业务裁定。
+    offenders = scan_write_literals(groups.get('A_confirmed', []))
+    if offenders:
+        keep = []
+        for it in groups.get('A_confirmed', []):
+            if it['key'] in offenders:
+                it['write_offenders'] = offenders[it['key']]
+                groups['B_conflict'].append(it)
+            else:
+                keep.append(it)
+        groups['A_confirmed'] = keep
+
     order = ['A_confirmed', 'B_conflict', 'C_single', 'D_has_ui_column',
              'E1_table_live_column_unused', 'E2_table_unused', 'X_deprecated']
     print(f'[evidence] no_evidence {len(cols)} 列')
@@ -540,7 +592,8 @@ def main() -> int:
 
 
 HEAD = {
-    'A_confirmed': ('A 级 · 代码侧明确声明', '命中状态模块的「该列唯一值源」声明，或多个独立来源给出一致值集。'
+    'A_confirmed': ('A 级 · 代码侧明确声明', '命中状态模块的「该列唯一值源」声明，或多个独立来源给出一致值集，'
+                                          '且写入 SQL 里没有词表外的裸字面量（写入自洽已校验）。'
                                           '这是代码当前的口径，业务点头即可并入词表；但这不等于业务真相，'
                                           '确认时请顺带核一眼「代码现在的口径是否就是业务要的口径」。'),
     'B_conflict': ('B 级 · 来源冲突', '多个来源都有值但互不一致。**不能用任何一方的值直接加约束**，'
