@@ -14,22 +14,11 @@ export type {
   SelectOption,
 } from './common';
 
-export type {
-  User,
-  Role,
-  Permission,
-  LoginRequest,
-  LoginResponse,
-  AuthState,
-} from './auth';
+export type { User, Role, Permission, LoginRequest, LoginResponse, AuthState } from './auth';
 
 export { mapApiUserToUser } from './auth';
 
-export type {
-  Department,
-  Position,
-  UserPosition,
-} from './org';
+export type { Department, Position, UserPosition } from './org';
 
 export type {
   DashboardStats,
@@ -243,9 +232,7 @@ export type {
   ProjectSettlementItem,
 } from './hrm-finance';
 
-export type {
-  MenuItem,
-} from './ui';
+export type { MenuItem } from './ui';
 
 export type {
   CrudListParams,
@@ -304,11 +291,7 @@ export type {
   NotificationStatus as NotificationStatusType,
 } from './notification';
 
-export type {
-  FileInfo,
-  FileUploadResult,
-  FileDownloadResult,
-} from './file';
+export type { FileInfo, FileUploadResult, FileDownloadResult } from './file';
 
 export {
   SupplierStatus,
@@ -322,17 +305,9 @@ export {
   mapMobileSupplierToCore,
 } from './supplier';
 
-export type {
-  SupplierCore,
-  CreateSupplierRequest,
-  UpdateSupplierRequest,
-  SupplierSync,
-} from './supplier';
+export type { SupplierCore, CreateSupplierRequest, UpdateSupplierRequest, SupplierSync } from './supplier';
 
-export type {
-  DictItem,
-  DictType,
-} from './dict';
+export type { DictItem, DictType } from './dict';
 
 export {
   BusinessStatusCode,
@@ -354,34 +329,39 @@ export {
   getAllStatusOptions,
 } from './business-status';
 
+export type { StatusConfig } from './business-status';
+
+// 状态词表：基元枚举（跨表复用）+ 库内 CHECK 约束注册表（生成物，P3-15）
+export {
+  ACTIVE_INACTIVE,
+  LIFECYCLE,
+  LIFECYCLE_STATE,
+  APPROVAL,
+  TASK_PROGRESS,
+  STATUS_PRIMITIVES,
+  isActiveInactive,
+  isApprovalStatus,
+  isTaskProgress,
+} from './status-vocabulary';
 export type {
-  StatusConfig,
-} from './business-status';
+  ActiveInactive,
+  LifecycleStatus,
+  LifecycleStateStatus,
+  ApprovalStatus,
+  TaskProgressStatus,
+  StatusPrimitiveName,
+} from './status-vocabulary';
+export { STATUS_CONSTRAINTS, STATUS_ENUM_TYPES, UNCONSTRAINED_STATUS_COLUMNS } from './status-registry.generated';
+export type { StatusTable, StatusValueOf } from './status-registry.generated';
 
 // OpenAPI 自动生成类型（从后端 schema 自动生成，消除类型漂移）
-export type {
-  ApiPaths,
-  ApiComponents,
-  ApiOperations,
-} from './generated';
+export type { ApiPaths, ApiComponents, ApiOperations } from './generated';
 
 // OpenAPI 生成类型封装层（按模块命名空间导出，方便业务使用）
-export type {
-  IamTypes,
-  HrmTypes,
-  FinanceTypes,
-  MasterDataTypes,
-  QmsTypes,
-  MesTypes,
-  CommonTypes,
-} from './generated';
+export type { IamTypes, HrmTypes, FinanceTypes, MasterDataTypes, QmsTypes, MesTypes, CommonTypes } from './generated';
 
 // 类型桥接工具（连接生成类型与手写业务类型）
-export {
-  defineApiSchema,
-  createTypedApiClient,
-  typeCheck,
-} from './typeBridge';
+export { defineApiSchema, createTypedApiClient, typeCheck } from './typeBridge';
 
 export type {
   ApiSchemaMapping,
@@ -403,18 +383,10 @@ export {
   camelToSnake,
 } from './openapi-adapter';
 
-export type {
-  FieldMapping,
-  Adapt,
-  AdaptedKeys,
-} from './openapi-adapter';
+export type { FieldMapping, Adapt, AdaptedKeys } from './openapi-adapter';
 
 // OpenAPI 绑定工具（V72 A4 — 按 OperationId 绑定 query/request/response 类型）
-export {
-  toOpenApiParams,
-  toOpenApiRequestBody,
-  fromOpenApiResponse,
-} from './api-binding-tools';
+export { toOpenApiParams, toOpenApiRequestBody, fromOpenApiResponse } from './api-binding-tools';
 
 export type {
   OpenApiOperation,

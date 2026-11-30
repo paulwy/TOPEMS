@@ -367,7 +367,7 @@ pre-commit:
     # 背景：20261201020000 撞号导致后者永久静默漏跑、SCM 五个库存页空集——纯静态门禁当时全绿。
     migration-state:
       tags: database migrations
-      glob: "{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}"
+      glob: '{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}'
       run: python3 scripts/audit_migration_state.py --gate
 
     # [Gate PERM-3WAY] 权限码三端对账（2026-11-30）：BE 强制点 ↔ FE 声明 ↔ DB core_permissions。
@@ -376,7 +376,7 @@ pre-commit:
     # 离线时以 FE 生成块（≡迁移）为权威代理；连库校验在 pre-push 的 perm-3way-db。
     perm-3way:
       tags: permission security
-      glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
+      glob: '{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}'
       run: python3 scripts/audit_permission_consistency.py --gate
 
     # [Gate MODULE-TIER] tier 词表唯一：basic/standard/enterprise，域级只由 DOMAIN_TIER_MAP 决定
@@ -386,6 +386,24 @@ pre-commit:
         STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^apps/web/src/(module-configs/|routes/|config/moduleTiers\.ts)' || true)
         [ -z "$STAGED" ] && exit 0
         node scripts/check-module-tier-vocabulary.mjs --gate
+
+    # [Gate STATUS-ENUM] 状态词表 ≡ 库内 CHECK 约束（P3-15）
+    # 触发：catalog / 词表 / 分类表 / 生成物变动。修复：node scripts/gen-status-registry.mjs --write
+    status-enum:
+      tags: frontend database
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(docs/database/status-check-catalog\.json|scripts/ci/status-set-classification\.json|packages/shared-types/src/(status-vocabulary|status-registry\.generated|business-status)\.ts|scripts/gen-status-registry\.mjs)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/check-status-enums.mjs --gate
+
+    # [Gate TIME-BIND] 时间列 String 绑定缺陷只许降（P3-15）
+    # 触发：svc/ 下 .rs 变更。inspector 为启发式下界，不是唯一依据
+    time-binding:
+      tags: backend database
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/check-time-binding.mjs --gate
 
     # [Gate API-DOMAIN] 一个后端域 = 一个前端 api 目录（禁别名目录/别名客户端/死目录）
     api-domain:
@@ -626,7 +644,7 @@ pre-commit:
     # 改目录/生成物/脚本任一未同步重生成即阻断。
     status-codegen:
       tags: database frontend status
-      glob: "{docs/database/status-check-catalog.json,scripts/ci/gen-finance-status.mjs,apps/web/src/components/finance/generated/financeStatus.ts}"
+      glob: '{docs/database/status-check-catalog.json,scripts/ci/gen-finance-status.mjs,apps/web/src/components/finance/generated/financeStatus.ts}'
       run: node scripts/ci/gen-finance-status.mjs --check
 
     # [Gate STATUS-CATALOG] W5-B：DB CHECK 状态目录必须与本地库一致。
@@ -637,14 +655,14 @@ pre-commit:
     # 连接解析统一走 scripts/ci/lib/db-target.mjs（诊断：--hook status-catalog --explain）。
     status-catalog:
       tags: database status
-      glob: "{docs/database/status-check-catalog.json,database/migrations/**,svc/*/migrations/**}"
+      glob: '{docs/database/status-check-catalog.json,database/migrations/**,svc/*/migrations/**}'
       run: node scripts/ci/dump-status-checks.mjs --check --changed-only
 
     # [Gate STATUS-PALETTE] W5-B B20：Rust 状态值必须有前端色板，防止展示退化为灰色。
     # 改色板或盘点产物任一未同步重生成即阻断；新增 Rust 状态未登记色板也会阻断。
     status-palette:
       tags: frontend status
-      glob: "{apps/web/src/utils/status.ts,docs/database/status-code-inventory.json}"
+      glob: '{apps/web/src/utils/status.ts,docs/database/status-code-inventory.json}'
       run: node scripts/ci/dump-status-code-inventory.mjs --check --strict-palette
 
     # [Gate STATUS-ENUM-CONTRACT] 2026-11-24：代码 DB_VALUES ↔ DB CHECK 值集逐条断言。
@@ -652,7 +670,7 @@ pre-commit:
     # 改约束、改常量、改契约任一未同步即阻断。
     status-enum-contract:
       tags: database status rust
-      glob: "{docs/database/status-enum-db-contract.json,scripts/ci/check-status-enum-contract.mjs,svc/finance/src/modules/*status*.rs,svc/finance/src/modules/decision_v60.rs,svc/finance/src/modules/risk_v54.rs,svc/finance/src/modules/settlement_v55.rs,svc/finance/src/modules/treasury_v58.rs,svc/master-data/src/modules/disaster_v56.rs,lib/shared-db/src/audit.rs}"
+      glob: '{docs/database/status-enum-db-contract.json,scripts/ci/check-status-enum-contract.mjs,svc/finance/src/modules/*status*.rs,svc/finance/src/modules/decision_v60.rs,svc/finance/src/modules/risk_v54.rs,svc/finance/src/modules/settlement_v55.rs,svc/finance/src/modules/treasury_v58.rs,svc/master-data/src/modules/disaster_v56.rs,lib/shared-db/src/audit.rs}'
       run: node scripts/ci/check-status-enum-contract.mjs
 
     # [Gate STATUS-QUEUE] 2026-11-24：无约束队列口径 v2 必须与盘点/台账同步。
@@ -660,7 +678,7 @@ pre-commit:
     # 改 inventory、台账 db_constraint、候选 DDL 或脚本任一未重生成即阻断。
     status-queue:
       tags: database status
-      glob: "{docs/database/status-db-check-queue-2026-11-21.json,scripts/ci/status-db-check-queue.mjs,docs/database/status-code-inventory.json,docs/database/status-db-check-mappings.json,docs/database/finance-status-check-candidates-2026-11-21.sql}"
+      glob: '{docs/database/status-db-check-queue-2026-11-21.json,scripts/ci/status-db-check-queue.mjs,docs/database/status-code-inventory.json,docs/database/status-db-check-mappings.json,docs/database/finance-status-check-candidates-2026-11-21.sql}'
       run: node scripts/ci/status-db-check-queue.mjs --check
 
     # [Gate PROD-CONFIG] 2026-11-24：生产配置三源冲突（env / compose / pgbouncer.ini）必须可断言。
@@ -668,7 +686,7 @@ pre-commit:
     #      示例配置与实配是否漂移。任一回退即阻断提交。
     prod-config:
       tags: config deploy
-      glob: "{config/env/.env.production.template,config/production.yaml.example,config/database.toml,deploy/docker/docker-compose.yml,deploy/docker/pgbouncer/pgbouncer.ini,deploy/docker/pgbouncer/render-userlist.sh,deploy/k8s/base/*.yaml,scripts/ci/check-prod-config.mjs}"
+      glob: '{config/env/.env.production.template,config/production.yaml.example,config/database.toml,deploy/docker/docker-compose.yml,deploy/docker/pgbouncer/pgbouncer.ini,deploy/docker/pgbouncer/render-userlist.sh,deploy/k8s/base/*.yaml,scripts/ci/check-prod-config.mjs}'
       run: node scripts/ci/check-prod-config.mjs
 
     # [Gate TWS] 零租户写入源头扫描（2026-11-16 接入；2026-11-24 WRITE 清零后转阻断）
@@ -795,7 +813,7 @@ pre-push:
     # 有 DSN 但运行时缺失 / 旧租户回潮 / 组悬空 / 全局重复 → 阻断 push（说明迁移未 apply 或补种漏项）。
     menu-db-verify:
       tags: database frontend menu
-      glob: "{apps/web/src/module-configs/**,database/migrations/*menu*.sql,database/init/**,scripts/audit_menu_consistency.py}"
+      glob: '{apps/web/src/module-configs/**,database/migrations/*menu*.sql,database/init/**,scripts/audit_menu_consistency.py}'
       run: |
         if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
           printf '\033[33m[Gate MN-DB] SKIP\033[0m 未配置 DSN（TOPEMS_AUDIT_DSN / DATABASE_URL / .env），跳过连库菜单校验\n'
@@ -807,7 +825,7 @@ pre-push:
     # 只在能连库时生效（同 menu-db-verify 口径），无 DSN 时 SKIP+WARN 不阻断团队流。
     migration-state-db:
       tags: database migrations
-      glob: "{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}"
+      glob: '{database/migrations/**,database/drills/**,scripts/audit_migration_state.py}'
       run: |
         if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
           printf '\033[33m[Gate MIG-STATE-DB] SKIP\033[0m 未配置 DSN，跳过迁移账本连库校验\n'
@@ -819,7 +837,7 @@ pre-push:
     # 无 DSN 时 SKIP+WARN（与 menu-db-verify 口径一致），有 DSN 但存在 BE 引用缺失码即阻断。
     perm-3way-db:
       tags: permission security database
-      glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
+      glob: '{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}'
       run: |
         if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
           printf '\033[33m[Gate PERM-3WAY-DB] SKIP\033[0m 未配置 DSN，跳过权限码连库校验\n'
@@ -834,14 +852,14 @@ pre-push:
     # 被账号计费卡住从未真正启动，问题长期未暴露。此闸门把两者对齐成静态阻断。
     docker-build-context:
       tags: config docker
-      glob: "{Cargo.toml,deploy/docker/**,svc/**/Dockerfile,apps/**/Dockerfile,.dockerignore,scripts/ci/check-docker-build-context.py}"
+      glob: '{Cargo.toml,deploy/docker/**,svc/**/Dockerfile,apps/**/Dockerfile,.dockerignore,scripts/ci/check-docker-build-context.py}'
       run: python3 scripts/ci/check-docker-build-context.py
 
     # [Gate MWP] 单体/独立部署写门配平：独立部署有 require_module_write 时，
     # 单体 *_real_module.rs 必须同步，防止 W1-3 的只读用户越权写入复现。
     module-write-parity:
       tags: rust config
-      glob: "{svc/*/src/main.rs,svc/server/src/modules/*_real_module.rs,scripts/ci/check-module-write-parity.mjs}"
+      glob: '{svc/*/src/main.rs,svc/server/src/modules/*_real_module.rs,scripts/ci/check-module-write-parity.mjs}'
       run: node scripts/ci/check-module-write-parity.mjs
 
     # [Gate SPE] SEARCH_PATH 环境变量零容忍：禁止读写进程级 SEARCH_PATH
@@ -897,7 +915,7 @@ pre-push:
     # 本闸门 fail-closed，不得用 --no-verify 绕过。
     migration-drill-anchor:
       tags: database migrations
-      glob: "{database/migrations/**,database/baseline/**,database/rls_policy_expected.json,scripts/ci/check-rls-policy-snapshot.mjs,scripts/ci/check-menu-permission-codes.mjs,scripts/ci/gen-rls-policy-snapshot.mjs,scripts/ci/lib/rls-policy-snapshot.mjs,scripts/ci/lib/db-target.mjs,scripts/dev/run-migration-drill.sh,scripts/migration/apply-forward.sh}"
+      glob: '{database/migrations/**,database/baseline/**,database/rls_policy_expected.json,scripts/ci/check-rls-policy-snapshot.mjs,scripts/ci/check-menu-permission-codes.mjs,scripts/ci/gen-rls-policy-snapshot.mjs,scripts/ci/lib/rls-policy-snapshot.mjs,scripts/ci/lib/db-target.mjs,scripts/dev/run-migration-drill.sh,scripts/migration/apply-forward.sh}'
       run: bash scripts/dev/run-migration-drill.sh anchor
 
     # [Gate B12/U9.5] 配置三方一致性（秒级）：services.yaml ↔ ports.env ↔ nginx map
