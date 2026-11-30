@@ -70,6 +70,7 @@ pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
 pub mod supplier_onboarding;
 pub mod supplier_product;
+pub mod supplier_quality_alert;
 pub mod supplier_quota;
 pub mod supplier_quote_status;
 pub mod supplier_status;
@@ -141,6 +142,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inspection_consistency::create_routes())
         .merge(incoming_return_order::create_routes())
         .merge(quality_loss_ledger::create_routes())
+        .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
         .merge(incoming_inspection::create_routes())

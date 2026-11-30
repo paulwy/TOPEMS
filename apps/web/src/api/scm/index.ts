@@ -10,6 +10,7 @@ import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
 import { incomingReturnApi } from './incomingReturn';
 import { qualityLossApi } from './qualityLoss';
+import { supplierQualityAlertApi } from './supplierQualityAlert';
 export type {
   InspectionConsistencyItem,
   InspectionConsistencyOverview,
@@ -74,6 +75,13 @@ export type {
   SupplierLossRow,
   MaterialLossRow,
 } from './qualityLoss';
+export { supplierQualityAlertApi } from './supplierQualityAlert';
+export type {
+  SupplierAlertOverview,
+  SupplierAlertRow,
+  SupplierAlertSummary,
+  SyncQualityScoreResult,
+} from './supplierQualityAlert';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';
 export { deliveryAppointmentApi } from './deliveryAppointment';
@@ -171,6 +179,7 @@ export const scmApi = {
   incomingInspections: incomingInspectionApi,
   incomingReturns: incomingReturnApi,
   qualityLoss: qualityLossApi,
+  supplierQualityAlerts: supplierQualityAlertApi,
   inspectionRecords: inspectionRecordApi,
   inventoryTurnover: inventoryTurnoverApi,
   dashboardSummary: dashboardSummaryApi,

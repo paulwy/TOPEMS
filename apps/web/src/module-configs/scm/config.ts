@@ -212,6 +212,7 @@ export const SCM_PATHS = {
   incomingInspections: '/scm/incoming-inspections',
   incomingReturns: '/scm/incoming-returns',
   qualityLoss: '/scm/quality-loss',
+  supplierQualityAlerts: '/scm/supplier-quality-alerts',
   settingSourcingStrategy: '/scm/setting/sourcing-strategy',
   settingQuotaTemplate: '/scm/setting/quota-template',
   settingPurchaseThreshold: '/scm/setting/purchase-threshold',
@@ -551,6 +552,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
     {
+      path: SCM_PATHS.supplierQualityAlerts,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierQualityAlertPage'),
+        'ScmSupplierQualityAlertPage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-quality-alerts',
+      title: i18n.t('scm.nav.scm-supplier-quality-alerts'),
+      titleKey: 'scm.nav.scm-supplier-quality-alerts',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    {
       path: SCM_PATHS.settingSourcingStrategy,
       element: lazyWithRetry(
         () => import('@/components/scm/setting/SourcingStrategyPage'),
@@ -882,6 +898,17 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'process',
       description: i18n.t('scm.nav.scm-quality-loss_desc'),
+    },
+    {
+      code: 'scm-supplier-quality-alerts',
+      label: i18n.t('scm.nav.scm-supplier-quality-alerts'),
+      labelKey: 'scm.nav.scm-supplier-quality-alerts',
+      icon: 'ShieldAlert',
+      path: SCM_PATHS.supplierQualityAlerts,
+      permission: 'scm:purchase_order:read',
+      order: 11,
+      group: 'process',
+      description: i18n.t('scm.nav.scm-supplier-quality-alerts_desc'),
     },
     {
       code: 'scm-sourcing-strategy',
