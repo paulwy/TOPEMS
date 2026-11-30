@@ -54,17 +54,17 @@ pub struct ExportParams {
 
 #[derive(Serialize, Clone)]
 pub struct AddressbookEntry {
-    id: String,
-    contact_type: String,
-    name: String,
-    code: Option<String>,
-    position: Option<String>,
-    email: Option<String>,
-    phone: Option<String>,
-    department_id: Option<String>,
-    department_name: Option<String>,
-    department_code: Option<String>,
-    status: String,
+    pub id: String,
+    pub contact_type: String,
+    pub name: String,
+    pub code: Option<String>,
+    pub position: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub department_id: Option<String>,
+    pub department_name: Option<String>,
+    pub department_code: Option<String>,
+    pub status: String,
     created_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -571,95 +571,89 @@ fn escape_csv(s: &str) -> String {
     }
 }
 
-/// 轻量兜底 handler：通讯录子资源（收藏/分组/标签/导入导出任务/批量/去重合并等）
-/// 前端契约已定义但后端尚无对应表与实现，统一返回空成功信封，避免裸 404（待上游支持）。
-async fn stub_pending_upstream() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({ "items": [], "total": 0 }),
-        "该功能待上游支持",
-    )
+/// CSV 转义（对外暴露给社交层的导出任务复用）。
+pub(crate) fn escape_csv_pub(s: &str) -> String {
+    escape_csv(s)
 }
 
-/// 批量删除通讯录（前端契约：POST /addressbook/batch/delete）
-/// 通讯录批量删除依赖上游通讯录主表，当前统一返回空信封 {"items":[],"total":0}。
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/batch/delete",
-    tag = "AddressBook",
-    request_body = serde_json::Value,
-    responses((status = 200, description = "空信封（待上游支持）", body = ApiResponse<serde_json::Value>)),
-)]
-pub async fn batch_delete_doc() -> ApiResponse<serde_json::Value> {
-    stub_pending_upstream().await
-}
-
-/// 执行导入（前端契约：POST /addressbook/import/execute）
-/// 导入执行依赖上游异步任务队列，当前统一返回空信封。
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/import/execute",
-    tag = "AddressBook",
-    request_body = serde_json::Value,
-    responses((status = 200, description = "空信封（待上游支持）", body = ApiResponse<serde_json::Value>)),
-)]
-pub async fn import_execute_doc() -> ApiResponse<serde_json::Value> {
-    stub_pending_upstream().await
-}
-
-/// 上述待上游支持端点的路由组（死代码端点轻量兜底）。
-fn stub_routes() -> Router<ApiState> {
+/// 通讯录社交层路由（分组 / 收藏 / 标签 / 导入导出任务 / 批量 / 重复检测）。
+///
+/// 历史：这 40 个端点曾由 `stub_routes()` 统一返回 `{"items":[],"total":0}`，
+/// 让调用方无法区分「没有数据」与「功能不存在」。现在：
+///   * 能落到 ERP 数据模型的部分（分组/收藏/标签/任务/批量/查重）真实现；
+///   * 需要写 HRM 员工主数据或跨服务授权模型的部分（共享、导入执行、批量改删、合并）
+///     显式 501 并写明依赖，见 `addressbook_graph`。
+fn social_routes() -> Router<ApiState> {
+    use crate::modules::addressbook_graph as g;
     use axum::routing::{delete, get, post, put};
-    let s = stub_pending_upstream;
     Router::new()
-        // 收藏 / 共享
-        .route("/addressbook/favorites", post(s))
-        .route("/addressbook/favorites/{id}", delete(s))
-        .route("/addressbook/favorites/sort", post(s))
-        .route("/addressbook/shared/{id}", get(s).delete(s))
-        .route("/addressbook/contacts/{id}/shared-with", get(s))
+        // 收藏
+        .route("/addressbook/favorites", get(g::list_favorites).post(g::add_favorite))
+        .route("/addressbook/favorites/sort", post(g::sort_favorites))
+        .route("/addressbook/favorites/{id}", delete(g::delete_favorite))
+        // 共享（501：无授权模型）
+        .route("/addressbook/shared/{id}", get(g::list_shared).delete(g::revoke_shared))
+        .route("/addressbook/contacts/{id}/shared-with", get(g::shared_with))
         // 分组
-        .route("/addressbook/groups/{id}", get(s).put(s).delete(s))
-        .route("/addressbook/groups", post(s))
-        .route("/addressbook/groups/tree", get(s))
+        .route("/addressbook/groups", post(g::create_group))
+        .route("/addressbook/groups/tree", get(g::group_tree))
+        .route("/addressbook/groups/sort-batch", post(g::sort_groups_batch))
+        .route("/addressbook/groups/move", post(g::move_groups))
+        .route(
+            "/addressbook/groups/{id}",
+            get(g::get_group).put(g::update_group).delete(g::delete_group),
+        )
         .route(
             "/addressbook/groups/{id}/contacts",
-            get(s).post(s).delete(s),
+            get(g::list_group_contacts)
+                .post(g::add_group_contacts)
+                .delete(g::remove_group_contacts),
         )
-        .route("/addressbook/groups/{id}/contacts/batch", post(s))
-        .route("/addressbook/groups/{id}/contacts/{cid}", delete(s))
-        .route("/addressbook/groups/{id}/sort", put(s))
-        .route("/addressbook/groups/sort-batch", post(s))
-        .route("/addressbook/groups/{id}/sharees", get(s))
-        .route("/addressbook/groups/{id}/share", post(s))
-        .route("/addressbook/groups/{id}/share/{sid}", delete(s))
-        .route("/addressbook/groups/{id}/copy", post(s))
-        .route("/addressbook/groups/move", post(s))
+        .route("/addressbook/groups/{id}/contacts/batch", post(g::batch_add_group_contacts))
+        .route("/addressbook/groups/{id}/contacts/{cid}", delete(g::remove_group_contact))
+        .route("/addressbook/groups/{id}/sort", put(g::sort_group_contacts))
+        .route("/addressbook/groups/{id}/sharees", get(g::group_sharees))
+        .route("/addressbook/groups/{id}/share", post(g::share_group))
+        .route("/addressbook/groups/{id}/share/{sid}", delete(g::unshare_group))
+        .route("/addressbook/groups/{id}/copy", post(g::copy_group))
         // 导入 / 导出任务
-        .route("/addressbook/import/template", get(s))
-        .route("/addressbook/import/validate", post(s))
-        .route("/addressbook/import/execute", post(s))
-        .route("/addressbook/import/tasks", get(s))
-        .route("/addressbook/import/tasks/{id}", get(s).delete(s))
-        .route("/addressbook/export/contacts", post(s))
-        .route("/addressbook/export/tasks", get(s))
-        .route("/addressbook/export/tasks/{id}", get(s))
-        // 批量操作
-        .route("/addressbook/batch/update", post(s))
-        .route("/addressbook/batch/delete", post(s))
-        .route("/addressbook/batch/tags", post(s))
-        .route("/addressbook/batch/groups", post(s))
-        // 去重 / 合并
-        .route("/addressbook/contacts/duplicates", get(s))
-        .route("/addressbook/contacts/merge", post(s))
+        .route("/addressbook/import/template", get(g::import_template))
+        .route("/addressbook/import/validate", post(g::validate_import))
+        .route("/addressbook/import/execute", post(g::import_execute))
+        .route("/addressbook/import/tasks", get(g::list_import_tasks))
+        .route(
+            "/addressbook/import/tasks/{id}",
+            get(g::get_import_task).delete(g::delete_import_task),
+        )
+        .route("/addressbook/export/contacts", post(g::export_contacts_task))
+        .route("/addressbook/export/tasks", get(g::list_export_tasks))
+        .route("/addressbook/export/tasks/{id}", get(g::get_export_task))
+        // 批量
+        .route("/addressbook/batch/update", post(g::batch_update))
+        .route("/addressbook/batch/delete", post(g::batch_delete))
+        .route("/addressbook/batch/tags", post(g::batch_tags))
+        .route("/addressbook/batch/groups", post(g::batch_groups))
+        // 查重 / 合并
+        .route("/addressbook/contacts/duplicates", get(g::find_duplicates))
+        .route("/addressbook/contacts/merge", post(g::merge_contacts))
         // 标签
-        .route("/addressbook/tags", post(s))
-        .route("/addressbook/tags/{id}", get(s).put(s).delete(s))
-        .route("/addressbook/tags/{id}/contacts", get(s).post(s))
-        .route("/addressbook/tags/{id}/contacts/{cid}", delete(s))
-        .route("/addressbook/contacts/{id}/tags", get(s).post(s).delete(s))
-        .route("/addressbook/contacts/{id}/tags/{tid}", delete(s))
+        .route("/addressbook/tags", get(g::list_tags).post(g::create_tag))
+        .route(
+            "/addressbook/tags/{id}",
+            get(g::get_tag).put(g::update_tag).delete(g::delete_tag),
+        )
+        .route(
+            "/addressbook/tags/{id}/contacts",
+            get(g::list_tag_contacts).post(g::add_tag_contacts),
+        )
+        .route("/addressbook/tags/{id}/contacts/{cid}", delete(g::remove_tag_contact))
+        .route(
+            "/addressbook/contacts/{id}/tags",
+            get(g::list_contact_tags)
+                .post(g::add_contact_tags)
+                .delete(g::clear_contact_tags),
+        )
+        .route("/addressbook/contacts/{id}/tags/{tid}", delete(g::remove_contact_tag))
 }
 
 pub fn create_routes() -> Router<ApiState> {
@@ -672,7 +666,7 @@ pub fn create_routes() -> Router<ApiState> {
             axum::routing::get(get_department_tree),
         )
         .route("/addressbook/export", axum::routing::get(export_contacts))
-        .merge(stub_routes())
+        .merge(social_routes())
 }
 
 #[cfg(test)]
