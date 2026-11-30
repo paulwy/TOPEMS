@@ -75,19 +75,16 @@ pub async fn list_users(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return topems_shared_core::response::error_response(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant read scope: {}", e);
-            return Json(topems_shared_core::response::error_value(
+            return topems_shared_core::response::error_response(
                 500,
                 "获取用户列表失败：缺少租户上下文",
-            ));
+            );
         }
     };
 
