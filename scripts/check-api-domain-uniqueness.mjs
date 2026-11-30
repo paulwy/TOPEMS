@@ -55,6 +55,7 @@ const ALLOWLIST = new Map([
   ['template', '模板中心（审批流/任务/版本），后端落在 doc + flow 两个虚拟服务'],
   ['consolidation', '数据合并/整合工具，一次操作跨主数据与业务域'],
   ['unified-core', 'core 服务的多虚拟子服务（flow/file/doc/monitor）统一入口'],
+  ['file', 'unified-core 暴露的 file 虚拟服务（/api/core/file），附件/上传的唯一客户端；无独立后端域'],
 ]);
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
@@ -162,7 +163,8 @@ function main() {
   for (const [client, owners] of byClient) {
     const alone = owners.filter((d) => ALLOWLIST.has(d));
     for (const d of alone) {
-      if (owners.length === 1) {
+      // 目录名与客户端键同名 = 它本来就是该服务的目录（如 api/file ↔ file），不该提示
+      if (owners.length === 1 && d !== client) {
         warnings.push(`apps/web/src/api/${d}/ 在 ALLOWLIST 里但独占客户端 '${client}'，若它不是横切应归位成服务目录`);
       }
     }
@@ -201,12 +203,19 @@ function main() {
   const srcFiles = walk(SRC);
   for (const d of dirs) {
     const selfPrefix = path.join(API_DIR, d) + path.sep;
-    const re = new RegExp(`['"](?:@/api|\\.\\./api|\\.\\./\\.\\./api)/${d.replace(/[-]/g, '\\-')}(?:['"/])`);
+    const dRe = d.replace(/[-]/g, '\\-');
+    const re = new RegExp(`['"](?:@/api|\\.\\./api|\\.\\./\\.\\./api)/${dRe}(?:['"/])`);
+    // 同级引用：api/shared 写 `from '../file'`、api 根写 `from './file'` —— 都是真消费，
+    // 只在引用方本身位于 api/ 目录内时才认，避免把任意深度的 `../file` 误当成本目录
+    const siblingRe = new RegExp(`['"](?:\\./|\\.\\./)${dRe}(?:['"/])`);
     const users = srcFiles.filter((f) => {
       if (f.startsWith(selfPrefix)) return false;
       if (f === path.join(API_DIR, 'index.ts')) return false; // 纯 barrel 再导出不算消费
       if (f.includes(`${path.sep}__tests__${path.sep}`)) return false;
-      return re.test(read(f));
+      const text = read(f);
+      if (re.test(text)) return true;
+      const insideApi = f.startsWith(API_DIR + path.sep);
+      return insideApi && siblingRe.test(text);
     });
     if (users.length === 0) errors.push(`apps/web/src/api/${d}/ 无任何外部引用（死 API 层，应删除）`);
   }
