@@ -9,6 +9,7 @@ import { mrpPlanApi } from './mrpPlan';
 import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
 import { incomingReturnApi } from './incomingReturn';
+import { returnFollowupApi } from './returnFollowup';
 import { qualityLossApi } from './qualityLoss';
 import { supplierQualityAlertApi } from './supplierQualityAlert';
 export type {
@@ -60,6 +61,16 @@ export type {
   DispositionResult,
 } from './incomingInspection';
 export { incomingReturnApi } from './incomingReturn';
+export { returnFollowupApi } from './returnFollowup';
+export type {
+  ReturnFollowup,
+  ReturnFollowupSummary,
+  ReturnFollowupListData,
+  FollowupType,
+  FollowupStatus,
+  CreateFollowupRequest,
+  CreateFollowupResult,
+} from './returnFollowup';
 export type {
   ReturnOrder,
   ReturnOrderListData,
@@ -178,6 +189,7 @@ export const scmApi = {
   mrpSuggestions: mrpSuggestionApi,
   incomingInspections: incomingInspectionApi,
   incomingReturns: incomingReturnApi,
+  returnFollowups: returnFollowupApi,
   qualityLoss: qualityLossApi,
   supplierQualityAlerts: supplierQualityAlertApi,
   inspectionRecords: inspectionRecordApi,

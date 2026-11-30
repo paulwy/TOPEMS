@@ -1,16 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import {
   Alert,
+  Box,
   Button,
+  Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   Stack,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { CheckCircle, Truck } from 'lucide-react';
+import { CheckCircle, PackageCheck, Truck } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
@@ -20,9 +25,32 @@ import type { RowAction } from '@/components/templates/list/types';
 
 import { incomingReturnSchema } from '@/schemas/scm';
 import { scmApi } from '@/api/scm';
-import type { ReturnOrder, ReturnOrderSummary } from '@/api/scm';
+import type { ReturnOrder, ReturnOrderSummary, ReturnFollowup, FollowupType } from '@/api/scm';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
+
+type ReturnRow = ReturnOrder & { followup_label?: string };
+
+/** 把一张退货单的后续处置压成一行字，列表里直接能看到善后进展 */
+const buildFollowupLabel = (list: ReturnFollowup[]): string => {
+  const active = list.filter((item) => item.status !== 'waived');
+  if (!active.length) {
+    return list.length ? i18n.t('scm.incoming_return.k41') : '';
+  }
+  return active
+    .map((item) => {
+      if (item.followupType === 'replacement') {
+        const qty = item.quantity.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
+        return `${i18n.t('scm.incoming_return.k32')} ${qty}`;
+      }
+      const amount = item.amount.toLocaleString('zh-CN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+      return `${i18n.t('scm.incoming_return.k33')} ¥${amount}`;
+    })
+    .join(' / ');
+};
 
 const apiAdapter: CrudApiAdapter<ReturnOrder> = {
   list: async (params) => {
@@ -35,7 +63,28 @@ const apiAdapter: CrudApiAdapter<ReturnOrder> = {
     if (!response.success || !response.data) {
       throw new Error(response.message || i18n.t('scm.incoming_return.k15'));
     }
-    return { data: response.data.items || [], total: response.data.total || 0 };
+    const items = response.data.items || [];
+
+    // 后续处置单据量很小，一次拉全量做行内标注，避免给列表接口加联表
+    const followupResponse = await scmApi.returnFollowups.list({ page: 1, page_size: 500 });
+    const tagMap = new Map<string, string>();
+    if (followupResponse.success && followupResponse.data?.items) {
+      const grouped = new Map<string, ReturnFollowup[]>();
+      for (const item of followupResponse.data.items) {
+        const bucket = grouped.get(item.returnOrderId);
+        if (bucket) bucket.push(item);
+        else grouped.set(item.returnOrderId, [item]);
+      }
+      grouped.forEach((value, key) => tagMap.set(key, buildFollowupLabel(value)));
+    }
+
+    return {
+      data: items.map((item) => ({
+        ...item,
+        followup_label: tagMap.get(item.id) || '',
+      })) as unknown as ReturnOrder[],
+      total: response.data.total || 0,
+    };
   },
   // 退货单只能由「来料检验 → 不合格处置 → 退货」生成，前端不提供新建/编辑
   create: async () => {
@@ -80,6 +129,9 @@ const StatCard: React.FC<{ label: string; value: string; hint?: string; color?: 
   </Stack>
 );
 
+const statusColor = (status: string): 'default' | 'warning' | 'success' =>
+  status === 'done' ? 'success' : status === 'waived' ? 'default' : 'warning';
+
 const ScmIncomingReturnPage: React.FC = () => {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
@@ -91,6 +143,16 @@ const ScmIncomingReturnPage: React.FC = () => {
   } | null>(null);
   const [remark, setRemark] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // 后续处置
+  const [followupTarget, setFollowupTarget] = useState<ReturnOrder | null>(null);
+  const [followupItems, setFollowupItems] = useState<ReturnFollowup[]>([]);
+  const [followupLoading, setFollowupLoading] = useState(false);
+  const [followupType, setFollowupType] = useState<FollowupType>('replacement');
+  const [followupQuantity, setFollowupQuantity] = useState('');
+  const [followupAmount, setFollowupAmount] = useState('');
+  const [followupRemark, setFollowupRemark] = useState('');
+  const [followupSaving, setFollowupSaving] = useState(false);
 
   const { data: summary } = useQuery<ReturnOrderSummary | null>({
     queryKey: ['incomingReturn', 'summary'],
@@ -134,6 +196,80 @@ const ScmIncomingReturnPage: React.FC = () => {
     }
   };
 
+  const loadFollowups = async (orderId: string) => {
+    setFollowupLoading(true);
+    try {
+      const res = await scmApi.returnFollowups.listByReturn(orderId);
+      setFollowupItems(res.success && res.data ? res.data : []);
+    } finally {
+      setFollowupLoading(false);
+    }
+  };
+
+  const openFollowup = (order: ReturnOrder) => {
+    setFollowupTarget(order);
+    setFollowupType('replacement');
+    setFollowupQuantity(String(order.return_quantity ?? ''));
+    setFollowupAmount('');
+    setFollowupRemark('');
+    setFollowupItems([]);
+    void loadFollowups(order.id);
+  };
+
+  const submitFollowup = async () => {
+    if (!followupTarget) return;
+    const quantity = Number(followupQuantity);
+    const amount = Number(followupAmount);
+    if (followupType === 'replacement' && (!Number.isFinite(quantity) || quantity <= 0)) {
+      addNotification({ type: 'error', message: t('scm.incoming_return.k34') });
+      return;
+    }
+    if (followupType === 'deduction' && (!Number.isFinite(amount) || amount <= 0)) {
+      addNotification({ type: 'error', message: t('scm.incoming_return.k35') });
+      return;
+    }
+    setFollowupSaving(true);
+    try {
+      const res = await scmApi.returnFollowups.create(followupTarget.id, {
+        followup_type: followupType,
+        quantity: followupType === 'replacement' ? quantity : undefined,
+        amount: followupType === 'deduction' ? amount : undefined,
+        remark: followupRemark.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        const suffix = res.data.noticeNumber ? `，已生成到货通知 ${res.data.noticeNumber}` : '';
+        addNotification({
+          type: 'success',
+          message: `${followupTarget.return_number}：${res.data.created ? '已登记' : '已有'}${
+            followupType === 'replacement' ? t('scm.incoming_return.k32') : t('scm.incoming_return.k33')
+          }${suffix}`,
+        });
+        setFollowupAmount('');
+        setFollowupRemark('');
+        await loadFollowups(followupTarget.id);
+        invalidate();
+      } else {
+        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+      }
+    } catch {
+      addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
+    } finally {
+      setFollowupSaving(false);
+    }
+  };
+
+  const waiveFollowup = async (item: ReturnFollowup) => {
+    if (!followupTarget) return;
+    const res = await scmApi.returnFollowups.waive(item.id, t('scm.incoming_return.k41'));
+    if (res.success) {
+      addNotification({ type: 'success', message: `${item.followupNumber} ${t('scm.incoming_return.k41')}` });
+      await loadFollowups(followupTarget.id);
+      invalidate();
+    } else {
+      addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+    }
+  };
+
   const customRowActions: RowAction[] = useMemo(
     () => [
       {
@@ -157,6 +293,17 @@ const ScmIncomingReturnPage: React.FC = () => {
           setRemark('');
           setActionTarget({ order: row as unknown as ReturnOrder, action: 'complete' });
         },
+      },
+      {
+        key: 'followup',
+        label: t('scm.incoming_return.k31'),
+        icon: <PackageCheck size={16} />,
+        color: 'info',
+        show: (row) => {
+          const status = (row as unknown as ReturnOrder).status;
+          return status === 'shipped' || status === 'completed';
+        },
+        onClick: (row) => openFollowup(row as unknown as ReturnOrder),
       },
     ],
     [t]
@@ -245,6 +392,142 @@ const ScmIncomingReturnPage: React.FC = () => {
             {actionTarget?.action === 'ship'
               ? t('scm.incoming_return.k18')
               : t('scm.incoming_return.k19')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(followupTarget)}
+        onClose={() => setFollowupTarget(null)}
+        maxWidth='sm'
+        fullWidth
+      >
+        <DialogTitle>
+          {t('scm.incoming_return.k31')} · {followupTarget?.return_number}
+        </DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography variant='body2' color='text.secondary'>
+              {[
+                `${followupTarget?.material_code || ''} ${followupTarget?.material_name || ''}`.trim(),
+                `${t('scm.incoming_return.k10')} ${followupTarget?.return_quantity ?? ''}`,
+                followupTarget?.supplier_name || '',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+
+            <Box>
+              <Typography variant='subtitle2' sx={{ mb: 1 }}>
+                {t('scm.incoming_return.k38')}
+              </Typography>
+              {followupLoading ? (
+                <Typography variant='body2' color='text.secondary'>
+                  …
+                </Typography>
+              ) : followupItems.length ? (
+                <Stack spacing={1}>
+                  {followupItems.map((item) => (
+                    <Stack
+                      key={item.id}
+                      direction='row'
+                      spacing={1}
+                      sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                    >
+                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        {item.followupNumber}
+                      </Typography>
+                      <Chip size='small' label={item.followupTypeLabel} variant='outlined' />
+                      <Chip
+                        size='small'
+                        label={
+                          item.followupType === 'replacement' && item.status === 'pending'
+                            ? t('scm.incoming_return.k43')
+                            : item.statusLabel
+                        }
+                        color={statusColor(item.status)}
+                        variant='outlined'
+                      />
+                      {item.followupType === 'replacement' ? (
+                        <Typography variant='body2' color='text.secondary'>
+                          {item.quantity}
+                          {item.noticeNumber ? ` · ${item.noticeNumber}` : ''}
+                        </Typography>
+                      ) : (
+                        <Typography variant='body2' color='text.secondary'>
+                          ¥{item.amount.toFixed(2)}
+                        </Typography>
+                      )}
+                      {item.status === 'pending' ? (
+                        <Button
+                          size='small'
+                          sx={{ ml: 'auto' }}
+                          onClick={() => void waiveFollowup(item)}
+                        >
+                          {t('scm.incoming_return.k39')}
+                        </Button>
+                      ) : null}
+                    </Stack>
+                  ))}
+                </Stack>
+              ) : (
+                <Typography variant='body2' color='text.secondary'>
+                  {t('scm.incoming_return.k40')}
+                </Typography>
+              )}
+            </Box>
+
+            <Divider />
+
+            <ToggleButtonGroup
+              size='small'
+              exclusive
+              value={followupType}
+              onChange={(_, value: FollowupType | null) => value && setFollowupType(value)}
+            >
+              <ToggleButton value='replacement'>{t('scm.incoming_return.k32')}</ToggleButton>
+              <ToggleButton value='deduction'>{t('scm.incoming_return.k33')}</ToggleButton>
+            </ToggleButtonGroup>
+
+            {followupType === 'replacement' ? (
+              <TextField
+                size='small'
+                type='number'
+                label={t('scm.incoming_return.k34')}
+                value={followupQuantity}
+                onChange={(e) => setFollowupQuantity(e.target.value)}
+                helperText={t('scm.incoming_return.k44')}
+              />
+            ) : (
+              <TextField
+                size='small'
+                type='number'
+                label={t('scm.incoming_return.k35')}
+                value={followupAmount}
+                onChange={(e) => setFollowupAmount(e.target.value)}
+                helperText={t('scm.incoming_return.k45')}
+              />
+            )}
+
+            <TextField
+              size='small'
+              multiline
+              minRows={2}
+              slotProps={{ inputLabel: { shrink: true } }}
+              label={t('scm.incoming_return.k36')}
+              value={followupRemark}
+              onChange={(e) => setFollowupRemark(e.target.value)}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setFollowupTarget(null)}>{t('scm.incoming_return.k30')}</Button>
+          <Button
+            variant='contained'
+            disabled={followupSaving}
+            onClick={() => void submitFollowup()}
+          >
+            {t('scm.incoming_return.k37')}
           </Button>
         </DialogActions>
       </Dialog>

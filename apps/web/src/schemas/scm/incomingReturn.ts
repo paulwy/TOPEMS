@@ -36,6 +36,12 @@ export const incomingReturnSchema: EntitySchema = {
       listWidth: 110,
     },
     {
+      name: 'followup_label',
+      label: i18n.t('scm.incoming_return.k31'),
+      type: 'text',
+      listWidth: 200,
+    },
+    {
       name: 'inspection_number',
       label: i18n.t('scm.incoming_return.k4'),
       type: 'text',

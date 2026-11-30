@@ -1815,5 +1815,19 @@
   "scm.supplier_quality_alert.level_critical": "严重",
   "scm.supplier_quality_alert.level_warning": "预警",
   "scm.supplier_quality_alert.level_ok": "正常",
-  "scm.supplier_quality_alert.level_unknown": "无样本"
+  "scm.supplier_quality_alert.level_unknown": "无样本",
+  "scm.incoming_return.k31": "后续处置",
+  "scm.incoming_return.k32": "补发",
+  "scm.incoming_return.k33": "扣款",
+  "scm.incoming_return.k34": "补发数量（不能超过退货量）",
+  "scm.incoming_return.k35": "扣款金额",
+  "scm.incoming_return.k36": "备注",
+  "scm.incoming_return.k37": "登记",
+  "scm.incoming_return.k38": "已有处置",
+  "scm.incoming_return.k39": "放弃",
+  "scm.incoming_return.k40": "暂无处置记录",
+  "scm.incoming_return.k41": "已放弃",
+  "scm.incoming_return.k44": "登记后自动生成到货通知，货到后按正常来料检验流程走",
+  "scm.incoming_return.k45": "扣款金额作为应付结算凭据，登记后即生效",
+  "scm.incoming_return.k43": "待到货"
 }

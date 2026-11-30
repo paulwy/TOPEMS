@@ -2684,5 +2684,19 @@
   "scm.supplier_quality_alert.level_critical": "Critical",
   "scm.supplier_quality_alert.level_warning": "Warning",
   "scm.supplier_quality_alert.level_ok": "OK",
-  "scm.supplier_quality_alert.level_unknown": "No sample"
+  "scm.supplier_quality_alert.level_unknown": "No sample",
+  "scm.incoming_return.k31": "Follow-up",
+  "scm.incoming_return.k32": "Replacement",
+  "scm.incoming_return.k33": "Deduction",
+  "scm.incoming_return.k34": "Replacement quantity (max = returned)",
+  "scm.incoming_return.k35": "Deduction amount",
+  "scm.incoming_return.k36": "Remark",
+  "scm.incoming_return.k37": "Register",
+  "scm.incoming_return.k38": "Existing follow-ups",
+  "scm.incoming_return.k39": "Waive",
+  "scm.incoming_return.k40": "No follow-up yet",
+  "scm.incoming_return.k41": "Waived",
+  "scm.incoming_return.k44": "Registers an arrival notice; the replacement then goes through normal incoming inspection",
+  "scm.incoming_return.k45": "The deduction amount is booked as settlement evidence immediately",
+  "scm.incoming_return.k43": "Awaiting arrival"
 }
