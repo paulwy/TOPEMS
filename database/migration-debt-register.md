@@ -31,7 +31,7 @@ Idempotency 不变 → 102。**这是文件增长带来的自然放大，不是�
 | ID | 对象 | 实际作用 | 是否已应用（不连库推断） | 结论 | 下一步 | 责任/排期 |
 | --- | --- | --- | --- | --- | --- | --- |
 | V-01 | `20260725000002_hrm_employee_add_fields.sql`（git 添加 2026-08-14，晚于 `20260810000003`） | 给 `hrm.employees` 补 10 个列（`regular_date`/`probation_period`/`joblevel`/`work_location`/`report_to_name`/`emergency_relation`/`hukou_location`/`remark`/`employee_type`/`user_id`），全部 `ADD COLUMN IF NOT EXISTS`，幂等 | **已应用**：`database/checksums.txt:435` 有条目；不在 TODO 记录的 prod 未登记清单（17 条，均为 5433/test 定向）；`apps/web/src/api/hrm/types.ts`、`svc/hrm/src/schema_defense.rs` 均引用这些列，缺列则现网 HRM 页面/接口不可用 | **已应用，序号仅影响审计排序，不影响重放**。sqlx 重放时 20260725 排在 20260810 之前，语义顺序正确（列在依赖它的迁移前就绪） | 无需动作；禁止改文件名/版本号 | 待定 |
-| V-02 | `000_create_schemas.sql`（git 添加 2026-08-24，晚于 `20260821200000`） | 48 条 `CREATE SCHEMA IF NOT EXISTS`（iam/doc/flow/unified_core/erp/finance/hrm/crm/ai/pm/rs/lims/pdm/mes 等），幂等 | **已应用**：`checksums.txt:575` 有条目；`docs/quality/prod-governance-baseline-2026-11-04.md` 明确 14 个短版本（000–013）与生产账本一致 | **已应用，序号仅影响审计排序，不影响重放**。版本 000 数值最小，重放必排最前，正确 | 无需动作；新增短版本号前需评估排序语义 | 待定 |
+| V-02 | `000_create_schemas.sql`（git 添加 2026-08-24，晚于 `20260821200000`） | 48 条 `CREATE SCHEMA IF NOT EXISTS`（iam/doc/flow/unified_core/erp/finance/hrm/crm/ai/pm/rs/lims/pdm/mes 等），幂等 | **已应用**：`checksums.txt:575` 有条目；`docs/audit/2026-11/prod-governance-baseline-2026-11-04.md` 明确 14 个短版本（000–013）与生产账本一致 | **已应用，序号仅影响审计排序，不影响重放**。版本 000 数值最小，重放必排最前，正确 | 无需动作；新增短版本号前需评估排序语义 | 待定 |
 
 **39 条总量说明**：除上述 2 条外，其余 37 条同属跨提交补录/改名造成的「版本数值序 ≠ git 添加序」，
 本次不逐条整改；若未来把该检查升为阻断，需先做一次性基线重建（另开任务，不在本登记范围）。
@@ -40,7 +40,7 @@ Idempotency 不变 → 102。**这是文件增长带来的自然放大，不是�
 
 | ID | 对象 | 结论 | 依据 | 下一步 | 责任/排期 |
 | --- | --- | --- | --- | --- | --- |
-| O-01 | 版本号 `20261103000005` | **仓库侧已闭环：无文件、无对象、无重放影响；生产账本行已于 2026-11-05 删除** | ① `database/migrations/` 无该版本文件，`git log --all -- database/migrations/20261103000005*` 无任何提交记录；② 无 DDL/对象可查，`rg '20261103000005'` 在源码/迁移/init 中 0 命中；③ `database/init/` 无等价 DDL（init 无该版本对应脚本）；④ `docs/quality/prod-governance-baseline-2026-11-04.md:75` 记录「installed_on 2026-11-03 10:02，无对应文件，待确认不 DELETE」；⑤ `deploy-notes.md:210` 记录 2026-11-05 部署时已删除该账本行，原行留档 `/tmp/ledger_orphan_20261103000005.txt`（临时目录，易失） | 若需长期审计留痕，把 `/tmp` 留档转存到 `docs/quality/`；同时更新 `TODO.md:97` 的过期口径（仍写「保留待确认」） | 待定 |
+| O-01 | 版本号 `20261103000005` | **仓库侧已闭环：无文件、无对象、无重放影响；生产账本行已于 2026-11-05 删除** | ① `database/migrations/` 无该版本文件，`git log --all -- database/migrations/20261103000005*` 无任何提交记录；② 无 DDL/对象可查，`rg '20261103000005'` 在源码/迁移/init 中 0 命中；③ `database/init/` 无等价 DDL（init 无该版本对应脚本）；④ `docs/audit/2026-11/prod-governance-baseline-2026-11-04.md:75` 记录「installed_on 2026-11-03 10:02，无对应文件，待确认不 DELETE」；⑤ `deploy-notes.md:210` 记录 2026-11-05 部署时已删除该账本行，原行留档 `/tmp/ledger_orphan_20261103000005.txt`（临时目录，易失） | 若需长期审计留痕，把 `/tmp` 留档转存到 `docs/quality/`；同时更新 `TODO.md:97` 的过期口径（仍写「保留待确认」） | 待定 |
 
 **为什么不是「未应用且会导致新环境重放失败」**：它从来没有对应的 `.sql` 文件，空库重放时 sqlx
 的待执行集合里根本不含这个版本；它只是生产账本里一行手工补录（db governance check backfill）。

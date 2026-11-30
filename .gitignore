@@ -395,3 +395,10 @@ deploy/docker/pgbouncer/userlist.txt
 # 临时工作树的依赖软链（不能入库；带斜杠的规则不匹配 symlink）
 /node_modules
 /apps/web/node_modules
+
+# ops/ 运行态产物（备份/健康检查/挂载日志；由 scripts/ops 写入，不属于源码）
+ops/*.json
+ops/*.log
+ops/*.err
+ops/*.out
+ops/logs/

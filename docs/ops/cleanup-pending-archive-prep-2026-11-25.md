@@ -24,7 +24,7 @@
 
 ## 3. 既有归档机制参照（沿用 206 批次范式）
 
-详见 `docs/quality/dead-table-disposal-plan-2026-11-19.md` §3；本批新批次应对齐同一套不变量：
+详见 `docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md` §3；本批新批次应对齐同一套不变量：
 
 - **闸门**：会话级 `app.drop_dead_tables_gate`（或新批次专用闸门 GUC），未显式注入即 `RAISE EXCEPTION` 中止。
 - **归档内容**：结构 `LIKE ... INCLUDING ALL EXCLUDING DEFAULTS` + 数据 `SELECT *`；默认值/序列/策略/外键/视图分别快照到 `archive._column_defaults` / `_sequence_snapshot` / `_rls_policy_snapshot` / `_fk_snapshot` / `_view_snapshot`。

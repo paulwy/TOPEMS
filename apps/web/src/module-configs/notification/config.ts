@@ -168,7 +168,7 @@ const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
 // （notification-templates 已于 2026-11-27 恢复路由，见 notificationTemplatesRoute）
 // 这两页的数据源（模板 CRUD、通道/偏好/订阅/Webhook 等）在后端没有实现，
 // 页面会以空表或错误态呈现，先摘掉入口止血，缺口清单见
-// docs/frontend/notification-contract-gap-20261126.md。
+// docs/developer/frontend/notification-contract-gap-20261126.md。
 
 // ---- 第二部分：路由配置 ----
 export const notificationModuleConfig: RouteModuleConfig = {

@@ -1,0 +1,2298 @@
+[
+  {
+    "from": "docs/audit/2026-10/TOPEMS-前端UI全面审计报告-2026-10-17.md",
+    "to": "docs/audit/2026-10/TOPEMS-前端UI全面审计报告-2026-10-17.md"
+  },
+  {
+    "from": "docs/audit/2026-10/TOPEMS-架构分析报告-2026-10-02.md",
+    "to": "docs/audit/2026-10/TOPEMS-架构分析报告-2026-10-02.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ai-document-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ai-document-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ai-dsh-status-triage-2026-11-21.md",
+    "to": "docs/audit/2026-11/ai-dsh-status-triage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ai-knowledge-document-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/ai-knowledge-document-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-10/amount-domain-cast-risks-2026-10-01.md",
+    "to": "docs/audit/2026-10/amount-domain-cast-risks-2026-10-01.md"
+  },
+  {
+    "from": "docs/audit/2026-11/analytics-integration-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/analytics-integration-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/analytics-report-soft-delete-2026-11-27.md",
+    "to": "docs/audit/2026-11/analytics-report-soft-delete-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/audit-logs-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/audit-logs-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/audit-query-error-visibility-2026-11-29.md",
+    "to": "docs/audit/2026-11/audit-query-error-visibility-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/batch-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/batch-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/core-menu-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/core-menu-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/core-workflow-instance-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/core-workflow-instance-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/core-workflow-status-backfill-2026-11-25.md",
+    "to": "docs/audit/2026-11/core-workflow-status-backfill-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/core-workflow-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/core-workflow-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/core-workflow-task-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/core-workflow-task-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-billing-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-billing-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contact-approval-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-contact-approval-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contact-approval-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-contact-approval-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contact-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-contact-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contact-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-contact-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contact-status-transition-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-contact-status-transition-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-contract-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-contract-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-approval-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-customer-approval-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-approval-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-customer-approval-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-finance-risklevel-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-customer-finance-risklevel-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-finance-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-customer-finance-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-order-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-customer-order-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-customer-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-customer-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-customer-status-transition-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/crm-customer-status-transition-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-interaction-event-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-interaction-event-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-interaction-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-interaction-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-master-data-ref-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-master-data-ref-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-opportunity-stage-standard-2026-11-24.md",
+    "to": "docs/audit/2026-11/crm-opportunity-stage-standard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-opportunity-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-opportunity-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-return-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-return-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-sales-forecast-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-sales-forecast-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-sales-order-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-sales-order-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/crm-status-candidates-local-apply-2026-11-22.md",
+    "to": "docs/audit/2026-11/crm-status-candidates-local-apply-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md",
+    "to": "docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/decode-contract-audit-2026-11-05.md",
+    "to": "docs/audit/2026-11/decode-contract-audit-2026-11-05.md"
+  },
+  {
+    "from": "docs/audit/2026-11/delivery-appointment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/delivery-appointment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/dev-ledger-schema-consistency-2026-11-19.md",
+    "to": "docs/audit/2026-11/dev-ledger-schema-consistency-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-accident-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-accident-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-drill-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-drill-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-emergency-plan-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/ehs-emergency-plan-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-environment-monitor-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/ehs-environment-monitor-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-hazard-close-verify-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-hazard-close-verify-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-hazard-rectification-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-hazard-rectification-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-hazard-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-hazard-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-hazardous-material-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/ehs-hazardous-material-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-incident-action-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-incident-action-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-investigation-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-investigation-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-legacy-scm-master-ref-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/ehs-legacy-scm-master-ref-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-risk-control-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-risk-control-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-risk-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-risk-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-training-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/ehs-training-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ehs-treatment-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/ehs-treatment-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/equipment-inspection-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/equipment-inspection-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/equipment-inspection-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/equipment-inspection-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/equipment-maintenance-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/equipment-maintenance-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/equipment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/equipment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-announcement-status-usage-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-announcement-status-usage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-asset-status-normalization-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-asset-status-normalization-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-commit-error-visibility-2026-11-29.md",
+    "to": "docs/audit/2026-11/erp-commit-error-visibility-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-consolidation-report-approval-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/erp-consolidation-report-approval-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-consolidation-scope-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/erp-consolidation-scope-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-content-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-content-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-purchase-order-status-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/erp-purchase-order-status-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-purchase-order-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-purchase-order-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-receivable-payable-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/erp-receivable-payable-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-receivable-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-receivable-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-sales-order-legacy-status-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/erp-sales-order-legacy-status-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-sales-order-status-canonical-2026-11-22.md",
+    "to": "docs/audit/2026-11/erp-sales-order-status-canonical-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-sales-order-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-sales-order-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-status-triage-2026-11-21.md",
+    "to": "docs/audit/2026-11/erp-status-triage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp-sync-connection-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/erp-sync-connection-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/fin-reconciliation-payment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/fin-reconciliation-payment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-account-period-perm-and-route-extractor-2026-11-28.md",
+    "to": "docs/audit/2026-11/finance-account-period-perm-and-route-extractor-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-account-write-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-account-write-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-admin-write-guard-and-mobile-utoipa-security-2026-11-29.md",
+    "to": "docs/audit/2026-11/finance-admin-write-guard-and-mobile-utoipa-security-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-analysis-report-error-visibility-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-analysis-report-error-visibility-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-approval-perms-tenant-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-approval-perms-tenant-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-ar-ap-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-ar-ap-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-ar-ap-tenant-strict-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-ar-ap-tenant-strict-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-audit-alert-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-audit-alert-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-audit-finding-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-audit-finding-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-batch-account-children-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-batch-account-children-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-budget-delete-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-budget-delete-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-budget-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/finance-budget-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-budget-tenant-guard-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-budget-tenant-guard-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-budget-update-concurrency-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-budget-update-concurrency-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-collection-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-collection-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-collection-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-collection-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-collection-terminal-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-collection-terminal-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-collection-writeoff-softdelete-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-collection-writeoff-softdelete-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-commit-error-visibility-2026-11-29.md",
+    "to": "docs/audit/2026-11/finance-commit-error-visibility-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-difference-adjustment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-difference-adjustment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-difference-adjustment-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-difference-adjustment-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-erp-ar-ap-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-erp-ar-ap-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-approval-legacy-status-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-expense-approval-legacy-status-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-approval-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-expense-approval-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-approval-tenant-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-expense-approval-tenant-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-approval-terminal-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-expense-approval-terminal-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-expense-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-openapi-ratchet-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-expense-openapi-ratchet-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-page-binding-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-expense-page-binding-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-pay-action-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-expense-pay-action-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-reimburse-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-expense-reimburse-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-reimburse-ui-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-expense-reimburse-ui-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-expense-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-expense-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expense-tenant-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-expense-tenant-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-expenses-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-expenses-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-fake-success-review-writeoff-import-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-fake-success-review-writeoff-import-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-financial-report-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-financial-report-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-item-snapshot-match-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-item-snapshot-match-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-module-query-errors-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-module-query-errors-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-opening-balance-tenant-predicate-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-opening-balance-tenant-predicate-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-arap-write-perm-2026-11-28.md",
+    "to": "docs/audit/2026-11/finance-payment-arap-write-perm-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-draft-race-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-payment-draft-race-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-item-write-off-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-payment-item-write-off-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-record-delete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-payment-record-delete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-record-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-payment-record-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-payment-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-workflow-softdelete-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-payment-workflow-softdelete-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-payment-workflow-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-payment-workflow-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-period-close-reopen-concurrency-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-period-close-reopen-concurrency-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-period-softdelete-guard-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-period-softdelete-guard-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-period-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/finance-period-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-period-tenant-strict-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-period-tenant-strict-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-period-unique-partial-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-period-unique-partial-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-permission-granularity-2026-11-29.md",
+    "to": "docs/audit/2026-11/finance-permission-granularity-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-read-tenant-triage-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-read-tenant-triage-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-receivable-payable-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-receivable-payable-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-receivable-payable-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-receivable-payable-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-reconcile-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-reconcile-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-reconcile-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-reconcile-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-reconciliation-softdelete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-reconciliation-softdelete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-reconciliation-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-reconciliation-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-report-center-error-visibility-and-security-2026-11-29.md",
+    "to": "docs/audit/2026-11/finance-report-center-error-visibility-and-security-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-report-subscriptions-persistence-2026-11-29.md",
+    "to": "docs/audit/2026-11/finance-report-subscriptions-persistence-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-report-write-permission-split-2026-11-27.md",
+    "to": "docs/audit/2026-11/finance-report-write-permission-split-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-sales-invoice-softdelete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-sales-invoice-softdelete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-sales-invoice-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-sales-invoice-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-settlement-center-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-settlement-center-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-settlement-link-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-settlement-link-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-snapshot-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-snapshot-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-status-check-candidates-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-status-check-candidates-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-status-palette-coverage-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-status-palette-coverage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v54-review-workflow-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-v54-review-workflow-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v54-v60-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/finance-v54-v60-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v55-reports-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-v55-reports-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v55-settlement-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-v55-settlement-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v56-tax-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-v56-tax-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v57-v58-report-treasury-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-v57-v58-report-treasury-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v60-alert-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-v60-alert-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v60-decision-schedule-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/finance-v60-decision-schedule-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-v60-tax-v57-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/finance-v60-tax-v57-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-delete-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-voucher-delete-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-edit-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-voucher-edit-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-edit-softdelete-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-voucher-edit-softdelete-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-voucher-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-route-perms-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-voucher-route-perms-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-voucher-unpost-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/finance-voucher-unpost-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-write-endpoints-read-perm-2026-11-28.md",
+    "to": "docs/audit/2026-11/finance-write-endpoints-read-perm-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/finance-write-tenant-sweep-2026-11-26.md",
+    "to": "docs/audit/2026-11/finance-write-tenant-sweep-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/forecast-v53-synthetic-data-2026-11-14.md",
+    "to": "docs/audit/2026-11/forecast-v53-synthetic-data-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/form-field-dedupe-2026-11-21.md",
+    "to": "docs/audit/2026-11/form-field-dedupe-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/frontend-page-boundary-2026-11-21.md",
+    "to": "docs/audit/2026-11/frontend-page-boundary-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/frontend-schema-table-clarification-2026-11-21.md",
+    "to": "docs/audit/2026-11/frontend-schema-table-clarification-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/functional-closure-census-2026-11-18.md",
+    "to": "docs/audit/2026-11/functional-closure-census-2026-11-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/functional-closure-closure-2026-11-19.md",
+    "to": "docs/audit/2026-11/functional-closure-closure-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/github-workflow-local-parity-2026-11-18.md",
+    "to": "docs/audit/2026-11/github-workflow-local-parity-2026-11-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/half-finished-closure-2026-11-19.md",
+    "to": "docs/audit/2026-11/half-finished-closure-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-attendance-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-attendance-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-contract-renewal-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-contract-renewal-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-contract-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-contract-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-leave-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-leave-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-payroll-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-payroll-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-performance-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-performance-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-recruitment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-recruitment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-salary-adjustment-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-salary-adjustment-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-training-plan-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-training-plan-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-training-record-attendance-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-training-record-attendance-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/hrm-training-record-completion-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/hrm-training-record-completion-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/iam-resource-acl-drift-notes-2026-11-19.md",
+    "to": "docs/audit/2026-11/iam-resource-acl-drift-notes-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/iam-roles-retirement-analysis-20261127.md",
+    "to": "docs/audit/2026-11/iam-roles-retirement-analysis-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/incoming-inspection-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/incoming-inspection-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/incoming-notice-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/incoming-notice-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/initial-setup-trial-2026-11-08.md",
+    "to": "docs/audit/2026-11/initial-setup-trial-2026-11-08.md"
+  },
+  {
+    "from": "docs/audit/2026-11/integration-mes-erp-stub-verification-2026-11-22.md",
+    "to": "docs/audit/2026-11/integration-mes-erp-stub-verification-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/integration-mes-erp-sync-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/integration-mes-erp-sync-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/integration-mes-qms-event-fake-success-2026-11-29.md",
+    "to": "docs/audit/2026-11/integration-mes-qms-event-fake-success-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/l1-rehearsal-precheck-20261127.md",
+    "to": "docs/audit/2026-11/l1-rehearsal-precheck-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/l3-local-ledger-feasibility-20261127.md",
+    "to": "docs/audit/2026-11/l3-local-ledger-feasibility-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/l6-position-role-fk-analysis-20261127.md",
+    "to": "docs/audit/2026-11/l6-position-role-fk-analysis-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/leave-request-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/leave-request-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/lims-sample-safety-task-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/lims-sample-safety-task-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/local-data-drift-and-gate-2026-11-06.md",
+    "to": "docs/audit/2026-11/local-data-drift-and-gate-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/login-push-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/login-push-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/m1-acceptance-2026-11-16.md",
+    "to": "docs/audit/2026-11/m1-acceptance-2026-11-16.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-auto-fix-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-auto-fix-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-auto-fix-strategy-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-auto-fix-strategy-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-billing-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-billing-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-continuity-failover-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-continuity-failover-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-continuity-plan-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-continuity-plan-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-contract-publish-concurrency-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-contract-publish-concurrency-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-10/master-data-contract-review-2026-10-20.md",
+    "to": "docs/audit/2026-10/master-data-contract-review-2026-10-20.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-data-product-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-data-product-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-failover-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-failover-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-quality-check-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-quality-check-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-recovery-plan-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-recovery-plan-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-recovery-plan-reentry-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-recovery-plan-reentry-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-region-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-region-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-region-status-write-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-region-status-write-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-replication-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-replication-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-replication-status-write-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-replication-status-write-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-sla-incident-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-sla-incident-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-sla-metric-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-sla-metric-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-status-mapping-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-status-mapping-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-subscription-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-subscription-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-workflow-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-workflow-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/master-data-workflow-transition-concurrency-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/master-data-workflow-transition-concurrency-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/material-requirement-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/material-requirement-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-10/mdm-p3-ui-roadmap-2026-10-20.md",
+    "to": "docs/audit/2026-10/mdm-p3-ui-roadmap-2026-10-20.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mdm-starts-at-timestamptz-window-2026-11-14.md",
+    "to": "docs/audit/2026-11/mdm-starts-at-timestamptz-window-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/meeting-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/meeting-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/menu-authority-baseline-2026-11-05.md",
+    "to": "docs/audit/2026-11/menu-authority-baseline-2026-11-05.md"
+  },
+  {
+    "from": "docs/audit/2026-11/menu-grouping-2026-11-21.md",
+    "to": "docs/audit/2026-11/menu-grouping-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-anomaly-detection-fake-negative-2026-11-28.md",
+    "to": "docs/audit/2026-11/mes-anomaly-detection-fake-negative-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-anomaly-rules-persistence-2026-11-28.md",
+    "to": "docs/audit/2026-11/mes-anomaly-rules-persistence-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-aps-fake-pass-2026-11-27.md",
+    "to": "docs/audit/2026-11/mes-aps-fake-pass-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-aps-schedule-status-usage-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-aps-schedule-status-usage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-aps-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-aps-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-basics-tenant-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-basics-tenant-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-bom-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mes-bom-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-capacity-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-capacity-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-cost-page-contract-2026-11-28.md",
+    "to": "docs/audit/2026-11/mes-cost-page-contract-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-cost-rate-fabrication-2026-11-28.md",
+    "to": "docs/audit/2026-11/mes-cost-rate-fabrication-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-cost-report-fabricated-2026-11-28.md",
+    "to": "docs/audit/2026-11/mes-cost-report-fabricated-2026-11-28.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-demand-forecast-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-demand-forecast-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-equipment-delete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-equipment-delete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-equipment-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-equipment-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-inspection-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mes-inspection-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-maintenance-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-maintenance-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-material-issue-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-material-issue-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-material-plan-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-material-plan-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-material-requirement-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-material-requirement-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-material-return-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mes-material-return-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-order-transition-binds-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-order-transition-binds-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-process-delete-lifecycle-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-process-delete-lifecycle-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-process-flow-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-process-flow-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-line-workshop-ref-2026-11-27.md",
+    "to": "docs/audit/2026-11/mes-production-line-workshop-ref-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-order-softdelete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-production-order-softdelete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-order-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-production-order-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-plan-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-production-plan-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-process-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-production-process-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-record-complete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-production-record-complete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mes-production-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-record-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-production-record-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-schedule-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-production-schedule-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-schedule-update-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-production-schedule-update-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-schedule-workstation-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-production-schedule-workstation-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-production-work-order-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mes-production-work-order-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-qms-fabricated-partner-data-2026-11-27.md",
+    "to": "docs/audit/2026-11/mes-qms-fabricated-partner-data-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-quality-inspection-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-quality-inspection-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-quality-patrol-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-quality-patrol-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-quality-standard-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-quality-standard-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-schedule-batch-adjust-zero-row-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-schedule-batch-adjust-zero-row-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-schedule-softdelete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-schedule-softdelete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-schedule-state-conflict-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-schedule-state-conflict-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-schedule-status-standard-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-schedule-status-standard-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-status-quantity-fix-2026-11-06.md",
+    "to": "docs/audit/2026-11/mes-status-quantity-fix-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-wip-current-state-strict-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-wip-current-state-strict-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-wip-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-wip-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-wip-transfer-delete-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-wip-transfer-delete-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-wips-status-standard-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-wips-status-standard-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-order-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-work-order-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-order-status-standard-2026-11-26.md",
+    "to": "docs/audit/2026-11/mes-work-order-status-standard-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-order-transition-softdelete-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-work-order-transition-softdelete-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-order-update-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-work-order-update-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-report-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-work-report-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-report-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mes-work-report-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-station-status-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-work-station-status-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-work-station-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mes-work-station-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-workshop-ref-validation-2026-11-27.md",
+    "to": "docs/audit/2026-11/mes-workshop-ref-validation-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-workstation-lifecycle-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-workstation-lifecycle-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mes-workstation-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mes-workstation-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/migration-000011-column-order-fix-2026-11-06.md",
+    "to": "docs/audit/2026-11/migration-000011-column-order-fix-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/migration-anchor-defer-design-2026-11-09.md",
+    "to": "docs/audit/2026-11/migration-anchor-defer-design-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-document-patrol-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/mobile-document-patrol-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-oa-tenant-id-uuid-2026-11-25.md",
+    "to": "docs/audit/2026-11/mobile-oa-tenant-id-uuid-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-profile-avatar-write-path-2026-11-27.md",
+    "to": "docs/audit/2026-11/mobile-profile-avatar-write-path-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-push-legacy-status-read-guard-2026-11-21.md",
+    "to": "docs/audit/2026-11/mobile-push-legacy-status-read-guard-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-push-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/mobile-push-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-status-constraint-drift-2026-11-29.md",
+    "to": "docs/audit/2026-11/mobile-status-constraint-drift-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-task-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/mobile-task-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mobile-write-permission-split-2026-11-29.md",
+    "to": "docs/audit/2026-11/mobile-write-permission-split-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/mrp-suggestion-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/mrp-suggestion-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/noop-param-stub-cleanup-2026-11-29.md",
+    "to": "docs/audit/2026-11/noop-param-stub-cleanup-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/numeric-family-62-2026-11-05.md",
+    "to": "docs/audit/2026-11/numeric-family-62-2026-11-05.md"
+  },
+  {
+    "from": "docs/audit/2026-11/office-supply-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/office-supply-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md",
+    "to": "docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/p2a-company-dimension-impact-2026-11-09.md",
+    "to": "docs/audit/2026-11/p2a-company-dimension-impact-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/p3-statutory-report-design-2026-11-09.md",
+    "to": "docs/audit/2026-11/p3-statutory-report-design-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/p4-intercompany-elimination-design-2026-11-09.md",
+    "to": "docs/audit/2026-11/p4-intercompany-elimination-design-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/p4-reverse-tables-triage-2026-11-05.md",
+    "to": "docs/audit/2026-11/p4-reverse-tables-triage-2026-11-05.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pages-residue-batch1-2026-11-21.md",
+    "to": "docs/audit/2026-11/pages-residue-batch1-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pages-residue-final-2026-11-21.md",
+    "to": "docs/audit/2026-11/pages-residue-final-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pdm-change-notice-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pdm-change-notice-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/permission-deadcode-forensics-c2-result-20261127.md",
+    "to": "docs/audit/2026-11/permission-deadcode-forensics-c2-result-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/permission-deadcode-forensics-plan-20261127.md",
+    "to": "docs/audit/2026-11/permission-deadcode-forensics-plan-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/permission-orphan-l4-rebuild-20261127.md",
+    "to": "docs/audit/2026-11/permission-orphan-l4-rebuild-20261127.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pgpool-to-db-migration-plan-2026-11-21.md",
+    "to": "docs/audit/2026-11/pgpool-to-db-migration-plan-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-acceptance-plan-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-acceptance-plan-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-acceptance-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-acceptance-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-budget-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-budget-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-contract-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-contract-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-defect-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-defect-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-milestone-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-milestone-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-approval-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-approval-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-expense-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-expense-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-phase-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-phase-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-report-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-report-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-resource-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-resource-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-risk-status-backfill-2026-11-24.md",
+    "to": "docs/audit/2026-11/pm-project-risk-status-backfill-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-risk-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-project-risk-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-project-status-transition-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/pm-project-status-transition-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-settlement-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-settlement-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/pm-task-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/pm-task-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/portal-erp-discarded-inputs-2026-11-27.md",
+    "to": "docs/audit/2026-11/portal-erp-discarded-inputs-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/portal-reserved-tables-register-2026-11-14.md",
+    "to": "docs/audit/2026-11/portal-reserved-tables-register-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/portal-status-triage-2026-11-21.md",
+    "to": "docs/audit/2026-11/portal-status-triage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/precommit-gates-restored-2026-11-24.md",
+    "to": "docs/audit/2026-11/precommit-gates-restored-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-column-drift-full-2026-11-09.md",
+    "to": "docs/audit/2026-11/prod-column-drift-full-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-column-drift-verified-2026-11-09.md",
+    "to": "docs/audit/2026-11/prod-column-drift-verified-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-column-drift-workorder-2026-11-09.md",
+    "to": "docs/audit/2026-11/prod-column-drift-workorder-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-governance-baseline-2026-11-04.md",
+    "to": "docs/audit/2026-11/prod-governance-baseline-2026-11-04.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-pending-migration-triage-2026-11-06.md",
+    "to": "docs/audit/2026-11/prod-pending-migration-triage-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-schema-drift-2026-11-09.md",
+    "to": "docs/audit/2026-11/prod-schema-drift-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md",
+    "to": "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/production-config-audit-2026-11-24.md",
+    "to": "docs/audit/2026-11/production-config-audit-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/production-order-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/production-order-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/purchase-approval-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/purchase-approval-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/purchase-contract-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/purchase-contract-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/purchase-order-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/purchase-order-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/purchase-requisition-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/purchase-requisition-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-apqp-approval-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-apqp-approval-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-apqp-item-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-apqp-item-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-apqp-project-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-apqp-project-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-audit-finding-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/qms-audit-finding-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-audit-plan-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/qms-audit-plan-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-audit-task-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-audit-task-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-corrective-action-status-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-corrective-action-status-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-eightd-status-fsm-2026-11-25.md",
+    "to": "docs/audit/2026-11/qms-eightd-status-fsm-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/qms-inspection-issue-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/qms-inspection-issue-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/quality-patrol-item-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/quality-patrol-item-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/quality-patrol-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/quality-patrol-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/quality-record-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/quality-record-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-bug-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/rd-bug-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-change-order-status-standard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-change-order-status-standard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-change-request-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-change-request-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-experiment-phase-standard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-experiment-phase-standard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-experiment-status-standard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-experiment-status-standard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-formula-status-standard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-formula-status-standard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-milestone-phase-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-milestone-phase-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-own-project-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-own-project-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-pm-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/rd-pm-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-project-lifecycle-event-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-project-lifecycle-event-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-project-member-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-project-member-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd-rs-project-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/rd-rs-project-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/remaining-work-schedule-2026-11-19.md",
+    "to": "docs/audit/2026-11/remaining-work-schedule-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/request-txn-statement-timeout-2026-11-21.md",
+    "to": "docs/audit/2026-11/request-txn-statement-timeout-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rls-rework-after-rebase-2026-11-08.md",
+    "to": "docs/audit/2026-11/rls-rework-after-rebase-2026-11-08.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rls-tenant-isolation-next-batch-2026-11-06.md",
+    "to": "docs/audit/2026-11/rls-tenant-isolation-next-batch-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/safety-hazard-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/safety-hazard-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-10/scm-contract-review-2026-10-20.md",
+    "to": "docs/audit/2026-10/scm-contract-review-2026-10-20.md"
+  },
+  {
+    "from": "docs/audit/2026-11/scm-supplier-status-create-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/scm-supplier-status-create-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/scm-supplier-status-update-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/scm-supplier-status-update-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/scm-sync-log-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/scm-sync-log-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/scm-sync-record-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/scm-sync-record-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md",
+    "to": "docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/shared-lib-status-triage-2026-11-21.md",
+    "to": "docs/audit/2026-11/shared-lib-status-triage-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/sidebar-l3-menu-2026-11-12.md",
+    "to": "docs/audit/2026-11/sidebar-l3-menu-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/sqlx-cache-baseline-2026-11-05.md",
+    "to": "docs/audit/2026-11/sqlx-cache-baseline-2026-11-05.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-bidding-status-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/srm-bidding-status-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-bidding-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/srm-bidding-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-inquiry-quotation-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/srm-inquiry-quotation-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-inquiry-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/srm-inquiry-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-quotation-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/srm-quotation-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-supplier-contract-read-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/srm-supplier-contract-read-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-supplier-contract-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/srm-supplier-contract-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/srm-supplier-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/srm-supplier-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-badge-dedupe-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-badge-dedupe-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-candidates-local-apply-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-candidates-local-apply-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-check-catalog-refresh-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-check-catalog-refresh-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-db-check-queue-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-db-check-queue-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-enum-single-source-b1-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-enum-single-source-b1-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-enum-single-source-b2-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-enum-single-source-b2-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-enum-single-source-b3-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-enum-single-source-b3-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-inventory-queue-refresh-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-inventory-queue-refresh-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-legacy-candidates-master-data-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-legacy-candidates-master-data-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-mapped-enums-local-apply-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-mapped-enums-local-apply-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-non-persisted-attribution-2026-11-22.md",
+    "to": "docs/audit/2026-11/status-non-persisted-attribution-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-palette-cross-domain-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-palette-cross-domain-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/status-palette-gap-inventory-2026-11-21.md",
+    "to": "docs/audit/2026-11/status-palette-gap-inventory-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/supplier-admission-approval-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/supplier-admission-approval-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/supplier-admission-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/supplier-admission-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/supplier-evaluation-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/supplier-evaluation-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/supplier-quote-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/supplier-quote-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/supplier-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/supplier-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/table-disposition-2026-11-19.md",
+    "to": "docs/audit/2026-11/table-disposition-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/team-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/team-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/tenant-backfill-plan-7-tables-2026-11-06.md",
+    "to": "docs/audit/2026-11/tenant-backfill-plan-7-tables-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/tenant-cleanup-confirmation-2026-11-06.md",
+    "to": "docs/audit/2026-11/tenant-cleanup-confirmation-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/tenant-list-soft-delete-leak-2026-11-27.md",
+    "to": "docs/audit/2026-11/tenant-list-soft-delete-leak-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/test-ignore-triage-2026-11-18.md",
+    "to": "docs/audit/2026-11/test-ignore-triage-2026-11-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/ticket-status-batch-guard-2026-11-25.md",
+    "to": "docs/audit/2026-11/ticket-status-batch-guard-2026-11-25.md"
+  },
+  {
+    "from": "docs/audit/2026-11/tms-shipment-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/tms-shipment-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/tz-unify-evaluation-2026-11-06.md",
+    "to": "docs/audit/2026-11/tz-unify-evaluation-2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/unified-core-commit-error-visibility-2026-11-29.md",
+    "to": "docs/audit/2026-11/unified-core-commit-error-visibility-2026-11-29.md"
+  },
+  {
+    "from": "docs/audit/2026-11/unified-core-tenant-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/unified-core-tenant-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/unqualified-create-table-triage-2026-11-18.md",
+    "to": "docs/audit/2026-11/unqualified-create-table-triage-2026-11-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/vehicle-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/vehicle-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/voucher-perm-code-align-2026-11-26.md",
+    "to": "docs/audit/2026-11/voucher-perm-code-align-2026-11-26.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w0-baseline-freeze-20261116.md",
+    "to": "docs/audit/2026-11/w0-baseline-freeze-20261116.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b2-barepool-scope-inventory-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b2-barepool-scope-inventory-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-ehs-plan-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b4-ehs-plan-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-ehs-window-checklist-2026-11-13.md",
+    "to": "docs/audit/2026-11/w7-b4-ehs-window-checklist-2026-11-13.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-f1-change-plan-and-rehearsal-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-f1-change-plan-and-rehearsal-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-f1-login-tenant-policy-evidence-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-f1-login-tenant-policy-evidence-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-f1-production-window-apply-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-f1-production-window-apply-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-lims-prod-window-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-lims-prod-window-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-lims-rls-freeze-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b4-lims-rls-freeze-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-lims-window-plan-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b4-lims-window-plan-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-manufacturing-rls-freeze-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b4-manufacturing-rls-freeze-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-manufacturing-window-apply-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-manufacturing-window-apply-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-module-comparison-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b4-module-comparison-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-scm-ehs-wms-readonly-assessment-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b4-scm-ehs-wms-readonly-assessment-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-w-iam-production-window-2026-11-11.md",
+    "to": "docs/audit/2026-11/w7-b4-w-iam-production-window-2026-11-11.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-wms-plan-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b4-wms-plan-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b4-wms-prod-window-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b4-wms-prod-window-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b5-finance-freeze-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b5-finance-freeze-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b5-finance-impact-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-b5-finance-impact-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b5-qms-read-scope-production-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b5-qms-read-scope-production-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b6a-qms-write-scope-production-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b6a-qms-write-scope-production-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b6b-qms-nine-modules-write-scope-production-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b6b-qms-nine-modules-write-scope-production-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-b6b-risk-inventory-2026-11-12.md",
+    "to": "docs/audit/2026-11/w7-b6b-risk-inventory-2026-11-12.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-cross-request-tenant-context-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-cross-request-tenant-context-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-p0-external-dependency-confirmation-2026-11-22.md",
+    "to": "docs/audit/2026-11/w7-p0-external-dependency-confirmation-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-p0-ws-tenant-partition-design-2026-11-10.md",
+    "to": "docs/audit/2026-11/w7-p0-ws-tenant-partition-design-2026-11-10.md"
+  },
+  {
+    "from": "docs/audit/2026-11/w7-rls-fail-closed-design-2026-11-09.md",
+    "to": "docs/audit/2026-11/w7-rls-fail-closed-design-2026-11-09.md"
+  },
+  {
+    "from": "docs/audit/2026-11/web-smoke-local-provisioning-2026-11-27.md",
+    "to": "docs/audit/2026-11/web-smoke-local-provisioning-2026-11-27.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wip-status-guard-2026-11-23.md",
+    "to": "docs/audit/2026-11/wip-status-guard-2026-11-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-batch-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-batch-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-discrepancy-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-discrepancy-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-inbound-item-quality-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-inbound-item-quality-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-inbound-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-inbound-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-inventory-quality-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-inventory-quality-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-location-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-location-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-outbound-execution-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-outbound-execution-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-outbound-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-outbound-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-replenishment-order-item-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-replenishment-order-item-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-replenishment-order-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-replenishment-order-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-replenishment-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/wms-replenishment-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-replenishment-suggestion-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-replenishment-suggestion-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-rls-24h-observation-checklist-2026-11-14.md",
+    "to": "docs/audit/2026-11/wms-rls-24h-observation-checklist-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-serial-number-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-serial-number-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-slotting-suggestion-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-slotting-suggestion-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-stock-take-adjustment-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-stock-take-adjustment-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-stock-take-approval-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-stock-take-approval-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-stock-take-item-quality-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-stock-take-item-quality-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-stock-take-item-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-stock-take-item-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-stock-take-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-stock-take-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-sync-record-status-single-source-2026-11-21.md",
+    "to": "docs/audit/2026-11/wms-sync-record-status-single-source-2026-11-21.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-transfer-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-transfer-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-warehouse-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-warehouse-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-warehouse-status-guard-2026-11-24.md",
+    "to": "docs/audit/2026-11/wms-warehouse-status-guard-2026-11-24.md"
+  },
+  {
+    "from": "docs/audit/2026-11/wms-wave-pick-status-guard-2026-11-22.md",
+    "to": "docs/audit/2026-11/wms-wave-pick-status-guard-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/workspace-api-state-db-adapter-2026-11-22.md",
+    "to": "docs/audit/2026-11/workspace-api-state-db-adapter-2026-11-22.md"
+  },
+  {
+    "from": "docs/audit/2026-11/下一步执行总计划-2026-11-16.md",
+    "to": "docs/audit/2026-11/下一步执行总计划-2026-11-16.md"
+  },
+  {
+    "from": "docs/audit/2026-11/主模块功能缺陷与前后端补位评估-2026-11-19.md",
+    "to": "docs/audit/2026-11/主模块功能缺陷与前后端补位评估-2026-11-19.md"
+  },
+  {
+    "from": "docs/audit/2026-11/待办优先级与执行次序-2026-11-18.md",
+    "to": "docs/audit/2026-11/待办优先级与执行次序-2026-11-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/项目审计与实施方案-2026-11-17.md",
+    "to": "docs/audit/2026-11/项目审计与实施方案-2026-11-17.md"
+  },
+  {
+    "from": "docs/audit/2026-11/项目级根因分析-2026-11-16.md",
+    "to": "docs/audit/2026-11/项目级根因分析-2026-11-16.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/CWD变更影响评估-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/CWD变更影响评估-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/LIMS读侧类型解码缺陷清单-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/LIMS读侧类型解码缺陷清单-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/MCP修复方案-2026-10-23.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/MCP修复方案-2026-10-23.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS-WSL生产部署文档-20261027.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS-WSL生产部署文档-20261027.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS-问题清单修复复核报告-2026-10-20.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS-问题清单修复复核报告-2026-10-20.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/TOPEMS全面评估与审计报告-2026-11-30.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/TOPEMS全面评估与审计报告-2026-11-30.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS全项目测试与审计报告-2026-10-23.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS全项目测试与审计报告-2026-10-23.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS全项目测试与审计报告-2026-10-25.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/TOPEMS全项目测试与审计报告-2026-10-25.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/notification-路由对齐清单-2026-10-18.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/notification-路由对齐清单-2026-10-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/rls-phase2-plan-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/rls-phase2-plan-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/status约束清单-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/status约束清单-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/三批修复交付报告-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/三批修复交付报告-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/修复清单与验证报告-2026-10-15.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/修复清单与验证报告-2026-10-15.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/可靠性方案V2-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/可靠性方案V2-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与分工落地-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与分工落地-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与发布可靠性修复方案-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与发布可靠性修复方案-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/审查报告-代码与工程质量审计-2026-10-18.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/审查报告-代码与工程质量审计-2026-10-18.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/审查报告-脚本健康与约定一致性-2026-10-15.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/审查报告-脚本健康与约定一致性-2026-10-15.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/工程门禁一致性登记-2026-10-23.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/工程门禁一致性登记-2026-10-23.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/时间类型绑定缺陷清单-2026-11-14.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/时间类型绑定缺陷清单-2026-11-14.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/本机环境体检与清理-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/本机环境体检与清理-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/状态存档-测试补强与契约回归-2026-10-18.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/状态存档-测试补强与契约回归-2026-10-18.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/迁移基线治理-决策方案-2026-11-30.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/迁移基线治理-决策方案-2026-11-30.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/部署说明-菜单迁移-2026-11-30.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/部署说明-菜单迁移-2026-11-30.md"
+  },
+  {
+    "from": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/验证执行清单-2026-10-15.md",
+    "to": "docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/验证执行清单-2026-10-15.md"
+  },
+  {
+    "from": "docs/developer/api-contract-audit-20261126.md",
+    "to": "docs/developer/api-contract-audit-20261126.md"
+  },
+  {
+    "from": "docs/developer/api-smoke-20261126.md",
+    "to": "docs/developer/api-smoke-20261126.md"
+  },
+  {
+    "from": "docs/database/public-schema-inventory-2026-11-27.md",
+    "to": "docs/database/public-schema-inventory-2026-11-27.md"
+  },
+  {
+    "from": "docs/database/rls-fail-closed-plan-2026-11-27.md",
+    "to": "docs/database/rls-fail-closed-plan-2026-11-27.md"
+  },
+  {
+    "from": "docs/database/rls-tenant-null-bypass-classification-2026-11-27.md",
+    "to": "docs/database/rls-tenant-null-bypass-classification-2026-11-27.md"
+  },
+  {
+    "from": "docs/developer/frontend/list-page-consistency-check-20261126.md",
+    "to": "docs/developer/frontend/list-page-consistency-check-20261126.md"
+  },
+  {
+    "from": "docs/developer/frontend/notification-contract-gap-20261126.md",
+    "to": "docs/developer/frontend/notification-contract-gap-20261126.md"
+  },
+  {
+    "from": "docs/developer/frontend/page-health-check-20261126.md",
+    "to": "docs/developer/frontend/page-health-check-20261126.md"
+  },
+  {
+    "from": "docs/developer/frontend/frontend-trios-backlog-20261102.md",
+    "to": "docs/developer/frontend/frontend-trios-backlog-20261102.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/可靠性方案V2-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/可靠性方案V2-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与分工落地-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与分工落地-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与发布可靠性修复方案-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/备份与发布可靠性修复方案-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/本机环境体检与清理-20261130.md",
+    "to": "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/本机环境体检与清理-20261130.md"
+  },
+  {
+    "from": "docs/audit/2026-10/Dependabot剩余不可修依赖评估_2026-10-07.md",
+    "to": "docs/audit/2026-10/Dependabot剩余不可修依赖评估_2026-10-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-10_孤儿schema清理_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-10_孤儿schema清理_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-11_scm合同schema清理与凭证页收敛_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-11_scm合同schema清理与凭证页收敛_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-12_erp_manager跨域只读授权与孤儿码盘点_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-12_erp_manager跨域只读授权与孤儿码盘点_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-13_CrudPage写权限全域接入_批23_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-13_CrudPage写权限全域接入_批23_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-14_资源级CRUD三码补齐与rd域判定_批24_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-14_资源级CRUD三码补齐与rd域判定_批24_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-15_零消费权限码清理与finance_write收敛_批25_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-15_零消费权限码清理与finance_write收敛_批25_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-16_对账口径改源与finance路由修正_批26_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-16_对账口径改源与finance路由修正_批26_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-17_路由权限码缺口修复与测试污染排除_批27_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-17_路由权限码缺口修复与测试污染排除_批27_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-18_域管理码缺口补齐与域经理角色落地_批28_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-18_域管理码缺口补齐与域经理角色落地_批28_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-19_菜单收敛与域分组_批29_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-19_菜单收敛与域分组_批29_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-20_架构级缺陷取证与收敛_批30_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-20_架构级缺陷取证与收敛_批30_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-23_category收敛与data_sync评估_批35_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-23_category收敛与data_sync评估_批35_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-23_假数据清理与供应商写端点补齐_批33_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-23_假数据清理与供应商写端点补齐_批33_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-24_供应商双向闭环与资产分类改名_批34_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-24_供应商双向闭环与资产分类改名_批34_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-25_smoke500清零与category收敛_批35_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-25_smoke500清零与category收敛_批35_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-26_移动端伪造数据源清理与503友好提示_批36_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-26_移动端伪造数据源清理与503友好提示_批36_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-27_mobile全量降级与移动端假数据清理_批36_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-27_mobile全量降级与移动端假数据清理_批36_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-28_contract_fallback全量清理_批37_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-28_contract_fallback全量清理_批37_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-29_rd三页面语义错配_批38_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-29_rd三页面语义错配_批38_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-2_权限码统一方案与执行_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-2_权限码统一方案与执行_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-30_连接池stale_prepared_statement与对账口径修正_批39_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-30_连接池stale_prepared_statement与对账口径修正_批39_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-31_反向鉴权缺口全站补挂_批40_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-31_反向鉴权缺口全站补挂_批40_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-32_反向鉴权收口与对抗性验证_批41_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-32_反向鉴权收口与对抗性验证_批41_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-33_doc租户上下文修复与全站RLS裸池排查_批42_执行记录_2026-11-07.md",
+    "to": "docs/audit/2026-11/P3-33_doc租户上下文修复与全站RLS裸池排查_批42_执行记录_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-3_BE-only前端约束补齐_第一批_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-3_BE-only前端约束补齐_第一批_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-3_BE-only前端约束补齐_第二批_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-3_BE-only前端约束补齐_第二批_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-4_CrudPage写权限入口_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-4_CrudPage写权限入口_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-5_hasPermission三段码修正_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-5_hasPermission三段码修正_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-6_CrudPage写权限接入_盘点与补码_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-6_CrudPage写权限接入_盘点与补码_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-7_API资源名语义映射_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-7_API资源名语义映射_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-8_模块资源级权限码细化_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-8_模块资源级权限码细化_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P3-9_tenant域资源码与erp模块订正_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P3-9_tenant域资源码与erp模块订正_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P4_tier与module_code统一_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P4_tier与module_code统一_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P4_tier激活_执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P4_tier激活_执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P4_tier激活机制_方案_2026-11-06.md",
+    "to": "docs/audit/2026-11/P4_tier激活机制_方案_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P5_core_permissions副本归一_方案_2026-11-06.md",
+    "to": "docs/audit/2026-11/P5_core_permissions副本归一_方案_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/P5_副本归一执行记录_2026-11-06.md",
+    "to": "docs/audit/2026-11/P5_副本归一执行记录_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-11/TOPEMS审计整改计划_2026-11-01.md",
+    "to": "docs/audit/2026-11/TOPEMS审计整改计划_2026-11-01.md"
+  },
+  {
+    "from": "docs/audit/2026-09/TOPEMS项目全面审计报告_2026-09-30.md",
+    "to": "docs/audit/2026-09/TOPEMS项目全面审计报告_2026-09-30.md"
+  },
+  {
+    "from": "docs/audit/2026-11/erp_example端点清理_2026-11-07.md",
+    "to": "docs/audit/2026-11/erp_example端点清理_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/rd三页面数据源语义确认材料_批32_2026-11-07.md",
+    "to": "docs/audit/2026-11/rd三页面数据源语义确认材料_批32_2026-11-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/域经理角色规划建议_一页式_2026-11-06.md",
+    "to": "docs/audit/2026-11/域经理角色规划建议_一页式_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-10/敏感历史清理后协作者同步指引_2026-10-07.md",
+    "to": "docs/audit/2026-10/敏感历史清理后协作者同步指引_2026-10-07.md"
+  },
+  {
+    "from": "docs/audit/2026-11/权限码与跨模块归属盘点_2026-11-06.md",
+    "to": "docs/audit/2026-11/权限码与跨模块归属盘点_2026-11-06.md"
+  },
+  {
+    "from": "docs/audit/2026-10/生产环境凭证轮换指引_2026-10-07.md",
+    "to": "docs/audit/2026-10/生产环境凭证轮换指引_2026-10-07.md"
+  },
+  {
+    "from": "docs/audit/2026-10/运行时SQL契约门禁审计报告_2026-10-13.md",
+    "to": "docs/audit/2026-10/运行时SQL契约门禁审计报告_2026-10-13.md"
+  }
+]

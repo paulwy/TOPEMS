@@ -35,7 +35,7 @@
       "files": [
         "20261107000011_resource_crud_codes_batch24.sql"
       ],
-      "evidence": "三环境账本核验：local topems 554 行/max 20261107000018、topems_prepare 0、topems_sqlx_scratch 60/max 20260831190800、topems_dict_rehearsal 552/max 20261107000009、prod 581/max 20261107000018，均无 version=20261107000011；scratch 克隆库修复脏行后重放逐行 21/21 一致、幂等复跑 INSERT 0 0；本地 topems 同样 21/21；validate.sh Errors 0；新增 pre-push 静态门禁（scripts/migration/check-insert-column-shape.mjs）全仓 613 文件/230 INSERT 仅本文件命中（修复前）；文档 docs/quality/migration-000011-column-order-fix-2026-11-06.md",
+      "evidence": "三环境账本核验：local topems 554 行/max 20261107000018、topems_prepare 0、topems_sqlx_scratch 60/max 20260831190800、topems_dict_rehearsal 552/max 20261107000009、prod 581/max 20261107000018，均无 version=20261107000011；scratch 克隆库修复脏行后重放逐行 21/21 一致、幂等复跑 INSERT 0 0；本地 topems 同样 21/21；validate.sh Errors 0；新增 pre-push 静态门禁（scripts/migration/check-insert-column-shape.mjs）全仓 613 文件/230 INSERT 仅本文件命中（修复前）；文档 docs/audit/2026-11/migration-000011-column-order-fix-2026-11-06.md",
       "approved": true
     },
     {
@@ -161,7 +161,7 @@
       "files": [
         "20261119110000_drop_dead_tables_batch2.sql"
       ],
-      "evidence": "静态：check-migrations 豁免校验通过，validate.sh Checksum errors 0 / Schema drift 0，gen-manifest.sh --check 无漂移。演练：改后 scripts/dev/run-migration-drill.sh anchor 同路径 PASS（干净 worktree / 非特权 topems_test_runner / rolsuper=f / rolbypassrls=f），策略快照 796/807 → 797/808，bi.audit_logs（rls_enabled=true、force_rls=true、bi_allow_all_audit_logs ALL USING(true) WITH CHECK(true)）重新出现，20261119141000 守卫对其断言通过；计划文档同步 207→206、批 2 188→187（docs/quality/dead-table-disposal-plan-2026-11-19.md §2.3/§4.2）。",
+      "evidence": "静态：check-migrations 豁免校验通过，validate.sh Checksum errors 0 / Schema drift 0，gen-manifest.sh --check 无漂移。演练：改后 scripts/dev/run-migration-drill.sh anchor 同路径 PASS（干净 worktree / 非特权 topems_test_runner / rolsuper=f / rolbypassrls=f），策略快照 796/807 → 797/808，bi.audit_logs（rls_enabled=true、force_rls=true、bi_allow_all_audit_logs ALL USING(true) WITH CHECK(true)）重新出现，20261119141000 守卫对其断言通过；计划文档同步 207→206、批 2 188→187（docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md §2.3/§4.2）。",
       "approved": true
     },
     {
@@ -253,7 +253,7 @@
       "files": [
         "20261129240000_scm_purchase_contract_supplier_name.sql"
       ],
-      "evidence": "drill anchor 首跑 FAIL：psql:.../20261129240000_scm_purchase_contract_supplier_name.sql:20 ERROR operator does not exist: character varying = uuid (LINE 5: WHERE c.supplier_id = s.id)；修正后 drill 全量通过，见 docs/quality/finance-commit-error-visibility-2026-11-29.md §7",
+      "evidence": "drill anchor 首跑 FAIL：psql:.../20261129240000_scm_purchase_contract_supplier_name.sql:20 ERROR operator does not exist: character varying = uuid (LINE 5: WHERE c.supplier_id = s.id)；修正后 drill 全量通过，见 docs/audit/2026-11/finance-commit-error-visibility-2026-11-29.md §7",
       "approved": true
     },
     {

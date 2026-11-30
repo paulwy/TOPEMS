@@ -13,7 +13,7 @@
 #   06/07/07_qms 为 pg_dump 快照含重复主键定义 …），迁移侧 OK 数不变（573）。
 #   init 也不创建本清单 16 条所缺的 mes./flow./iam. 对象。故本脚本只跑迁移链。
 #
-# 三类跳过（详见 docs/quality/p4-reverse-tables-triage-2026-11-05.md §16）:
+# 三类跳过（详见 docs/audit/2026-11/p4-reverse-tables-triage-2026-11-05.md §16）:
 #   TEST_DIRECTED  (8) 5433/test 定向迁移，不适配纯空库链
 #   DEPENDENCY_GAP (7) 依赖链外对象或链内先建后删，纯链必失败
 #   P4_FK_ABORT    (1) iam.tenant_permissions 被 20261007000012 删除后仍被引用

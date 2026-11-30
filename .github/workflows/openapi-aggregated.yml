@@ -1,7 +1,7 @@
 name: OpenAPI Aggregated Artifact
 
 # 聚合 OpenAPI 产物自 2026-11-19 起不再入库（见
-# docs/quality/openapi-aggregated-artifact-policy-2026-11-19.md）。
+# docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md）。
 # 本工作流负责生成并发布：
 #   1) GitHub Actions artifact（90 天，按 commit 命名）
 #   2) tag 推送时上传到对应 GitHub Release（永久）

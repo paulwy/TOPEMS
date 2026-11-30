@@ -12,7 +12,7 @@
 # 证据口径（重要）：
 #   1) 生产账本现状（607 行 / 14 位 593 / anchor 20261108141500 / failed 0）与
 #      逐版本生产结构/数据结论，来自只读审计：
-#      docs/quality/prod-schema-drift-2026-11-09.md（2026-11-09，全程 SELECT/pg_dump）。
+#      docs/audit/2026-11/prod-schema-drift-2026-11-09.md（2026-11-09，全程 SELECT/pg_dump）。
 #   2) 历史基线结构/账本，来自：
 #      database/baseline/prod_schema_20261105235700.sql.gz（1349 表，2026-11-05）
 #      database/baseline/prod_ledger_20261105235700.sql（576 行，max 20261105235700）
@@ -36,7 +36,7 @@ ledger_evidence:
     failed_rows: 0
     anchor: "20261118150000"
     source: >-
-      docs/quality/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
+      docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
       （topems_prod 718 行 / max 20261118150000 / failed 0 / 14 位 718 / 旧 3 位 0；
       见 docs/database/window-rls-strict-20261118-execution-log.md §6.7–§8）
@@ -295,7 +295,7 @@ entries:
     basis: "效果已在生产；仅账本未登记。重放会再次写币种数据，无收益"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "CREATE TABLE finance.core_finance_currencies 存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:314", detail: "当前生产表存在（16 行）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:314", detail: "当前生产表存在（16 行）" }
       - { kind: ledger, ref: "database/baseline/prod_ledger_20261105235700.sql", detail: "576 行账本中无该版本；当前 607 行账本仍无" }
       - { kind: doc, ref: "scripts/migration/gen-baseline.sh:52-69", detail: "KNOWN_NOT_APPLIED 白名单第 14 项" }
     precondition: "无；不应用。若需补账本，只能走基线口径评审，禁止手工 INSERT"
@@ -316,9 +316,9 @@ entries:
     basis: "000016 已应用并删除特权函数；000016 在账本（不在 43 条孤儿内）"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "iam_refresh_token_lookup 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:844", detail: "执行前实测 iam_refresh_token_lookup/revoke = 0 个" }
-      - { kind: ledger, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:865-878", detail: "20261107000016 已应用并入账" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:430", detail: "明确列为 defer 未应用" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:844", detail: "执行前实测 iam_refresh_token_lookup/revoke = 0 个" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:865-878", detail: "20261107000016 已应用并入账" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:430", detail: "明确列为 defer 未应用" }
     precondition: "无；永不应用。特权函数路径已回退，重放会重新引入安全面"
 
   - version: "20261106000001"
@@ -335,10 +335,10 @@ entries:
     forward_patch: "20261109100700"
     basis: "残余 3 码由 20261109100700 前向补齐；旧文件的 canonical 部分已在生产"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:316", detail: "canonical 读码已存在；3 个 :write 码缺失" }
-      - { kind: code, ref: "docs/quality/prod-schema-drift-2026-11-09.md:113-116", detail: "mes/bi/wms 写路由强制校验这些码" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:316", detail: "canonical 读码已存在；3 个 :write 码缺失" }
+      - { kind: code, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:113-116", detail: "mes/bi/wms 写路由强制校验这些码" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:49-51", detail: "前向补丁包含 mes:work_order:write / bi:data_source:write / wms:stocktake:write" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:430", detail: "defer 未应用" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:430", detail: "defer 未应用" }
     precondition: "20261109100700 在窗口应用并入账（version > 当前 max）"
 
   - version: "20261107000001"
@@ -355,8 +355,8 @@ entries:
     forward_patch: "20261109100700"
     basis: "3 个缺失写码由 20261109100700 承接；旧文件不重放"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:316-317", detail: "canonical 读码在、写码缺" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:931-935", detail: "000001 保持 defer；4 码中 3 缺、1 已存在" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:316-317", detail: "canonical 读码在、写码缺" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:931-935", detail: "000001 保持 defer；4 码中 3 缺、1 已存在" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:49-51", detail: "前向补丁包含 3 个写码" }
     precondition: "20261109100700 应用并入账"
 
@@ -374,8 +374,8 @@ entries:
     basis: "000014 已应用，且 public 的 tier 已存在；不需要给 iam 影子补列"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "public.core_tenant_modules.tier varchar default 'basic' 存在；iam.core_tenant_modules 无 tier" }
-      - { kind: ledger, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:862-878", detail: "20261107000014 已应用并入账" }
-      - { kind: code, ref: "docs/quality/prod-schema-drift-2026-11-09.md:134", detail: "代码使用未限定名，search_path 落在 public" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:862-878", detail: "20261107000014 已应用并入账" }
+      - { kind: code, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:134", detail: "代码使用未限定名，search_path 落在 public" }
     precondition: "无；永不应用"
 
   - version: "20261107000015"
@@ -391,9 +391,9 @@ entries:
     disposition: excluded
     basis: "放宽 RLS 可见范围属安全决策，未评审前不得自动应用；排除不等于已解决"
     evidence:
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:319", detail: "两表策略缺全 0 分支；owner 绕过 RLS" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:319", detail: "两表策略缺全 0 分支；owner 绕过 RLS" }
       - { kind: code, ref: "database/migrations/20261107000015_auth_rls_system_context_branch.sql:22-28", detail: "文件自述全 0 上下文可见全部租户行，禁止扩散" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:864", detail: "defer 8 条中包含 000015" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:864", detail: "defer 8 条中包含 000015" }
     precondition: "安全/架构 owner 书面批准 + 仅限两张认证表 + 新版本前向迁移 + 负例测试；批准前保持 excluded"
     owner: "security-owner（待指派）"
     expiry: "2026-12-31"
@@ -410,9 +410,9 @@ entries:
     disposition: obsolete
     basis: "清理目标仍存在但为空且无代码引用；删除非功能必需，可另行新版本清理"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:180", detail: "0 行；代码无引用" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:180", detail: "0 行；代码无引用" }
       - { kind: code, ref: "svc/communication/src/schema_defense.rs:7,117", detail: "断言 core_email_templates 不再创建" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "43 条孤儿之一，未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "43 条孤儿之一，未入账" }
     precondition: "无；不应用。若清理，另发 version > max 的 DROP 迁移（带 IF EXISTS + 0 行守卫）"
 
   - version: "20261107000020"
@@ -431,7 +431,7 @@ entries:
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "created_by varchar(100)；pm.projects.tags jsonb default '{}'" }
       - { kind: code, ref: "database/migrations/20261107000020_align_finance_payments_created_by_and_pm_tags.sql:7-8", detail: "prod 上两条分支均为 no-op，禁止当作 prod 迁移方案" }
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:321", detail: "列类型已一致（diff 为空）" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:321", detail: "列类型已一致（diff 为空）" }
     precondition: "无；不应用"
 
   - version: "20261107000021"
@@ -447,7 +447,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "缺失码由 20261109100700 的前向 INSERT 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:322", detail: "finance:account:read 缺失" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:322", detail: "finance:account:read 缺失" }
       - { kind: code, ref: "svc/finance/src/modules/mod.rs:5373", detail: "路由侧强制校验 finance:account:read" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:48", detail: "前向补丁包含 finance:account:read" }
     precondition: "20261109100700 应用并入账"
@@ -465,9 +465,9 @@ entries:
     disposition: hold
     basis: "无前向补丁创建这些角色；角色命名/职责需产品确认，000023/000042 的授权依赖它"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156", detail: "10 角色全缺；生产仅 16 角色" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156", detail: "10 角色全缺；生产仅 16 角色" }
       - { kind: code, ref: "database/migrations/20261107000022_domain_manager_roles_batch28.sql", detail: "声明 10 个角色 INSERT" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "产品/权限 owner 确认角色清单；新版本创建角色（version > max）；随后 000023/000042 的授权由新版本承接"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -484,9 +484,9 @@ entries:
     disposition: hold
     basis: "必须先有 000022 的角色；直接应用会产生 0 行授权，看似成功实际空转"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156,324", detail: "角色缺失；授权行 0" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156,324", detail: "角色缺失；授权行 0" }
       - { kind: code, ref: "database/migrations/20261107000023_domain_admin_code_grants_batch28.sql", detail: "基于角色名的授权 INSERT" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "000022 角色由新版本创建并核验存在后，再发新版本授权；旧文件不应用"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -504,9 +504,9 @@ entries:
     superseded_by: "20261108141500"
     basis: "效果已由更高版本完成并入账；旧文件不重放"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:325", detail: "finance:admin 已存在（20261108141500 补齐）" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:§2.1", detail: "20261108141500 在账本，是当前锚点" }
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:17", detail: "finance:admin 两次事故同源" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:325", detail: "finance:admin 已存在（20261108141500 补齐）" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1", detail: "20261108141500 在账本，是当前锚点" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:17", detail: "finance:admin 两次事故同源" }
     precondition: "无；永不应用"
 
   - version: "20261107000025"
@@ -521,9 +521,9 @@ entries:
     disposition: hold
     basis: "部分效果在、完整性未知；需与 000025 清单逐项比对后再定 forward/obsolete"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:326", detail: "抽查 4 个菜单组存在；需人工确认完整性" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:326", detail: "抽查 4 个菜单组存在；需人工确认完整性" }
       - { kind: code, ref: "database/migrations/20261107000025_seed_menus_batch29.sql", detail: "声明多组菜单/菜单项种子" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "按菜单 key/路径逐项比对生产；缺口清单确认后发新版本补齐；或确认 000044–000046 已覆盖后改 superseded"
     owner: "前端/菜单 owner（待指派）"
     expiry: "2026-12-15"
@@ -540,7 +540,7 @@ entries:
     disposition: hold
     basis: "种子内容需业务确认；直接重放旧文件会重复写入"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:157,327", detail: "表存在、0 行（B4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:157,327", detail: "表存在、0 行（B4）" }
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "erp.asset_categories 表存在（2026-11-05）" }
       - { kind: code, ref: "database/migrations/20261107000026_seed_asset_categories_batch31.sql", detail: "声明分类种子 INSERT" }
     precondition: "资产域 owner 确认分类清单；新版本 seed（幂等 ON CONFLICT）应用后核对行数"
@@ -563,9 +563,9 @@ entries:
     basis: "剩余 2 张为 0 行 skeleton 表、代码零引用；清理非功能必需，可选新版本"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "erp.core_erp_suppliers / crm.core_crm_customers 存在；crm.customers_tenant_null_backup_20260919 不存在" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:181-182", detail: "两张表 0 行，可安全清理" }
-      - { kind: doc, ref: "docs/audit/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md:276", detail: "备份表本地已 drop；不等于 prod 账本已登记" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:328", detail: "3 张 0 行遗留表仍在（审计表述）；实际备份表已不在基线" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:181-182", detail: "两张表 0 行，可安全清理" }
+      - { kind: doc, ref: "docs/audit/2026-11/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md:276", detail: "备份表本地已 drop；不等于 prod 账本已登记" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:328", detail: "3 张 0 行遗留表仍在（审计表述）；实际备份表已不在基线" }
     precondition: "无；不应用。若清理，另发 version > max 的 DROP（to_regclass + 0 行守卫）；与 000019/000035 可合并"
 
   - version: "20261107000028"
@@ -581,9 +581,9 @@ entries:
     basis: "纯 DELETE；生产数据口径需业务/数据 owner 确认；禁止重放旧文件"
     evidence:
       - { kind: code, ref: "database/migrations/20261107000028_cleanup_erp_customers_batch32.sql:34-45", detail: "DELETE ... WHERE id IN (5 个已知 id) AND deleted_at IS NOT NULL AND 无 sales_orders 引用" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:329", detail: "数据清理，需人工确认" }
-      - { kind: doc, ref: "docs/audit/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md:11,287", detail: "本地已执行 DELETE 5；仅为本地证据" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:329", detail: "数据清理，需人工确认" }
+      - { kind: doc, ref: "docs/audit/2026-11/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md:11,287", detail: "本地已执行 DELETE 5；仅为本地证据" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "数据 owner 核对 5 个 id 在生产是否存在；确认后发新版本前向 DELETE（固定 id + deleted_at + 无 FK 引用 + max_rows=5 标记）；备份 CSV 已存在"
     owner: "ERP/数据 owner（待指派）"
     expiry: "2026-12-15"
@@ -602,7 +602,7 @@ entries:
     basis: "由 20261109100100 前向建表；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "CREATE TABLE master_data.mdm_suppliers 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:129,330", detail: "表缺（A1）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:129,330", detail: "表缺（A1）" }
       - { kind: code, ref: "svc/master-data/src/modules/supplier_master.rs:1,3", detail: "CRUD 直查 master_data.mdm_suppliers" }
       - { kind: code, ref: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql", detail: "前向补丁建表" }
     precondition: "20261109100100 应用并入账；随后供应商写端点可用"
@@ -619,7 +619,7 @@ entries:
     disposition: hold
     basis: "依赖 000029；种子来源/去重口径需确认；新增补丁批次中没有对应的 9100500"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:331", detail: "依赖 A1；种子缺失（B4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:331", detail: "依赖 A1；种子缺失（B4）" }
       - { kind: code, ref: "database/migrations/20261107000030_seed_mdm_supplier_master_batch32.sql", detail: "声明供应商种子写入" }
       - { kind: ledger, ref: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql", detail: "前向补丁仅建表，不含 seed" }
     precondition: "20261109100100 建表完成 + SCM/SRM 来源去重口径确认；新版本 seed（幂等）应用"
@@ -642,7 +642,7 @@ entries:
     basis: "由 20261109100200 前向承接字典与回填；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "master_data.mdm_supplier_categories 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:130,332", detail: "表/列缺（A2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:130,332", detail: "表/列缺（A2）" }
       - { kind: code, ref: "svc/scm/src/modules/supplier.rs:191", detail: "查询 master_data.mdm_supplier_categories" }
       - { kind: code, ref: "database/migrations/20261109100200_p3_drift_mdm_supplier_categories.sql", detail: "前向补丁承接字典与回填" }
     precondition: "20261109100200 应用并入账（依赖 9100100 的 mdm_suppliers）"
@@ -660,8 +660,8 @@ entries:
     basis: "纯 UPDATE 数据口径；需 SCM owner 确认；禁止重放旧文件"
     evidence:
       - { kind: code, ref: "database/migrations/20261107000032_scm_supplier_null_no_soft_delete.sql:41-47", detail: "UPDATE 单行（固定 id + 全零租户 + supplier_no IS NULL + deleted_at IS NULL）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:333", detail: "纯 DML；需人工确认口径" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:333", detail: "纯 DML；需人工确认口径" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "SCM owner 确认该测试行仍存在且可软删；发新版本前向 UPDATE（固定 id + max_rows=1 标记）；旧文件不应用"
     owner: "SCM owner（待指派）"
     expiry: "2026-12-15"
@@ -680,7 +680,7 @@ entries:
     basis: "由 20261109100300 前向建表；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "master_data.mdm_sync_dead_letter 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:131,334", detail: "表缺（A3）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:131,334", detail: "表缺（A3）" }
       - { kind: code, ref: "svc/scm/src/modules/supplier.rs:270", detail: "INSERT INTO master_data.mdm_sync_dead_letter" }
       - { kind: code, ref: "database/migrations/20261109100300_p3_drift_mdm_sync_dead_letter.sql", detail: "前向补丁建表" }
     precondition: "20261109100300 应用并入账"
@@ -699,7 +699,7 @@ entries:
     basis: "由 20261109100400 前向改名（含 0 行守卫）；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "mdm_asset_categories 存在；mdm_data_asset_categories 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:130,335", detail: "新名缺、旧名 0 行（A4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:130,335", detail: "新名缺、旧名 0 行（A4）" }
       - { kind: code, ref: "svc/master-data/src/modules/knowledge_v53.rs:1224", detail: "查询 master_data.mdm_data_asset_categories" }
       - { kind: code, ref: "database/migrations/20261109100400_p3_drift_mdm_asset_categories_rename.sql", detail: "前向补丁改名（带行数守卫）" }
     precondition: "20261109100400 应用并入账；执行前确认旧表 0 行"
@@ -716,7 +716,7 @@ entries:
     disposition: obsolete
     basis: "纯元数据注释；非功能；可在 9100100 建表后的后续补丁中顺带处理"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:336", detail: "仅 COMMENT；依赖 A1" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:336", detail: "仅 COMMENT；依赖 A1" }
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "mdm_suppliers 不存在" }
       - { kind: code, ref: "database/migrations/20261107000035_mark_mdm_suppliers_category_deprecated.sql", detail: "仅 COMMENT ON COLUMN" }
     precondition: "无；不应用。若需要，新版本在 9100100 建表后 COMMENT"
@@ -738,7 +738,7 @@ entries:
     basis: "按域拆分由两个前向补丁承接（rd 关联列 / rs 类型与约束）；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "rd.deploys 无 formula_id；rs.formulas/formula_versions.created_by 为 uuid" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:337", detail: "列缺、类型不匹配、约束/索引缺（A5/A6/B1/B2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:337", detail: "列缺、类型不匹配、约束/索引缺（A5/A6/B1/B2）" }
       - { kind: code, ref: "svc/rd/src/modules/rd_ci_cd.rs:526,533", detail: "读取/绑定 formula_id" }
       - { kind: code, ref: "svc/rd/src/models/formula.rs", detail: "created_by: String 与库 uuid 不匹配" }
       - { kind: code, ref: "database/migrations/20261109100600_p3_drift_rd_deploy_formula.sql", detail: "rd 域前向承接" }
@@ -758,7 +758,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "缺失码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:338", detail: "finance:budget:write 缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:338", detail: "finance:budget:write 缺（A-2）" }
       - { kind: code, ref: "svc/finance/src/modules/operational.rs:655,1401", detail: "路由强制校验 finance:budget:write" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:34", detail: "前向补丁包含 finance:budget:write" }
     precondition: "20261109100700 应用并入账"
@@ -777,7 +777,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "7 码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:339", detail: "7 个财务细码缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:339", detail: "7 个财务细码缺（A-2）" }
       - { kind: code, ref: "svc/finance/src/modules/sales_invoice.rs", detail: "销售发票路由强制校验对应码" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:35-41", detail: "前向补丁包含 7 码" }
     precondition: "20261109100700 应用并入账"
@@ -794,9 +794,9 @@ entries:
     disposition: hold
     basis: "依赖 000022 的域管理员角色；无前向补丁创建角色"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156,340", detail: "码存在；角色缺失导致授权空转（B3）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156,340", detail: "码存在；角色缺失导致授权空转（B3）" }
       - { kind: code, ref: "database/migrations/20261107000042_ai_comm_perm_grants_batch40.sql", detail: "按角色名授权" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "000022 角色由新版本创建后，再发新版本授权；旧文件不应用"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -815,9 +815,9 @@ entries:
     forward_patch: "20261109100700"
     basis: "6 码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:341", detail: "6 个财务小文件码缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:341", detail: "6 个财务小文件码缺（A-2）" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:42-47", detail: "前向补丁包含 6 码" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "20261109100700 应用并入账"
 
   - version: "20261112105000"
@@ -1469,7 +1469,7 @@ pending_forward_patches:
     ledger_evidence: "implicit（version <= 20261118150000，方案 C 视为已承接）"
     effect: "master_data.mdm_subscriptions.starts_at text -> timestamptz（USING btrim(starts_at)::timestamptz），并 DROP 默认值 ''::text"
     destructive_scan: "ALTER COLUMN TYPE 位于 DO 块且以 information_schema 列类型守卫；存在 NULL/空串/非法格式时 RAISE EXCEPTION 并报计数，整事务中止；不 NULLIF 转 NULL、不回填固定值、不 DROP NOT NULL；无 DELETE/UPDATE/TRUNCATE/DROP"
-    note: "前向补丁 > 20261113100000，不改已推送历史；配 database/rollback/20261114130000_mdm_subscriptions_starts_at_timestamptz.rollback.sql；窗口内先跑 database/scripts/mdm_starts_at_window_stats.sql（只读），判据见 docs/quality/mdm-starts-at-timestamptz-window-2026-11-14.md"
+    note: "前向补丁 > 20261113100000，不改已推送历史；配 database/rollback/20261114130000_mdm_subscriptions_starts_at_timestamptz.rollback.sql；窗口内先跑 database/scripts/mdm_starts_at_window_stats.sql（只读），判据见 docs/audit/2026-11/mdm-starts-at-timestamptz-window-2026-11-14.md"
 
   - version: "20261114140000"
     file: "database/migrations/20261114140000_mes_teams_leader_id_uuid.sql"
@@ -1549,7 +1549,7 @@ pending_forward_patches:
     note: >-
       前向补丁 > 20261114160000，不改已推送历史；文件内无 BEGIN/COMMIT；
       配 database/rollback/20261114190000_forecast_v53_mark_synthetic.rollback.sql；
-      说明文档 docs/quality/forecast-v53-synthetic-data-2026-11-14.md；本任务不删数据、只合 main、不投生产
+      说明文档 docs/audit/2026-11/forecast-v53-synthetic-data-2026-11-14.md；本任务不删数据、只合 main、不投生产
 
   - version: "20261114200000"
     file: "database/migrations/20261114200000_mes_rls_fail_closed_22.sql"
@@ -1638,7 +1638,7 @@ pending_forward_patches:
       约束同名但非 CHECK 时 RAISE EXCEPTION 整笔回滚；后置逐值求值验证全部目标值可接受
     supersedes: [ "20261114100000" ]
     evidence:
-      - { kind: code, ref: "status约束清单-2026-11-14.md + 2026-11-15 六表复核", detail: "六表实际写值逐条 grep 到 INSERT/UPDATE/SET status 字面量，见 docs/database/status-check-widen-forward-20261115.md" }
+      - { kind: code, ref: "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/status约束清单-2026-11-14.md + 2026-11-15 六表复核", detail: "六表实际写值逐条 grep 到 INSERT/UPDATE/SET status 字面量，见 docs/database/status-check-widen-forward-20261115.md" }
       - { kind: drill, ref: "dev topems", detail: "正向应用、六表逐值接受/非法值拒绝、回滚、再应用均通过；明细见 docs/database/status-check-widen-forward-20261115.md" }
     note: >-
       前向补丁 > 20261114202000，不改已推送历史；文件内无 BEGIN/COMMIT；
@@ -2370,7 +2370,7 @@ pending_forward_patches:
 
   # ===== 2026-11-19 批：207 张删除候选表「先归档后 DROP」（草案，未应用） =====
   # 登记口径：2026-11-19 新写、尚未在任何环境应用（status: to_apply）。
-  # 前置：docs/quality/dead-table-disposal-plan-2026-11-19.md §5 外部消费复核由 DBA 签署，且开窗后方可执行。
+  # 前置：docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md §5 外部消费复核由 DBA 签署，且开窗后方可执行。
   # 归档：archive.<drop_20261119_bN__schema__table>（结构 + 数据，保留 180 天）；归档校验失败即整事务回滚，DROP 不执行。
   # 分两批：第二批须在第一批应用后观察 ≥7 天再放行。
   - version: "20261119100000"
@@ -2458,7 +2458,7 @@ pending_forward_patches:
     note: "回滚 database/rollback/20261119161000_zero_path_retained_tables_policy_fix.rollback.sql（删除新策略、按 archive._rls_policy_snapshot 恢复原策略，清账本行）"
 
   # ===== 2026-11-19 功能半成品收口 =====
-  # 依据：docs/quality/half-finished-closure-2026-11-19.md
+  # 依据：docs/audit/2026-11/half-finished-closure-2026-11-19.md
   - version: "20261119170000"
     file: "database/migrations/20261119170000_seed_core_plugin_categories.sql"
     status: to_apply
@@ -2467,7 +2467,7 @@ pending_forward_patches:
     note: "回滚 database/rollback/20261119170000_seed_core_plugin_categories.rollback.sql（按 code 删除 9 条种子行，清账本行）；不改表结构、不建索引"
 
   # ===== 2026-11-19 批：139 张归档候选中的 108 张历史 schema 副本 =====
-  # 依据：docs/quality/table-disposition-2026-11-19.md、docs/database/legacy-schema-copies-archive-2026-11-19.md
+  # 依据：docs/audit/2026-11/table-disposition-2026-11-19.md、docs/database/legacy-schema-copies-archive-2026-11-19.md
   - version: "20261119180000"
     file: "database/migrations/20261119180000_archive_legacy_schema_copies.sql"
     status: to_apply
@@ -3335,7 +3335,7 @@ pending_forward_patches:
     status: applied
     effect: "删除 public 层四张「零来源 + 零引用 + 0 行」历史试验残骸：core_feedbacks、hrm_master_data_refs、wms_master_data_refs、qa_lab_samples_merge_backup_20260919；删除前逐张断言 0 行/无入向外键/无视图依赖"
     destructive_scan: "DROP TABLE IF EXISTS ×4（to_regclass 守卫、destructive 标记 rows-at-review=0 + ticket）；生产无这四张表 → 纯空跑"
-    note: "public 层盘点（217 表/生产 86）证明 public 是在用权威层而非镜像层（运行期 public.* 引用 1,257 处、finance 60 条外键指向 public.core_tenants），故只清零引用孤儿；盘点方法与后续批次规则见 docs/db/public-schema-inventory-2026-11-27.md，脚本 scripts/migration/audit-public-schema.sql；结构由 rollback 按 pg_dump 原样重建"
+    note: "public 层盘点（217 表/生产 86）证明 public 是在用权威层而非镜像层（运行期 public.* 引用 1,257 处、finance 60 条外键指向 public.core_tenants），故只清零引用孤儿；盘点方法与后续批次规则见 docs/database/public-schema-inventory-2026-11-27.md，脚本 scripts/migration/audit-public-schema.sql；结构由 rollback 按 pg_dump 原样重建"
   - version: "20261127190000"
     file: "database/migrations/20261127190000_mes_tenant_id_not_null.sql"
     status: applied
@@ -3354,7 +3354,7 @@ pending_forward_patches:
     status: applied
     effect: "删除 public 层 33 张死表（EHS 12、LIMS 18、其他 3：finance_voucher_templates/core_finance_vouchers/versions/configurations）；先摘簇内 27 条外键（含 qa_lims_method_categories 自引用）再一次性 DROP；预检逐张断言 0 行/簇外零引用/无视图依赖"
     destructive_scan: "ALTER TABLE DROP CONSTRAINT ×27（簇内，非破坏性判定）+ 单条 DROP TABLE IF EXISTS 33 表（destructive 标记 rows-at-review=0 + backup）；生产 33 张全部不存在 → 空跑"
-    note: "判定升级为依赖闭包四条件（0 行 + 运行期 *.rs 无 public.<表> 引用 + init/migrations 无创建语句 + 引用方同在闭包）；qa_lab_instruments / qa_lab_tasks / core_doc_* / core_flow_variables / automation_rules 因运行期引用全部保留；dev public 表 213→180；结构由 rollback 按 pg_dump 原样重建；详见 docs/db/public-schema-inventory-2026-11-27.md"
+    note: "判定升级为依赖闭包四条件（0 行 + 运行期 *.rs 无 public.<表> 引用 + init/migrations 无创建语句 + 引用方同在闭包）；qa_lab_instruments / qa_lab_tasks / core_doc_* / core_flow_variables / automation_rules 因运行期引用全部保留；dev public 表 213→180；结构由 rollback 按 pg_dump 原样重建；详见 docs/database/public-schema-inventory-2026-11-27.md"
   # ===== 2026-11-27：flow / doc_service 遗留同名副本收口（改名打戳，不删数据） =====
   - version: "20261127220000"
     file: "database/migrations/20261127220000_flow_doc_service_shadow_cleanup.sql"

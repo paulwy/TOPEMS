@@ -1,7 +1,7 @@
 # 环境供给与基线锚点（「基线即唯一供给入口」）
 
 > 定案：2026-11-05 ｜ 入口：`scripts/db/provision-env.sh`
-> 相关：[macOS 部署指南](../deploy/macos-deployment.md)、[P4 报告 §16/§19](./p4-reverse-tables-triage-2026-11-05.md)
+> 相关：[macOS 部署指南](../deploy/macos-deployment.md)、[P4 报告 §16/§19](../audit/2026-11/p4-reverse-tables-triage-2026-11-05.md)
 
 ## 1. 结论
 
@@ -207,7 +207,7 @@ git commit -m "chore(baseline): 锚点前移至 <new-anchor> 并入库结构+参
 ## 6. 历史迁移链：仅审计
 
 以下既有文件**不参与供给**，仅保留审计与追溯；解释见
-[P4 报告 §16.3](./p4-reverse-tables-triage-2026-11-05.md) 与 `scripts/ci/check-baseline-integrity.mjs` 头注释。
+[P4 报告 §16.3](../audit/2026-11/p4-reverse-tables-triage-2026-11-05.md) 与 `scripts/ci/check-baseline-integrity.mjs` 头注释。
 
 - **断点代表**：`20261005000004_lims_qa_lab_fk_repoint.sql`（依赖更晚创建的 `public.qa_lab_tasks`）。
 - **16 条重建跳过项**（`rebuild-verify-classified.sh` 内 skip 清单）：依赖缺口/先建后删/schema 错位/P4 ABORT，

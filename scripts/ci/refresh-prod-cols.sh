@@ -6,7 +6,7 @@
 #     不 CREATE / ALTER / DROP / INSERT / UPDATE / DELETE，不改任何对象。
 #   - 每次连接都设置 default_transaction_read_only=on，写语句会被数据库直接拒绝。
 #   - 不新增生产写权限，复用既有只读通道（ssh + psql，见
-#     docs/quality/decode-contract-audit-2026-11-05.md）。
+#     docs/audit/2026-11/decode-contract-audit-2026-11-05.md）。
 #
 # 用法：
 #   bash scripts/ci/refresh-prod-cols.sh

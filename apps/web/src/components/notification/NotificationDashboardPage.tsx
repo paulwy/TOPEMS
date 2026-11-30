@@ -212,7 +212,7 @@ export const NotificationDashboardPage: React.FC = () => {
         },
       },
       // 「通知偏好设置」「模板管理」两个快捷入口已摘掉：对应页面的后端接口未实现，
-      // 保留会跳到空表/错误页。恢复条件见 docs/frontend/notification-contract-gap-20261126.md
+      // 保留会跳到空表/错误页。恢复条件见 docs/developer/frontend/notification-contract-gap-20261126.md
     ],
     [navigate, addNotification]
   );

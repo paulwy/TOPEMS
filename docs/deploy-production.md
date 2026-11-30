@@ -317,7 +317,7 @@ ssh xingzhai@192.168.110.115 "curl -s -X POST http://localhost:8099/api/core/iam
 
 **prod 迁移唯一入口是 `scripts/migration/apply-forward.sh --prod`（基线 + 前向迁移）。禁止在 prod 执行 `sqlx migrate run`。**
 
-原因：prod 账本缺 16 条历史/定向迁移（8 条 `dbNN_test` / `dbNN_5433`），`sqlx migrate run` 会把它们当 pending 重放，其中 `db08` 是 190 列 `varchar→text` 的无守卫 `ALTER`。详见 [§18/§19](quality/p4-reverse-tables-triage-2026-11-05.md)。
+原因：prod 账本缺 16 条历史/定向迁移（8 条 `dbNN_test` / `dbNN_5433`），`sqlx migrate run` 会把它们当 pending 重放，其中 `db08` 是 190 列 `varchar→text` 的无守卫 `ALTER`。详见 [§18/§19](audit/2026-11/p4-reverse-tables-triage-2026-11-05.md)。
 
 ```bash
 # 唯一入口（在仓库根执行）

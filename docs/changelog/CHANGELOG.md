@@ -77,13 +77,13 @@
   - `scripts/deploy/deploy.sh`（DEPRECATED 死代码）**已删除**；README.md / AI 部署指南 / container-strategy.md 引用同步为 `production-deploy.sh`；`migrate.sh` 头部注释注明替代关系
   - `scripts/_archive`（5 个孤立脚本 + 2 个 topems.sh 备份）与 `k8s/_archive` 归档目录**已清理**
   - 审查发现全部落地：P0×1（build-service.sh）、P1×20、J-1（topems-docker.sh 复活）、P2 9 域、未纳入项 3 组、收尾注释级 4 项；凭据硬编码全仓清除（未写入新口令）
-  - 动态行为验证清单（约 60 项，含 docker compose config / kustomize build / install.sh --dry-run / Windows pwsh 实跑）见《修复清单与验证报告-2026-10-15.md》
+  - 动态行为验证清单（约 60 项，含 docker compose config / kustomize build / install.sh --dry-run / Windows pwsh 实跑）见《docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/修复清单与验证报告-2026-10-15.md》
 - **数据库迁移链首次完整验证与修复（同批）**：
   - `database/migrations` 在演练库 `topems_test@5432` 全链验证：**388/388 迁移应用成功、0 失败、重复运行零待迁移**（此前从未在任何库完整应用过）
   - 6 个断点修复：flow stub 表补丁（`20260919000000_restore_flow_stub_tables`）、plugin_mes audit_logs 基线（`20261012000000_plugin_mes_audit_logs_baseline`）、同版本冲突改名（missing_tables 0000→0001）、ehs 缺 tenant_id 幂等补列、DROP 顺序修正（invoices→subscriptions→billing_plans）、RLS `tenant_id = ''` 空串 bug（改全零 UUID，7 表同病，全仓同类排查清零）
   - backfill 契约修复：16 张缺列表幂等补列 + 8 张运行时表补最小骨架基线（`20261015000074_k1_missing_table_baselines`）+ backfill 改名让位（74→75）；8 张骨架表完整结构由运行时 schema_defense 逐列补全（20260725000000 同款幂等模式）
   - `setup-db.sh --init-schema` 双轨制消除：迁移重放改走 `sqlx migrate run`（原 psql 逐文件重放不遵守 `_sqlx_migrations`，非幂等迁移重复执行会失败/重复），sqlx 不可用时保留 psql fallback；演练库实测通过
-  - 详见《修复清单与验证报告-2026-10-15.md》第十二章；验证清单 C 组 6/6 全过、汇总 17/27
+  - 详见《docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/修复清单与验证报告-2026-10-15.md》第十二章；验证清单 C 组 6/6 全过、汇总 17/27
 
 ### Fixed
 - `.sqlx/` 目录缓存文件误提交风险：根目录 `.gitignore` 新增 pattern（`chore(gitignore)`）

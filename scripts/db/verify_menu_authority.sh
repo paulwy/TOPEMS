@@ -14,7 +14,7 @@
 #
 # 用法：
 #   bash scripts/db/verify_menu_authority.sh
-#   bash scripts/db/verify_menu_authority.sh --out docs/quality/menu-authority-baseline-2026-11-05.md
+#   bash scripts/db/verify_menu_authority.sh --out docs/audit/2026-11/menu-authority-baseline-2026-11-05.md
 #
 # 环境变量（可选覆盖；默认从仓库根 .env 的 DATABASE_URL 派生）：
 #   TOPEMS_DB_URL / TOPEMS_TEST_URL / TOPEMS_5433_URL

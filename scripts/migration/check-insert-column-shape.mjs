@@ -15,7 +15,7 @@
 //        action 必须是 code 的最后一个 ':' 段；resource 必须是 code 去掉最后一段的前缀
 //        （允许 ':' 与 '_' 两种模块写法）。这一条直接覆盖 000011 的错位形态。
 //   其余“列名与值语义错位”无法通用静态判定，核对方法见
-//   docs/quality/migration-000011-column-order-fix-2026-11-06.md 的 scratch 库主键断言。
+//   docs/audit/2026-11/migration-000011-column-order-fix-2026-11-06.md 的 scratch 库主键断言。
 //
 // 用法：
 //   node scripts/migration/check-insert-column-shape.mjs            # 全仓扫描

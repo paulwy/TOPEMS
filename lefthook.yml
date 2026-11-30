@@ -108,7 +108,7 @@ pre-commit:
     # 双门禁：
     #   ① 权威 docs/api/openapi.json 的 live 覆盖（基线 docs/api/openapi-baseline-gaps.json）
     #   ② 聚合产物的计数棘轮（基线 scripts/ci/openapi-aggregated-baseline.json）
-    # 聚合产物自 2026-11-19 起不再入库（见 docs/quality/openapi-aggregated-artifact-policy-2026-11-19.md），
+    # 聚合产物自 2026-11-19 起不再入库（见 docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md），
     # 本地默认 --allow-missing 跳过；CI 由 .github/workflows/openapi-aggregated.yml 先生成再跑同一棘轮。
     # 重生成入口: ./scripts/openapi/generate.sh --extract --output-dir /tmp/openapi
     openapi-gate:
@@ -414,6 +414,33 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/generate-inventory.mjs --check
 
+    # [Gate DOCS-INDEX] 文档索引与目录一致（audit 按月索引 / quality 活文档清单）
+    # 触发：docs 下任何 md 增删；修复：node scripts/generate-docs-index.mjs
+    docs-index:
+      tags: docs
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '^docs/.*\.md$|^scripts/generate-docs-index\.mjs$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/generate-docs-index.mjs --check
+
+    # [Gate DOCS-PATH] 无指向已搬迁旧路径的引用（docs/quality/<日期>.md、根目录报告等）
+    # 修复：node scripts/relocate-docs.mjs --rewrite-links
+    docs-path:
+      tags: docs
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACMD | grep -E '\.(md|ts|tsx|mjs|ya?ml|json|sh)$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/relocate-docs.mjs --check
+
+    # [Gate TODO-SIZE] TODO.md 只放"还剩什么"，执行证据归档到 docs/audit/
+    # 触发：TODO.md 或抽取脚本变更；修复：python3 scripts/split-todo-evidence.py --apply
+    todo-size:
+      tags: docs
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(TODO\.md|scripts/split-todo-evidence\.py)$' || true)
+        [ -z "$STAGED" ] && exit 0
+        python3 scripts/split-todo-evidence.py --check
+
     # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
     baseline-integrity:
       tags: database migrations
@@ -575,7 +602,7 @@ pre-commit:
 
     # [Gate SA] 作用域 API 门禁（§17.2）：未标记的 scope_for_tenant 与 Db::new 只减不增；
     # 新增调用必须带 `// scope-exempt: <理由>`（事件消费/后台/EHS 无请求事务/WMS 短事务）。
-    # 基线 scripts/ci/scope-api-baseline.json，口径见 docs/quality/scope-api-convergence-mapping-2026-11-21.md。
+    # 基线 scripts/ci/scope-api-baseline.json，口径见 docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md。
     scope-api:
       tags: database rust transaction
       run: |

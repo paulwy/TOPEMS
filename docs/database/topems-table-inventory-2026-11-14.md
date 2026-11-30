@@ -1404,7 +1404,7 @@ order by 1;
 - **处置**：单独立项，不在窗口 E 做。顺序必须是「先补 11 列（含 `status`，注意 NOT NULL/DEFAULT）→ 再建 `ck_purchase_order_snapshots_status_standard`」。窗口 E 的 `20261115000000` 已按 17 表口径剔除该表，原因写在其文件头。
 - **工单**：`docs/database/workorder-wms-po-snapshot-backfill-20261115.md`（与 `/private/tmp/topems-dud-20261115/docs/database/` 下同名文件内容一致，已入 `origin/main`）；ticket `TOPEMS-W7-B4-WMS-PO-SNAPSHOT-BACKFILL`。
 - **状态（2026-11-15）**：**已修复**，迁移 `20261115100000_w7_b4_wms_po_snapshot_backfill`（提交 `e2ed366de`，生产投递 2026-11-15 08:57:36 +08，账本 681）。prod 补齐至 14 列并与 dev 逐列 diff 为空；`ck_purchase_order_snapshots_status_standard` 值域 `active/inactive/archived/pending/approved`；事务内非法值取证 `23514` 后已回滚，表内 0 行。回滚文件 `database/rollback/20261115100000_w7_b4_wms_po_snapshot_backfill.rollback.sql`（表内有数据时拒绝执行）。
-- **备注**：`docs/quality/prod-column-drift-full-2026-11-09.md` 的 `wms.purchase_order_snapshots`（11）节已登记同一批缺列但未修，本项 K7 作为跟踪编号。`plugin_wms.purchase_order_snapshots`（13 列）当前 0 行，且不是代码路径的目标表。
+- **备注**：`docs/audit/2026-11/prod-column-drift-full-2026-11-09.md` 的 `wms.purchase_order_snapshots`（11）节已登记同一批缺列但未修，本项 K7 作为跟踪编号。`plugin_wms.purchase_order_snapshots`（13 列）当前 0 行，且不是代码路径的目标表。
 
 ### K8. 5 张表的 RLS 谓词为 fail-open，无租户上下文的连接可读全表（**待处置**）
 

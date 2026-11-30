@@ -1,7 +1,7 @@
 # 108 张历史 schema 副本归档处置登记
 
 - 日期：2026-11-19
-- 上游清单：[table-disposition-2026-11-19.md](../../docs/quality/table-disposition-2026-11-19.md)（归档候选 139 张）
+- 上游清单：[table-disposition-2026-11-19.md](../audit/2026-11/table-disposition-2026-11-19.md)（归档候选 139 张）
 - 迁移：`20261119180000_archive_legacy_schema_copies.sql` / `database/rollback/20261119180000_archive_legacy_schema_copies.rollback.sql`
 - 状态：**迁移已写、未应用**；演练（`run-migration-drill.sh anchor`）通过后才允许入库；生产未执行任何 DDL
 - 口径：全部只读核查，生产元数据来自 `topems_prod`（2026-11-18 快照）+ 演练基线 `20261117235500`

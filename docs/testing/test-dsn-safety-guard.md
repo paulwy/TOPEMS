@@ -135,5 +135,5 @@ fn test_database_url() -> String {
 
 - 大量非 `#[sqlx::test]` 的集成测试仍有 `if !ensure_db_available() { return; }` 之类的
   「环境缺失即早退」写法；本轮按计划未改动，见
-  [test-ignore-triage-2026-11-18](../quality/test-ignore-triage-2026-11-18.md)。
+  [test-ignore-triage-2026-11-18](../audit/2026-11/test-ignore-triage-2026-11-18.md)。
 - 新增 `#[sqlx::test]` 文件时必须手动加 `sqlx_dsn_guard!();`；后续可考虑宏化封装。

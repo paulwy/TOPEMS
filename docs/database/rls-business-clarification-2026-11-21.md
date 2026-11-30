@@ -859,4 +859,4 @@ ORDER BY 1;
 - 宽松 / allow_all / 无策略生产实测：[loose-rls-prod-inventory-2026-11-18.md](./loose-rls-prod-inventory-2026-11-18.md)
 - ERP 合并报表 8 张的策略对照与调用路径：[readonly-triage-strategy-drift-drif01-erp-rls-2026-11-19.md](./readonly-triage-strategy-drift-drif01-erp-rls-2026-11-19.md)
 - 生产 vs 仓库 318 张差分与终态更正：[rls-prod-vs-repo-census-2026-11-18.md](./rls-prod-vs-repo-census-2026-11-18.md)
-- 计划口径（226 / 12 / 81）：[项目审计与实施方案-2026-11-17.md](../quality/项目审计与实施方案-2026-11-17.md) §5.2、§6 P1/P7
+- 计划口径（226 / 12 / 81）：[项目审计与实施方案-2026-11-17.md](../audit/2026-11/项目审计与实施方案-2026-11-17.md) §5.2、§6 P1/P7
