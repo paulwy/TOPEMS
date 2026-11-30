@@ -13,6 +13,7 @@ pub mod dashboard_kpi;
 pub mod dashboard_summary;
 pub mod data_sync;
 pub mod delivery_appointment_status;
+pub mod delivery_overview;
 pub mod evaluation_logic;
 pub mod incoming_inspection;
 pub mod incoming_inspection_status;
@@ -113,6 +114,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supply_chain_dashboard::create_routes())
         .merge(dashboard_summary::create_routes())
         .merge(dashboard_kpi::create_routes())
+        .merge(delivery_overview::create_routes())
         .merge(analytics::create_routes())
         .merge(audit::create_routes())
         .merge(data_sync::create_routes())

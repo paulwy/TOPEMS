@@ -1485,5 +1485,12 @@
   "scm.dashboard_page.inspected": "已检",
   "scm.dashboard_page.delivered": "已交付",
   "scm.dashboard_page.k43": "已完成",
-  "scm.dashboard_page.pending": "待检"
+  "scm.dashboard_page.pending": "待检",
+  "scm.scm_delivery_appointment_page.pending_approval": "待审批",
+  "scm.scm_delivery_appointment_page.today": "今日到货",
+  "scm.scm_delivery_appointment_page.later": "7天后",
+  "scm.scm_delivery_appointment_page.awaiting_arrival": "已批准待到货",
+  "scm.scm_delivery_appointment_page.completed": "已完成",
+  "scm.scm_delivery_appointment_page.rate_label": "完成率",
+  "scm.scm_delivery_appointment_page.on_time_rate": "准点率"
 }

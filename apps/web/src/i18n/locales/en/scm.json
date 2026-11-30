@@ -2354,5 +2354,12 @@
   "scm.dashboard_page.inspected": "Inspected",
   "scm.dashboard_page.delivered": "Delivered",
   "scm.dashboard_page.k43": "Completed",
-  "scm.dashboard_page.pending": "Pending"
+  "scm.dashboard_page.pending": "Pending",
+  "scm.scm_delivery_appointment_page.pending_approval": "Pending approval",
+  "scm.scm_delivery_appointment_page.today": "Due today",
+  "scm.scm_delivery_appointment_page.later": "After 7d",
+  "scm.scm_delivery_appointment_page.awaiting_arrival": "Awaiting arrival",
+  "scm.scm_delivery_appointment_page.completed": "Completed",
+  "scm.scm_delivery_appointment_page.rate_label": "Completion",
+  "scm.scm_delivery_appointment_page.on_time_rate": "On-time"
 }

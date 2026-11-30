@@ -395,7 +395,8 @@ pub async fn list_appointments(
         r#"
         SELECT {SELECT_COLUMNS}
         FROM scm.supplier_delivery_appointments
-        WHERE ($1::text IS NULL OR appointment_no ILIKE $1 OR supplier_name ILIKE $1)
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR appointment_no ILIKE $1 OR supplier_name ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
           AND ($3::uuid IS NULL OR supplier_id = $3)
           AND ($4::date IS NULL OR delivery_date >= $4)
@@ -1741,7 +1742,7 @@ pub async fn appointment_stats(
         r#"
         SELECT status, COUNT(*)::bigint AS count
         FROM scm.supplier_delivery_appointments
-        WHERE tenant_id = $1::uuid
+        WHERE tenant_id = $1::uuid AND deleted_at IS NULL
         GROUP BY status
         "#
     ))
@@ -1751,7 +1752,7 @@ pub async fn appointment_stats(
 
     let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
-        "SELECT COUNT(*)::bigint FROM scm.supplier_delivery_appointments WHERE tenant_id = $1::uuid"
+        "SELECT COUNT(*)::bigint FROM scm.supplier_delivery_appointments WHERE tenant_id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(tenant_bind)
     .fetch_one(&mut **txn)

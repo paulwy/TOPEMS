@@ -6,7 +6,7 @@ import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { scmApi } from '@/api/scm';
-import type { SupplierDeliveryAppointment, DeliveryAppointmentStats } from '@/api/scm';
+import type { SupplierDeliveryAppointment, DeliveryOverview } from '@/api/scm';
 import { deliveryAppointmentSchema } from '@/schemas/scm';
 import { useNotificationStore } from '@/store';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -19,29 +19,52 @@ const apiAdapter = createCrudPageAdapter(scmApi.deliveryAppointments);
 const ENTITY_QUERY_KEY = ['deliveryAppointment'];
 
 const StatsCards: React.FC = () => {
-  const { t } = useTranslation('scm');
-  const { data: stats } = useQuery<DeliveryAppointmentStats | null>({
-    queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'stats'],
+  const { t, i18n: i18nInst } = useTranslation('scm');
+  // T55：改读 /delivery-appointments/overview —— 与列表同口径（都排除软删）。
+  // 原来读 /stats，其 total/by_status 漏了 deleted_at IS NULL，出现
+  // 「概览总数 4」但「列表共 2 条」的矛盾。
+  const { data: overview } = useQuery<DeliveryOverview | null>({
+    queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'overview'],
     queryFn: async () => {
-      const response = await scmApi.deliveryAppointments.stats();
+      const response = await scmApi.deliveryAppointments.overview();
       if (response.success && response.data) {
         return response.data;
       }
       return null;
     },
-    staleTime: 5 * 60 * 1000,
+    staleTime: 60 * 1000,
   });
 
-  if (!stats) return null;
+  if (!overview) return null;
+
+  const completion = `${overview.completed}`;
+  const completionSub = `${i18nInst.t('scm.scm_delivery_appointment_page.rate_label')} ${overview.completion_rate}%`;
 
   const cards = [
-    { label: t('scm.scm_delivery_appointment_page.k0'), value: stats.total, color: 'primary.main' },
+    {
+      label: t('scm.scm_delivery_appointment_page.k0'),
+      value: overview.total,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.pending_approval')} ${overview.pending_approval}`,
+      color: 'primary.main',
+    },
     {
       label: t('scm.scm_delivery_appointment_page.k1'),
-      value: stats.upcoming,
+      value: overview.schedule.next_7_days + overview.schedule.today,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.today')} ${overview.schedule.today} · ${i18nInst.t('scm.scm_delivery_appointment_page.later')} ${overview.schedule.later}`,
       color: 'success.700',
     },
-    { label: t('scm.scm_delivery_appointment_page.k2'), value: stats.overdue, color: 'error.main' },
+    {
+      label: t('scm.scm_delivery_appointment_page.k2'),
+      value: overview.schedule.overdue,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.awaiting_arrival')} ${overview.awaiting_arrival}`,
+      color: 'error.main',
+    },
+    {
+      label: t('scm.scm_delivery_appointment_page.completed'),
+      value: completion,
+      sub: `${completionSub} · ${i18nInst.t('scm.scm_delivery_appointment_page.on_time_rate')} ${overview.on_time_rate}%`,
+      color: 'info.main',
+    },
   ];
 
   return (
@@ -64,6 +87,7 @@ const StatsCards: React.FC = () => {
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
           <Box sx={{ fontSize: 28, fontWeight: 600, color: c.color }}>{c.value}</Box>
+          <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
         </Paper>
       ))}
     </Stack>
@@ -90,7 +114,7 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
           refetchType: 'active',
         });
         queryClient.invalidateQueries({
-          queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'stats'],
+          queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'overview'],
 
           exact: false,
           refetchType: 'active',

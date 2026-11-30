@@ -33,6 +33,7 @@ export { incomingInspectionApi } from './incomingInspection';
 export { syncRecordApi } from './syncRecord';
 export { auditLogApi } from './auditLog';
 export { deliveryAppointmentApi } from './deliveryAppointment';
+export type { DeliveryOverview, DeliveryScheduleBucket } from './deliveryAppointment';
 export { scmAnalyticsApi } from './analytics';
 export * from './analytics';
 export { purchaseItemApi } from './purchaseItem';
