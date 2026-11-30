@@ -115,6 +115,16 @@ fn advice_for(issue: &str, status: &str, received: i64) -> String {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-orders/integrity/overview",
+    responses(
+        (status = 200, description = "空壳单与明细金额不一致体检", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn integrity_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -241,6 +251,17 @@ pub struct RecalcResult {
     pub line_count: i64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/recalc-total",
+    params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "按明细重算表头金额", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn recalc_total(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -378,6 +399,17 @@ pub struct PlaceholderLineResult {
 /// 存量里大量历史/同步来的订单只有表头金额。它们既不能转入库单，明细页也一片空白。
 /// 这里按「数量 1 × 单价 = 表头金额」补一行，并明确命名为「待补全」——
 /// 先让订单具备可执行结构，物料信息由业务后续改对。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/placeholder-line",
+    params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "生成待补全占位明细", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn placeholder_line(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
