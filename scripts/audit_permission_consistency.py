@@ -259,6 +259,8 @@ def audit(dsn: str | None) -> dict:
         'gaps': {},
     }
     report['be_calls'] = {k: len(v) for k, v in sorted(be['prod'].items())}
+    # 注解码 → 出处文件（只用于门禁输出归因，不参与判定）
+    report['annotation_sources'] = {k: v for k, v in sorted(be['annotations'].items())}
 
     report['gaps']['be_missing_in_authority'] = sorted(be_codes - authority)
     report['gaps']['fe_missing_in_authority'] = sorted(fe - authority)
@@ -302,6 +304,31 @@ def audit(dsn: str | None) -> dict:
             report['counts']['menu_permissions'] = len(menus)
             report['gaps']['menu_missing_in_db'] = sorted(menus - db)
     return report
+
+
+def git_worktree_marks() -> dict:
+    """相对路径 → 工作区状态标签。只用于把门禁红项归因到「谁的工作区」，不参与判定。"""
+    try:
+        out = subprocess.run(['git', '-C', ROOT, 'status', '--porcelain'],
+                             capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    if out.returncode != 0:
+        return {}
+    marks = {}
+    for line in out.stdout.splitlines():
+        if len(line) < 4:
+            continue
+        xy, path = line[:2], line[3:].strip().strip('"')
+        if ' -> ' in path:  # 重命名取新路径
+            path = path.split(' -> ', 1)[1]
+        if xy == '??':
+            marks[path] = '未跟踪'
+        elif xy[0] != ' ':
+            marks[path] = '已 staged，未提交'
+        elif xy[1] != ' ':
+            marks[path] = '工作区已改，未暂存'
+    return marks
 
 
 def load_annotation_baseline() -> set[str]:
@@ -451,8 +478,16 @@ def main() -> int:
     if new_drift:
         print(f'[GATE] FAIL: OpenAPI 注解新增 {len(new_drift)} 个库里没有的权限码（文档漂移不能增长）：',
               file=sys.stderr)
+        marks = git_worktree_marks()
+        sources = r.get('annotation_sources') or {}
         for c in new_drift[:10]:
             print(f'  - {c}', file=sys.stderr)
+            for src in (sources.get(c) or [])[:3]:
+                mark = marks.get(src)
+                where = f'（{mark}）' if mark else '（已提交，HEAD 内既有）'
+                print(f'      ← {src}{where}', file=sys.stderr)
+        print('  归因：带「未提交 / staged」标记的出处，说明这个码来自工作区里尚未落库的改动，'
+              '先确认归属再决定改注解还是播种（不是自己改的就别动）。', file=sys.stderr)
         print('  处理：注解改成库里真码，或（确属新能力）补迁移 seed 权限；'
               '若确认是历史遗留可 --update-annotation-baseline 播种。', file=sys.stderr)
         return 1
