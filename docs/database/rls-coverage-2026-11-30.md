@@ -68,4 +68,19 @@
 | tms | 1 |
 | unified_core | 1 |
 
+
+## 全局可读策略（`qual = true`）登记
+
+这些策略对 `topems_app` 无条件放行。逐条判定为「本就该全局」后登记在
+`scripts/ci/rls-global-tables-allow.json`；未登记即门禁 FAIL。
+
+| 表 | 策略 | 状态 |
+| --- | --- | --- |
+| `erp.core_erp_materials` | `erp_allow_all_core_erp_materials` | 已登记 |
+| `gis.track_positions` | `gis_allow_all_track_positions` | 已登记 |
+| `iam.roles` | `rls_global_read` | 已登记 |
+| `public.core_migration_history` | `rls_platform_read` | 已登记 |
+| `public.core_permissions` | `rls_platform_read` | 已登记 |
+| `public.core_role_permissions` | `rls_platform_read` | 已登记 |
+
 L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。

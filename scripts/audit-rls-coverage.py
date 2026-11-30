@@ -31,6 +31,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BASELINE = REPO_ROOT / "scripts" / "ci" / "rls-coverage-baseline.json"
+GLOBAL_ALLOW = REPO_ROOT / "scripts" / "ci" / "rls-global-tables-allow.json"
 REPORT = REPO_ROOT / "docs" / "database" / "rls-coverage-2026-11-30.md"
 
 # 业务 schema：与 audit-resource-read-gaps.py / 权限盘点口径保持一致，排除 archive（归档区）
@@ -69,6 +70,14 @@ ORDER BY b.sch, b.tbl;
 """
 
 
+ALLOW_ALL_SQL = """
+SELECT schemaname, tablename, policyname
+FROM pg_policies
+WHERE qual = 'true'
+ORDER BY schemaname, tablename, policyname;
+"""
+
+
 def q(dsn: str, sql: str) -> list[list[str]]:
     psql = subprocess.run(
         ["psql", "-d", dsn, "-At", "-F", "\t", "-c", sql],
@@ -95,6 +104,11 @@ def collect(dsn: str) -> list[dict]:
     return out
 
 
+def collect_allow_all(dsn: str) -> list[dict]:
+    return [{"schema": sch, "table": tbl, "policy": pol}
+            for sch, tbl, pol in q(dsn, ALLOW_ALL_SQL)]
+
+
 def classify(rows: list[dict]) -> tuple[list, list, list]:
     uncovered, disposable, no_tenant = [], [], []
     for r in rows:
@@ -109,7 +123,7 @@ def classify(rows: list[dict]) -> tuple[list, list, list]:
     return uncovered, disposable, no_tenant
 
 
-def write_report(uncovered: list, disposable: list, no_tenant: list) -> None:
+def write_report(uncovered: list, disposable: list, no_tenant: list, allow_all: list) -> None:
     lines = [
         "# RLS 覆盖分层（2026-11-30）",
         "",
@@ -141,6 +155,18 @@ def write_report(uncovered: list, disposable: list, no_tenant: list) -> None:
     for r in no_tenant:
         agg[r["schema"]] = agg.get(r["schema"], 0) + 1
     lines += [f"| {k} | {v} |" for k, v in sorted(agg.items(), key=lambda x: -x[1])]
+    lines.append("")
+    lines += ["", "## 全局可读策略（`qual = true`）登记", "",
+              "这些策略对 `topems_app` 无条件放行。逐条判定为「本就该全局」后登记在",
+              "`scripts/ci/rls-global-tables-allow.json`；未登记即门禁 FAIL。", ""]
+    if allow_all:
+        lines += ["| 表 | 策略 | 状态 |", "| --- | --- | --- |"]
+        registered = json.loads(GLOBAL_ALLOW.read_text(encoding="utf-8")) if GLOBAL_ALLOW.exists() else {}
+        for r in allow_all:
+            k = f"{r['schema']}.{r['table']}"
+            lines.append(f"| `{k}` | `{r['policy']}` | {'已登记' if k in registered else '**未登记**'} |")
+    else:
+        lines.append("无。")
     lines.append("")
     lines.append("L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。"
                  "若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。")
@@ -174,13 +200,14 @@ def main() -> int:
         raise
 
     uncovered, disposable, no_tenant = classify(rows)
+    allow_all = collect_allow_all(args.dsn)
 
     if args.write_baseline:
         BASELINE.write_text(json.dumps(sorted(key(r) for r in uncovered), ensure_ascii=False, indent=2) + "\n",
                             encoding="utf-8")
         print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
 
-    write_report(uncovered, disposable, no_tenant)
+    write_report(uncovered, disposable, no_tenant, allow_all)
 
     print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
           f"L1 裸奔 {len(uncovered)} / L2 弃用 {len(disposable)} / L3 无租户列 {len(no_tenant)}")
@@ -198,7 +225,19 @@ def main() -> int:
         print("  修复：给这些表 ENABLE ROW LEVEL SECURITY + rls_tenant_isolation 策略，"
               "或用 --write-baseline 明确登记为例外")
         return 1
-    print(f"[Gate RLS-COVERAGE] PASS：L1 裸奔 {len(current)} 张（基线 {len(base)}）")
+    registered = json.loads(GLOBAL_ALLOW.read_text(encoding="utf-8")) if GLOBAL_ALLOW.exists() else {}
+    unregistered = [f"{r['schema']}.{r['table']}" for r in allow_all if f"{r['schema']}.{r['table']}" not in registered]
+    if unregistered:
+        print(f"[Gate RLS-COVERAGE] FAIL：{len(unregistered)} 张表的 allow_all 策略未登记")
+        for t in sorted(set(unregistered)):
+            print(f"  + {t}")
+        print(f"  修复：在 {GLOBAL_ALLOW.relative_to(REPO_ROOT)} 登记并写明为何该表应全局可读；"
+              "否则改成 rls_tenant_isolation 策略")
+        return 1
+
+    allow_tables = {r["schema"] + "." + r["table"] for r in allow_all}
+    print(f"[Gate RLS-COVERAGE] PASS：L1 裸奔 {len(current)} 张（基线 {len(base)}）；"
+          f"allow_all {len(allow_tables)} 张均已登记")
     if fixed:
         print(f"  可收紧基线：{len(fixed)} 张已补策略 → {', '.join(fixed[:5])}")
     return 0
