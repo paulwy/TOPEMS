@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { List, PackageCheck } from 'lucide-react';
+import { Ban, List, PackageCheck, Pencil } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -12,6 +12,8 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseOrder, PurchaseInboundOverview } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
 import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
+import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialog';
+import PurchaseOrderTerminateDialog from '@/components/scm/PurchaseOrderTerminateDialog';
 import { useTranslation } from 'react-i18next';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -122,6 +124,9 @@ export default function ScmPurchaseOrderPage() {
   const { addNotification } = useNotificationStore();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
   const [inboundDialog, setInboundDialog] = useState<InboundDialogState | null>(null);
+  // T70：变更与终止剩余（仅执行中的订单）
+  const [changeTarget, setChangeTarget] = useState<PurchaseOrder | null>(null);
+  const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
@@ -178,6 +183,29 @@ export default function ScmPurchaseOrderPage() {
         },
       },
       {
+        key: 'change',
+        label: '变更',
+        icon: <Pencil size={16} />,
+        color: 'primary',
+        // 与后端守卫一致：只有已审批/已确认的订单可变更（已收货会在弹窗里说明原因）
+        show: (row) => {
+          const r = row as { status?: string };
+          return r.status === 'approved' || r.status === 'confirmed';
+        },
+        onClick: (row) => setChangeTarget(row as unknown as PurchaseOrder),
+      },
+      {
+        key: 'terminate',
+        label: '终止剩余',
+        icon: <Ban size={16} />,
+        color: 'warning',
+        show: (row) => {
+          const r = row as { status?: string };
+          return r.status === 'approved' || r.status === 'confirmed';
+        },
+        onClick: (row) => setTerminateTarget(row as unknown as PurchaseOrder),
+      },
+      {
         key: 'toInbound',
         label: i18n.t('scm.purchase_order.k98'),
         icon: <PackageCheck size={16} />,
@@ -212,6 +240,28 @@ export default function ScmPurchaseOrderPage() {
         orderStatus={itemsDialog?.status}
         onClose={() => setItemsDialog(null)}
         onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PurchaseOrderChangeDialog
+        open={Boolean(changeTarget)}
+        orderId={String(changeTarget?.id ?? '')}
+        orderNo={String(changeTarget?.order_number ?? '')}
+        onClose={() => setChangeTarget(null)}
+        onChanged={() => {
+          setChangeTarget(null);
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PurchaseOrderTerminateDialog
+        open={Boolean(terminateTarget)}
+        orderId={String(terminateTarget?.id ?? '')}
+        orderNo={String(terminateTarget?.order_number ?? '')}
+        onClose={() => setTerminateTarget(null)}
+        onChanged={() => {
+          setTerminateTarget(null);
           void queryClient.invalidateQueries();
         }}
       />
