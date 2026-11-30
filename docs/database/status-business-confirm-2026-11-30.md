@@ -1,8 +1,8 @@
 # 状态值域确认单（2026-11-30）
 
-共 11 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。
+**0 列待确认 —— 已清零。**
 
-为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），要么根本没有消费者在读（43 列里非业务项转开发侧入参校验），要么已在冻结候选里定过（13 列）。这 11 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。
+原本列在这里的 34 列走完了三条路：能从代码/前端/库默认值推出值集的直接落地约束；判定为死列或整表归档的处理掉表或列；剩下无写入点、无前端字段的归「内部字段」，等有写入路径再定。业务侧不再需要回答任何问题。
 
 已经从这份单子里剔掉 2 列——它们被判定为死列（零非空值、代码零写、前端无字段），问「允许哪些值」没有意义，先决定「删不删」：
 
@@ -12,123 +12,15 @@
 
 ---
 
-## BI 分析（2 列）
+## 已清零
 
-### 1. 数据集 · 状态
+这份单子已经没有待确认项。0 列于 `20261202000024`（G 批）按代码既有值集落地，2 列归「内部字段」不落约束：
 
-- 数据位置：`bi.analytics_datasets.status`
-- 谁在写：svc/analytics/src/modules/bi/dataset.rs:598 `publish_dataset`
-- 相关页面：`apps/web/src/components/bi/DatasetPage.tsx`（该列目前未在页面渲染）
+　　**已落地（G 批）**：
 
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
+　　**内部字段（无写入点、无前端字段，等有写入路径再定）**：`hrm.employees.marital_status`、`wms.inbound_orders.inspection_status`
 
-### 2. 数据源 · 状态
-
-- 数据位置：`bi.analytics_datasources.status`
-- 谁在写：svc/analytics/src/modules/bi/datasource.rs:925 `test_datasource`
-- 相关页面：`apps/web/src/components/__tests__/BIDataSourcePage.test.tsx`（该列目前未在页面渲染）
-
-代码在判断分支里用了 `running`。业务允许的**完整**状态集是什么？（必须包含 `running`）
-答：◇ 允许的全部状态 = ____________________
-
-## GIS 空间（1 列）
-
-### 1. 设备 · 状态
-
-- 数据位置：`gis.devices.status`
-- 谁在写：svc/gis/src/modules/device.rs:311 `update_device`
-- 相关页面：`apps/web/src/components/__tests__/DevicePage.test.tsx`（该列目前未在页面渲染）
-
-代码在判断分支里用了 `active`。业务允许的**完整**状态集是什么？（必须包含 `active`）
-答：◇ 允许的全部状态 = ____________________
-
-## 人力（1 列）
-
-### 1. 员工档案 · 婚姻状况
-
-- 数据位置：`hrm.employees.marital_status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-## 实验室 LIMS（4 列）
-
-### 1. 试剂 · 状态
-
-- 数据位置：`lims.qa_lab_reagents.status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/lims/ReagentPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-### 2. 实验室审计日志 · 状态
-
-- 数据位置：`lims.qa_lims_audit_logs.status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/admin/AuditLogPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-### 3. 检测方法分类 · 状态
-
-- 数据位置：`lims.qa_lims_method_categories.status`
-- 谁在写：svc/lims/src/modules/test_method.rs:890 `create_category`
-- 相关页面：`apps/web/src/components/lims/MethodCategoryPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-### 4. 检测方法 · 状态
-
-- 数据位置：`lims.qa_lims_test_methods.status`
-- 谁在写：svc/lims/src/modules/test_method.rs:369 `create_method`
-- 相关页面：`apps/web/src/components/lims/LimsTestMethodPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-## 仓储 WMS（2 列）
-
-### 1. 入库单明细 · 质量判定
-
-- 数据位置：`wms.inbound_order_items.quality_status`
-- 谁在写：svc/wms/src/modules/inbound_order.rs:1090 `update_inbound_order_item`
-
-代码在判断分支里用了 `qualified`。业务允许的**完整**状态集是什么？（必须包含 `qualified`）
-答：◇ 允许的全部状态 = ____________________
-
-### 2. 入库单 · 检验状态
-
-- 数据位置：`wms.inbound_orders.inspection_status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/wms/InboundOrderPage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
-
-## 平台核心（1 列）
-
-### 1. 知识库 · 状态
-
-- 数据位置：`core.knowledge_bases.status`
-- 谁在写：**没有找到写这一列的 UPDATE/INSERT 语句**——它目前只在插入时由数据库默认值填充，没有任何代码在推进。这意味着业务定下词表后直接加约束是安全的，不会挡住现有逻辑。
-- 相关页面：`apps/web/src/components/ai/AiKnowledgeBasePage.tsx`（该列目前未在页面渲染）
-
-这个状态要不要在界面上展示给用户？
-答：□ 要展示 → 允许的全部状态 = ____________________
-　　□ 不展示 → 归为内部字段，不做数据字典约束
+　　**死列/归档（表级或列级处理）**：`lims.samples.status`、`plugin_finance.accounting_subjects.status`
 
 ---
 

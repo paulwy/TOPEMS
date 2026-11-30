@@ -72,13 +72,15 @@ export const testMethodSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('lims.test_method.k16'),
       type: 'select',
-      defaultValue: i18n.t('lims.test_method.k17'),
+      // value 必须是状态码：写 i18n.t(...) 会让提交给后端的是「草稿 / Draft」这种展示文案，
+      // 随语言切换而变，和库里 ck_qa_lims_test_methods_status_sc 的值集（draft/published/archived）对不上。
+      defaultValue: 'draft',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('lims.test_method.k18'), label: i18n.t('lims.test_method.k19') },
-          { value: i18n.t('lims.test_method.k20'), label: i18n.t('lims.test_method.k21') },
-          { value: i18n.t('lims.test_method.k22'), label: i18n.t('lims.test_method.k23') },
+          { value: 'draft', label: i18n.t('lims.test_method.k19') },
+          { value: 'published', label: i18n.t('lims.test_method.k21') },
+          { value: 'archived', label: i18n.t('lims.test_method.k23') },
         ],
       },
       listWidth: 100,

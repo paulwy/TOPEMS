@@ -178,7 +178,7 @@
   {
    "key": "lims.inspection_records.status",
    "verdict": "has_contract",
-   "table_in_code": true,
+   "table_in_code": false,
    "hits": [
     {
      "file": "svc/mes/src/modules/equipment_inspection_record_status.rs",
@@ -367,42 +367,12 @@
      "kind": "sql"
     }
    ]
-  },
-  {
-   "key": "wms.outbound_orders.packing_status",
-   "verdict": "passthrough",
-   "table_in_code": true,
-   "hits": [
-    {
-     "file": "svc/wms/src/models/outbound_order.rs",
-     "kind": "dto"
-    },
-    {
-     "file": "svc/wms/src/modules/outbound_order.rs",
-     "kind": "sql"
-    }
-   ]
-  },
-  {
-   "key": "wms.outbound_orders.shipping_status",
-   "verdict": "passthrough",
-   "table_in_code": true,
-   "hits": [
-    {
-     "file": "svc/wms/src/models/outbound_order.rs",
-     "kind": "dto"
-    },
-    {
-     "file": "svc/wms/src/modules/outbound_order.rs",
-     "kind": "sql"
-    }
-   ]
   }
  ],
  "stats": {
   "unreferenced": 11,
   "fe_only": 2,
-  "passthrough": 18,
+  "passthrough": 16,
   "contract": 2,
   "has_contract": 2
  }

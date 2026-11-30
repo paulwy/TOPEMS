@@ -294,6 +294,16 @@ pub async fn update_device(
     if let Err(e) = check_permission(&db, &claims, &GisPermission::DeviceLocationWrite).await {
         return e.0;
     }
+    // `gis.devices.status` 有 `ck_devices_status_sc` 约束（active/inactive）。
+    // 不先挡，非法值会在 UPDATE 处抛 check violation、接口 500；这里按参数错误返回 400。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        payload.status.as_deref(),
+        &["active", "inactive"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");

@@ -51,6 +51,11 @@ BATCHES = {
     # F 批：候选里剩下的最后几列。依据都是模块常量 / 硬编码 ARRAY / 库列注释，
     # 逐列复核过写入值（见 docs/database/status-business-confirm-2026-11-30.md 的拍板记录）。
     'F': {'version': '20261202000022', 'source': 'rest'},
+    # G 批：业务确认单里剩下的 9 列。逐列现查写入点后发现「要业务拍板」这个判断本身
+    # 是错的 —— 值集在代码/前端/库默认值里已经写死，缺的只是把它抄下来。
+    # 两列（hrm.employees.marital_status / wms.inbound_orders.inspection_status）
+    # 无写点、无前端字段，不落约束，归「内部字段」，等有写入路径再定。
+    'G': {'version': '20261202000024', 'source': 'manual'},
 }
 
 ENUM_SQL = (
@@ -183,6 +188,42 @@ def from_sibling() -> list[dict]:
     return out
 
 
+# G 批：人工复核过的最终值集。每条都要写清依据 —— 这批没有「自动推断」的余地，
+# 依据弱的一律不进表。
+MANUAL_STATUS: list[tuple[str, list[str], str]] = [
+    ('bi.analytics_datasets.status', ['draft', 'published', 'archived'],
+     'dataset.rs:327 INSERT 固定 draft + :598 publish 写 published；前端 DatasetPage.tsx:261-263 三色表'),
+    ('bi.analytics_datasources.status', ['active', 'inactive', 'error'],
+     '默认 inactive + 探测写 active/error（datasource.rs:920）；前端 DATA_SOURCE_STATUS_CONFIG 三项'),
+    ('core.knowledge_bases.status', ['active', 'inactive'],
+     'INSERT 固定 active（ai_knowledge/service.rs:139）+ update 参数化，handler 已有同款白名单'),
+    ('lims.qa_lims_audit_logs.status', ['success', 'failure'],
+     '服务端写日志固定 success（audit.rs:502/521），失败场景对应 error_message 列'),
+    ('lims.qa_lims_test_methods.status', ['draft', 'published', 'archived'],
+     'INSERT 固定 draft（test_method.rs:373）；前端 testMethod.ts 下拉三项（value 待修正为码值）'),
+    ('wms.inbound_order_items.quality_status', ['pending', 'qualified', 'rejected'],
+     'InboundItemQualityStatus::DB_VALUES（inbound_item_quality_status.rs:9），写入前已 from_db_str 校验'),
+    ('gis.devices.status', ['active', 'inactive'],
+     '默认 active + 鉴权判据 status != active（device.rs:1026）；update 参数化，handler 已加白名单'),
+    ('lims.qa_lab_reagents.status', ['normal', 'low_stock', 'expired', 'disabled', 'depleted'],
+     'INSERT 固定 normal + 查询排除 depleted（reagent.rs:145）；前端 reagent.ts 四项（value 待修正为码值）'),
+    ('lims.qa_lims_method_categories.status', ['active', 'inactive', 'archived'],
+     'INSERT 固定 active（test_method.rs:891）+ update 参数化，handler 已加白名单'),
+]
+
+
+def from_manual() -> list[dict]:
+    out = []
+    for key, values, why in MANUAL_STATUS:
+        schema, table, column = key.split('.')
+        full = f'{schema}.{table}'
+        q = ', '.join(f"'{v}'" for v in values)
+        out.append({'key': key, 'table': full, 'cname': cname(full, column),
+                    'expr': f'{column} IN ({q})',
+                    'src': f'人工复核 → {why}'})
+    return out
+
+
 def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
     if batch == 'C':
         return from_closure()
@@ -190,6 +231,8 @@ def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
         return from_sibling()
     if batch == 'E':
         return from_enum()
+    if batch == 'G':
+        return from_manual()
     if batch == 'F':
         # 「剩下没落地的全部」：A/C/D/S 段里凡是库里还没有 _sc 约束的。
         done = applied()
@@ -248,6 +291,14 @@ def render_migration(cols: list[dict], batch: str) -> str:
     return '\n'.join(L)
 
 
+def live_tables() -> set[str]:
+    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc',
+                        "select n.nspname||'.'||c.relname from pg_class c "
+                        "join pg_namespace n on n.oid=c.relnamespace where c.relkind in ('r','p')"],
+                       capture_output=True, text=True)
+    return {l.strip() for l in r.stdout.splitlines() if l.strip()}
+
+
 def applied() -> set[str]:
     sql = ("select c.relnamespace::regnamespace||'.'||c.relname||'.'||a.attname "
            "from pg_constraint con "
@@ -269,6 +320,11 @@ def main() -> int:
     a = ap.parse_args()
 
     cols = select(parse_sections(), a.batch)
+    # 候选段是重新生成的，整表归档之后某些列的表已经不存在（`_deprecated_*`）。
+    # 这些列的表级处理已经落地，不能继续算进任何批次的「待落地」，否则历史批次的
+    # 迁移文件（当时已应用、不可改）会和候选段永远对不上。
+    _live = live_tables()
+    cols = [c for c in cols if c['table'] in _live]
     path = migration_path(a.batch)
     if not cols and a.check and a.batch in ('E', 'F'):
         # E 批是「enum 一次全收」，落地后 from_enum 自然返回空 —— 不能再用「重新生成
@@ -300,6 +356,13 @@ def main() -> int:
         text = path.read_text(encoding='utf-8')
         in_file = set(re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', text, re.M))
         want = {c['key'] for c in cols}
+        # 迁移文件里可能留着「整表已归档」的列（20261202000023 把表改名成 _deprecated_*）。
+        # 这类列的表级处理已经替代了列级约束，不再要求它出现在候选段里。
+        live = live_tables()
+        archived = {k for k in in_file if k.rsplit('.', 1)[0] not in live}
+        if archived:
+            in_file -= archived
+            print(f'[apply] 跳过 {len(archived)} 列（表已整表归档）：{sorted(archived)}')
         if in_file != want:
             print(f'[apply] FAIL {a.batch} 批迁移与候选不一致：多 {sorted(in_file - want)} 少 {sorted(want - in_file)}',
                   file=sys.stderr)

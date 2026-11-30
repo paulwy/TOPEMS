@@ -20,7 +20,7 @@
         "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "bi.analytics_datasources.status",
@@ -34,14 +34,14 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/analytics/src/modules/bi/datasource.rs:649 SET(param)"
+        "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
       ],
       "fe": [],
       "reads": [
         "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "bi.reports.status",
@@ -93,7 +93,7 @@
         "svc/ai/src/modules/ai_knowledge/service.rs:75 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "gis.devices.status",
@@ -107,7 +107,7 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/gis/src/modules/device.rs:312 SET(param)"
+        "svc/gis/src/modules/device.rs:322 SET(param)"
       ],
       "fe": [],
       "reads": [
@@ -116,7 +116,7 @@
         "svc/gis/src/services/tenant_service.rs:261 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "hrm.employees.marital_status",
@@ -236,14 +236,14 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/reagent.rs:596 SET(param)"
+        "svc/lims/src/modules/reagent.rs:605 SET(param)"
       ],
       "fe": [],
       "reads": [
         "svc/lims/src/modules/reagent.rs:141 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lims_analytes.status",
@@ -283,7 +283,7 @@
         "svc/lims/src/modules/audit.rs:125 SELECT"
       ],
       "enum": null,
-      "verdict": "dead_but_read"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lims_method_categories.status",
@@ -297,14 +297,14 @@
       "rows": 0,
       "nonnull": 0,
       "writes": [
-        "svc/lims/src/modules/test_method.rs:975 SET(param)"
+        "svc/lims/src/modules/test_method.rs:993 SET(param)"
       ],
       "fe": [],
       "reads": [
-        "svc/lims/src/modules/test_method.rs:794 SELECT"
+        "svc/lims/src/modules/test_method.rs:803 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.qa_lims_pt_plans.status",
@@ -346,7 +346,7 @@
         "svc/lims/src/modules/test_method.rs:247 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "landed"
     },
     {
       "key": "lims.samples.status",

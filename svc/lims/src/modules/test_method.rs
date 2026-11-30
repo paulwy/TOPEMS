@@ -584,6 +584,15 @@ pub async fn update_method(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的方法ID"),
     };
+    // 与 `ck_qa_lims_test_methods_status_sc` 同源：约束兜底，这里给 400 而不是 500。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        req.status.as_deref(),
+        &["draft", "published", "archived"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -954,6 +963,15 @@ pub async fn update_category(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的分类ID"),
     };
+    // 与 `ck_qa_lims_method_categories_status_sc` 同源：约束兜底，这里给 400 而不是 500。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        req.status.as_deref(),
+        &["active", "inactive", "archived"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {

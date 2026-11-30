@@ -4,27 +4,35 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 
 | 判定 | 列数 | 处理 |
 | --- | --- | --- |
-| 已落地约束（不在本裁决范围） | **3** | 已由 A/B/C/D 批落地，见 status-check-candidates |
+| 已落地约束（不在本裁决范围） | **11** | 已由 A/B/C/D 批落地，见 status-check-candidates |
 | 整表已归档（表级处理替代列级） | **3** | 表已改名为 `_deprecated_*_20261130`（20261202000023），列级不再处理 |
 | 有数据 · 现役字段 | **0** | 必须定值集，不能删；按实测值 + 写点字面量并集出约束 |
 | 库里有同名枚举（值集权威，可直接进候选） | **0** | 值集取 `<schema>.<enum>` 的标签，不用问业务；写入口的参数化也被 enum 收口了 |
 | 表在用 · 该列从未启用 | **1** | 不要删：表在产用，补前端展示/写入渠道后再定值集 |
 | 零数据 · 写点全字面量（值集可直接推） | **1** | 值集从写点直接推，可直接进候选（无需业务逐列点头） |
-| 零数据 · 写点含参数化（值集推不出完整集合） | **8** | 写入口是 `$N`，前端传什么写什么；必须业务给完整集合 |
+| 零数据 · 写点含参数化（值集推不出完整集合） | **1** | 写入口是 `$N`，前端传什么写什么；必须业务给完整集合 |
 | 零写 · 仅前端有字段 | **1** | 契约虚设：先删前端字段，或补后端写入路径 |
 | 表在写别的列 · 这列没做 | **1** | 表是活的，这列缺实现；补写入后再定值集，别归档 |
-| 零写但被读 · 读逻辑恒空转 | **1** | 不能删：后端在 SELECT/WHERE 用它，但从不写。先定补写入还是删这段读 |
+| 零写但被读 · 读逻辑恒空转 | **0** | 不能删：后端在 SELECT/WHERE 用它，但从不写。先定补写入还是删这段读 |
 | 零非空、零写、无前端字段 · 死列 | **1** | 建议删列或整表归档；留着只会让下一轮审计重复分类 |
 
-## 已落地约束（不在本裁决范围）（3 列）
+## 已落地约束（不在本裁决范围）（11 列）
 
 > 已由 A/B/C/D 批落地，见 status-check-candidates
 
 | 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
 | --- | --- | --- | --- | --- |
+| `bi.analytics_datasets.status` | 0 | 0 | `svc/analytics/src/modules/bi/dataset.rs:598 SET(param)` | `—` |
+| `bi.analytics_datasources.status` | 0 | 0 | `svc/analytics/src/modules/bi/datasource.rs:662 SET(param)` | `—` |
 | `bi.reports.status` | 0 | 0 | `svc/analytics/src/modules/report/report.rs:390 SET(param)` | `—` |
+| `core.knowledge_bases.status` | 0 | 0 | `svc/ai/src/modules/ai_knowledge/service.rs:177 SET(param)` | `—` |
+| `gis.devices.status` | 0 | 0 | `svc/gis/src/modules/device.rs:322 SET(param)` | `—` |
 | `hrm.salary_adjustments.approval_status` | 0 | 0 | `—` | `—` |
+| `lims.qa_lab_reagents.status` | 0 | 0 | `svc/lims/src/modules/reagent.rs:605 SET(param)` | `—` |
+| `lims.qa_lims_audit_logs.status` | 0 | 0 | `—` | `—` |
+| `lims.qa_lims_method_categories.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:993 SET(param)` | `—` |
 | `lims.qa_lims_pt_plans.status` | 0 | 0 | `svc/lims/src/modules/proficiency_testing.rs:919 SET(param)` | `—` |
+| `lims.qa_lims_test_methods.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:369 INSERT` | `—` |
 
 ## 整表已归档（表级处理替代列级）（3 列）
 
@@ -52,20 +60,13 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | --- | --- | --- | --- | --- |
 | `lims.qa_lims_analytes.status` | 0 | 0 | `svc/lims/src/modules/analyte.rs:387 SET(literal)` | `—` |
 
-## 零数据 · 写点含参数化（值集推不出完整集合）（8 列）
+## 零数据 · 写点含参数化（值集推不出完整集合）（1 列）
 
 > 写入口是 `$N`，前端传什么写什么；必须业务给完整集合
 
 | 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
 | --- | --- | --- | --- | --- |
-| `bi.analytics_datasets.status` | 0 | 0 | `svc/analytics/src/modules/bi/dataset.rs:598 SET(param)` | `—` |
-| `bi.analytics_datasources.status` | 0 | 0 | `svc/analytics/src/modules/bi/datasource.rs:649 SET(param)` | `—` |
-| `core.knowledge_bases.status` | 0 | 0 | `svc/ai/src/modules/ai_knowledge/service.rs:177 SET(param)` | `—` |
-| `gis.devices.status` | 0 | 0 | `svc/gis/src/modules/device.rs:312 SET(param)` | `—` |
 | `lims.qa_lab_instruments.status` | 0 | 0 | `svc/lims/src/modules/instrument.rs:412 SET(param)` | `—` |
-| `lims.qa_lab_reagents.status` | 0 | 0 | `svc/lims/src/modules/reagent.rs:596 SET(param)` | `—` |
-| `lims.qa_lims_method_categories.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:975 SET(param)` | `—` |
-| `lims.qa_lims_test_methods.status` | 0 | 0 | `svc/lims/src/modules/test_method.rs:369 INSERT` | `—` |
 
 ## 零写 · 仅前端有字段（1 列）
 
@@ -82,14 +83,6 @@ E1 的 20 列，表有页面但列从未在界面出现。把它当「词表要�
 | 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
 | --- | --- | --- | --- | --- |
 | `lims.qa_lab_processes.status` | 0 | 0 | `—` | `—` |
-
-## 零写但被读 · 读逻辑恒空转（1 列）
-
-> 不能删：后端在 SELECT/WHERE 用它，但从不写。先定补写入还是删这段读
-
-| 列 | 表行数 | 该列非空 | 写点 | 前端字段 |
-| --- | --- | --- | --- | --- |
-| `lims.qa_lims_audit_logs.status` | 0 | 0 | `—` | `—` |
 
 ## 零非空、零写、无前端字段 · 死列（1 列）
 

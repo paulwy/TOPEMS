@@ -261,13 +261,17 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
               s: list[dict] | None = None, done: dict[str, str] | None = None,
               conflicts: list[dict] | None = None) -> str:
     d, s, done, conflicts = d or [], s or [], done or {}, conflicts or []
-    total = len(a) + len(c) + len(d) + len(s)
+    cand_keys = {it['key'] for it in a + c + d + s}
+    # 已落地集合里有候选表之外的列（G 批 9 列是按人工复核直接落地的，
+    # 不属于 A/C/D/S 任何证据段），总量取并集，否则「剩余」会算成负数。
+    total = len(cand_keys | set(done))
+    pending = len(cand_keys - set(done))
     vers = ', '.join(f'`{v}`' for v in sorted(set(done.values())))
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
          f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级'
          f'（含库内 PG 枚举），共 {total} 列。'
          f'其中 **{len(done)} 列已落地**（{vers}，空表上 NOT VALID + VALIDATE），'
-         f'剩余 {total - len(done)} 列待签字。草稿在 '
+         f'剩余 {pending} 列待签字。草稿在 '
          '`migrations_deferred/20261203000001_status_check_candidates.sql`。', '',
          '确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，'
          '有异议直接写出正确值集——不需要重新描述业务，只要纠偏。', '']

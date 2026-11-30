@@ -206,12 +206,32 @@ def dead_keys() -> set[str]:
             if r['verdict'] in ('dead', 'archived')}
 
 
-def build() -> tuple[list[dict], list[str]]:
+# G 批（20261202000024）人工复核后落地的列：值集在代码/前端/库默认值里已经写死，
+# 不需要业务再给口径。
+LANDED = {
+    'bi.analytics_datasets.status', 'bi.analytics_datasources.status',
+    'core.knowledge_bases.status', 'lims.qa_lims_audit_logs.status',
+    'lims.qa_lims_test_methods.status', 'wms.inbound_order_items.quality_status',
+    'gis.devices.status', 'lims.qa_lab_reagents.status',
+    'lims.qa_lims_method_categories.status',
+}
+
+# 无写入点、无前端字段的「内部字段」：定词表没有对象，等有写入路径再定。
+INTERNAL = {
+    'hrm.employees.marital_status',
+    'wms.inbound_orders.inspection_status',
+}
+
+
+def build() -> tuple[list[dict], list[str], list[str], list[str]]:
     d = json.loads(SCOPE.read_text(encoding='utf-8'))
     rows = [r for r in d['rows'] if r['tier'] in ('logic_read', 'page_pending')]
     dead = dead_keys()
     dropped = sorted(r['key'] for r in rows if r['key'] in dead)
     rows = [r for r in rows if r['key'] not in dead]
+    landed = sorted(r['key'] for r in rows if r['key'] in LANDED)
+    internal = sorted(r['key'] for r in rows if r['key'] in INTERNAL)
+    rows = [r for r in rows if r['key'] not in LANDED and r['key'] not in INTERNAL]
     out = []
     for r in rows:
         schema, table, col = r['key'].split('.')
@@ -225,7 +245,7 @@ def build() -> tuple[list[dict], list[str]]:
             'tier': r['tier'], 'read_values': r['read_values'], 'ui': r['ui'],
             'writers': writers,
         })
-    return out, dropped
+    return out, dropped, landed, internal
 
 
 def question(row: dict) -> list[str]:
@@ -238,7 +258,10 @@ def question(row: dict) -> list[str]:
             "　　□ 不展示 → 归为内部字段，不做数据字典约束"]
 
 
-def render(rows: list[dict], dropped: list[str]) -> str:
+def render(rows: list[dict], dropped: list[str],
+           landed: list[str] | None = None, internal: list[str] | None = None) -> str:
+    landed = landed or []
+    internal = internal or []
     order = ['AI 知识库', 'BI 分析', 'GIS 空间', '人力', '实验室 LIMS',
              '仓储 WMS', '财务', '财务插件']
     groups: dict[str, list[dict]] = {}
@@ -248,12 +271,19 @@ def render(rows: list[dict], dropped: list[str]) -> str:
     n_scope = len(json.loads(SCOPE.read_text(encoding='utf-8'))['rows'])
     n_settled = len(json.loads(SCOPE.read_text(encoding='utf-8')).get('settled', []))
 
-    L = ['# 状态值域确认单（2026-11-30）', '',
-         f'共 {len(rows)} 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。', '',
-         '为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），'
-         f'要么根本没有消费者在读（{n_scope} 列里非业务项转开发侧入参校验），'
-         f'要么已在冻结候选里定过（{n_settled} 列）。'
-         f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '']
+    if rows:
+        L = ['# 状态值域确认单（2026-11-30）', '',
+             f'共 {len(rows)} 列需要业务给口径，全部是「勾选 + 填空」，不需要描述业务背景。', '',
+             '为什么只剩这些：其余列要么已经能从代码里推出完整词表（已进候选，只需签字），'
+             f'要么根本没有消费者在读（{n_scope} 列里非业务项转开发侧入参校验），'
+             f'要么已在冻结候选里定过（{n_settled} 列）。'
+             f'这 {len(rows)} 列是**有人会看到或代码会依赖、且至今没人定过值域**的部分。', '']
+    else:
+        L = ['# 状态值域确认单（2026-11-30）', '',
+             '**0 列待确认 —— 已清零。**', '',
+             f'原本列在这里的 {n_scope} 列走完了三条路：能从代码/前端/库默认值推出值集的直接落地约束；'
+             '判定为死列或整表归档的处理掉表或列；剩下无写入点、无前端字段的归「内部字段」，等有写入路径再定。'
+             '业务侧不再需要回答任何问题。', '']
     if dropped:
         L += ['已经从这份单子里剔掉 ' + str(len(dropped)) + ' 列——它们被判定为死列（零非空值、'
               '代码零写、前端无字段），问「允许哪些值」没有意义，先决定「删不删」：', '',
@@ -282,6 +312,15 @@ def render(rows: list[dict], dropped: list[str]) -> str:
             L += question(r)
             L.append('')
 
+    if not rows:
+        L += ['## 已清零', '',
+              f'这份单子已经没有待确认项。{len(landed)} 列于 `20261202000024`（G 批）按代码既有值集落地，'
+              f'{len(internal)} 列归「内部字段」不落约束：', '',
+              '　　**已落地（G 批）**：' + '、'.join(f'`{k}`' for k in landed), '',
+              '　　**内部字段（无写入点、无前端字段，等有写入路径再定）**：'
+              + '、'.join(f'`{k}`' for k in internal), '',
+              '　　**死列/归档（表级或列级处理）**：' + '、'.join(f'`{k}`' for k in dropped), '']
+
     L += ['---', '', '## 回收之后', '',
           '这份表填回来，每列按答案走两条路：', '',
           '1. 给了完整状态集 → 进 `migrations_deferred/` 生成 `ADD CONSTRAINT ... NOT VALID`，'
@@ -299,8 +338,8 @@ def main() -> int:
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
 
-    rows, dropped = build()
-    md = render(rows, dropped)
+    rows, dropped, landed, internal = build()
+    md = render(rows, dropped, landed, internal)
 
     if a.check:
         if not OUT_JSON.exists():

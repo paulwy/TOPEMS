@@ -576,6 +576,15 @@ pub async fn update_reagent(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的试剂ID"),
     };
+    // 与 `ck_qa_lab_reagents_status_sc` 同源的白名单：约束兜底，这里给 400 而不是 500。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        req.status.as_deref(),
+        &["normal", "low_stock", "expired", "disabled", "depleted"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
     let tenant_id = ctx.tenant_id;
 
     let mut guard = txn_arc.lock().await;

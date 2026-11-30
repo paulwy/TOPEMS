@@ -34,7 +34,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [
-    "svc/analytics/src/modules/bi/datasource.rs:926 SET status = <运行期值>"
+    "svc/analytics/src/modules/bi/datasource.rs:939 SET status = <运行期值>"
    ],
    "closed": false
   },

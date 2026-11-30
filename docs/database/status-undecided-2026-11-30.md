@@ -1,6 +1,6 @@
 # 值域空白列的决策单（2026-11-30）
 
-来自 `status-flow-design` 里值集为空的 35 列：写入时值是绑定参数，后端没有字面量，也没有状态比较。这些列真正的问题不是「词表是什么」，而是「有没有人定义过它」。
+来自 `status-flow-design` 里值集为空的 33 列：写入时值是绑定参数，后端没有字面量，也没有状态比较。这些列真正的问题不是「词表是什么」，而是「有没有人定义过它」。
 
 判定只看客观证据：OpenAPI 契约、后端枚举、DTO 字段、页面代码，四个地方都翻了。
 
@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | has_contract | 2 | 契约或枚举里已给出取值 |
 | contract | 2 | 契约里提到该字段但没给取值 |
-| passthrough | 18 | 只出现在 DTO / SQL，无任何取值约束 |
+| passthrough | 16 | 只出现在 DTO / SQL，无任何取值约束 |
 | fe_only | 2 | 只在页面代码里出现 |
 | unreferenced | 11 | 三处都没有，没有任何人定义过 |
 
@@ -17,7 +17,7 @@
 | 列 | 表是否在代码里 | 证据 | 建议动作 |
 | --- | --- | --- | --- |
 | `hrm.salary_adjustments.approval_status` | 在用 | `svc/hrm/src/modules/salary_adjustment_status.rs`（enum_def） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
-| `lims.inspection_records.status` | 在用 | `svc/mes/src/modules/equipment_inspection_record_status.rs`（enum_def）<br>`apps/web/src/api/ehs/types/inspection.ts`（fe_type） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
+| `lims.inspection_records.status` | **整张表都没人碰** | `svc/mes/src/modules/equipment_inspection_record_status.rs`（enum_def）<br>`apps/web/src/api/ehs/types/inspection.ts`（fe_type） | 契约里已有取值，把枚举搬进后端 `*_status.rs` 并补 CHECK |
 
 ## contract · 契约缺取值（2 列）
 
@@ -26,7 +26,7 @@
 | `gis.business_locations.status` | 在用 | `svc/gis/src/modules/business.rs`（sql）<br>`docs/api/ai-business-intelligence-openapi.yaml`（contract） | 契约里出现过但没给取值，补一段 enum 即可 |
 | `gis.devices.status` | 在用 | `svc/gis/src/modules/device.rs`（sql）<br>`docs/api/openapi.json`（contract） | 契约里出现过但没给取值，补一段 enum 即可 |
 
-## passthrough · 纯透传（18 列）
+## passthrough · 纯透传（16 列）
 
 | 列 | 表是否在代码里 | 证据 | 建议动作 |
 | --- | --- | --- | --- |
@@ -46,8 +46,6 @@
 | `wms.inbound_orders.inspection_status` | 在用 | `svc/wms/tests/inbound_order_e2e.rs`（sql）<br>`svc/wms/src/models/inbound_order.rs`（dto）<br>`svc/wms/src/modules/inbound_order.rs`（sql） | 纯透传：补后端枚举 + 接口入参校验，否则谁都能写任意字符串 |
 | `wms.outbound_order_items.packing_status` | 在用 | `svc/wms/src/models/outbound_order.rs`（dto）<br>`svc/wms/src/modules/outbound_order.rs`（sql） | 纯透传：补后端枚举 + 接口入参校验，否则谁都能写任意字符串 |
 | `wms.outbound_order_items.picking_status` | 在用 | `svc/wms/src/models/outbound_order.rs`（dto）<br>`svc/wms/src/modules/outbound_order.rs`（sql） | 纯透传：补后端枚举 + 接口入参校验，否则谁都能写任意字符串 |
-| `wms.outbound_orders.packing_status` | 在用 | `svc/wms/src/models/outbound_order.rs`（dto）<br>`svc/wms/src/modules/outbound_order.rs`（sql） | 纯透传：补后端枚举 + 接口入参校验，否则谁都能写任意字符串 |
-| `wms.outbound_orders.shipping_status` | 在用 | `svc/wms/src/models/outbound_order.rs`（dto）<br>`svc/wms/src/modules/outbound_order.rs`（sql） | 纯透传：补后端枚举 + 接口入参校验，否则谁都能写任意字符串 |
 
 ## fe_only · 仅前端（2 列）
 

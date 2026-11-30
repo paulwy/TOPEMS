@@ -964,8 +964,8 @@ pre-push:
     # 按批跑，--batch 新增批次时在这里加一行即可。
     status-apply:
       tags: database
-      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[6-9]_status_check_batch_*.sql,database/migrations/2026120200002[0-2]_status_*.sql,scripts/apply-status-candidates.py}'
-      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status-candidates.py --batch D --check && python3 scripts/apply-status-candidates.py --batch E --check && python3 scripts/apply-status-candidates.py --batch F --check
+      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[6-9]_status_check_batch_*.sql,database/migrations/2026120200002[0-4]_status_*.sql,scripts/apply-status-candidates.py}'
+      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check && python3 scripts/apply-status-candidates.py --batch C --check && python3 scripts/apply-status-candidates.py --batch D --check && python3 scripts/apply-status-candidates.py --batch E --check && python3 scripts/apply-status-candidates.py --batch F --check && python3 scripts/apply-status-candidates.py --batch G --check
 
     # [Gate STATUS-CLOSURE] 流转边值集必须闭合：生产代码里对该列的每个字面量
     # 都要落在集合内，否则签下去就是拒绝合法写入。值集只来自 tests/ 的列也会被拦。
