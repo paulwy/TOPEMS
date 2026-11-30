@@ -1389,3 +1389,17 @@ pre-push:
       tags: security
       glob: '{svc/*/src/**/*_plugin.rs,svc/plugin-registry/**,deploy/docker/docker-compose.yml,deploy/k8s/**,scripts/audit-plugin-token-enforce.py}'
       run: python3 scripts/audit-plugin-token-enforce.py --readiness
+
+    # [Gate MIG-ORDER] 迁移版本顺序：未应用的版本必须严格领先账本 max。
+    # 插进已应用序列的版本，apply-forward 正常模式（anchor=账本 max、只收 version > anchor）
+    # 永远扫不到，manifest 不变量也禁止旧版本 in-place 重放；只能在提交前改版本号。
+    # 连库才判（无 DSN 自 SKIP，与 menu-db-verify 等一致）；`--probe` 反向探针证明能拦。
+    migration-order:
+      tags: database
+      glob: '{database/migrations/**,database/migration_manifest.yaml,scripts/ci/check-migration-order.py}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate MIG-ORDER] SKIP\033[0m 未配置 DSN，跳过迁移版本顺序校验\n'
+          exit 0
+        fi
+        python3 scripts/ci/check-migration-order.py

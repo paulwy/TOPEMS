@@ -1,4 +1,7 @@
-# 门禁看板（pre-push 52 条全量复跑）
+# 门禁看板（pre-push 52 条全量复跑 · 当轮快照）
+
+> 条数口径：本表是 2026-12-01 当轮复跑的**快照**，当时 pre-push 为 52 条。
+> 其后新增第 53 条 `migration-order`（见清单 §8.4），本表未重跑，条数不回填。
 
 > 2026-12-01 00:5x CST 复跑；HEAD 为 scm 请求事务收敛 + clippy/fmt/shellcheck 收口之后的提交。
 > 复跑方式：`TOPEMS_AUDIT_DSN="dbname=topems_prod" python3 scripts/ci/run-gate-board.py`
