@@ -1453,7 +1453,10 @@ pub async fn update_inspection(
 
     let existing = sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT id, status FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid"
+        "SELECT id, status, passed_quantity::float8 AS passed_quantity, \
+                failed_quantity::float8 AS failed_quantity, \
+                disposition_type, inbound_order_number \
+         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid"
     ))
     .bind(id)
     .bind(tenant_bind)
@@ -1464,8 +1467,38 @@ pub async fn update_inspection(
         Ok(e) => e,
         Err(_) => return ApiResponse::from(TopemsError::Internal("查询检验记录失败".to_string())),
     };
-    if existing.is_none() {
+    let Some(existing) = existing else {
         return ApiResponse::from(TopemsError::ResourceNotFound("检验记录不存在".to_string()));
+    };
+
+    // 已经入库/已经处置的单据，数量就是库存凭证：改数会让检验单和库存对不上
+    let locked_by_stock = existing
+        .try_get::<Option<String>, _>("inbound_order_number")
+        .ok()
+        .flatten()
+        .is_some()
+        || existing
+            .try_get::<Option<String>, _>("disposition_type")
+            .ok()
+            .flatten()
+            .is_some();
+    if locked_by_stock {
+        let old_passed: f64 = existing.try_get("passed_quantity").unwrap_or(0.0);
+        let old_failed: f64 = existing.try_get("failed_quantity").unwrap_or(0.0);
+        let passed_changed = req
+            .passed_quantity
+            .map(|v| (v - old_passed).abs() > 1e-6)
+            .unwrap_or(false);
+        let failed_changed = req
+            .failed_quantity
+            .map(|v| (v - old_failed).abs() > 1e-6)
+            .unwrap_or(false);
+        if passed_changed || failed_changed {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "该检验单已入库或已处置，数量已落账，不能直接改；请通过退货/让步流程调整"
+                    .to_string(),
+            ));
+        }
     }
 
     let result = sqlx::query(only_own_schema_query!(

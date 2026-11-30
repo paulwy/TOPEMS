@@ -102,6 +102,16 @@ export const incomingInspectionApi = {
     return apiClient.scm.post(`/incoming-inspections/${id}/disposition`, data);
   },
 
+  /** T75 检验单一致性体检：数量/状态/处置/入库单互相矛盾的单据 */
+  consistency: async (): Promise<ApiResponse<InspectionConsistencyOverview>> => {
+    return apiClient.scm.get('/incoming-inspections/consistency');
+  },
+
+  /** T75 自动修复（只处理能安全自愈的数量与状态矛盾，涉库存的会拒绝） */
+  consistencyFix: async (id: string): Promise<ApiResponse<InspectionConsistencyFix>> => {
+    return apiClient.scm.post(`/incoming-inspections/${id}/consistency-fix`, {});
+  },
+
   /** T73 到货通知闭环摘要：到货 / 检验 / 入库进度与下一步 */
   noticeClosure: async (id: string): Promise<ApiResponse<NoticeClosure>> => {
     return apiClient.scm.get(`/incoming-notices/${id}/closure`);
@@ -219,4 +229,51 @@ export interface DispositionResult {
   inboundOrderNumber?: string | null;
   movementNo?: string | null;
   quantity?: number | null;
+}
+
+/** T75 一致性体检 */
+export interface InspectionConsistencySummary {
+  totalInspections: number;
+  issueInspections: number;
+  issueCount: number;
+  highSeverity: number;
+  fixable: number;
+}
+
+export interface InspectionConsistencyItem {
+  id: string;
+  inspectionNumber: string;
+  materialCode?: string | null;
+  materialName?: string | null;
+  status: string;
+  inspectedQuantity: number;
+  passedQuantity: number;
+  failedQuantity: number;
+  dispositionType?: string | null;
+  inboundOrderNumber?: string | null;
+  inboundQuantity?: number | null;
+  issueCode: string;
+  issueLabel: string;
+  severity: 'high' | 'medium' | string;
+  fixable: boolean;
+  fixHint?: string | null;
+  message: string;
+}
+
+export interface InspectionConsistencyOverview {
+  summary: InspectionConsistencySummary;
+  items: InspectionConsistencyItem[];
+}
+
+export interface InspectionConsistencyFix {
+  inspectionId: string;
+  inspectionNumber: string;
+  beforeStatus: string;
+  afterStatus: string;
+  beforePassed: number;
+  afterPassed: number;
+  beforeFailed: number;
+  afterFailed: number;
+  fixed: string[];
+  message: string;
 }

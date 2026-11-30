@@ -8,6 +8,12 @@ import { supplierEvaluationApi } from './supplierEvaluation';
 import { mrpPlanApi } from './mrpPlan';
 import { mrpSuggestionApi } from './mrpSuggestion';
 import { incomingInspectionApi } from './incomingInspection';
+export type {
+  InspectionConsistencyItem,
+  InspectionConsistencyOverview,
+  InspectionConsistencyFix,
+  InspectionConsistencySummary,
+} from './incomingInspection';
 import { inspectionRecordApi } from './inspectionRecord';
 import { inventoryTurnoverApi } from './inventoryTurnover';
 import { dashboardSummaryApi } from './dashboardSummary';

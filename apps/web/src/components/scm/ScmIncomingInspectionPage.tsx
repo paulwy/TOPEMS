@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle, PackageCheck, ShieldAlert, XCircle } from 'lucide-react';
 import {
+  Alert,
   Button,
   Dialog,
   DialogActions,
@@ -13,10 +14,11 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import CrudPage from '@/components/templates/CrudPage';
+import InspectionConsistencyDialog from '@/components/scm/InspectionConsistencyDialog';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 
@@ -27,6 +29,7 @@ import type {
   CreateIncomingInspectionRequest,
   UpdateIncomingInspectionRequest,
   DispositionPreview,
+  InspectionConsistencyOverview,
 } from '@/api/scm';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
@@ -86,6 +89,17 @@ const ScmIncomingInspectionPage: React.FC = () => {
   const [dispositionSaving, setDispositionSaving] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState('');
+  const [consistencyOpen, setConsistencyOpen] = useState(false);
+
+  // 检验单一致性体检：数量/状态/处置/入库单互相矛盾的单据
+  const { data: consistency } = useQuery<InspectionConsistencyOverview | null>({
+    queryKey: ['incomingInspection', 'consistency'],
+    queryFn: async () => {
+      const res = await scmApi.incomingInspections.consistency();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     if (!dispositionTarget) return;
@@ -258,11 +272,33 @@ const ScmIncomingInspectionPage: React.FC = () => {
         schema={incomingInspectionSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
+        headerContent={
+          consistency && consistency.summary.issueCount > 0 ? (
+            <Alert
+              severity='warning'
+              icon={<ShieldAlert size={20} />}
+              onClick={() => setConsistencyOpen(true)}
+              sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
+            >
+              检验单一致性体检：{consistency.summary.issueInspections} 张数量与状态对不上（
+              {consistency.summary.highSeverity} 条影响库存、{consistency.summary.fixable} 条可自动修复）。
+              已入库的单据改数量会被拦下，点击查看并修复。
+            </Alert>
+          ) : null
+        }
         // 已出检验结论（passed/failed）的单据是质量追溯凭证，不允许删除
         rowActionGuard={(action, row) =>
           action === 'delete' ? (row as unknown as IncomingInspection).status === 'pending' : true
         }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_incoming_inspection_page.k14') }]}
+      />
+
+      <InspectionConsistencyDialog
+        open={consistencyOpen}
+        onClose={() => setConsistencyOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: ['incomingInspection'] });
+        }}
       />
 
       <Dialog
