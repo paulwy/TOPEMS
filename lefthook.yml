@@ -404,6 +404,16 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/generate-module-service-map.mjs --check
 
+    # [Gate INVENTORY] 仓库规模数字单一来源：服务/模块/路由/迁移/文档数一律由脚本生成
+    # 触发：服务/模块/迁移/文档增删，或本脚本与三份产物变更；无变更秒级跳过。
+    # 修复：node scripts/generate-inventory.mjs
+    inventory:
+      tags: docs architecture
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(svc/[^/]+/Cargo\.toml|apps/web/src/module-configs/|database/(migrations|drills)/|docs/.*\.md$|README\.md|scripts/generate-inventory\.mjs)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/generate-inventory.mjs --check
+
     # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
     baseline-integrity:
       tags: database migrations

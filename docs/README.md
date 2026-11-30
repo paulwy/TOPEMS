@@ -7,11 +7,17 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 
 ## 文档统计
 
+<!-- BEGIN:repo-stats（脚本生成，勿手改：node scripts/generate-inventory.mjs） -->
 | 指标 | 数值 |
 |------|------|
-| Markdown 文档总数 | **387** |
-| 一级目录 | 22 个 |
-| 归档历史文档 | 126 份 |
+| 后端服务（`svc/`） | **29** |
+| 前端业务模块（`module-configs/`） | **35** |
+| 前端路由 / 导航项 | **1058** / **456** |
+| 数据库迁移 active / drills / retired | **927** / **15** / **18** |
+| docs Markdown / 一级目录 | **1167** / **28** |
+<!-- END:repo-stats -->
+
+> 数字由 `node scripts/generate-inventory.mjs` 生成，pre-commit 校验（`--check`）；请勿手写。
 
 ---
 

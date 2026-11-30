@@ -1,53 +1,66 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-11-30
+> **Auto-generated**: 2026-11-30（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
 ---
 
+## 仓库规模
+
+| 指标 | 数值 |
+|------|------|
+| 后端服务（`svc/`） | 29 |
+| 前端业务模块（`module-configs/`） | 35 |
+| 前端路由 / 导航项 | 1058 / 456 |
+| 数据库迁移 active / drills / retired | 927 / 15 / 18 |
+| 后端 Rust 源文件 | 1629 |
+| docs Markdown / 一级目录 | 1167 / 28 |
+
+---
+
 ## Backend Services
 
-| # | Directory | Package | Port | Migrations | Rust Files |
-|---|-----------|---------|------|------------|------------|
-| 1 | ai | topems-ai | 8013 | — | 155 |
-| 2 | analytics | topems-analytics | 8060 | — | 43 |
-| 3 | communication | topems-communication | 8084 | — | 8 |
-| 4 | crm | topems-crm | 8029 | — | 64 |
-| 5 | ehs | topems-ehs | 8052 | — | 45 |
-| 6 | erp | topems-erp | 8010 | — | 131 |
-| 7 | finance | topems-finance | 8011 | — | 101 |
-| 8 | gis | topems-gis | 8071 | — | 33 |
-| 9 | hrm | topems-hrm | 8020 | — | 53 |
-| 10 | integration | topems-integration | 8072 | — | 39 |
-| 11 | lims | topems-lims | 8051 | — | 37 |
-| 12 | master-data | topems-master-data | 8090 | — | 32 |
-| 13 | mes | topems-mes | 8030 | — | 94 |
-| 14 | mobile | topems-mobile | 8070 | — | 50 |
-| 15 | monitor | topems-monitor | 8095 | — | 15 |
-| 16 | pdm | topems-pdm | 8031 | — | 30 |
-| 17 | plugin-registry | topems-plugin-registry | 8096 | — | 18 |
-| 18 | pm | topems-pm | 8023 | — | 69 |
-| 19 | portal | topems-portal | 8063 | — | 84 |
-| 20 | qms | topems-qms | 8050 | — | 45 |
-| 21 | rd | topems-rd | 8053 | — | 45 |
-| 22 | scm | topems-scm | 8040 | — | 75 |
-| 23 | search | topems-search | 8082 | — | 9 |
-| 24 | server | topems-server | ? | — | 40 |
-| 25 | srm | topems-srm | 8042 | — | 47 |
-| 26 | ticket | topems-ticket | 8086 | — | 9 |
-| 27 | tms | topems-tms | 8073 | — | 20 |
-| 28 | unified-core | topems-unified-core | 8000 | — | 158 |
-| 29 | wms | topems-wms | 8041 | — | 79 |
+| # | Directory | Package | Port | Rust Files |
+|---|-----------|---------|------|------------|
+| 1 | ai | topems-ai | 8013 | 155 |
+| 2 | analytics | topems-analytics | 8060 | 43 |
+| 3 | communication | topems-communication | 8084 | 8 |
+| 4 | crm | topems-crm | 8029 | 64 |
+| 5 | ehs | topems-ehs | 8052 | 45 |
+| 6 | erp | topems-erp | 8010 | 131 |
+| 7 | finance | topems-finance | 8011 | 101 |
+| 8 | gis | topems-gis | 8071 | 33 |
+| 9 | hrm | topems-hrm | 8020 | 53 |
+| 10 | integration | topems-integration | 8072 | 39 |
+| 11 | lims | topems-lims | 8051 | 37 |
+| 12 | master-data | topems-master-data | 8090 | 32 |
+| 13 | mes | topems-mes | 8030 | 94 |
+| 14 | mobile | topems-mobile | 8070 | 50 |
+| 15 | monitor | topems-monitor | 8095 | 15 |
+| 16 | pdm | topems-pdm | 8031 | 30 |
+| 17 | plugin-registry | topems-plugin-registry | 8096 | 18 |
+| 18 | pm | topems-pm | 8023 | 69 |
+| 19 | portal | topems-portal | 8063 | 84 |
+| 20 | qms | topems-qms | 8050 | 45 |
+| 21 | rd | topems-rd | 8053 | 45 |
+| 22 | scm | topems-scm | 8040 | 76 |
+| 23 | search | topems-search | 8082 | 9 |
+| 24 | server | topems-server | 8099（services.yaml） | 40 |
+| 25 | srm | topems-srm | 8042 | 47 |
+| 26 | ticket | topems-ticket | 8086 | 9 |
+| 27 | tms | topems-tms | 8073 | 20 |
+| 28 | unified-core | topems-unified-core | 8000 | 158 |
+| 29 | wms | topems-wms | 8041 | 79 |
 
-**Totals**: 29 services · 925 migrations（全库集中，见 database/migrations） · 1628 Rust source files
+**Totals**: 29 services · 927 active migrations（全库集中，见 `database/migrations`；另有 15 个 drill、18 个 retired 于独立目录） · 1629 Rust source files
 
 ---
 
 ## Frontend Modules
 
-| # | Directory | Module Name | Routes (path:) | NavItems (label:) | TS/TSX Files |
-|---|-----------|-------------|-----------------|-------------------|--------------|
+| # | Directory | Module Name | Routes (`path:`) | NavItems (`labelKey:`) | TS/TSX Files |
+|---|-----------|-------------|------------------|------------------------|--------------|
 | 1 | admin | admin | 44 | 20 | 1 |
 | 2 | ai | ai | 28 | 13 | 1 |
 | 3 | aps | aps | 32 | 12 | 1 |
@@ -88,14 +101,11 @@
 
 ---
 
-## CI Integration
+## 维护
 
-Regenerate this file with:
 ```bash
-node scripts/generate-inventory.mjs
+node scripts/generate-inventory.mjs          # 重新生成
+node scripts/generate-inventory.mjs --check   # 校验（pre-commit 钩子用，不一致则 exit 1）
 ```
 
-This file should be re-generated whenever:
-- A new backend service is added under `svc/`
-- A new frontend module is added under `apps/web/src/module-configs/`
-- Migration files are added or removed
+新增服务（`svc/`）、新增模块（`module-configs/`）、增删迁移、增删文档后重跑即可。
