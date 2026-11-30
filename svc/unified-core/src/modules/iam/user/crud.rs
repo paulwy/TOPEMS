@@ -41,8 +41,20 @@ pub async fn list_users(
 ) -> Json<serde_json::Value> {
     tracing::info!("IAM user list_users called");
 
+    // 分页参数必须显式校验：此前 page=-1 / page_size=-5 会把负值直接拼进
+    // LIMIT/OFFSET，PG 报错后以 500 + 原始数据库错误文本返回（既泄漏实现细节，
+    // 又把参数问题伪装成服务端故障）。page_size 还必须有上限，否则 page_size=100000
+    // 等于允许一次拉全表。
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
+    if page < 1 || page_size < 1 {
+        return Json(topems_shared_core::response::error_value(
+            400,
+            "参数错误：page 与 page_size 必须为正整数",
+        ));
+    }
+    const MAX_PAGE_SIZE: i64 = 200;
+    let page_size = page_size.min(MAX_PAGE_SIZE);
     let offset = (page - 1) * page_size;
     let tenant_id = claims
         .tenant_id
@@ -89,7 +101,7 @@ pub async fn list_users(
             tracing::error!("Failed to count users: {}", e);
             return Json(topems_shared_core::response::error_value(
                 500,
-                &format!("获取用户总数失败: {}", e),
+                "获取用户列表失败，请稍后重试",
             ));
         }
     };
@@ -210,7 +222,7 @@ pub async fn list_users(
             tracing::error!("Failed to fetch users: {}", e);
             Json(topems_shared_core::response::error_value(
                 500,
-                &format!("获取用户列表失败: {}", e),
+                "获取用户列表失败，请稍后重试",
             ))
         }
     }
