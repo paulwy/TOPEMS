@@ -9,12 +9,16 @@
 
 use crate::module::{Module, ModuleContext, ModuleGroup, ModuleHealth};
 use axum::Router;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use topems_integration::mes_erp_sync::MesErpSyncService;
 use topems_integration::models::AppState as IntegrationAppState;
 use topems_shared_bootstrap::{bootstrap_service_shared, ServiceConfig};
 use topems_shared_core::error::Result;
 use topems_shared_db::scope::Db;
+
+/// 事件订阅者只应在本进程挂载一次（重复 build 会重复消费）。
+static INTEGRATION_SUBSCRIBERS_STARTED: AtomicBool = AtomicBool::new(false);
 
 /// 真实 Integration 模块：持有完整业务路由
 pub struct IntegrationRealModule {
@@ -81,6 +85,24 @@ impl IntegrationRealModule {
         // 注册完整路由：integration create_routes_embedded 内部已用 register_routes_with_legacy_alias
         // 自带 /api/integration 前缀（public /api/plugins/* + protected），merge 避免双重前缀
         // 且跳过 / 与 /health（与宿主根路由冲突）
+        // 事件订阅者：此前单体装配从未挂载 integration 的编排订阅者，导致 7 类业务事件
+        // （QmsInspectionCompleted / EhsHazardReported 等）永远不会触发 `/api/internal/*` 编排，
+        // 链路"有客户端无消费者"。与独立部署 main.rs 同源，在这里补齐消费循环。
+        if INTEGRATION_SUBSCRIBERS_STARTED
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            if let Err(e) = topems_integration::event_handlers::start_event_subscribers(db.clone()).await
+            {
+                INTEGRATION_SUBSCRIBERS_STARTED.store(false, Ordering::SeqCst);
+                tracing::error!("⚠️ integration 事件订阅者启动失败: {}", e);
+            } else {
+                tracing::info!("✅ integration 事件订阅者已挂载（3 类触发 + 7 类业务事件编排）");
+            }
+        } else {
+            tracing::warn!("integration 事件订阅者已在当前进程启动，跳过重复启动");
+        }
+
         let routes = axum::Router::new()
             .merge(topems_integration::routes::create_routes_embedded(
                 app_state,
