@@ -909,6 +909,14 @@ pre-push:
       glob: '{svc/**,lib/**,docs/database/status-flow-design-2026-11-30.*}'
       run: python3 scripts/gen-status-flow-design.py --check
 
+    # [Gate STATUS-UNDECIDED] 值域空白列的判定不能过期。status-undecided 里判成
+    # unreferenced 的 11 列，结论是「表在用、这一列从来没被写过」——一旦有人开始写它，
+    # 这条结论就错了，必须重跑。约 1 秒。
+    status-undecided:
+      tags: database documentation
+      glob: '{svc/**,lib/**,apps/web/src/**,docs/api/**,docs/database/status-undecided-2026-11-30.*,docs/database/status-flow-design-2026-11-30.json}'
+      run: python3 scripts/gen-status-undecided-report.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。

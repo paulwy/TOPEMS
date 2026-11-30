@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 LIVENESS = ROOT / 'docs/database/status-liveness-2026-11-30.json'
 EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
 OUT_MD = ROOT / 'docs/database/status-flow-design-2026-11-30.md'
+OUT_JSON = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
 SCAN_ROOTS = ['svc', 'lib']
 WINDOW = 1600
 
@@ -332,7 +333,20 @@ def build() -> tuple[str, dict]:
     L += ['## 复跑', '', '```bash', 'python3 scripts/gen-status-flow-design.py --write',
           'python3 scripts/gen-status-flow-design.py --check', '```', '',
           '`--check` 重新生成并与已存文件逐字比对。代码里的流转变了而文档没更新就 FAIL。', '']
-    return '\n'.join(L), {'total_edges': total_edges, 'cols': len(rows)}
+    payload = {
+        'generated_from': 'docs/database/status-evidence-2026-11-30.json + docs/database/status-liveness-2026-11-30.json',
+        'columns': [
+            {'key': r['key'], 'tier': r['tier'], 'values': r['values'],
+             'insert_values': [v for _, _, _, v in r['scan']['insert']],
+             'edges': [{'from': a, 'to': b, 'where': f'{p}:{ln}', 'fn': fn}
+                       for p, ln, fn, a, b in r['scan']['edges']],
+             'read_values': sorted({v for _, _, _, v in r['scan']['checks']})}
+            for r in rows
+        ],
+        'stats': {'cols': len(rows), 'edges': total_edges,
+                  'with_insert': with_insert, 'with_edge': with_edge},
+    }
+    return '\n'.join(L), payload
 
 
 def main() -> int:
@@ -348,11 +362,17 @@ def main() -> int:
         if OUT_MD.read_text(encoding='utf-8') != text:
             print('[flow-design] FAIL 文档与代码里的流转不一致，重跑 --write', file=sys.stderr)
             return 1
-        print(f"[flow-design] PASS {stat['cols']} 列 / {stat['total_edges']} 条边与代码一致")
+        want_json = json.dumps(stat, ensure_ascii=False, indent=1)
+        if not OUT_JSON.exists() or OUT_JSON.read_text(encoding='utf-8') != want_json:
+            print('[flow-design] FAIL 同名 json 与代码不同步，重跑 --write', file=sys.stderr)
+            return 1
+        print(f"[flow-design] PASS {stat['stats']['cols']} 列 / {stat['stats']['edges']} 条边与代码一致")
         return 0
     if a.write:
         OUT_MD.write_text(text, encoding='utf-8')
-        print(f"[flow-design] 已写 {OUT_MD.relative_to(ROOT)}（{stat['cols']} 列 / {stat['total_edges']} 条边）")
+        OUT_JSON.write_text(json.dumps(stat, ensure_ascii=False, indent=1), encoding='utf-8')
+        print(f"[flow-design] 已写 {OUT_MD.relative_to(ROOT)}（{stat['stats']['cols']} 列 / "
+              f"{stat['stats']['edges']} 条边）与同名 json")
     return 0
 
 

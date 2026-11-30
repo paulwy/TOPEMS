@@ -1,0 +1,409 @@
+{
+ "columns": [
+  {
+   "key": "ai.document_chunks.embedding_status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "bi.analytics_sync_records.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "communication.notification_channels.status",
+   "verdict": "fe_only",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "apps/web/src/api/notification/channel.ts",
+     "kind": "fe_type"
+    }
+   ]
+  },
+  {
+   "key": "ehs.qa_ehs_disease_cases.compensation_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/ehs/src/modules/occupational_disease.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "finance.core_finance_payment_items.write_off_status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "gis.business_locations.status",
+   "verdict": "has_contract",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/business.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "docs/api/ai-business-intelligence-openapi.yaml",
+     "kind": "contract_enum"
+    }
+   ]
+  },
+  {
+   "key": "gis.device_locations.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/embedded.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/gis/src/modules/import_export.rs",
+     "kind": "dto"
+    }
+   ]
+  },
+  {
+   "key": "gis.devices.status",
+   "verdict": "contract",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/device.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "docs/api/openapi.json",
+     "kind": "contract"
+    }
+   ]
+  },
+  {
+   "key": "gis.factory_maps.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "gis.geodata.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/geodata.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "gis.geofences.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/geofence.rs",
+     "kind": "dto"
+    }
+   ]
+  },
+  {
+   "key": "gis.maps.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/map.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "apps/web/src/components/integration/IntegrationMappingsPage.tsx",
+     "kind": "fe_type"
+    }
+   ]
+  },
+  {
+   "key": "gis.pipelines.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/import_export.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/gis/src/modules/pipeline.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "gis.spatial_analysis.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "gis.warehouse_locations.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/gis/src/modules/import_export.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/gis/src/modules/warehouse.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "hrm.salary_adjustments.approval_status",
+   "verdict": "has_contract",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/hrm/src/modules/salary_adjustment_status.rs",
+     "kind": "enum_def"
+    }
+   ]
+  },
+  {
+   "key": "lims.inspection_records.status",
+   "verdict": "has_contract",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/mes/src/modules/equipment_inspection_record_status.rs",
+     "kind": "enum_def"
+    },
+    {
+     "file": "apps/web/src/api/ehs/types/inspection.ts",
+     "kind": "fe_type"
+    }
+   ]
+  },
+  {
+   "key": "lims.maintenance_records.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "lims.qa_lab_processes.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "lims.qa_lims_analytes.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "mobile.offline_operations.sync_status",
+   "verdict": "fe_only",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "apps/web/src/api/mobile/offline.ts",
+     "kind": "fe_type"
+    }
+   ]
+  },
+  {
+   "key": "mobile.photo_uploads.upload_status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "pm.contract_milestones.payment_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/pm/src/models/contract.rs",
+     "kind": "dto"
+    }
+   ]
+  },
+  {
+   "key": "portal.portal_todos.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "qms.qa_fmea_items.action_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/qms/src/modules/fmea.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "rd.test_cases.status",
+   "verdict": "unreferenced",
+   "table_in_code": true,
+   "hits": []
+  },
+  {
+   "key": "rs.project_milestones.acceptance_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/rd/src/models/project_milestone.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/rd/src/modules/project_milestone.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/rd/src/modules/project.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "unified_core.inter_module_sync.status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/modules/data_sync.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/integration/tests/core_inter_module_sync_company_scope_tests.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/srm/src/modules/data_sync.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.inbound_order_items.inspection_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/models/inbound_order.rs",
+     "kind": "dto"
+    }
+   ]
+  },
+  {
+   "key": "wms.inbound_order_items.quality_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/modules/inbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.inbound_orders.inspection_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/tests/inbound_order_e2e.rs",
+     "kind": "sql"
+    },
+    {
+     "file": "svc/wms/src/models/inbound_order.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/wms/src/modules/inbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.outbound_order_items.packing_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/wms/src/modules/outbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.outbound_order_items.picking_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/wms/src/modules/outbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.outbound_orders.packing_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/wms/src/modules/outbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  },
+  {
+   "key": "wms.outbound_orders.shipping_status",
+   "verdict": "passthrough",
+   "table_in_code": true,
+   "hits": [
+    {
+     "file": "svc/wms/src/models/outbound_order.rs",
+     "kind": "dto"
+    },
+    {
+     "file": "svc/wms/src/modules/outbound_order.rs",
+     "kind": "sql"
+    }
+   ]
+  }
+ ],
+ "stats": {
+  "unreferenced": 11,
+  "fe_only": 2,
+  "passthrough": 18,
+  "has_contract": 3,
+  "contract": 1
+ }
+}
