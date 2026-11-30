@@ -218,3 +218,20 @@ after scopes       : ("<null>", "off")
 - `scripts/deploy/build-prod-mac.sh deploy` 收尾自动执行 `prune-stale-redis-consumers.sh --yes`：每次换二进制顺手清一次历史僵尸，失败只记日志不阻断发布（脚本里 `|| log ...`）。
 - 2026-11-29 23:30 用该链路发布第二版（278,457,776 字节，备份 `bin/topems-server.bak-20261129-2330`），清理步骤输出「83 条流，0 个可清理」——说明第一次清理已经把该清的清完，钩子本身工作正常。
 - 发布后核验：进程 `bin/topems-server`（23:30:40 启动）、`server.out` 0 ERROR / 0 panic、重启后 XAUTOCLAIM 0 条、事件流消费者 151 个（每组 1 个）、`/health` 200、无租户头 `400` / 带头 `200`、语义 `0|0|452` → `5|7|452`（tenant 与 system 一致）。
+
+### 9.10 生产 28–29 批次 23 条迁移一次性补投（2026-11-30）
+
+生产账本水位 `20261201001000` 高于这批迁移，故全部走 `--apply-deferred <ver> --ticket PROD-BACKLOG-20261130`，按版本升序逐条投放：
+
+`20261128010000`（hrm 月薪）→ `28120000`（mobile 用户设置）→ `28130000`（mobile 应用设置）→ `28140000`（wms 拣货策略）→ `28150000`（mes 异常规则）→ `28160000`/`28170000`（doc 协作锁 / 模板治理）→ `28180000`（ehs 同步明细）→ `28190000`（iam 会话吊销）→ `28200000`（mobile 审批增强）→ `29120000`（mobile 状态约束对齐）→ `29140000`（scm 比价可选）→ `29150000`（lims 维保外键）→ `29160000`（ehs 物料分类）→ `29170000`（finance 报表订阅）→ `29180000`/`29190000`（ehs 字典源 + 菜单种子）→ `29193000`（scm 询价供应商）→ `29200000`（scm 定标）→ `29210000`/`29220000`/`29230000`/`29240000`（scm 订单明细 / 请购关联 / 请购明细 / 合同供应商名）。
+
+- 结果：**23/23 成功**，0 失败；`20261127000000` 之后无 pending（剩余 85 条是 11 月 3 日起的历史定向迁移，按锚点设计本就不投生产）。
+- 抽样：`mobile.user_settings` / `mobile.app_settings` / `wms.picking_policy` 均已建；`scm.purchase_inquiries` 已有 `awarded_quote_id/awarded_supplier_id/awarded_at`；供应商物料菜单种子 1 行。
+
+**途中发现并修掉的权限坑**：`/api/mes/anomaly/rules` 首次冒烟 500，日志 `permission denied for table anomaly_rules`。根因是生产迁移由超管 `xingzhai` 执行，新表属主是 `xingzhai`，而 `pg_default_acl` 只给 `topems_owner` 配了自动授权，`topems_app` 拿不到新表权限。处置：
+
+- 新增 `scripts/migration/grant-app-role.sh`：全 schema `GRANT`（表/序列/函数）+ 给 `xingzhai` 补同样的 `ALTER DEFAULT PRIVILEGES`，幂等、只动授权不动 RLS；
+- `build-prod-mac.sh deploy` 收尾自动调用，之后新对象自动授权；
+- 生产实跑：授权前缺权限对象 0（说明本次已补全）、补后 0。
+
+复测：`/api/mes/anomaly/rules`、`/api/scm/inquiries`、`/api/mobile/user/settings`、`/api/wms/picking/strategies`、`/api/finance/reports/subscriptions` 全 200，`/health` 200，近 300 行日志 0 ERROR。
