@@ -82,7 +82,9 @@ export const Modal: React.FC<ModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 'var(--z-modal-backdrop)',
+        // F-30：用 --z-modal（700），避免与使用 --z-modal-backdrop（600）的其他浮层同层叠加后被遮挡；
+        // 兜底值同时给出，防止未加载 tokens 时 z-index 变成 auto 导致弹窗被页面内容盖住。
+        zIndex: 'var(--z-modal, 700)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

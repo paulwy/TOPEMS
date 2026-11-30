@@ -17,10 +17,12 @@ interface ToastProps {
   message: string;
   type: NotificationType;
   duration?: number;
+  /** F-21：操作按钮（如“重试”） */
+  action?: { label: string; onClick: () => void };
   removeNotification: (id: string) => void;
 }
 
-const Toast = ({ id, title, message, type, duration, removeNotification }: ToastProps) => {
+const Toast = ({ id, title, message, type, duration, action, removeNotification }: ToastProps) => {
   const [isVisible, setIsVisible] = useState(true);
 
   // 稳定 onClose 引用：仅当 id / removeNotification 变化时才重建（两者在 Toast 生命周期中都不变）
@@ -148,6 +150,27 @@ const Toast = ({ id, title, message, type, duration, removeNotification }: Toast
         >
           {message}
         </Typography>
+        {action && (
+          <Button
+            size='small'
+            onClick={() => {
+              action.onClick();
+              handleClose();
+            }}
+            sx={{
+              marginTop: '6px',
+              padding: '2px 8px',
+              fontSize: '13px',
+              textTransform: 'none',
+              color: styles.titleColor,
+              border: '1px solid currentColor',
+              borderRadius: 1,
+              '&:hover': { backgroundColor: 'action.hover' },
+            }}
+          >
+            {action.label}
+          </Button>
+        )}
       </Box>
       <Button
         onClick={handleClose}
@@ -203,6 +226,7 @@ function Toaster() {
           message={notification.message}
           type={notification.type}
           duration={notification.duration}
+          action={notification.action}
           removeNotification={removeNotification}
         />
       ))}

@@ -1,5 +1,10 @@
 import { create } from 'zustand';
 
+export interface NotificationAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Notification {
   id: string;
   title?: string;
@@ -7,6 +12,8 @@ export interface Notification {
   type: 'info' | 'success' | 'error' | 'warning';
   timestamp: number;
   duration?: number;
+  /** F-21：可选的单个操作按钮（如超时 toast 的“重试”） */
+  action?: NotificationAction;
 }
 
 interface NotificationState {

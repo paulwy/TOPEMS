@@ -22,6 +22,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       disabled,
       className,
       style,
+      type,
       ...rest
     },
     ref
@@ -79,6 +80,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
+        // F-30：native button 默认 type=submit，位于 form 内时点击会提交表单并刷新页面，
+        // 表现为“点了按钮但弹窗一闪/根本没出来”。未显式指定时统一用 type=button。
+        type={type ?? 'button'}
         disabled={isDisabled}
         className={clsx('redesign-button', className)}
         style={{

@@ -10,6 +10,7 @@ import config, { isProduction, isDevelopment } from '../config/runtime';
 import { EDGE_TOLERANT_TIMEOUT_MS, isNavigationEndpoint } from '../config/edgeTimeout';
 import { deploymentConfig } from '../config/deployment';
 import { createLogger, apiLogger } from '../utils/logger';
+import { useNotificationStore } from '@/store/notificationStore';
 import { API_TIMEOUT } from '@topems/tokens';
 import type {
   ApiResponse as SharedApiResponse,
@@ -357,6 +358,35 @@ const createAxiosClient = ({
       serialize: (params: Record<string, unknown>) => serializeParams(params, { snakeCaseParams }),
     },
   });
+
+  // F-21：超时/网络最终失败后，弹一次带“重试”按钮的 toast（同接口 30s 内只提示一次，避免刷屏）
+  const TIMEOUT_TOAST_WINDOW = 30_000;
+  const recentTimeoutToastAt = new Map<string, number>();
+  const notifyTimeoutRetry = (failedConfig: AxiosRequestConfig | undefined, key: string): void => {
+    if (!failedConfig) return;
+    const last = recentTimeoutToastAt.get(key) ?? 0;
+    if (Date.now() - last < TIMEOUT_TOAST_WINDOW) return;
+    recentTimeoutToastAt.set(key, Date.now());
+
+    const timeoutMs = Number(failedConfig.timeout) || 15_000;
+    useNotificationStore.getState().addNotification({
+      type: 'warning',
+      title: '请求超时',
+      message: `接口 ${Math.round(timeoutMs / 1000)}s 未返回，已自动重试仍失败。可手动重试，或稍后再试。`,
+      duration: 10_000,
+      action: {
+        label: '重试',
+        onClick: () => {
+          const retryConfig: AxiosRequestConfig = {
+            ...failedConfig,
+            headers: { ...(failedConfig.headers || {}), 'X-Retry-Count': 0 },
+            timeout: timeoutMs,
+          };
+          void client.request(retryConfig).catch(() => undefined);
+        },
+      },
+    });
+  };
 
   client.interceptors.request.use(
     (requestConfig: InternalAxiosRequestConfig) => {
@@ -730,6 +760,14 @@ const createAxiosClient = ({
         };
 
         return client(newConfig);
+      }
+
+      // F-21：自动重试也失败且是超时 → 给一次带“重试”的提示
+      if (isTimeoutError(error)) {
+        notifyTimeoutRetry(
+          error.config,
+          `${(error.config?.method || 'get').toUpperCase()} ${error.config?.url || ''}`
+        );
       }
 
       const isHealthCheck = url.includes('/health');
