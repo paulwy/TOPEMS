@@ -71,6 +71,7 @@ pub fn percent(part: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
+    #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
     let v = part as f64 * 100.0 / total as f64;
     (v * 10.0).round() / 10.0
 }
@@ -93,6 +94,16 @@ pub fn schedule_bucket(days: i64) -> u8 {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/api/scm/delivery-appointments/overview",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/delivery-overview"
+)]
 pub async fn delivery_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
