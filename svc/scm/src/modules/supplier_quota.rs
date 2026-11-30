@@ -116,6 +116,7 @@ pub fn meets_min_quota(items: &[(Uuid, f64)], min_percentage: f64) -> bool {
 ///
 /// 权重 = (1 / max(单价, 0.01)) * (1 + 1/优先级)，再按比例换算成百分比。
 #[must_use]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 优先级/条数→权重，量级极小
 pub fn balance_by_price_and_priority(rows: &[(Uuid, Option<f64>, i32)]) -> Vec<(Uuid, f64)> {
     let mut weights: Vec<(Uuid, f64)> = rows
         .iter()
@@ -228,6 +229,16 @@ pub struct SaveAllocationsResponse {
 // 处理器
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/supplier-quota/materials",
+    responses(
+        (status = 200, description = "供应商物料配额现状", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier"
+)]
 pub async fn list_materials(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -328,7 +339,7 @@ pub async fn list_materials(
     let mut summary = QuotaSummary::default();
     let mut result = Vec::new();
     for mut m in materials {
-        m.supplier_count = m.suppliers.len() as i64;
+        m.supplier_count = i64::try_from(m.suppliers.len()).unwrap_or(i64::MAX);
         if multi_only && m.supplier_count < 2 {
             continue;
         }
@@ -371,6 +382,19 @@ pub async fn list_materials(
     )
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/api/scm/supplier-quota/materials/{code}",
+    params(
+        ("code" = String, Path, description = "物料编码"),
+    ),
+    responses(
+        (status = 200, description = "保存物料配额分配", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier"
+)]
 pub async fn save_allocations(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -489,6 +513,19 @@ pub async fn save_allocations(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/api/scm/supplier-quota/materials/{code}/auto-balance",
+    params(
+        ("code" = String, Path, description = "物料编码"),
+    ),
+    responses(
+        (status = 200, description = "按单价/优先级自动平衡配额", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier"
+)]
 pub async fn auto_balance(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -612,7 +649,7 @@ mod tests {
     use super::*;
 
     fn id(n: u8) -> Uuid {
-        Uuid::from_u128(n as u128)
+        Uuid::from_u128(u128::from(n))
     }
 
     #[test]
