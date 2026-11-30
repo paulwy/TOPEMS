@@ -409,7 +409,7 @@ const DictionaryManagementPage: React.FC<DictionaryManagementPageProps> = ({}) =
                 >
                   <Book
                     size={28}
-                    style={{ marginRight: 12, color: theme.palette.primary.dark }}
+                    style={{ marginRight: 'var(--space-3)', color: theme.palette.primary.dark }}
                   />
                   {i18n.t('pages.dictionary_management_page.k9')}
                 </Typography>
@@ -656,7 +656,7 @@ const DictionaryManagementPage: React.FC<DictionaryManagementPageProps> = ({}) =
               <Paper sx={{ p: 6, textAlign: 'center' }}>
                 <Book
                   size={64}
-                  style={{ color: theme.palette.text.disabled, marginBottom: 16 }}
+                  style={{ color: theme.palette.text.disabled, marginBottom: 'var(--space-4)' }}
                 />
                 <Typography
                   variant='h6'

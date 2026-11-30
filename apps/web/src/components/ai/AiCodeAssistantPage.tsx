@@ -732,7 +732,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                 >
                   <Code2
                     size={48}
-                    style={{ color: theme.palette.text.disabled, marginBottom: 12 }}
+                    style={{ color: theme.palette.text.disabled, marginBottom: 'var(--space-3)' }}
                   />
                   <Typography
                     variant='body2'
@@ -760,7 +760,7 @@ export const AiCodeAssistantPage: React.FC = () => {
                   <RefreshCw
                     size={32}
                     className='animate-spin'
-                    style={{ color: theme.palette.secondary[400], marginBottom: 12 }}
+                    style={{ color: theme.palette.secondary[400], marginBottom: 'var(--space-3)' }}
                   />
                   <Typography variant='body1'>
                     {t('ai.code_assistant.status.ai_processing')}

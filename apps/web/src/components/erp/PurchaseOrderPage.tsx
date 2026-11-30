@@ -31,8 +31,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile } from '@/components/ui';
 import { erpApi } from '@/api/erp';
 import type { PurchaseOrder as ApiPurchaseOrder } from '@/api/erp/core/types';
 import { useTranslation } from 'react-i18next';

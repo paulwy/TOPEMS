@@ -188,7 +188,7 @@ const VoucherDetailPage: React.FC = () => {
         <Box sx={{ textAlign: 'center' }}>
           <AlertCircle
             size={64}
-            style={{ color: theme.palette.error[700], marginBottom: 16 }}
+            style={{ color: theme.palette.error[700], marginBottom: 'var(--space-4)' }}
           />
           <Typography
             variant='h6'

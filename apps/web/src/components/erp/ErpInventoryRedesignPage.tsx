@@ -24,9 +24,9 @@ import {
   Select,
   StatTile,
   Tabs,
-} from '@/components/redesign';
-import type { DataTableColumn } from '@/components/redesign';
-import { Modal } from '@/components/redesign/overlay/Modal';
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
+import { Modal } from '@/components/ui/overlay/Modal';
 import { useTranslation } from 'react-i18next';
 import { inventoryApi } from '@/api/erp/core/inventory';
 import type { Inventory as ApiInventory, CreateInventoryRequest } from '@/api/erp/core/types';

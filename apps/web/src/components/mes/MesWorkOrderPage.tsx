@@ -33,8 +33,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/ui';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { mesApi } from '@/api/mes';
 import type { WorkOrder as ApiWorkOrder } from '@/api/mes/types';

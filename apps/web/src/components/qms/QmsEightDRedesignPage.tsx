@@ -29,8 +29,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { eightDApi } from '@/api/qms/eightD';
 import type { EightDReport as ApiEightDReport, CreateEightDReportRequest } from '@/api/qms/types';
 

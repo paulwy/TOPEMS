@@ -105,7 +105,7 @@ const ProfileApprovalPanel: React.FC<ProfileApprovalPanelProps> = ({
           <Box sx={{ textAlign: 'center', py: 4 }}>
             <Clock
               size={48}
-              style={{ color: theme.palette.text.disabled, marginBottom: 12 }}
+              style={{ color: theme.palette.text.disabled, marginBottom: 'var(--space-3)' }}
             />
             <Typography color='text.secondary'>
               {i18n.t('pages.profile_approval_panel.k0')}

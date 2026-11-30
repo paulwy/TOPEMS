@@ -390,8 +390,12 @@ export const designTokens = {
     '3xl': 64,
     /** 4px grid scale from design demo (numeric keys in px) */
     scale: {
+      /** 4px 网格内的亚档：仅限徽标/图标等微间距，布局层请用整数档 */
+      '0-5': 2,
+      '0-75': 3,
       0: 0,
       1: 4,
+      '1-5': 6,
       2: 8,
       3: 12,
       4: 16,

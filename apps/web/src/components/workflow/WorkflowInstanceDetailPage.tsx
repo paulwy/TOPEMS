@@ -373,7 +373,10 @@ const FlowInstanceDetailPage: React.FC = () => {
                       >
                         <MessageSquare
                           size={16}
-                          style={{ color: theme.palette.text.secondary, marginTop: 2 }}
+                          style={{
+                            color: theme.palette.text.secondary,
+                            marginTop: 'var(--space-0-5)',
+                          }}
                         />
                         <Typography
                           variant='body2'

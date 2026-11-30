@@ -360,7 +360,7 @@ export const AiPromptLibraryPage: React.FC = () => {
         <Box sx={{ textAlign: 'center', py: 8 }}>
           <BookOpen
             size={48}
-            style={{ margin: '0 auto 12px', color: theme.palette.text.disabled }}
+            style={{ margin: '0 auto var(--space-3)', color: theme.palette.text.disabled }}
           />
           <Typography
             variant='body1'

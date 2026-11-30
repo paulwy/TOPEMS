@@ -129,9 +129,10 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-a11y.cjs --changed-only --strict --baseline scripts/ci/a11y-baseline.json
 
-    # [Gate DT] Design Token 合规（W6-D，2026-11-07 接线）
-    # 存量 42 条 / 18 文件（fixed-px-spacing 37、hardcoded-color 5）已冻结在
-    # scripts/ci/design-tokens-baseline.json；仅阻断暂存文件超出基线的新增偏差。
+    # [Gate DT] Design Token 合规（W6-D 接线，2026-11-30 P2-10 清零）
+    # 基线已归零（44→0）：17 个文件 36 处 gap 全部改 var(--space-*)；块注释内颜色
+    # 与图表演示色板按定义层豁免。scripts/ci/design-tokens-baseline.json 只许保持 0，
+    # 任何新增偏差都会被暂存文件检查拦下。
     design-tokens-changed:
       tags: frontend design-tokens
       run: |
@@ -776,6 +777,12 @@ pre-push:
     shellcheck-workspace:
       tags: shellcheck
       run: bash scripts/ci/check-shellcheck.sh
+
+    # [Gate DT] Design Token 全量复核（与 pre-commit 的暂存文件检查互补：
+    # 防止绕过钩子或跨文件累积的偏差漏网；基线 0，全量必须 0）
+    design-tokens-all:
+      tags: frontend design-tokens
+      run: node scripts/check-design-tokens.mjs --gate
 
     # [Gate MN-DB] 菜单前端 ↔ 运行时 public.core_menus 真值校验（A 方案：DB 单一权威）
     # 只在能连库时生效：无 DSN（本机 / 无库 CI）时 SKIP + WARN，不阻断团队流；

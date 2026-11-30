@@ -3,9 +3,9 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useMediaQuery } from '@mui/material';
 import type { LucideIcon } from 'lucide-react';
 import { Home, LayoutGrid } from 'lucide-react';
-import { AppShell } from '../components/redesign/layout/AppShell';
+import { AppShell } from '../components/ui/layout/AppShell';
 import { GlobalSearchBar } from '../components/GlobalSearchBar';
-import type { NavItem } from '../components/redesign/layout/SideRail';
+import type { NavItem } from '../components/ui/layout/SideRail';
 import { usePermission } from '../hooks/usePermission';
 import {
   useUnreadNotificationCount,
@@ -18,7 +18,7 @@ import { DOMAIN_GROUPS } from '@/config/moduleTiers';
 import { NOTIFICATION_PATHS } from '@/module-configs/notification/config';
 import type { DbMenuItem } from '@/api/unified-core/menu';
 import { useMenuAuthority } from '@/hooks/useMenuAuthority';
-import { navGroupFromDbMenu } from '@/components/redesign/layout/menuGrouping';
+import { navGroupFromDbMenu } from '@/components/ui/layout/menuGrouping';
 import { useTenantModules } from '@/hooks/useTenantModules';
 import i18n, { ensureNamespacesLoaded, subscribeResourceVersion, getResourceVersion } from '@/i18n';
 

@@ -30,8 +30,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { issueApi } from '@/api/qms/issue';
 import type { QualityIssue as ApiQualityIssue, CreateQualityIssueRequest } from '@/api/qms/types';
 

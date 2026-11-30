@@ -652,7 +652,10 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                       <Box sx={{ textAlign: 'center', py: 8 }}>
                         <Languages
                           size={48}
-                          style={{ margin: '0 auto 12px', color: theme.palette.text.disabled }}
+                          style={{
+                            margin: '0 auto var(--space-3)',
+                            color: theme.palette.text.disabled,
+                          }}
                         />
                         <Typography
                           variant='body2'
@@ -705,7 +708,10 @@ export const AiDocumentAnalysisPage: React.FC = () => {
                     <Box sx={{ textAlign: 'center', py: 6 }}>
                       <MessageSquare
                         size={48}
-                        style={{ margin: '0 auto 12px', color: theme.palette.text.disabled }}
+                        style={{
+                          margin: '0 auto var(--space-3)',
+                          color: theme.palette.text.disabled,
+                        }}
                       />
                       <Typography
                         variant='body2'

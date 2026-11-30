@@ -408,7 +408,11 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                       <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
                         <XCircle
                           size={16}
-                          style={{ color: getRiskColor(item.level), marginTop: 2, flexShrink: 0 }}
+                          style={{
+                            color: getRiskColor(item.level),
+                            marginTop: 'var(--space-0-5)',
+                            flexShrink: 0,
+                          }}
                         />
                         <Box sx={{ flex: 1, minWidth: 0 }}>
                           <Typography

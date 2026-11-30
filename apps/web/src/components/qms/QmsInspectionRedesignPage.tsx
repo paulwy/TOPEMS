@@ -30,8 +30,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { inspectionApi } from '@/api/qms/inspection';
 import type { QualityCheck as ApiQualityCheck, CreateQualityCheckRequest } from '@/api/qms/types';
 

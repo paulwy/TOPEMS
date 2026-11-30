@@ -7,6 +7,15 @@ import process from 'node:process';
 const rootDir = process.cwd();
 const scanRoots = ['apps/web/src'];
 const strict = process.argv.includes('--strict');
+const gate = process.argv.includes('--gate');
+let baselineTotal = 0;
+let baselinePath = '';
+try {
+  baselinePath = path.join(rootDir, 'scripts/ci/design-tokens-baseline.json');
+  baselineTotal = JSON.parse(fs.readFileSync(baselinePath, 'utf8')).total ?? 0;
+} catch {
+  baselineTotal = 0;
+}
 const maxFindings = Number(process.argv.find((arg) => arg.startsWith('--max-findings='))?.split('=')[1] ?? 80);
 
 const ignoredPathParts = [
@@ -37,6 +46,8 @@ const allowedFiles = new Set([
   'apps/web/src/theme/index.ts',
   'apps/web/src/theme/palette.ts',
   'apps/web/src/theme/tokens.ts',
+  // G2/AntV 演示色板：Storybook 示例数据的色板定义源，与 token 定义层同性质
+  'apps/web/src/components/charts/chartPalette.ts',
 ]);
 
 const patterns = [
@@ -55,6 +66,15 @@ const patterns = [
     description: '固定 px 间距，优先使用 MUI spacing 数字或 theme.spacing',
     regex:
       /(?:\bp\b|\bpx\b|\bpy\b|\bpt\b|\bpr\b|\bpb\b|\bpl\b|\bm\b|\bmx\b|\bmy\b|\bmt\b|\bmr\b|\bmb\b|\bml\b|\bgap\b|\browGap\b|\bcolumnGap\b)\s*:\s*['"]?\d+px['"]?/g,
+  },
+  {
+    id: 'inline-style-literal',
+    description: '内联 style 中的固定 px/rem 间距，优先使用 var(--space-*) 或 theme.spacing',
+    // 只作用于含 style={ 的行（CSS 模块已由 fixed-px-spacing 覆盖；
+    // MUI sx 的 mt/mb 数字是合法 spacing 语法，不在本条范围内）
+    lineFilter: /style=\{/,
+    regex:
+      /(?:padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|rowGap|columnGap)\s*:\s*(?:[1-9]\d*|['"][^'"]*\d+(?:px|rem|em)[^'"]*['"])/g,
   },
   {
     id: 'box-shadow',
@@ -92,7 +112,10 @@ function collectFindings(filePath) {
   if (allowedFiles.has(relativePath)) return [];
 
   const content = fs.readFileSync(filePath, 'utf8');
-  const lines = content.split(/\r?\n/);
+  // 剥离 /* ... */ 块注释（用空格替换、保留换行，行号不变）。
+  // 注释里出现的 #666/#ccc 等是说明文字，不是样式的实际取值。
+  const noBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  const lines = noBlockComments.split(/\r?\n/);
   const findings = [];
 
   lines.forEach((line, index) => {
@@ -120,6 +143,7 @@ function collectFindings(filePath) {
       varFallbackRanges.some(([s, e]) => pos >= s && pos < e);
 
     for (const pattern of patterns) {
+      if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
       pattern.regex.lastIndex = 0;
       const matches = [...trimmed.matchAll(pattern.regex)];
       matches.forEach((match) => {
@@ -171,6 +195,15 @@ if (findings.length > 0) {
 if (strict && findings.length > 0) {
   console.error('\n❌ strict 模式失败：存在 Design Token 偏差。');
   process.exit(1);
+}
+
+if (gate && findings.length > baselineTotal) {
+  console.error(`\n[Gate DESIGN-TOKENS] FAIL：偏差 ${findings.length} > 基线 ${baselineTotal}（${baselinePath}）`);
+  console.error('  新增偏差请改为 var(--space-*)/theme.palette；修复后把基线数字下调，归零后保持 0。');
+  process.exit(1);
+}
+if (gate) {
+  console.log(`\n[Gate DESIGN-TOKENS] PASS：偏差 ${findings.length} ≤ 基线 ${baselineTotal}`);
 }
 
 console.log('\n✅ 扫描完成');

@@ -43,7 +43,7 @@
 .il8 {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0-5);
   margin-bottom: 3px;
 }
 
@@ -159,7 +159,7 @@
 .il30 {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  gap: var(--space-0-75);
   justify-content: center;
 }
 

@@ -23,7 +23,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-vi.mock('@/components/redesign', () => ({
+vi.mock('@/components/ui', () => ({
   ListPageTemplate: (props: Record<string, unknown>) => {
     mockListPage(props);
     return (

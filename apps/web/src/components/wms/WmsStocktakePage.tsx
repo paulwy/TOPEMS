@@ -30,8 +30,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { WMS_PATHS } from '@/module-configs/wms/config';
 import { stockTakeApi } from '@/api/wms/stocktake';
 import type { StockTake as ApiStockTake, CreateStockTakeRequest } from '@/api/wms/types';

@@ -82,7 +82,7 @@
 
 .il17 {
   display: flex;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .il18 {

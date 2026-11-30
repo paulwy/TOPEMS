@@ -537,7 +537,7 @@ export const AiKnowledgeBasePage: React.FC = () => {
               >
                 <HelpCircle
                   size={48}
-                  style={{ color: theme.palette.text.disabled, marginBottom: 12 }}
+                  style={{ color: theme.palette.text.disabled, marginBottom: 'var(--space-3)' }}
                 />
                 <Typography
                   variant='body1'

@@ -26,8 +26,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { approvalTaskApi } from '@/api/workflow/approval';
 import { localizedName } from '@/utils/i18n';
 import { useTranslation } from 'react-i18next';

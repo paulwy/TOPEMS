@@ -19,8 +19,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile } from '@/components/ui';
 import { announcementApi } from '@/api/erp/core';
 import type { CreateAnnouncementRequest } from '@/api/erp/core/announcement';
 import { useAuthDisplayName } from '@/store/authStore';

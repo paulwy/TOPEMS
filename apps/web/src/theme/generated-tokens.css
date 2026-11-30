@@ -296,6 +296,9 @@
   --space-16: 64px;
   --space-20: 80px;
   --space-24: 96px;
+  --space-0-5: 2px;
+  --space-0-75: 3px;
+  --space-1-5: 6px;
 
   /* ===== Border Radius ===== */
   --radius-none: 0px;
@@ -310,16 +313,32 @@
 
   /* ===== Shadows ===== */
   --shadow-none: none;
-  --shadow-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
-  --shadow-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
-  --shadow-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);
-  --shadow-lg: 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04);
-  --shadow-xl: 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04);
-  --shadow-2xl: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
-  --shadow-float: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
-  --shadow-3xl: 0 35px 60px -15px rgba(2, 6, 23, 0.12);
-  --shadow-inner: inset 0 2px 4px 0 rgba(2, 6, 23, 0.04);
-  --shadow-glow: 0 0 20px rgba(79, 120, 237, 0.15);
+  --shadow-xs: var(--elevation-xs, 0 1px 2px 0 rgba(2, 6, 23, 0.04));
+  --shadow-sm: var(
+    --elevation-sm,
+    0 1px 3px 0 rgba(2, 6, 23, 0.04),
+    0 1px 2px -1px rgba(2, 6, 23, 0.04)
+  );
+  --shadow-md: var(
+    --elevation-md,
+    0 4px 6px -1px rgba(2, 6, 23, 0.04),
+    0 2px 4px -2px rgba(2, 6, 23, 0.04)
+  );
+  --shadow-lg: var(
+    --elevation-lg,
+    0 10px 15px -3px rgba(2, 6, 23, 0.04),
+    0 4px 6px -4px rgba(2, 6, 23, 0.04)
+  );
+  --shadow-xl: var(
+    --elevation-xl,
+    0 20px 25px -5px rgba(2, 6, 23, 0.04),
+    0 8px 10px -6px rgba(2, 6, 23, 0.04)
+  );
+  --shadow-2xl: var(--elevation-2xl, 0 25px 50px -12px rgba(2, 6, 23, 0.08));
+  --shadow-float: var(--elevation-float, 0 25px 50px -12px rgba(2, 6, 23, 0.08));
+  --shadow-3xl: var(--elevation-3xl, 0 35px 60px -15px rgba(2, 6, 23, 0.12));
+  --shadow-inner: var(--elevation-inner, inset 0 2px 4px 0 rgba(2, 6, 23, 0.04));
+  --shadow-glow: var(--elevation-glow, 0 0 20px rgba(79, 120, 237, 0.15));
 
   /* ===== Motion ===== */
   --duration-instant: 0ms;
@@ -356,6 +375,18 @@
   --z-tooltip-layer: 500;
   --z-modal-layer: 600;
   --z-toast-layer: 700;
+  --z-raised: 1;
+  --z-sticky-header: 2;
+  --z-drag-handle: 3;
+  --z-content-layer: 10;
+  --z-annotation-popover: 20;
+  --z-annotation-card: 30;
+  --z-menu-backdrop: 40;
+  --z-overlay: 50;
+  --z-dev-tools-bar: 9998;
+  --z-topmost: 9999;
+  --z-dev-tools-panel: 10000;
+  --z-dev-tools-modal: 10001;
 
   /* ===== Brand Visual Effects ===== */
   --glass-background: rgba(255, 255, 255, 0.85);

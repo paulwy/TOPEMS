@@ -21,7 +21,7 @@ vi.mock('@/utils/i18n', () => ({
 const mockListPage = vi.hoisted(() => vi.fn());
 const mockInvalidate = vi.hoisted(() => vi.fn());
 
-vi.mock('@/components/redesign', () => {
+vi.mock('@/components/ui', () => {
   const StatTileMock = (p: { label: string; value: unknown }) => (
     <div data-testid='stat-tile'>
       {p.label}:{String(p.value)}

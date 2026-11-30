@@ -301,7 +301,9 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                   marginBottom: 1.5,
                 }}
               />
-              <p style={{ color: theme.palette.error.dark, marginBottom: 4 }}>{error}</p>
+              <p style={{ color: theme.palette.error.dark, marginBottom: 'var(--space-1)' }}>
+                {error}
+              </p>
               <button
                 onClick={onClose}
                 style={{

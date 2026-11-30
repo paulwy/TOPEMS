@@ -26,8 +26,8 @@ import {
   Tabs,
   ToastContainer,
   Toggle,
-} from '@/components/redesign';
-import type { Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { Toast } from '@/components/ui';
 import type { LucideIcon } from 'lucide-react';
 import {
   getNotifications,

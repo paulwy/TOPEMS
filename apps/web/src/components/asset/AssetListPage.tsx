@@ -404,7 +404,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <Tag
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -421,7 +424,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <FileText
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -438,7 +444,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <MapPin
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -455,7 +464,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <Building
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -472,7 +484,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <User
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -489,7 +504,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <DollarSign
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -506,7 +524,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <Calendar
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -527,7 +548,10 @@ export const AssetListPage: React.FC = () => {
             <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
               <Clock
                 size={16}
-                style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                style={{
+                  marginTop: 'var(--space-0-5)',
+                  color: 'var(--mui-palette-text-secondary)',
+                }}
               />
               <Box>
                 <Typography
@@ -547,7 +571,10 @@ export const AssetListPage: React.FC = () => {
               <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
                 <FileText
                   size={16}
-                  style={{ marginTop: 2, color: 'var(--mui-palette-text-secondary)' }}
+                  style={{
+                    marginTop: 'var(--space-0-5)',
+                    color: 'var(--mui-palette-text-secondary)',
+                  }}
                 />
                 <Box>
                   <Typography

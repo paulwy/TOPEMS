@@ -30,8 +30,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { employeeApi } from '@/api/hrm/employee';
 import type { Employee as ApiEmployee } from '@/api/hrm/types';
 

@@ -691,7 +691,10 @@ const BiPermissionPage = () => {
                     startAdornment: (
                       <Search
                         size={18}
-                        style={{ marginRight: 8, color: theme.palette.text.secondary }}
+                        style={{
+                          marginRight: 'var(--space-2)',
+                          color: theme.palette.text.secondary,
+                        }}
                       />
                     ),
                   },

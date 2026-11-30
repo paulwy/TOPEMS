@@ -43,7 +43,13 @@ export const LineChartComponent: React.FC<LineChartProps> = ({
   return (
     <div>
       {title && (
-        <h4 style={{ marginBottom: 16, color: theme.palette.text.primary, fontWeight: 600 }}>
+        <h4
+          style={{
+            marginBottom: 'var(--space-4)',
+            color: theme.palette.text.primary,
+            fontWeight: 600,
+          }}
+        >
           {title}
         </h4>
       )}

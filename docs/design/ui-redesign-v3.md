@@ -11,7 +11,7 @@
 - ✅ `UI_REDESIGN_v3.md`：完整评估、新方向、设计标准、迁移计划。
 - ✅ `apps/web/src/theme/redesign-tokens.css`：Industrial OS 色彩、字体、间距、动效 token。
 - ✅ `apps/web/src/theme/redesign-global.css`：全局样式、keyframes、工具类、响应式网格、组件 hover/focus。
-- ✅ `apps/web/src/components/redesign/`：新组件库基础。
+- ✅ `apps/web/src/components/ui/`：新组件库基础。
   - `primitives/`：Button、Card、Badge、Tag、Input
   - `layout/`：AppShell、TopBar、SideRail
   - `data/`：StatTile、StatusLight
@@ -193,7 +193,7 @@ apps/web/src/
 │   ├── redesign-tokens.css      # 新 token（CSS 变量）
 │   ├── redesign-global.css      # 新全局样式、keyframes、工具类
 │   └── generated-tokens.css     # 旧 token（待废弃）
-├── components/redesign/         # 新组件库，与旧组件隔离
+├── components/ui/         # 新组件库，与旧组件隔离
 │   ├── primitives/              # 原子组件
 │   ├── layout/                  # 布局组件
 │   ├── data/                    # 数据展示组件
@@ -275,6 +275,6 @@ apps/web/src/
 
 1. 将本方案与团队确认后，启动 Phase 1。
 2. 在 `apps/web/src/theme/` 下落地 `redesign-tokens.css` 与 `redesign-global.css`。
-3. 创建 `components/redesign/primitives/` 与 `components/redesign/layout/`。
+3. 创建 `components/ui/primitives/` 与 `components/ui/layout/`。
 4. 完成 `pages/RedesignDemo.tsx` 并在路由中注册 `/redesign-demo`。
 5. 召开设计评审，确认 Industrial OS 方向后进入 Phase 2。

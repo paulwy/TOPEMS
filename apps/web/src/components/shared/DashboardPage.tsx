@@ -39,8 +39,8 @@ import {
   StatusLight,
   Tabs,
   Tag,
-} from '@/components/redesign';
-import type { DateRange, StatusLightState } from '@/components/redesign';
+} from '@/components/ui';
+import type { DateRange, StatusLightState } from '@/components/ui';
 import { getDashboard } from '@/api/bff';
 import { mesAnalyticsApi } from '@/api/mes/analytics';
 import apiClient from '@/api/client';

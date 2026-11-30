@@ -134,7 +134,12 @@ const NotificationSettings: React.FC = () => {
           </button>
         </div>
 
-        <div style={{ paddingTop: 12, borderTop: '1px solid var(--mui-palette-divider)' }}>
+        <div
+          style={{
+            paddingTop: 'var(--space-3)',
+            borderTop: '1px solid var(--mui-palette-divider)',
+          }}
+        >
           <h5
             style={{
               fontSize: 12,
@@ -192,7 +197,12 @@ const NotificationSettings: React.FC = () => {
           </div>
         </div>
 
-        <div style={{ paddingTop: 12, borderTop: '1px solid var(--mui-palette-divider)' }}>
+        <div
+          style={{
+            paddingTop: 'var(--space-3)',
+            borderTop: '1px solid var(--mui-palette-divider)',
+          }}
+        >
           <div className={styles.il12}>
             <span className={styles.il4}>{i18n.t('components.notification_settings.k5')}</span>
             <button
