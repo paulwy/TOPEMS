@@ -378,6 +378,16 @@ pre-commit:
       glob: "{svc/**/*.rs,lib/**/*.rs,apps/web/src/config/permissions.ts,database/migrations/**,scripts/audit_permission_consistency.py}"
       run: python3 scripts/audit_permission_consistency.py --gate
 
+    # [Gate MSMAP] 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射不得过期
+    # 触发：前端模块/API 目录、运行时服务表、services.yaml、schema 边界、迁移（表变化）
+    # 修复：node scripts/generate-module-service-map.mjs --write && git add config/module-service-map.yaml docs/architecture/module-service-map.md
+    module-service-map:
+      tags: frontend architecture
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(apps/web/src/(api|module-configs|components|config/runtime\.ts)|config/(services\.yaml|module-service-map\.yaml)|scripts/(schema_boundary\.json|generate-module-service-map\.mjs)|docs/architecture/module-service-map\.md|database/migrations/)' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/generate-module-service-map.mjs --check
+
     # [Gate MIG-BASE] 基线完整性：资产 sha256 / 锚点合法单调 / 新增迁移版本 > 锚点    # 触发：迁移、基线或本校验脚本变更；无变更秒级跳过。
     baseline-integrity:
       tags: database migrations
