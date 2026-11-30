@@ -183,6 +183,16 @@ pub struct QualityLossOverview {
     pub materials: Vec<MaterialLossRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/quality-loss",
+    responses(
+        (status = 200, description = "质量损失台账（含评估质量分）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn quality_loss_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

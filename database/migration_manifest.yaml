@@ -3725,3 +3725,9 @@ pending_forward_patches:
     effect: "来料退货单：新建 scm.incoming_return_orders（检验不合格退货的发运/办结闭环），随表 RLS"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B414 登记：base（来料退货单与退货发运/办结闭环）带入，未入 manifest/checksums"
+  - version: "20261201190000"
+    file: "database/migrations/20261201190000_scm_process_menu_entries.sql"
+    status: to_apply
+    effect: "T77 菜单补齐：把来料通知/来料检验/退货管理/质量损失台账四个页面按 scm_process 分组幂等写入 public.core_menus"
+    destructive_scan: "INSERT ... SELECT（幂等，WHERE NOT EXISTS 判存）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B415 登记：base（质量损失台账与评估质量分）带入，未入 manifest/checksums"

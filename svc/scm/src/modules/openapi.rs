@@ -192,6 +192,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::incoming_return_order::list_return_orders,
         crate::modules::incoming_return_order::ship_return_order,
         crate::modules::incoming_return_order::complete_return_order,
+        crate::modules::quality_loss_ledger::quality_loss_overview,
         crate::modules::sync_records::list_sync_records,
         crate::modules::sync_records::get_sync_record,
         crate::modules::sync_records::retry_sync_record,
