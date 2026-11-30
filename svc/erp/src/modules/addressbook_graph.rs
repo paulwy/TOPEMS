@@ -202,7 +202,10 @@ pub async fn create_group(
         None => None,
     };
     let description = field_str(&body, "description");
-    let sort_order = body.get("sort_order").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let sort_order = i32::try_from(
+        body.get("sort_order").and_then(Value::as_i64).unwrap_or(0),
+    )
+    .unwrap_or(i32::MAX);
 
     in_scope!(state, txn_arc, scope, {
         if let Some(pid) = parent_id {
@@ -386,7 +389,10 @@ pub async fn update_group(
     };
     let name = field_str(&body, "name");
     let description = body.get("description").and_then(Value::as_str).map(str::to_string);
-    let sort_order = body.get("sort_order").and_then(Value::as_i64).map(|v| v as i32);
+    let sort_order = body
+        .get("sort_order")
+        .and_then(Value::as_i64)
+        .map(|v| i32::try_from(v).unwrap_or(i32::MAX));
     let parent_id = match body.get("parent_id") {
         Some(Value::Null) => Some(None),
         Some(Value::String(s)) if !s.trim().is_empty() => match parse_uuid(s, "父分组 ID") {
@@ -668,7 +674,7 @@ pub async fn sort_group_contacts(
                 "UPDATE erp.addressbook_group_contacts SET sort_order = $1
                   WHERE group_id = $2 AND tenant_id = $3 AND contact_id = $4",
             )
-            .bind(idx as i32)
+            .bind(i32::try_from(idx).unwrap_or(i32::MAX))
             .bind(gid)
             .bind(tenant_id)
             .bind(cid)
@@ -701,13 +707,13 @@ pub async fn sort_groups_batch(
     if let Some(items) = body.get("items").and_then(Value::as_array) {
         for item in items {
             if let (Some(id), Some(ord)) = (field_uuid(item, "id"), item.get("sort_order").and_then(Value::as_i64)) {
-                pairs.push((id, ord as i32));
+                pairs.push((id, i32::try_from(ord).unwrap_or(i32::MAX)));
             }
         }
     }
     if pairs.is_empty() {
         for (idx, id) in field_uuid_list(&body, "ids").into_iter().enumerate() {
-            pairs.push((id, idx as i32));
+            pairs.push((id, i32::try_from(idx).unwrap_or(i32::MAX)));
         }
     }
     if pairs.is_empty() {
@@ -850,14 +856,14 @@ pub async fn add_group_contacts(
             .bind(gid)
             .bind(cid)
             .bind(&ctype)
-            .bind(base + idx as i32)
+            .bind(base.saturating_add(i32::try_from(idx).unwrap_or(i32::MAX)))
             .bind(added_by)
             .execute(&mut scope)
             .await
             .map_err(|e| internal("加入分组成员失败", e))?
             .rows_affected();
         }
-        Ok(ok(json!({ "added": added, "skipped": contact_ids.len() as u64 - added }), "加入分组成员成功"))
+        Ok(ok(json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }), "加入分组成员成功"))
     })
 }
 
@@ -995,7 +1001,10 @@ pub async fn add_favorite(
         None => return ApiResponse::from(bad_request("contact_id 不能为空")),
     };
     let ctype = contact_type_of(&body);
-    let sort_order = body.get("sort_order").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let sort_order = i32::try_from(
+        body.get("sort_order").and_then(Value::as_i64).unwrap_or(0),
+    )
+    .unwrap_or(i32::MAX);
 
     in_scope!(state, txn_arc, scope, {
         let row = sqlx::query(
@@ -1138,7 +1147,7 @@ pub async fn sort_favorites(
             updated += sqlx::query(
                 "UPDATE erp.addressbook_favorites SET sort_order = $1 WHERE id = $2 AND tenant_id = $3 AND user_id = $4",
             )
-            .bind(idx as i32)
+            .bind(i32::try_from(idx).unwrap_or(i32::MAX))
             .bind(fid)
             .bind(tenant_id)
             .bind(user_id)
@@ -1475,7 +1484,7 @@ pub async fn add_tag_contacts(
             .map_err(|e| internal("打标签失败", e))?
             .rows_affected();
         }
-        Ok(ok(json!({ "added": added, "skipped": contact_ids.len() as u64 - added }), "打标签成功"))
+        Ok(ok(json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }), "打标签成功"))
     })
 }
 
@@ -2157,7 +2166,7 @@ pub async fn export_contacts_task(
             super::addressbook::escape_csv_pub(&e.status),
         ));
     }
-    let total = entries.len() as i32;
+    let total = i32::try_from(entries.len()).unwrap_or(i32::MAX);
     let filename = format!("addressbook-{}-{}.csv", format, chrono::Utc::now().format("%Y%m%d%H%M%S"));
     let result = json!({
         "filename": filename,
