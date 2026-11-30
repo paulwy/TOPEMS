@@ -114,6 +114,8 @@ export enum BusinessStatusCode {
   DB_TRIGGERED = 'triggered',
   DB_UNDER_REVIEW = 'under_review',
   DB_UNKNOWN = 'unknown',
+  DB_AVAILABLE = 'available',
+  DB_CALCULATED = 'calculated',
   DB_UNMATCHED = 'unmatched',
   DB_VERIFIED = 'verified',
   DB_WRITTEN_OFF = 'written_off',

@@ -84,6 +84,30 @@ for (const [key, values] of constraints) {
   signatures.get(s).push(key);
 }
 
+// --update-classification：把新出现的值集以 primitive=null 登记（表清单随库刷新），
+// 并把 catalog 已不存在的条目删掉。只做"登记"，不猜基元——能不能提炼基元要人判。
+if (process.argv.includes('--update-classification')) {
+  const ordered = new Map();
+  let added = 0;
+  for (const [s, tables] of [...signatures.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const prev = sets[s] || {};
+    if (!sets[s]) added += 1;
+    ordered.set(s, { primitive: prev.primitive ?? null, tables: [...tables].sort() });
+  }
+  const removed = Object.keys(sets).filter((s) => !signatures.has(s));
+  const payload = {
+    description: classify.description,
+    set_count: ordered.size,
+    sets: Object.fromEntries(ordered),
+  };
+  fs.writeFileSync(CLASSIFY, JSON.stringify(payload, null, 2) + '\n');
+  console.log(
+    `[status-classification] 新增 ${added} 条（primitive 置 null 待判读）/ 删除 ${removed.length} 条失效 / 总计 ${ordered.size}`
+  );
+  if (removed.length) console.log(`  已删：「${removed.map((r) => r.split('|').join(' / ')).join('」「')}」`);
+  process.exit(0);
+}
+
 for (const s of signatures.keys()) {
   if (!(s in sets)) {
     errors.push(
