@@ -507,8 +507,19 @@ pub async fn create_inbound_from_purchase_internal(
         INSERT INTO scm.wms_inbound_order_snapshots
             (id, order_number, warehouse_id, supplier_id,
              order_type, status, purchase_order_id, purchase_order_number,
-             received_at, tenant_id, synced_at, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, 'purchase', 'pending', $5, $6, NULL, $8, $7, $7, $7)
+             total_quantity, received_at, tenant_id, synced_at, created_at, updated_at)
+        VALUES (
+            $1, $2, $3, $4, 'purchase', 'pending', $5, $6,
+            -- 入库数量取订单明细合计；无明细的订单按 1 个到货单位兜底，
+            -- 否则收货动作会写入 0 数量流水（T57 只写表头没写数量）
+            COALESCE(
+                NULLIF((SELECT SUM(i.quantity)
+                        FROM scm.purchase_order_items i
+                        WHERE i.order_id = $5 AND i.deleted_at IS NULL), 0),
+                1
+            ),
+            NULL, $8, $7, $7, $7
+        )
         "#
     ))
     .bind(inbound_id)

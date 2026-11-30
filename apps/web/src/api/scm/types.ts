@@ -1708,3 +1708,45 @@ export interface PurchaseRequisitionItemsResult {
   items: PurchaseRequisitionItem[];
   total: number;
 }
+
+/** 入库单行（scm.wms_inbound_order_snapshots，T58 收货闭环） */
+export interface InboundReceiptLine {
+  id: string;
+  order_number: string;
+  order_type: string;
+  status: string;
+  supplier_id?: string | null;
+  supplier_name?: string | null;
+  purchase_order_number?: string | null;
+  quantity: number;
+  amount: number;
+  created_at?: string | null;
+  received_at?: string | null;
+}
+
+export interface InboundReceiptListResult {
+  items: InboundReceiptLine[];
+  total: number;
+  page: number;
+  page_size: number;
+}
+
+/** 收货概况：待收货 / 已收货 / 今日收货 / 最久等待天数 */
+export interface InboundReceiptSummary {
+  pending_count: number;
+  pending_quantity: number;
+  pending_amount: number;
+  received_count: number;
+  received_quantity: number;
+  received_amount: number;
+  today_received_count: number;
+  oldest_pending_days: number;
+}
+
+export interface ReceiveInboundResult {
+  id: string;
+  order_number: string;
+  received_at: string;
+  movement_no: string;
+  purchase_order_completed: boolean;
+}

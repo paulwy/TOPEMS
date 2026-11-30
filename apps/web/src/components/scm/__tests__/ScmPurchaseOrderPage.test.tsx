@@ -46,6 +46,15 @@ vi.mock('@/api/scm', () => ({
       inboundOverview: vi.fn().mockResolvedValue({ success: true, data: overviewFixture }),
       toInbound: vi.fn().mockResolvedValue({ success: true, data: {} }),
     },
+    // T58：页面挂载了收货弹窗，即便未打开也会用到这几个方法
+    inboundReceipts: {
+      summary: vi.fn().mockResolvedValue({ success: true, data: null }),
+      list: vi.fn().mockResolvedValue({
+        success: true,
+        data: { items: [], total: 0, page: 1, page_size: 100 },
+      }),
+      receive: vi.fn().mockResolvedValue({ success: true, data: {} }),
+    },
   },
 }));
 

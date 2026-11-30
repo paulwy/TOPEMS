@@ -11,6 +11,7 @@ import { registerPurchaseOrderItemsHandler } from '@/schemas/scm/purchaseOrder';
 import { scmApi } from '@/api/scm';
 import type { PurchaseOrder, PurchaseInboundOverview } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
+import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
 import { useTranslation } from 'react-i18next';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -24,7 +25,11 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseOrders);
  * 后端 `POST /sync/purchase-order/{id}/to-inbound` 早就完整，但前端一直没有入口，
  * 而且全库没有一张 approved 订单 —— 这条链路在界面上等于不存在。
  */
-const InboundStatsCards: React.FC = () => {
+interface InboundStatsCardsProps {
+  onOpenReceipt?: () => void;
+}
+
+const InboundStatsCards: React.FC<InboundStatsCardsProps> = ({ onOpenReceipt }) => {
   const { data: overview } = useQuery<PurchaseInboundOverview | null>({
     queryKey: [...QUERY_KEYS.SCM.PURCHASE_ORDERS, 'inbound-overview'],
     queryFn: async () => {
@@ -49,8 +54,10 @@ const InboundStatsCards: React.FC = () => {
     {
       label: i18n.t('scm.purchase_order.k91'),
       value: String(overview.transferred_count),
-      sub: `${i18n.t('scm.purchase_order.k93')} ${overview.awaiting_receipt_count}`,
+      sub: `${i18n.t('scm.purchase_order.k93')} ${overview.awaiting_receipt_count} · ${i18n.t('scm.inbound_receipt.k21')}`,
       color: 'success.main',
+      onClick: onOpenReceipt,
+      clickable: true,
     },
     {
       label: i18n.t('scm.purchase_order.k94'),
@@ -76,7 +83,17 @@ const InboundStatsCards: React.FC = () => {
         <Paper
           key={c.label}
           elevation={0}
-          sx={{ p: 2, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+          onClick={'clickable' in c && c.clickable ? c.onClick : undefined}
+          sx={{
+            p: 2,
+            flex: 1,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 3,
+            cursor: 'clickable' in c && c.clickable ? 'pointer' : 'default',
+            '&:hover':
+              'clickable' in c && c.clickable ? { borderColor: 'success.main' } : undefined,
+          }}
         >
           <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
           <Box sx={{ fontSize: 26, fontWeight: 600, color: c.color }}>{c.value}</Box>
@@ -105,6 +122,7 @@ export default function ScmPurchaseOrderPage() {
   const { addNotification } = useNotificationStore();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
   const [inboundDialog, setInboundDialog] = useState<InboundDialogState | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
@@ -183,7 +201,7 @@ export default function ScmPurchaseOrderPage() {
         schema={purchaseOrderSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
-        headerContent={<InboundStatsCards />}
+        headerContent={<InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
       />
 
@@ -195,6 +213,14 @@ export default function ScmPurchaseOrderPage() {
         onClose={() => setItemsDialog(null)}
         onChanged={() => {
           void queryClient.invalidateQueries();
+        }}
+      />
+
+      <InboundReceiptDialog
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_ORDERS });
         }}
       />
 
