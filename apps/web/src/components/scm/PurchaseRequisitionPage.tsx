@@ -48,7 +48,12 @@ export default function PurchaseRequisitionPage() {
         if (res && res.success === false) {
           throw new Error(res.message || successText);
         }
-        addNotification({ type: 'success', title: successText, message: '' });
+        // T66：后端在自动转单后会返回「审批通过并自动生成采购订单」，优先展示它
+        addNotification({
+          type: 'success',
+          title: successText,
+          message: res?.message && res.message !== successText ? res.message : '',
+        });
         void queryClient.invalidateQueries();
       } catch (error) {
         addNotification({

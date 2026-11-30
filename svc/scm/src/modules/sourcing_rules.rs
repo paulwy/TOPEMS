@@ -113,6 +113,35 @@ where
     .await
 }
 
+/// 读「审批后自动转采购订单」开关，未配置时按关闭处理。
+pub async fn load_auto_convert_requisition<'e, E>(executor: E, tenant: Uuid) -> bool
+where
+    E: sqlx::Executor<'e, Database = sqlx::Postgres>,
+{
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT value FROM scm.module_settings
+        WHERE category = 'sourcing_strategy'
+          AND key = 'auto_convert_requisition'
+          AND tenant_id = $1::uuid
+          AND deleted_at IS NULL
+        LIMIT 1
+        "#
+    ))
+    .bind(tenant)
+    .fetch_optional(executor)
+    .await;
+
+    match row {
+        Ok(Some(r)) => r
+            .try_get::<String, _>("value")
+            .map(|v| v.trim().eq_ignore_ascii_case("true"))
+            .unwrap_or(false),
+        _ => false,
+    }
+}
+
 // ---------------------------------------------------------------------------
 // 视图
 // ---------------------------------------------------------------------------

@@ -7,6 +7,7 @@ import i18n from '@/i18n';
 import { usePolicyForm } from './usePolicyForm';
 import PolicyImpactPanel from './PolicyImpactPanel';
 import InquiryQuotePanel from './InquiryQuotePanel';
+import RequisitionAutoConvertPanel from './RequisitionAutoConvertPanel';
 
 const CATEGORY = 'sourcing_strategy';
 
@@ -64,6 +65,12 @@ export const SourcingStrategyPage: React.FC = () => {
       title: '询价报价达标',
       content: <InquiryQuotePanel />,
     },
+    {
+      id: 'auto-convert',
+      title: '自动转单预检',
+      content: <RequisitionAutoConvertPanel />,
+    },
+
   ];
 
   const handleSave = async () => {

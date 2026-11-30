@@ -649,6 +649,11 @@ pub async fn approve_requisition(
         Ok(v) => v,
         Err(e) => return e.0,
     };
+    // T66：先读自动转单开关（审批事务内只读，不影响后续提交）
+    let auto_convert =
+        crate::modules::sourcing_rules::load_auto_convert_requisition(&mut **txn, tenant_bind)
+            .await;
+
     let requisition = sqlx::query_as::<_, PurchaseRequisition>(only_own_schema_query!(
         "scm",
         r#"
@@ -669,14 +674,75 @@ pub async fn approve_requisition(
     .await;
 
     match requisition {
-        Ok(item) => {
+        Ok(mut item) => {
+            // T66：审批与转单同一事务。业务性跳过（无供应商 / 已有单）不影响审批；
+            // 真正的写库异常则整体回滚，避免「审批通过但没有订单」的中间态。
+            let mut converted = false;
+            if auto_convert {
+                if item.supplier_id.is_none() {
+                    tracing::warn!(
+                        requisition = %requisition_id,
+                        "采购申请未指定供应商，跳过自动转单（审批照常通过）"
+                    );
+                } else {
+                    match state.db.scope_with(txn).await {
+                        Ok(mut scope) => {
+                            match insert_order_from_requisition(&mut scope, tenant_bind, &item)
+                                .await
+                            {
+                                Ok((_, po_no, _)) => {
+                                    converted = true;
+                                    item.status = PurchaseRequisitionStatus::Converted
+                                        .as_db_str()
+                                        .to_string();
+                                    tracing::info!(
+                                        requisition = %requisition_id, po_no = %po_no,
+                                        "采购申请审批通过后已自动转采购订单"
+                                    );
+                                }
+                                Err(OrderInsertError::AlreadyExists(_)) => {
+                                    converted = true;
+                                    item.status = PurchaseRequisitionStatus::Converted
+                                        .as_db_str()
+                                        .to_string();
+                                    tracing::info!(
+                                        requisition = %requisition_id,
+                                        "采购申请已有采购订单，复用既有单"
+                                    );
+                                }
+                                Err(OrderInsertError::Failed(msg)) => {
+                                    tracing::error!(
+                                        requisition = %requisition_id, reason = %msg,
+                                        "自动转单失败，回滚审批"
+                                    );
+                                    return ApiResponse::from(TopemsError::Internal(format!(
+                                        "自动转采购订单失败：{msg}"
+                                    )));
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            tracing::error!("建立转单作用域失败: {}", e);
+                            return ApiResponse::from(TopemsError::internal(
+                                "建立转单作用域失败",
+                                e,
+                            ));
+                        }
+                    }
+                }
+            }
+
             if let Some(t) = guard.take() {
                 if let Err(e) = t.commit().await {
                     tracing::error!("rls commit failed: {}", e);
                     return ApiResponse::server_error("提交事务失败");
                 }
             }
-            ApiResponse::success(item, "审批通过采购申请成功")
+            if converted {
+                ApiResponse::success(item, "审批通过并自动生成采购订单")
+            } else {
+                ApiResponse::success(item, "审批通过采购申请成功")
+            }
         }
         Err(sqlx::Error::RowNotFound) => ApiResponse::from(TopemsError::ValidationFailed(
             "采购申请状态不正确，无法审批".to_string(),
@@ -853,6 +919,165 @@ pub async fn cancel_requisition(
     }
 }
 
+/// 由采购申请生成采购订单（转单与自动转单共用）。
+enum OrderInsertError {
+    /// 并发下已有订单（返回既有单快照）
+    AlreadyExists(serde_json::Value),
+    Failed(String),
+}
+
+/// 把一张「已审批」的采购申请落成 draft 采购订单：
+/// 生成单号（冲突重试 8 次）→ 建订单头 → 整表复制明细 → 重算金额 →
+/// 申请状态改 converted。调用方负责事务提交。
+async fn insert_order_from_requisition(
+    scope: &mut ScopedTxn<'_>,
+    tenant_bind: Uuid,
+    requisition: &PurchaseRequisition,
+) -> Result<(Uuid, String, Option<f64>), OrderInsertError> {
+    let requisition_id = requisition.id;
+    let supplier_id = match requisition.supplier_id {
+        Some(v) => v,
+        None => {
+            return Err(OrderInsertError::Failed(
+                "采购申请缺少供应商：请在该采购申请的编辑表单中补选供应商，再执行转采购订单"
+                    .to_string(),
+            ))
+        }
+    };
+    let currency = requisition
+        .currency
+        .clone()
+        .filter(|c| !c.trim().is_empty())
+        .unwrap_or_else(|| "CNY".to_string());
+    let remarks = format!(
+        "由采购申请 {} 转入",
+        requisition
+            .requisition_no
+            .clone()
+            .unwrap_or_else(|| requisition_id.to_string())
+    );
+    let day = Utc::now().format("%Y%m%d").to_string();
+
+    let mut created: Option<(Uuid, String, Option<f64>)> = None;
+    let mut last_error: Option<sqlx::Error> = None;
+    for _ in 0..8 {
+        let po_no = match next_order_no(scope, tenant_bind, &day).await {
+            Ok(no) => no,
+            Err(e) => {
+                tracing::error!("生成采购单号失败: {}", e);
+                return Err(OrderInsertError::Failed("生成采购单号失败".to_string()));
+            }
+        };
+        let inserted = sqlx::query_as::<_, (Uuid, String, Option<f64>)>(only_own_schema_query!(
+            "scm",
+            "INSERT INTO scm.purchase_orders \
+             (po_no, supplier_id, order_date, expected_date, total_amount, currency, status, \
+              remarks, requisition_id, created_by, tenant_id) \
+             VALUES ($1, $2, now(), $3, $4, $5, 'draft', $6, $7, $8, $9::uuid) \
+             RETURNING id, po_no, total_amount::float8"
+        ))
+        .bind(&po_no)
+        .bind(supplier_id)
+        .bind(requisition.required_date)
+        .bind(requisition.total_amount)
+        .bind(&currency)
+        .bind(&remarks)
+        .bind(requisition_id)
+        .bind(None::<Uuid>)
+        .bind(tenant_bind)
+        .fetch_one(&mut *scope)
+        .await;
+
+        match inserted {
+            Ok(row) => {
+                created = Some(row);
+                break;
+            }
+            Err(e) if is_unique_violation(&e) => {
+                // 并发已建单 → 优先返回既有单
+                if let Some(existing) =
+                    load_requisition_order(scope, requisition_id, tenant_bind).await
+                {
+                    return Err(OrderInsertError::AlreadyExists(existing));
+                }
+                last_error = Some(e);
+            }
+            Err(e) => {
+                tracing::error!("生成采购订单失败: {}", e);
+                return Err(OrderInsertError::Failed("生成采购订单失败".to_string()));
+            }
+        }
+    }
+
+    let (order_id, po_no, total_amount) = match created {
+        Some(row) => row,
+        None => {
+            tracing::error!("采购单号连续冲突: {:?}", last_error);
+            return Err(OrderInsertError::Failed(
+                "采购单号生成冲突，请重试".to_string(),
+            ));
+        }
+    };
+
+    // 把申请明细整套复制成订单明细（无明细时订单保持表头金额）
+    let copied = sqlx::query(only_own_schema_query!(
+        "scm",
+        "INSERT INTO scm.purchase_order_items \
+         (tenant_id, order_id, line_no, item_name, specification, unit, quantity, \
+          unit_price, total_price, remarks) \
+         SELECT tenant_id, $1, line_no, item_name, specification, unit, quantity, \
+                unit_price, total_price, remarks \
+         FROM scm.purchase_requisition_items \
+         WHERE requisition_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL \
+         ORDER BY line_no, created_at"
+    ))
+    .bind(order_id)
+    .bind(requisition_id)
+    .bind(tenant_bind)
+    .execute(&mut *scope)
+    .await;
+    if let Err(e) = copied {
+        tracing::error!("复制采购申请明细到订单失败: {}", e);
+        return Err(OrderInsertError::Failed(
+            "复制采购申请明细到订单失败".to_string(),
+        ));
+    }
+
+    let total_amount = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_orders po SET \
+            total_amount = COALESCE((SELECT SUM(poi.total_price) \
+                                     FROM scm.purchase_order_items poi \
+                                     WHERE poi.order_id = po.id AND poi.deleted_at IS NULL), \
+                                    po.total_amount), \
+            updated_at = now() \
+         WHERE po.id = $1 \
+         RETURNING po.total_amount::float8"
+    ))
+    .bind(order_id)
+    .fetch_one(&mut *scope)
+    .await
+    .unwrap_or(total_amount);
+
+    let updated = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.purchase_requisitions SET status = $1, updated_at = now() \
+         WHERE id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
+    ))
+    .bind(PurchaseRequisitionStatus::Converted.as_db_str())
+    .bind(requisition_id)
+    .bind(tenant_bind)
+    .execute(&mut *scope)
+    .await;
+
+    if let Err(e) = updated {
+        tracing::error!("更新采购申请状态失败: {}", e);
+        return Err(OrderInsertError::Failed("更新采购申请状态失败".to_string()));
+    }
+
+    Ok((order_id, po_no, total_amount))
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-requisition:write"])),
@@ -957,151 +1182,31 @@ pub async fn convert_to_order(
         ));
     }
 
-    let supplier_id = requisition.supplier_id.unwrap_or_default();
-    let currency = requisition
-        .currency
-        .clone()
-        .filter(|c| !c.trim().is_empty())
-        .unwrap_or_else(|| "CNY".to_string());
-    let remarks = format!(
-        "由采购申请 {} 转入",
-        requisition
-            .requisition_no
-            .clone()
-            .unwrap_or_else(|| requisition_id.to_string())
-    );
-    let day = Utc::now().format("%Y%m%d").to_string();
-
-    let mut created: Option<(Uuid, String, Option<f64>)> = None;
-    let mut last_error: Option<sqlx::Error> = None;
-    for _ in 0..8 {
-        let po_no = match next_order_no(&mut scope, tenant_bind, &day).await {
-            Ok(no) => no,
-            Err(e) => {
-                tracing::error!("生成采购单号失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("生成采购单号失败".to_string()));
+    let (order_id, po_no, total_amount) =
+        match insert_order_from_requisition(&mut scope, tenant_bind, &requisition).await {
+            Ok(v) => v,
+            Err(OrderInsertError::AlreadyExists(existing)) => {
+                drop(scope);
+                if let Some(t) = guard.take() {
+                    if let Err(e) = t.commit().await {
+                        tracing::error!("rls commit failed: {}", e);
+                        return ApiResponse::server_error("提交事务失败");
+                    }
+                }
+                return ApiResponse::success(
+                    serde_json::json!({
+                        "created": false,
+                        "order": existing,
+                        "requisition": requisition,
+                    }),
+                    "该采购申请已生成采购订单",
+                );
+            }
+            Err(OrderInsertError::Failed(msg)) => {
+                tracing::error!("生成采购订单失败: {}", msg);
+                return ApiResponse::from(TopemsError::Internal(msg));
             }
         };
-        let inserted = sqlx::query_as::<_, (Uuid, String, Option<f64>)>(only_own_schema_query!(
-            "scm",
-            "INSERT INTO scm.purchase_orders \
-             (po_no, supplier_id, order_date, expected_date, total_amount, currency, status, \
-              remarks, requisition_id, created_by, tenant_id) \
-             VALUES ($1, $2, now(), $3, $4, $5, 'draft', $6, $7, $8, $9::uuid) \
-             RETURNING id, po_no, total_amount::float8"
-        ))
-        .bind(&po_no)
-        .bind(supplier_id)
-        .bind(requisition.required_date)
-        .bind(requisition.total_amount)
-        .bind(&currency)
-        .bind(&remarks)
-        .bind(requisition_id)
-        .bind(None::<Uuid>)
-        .bind(tenant_bind)
-        .fetch_one(&mut scope)
-        .await;
-
-        match inserted {
-            Ok(row) => {
-                created = Some(row);
-                break;
-            }
-            Err(e) if is_unique_violation(&e) => {
-                // 并发已建单 → 优先返回既有单
-                if let Some(existing) =
-                    load_requisition_order(&mut scope, requisition_id, tenant_bind).await
-                {
-                    drop(scope);
-                    if let Some(t) = guard.take() {
-                        if let Err(e) = t.commit().await {
-                            tracing::error!("rls commit failed: {}", e);
-                            return ApiResponse::server_error("提交事务失败");
-                        }
-                    }
-                    return ApiResponse::success(
-                        serde_json::json!({
-                            "created": false,
-                            "order": existing,
-                            "requisition": requisition,
-                        }),
-                        "该采购申请已生成采购订单",
-                    );
-                }
-                last_error = Some(e);
-            }
-            Err(e) => {
-                tracing::error!("生成采购订单失败: {}", e);
-                return ApiResponse::from(TopemsError::Internal("生成采购订单失败".to_string()));
-            }
-        }
-    }
-
-    let (order_id, po_no, total_amount) = match created {
-        Some(row) => row,
-        None => {
-            tracing::error!("采购单号连续冲突: {:?}", last_error);
-            return ApiResponse::from(TopemsError::Internal(
-                "采购单号生成冲突，请重试".to_string(),
-            ));
-        }
-    };
-
-    // 把申请明细整套复制成订单明细（无明细时订单保持表头金额）
-    let copied = sqlx::query(only_own_schema_query!(
-        "scm",
-        "INSERT INTO scm.purchase_order_items \
-         (tenant_id, order_id, line_no, item_name, specification, unit, quantity, \
-          unit_price, total_price, remarks) \
-         SELECT tenant_id, $1, line_no, item_name, specification, unit, quantity, \
-                unit_price, total_price, remarks \
-         FROM scm.purchase_requisition_items \
-         WHERE requisition_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL \
-         ORDER BY line_no, created_at"
-    ))
-    .bind(order_id)
-    .bind(requisition_id)
-    .bind(tenant_bind)
-    .execute(&mut scope)
-    .await;
-    if let Err(e) = copied {
-        tracing::error!("复制采购申请明细到订单失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal(
-            "复制采购申请明细到订单失败".to_string(),
-        ));
-    }
-
-    let total_amount = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
-        "scm",
-        "UPDATE scm.purchase_orders po SET \
-            total_amount = COALESCE((SELECT SUM(poi.total_price) \
-                                     FROM scm.purchase_order_items poi \
-                                     WHERE poi.order_id = po.id AND poi.deleted_at IS NULL), \
-                                    po.total_amount), \
-            updated_at = now() \
-         WHERE po.id = $1 \
-         RETURNING po.total_amount::float8"
-    ))
-    .bind(order_id)
-    .fetch_one(&mut scope)
-    .await
-    .unwrap_or(total_amount);
-
-    let updated = sqlx::query(only_own_schema_query!(
-        "scm",
-        "UPDATE scm.purchase_requisitions SET status = $1, updated_at = now() \
-         WHERE id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL"
-    ))
-    .bind(PurchaseRequisitionStatus::Converted.as_db_str())
-    .bind(requisition_id)
-    .bind(tenant_bind)
-    .execute(&mut scope)
-    .await;
-
-    if let Err(e) = updated {
-        tracing::error!("更新采购申请状态失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("更新采购申请状态失败".to_string()));
-    }
 
     drop(scope);
 
@@ -1120,7 +1225,7 @@ pub async fn convert_to_order(
                 "po_no": po_no,
                 "status": "draft",
                 "total_amount": total_amount,
-                "supplier_id": supplier_id,
+                "supplier_id": requisition.supplier_id,
                 "requisition_id": requisition_id,
                 "expected_date": requisition.required_date,
             },

@@ -44,6 +44,7 @@ pub mod purchase_order_status;
 pub mod purchase_requisition;
 pub mod purchase_requisition_approval_status;
 pub mod purchase_requisition_status;
+pub mod requisition_auto_convert;
 pub mod scm_plugin;
 pub mod settings;
 pub mod settings_policy;
@@ -140,4 +141,5 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_quota::create_routes())
         .merge(supplier_auto_eval::create_routes())
         .merge(sourcing_rules::create_routes())
+        .merge(requisition_auto_convert::create_routes())
 }
