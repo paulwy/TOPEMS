@@ -10,3 +10,5 @@ export {
 export { eventBus, ModuleEvents } from './eventBus';
 export { useModuleLoadingStore } from '@/store/moduleLoadingStore';
 export type { ModuleStatus } from '@/store/moduleLoadingStore';
+export { moduleRegistry, CORE_MODULES } from './registry';
+export type { ModuleConfig, ModuleRoute } from './registry';

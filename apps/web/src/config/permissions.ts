@@ -895,9 +895,6 @@ const PERMISSION_DEFS: Record<string, string> = {
   'plugin-registry:dashboard:read': 'plugin-registry:dashboard:read',
   'plugin-registry:marketplace:read': 'plugin-registry:marketplace:read',
 
-  // registry (1 code · R4/R6 stub)
-  'registry:dashboard:read': 'registry:dashboard:read',
-
   // shared (1 code · R4/R6 stub)
   'shared:dashboard:read': 'shared:dashboard:read',
 

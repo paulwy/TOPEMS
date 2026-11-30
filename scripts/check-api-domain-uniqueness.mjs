@@ -41,8 +41,21 @@ const SUBDOMAINS = {
   notification: 'communication',
 };
 
-/** 跨域聚合目录：本身不是业务域，允许主客户端与别的目录重复 */
-const ALLOWLIST = new Set(['admin', 'system', 'shared', 'bff', 'template', 'consolidation', 'unified-core']);
+/**
+ * 跨域聚合目录（本身不是业务域，允许主客户端与别的目录重复）。
+ *
+ * P3-14 起必须是 `目录 → 理由` 的形式：往这里加东西要写清"为什么它是横切而不是服务"，
+ * 否则 review 时无从判断。理由空着的成员一律 FAIL。
+ */
+const ALLOWLIST = new Map([
+  ['admin', '后台管理聚合页，跨 iam/system/tenant 三域取数'],
+  ['system', '系统设置聚合页，跨 unified-core/monitor 取数'],
+  ['shared', '附件/评论/收藏横切能力，被多个业务页复用'],
+  ['bff', 'GraphQL 聚合入口，一次请求跨多服务'],
+  ['template', '模板中心（审批流/任务/版本），后端落在 doc + flow 两个虚拟服务'],
+  ['consolidation', '数据合并/整合工具，一次操作跨主数据与业务域'],
+  ['unified-core', 'core 服务的多虚拟子服务（flow/file/doc/monitor）统一入口'],
+]);
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
 
@@ -68,8 +81,9 @@ function getterMap() {
 function walk(dir, acc = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) { if (e.name !== 'node_modules') walk(p, acc); }
-    else if (/\.(ts|tsx)$/.test(e.name)) acc.push(p);
+    if (e.isDirectory()) {
+      if (e.name !== 'node_modules') walk(p, acc);
+    } else if (/\.(ts|tsx)$/.test(e.name)) acc.push(p);
   }
   return acc;
 }
@@ -94,13 +108,20 @@ function dirProfile(dir) {
 function main() {
   const known = runtimeClients();
   const getters = getterMap();
-  const dirs = fs.readdirSync(API_DIR, { withFileTypes: true })
+  const dirs = fs
+    .readdirSync(API_DIR, { withFileTypes: true })
     .filter((e) => e.isDirectory() && e.name !== '__tests__')
     .map((e) => e.name)
     .sort();
 
   const errors = [];
   const warnings = [];
+
+  // ALLOWLIST 契约（P3-14）：理由必填；且要么真被别的目录共用客户端，要么由 SUBDOMAINS 佐证跨域
+  for (const [d, reason] of ALLOWLIST) {
+    if (!reason || !reason.trim()) errors.push(`ALLOWLIST 成员 '${d}' 未写归位理由（横切目录必须说明为什么不是服务）`);
+    if (!dirs.includes(d)) errors.push(`ALLOWLIST 成员 '${d}' 目录不存在（契约失效，应移除）`);
+  }
 
   for (const d of dirs) if (BANNED_DIRS.includes(d)) errors.push(`禁用别名目录仍在：apps/web/src/api/${d}/`);
 
@@ -121,6 +142,12 @@ function main() {
   }
 
   for (const [client, owners] of byClient) {
+    const alone = owners.filter((d) => ALLOWLIST.has(d));
+    for (const d of alone) {
+      if (owners.length === 1) {
+        warnings.push(`apps/web/src/api/${d}/ 在 ALLOWLIST 里但独占客户端 '${client}'，若它不是横切应归位成服务目录`);
+      }
+    }
     const real = owners.filter((d) => !ALLOWLIST.has(d));
     if (real.length <= 1) continue;
     // 允许「一个聚合目录 + 若干已声明的子域」
@@ -128,11 +155,14 @@ function main() {
     const parents = real.filter((d) => !SUBDOMAINS[d]);
     const ok = parents.length === 1 && subs.every((d) => SUBDOMAINS[d] === parents[0]);
     if (!ok) {
-      errors.push(`客户端 '${client}' 被多个目录当主域：${real.join(', ')}（应合并为一个目录，或在 SUBDOMAINS 里声明父子关系）`);
+      errors.push(
+        `客户端 '${client}' 被多个目录当主域：${real.join(', ')}（应合并为一个目录，或在 SUBDOMAINS 里声明父子关系）`
+      );
     }
     // 子域父目录必须真实存在
     for (const d of subs) {
-      if (!fs.existsSync(path.join(API_DIR, SUBDOMAINS[d]))) errors.push(`SUBDOMAINS 声明了 ${d} → ${SUBDOMAINS[d]}，但父目录不存在`);
+      if (!fs.existsSync(path.join(API_DIR, SUBDOMAINS[d])))
+        errors.push(`SUBDOMAINS 声明了 ${d} → ${SUBDOMAINS[d]}，但父目录不存在`);
     }
   }
 
@@ -140,7 +170,13 @@ function main() {
   for (const c of BANNED_CLIENTS) {
     const re = new RegExp(`apiClient\\.${c}\\b`, 'g');
     const hits = walk(SRC).filter((f) => re.test(read(f)));
-    if (hits.length) errors.push(`仍在使用 apiClient.${c}：${hits.slice(0, 3).map((f) => path.relative(ROOT, f)).join(', ')}${hits.length > 3 ? ` 等 ${hits.length} 个文件` : ''}`);
+    if (hits.length)
+      errors.push(
+        `仍在使用 apiClient.${c}：${hits
+          .slice(0, 3)
+          .map((f) => path.relative(ROOT, f))
+          .join(', ')}${hits.length > 3 ? ` 等 ${hits.length} 个文件` : ''}`
+      );
   }
 
   // 死 API 层：目录内没有任何外部 import（只有 barrel 或注释提到不算）——防止再长出 api/portal 这类 0 引用目录
@@ -157,8 +193,24 @@ function main() {
     if (users.length === 0) errors.push(`apps/web/src/api/${d}/ 无任何外部引用（死 API 层，应删除）`);
   }
 
+  if (process.argv.includes('--explain')) {
+    console.log('\n[归属表] 目录 → 主客户端 / 性质');
+    for (const d of dirs) {
+      const { primary } = dirProfile(path.join(API_DIR, d));
+      const kind = ALLOWLIST.has(d)
+        ? `横切（${ALLOWLIST.get(d)}）`
+        : SUBDOMAINS[d]
+          ? `子域（${SUBDOMAINS[d]}）`
+          : '服务域';
+      console.log(`  ${d.padEnd(16)} ${(primary || '-').padEnd(14)} ${kind}`);
+    }
+    console.log('');
+  }
+
   const domains = [...byClient.keys()].sort();
-  console.log(`[Gate API-DOMAIN] ${dirs.length} 个 api 目录 / ${domains.length} 个后端域 / runtime ${known.size} 个服务键`);
+  console.log(
+    `[Gate API-DOMAIN] ${dirs.length} 个 api 目录 / ${domains.length} 个后端域 / runtime ${known.size} 个服务键`
+  );
   for (const w of warnings) console.log(`  WARN  ${w}`);
   if (errors.length) {
     for (const e of errors) console.error(`  FAIL  ${e}`);
