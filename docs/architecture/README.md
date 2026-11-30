@@ -27,6 +27,7 @@
 - [modular-monolith-design.md](./modular-monolith-design.md)
 - [overview.md](./overview.md)
 - [partitioning-strategy.md](./partitioning-strategy.md)
+- [permission-annotation-vs-authority.md](./permission-annotation-vs-authority.md)
 - [permission-persistence-design.md](./permission-persistence-design.md)
 - [ports.md](./ports.md)
 - [regression-baseline-r1.md](./regression-baseline-r1.md)

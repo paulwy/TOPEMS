@@ -37,6 +37,12 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# A4（2026-11-30）：OpenAPI 注解的"已知文档漂移"基线。
+# 注解里的权限码是**文档声明**，不参与鉴权（鉴权只认 require_permission/check_permission），
+# 但写错会误导联调。462 条历史漂移里绝大多数是"库里只有粗码、注解用了细粒度资源名"，
+# 机械替换会造出语义错误的合法码，所以登记基线、只挡新增，而不是假装修好。
+ANNOTATION_BASELINE = os.path.join(ROOT, 'scripts', 'ci', 'openapi-annotation-baseline.json')
+
 FE_PERMISSIONS_TS = os.path.join(ROOT, 'apps', 'web', 'src', 'config', 'permissions.ts')
 
 # BE 的权限强制入口。新增入口时把函数名加进来，否则会漏检。
@@ -197,7 +203,15 @@ def audit(dsn: str | None) -> dict:
     # OpenAPI 注解里的权限清单也要能对上库；对不上属文档漂移（不阻断，但会误导前端与联调）
     ann = set(be['annotations'])
     report['counts']['be_annotations'] = len(ann)
-    report['gaps']['annotations_missing_in_authority'] = sorted(ann - authority)
+    ann_drift = ann - authority
+    baseline = load_annotation_baseline()
+    # 基线里的码若已进库（后来补了权限），自动不算漂移——基线只会自然收缩
+    known = {c for c in ann_drift if c in baseline}
+    report['gaps']['annotations_missing_in_authority'] = sorted(ann_drift)  # 兼容旧字段：全量
+    report['gaps']['annotations_new_drift'] = sorted(ann_drift - known)
+    report['gaps']['annotations_stale_baseline'] = sorted(baseline - ann_drift)
+    report['counts']['annotations_known_drift'] = len(known)
+    report['counts']['annotations_baseline'] = len(baseline)
 
     if db_state == 'ok':
         # 「能写不能读」：同资源有 create/update/delete 却没有任何 read。
@@ -226,6 +240,43 @@ def audit(dsn: str | None) -> dict:
     return report
 
 
+def load_annotation_baseline() -> set[str]:
+    """读已知文档漂移基线的码集合；文件不存在即视为空（首次播种）。"""
+    if not os.path.exists(ANNOTATION_BASELINE):
+        return set()
+    try:
+        with open(ANNOTATION_BASELINE, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except (json.JSONDecodeError, OSError) as exc:
+        print(f'[PERM] 警告: 注解基线读不出来（{exc}），按空处理', file=sys.stderr)
+        return set()
+    codes: set[str] = set()
+    for key in ('known_codes',):
+        codes.update(data.get(key) or [])
+    for group in (data.get('by_reason') or {}).values():
+        codes.update(group or [])
+    return codes
+
+
+def classify_annotation_drift(code: str, authority: set[str]) -> str:
+    """给每条第漂移归个原因，便于基线里按类收缩。"""
+    mods = {c.split(':', 1)[0] for c in authority}
+    parts = code.split(':')
+    mod = parts[0]
+    if mod not in mods:
+        # 下划线/连字符互换后能命中 → 纯前缀笔误
+        alt = mod.replace('_', '-')
+        if alt in mods:
+            return 'prefix_alias'
+        return f'unknown_module:{mod}'
+    if len(parts) >= 2:
+        res = parts[1]
+        same_res = [c for c in authority if c.startswith(f'{mod}:{res}:') or c == f'{mod}:{res}']
+        if same_res:
+            return 'action_mismatch'
+    return 'resource_mismatch'
+
+
 def print_report(r: dict) -> None:
     tag = '[PERM]'
     print(f'{tag} 权威口径 = {r["authority"]}')
@@ -239,8 +290,8 @@ def print_report(r: dict) -> None:
         ('fe_missing_in_authority', 'FE 声明了但库里没有'),
         ('authority_missing_in_fe', '库里有但 FE 生成块没有（gen-permissions 漂移）'),
         ('menu_missing_in_db', '菜单引用了不存在的权限码'),
-        ('annotations_missing_in_authority',
-         'OpenAPI 注解写了库里没有的码（文档漂移，不阻断；真实鉴权看 require/check_permission）'),
+        ('annotations_new_drift',
+         'OpenAPI 注解新增的、库里也没有、且不在基线里的码（会 FAIL；真实鉴权看 require/check_permission）'),
         ('write_without_read', '同资源有写无读（能改不能看，需人工判读）'),
     ]
     for k, label in keys:
@@ -251,6 +302,14 @@ def print_report(r: dict) -> None:
                 print(f'  - {v}')
             if len(vals) > 60:
                 print(f'  … 其余 {len(vals) - 60} 项见 --json')
+    known_drift = r['counts'].get('annotations_known_drift')
+    if known_drift:
+        print(f'\n### OpenAPI 注解已知文档漂移 — {known_drift} 项（基线登记，不阻断）')
+        print('  权威 = core_permissions；注解只是文档声明，不参与鉴权。收缩办法见 baseline 文件头部。')
+    stale = g.get('annotations_stale_baseline') or []
+    if stale:
+        print(f'\n### 注解基线里已不存在的码 — {len(stale)} 项（可跑 --update-annotation-baseline 收缩）')
+
     unused = g.get('authority_unused_by_be') or []
     print(f'\n### 库里存在但 BE 从不校验 — {len(unused)} 项（含菜单/前端专用码，仅提示）')
     for v in unused[:10]:
@@ -265,6 +324,8 @@ def main() -> int:
     ap.add_argument('--verify-db', action='store_true', help='要求连库（无 DSN 即失败）')
     ap.add_argument('--gate', action='store_true')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--update-annotation-baseline', action='store_true',
+                    help='把当前注解漂移重新播种为基线（仅确认过"不该改注解"时使用）')
     args = ap.parse_args()
 
     dsn = args.dsn or os.environ.get('TOPEMS_AUDIT_DSN')
@@ -273,6 +334,34 @@ def main() -> int:
         return 2
 
     r = audit(dsn)
+
+    if args.update_annotation_baseline:
+        authority_note = r['authority']
+        drift = r['gaps'].get('annotations_missing_in_authority') or []
+        # 分类需要权威码集合，这里重建一次（audit 内部已算过，但不外传，成本可接受）
+        codes = load_db_codes(dsn)[0] if r['db_state'] == 'ok' else load_fe_declared()
+        by_reason: dict[str, list[str]] = {}
+        for c in drift:
+            by_reason.setdefault(classify_annotation_drift(c, codes), []).append(c)
+        payload = {
+            '_comment': (
+                'OpenAPI 注解里的权限码不在 core_permissions 里 = 文档漂移，不参与鉴权。'
+                '本文件是"已知漂移"基线：audit_permission_consistency.py --gate 只挡新增。'
+                '收缩方式：① 注解改成库里真码（改完重跑 --update-annotation-baseline）；'
+                '② 或者在库里补该码（真要用就更该 seed 权限）。'
+            ),
+            'authority': authority_note,
+            'updated_at': __import__('datetime').date.today().isoformat(),
+            'total': len(drift),
+            'by_reason': {k: sorted(v) for k, v in sorted(by_reason.items())},
+        }
+        os.makedirs(os.path.dirname(ANNOTATION_BASELINE), exist_ok=True)
+        with open(ANNOTATION_BASELINE, 'w', encoding='utf-8') as fh:
+            json.dump(payload, fh, ensure_ascii=False, indent=2)
+            fh.write('\n')
+        print(f'[PERM] 注解基线已写入 {os.path.relpath(ANNOTATION_BASELINE, ROOT)}（{len(drift)} 条）')
+        return 0
+
     if args.json:
         print(json.dumps(r, ensure_ascii=False, indent=2))
     else:
@@ -294,9 +383,18 @@ def main() -> int:
     if blocking:
         print('\n[GATE] FAIL: ' + '/'.join(blocking), file=sys.stderr)
         return 1
-    ann = len(r['gaps'].get('annotations_missing_in_authority') or [])
-    if ann:
-        print(f'[GATE] 提示: OpenAPI 注解另有 {ann} 个码不在库里（文档漂移，不阻断）', file=sys.stderr)
+    new_drift = r['gaps'].get('annotations_new_drift') or []
+    if new_drift:
+        print(f'[GATE] FAIL: OpenAPI 注解新增 {len(new_drift)} 个库里没有的权限码（文档漂移不能增长）：',
+              file=sys.stderr)
+        for c in new_drift[:10]:
+            print(f'  - {c}', file=sys.stderr)
+        print('  处理：注解改成库里真码，或（确属新能力）补迁移 seed 权限；'
+              '若确认是历史遗留可 --update-annotation-baseline 播种。', file=sys.stderr)
+        return 1
+    known = r['counts'].get('annotations_known_drift') or 0
+    if known:
+        print(f'[GATE] 提示: OpenAPI 注解另有 {known} 个已知文档漂移（基线登记，不阻断）', file=sys.stderr)
     scope = 'DB' if r['db_state'] == 'ok' else '迁移生成块（离线）'
     print(f'\n[GATE] PASS: 权限码三端一致（口径 {scope}）', file=sys.stderr)
     return 0
