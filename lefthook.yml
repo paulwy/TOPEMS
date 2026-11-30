@@ -938,6 +938,13 @@ pre-push:
       glob: '{apps/web/**,svc/**,docs/database/status-confirm-scope-2026-11-30.*,docs/database/status-flow-design-2026-11-30.json}'
       run: python3 scripts/gen-status-confirm-scope.py --check
 
+    # [Gate STATUS-CONFIRM] 给业务的那份确认单。待确认列集合或写入点变了就要重出，
+    # 否则业务签的是过期口径。
+    status-confirm:
+      tags: database documentation
+      glob: '{svc/**,docs/database/status-business-confirm-2026-11-30.*,docs/database/status-confirm-scope-2026-11-30.json}'
+      run: python3 scripts/gen-status-business-confirm.py --check
+
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
     # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
