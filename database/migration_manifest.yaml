@@ -3707,3 +3707,9 @@ pending_forward_patches:
     effect: "采购订单变更留痕：新建 scm.po_change_logs（订单变更前后值 + 变更人/原因），支撑已审批订单改数量/交期后的追溯"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B411 登记：base 原文件名 20261201120000_scm_po_change_logs.sql 与同批 flow 迁移**版本号重复**（validate: Duplicate migration version 20260120000 ×2），改名到 20261201150000 消重；两文件在任何库都尚未 applied，改名安全"
+  - version: "20261201160000"
+    file: "database/migrations/20261201160000_scm_inspection_inbound.sql"
+    status: to_apply
+    effect: "T72 质检转入库：给 scm.incoming_inspections 增 inbound_order_id / inbound_order_number / inbound_at 三列 + 部分索引，形成检验单→入库单追溯链"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B412 登记：base（T72 来料检验转质检入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
