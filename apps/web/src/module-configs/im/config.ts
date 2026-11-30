@@ -55,7 +55,11 @@ export const imModuleConfig: RouteModuleConfig = {
   source: 'plugin',
   suite: 'collaboration',
   status: 'online',
-  frontendOnly: true,
+  // 审计 P0-3 核销：后端 communication 已提供 82 条路由（/im/rooms、/im/contacts、
+  // /im/messages…，见 svc/communication/src/main.rs），api/im 也在真实调用，
+  // 原 frontendOnly:true 是过时标记。真实缺口是**前端只接了 dashboard + mail 两页**，
+  // 聊天界面未做——这是页面覆盖问题，不是"无后端"。
+  frontendOnly: false,
   order: 22,
   description: i18n.t('im.nav.module_name_desc'),
   permission: 'im:mail:read',
