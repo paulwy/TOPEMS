@@ -453,6 +453,36 @@ pub async fn create_inbound_from_purchase_internal(
         return (ApiResponse::error(409, &message), None, None);
     }
 
+    // T71：没有明细的订单不许转入库单。
+    //
+    // 旧实现把空明细兜底成 1 个到货单位，收货后数量、金额全对不上，
+    // 而「订单明细」页还是一片空白，问题被藏在这里看不见。
+    let order_line_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT (SELECT COUNT(*) FROM scm.purchase_order_items \
+                  WHERE order_id = $1 AND deleted_at IS NULL) \
+              + (SELECT COUNT(*) FROM scm.purchase_items \
+                  WHERE order_id = $1 AND deleted_at IS NULL)"
+    ))
+    .bind(purchase_order_id)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+    if order_line_count <= 0 {
+        let message = "采购订单没有任何明细行，无法生成入库单：请先在「订单明细」里补行";
+        log_sync_failure(
+            state,
+            purchase_order_id,
+            &purchase_order.order_number,
+            message,
+            "failed",
+            0,
+            tenant_bind,
+        )
+        .await;
+        return (ApiResponse::error(400, message), None, None);
+    }
+
     // 判重键必须是**本链路实际写入的键**：snapshot.purchase_order_id。
     // （旧实现比较 order_number = po_no，而写入的是 'INB-' || po_no，永不相等。）
     let existing_inbound = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
@@ -510,14 +540,11 @@ pub async fn create_inbound_from_purchase_internal(
              total_quantity, received_at, tenant_id, synced_at, created_at, updated_at)
         VALUES (
             $1, $2, $3, $4, 'purchase', 'pending', $5, $6,
-            -- 入库数量取订单明细合计；无明细的订单按 1 个到货单位兜底，
-            -- 否则收货动作会写入 0 数量流水（T57 只写表头没写数量）
-            COALESCE(
-                NULLIF((SELECT SUM(i.quantity)
-                        FROM scm.purchase_order_items i
-                        WHERE i.order_id = $5 AND i.deleted_at IS NULL), 0),
-                1
-            ),
+            -- 入库数量取订单明细合计。T71 起无明细订单在入口就被拦下，
+            -- 这里不再用「1 个到货单位」兜底——那会把空壳订单伪装成正常收货。
+            COALESCE((SELECT SUM(i.quantity)
+                      FROM scm.purchase_order_items i
+                      WHERE i.order_id = $5 AND i.deleted_at IS NULL), 0),
             NULL, $8, $7, $7, $7
         )
         "#
