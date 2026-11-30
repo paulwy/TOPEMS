@@ -146,6 +146,17 @@ fn read_business_date(row: &sqlx::postgres::PgRow, key: &str) -> Option<NaiveDat
     raw.and_then(|v| NaiveDate::parse_from_str(&v, "%Y-%m-%d").ok())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-orders/{id}/change/preview",
+    params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "订单变更预检", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn change_preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -254,6 +265,18 @@ pub async fn change_preview(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/change",
+    params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "订单变更落库（留痕）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn apply_change(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -533,6 +556,18 @@ pub struct TerminateRequest {
     pub reason: Option<String>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    path = "/api/scm/purchase-orders/{id}/terminate",
+    params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "订单终止", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn terminate_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -101,6 +101,17 @@ pub fn is_revisable(inquiry_status: &str, awarded_quote_id: Option<Uuid>) -> boo
     awarded_quote_id.is_none() && matches!(inquiry_status, "active" | "completed")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:quote:read"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
+    responses(
+        (status = 200, description = "报价详情", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn get_quote_detail(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -196,6 +207,18 @@ pub async fn get_quote_detail(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/replace",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "报价改价（留痕）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn replace_quote(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -385,6 +408,17 @@ pub async fn replace_quote(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/withdraw",
+    params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
+    responses(
+        (status = 200, description = "报价撤回", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn withdraw_quote(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
