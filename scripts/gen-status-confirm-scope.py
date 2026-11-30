@@ -41,6 +41,7 @@ SETTLED_NOTE = {
     'transient': '不是终点态，加 `CHECK` 会锁死流转，待补流转代码',
     'misdefault': '默认值本身是错的（默认已完成），待改起点值',
     'applied': '已冻结并应用（`20261202000015`），状态集不可再增',
+    'landed': '已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项',
     'dropped': '已判定为多余列',
 }
 
@@ -58,6 +59,11 @@ def load_settled() -> dict[str, str]:
     if CAND_SQL.exists():
         for m in _re.finditer(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', CAND_SQL.read_text(encoding='utf-8'), _re.M):
             done[m.group(1)] = 'candidate'
+    # 候选里已经进库的那些：说「等签字」就是错的，业务签了也没事干。
+    for batch in sorted(ROOT.glob('database/migrations/*_status_check_batch_*.sql')):
+        for m in _re.finditer(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←',
+                              batch.read_text(encoding='utf-8'), _re.M):
+            done[m.group(1)] = 'landed'
     if FROZEN.exists():
         for c in json.loads(FROZEN.read_text(encoding='utf-8'))['columns']:
             sem = c.get('semantics')

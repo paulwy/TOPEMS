@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
 """把候选迁移里「已经有代码口径、表里又没有数据」的那一批真正落地。
 
-为什么候选要分批而不是一次性挪进 database/migrations/
-----------------------------------------------------
+为什么要分批而不是一次性挪进 database/migrations/
+--------------------------------------------------
 `migrations_deferred/20261203000001_status_check_candidates.sql` 的 42 列证据强度不同：
 A 段是模块头声明的唯一值源（`DB_VALUES`），C 段只有单源线索，S 段是从流转边反推的。
 把 C/S 一起上，等于用弱证据给未来写入设闸门——业务写第一个合法新状态就被拒。
 
-所以只先落 A 段，且必须满足「表里 0 行」：空表上加 NOT VALID 再 VALIDATE 没有历史数据
-风险，若哪天业务要补新值，报错是可见的、删约束即可。
+  A 批（20261202000016）  A 段 15 列：模块头声明唯一值源
+  B 批（20261202000017）  D 段 + C 段中依据落在 `*_status.rs` / `DB_VALUES` 的列：
+                          和 A 批同级，只是 evidence 把它们归错了档（C 段「单源线索」
+                          没识别出 where 就是模块常量）
 
-产物
-----
-  database/migrations/20261202000016_status_check_batch_a.sql
+两批都要求「表里 0 行」：空表上加 NOT VALID 再 VALIDATE 没有历史数据风险，
+若哪天业务要补新值，报错是可见的、删约束即可。
 
 用法
 ----
-  python3 scripts/apply-status-candidates.py --write-migration
-  python3 scripts/apply-status-candidates.py --check        # 迁移文件与候选 A 段是否同步
-  python3 scripts/apply-status-candidates.py --apply --anchor 938
-  python3 scripts/apply-status-candidates.py --verify
+  python3 scripts/apply-status-candidates.py --batch B --write-migration
+  python3 scripts/apply-status-candidates.py --batch B --check
+  python3 scripts/apply-status-candidates.py --batch B --apply --anchor 20261202000016
+  python3 scripts/apply-status-candidates.py --batch B --verify
 """
 
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import subprocess
 import sys
@@ -33,13 +33,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CAND_SQL = ROOT / 'migrations_deferred/20261203000001_status_check_candidates.sql'
-MIGRATION = ROOT / 'database/migrations/20261202000016_status_check_batch_a.sql'
-VERSION = '20261202000016'
 
-SECTION = re.compile(r'^-- ([A-Z]) 级')
-COL = re.compile(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←\s*(.+)$', re.M)
+BATCHES = {
+    'A': {'version': '20261202000016'},
+    'B': {'version': '20261202000017'},
+}
+
 ALTER = re.compile(
     r'ALTER TABLE ([a-z_]+\.[a-z_0-9]+)\s+ADD CONSTRAINT (\w+)\s+CHECK \((.*?)\) NOT VALID;', re.S)
+COL_LINE = re.compile(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←\s*(.+)$', re.M)
 
 
 def parse_sections() -> dict[str, list[dict]]:
@@ -56,7 +58,7 @@ def parse_sections() -> dict[str, list[dict]]:
             # 一张表可能有多个状态列，必须取这个 ALTER 之前「最近」的那条列注释，
             # 不能按表名 search —— 那样同表三列会全指到第一条。
             before = seg[:m.start()]
-            keys = list(re.finditer(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←\s*(.+)$', before, re.M))
+            keys = list(COL_LINE.finditer(before))
             if not keys:
                 continue
             k = keys[-1]
@@ -66,25 +68,37 @@ def parse_sections() -> dict[str, list[dict]]:
     return out
 
 
-def render_migration(cols: list[dict]) -> str:
-    L = ['-- 状态值域 CHECK 约束 · A 批（15 列）',
+def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
+    if batch == 'A':
+        return secs.get('A', [])
+    # B 批：D 段全部 + C 段里依据是模块常量的（`*_status.rs` 或 `DB_VALUES`）。
+    # 其余 C 段（前端配色表、pg 列注释、历史候选 DDL）证据弱一档，继续等签字。
+    hard_c = [c for c in secs.get('C', [])
+              if '_status.rs' in c['src'] or 'DB_VALUES' in c['src']]
+    return secs.get('D', []) + hard_c
+
+
+def migration_path(batch: str) -> Path:
+    return ROOT / f"database/migrations/{BATCHES[batch]['version']}_status_check_batch_{batch.lower()}.sql"
+
+
+def render_migration(cols: list[dict], batch: str) -> str:
+    L = [f'-- 状态值域 CHECK 约束 · {batch} 批（{len(cols)} 列）',
          '-- 生成：python3 scripts/apply-status-candidates.py --write-migration',
-         '-- 依据：migrations_deferred/20261203000001_status_check_candidates.sql 的 A 段',
-         '--        （模块头声明的 DB_VALUES 唯一值源）',
+         '-- 依据：migrations_deferred/20261203000001_status_check_candidates.sql',
          '--',
          '-- 前置：每张表 0 行。断言写在每个 ALTER 前，非空直接 RAISE，不会半途加约束。',
          '-- 落地方式：先 NOT VALID 再 VALIDATE。空表上 VALIDATE 立即完成，约束真正生效；',
          '-- 若业务后续要写词表外的新状态，会在这里报 check violation —— 那时删约束或补值，',
-         '-- 而不是让错值静默进库。',
+         '-- 而不是让错值静默入库。',
          '',
          'BEGIN;', '']
     for c in cols:
-        schema, table = c['table'].split('.')
         L += [f"-- {c['key']}  ← {c['src']}",
               'DO $$',
               'BEGIN',
               '    IF EXISTS (SELECT 1 FROM ' + c['table'] + ') THEN',
-              f"        RAISE EXCEPTION '{c['table']} 非空，A 批只允许在空表上落地';",
+              f"        RAISE EXCEPTION '{c['table']} 非空，{batch} 批只允许在空表上落地';",
               '    END IF;',
               'END $$;',
               f"ALTER TABLE {c['table']}",
@@ -108,56 +122,58 @@ def applied() -> set[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
+    ap.add_argument('--batch', default='A', choices=sorted(BATCHES))
     ap.add_argument('--write-migration', action='store_true')
     ap.add_argument('--check', action='store_true')
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--verify', action='store_true')
-    ap.add_argument('--anchor', default='938')
+    ap.add_argument('--anchor', default=None)
     a = ap.parse_args()
 
-    secs = parse_sections()
-    batch = secs.get('A', [])
-    if not batch:
-        print('[apply] FAIL 候选里没有 A 段', file=sys.stderr)
+    cols = select(parse_sections(), a.batch)
+    path = migration_path(a.batch)
+    if not cols:
+        print(f'[apply] FAIL {a.batch} 批没有可落地的列', file=sys.stderr)
         return 1
 
     if a.write_migration:
-        MIGRATION.write_text(render_migration(batch), encoding='utf-8')
-        print(f"[apply] 已写 {MIGRATION.relative_to(ROOT)}（{len(batch)} 列）")
+        path.write_text(render_migration(cols, a.batch), encoding='utf-8')
+        print(f"[apply] 已写 {path.relative_to(ROOT)}（{len(cols)} 列）")
         return 0
 
     if a.check:
-        if not MIGRATION.exists():
-            print('[apply] FAIL 缺迁移文件，先跑 --write-migration', file=sys.stderr)
+        if not path.exists():
+            print(f'[apply] FAIL 缺迁移文件 {path.name}，先跑 --write-migration', file=sys.stderr)
             return 1
-        text = MIGRATION.read_text(encoding='utf-8')
+        text = path.read_text(encoding='utf-8')
         in_file = set(re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←', text, re.M))
-        want = {c['key'] for c in batch}
+        want = {c['key'] for c in cols}
         if in_file != want:
-            print(f'[apply] FAIL 迁移文件与候选 A 段不一致：多 {sorted(in_file - want)} 少 {sorted(want - in_file)}',
+            print(f'[apply] FAIL {a.batch} 批迁移与候选不一致：多 {sorted(in_file - want)} 少 {sorted(want - in_file)}',
                   file=sys.stderr)
             return 1
-        print(f'[apply] PASS 迁移文件覆盖候选 A 段 {len(want)} 列')
+        print(f'[apply] PASS {a.batch} 批迁移覆盖候选 {len(want)} 列')
         return 0
 
     if a.apply:
+        anchor = a.anchor or BATCHES[a.batch]['version']
         r = subprocess.run(['bash', 'scripts/migration/apply-forward.sh', '--dsn', 'dbname=topems_prod',
-                            '--anchor', a.anchor, '--only', VERSION], capture_output=True, text=True)
+                            '--anchor', anchor, '--only', BATCHES[a.batch]['version']],
+                           capture_output=True, text=True)
         print(r.stdout[-2000:])
         if r.returncode:
             print(r.stderr[-2000:], file=sys.stderr)
-            return r.returncode
-        return main.__wrapped__() if False else 0
+        return r.returncode
 
     if a.verify:
         done = applied()
-        miss = [c for c in batch if c['key'] not in done]
+        miss = [c for c in cols if c['key'] not in done]
         if miss:
-            print(f'[apply] FAIL {len(miss)} 列约束未生效（或未 VALIDATE）：', file=sys.stderr)
+            print(f'[apply] {a.batch} 批 {len(miss)} 列约束未生效（或未 VALIDATE）：', file=sys.stderr)
             for c in miss:
                 print(f"  - {c['key']}", file=sys.stderr)
             return 1
-        print(f"[apply] PASS A 批 {len(batch)} 列约束均已 VALIDATE")
+        print(f"[apply] PASS {a.batch} 批 {len(cols)} 列约束均已 VALIDATE")
         return 0
     return 0
 

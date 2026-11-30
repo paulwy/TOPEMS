@@ -1,7 +1,7 @@
 -- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束
 -- 生成：python3 scripts/gen-status-check-candidates.py --write
 -- 依据：docs/database/status-evidence-2026-11-30.json（A 级 15 / C 级 12）
--- 其中 15 列已落地（database/migrations/20261202000016_status_check_batch_a.sql），
+-- 其中 20 列已落地（20261202000016, 20261202000017），
 -- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。
 --
 -- 使用方式：
@@ -122,7 +122,7 @@ ALTER TABLE finance.finance_v55_reconciliation_results
     CHECK (match_status IN ('unmatched', 'matched', 'diff', 'manual')) NOT VALID;
 -- ALTER TABLE finance.finance_v55_reconciliation_results VALIDATE CONSTRAINT ck_finance_v55_reconciliation_results_match_status_sc;
 
--- gis.locations.status  ← svc/wms/src/modules/location_status.rs:15::LocationStatus
+-- gis.locations.status  ← svc/wms/src/modules/location_status.rs:15::LocationStatus  -- ✅ 已落地（20261202000017）
 ALTER TABLE gis.locations
     ADD CONSTRAINT ck_locations_status_sc
     CHECK (status IN ('available', 'partial', 'full', 'inactive')) NOT VALID;
@@ -158,7 +158,7 @@ ALTER TABLE wms.batches
     CHECK (quality_status IN ('pending', 'inspecting', 'qualified', 'unqualified')) NOT VALID;
 -- ALTER TABLE wms.batches VALIDATE CONSTRAINT ck_batches_quality_status_sc;
 
--- wms.inventory.quality_status  ← svc/wms/src/modules/inventory_quality_status.rs:11::InventoryQualityStatus
+-- wms.inventory.quality_status  ← svc/wms/src/modules/inventory_quality_status.rs:11::InventoryQualityStatus  -- ✅ 已落地（20261202000017）
 ALTER TABLE wms.inventory
     ADD CONSTRAINT ck_inventory_quality_status_sc
     CHECK (quality_status IN ('qualified', 'unqualified', 'pending')) NOT VALID;
@@ -170,7 +170,7 @@ ALTER TABLE wms.serial_numbers
     CHECK (quality_status IN ('pending', 'inspecting', 'qualified', 'unqualified')) NOT VALID;
 -- ALTER TABLE wms.serial_numbers VALIDATE CONSTRAINT ck_serial_numbers_quality_status_sc;
 
--- wms.stock_take_items.quality_status  ← svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus
+-- wms.stock_take_items.quality_status  ← svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus  -- ✅ 已落地（20261202000017）
 ALTER TABLE wms.stock_take_items
     ADD CONSTRAINT ck_stock_take_items_quality_status_sc
     CHECK (quality_status IN ('qualified', 'unqualified', 'pending')) NOT VALID;
@@ -186,13 +186,13 @@ ALTER TABLE wms.stock_takes
 -- D 级 · 值在枚举 DB_VALUES 里，只是没进库（2 列）
 -- ======================================================================
 
--- hrm.salary_adjustments.approval_status  ← svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES
+-- hrm.salary_adjustments.approval_status  ← svc/hrm/src/modules/salary_adjustment_status.rs::DB_VALUES  -- ✅ 已落地（20261202000017）
 ALTER TABLE hrm.salary_adjustments
     ADD CONSTRAINT ck_salary_adjustments_approval_status_sc
     CHECK (approval_status IN ('pending', 'approved', 'rejected')) NOT VALID;
 -- ALTER TABLE hrm.salary_adjustments VALIDATE CONSTRAINT ck_salary_adjustments_approval_status_sc;
 
--- lims.inspection_records.status  ← svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES
+-- lims.inspection_records.status  ← svc/mes/src/modules/equipment_inspection_record_status.rs::DB_VALUES  -- ✅ 已落地（20261202000017）
 ALTER TABLE lims.inspection_records
     ADD CONSTRAINT ck_inspection_records_status_sc
     CHECK (status IN ('completed', 'needs_repair')) NOT VALID;

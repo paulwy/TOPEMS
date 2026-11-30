@@ -93,11 +93,11 @@
 | `finance.core_finance_payment_items.write_off_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |
 | `gis.factory_maps.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
 | `gis.spatial_analysis.status` | misdefault | 默认值本身是错的（默认已完成），待改起点值 |
-| `lims.inspection_records.status` | candidate | 已并入候选迁移 `20261203000001`，等业务逐行签字即可 |
+| `lims.inspection_records.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |
 | `lims.maintenance_records.status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |
 | `mobile.photo_uploads.upload_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |
 | `rd.test_cases.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
-| `hrm.salary_adjustments.approval_status` | candidate | 已并入候选迁移 `20261203000001`，等业务逐行签字即可 |
+| `hrm.salary_adjustments.approval_status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |
 | `lims.qa_lab_processes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
 | `lims.qa_lims_analytes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |
 

@@ -959,12 +959,13 @@ pre-push:
       glob: '{apps/web/src/api/**,svc/**,docs/database/status-fe-be-parity-2026-11-30.*,status-fe-be-parity-baseline.json}'
       run: python3 scripts/audit-status-fe-be-parity.py --gate
 
-    # [Gate STATUS-APPLY] 候选 A 批落地后，迁移文件必须与候选 A 段保持一致：
+    # [Gate STATUS-APPLY] 候选落地后，迁移文件必须与候选对应段保持一致：
     # 候选变了（evidence 更新）而迁移没跟着重出，库里的约束就和代码口径脱钩了。
+    # 按批跑，--batch 新增批次时在这里加一行即可。
     status-apply:
       tags: database
-      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/20261202000016_status_check_batch_a.sql,scripts/apply-status-candidates.py}'
-      run: python3 scripts/apply-status-candidates.py --check
+      glob: '{migrations_deferred/20261203000001_status_check_candidates.sql,database/migrations/2026120200001[67]_status_check_batch_*.sql,scripts/apply-status-candidates.py}'
+      run: python3 scripts/apply-status-candidates.py --batch A --check && python3 scripts/apply-status-candidates.py --batch B --check
 
     # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
     # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；

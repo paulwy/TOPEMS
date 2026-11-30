@@ -95,20 +95,23 @@ def load_sibling_columns() -> list[dict]:
     return out
 
 
-APPLIED_MIGRATION = ROOT / 'database/migrations/20261202000016_status_check_batch_a.sql'
+APPLIED_GLOB = 'database/migrations/*_status_check_batch_*.sql'
 
 
-def load_applied() -> set[str]:
-    """已经落地的候选：A 段 15 列已由 20261202000016 应用并 VALIDATE。
+def load_applied() -> dict[str, str]:
+    """已经落地的候选：key → 落地它的迁移版本。
 
-    不标出来的话，这份清单会一直说「42 列待签字」，而其中 15 列库里已经有约束了，
-    业务签完也不知道该不该再执行一次。
+    不标出来的话，这份清单会一直说「42 列待签字」，而其中一部分库里已经有约束了，
+    业务签完也不知道该不该再执行一次。按 glob 扫，新增批次不用改这里。
     """
     import re as _re
-    if not APPLIED_MIGRATION.exists():
-        return set()
-    return set(_re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←',
-                           APPLIED_MIGRATION.read_text(encoding='utf-8'), _re.M))
+    out: dict[str, str] = {}
+    for p in sorted(ROOT.glob(APPLIED_GLOB)):
+        ver = p.name.split('_')[0]
+        for key in _re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←',
+                               p.read_text(encoding='utf-8'), _re.M):
+            out.setdefault(key, ver)
+    return out
 
 
 def values_of(item: dict) -> list[str]:
@@ -130,12 +133,12 @@ def lit(v: str) -> str:
 
 
 def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
-               s: list[dict] | None = None, done: set[str] | None = None) -> str:
-    done = done or set()
+               s: list[dict] | None = None, done: dict[str, str] | None = None) -> str:
+    done = done or {}
     L = ['-- 候选迁移（未应用）：no_evidence 列的状态 CHECK 约束',
          '-- 生成：python3 scripts/gen-status-check-candidates.py --write',
          f'-- 依据：docs/database/status-evidence-2026-11-30.json（A 级 {len(a)} / C 级 {len(c)}）',
-         f'-- 其中 {len(done)} 列已落地（database/migrations/20261202000016_status_check_batch_a.sql），',
+         f'-- 其中 {len(done)} 列已落地（{", ".join(sorted(set(done.values())))}），',
          '-- 本文件保留它们仅为追溯；重复执行会因约束已存在而失败。',
          '--',
          '-- 使用方式：',
@@ -158,7 +161,7 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
             vals = values_of(it)
             if not vals:
                 continue
-            mark = '  -- ✅ 已落地（20261202000016）' if it['key'] in done else ''
+            mark = f'  -- ✅ 已落地（{done[it["key"]]}）' if it['key'] in done else ''
             L.append(f"-- {it['key']}  ← {it['evidence'][0]['where'] if it.get('evidence') else '?'}{mark}")
             L.append(f"ALTER TABLE {it['schema']}.{it['table']}")
             L.append(f"    ADD CONSTRAINT {cname(it)}")
@@ -169,12 +172,13 @@ def render_sql(a: list[dict], c: list[dict], d: list[dict] | None = None,
 
 
 def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
-              s: list[dict] | None = None, done: set[str] | None = None) -> str:
-    d, s, done = d or [], s or [], done or set()
+              s: list[dict] | None = None, done: dict[str, str] | None = None) -> str:
+    d, s, done = d or [], s or [], done or {}
     total = len(a) + len(c) + len(d) + len(s)
+    vers = ', '.join(f'`{v}`' for v in sorted(set(done.values())))
     L = ['# 状态 CHECK 约束候选清单（2026-11-30）', '',
          f'来自 `status-evidence` 的 A/C/D 三级与 `status-sibling-vocabulary` 的 S 级，共 {total} 列。'
-         f'其中 **{len(done)} 列已落地**（A 批 `20261202000016`，空表上 NOT VALID + VALIDATE），'
+         f'其中 **{len(done)} 列已落地**（{vers}，空表上 NOT VALID + VALIDATE），'
          f'剩余 {total - len(done)} 列待签字。草稿在 '
          '`migrations_deferred/20261203000001_status_check_candidates.sql`。', '',
          '确认方式：对每一行回答「代码现在的这几个值，就是业务要的吗」。同意就在清单上打勾，'
@@ -199,7 +203,7 @@ def render_md(a: list[dict], c: list[dict], d: list[dict] | None = None,
         for i, it in enumerate(items, 1):
             vals = ', '.join(f'`{v}`' for v in values_of(it))
             where = it['evidence'][0]['where'] if it.get('evidence') else '—'
-            done_mark = '✅ 已落地' if it['key'] in done else '☐'
+            done_mark = f'✅ {done[it["key"]]}' if it['key'] in done else '☐'
             L.append(f"| {i} | `{it['key']}` | {vals} | `{where}` | {done_mark} |")
         L.append('')
 
