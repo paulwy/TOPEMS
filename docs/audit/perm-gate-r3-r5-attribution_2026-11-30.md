@@ -83,3 +83,17 @@ R3 基线为 8：HEAD 只用掉 1，工作区超到 10。
 2. 分类契约收紧而非放宽：NULL 允许（新建未分类，前端显示 `-`）并作为 INFO 报出；非空值必须命中 `mdm_supplier_categories` 的码或中文名，漏出原始码才算失败——这才是当初「分类列恒为 -」那类问题的正确断言。
 3. 计数查询加 `SET app.rls_system='on'`：`topems_owner` 受 FORCE RLS 约束，不设 GUC 会把 288 数成 0。
 4. 网关为 0 时自动直连 `:8082` 做分层定位（DIAG 行）。
+
+## P1 根因（已定位）：运行态二进制混入了 `main` 分支的构建产物
+
+证据链：
+
+1. 网关 `/api/search` 只回 `module=user`，供应商词（含精确编码）全 0；同一份 `svc/search/src/handlers.rs` 在 8082 独立进程里同一关键词返回 20 条。
+2. `strings target/release/topems-server`：**`supplier-management` = 0 次、`搜索投影` = 0 次**（这两串是当前 `handlers.rs` 里实打实的字面量），而 `search_entity_projections` 出现 20 次（来自其它代码）。⇒ 该二进制里根本没有本分支的供应商检索分支，也就不会有「搜索投影失败」这类日志，与「无报错但返回 0」完全吻合。
+3. 项目目录里存在**第二份 checkout**：`/Users/air/TOPEMS/TOPEMS`，分支 `main`、HEAD `a59d99878`（2026-11-29 03:14），其中 `svc/search/src/handlers.rs` 里 `search_suppliers` 出现 **0 次**——本分支的供应商检索工作没有进 `main`。
+4. 同一批二进制里，`topems-master-data`（11-29 22:40）缺少 `internal/searchable-snapshot` 路由字符串，同源问题。
+
+结论：`target/release/` 下的 `topems-server`、`topems-master-data` 是从 `main` 那份代码构建的，而 `topems-search`（8082）是本分支构建的——**同一套运行栈里混了两个分支的二进制**，表现就是「服务直连正常、网关走旧代码」。
+
+**处置口径**：不要靠重启解决，也不要只重建单个 bin。等当前 `cargo` 释放后，从**本仓库、本分支**一次性重建 `topems-server` + `topems-master-data`（必要时含 `topems-search`、`topems-erp`），再 `restart server --force`；重建后用 `strings` 校验 `supplier-management` 存在再重启。
+**防复发**：`/Users/air/TOPEMS/TOPEMS` 这份嵌套 checkout 是错源的头号风险，建议移出仓库目录（如 `~/work/TOPEMS-main`），避免脚本或人再从这里拷二进制。
