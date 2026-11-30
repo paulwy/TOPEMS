@@ -64,6 +64,20 @@ export interface LifecycleEvent {
   created_at: string;
 }
 
+/** 后端 SampleLifecycleRecord（svc/lims sample.rs）：契约对齐后 GET/POST 生命周期都返回该结构 */
+export interface SampleLifecycleRecord {
+  id: string;
+  tenant_id: string;
+  sample_id: string;
+  sample_no: string;
+  lifecycle_stage: string;
+  stage_description: string;
+  operator?: string;
+  notes?: string;
+  location?: string;
+  created_at: string;
+}
+
 export interface CreateLifecycleEventRequest {
   sample_id: string;
   stage: string;
