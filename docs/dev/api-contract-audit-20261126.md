@@ -1684,3 +1684,19 @@ base 在这几小时里连续推了四个提交，每落一次都要重跑「重
 3. **clippy**：`inventory_ledger.rs` 的 `items.len() as i64` 触发 `cast_possible_wrap` + `as_conversions` → `i64::try_from(...).unwrap_or(i64::MAX)`。
 4. **request-txn**：`scm::bare_txn 269 → 284`（+15，base 的 `inbound_receipt.rs` 9 处 / `inventory_ledger.rs` 6 处新查询沿用 `&mut **txn`），基线核销并写明来源与待收敛。
 5. **终态（base `f7751a242`）**：spec **3885 / 5257**；契约 **4871 调用 / 4602 匹配 / 未登记 0 / 已登记 19 / 桩豁免 250**（4602+19+250=4871）；`request-txn` bare_txn **1734**（scm 284）；冒烟 **1407 条 OK=1315 / SOFT=91 / FAIL=0 / SKIP=1**，判定 OK；服务日志 `ERROR` 0；drill 见下。
+
+**十一、drill 抓到的 base 前向缺陷：T59 菜单迁移写死分组 id**
+
+`drill:anchor` 在干净库上重放时，`20261201070000_scm_inventory_ledger_menu.sql` 直接失败：
+
+```
+ERROR: insert or update on table "core_menus" violates foreign key constraint "core_menus_group_id_fkey"
+DETAIL: Key is not present in table "core_menu_groups".
+```
+
+两层原因：
+
+1. **分组 id 写死**。`bfa7431a-…` 只是本机 dev 库 `scm_analytics` 的 id，而 `20260724000005_seed_module_menus.sql` 里四个 scm 分组都是 `gen_random_uuid()` 生成的 —— 换一个库 id 全变，写死必然违反外键。
+2. **语句没写 `tenant_id`**。`core_menus` 上唯一键是 `(tenant_id, code)`，插入 `tenant_id = NULL` 时唯一约束不生效（NULL 不等于 NULL），既会绕开幂等判重，也会让按租户过滤的侧边栏查不到这条菜单。
+
+改成：`FROM core_menu_groups g WHERE g.code = 'scm_analytics' AND g.tenant_id = '000…001'`，分组 id 与 tenant_id 都取自这一行；判重条件改成 `code + tenant_id`。查不到分组就整条不插 —— 宁可菜单缺失，也不插挂空分组的行。这条迁移在任何库都还没 applied，改内容是安全的；改完 drill 复跑见日志。
