@@ -1,0 +1,109 @@
+{
+ "levels": [
+  {
+   "threads": 20,
+   "txns": 5000,
+   "results": [
+    {
+     "form": "short",
+     "threads": 20,
+     "seconds": 20,
+     "elapsed_s": 10.49,
+     "txns": 100000,
+     "failed": 0,
+     "tps": 9577.4,
+     "latency_ms": {
+      "p50": 1.378,
+      "p95": 6.182,
+      "p99": 10.144,
+      "max": 115.409,
+      "avg": 2.076
+     },
+     "lock_wait": {
+      "samples": 137,
+      "samples_with_wait": 136,
+      "max_waiters": 19,
+      "avg_waiters": 15.79,
+      "share_pct": 99.3
+     }
+    },
+    {
+     "form": "long",
+     "threads": 20,
+     "seconds": 20,
+     "elapsed_s": 16.74,
+     "txns": 100000,
+     "failed": 0,
+     "tps": 5983.3,
+     "latency_ms": {
+      "p50": 2.173,
+      "p95": 9.829,
+      "p99": 16.003,
+      "max": 306.511,
+      "avg": 3.325
+     },
+     "lock_wait": {
+      "samples": 215,
+      "samples_with_wait": 214,
+      "max_waiters": 19,
+      "avg_waiters": 15.03,
+      "share_pct": 99.5
+     }
+    }
+   ]
+  },
+  {
+   "threads": 4,
+   "txns": 5000,
+   "results": [
+    {
+     "form": "short",
+     "threads": 4,
+     "seconds": 20,
+     "elapsed_s": 1.38,
+     "txns": 20000,
+     "failed": 0,
+     "tps": 14695.7,
+     "latency_ms": {
+      "p50": 0.233,
+      "p95": 0.516,
+      "p99": 0.774,
+      "max": 5.792,
+      "avg": 0.271
+     },
+     "lock_wait": {
+      "samples": 20,
+      "samples_with_wait": 18,
+      "max_waiters": 3,
+      "avg_waiters": 1.9,
+      "share_pct": 90.0
+     }
+    },
+    {
+     "form": "long",
+     "threads": 4,
+     "seconds": 20,
+     "elapsed_s": 2.04,
+     "txns": 20000,
+     "failed": 0,
+     "tps": 9892.9,
+     "latency_ms": {
+      "p50": 0.376,
+      "p95": 0.67,
+      "p99": 0.939,
+      "max": 7.818,
+      "avg": 0.402
+     },
+     "lock_wait": {
+      "samples": 28,
+      "samples_with_wait": 25,
+      "max_waiters": 3,
+      "avg_waiters": 1.68,
+      "share_pct": 89.3
+     }
+    }
+   ]
+  }
+ ],
+ "target_seconds": 20
+}
