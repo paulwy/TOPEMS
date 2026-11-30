@@ -21,6 +21,7 @@ import { auditLogApi } from './auditLog';
 import { deliveryAppointmentApi } from './deliveryAppointment';
 import { purchaseRequisitionApi } from './purchaseRequisition';
 import { purchaseContractApi } from './purchaseContract';
+import { contractExecutionApi } from './contractExecution';
 import { supplierAdmissionApi } from './supplierAdmission';
 import { scmSettingsApi } from './settings';
 import { supplierProductApi } from './supplierProduct';
@@ -50,6 +51,12 @@ export { purchaseInquiryApi } from './inquiry';
 export { supplierQuoteApi } from './supplierQuote';
 export { purchaseRequisitionApi } from './purchaseRequisition';
 export { purchaseContractApi } from './purchaseContract';
+export { contractExecutionApi } from './contractExecution';
+export type {
+  ContractExecution,
+  ContractOrderLine,
+  ExecutionSummary,
+} from './contractExecution';
 export { supplierAdmissionApi } from './supplierAdmission';
 export { scmSettingsApi } from './settings';
 export { supplierProductApi } from './supplierProduct';
@@ -75,6 +82,7 @@ export const scmApi = {
   auditLogs: auditLogApi,
   purchaseRequisitions: purchaseRequisitionApi,
   purchaseContracts: purchaseContractApi,
+  contractExecution: contractExecutionApi,
   supplierAdmissions: supplierAdmissionApi,
   supplierProducts: supplierProductApi,
   settings: scmSettingsApi,

@@ -9,6 +9,7 @@ use topems_shared_event::redis::RedisCacheService;
 
 pub mod analytics;
 pub mod audit;
+pub mod contract_execution;
 pub mod dashboard_kpi;
 pub mod dashboard_summary;
 pub mod data_sync;
@@ -95,6 +96,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier::create_routes())
         .merge(supplier_admission::create_routes())
         .merge(purchase_contract::create_routes())
+        .merge(contract_execution::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_item::create_routes())
         .merge(purchase_inquiry::create_routes())

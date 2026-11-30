@@ -1492,5 +1492,22 @@
   "scm.scm_delivery_appointment_page.awaiting_arrival": "已批准待到货",
   "scm.scm_delivery_appointment_page.completed": "已完成",
   "scm.scm_delivery_appointment_page.rate_label": "完成率",
-  "scm.scm_delivery_appointment_page.on_time_rate": "准点率"
+  "scm.scm_delivery_appointment_page.on_time_rate": "准点率",
+  "scm.purchase_contract.k75": "合同执行情况",
+  "scm.purchase_contract.k76": "合同金额",
+  "scm.purchase_contract.k77": "已下单金额",
+  "scm.purchase_contract.k78": "剩余额度",
+  "scm.purchase_contract.k79": "执行率",
+  "scm.purchase_contract.k80": "关联订单",
+  "scm.purchase_contract.k81": "该合同暂无关联订单",
+  "scm.purchase_contract.k82": "采购单号",
+  "scm.purchase_contract.k83": "订单状态",
+  "scm.purchase_contract.k84": "订单金额",
+  "scm.purchase_contract.k85": "下单日期",
+  "scm.purchase_contract.k86": "已下单金额已超过合同金额，请核验是否存在超额下单。",
+  "scm.purchase_contract.k87": "有效合同",
+  "scm.purchase_contract.k88": "合同总额",
+  "scm.purchase_contract.k89": "已下单金额",
+  "scm.purchase_contract.k90": "未挂合同订单",
+  "scm.purchase_contract.k91": "共 {{n}} 份"
 }

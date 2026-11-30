@@ -2361,5 +2361,22 @@
   "scm.scm_delivery_appointment_page.awaiting_arrival": "Awaiting arrival",
   "scm.scm_delivery_appointment_page.completed": "Completed",
   "scm.scm_delivery_appointment_page.rate_label": "Completion",
-  "scm.scm_delivery_appointment_page.on_time_rate": "On-time"
+  "scm.scm_delivery_appointment_page.on_time_rate": "On-time",
+  "scm.purchase_contract.k75": "Contract execution",
+  "scm.purchase_contract.k76": "Contract amount",
+  "scm.purchase_contract.k77": "Ordered amount",
+  "scm.purchase_contract.k78": "Remaining quota",
+  "scm.purchase_contract.k79": "Execution rate",
+  "scm.purchase_contract.k80": "Linked orders",
+  "scm.purchase_contract.k81": "No order is linked to this contract yet",
+  "scm.purchase_contract.k82": "PO No.",
+  "scm.purchase_contract.k83": "Order status",
+  "scm.purchase_contract.k84": "Order amount",
+  "scm.purchase_contract.k85": "Order date",
+  "scm.purchase_contract.k86": "Ordered amount exceeds the contract amount. Please verify over-quota ordering.",
+  "scm.purchase_contract.k87": "Active contracts",
+  "scm.purchase_contract.k88": "Total contract amount",
+  "scm.purchase_contract.k89": "Ordered amount",
+  "scm.purchase_contract.k90": "Unlinked orders",
+  "scm.purchase_contract.k91": "{{n}} in total"
 }

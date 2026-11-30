@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Ban, CheckCircle2, List, RotateCcw, Send, XCircle } from 'lucide-react';
+import { Ban, BarChart3, CheckCircle2, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  Paper,
   Stack,
   TextField,
 } from '@mui/material';
@@ -17,14 +19,90 @@ import { purchaseContractWizardSchema } from '@/schemas/scm';
 import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
 import { scmApi } from '@/api/scm';
-import type { PurchaseContract } from '@/api/scm';
+import type { PurchaseContract, ExecutionSummary } from '@/api/scm';
 import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsDialog';
+import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
+import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseContracts);
+
+/** 合同执行总览（T56）：合同额 / 已下单额 / 执行率 / 未挂合同订单 */
+const StatsCards: React.FC = () => {
+  const { data: summary } = useQuery<ExecutionSummary | null>({
+    queryKey: [...QUERY_KEYS.SCM.PURCHASE_CONTRACTS, 'execution-summary'],
+    queryFn: async () => {
+      const response = await scmApi.contractExecution.summary();
+      if (response.success && response.data) {
+        return response.data;
+      }
+      return null;
+    },
+    staleTime: 60 * 1000,
+  });
+
+  if (!summary) return null;
+
+  const money = (v: number) =>
+    v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const cards = [
+    {
+      label: i18n.t('scm.purchase_contract.k87'),
+      value: String(summary.contract_active),
+      sub: i18n.t('scm.purchase_contract.k91', { n: summary.contract_total }),
+      color: 'primary.main',
+    },
+    {
+      label: i18n.t('scm.purchase_contract.k88'),
+      value: money(summary.contract_amount),
+      sub: i18n.t('scm.purchase_contract.k79') + ` ${summary.execution_rate}%`,
+      color: 'text.primary',
+    },
+    {
+      label: i18n.t('scm.purchase_contract.k89'),
+      value: money(summary.ordered_amount),
+      sub: i18n.t('scm.purchase_contract.k90') + ` ${summary.order_unlinked}`,
+      color: 'success.main',
+    },
+    {
+      label: i18n.t('scm.purchase_contract.k90'),
+      value: String(summary.order_unlinked),
+      sub:
+        i18n.t('scm.purchase_contract.k84') + ` ${money(summary.order_unlinked_amount)}`,
+      color: summary.order_unlinked > 0 ? 'warning.main' : 'info.main',
+    },
+  ];
+
+  return (
+    <Stack
+      direction='row'
+      spacing={2}
+      sx={{ mb: 2 }}
+    >
+      {cards.map((c) => (
+        <Paper
+          key={c.label}
+          elevation={0}
+          sx={{
+            p: 2,
+            flex: 1,
+            border: '1px solid',
+            borderColor: 'divider',
+            borderRadius: 3,
+          }}
+        >
+          <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
+          <Box sx={{ fontSize: 26, fontWeight: 600, color: c.color }}>{c.value}</Box>
+          <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+        </Paper>
+      ))}
+    </Stack>
+  );
+};
 
 /** 草稿与被驳回可改：已提交/审批中的合同金额与条款必须冻结 */
 const EDITABLE_STATUSES = ['draft', 'rejected'];
@@ -55,6 +133,7 @@ export default function ScmPurchaseContractPage() {
   const addNotification = useNotificationStore((state) => state.addNotification);
 
   const [itemsTarget, setItemsTarget] = useState<PurchaseContract | null>(null);
+  const [executionTarget, setExecutionTarget] = useState<PurchaseContract | null>(null);
   const [dialog, setDialog] = useState<WorkflowDialogState | null>(null);
   const [reason, setReason] = useState('');
   const [renewExpiry, setRenewExpiry] = useState('');
@@ -130,6 +209,14 @@ export default function ScmPurchaseContractPage() {
         color: 'primary',
         show: () => true,
         onClick: (row) => setItemsTarget(row as unknown as PurchaseContract),
+      },
+      {
+        key: 'execution',
+        label: i18n.t('scm.purchase_contract.k75'),
+        icon: <BarChart3 size={16} />,
+        color: 'primary',
+        show: () => true,
+        onClick: (row) => setExecutionTarget(row as unknown as PurchaseContract),
       },
       {
         key: 'submit',
@@ -213,6 +300,7 @@ export default function ScmPurchaseContractPage() {
         schema={purchaseContractWizardSchema as EntitySchema & SchemaExtensions}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
+        headerContent={<StatsCards />}
         rowActionGuard={rowActionGuard}
         breadcrumbs={[
           { label: t('scm.scm_purchase_contract_page.k1') },
@@ -227,6 +315,12 @@ export default function ScmPurchaseContractPage() {
         open={Boolean(itemsTarget)}
         contract={itemsTarget}
         onClose={() => setItemsTarget(null)}
+      />
+
+      <ContractExecutionDialog
+        open={Boolean(executionTarget)}
+        contract={executionTarget}
+        onClose={() => setExecutionTarget(null)}
       />
 
       <Dialog
