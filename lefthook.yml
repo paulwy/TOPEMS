@@ -845,6 +845,19 @@ pre-push:
         fi
         python3 scripts/audit_permission_consistency.py --verify-db --gate
 
+    # [Gate RESOURCE-READ] 资源级「有写无读」（C1）：库里三段码资源若只有 create/update/delete
+    # 而无 :read，就无法表达"只读授权"。C1 已清零，出现新 write-only 资源即阻断；
+    # 纯后台任务确实无列表页时登记 scripts/ci/resource-read-gaps-allow.json。
+    resource-read-gaps:
+      tags: database migrations
+      glob: '{database/migrations/**,scripts/audit-resource-read-gaps.py,scripts/ci/resource-read-gaps-allow.json}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate RESOURCE-READ] SKIP\033[0m 未配置 DSN，跳过只读授权校验\n'
+          exit 0
+        fi
+        python3 scripts/audit-resource-read-gaps.py --gate
+
     # [Gate STATUS-VOCAB] 状态字面量防新增（C4）：前端 status === 'x' / 后端 status = 'x'
     # 出现基线外的值即阻断。词表散落 800+ 处、库里约束只覆盖一小部分（B1 borrowed 已撤回），
     # 先冻结现状防止继续扩散；业务确认词表后用 --write-report 重刷基线。
