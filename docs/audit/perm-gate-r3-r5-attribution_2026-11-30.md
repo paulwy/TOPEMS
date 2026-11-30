@@ -41,9 +41,45 @@ R3 基线为 8：HEAD 只用掉 1，工作区超到 10。
 ## 处置口径（已定，不接受两种偷懒做法）
 
 1. 不调高 R3 基线、不把 R5 从 STRICT 降级为 WARN——那和「checksums 自举」属同类错误，等于给缺失的权限声明盖章。
-2. R3 九条归属并行会话：补 `security(("BearerAuth" = [...]))` 或 `permission(...)`，与新增 OpenAPI 注解同一个提交完成。
+2. R3 九条归属并行会话，两种改法二选一，**都不需要造权限码**：
+   - 真管理员专属：在 `#[utoipa::path]` 上方 5 行内加一行 `// gate: admin-only`（工具链原生认可的显式声明口），声明与函数体行为一致；
+   - 有正式权限码：把空的 `security(("BearerAuth" = []))` 换成 `security(("BearerAuth" = ["<域>:admin"]))`。
+
+   注意现状：这 10 条已经有 `security(("BearerAuth" = []))`，缺的是「管理员」这一层语义，不是缺注解——判据是 `(utoipa 声明 admin || 函数体判管理员) && 无 gate 注释`。
 3. R5 按「每个 path 必须显式声明鉴权策略」统一收口：
    - 公开端点（健康/信息/metrics/插件）显式写 `security(())`，使 Swagger 正确显示为无鉴权；
    - 受保护端点补 `security(("BearerAuth" = ["<perm>"]) )`，无权限码的至少 `security(("BearerAuth" = []))`；
    - 建议分服务批量推进，先补 17 条公开端点（低风险、纯声明），再按服务清 341 条。
 4. 在 358 清零前，任何「OpenAPI 注解补齐」类提交都应在本地先跑一次 `node scripts/ci/perm-matrix-toolkit.cjs ci-report`，不要只看 vitest。
+
+---
+
+# 附：2026-11-30 运行态巡检发现（与权限门禁无关，同一轮发现）
+
+## P1 · 网关 `/api/search` 丢失供应商投影
+
+现象（全部经实测，服务已在 `start-all` 后 30/30 在线）：
+
+| 入口 | `keyword=供应商` | `keyword=SUP-2f32f0cf` | `keyword=测试` |
+| --- | --- | --- | --- |
+| 网关 `:8099/api/search` | 0 条 | 0 条 | 0 条 |
+| 检索服务 `:8082/api/search` | 20 条 | 有 | 4 条 |
+
+- 网关只返回 `module=user` 的结果，任何供应商词（含精确编码）都是 0；中文与 ASCII 都试过，`x-tenant-id` 换零租户/业务租户结果相同。
+- 同一份 `svc/search/src/handlers.rs`（查 `public.search_entity_projections`），服务直连正常，网关直连异常；`topems-server` 二进制 `20:08` 晚于全部相关源码 mtime，排除「二进制陈旧」。
+- 数据侧健康：投影 288（tenant …0001）+ 1（…0000）与在册数一致；`search_entity_projections_v2` 只是双写副表（`projection.rs` 明确「不切查询」）；RLS 策略对 `app.tenant_id='…0001'` 放行。
+- 未定论：网关以模块形式内嵌 search（`svc/server/src/modules/search_real_module.rs`，`enable_request_context:false`），怀疑其内嵌形态的租户上下文/装配与服务独立进程不一致，导致投影查询陷入「查不到」而非报错。属并行会话正在推进的检索装配范围，未改动其代码。
+
+**处置**：冒烟脚本已加分层定位，网关为 0 时自动直连 `:8082` 对照，输出指向网关装配而不是让人误判投影坏了。
+
+## 运维事实：镜像/二进制会静默陈旧
+
+- 本轮 `start-all` 后 reconcile 报 `backfill MDM 快照端点返回 404`：`target/release/topems-master-data`（11-29 22:40）不含 `internal/searchable-snapshot` 路由字符串，说明该二进制不是从当前源码构建；`cargo build --release -p topems-master-data` 重建 + `restart master-data --force` 后，路由返回 401（需认证，符合预期），reconcile 恢复为 `源快照 313 条 → 补写 313 行`。
+- 结论：判定「服务是不是最新代码」不能只看进程启动时间，要看二进制里有没有对应符号/字符串；改完接口先 `strings` 校验再重启。
+
+## 冒烟脚本升级（本轮）
+
+1. 投影期望值不写死：改为与 `master_data.mdm_suppliers` 在册数比对（新增供应商不再误报）。
+2. 分类契约收紧而非放宽：NULL 允许（新建未分类，前端显示 `-`）并作为 INFO 报出；非空值必须命中 `mdm_supplier_categories` 的码或中文名，漏出原始码才算失败——这才是当初「分类列恒为 -」那类问题的正确断言。
+3. 计数查询加 `SET app.rls_system='on'`：`topems_owner` 受 FORCE RLS 约束，不设 GUC 会把 288 数成 0。
+4. 网关为 0 时自动直连 `:8082` 做分层定位（DIAG 行）。
