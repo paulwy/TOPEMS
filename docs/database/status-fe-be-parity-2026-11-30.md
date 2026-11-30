@@ -1,6 +1,6 @@
 # 前端 DTO 与后端写入值集比对（2026-11-30）
 
-共绑定 7 对：一致 5 / **不一致 0** / 后端无权威值集 2。
+共绑定 6 对：一致 5 / **不一致 0** / 后端无权威值集 1。
 
 DB 的 `CHECK` 拦不住这类漂移——前端声明一套值、后端写另一套，两边都自洽，只是页面上的判断分支永远不命中。
 
@@ -24,7 +24,6 @@ DB 的 `CHECK` 拦不住这类漂移——前端声明一套值、后端写另�
 
 | 列 | 前端声明 | 来源 |
 | --- | --- | --- |
-| `mobile.offline_operations.sync_status` | failed, idle, success, syncing | `apps/web/src/api/mobile/index.ts` |
 | `wms.stock_take_items.status` | completed, pending | `apps/web/src/api/wms/types.ts` |
 
 ## 口径

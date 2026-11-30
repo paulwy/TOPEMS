@@ -243,8 +243,11 @@ def main() -> int:
             return 1
         # `known_drift` 是待修缺陷：一旦后端值集补齐、变成真正可比对的不一致，
         # 就该从登记里删掉交给门禁管，而不是继续靠文字说明。
-        settled = [r['key'] for r in rows if r['verdict'] in ('ok', 'diff')
-                   and r['key'] in {d['key'] for d in (base.get('known_drift') or [])}]
+        # 三件事都说明这条登记该删了：已经一致（ok）、已经能被门禁判定（diff）、
+        # 或者前端那个 DTO 都改了/删了导致这列不再参与比对（不在 rows 里）。
+        present = {r['key']: r['verdict'] for r in rows}
+        settled = [d['key'] for d in (base.get('known_drift') or [])
+                   if present.get(d['key']) in ('ok', 'diff') or d['key'] not in present]
         if settled:
             print(f'[parity] FAIL {len(settled)} 条已知不一致已可机器判定，请从 known_drift 移除：', file=sys.stderr)
             for k in settled:

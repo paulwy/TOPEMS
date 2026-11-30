@@ -253,13 +253,11 @@ interface PushTemplate {
   status: 'active' | 'draft' | 'disabled';
 }
 
-interface OfflineSyncStatus {
-  last_sync_time?: string;
-  pending_records: number;
-  total_records: number;
-  sync_status: 'idle' | 'syncing' | 'success' | 'failed';
-  last_error?: string;
-}
+// 批 44：OfflineSyncStatus / getOfflineSyncStatus / startOfflineSync 已删除（零消费）。
+// 该接口真实返回见 api/mobile/offline.ts 的 OfflineStatus（pending_count / syncing_count /
+// synced_count / failed_count / last_sync_time / sync_policy）。此处旧定义字段名全不对
+// （pending_records / total_records / sync_status / last_error），照它渲染会拿到 undefined；
+// startOfflineSync 指向的 POST /offline/sync 后端也不存在（真实路由是 /offline/sync-data）。
 
 export interface ScanResult {
   code: string;
@@ -428,12 +426,7 @@ export const mobileApi = {
     return apiClient.mobile.put<PushTemplate>(`push/templates/${id}`, data);
   },
 
-  getOfflineSyncStatus: async (): Promise<ApiResponse<OfflineSyncStatus>> => {
-    return apiClient.mobile.get<OfflineSyncStatus>('offline/sync-status');
-  },
-  startOfflineSync: async (): Promise<ApiResponse<OfflineSyncStatus>> => {
-    return apiClient.mobile.post<OfflineSyncStatus>('offline/sync');
-  },
+  // 批 44：getOfflineSyncStatus / startOfflineSync 已删除，统一走 offlineApi.getSyncStatus。
 
   // Device
   registerDevice: deviceApi.registerDevice,
