@@ -3,59 +3,81 @@
   {
    "key": "ai.document_chunks.embedding_status",
    "default_expr": "'pending'::character varying",
-   "default_literal": "pending"
+   "default_literal": "pending",
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 embedding, embedding_model，默认值 'pending' 只是起点"
   },
   {
    "key": "bi.analytics_sync_records.status",
    "default_expr": "'pending'::character varying",
-   "default_literal": "pending"
+   "default_literal": "pending",
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 completed_at, duration_ms, error_message, started_at，默认值 'pending' 只是起点"
   },
   {
    "key": "finance.core_finance_payment_items.write_off_status",
    "default_expr": "",
-   "default_literal": null
+   "default_literal": null,
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 write_off_by, write_off_date，且该列无 DEFAULT（连起点都没定义），先补 DEFAULT 再谈流转"
   },
   {
    "key": "gis.factory_maps.status",
    "default_expr": "'active'::text",
-   "default_literal": "active"
+   "default_literal": "active",
+   "semantics": "terminal",
+   "semantics_why": "表内无过程痕迹列（配置/字典实体的启用态）"
   },
   {
    "key": "gis.spatial_analysis.status",
    "default_expr": "'completed'::character varying",
-   "default_literal": "completed"
+   "default_literal": "completed",
+   "semantics": "misdefault",
+   "semantics_why": "表内存在过程痕迹列 execution_time_ms, result_data, result_geometry，但默认值是完成态 'completed'，默认值设反了"
   },
   {
    "key": "lims.maintenance_records.status",
    "default_expr": "'pending'::text",
-   "default_literal": "pending"
+   "default_literal": "pending",
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 actual_end_date, actual_start_date, conclusion, next_maintenance_date…，默认值 'pending' 只是起点"
   },
   {
    "key": "lims.qa_lab_processes.status",
    "default_expr": "'active'::character varying",
-   "default_literal": "active"
+   "default_literal": "active",
+   "semantics": "terminal",
+   "semantics_why": "表内无过程痕迹列（配置/字典实体的启用态）"
   },
   {
    "key": "lims.qa_lims_analytes.status",
    "default_expr": "'active'::character varying",
-   "default_literal": "active"
+   "default_literal": "active",
+   "semantics": "terminal",
+   "semantics_why": "表内无过程痕迹列（配置/字典实体的启用态）"
   },
   {
    "key": "mobile.photo_uploads.upload_status",
    "default_expr": "'uploading'::character varying",
-   "default_literal": "uploading"
+   "default_literal": "uploading",
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 upload_progress, uploaded_at，默认值 'uploading' 只是起点"
   },
   {
    "key": "portal.portal_todos.status",
    "default_expr": "'pending'::character varying",
-   "default_literal": "pending"
+   "default_literal": "pending",
+   "semantics": "transient",
+   "semantics_why": "表内存在过程痕迹列 completed_at, due_date，默认值 'pending' 只是起点"
   },
   {
    "key": "rd.test_cases.status",
    "default_expr": "'active'::text",
-   "default_literal": "active"
+   "default_literal": "active",
+   "semantics": "terminal",
+   "semantics_why": "表内无过程痕迹列（配置/字典实体的启用态）"
   }
  ],
- "sql": "-- 冻结候选（未应用）：11 个「代码从不写、DB 有 DEFAULT」的状态列\n-- 生成：python3 scripts/gen-status-frozen-candidates.py --write\n-- 依据：docs/database/status-undecided-2026-11-30.md（11 列）+ pg_attrdef 实测\n--\n-- 为什么不是删列：这些列都有 DEFAULT，说明设计时就有初始状态意图；\n-- 代码只是从不推进它。删列会丢掉这层语义，还会连带删掉建在该列上的索引。\n--\n-- 什么时候用：业务确认「这个状态不需要流转」后，把本文件挪进 database/migrations/。\n-- 什么时候别用：如果计划要让它流转，先去补流转代码 —— 加了单值约束就写不进新值了。\n\n-- ai.document_chunks.embedding_status  DEFAULT 'pending'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM ai.document_chunks\n               WHERE embedding_status IS NOT NULL AND embedding_status <> 'pending') THEN\n        RAISE EXCEPTION '拒绝冻结 ai.document_chunks.embedding_status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE ai.document_chunks\n    ADD CONSTRAINT ck_document_chunks_embedding_status_frozen\n    CHECK (embedding_status IN ('pending')) NOT VALID;\n\n-- bi.analytics_sync_records.status  DEFAULT 'pending'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM bi.analytics_sync_records\n               WHERE status IS NOT NULL AND status <> 'pending') THEN\n        RAISE EXCEPTION '拒绝冻结 bi.analytics_sync_records.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE bi.analytics_sync_records\n    ADD CONSTRAINT ck_analytics_sync_records_status_frozen\n    CHECK (status IN ('pending')) NOT VALID;\n\n-- gis.factory_maps.status  DEFAULT 'active'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM gis.factory_maps\n               WHERE status IS NOT NULL AND status <> 'active') THEN\n        RAISE EXCEPTION '拒绝冻结 gis.factory_maps.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE gis.factory_maps\n    ADD CONSTRAINT ck_factory_maps_status_frozen\n    CHECK (status IN ('active')) NOT VALID;\n\n-- gis.spatial_analysis.status  DEFAULT 'completed'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM gis.spatial_analysis\n               WHERE status IS NOT NULL AND status <> 'completed') THEN\n        RAISE EXCEPTION '拒绝冻结 gis.spatial_analysis.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE gis.spatial_analysis\n    ADD CONSTRAINT ck_spatial_analysis_status_frozen\n    CHECK (status IN ('completed')) NOT VALID;\n\n-- lims.maintenance_records.status  DEFAULT 'pending'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM lims.maintenance_records\n               WHERE status IS NOT NULL AND status <> 'pending') THEN\n        RAISE EXCEPTION '拒绝冻结 lims.maintenance_records.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE lims.maintenance_records\n    ADD CONSTRAINT ck_maintenance_records_status_frozen\n    CHECK (status IN ('pending')) NOT VALID;\n\n-- lims.qa_lab_processes.status  DEFAULT 'active'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM lims.qa_lab_processes\n               WHERE status IS NOT NULL AND status <> 'active') THEN\n        RAISE EXCEPTION '拒绝冻结 lims.qa_lab_processes.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE lims.qa_lab_processes\n    ADD CONSTRAINT ck_qa_lab_processes_status_frozen\n    CHECK (status IN ('active')) NOT VALID;\n\n-- lims.qa_lims_analytes.status  DEFAULT 'active'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM lims.qa_lims_analytes\n               WHERE status IS NOT NULL AND status <> 'active') THEN\n        RAISE EXCEPTION '拒绝冻结 lims.qa_lims_analytes.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE lims.qa_lims_analytes\n    ADD CONSTRAINT ck_qa_lims_analytes_status_frozen\n    CHECK (status IN ('active')) NOT VALID;\n\n-- mobile.photo_uploads.upload_status  DEFAULT 'uploading'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM mobile.photo_uploads\n               WHERE upload_status IS NOT NULL AND upload_status <> 'uploading') THEN\n        RAISE EXCEPTION '拒绝冻结 mobile.photo_uploads.upload_status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE mobile.photo_uploads\n    ADD CONSTRAINT ck_photo_uploads_upload_status_frozen\n    CHECK (upload_status IN ('uploading')) NOT VALID;\n\n-- portal.portal_todos.status  DEFAULT 'pending'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM portal.portal_todos\n               WHERE status IS NOT NULL AND status <> 'pending') THEN\n        RAISE EXCEPTION '拒绝冻结 portal.portal_todos.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE portal.portal_todos\n    ADD CONSTRAINT ck_portal_todos_status_frozen\n    CHECK (status IN ('pending')) NOT VALID;\n\n-- rd.test_cases.status  DEFAULT 'active'\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM rd.test_cases\n               WHERE status IS NOT NULL AND status <> 'active') THEN\n        RAISE EXCEPTION '拒绝冻结 rd.test_cases.status：存在 DEFAULT 之外的值，先人工核对';\n    END IF;\nEND $$;\nALTER TABLE rd.test_cases\n    ADD CONSTRAINT ck_test_cases_status_frozen\n    CHECK (status IN ('active')) NOT VALID;\n\n-- ====================================================================\n-- 无 DEFAULT 且代码从不写：这类才是多余列，走删列\n-- 断言表为空才删，避免删掉某个我们没找到的入口写进来的历史数据\n-- ====================================================================\n\n-- finance.core_finance_payment_items.write_off_status（无 DEFAULT、代码零写入）\nDO $$\nBEGIN\n    IF EXISTS (SELECT 1 FROM finance.core_finance_payment_items) THEN\n        RAISE EXCEPTION '拒绝删除 finance.core_finance_payment_items.write_off_status：表内已有数据，先确认这些数据怎么来的';\n    END IF;\nEND $$;\nALTER TABLE finance.core_finance_payment_items DROP COLUMN IF EXISTS write_off_status;\n\n-- 有 DEFAULT 的 10 列走冻结，无 DEFAULT 的走删列，两类都带断言，不会静默生效。\n",
- "md": "# 冻结候选：代码从不写、DB 有 DEFAULT 的 11 列（2026-11-30）\n\n`status-undecided` 判出 11 列「表在用、代码从不写」。但查 `pg_attrdef` 后发现它们**全部有 DEFAULT**——代码不写，数据库自动填。所以结论修正为：\n\n> 初始值已经定义，只是代码从不推进它。这不是「多余列」，是「半成品或纯标签」。\n\n因此给出的是**冻结候选**而不是删列：先断言现有数据全等于 DEFAULT，再加`CHECK (col IN (默认值)) NOT VALID`。业务确认不流转时应用；要流转就别应用。\n\n| 列 | 默认值 | 建在该列上的索引 |\n| --- | --- | --- |\n| `ai.document_chunks.embedding_status` | `pending` | — |\n| `bi.analytics_sync_records.status` | `pending` | — |\n| `finance.core_finance_payment_items.write_off_status` | `**无 DEFAULT**` | — |\n| `gis.factory_maps.status` | `active` | — |\n| `gis.spatial_analysis.status` | `completed` | — |\n| `lims.maintenance_records.status` | `pending` | — |\n| `lims.qa_lab_processes.status` | `active` | — |\n| `lims.qa_lims_analytes.status` | `active` | — |\n| `mobile.photo_uploads.upload_status` | `uploading` | — |\n| `portal.portal_todos.status` | `pending` | — |\n| `rd.test_cases.status` | `active` | — |\n\n## 两种处理方式\n\n- **确认不流转**：应用 `migrations_deferred/20261203000002_status_frozen_candidates.sql`，这一列从此只有默认值一种可能，讹误写入会被拦住\n- **计划要流转**：不要动本文件，改为补流转代码（谁在什么条件下改它），再走正常约束流程\n\n## 复跑\n\n```bash\npython3 scripts/gen-status-frozen-candidates.py --dsn \"dbname=topems_prod\" --write\npython3 scripts/gen-status-frozen-candidates.py --check\n```\n"
+ "sql": "-- 冻结候选（未应用）：代码从不写、DB 有 DEFAULT 的状态列\n-- 生成：python3 scripts/gen-status-frozen-candidates.py --write\n-- 依据：docs/database/status-undecided-2026-11-30.md（11 列）+ pg_attrdef 实测\n--\n-- 本文件只含 terminal 列：表里没有任何过程痕迹列，这一列只是「配置是否生效」，\n-- 默认值就是终点，加单值约束不会挡住任何本该发生的流转。\n-- transient / misdefault 列不在此文件产生语句，见 md 第二节。\n--\n-- 什么时候用：把本文件挪进 database/migrations/ 并按账本版本号应用。\n-- 什么时候别用：业务改口要让它流转，就先补流转代码、反过来删掉这个约束。\n\n-- gis.factory_maps.status  已于 20261202000015 应用单值约束，此处不再重复生成\n\n-- lims.qa_lab_processes.status  已于 20261202000015 应用单值约束，此处不再重复生成\n\n-- lims.qa_lims_analytes.status  已于 20261202000015 应用单值约束，此处不再重复生成\n\n-- rd.test_cases.status  已于 20261202000015 应用单值约束，此处不再重复生成\n\n-- ====================================================================\n-- 以下列有 DEFAULT，但表里画了生命周期：默认值只是起点，不能冻结\n-- 加了单值约束就再也写不进推进值，等于把「流转没写」固化成契约。\n-- 这些列不进本文件，改列在 md 的「必须补流转代码」段。\n-- ====================================================================\n-- 不冻结  ai.document_chunks.embedding_status  DEFAULT 'pending'  <- 表内存在过程痕迹列 embedding, embedding_model，默认值 'pending' 只是起点\n-- 不冻结  bi.analytics_sync_records.status  DEFAULT 'pending'  <- 表内存在过程痕迹列 completed_at, duration_ms, error_message, started_at，默认值 'pending' 只是起点\n-- 不冻结  finance.core_finance_payment_items.write_off_status  DEFAULT （无）  <- 表内存在过程痕迹列 write_off_by, write_off_date，且该列无 DEFAULT（连起点都没定义），先补 DEFAULT 再谈流转\n-- 默认值错位  gis.spatial_analysis.status  DEFAULT 'completed'  <- 表内存在过程痕迹列 execution_time_ms, result_data, result_geometry，但默认值是完成态 'completed'，默认值设反了\n-- 不冻结  lims.maintenance_records.status  DEFAULT 'pending'  <- 表内存在过程痕迹列 actual_end_date, actual_start_date, conclusion, next_maintenance_date…，默认值 'pending' 只是起点\n-- 不冻结  mobile.photo_uploads.upload_status  DEFAULT 'uploading'  <- 表内存在过程痕迹列 upload_progress, uploaded_at，默认值 'uploading' 只是起点\n-- 不冻结  portal.portal_todos.status  DEFAULT 'pending'  <- 表内存在过程痕迹列 completed_at, due_date，默认值 'pending' 只是起点\n\n-- terminal 列走冻结，无 DEFAULT 的走删列，两类都带断言，不会静默生效；\n-- transient / misdefault 列不产生任何语句，见 md 第二节。\n",
+ "md": "# 冻结候选：代码从不写、DB 有 DEFAULT 的 11 列（2026-11-30）\n\n`status-undecided` 判出 11 列「表在用、代码从不写」。查 `pg_attrdef` 后发现其中 10 列有 DEFAULT——代码不写，数据库自动填。所以结论修正为：\n\n> 初始值已经定义，只是代码从不推进它。这不是「多余列」，是「半成品或纯标签」。\n\n但「有 DEFAULT」还不够说明能不能冻结。真正的判据是**这张表有没有画生命周期**：列清单里若有 `started_at`、`completed_at`、`actual_start_date`、`execution_time_ms`、`upload_progress`、`error_message` 这类过程痕迹列，说明这一列本来就要流转，默认值只是起点。给这种列加单值约束，等于把「流转没写」固化成数据库契约。\n\n## 一、可冻结（terminal）：业务签字即可应用\n\n判据是**表内没有任何过程痕迹列**——这一列只记录「这条配置是否生效」，没有推进语义。\n\n| 列 | 默认值 | 状态 |\n| --- | --- | --- |\n| `gis.factory_maps.status` | `active` | 已应用 `20261202000015` |\n| `lims.qa_lab_processes.status` | `active` | 已应用 `20261202000015` |\n| `lims.qa_lims_analytes.status` | `active` | 已应用 `20261202000015` |\n| `rd.test_cases.status` | `active` | 已应用 `20261202000015` |\n\n「已应用」的列此后只有默认值一种可能，讹误写入会被拦住（`NOT VALID` 只约束新写入）；「待签字」的列确认不需要流转后，按同样方式单独提交迁移。\n\n## 二、不能冻结，待补流转代码\n\n这些表的列清单里**已经有过程痕迹列**，设计时就画了生命周期；`status` 的默认值只是起点，代码本该推进它却从不写。加单值约束就再也写不进推进值，所以本文件绝不包含它们。\n\n| 列 | 默认值 | 过程痕迹列（证据） | 判定 |\n| --- | --- | --- | --- |\n| `ai.document_chunks.embedding_status` | `pending` | 表内存在过程痕迹列 embedding, embedding_model，默认值 'pending' 只是起点 | transient |\n| `bi.analytics_sync_records.status` | `pending` | 表内存在过程痕迹列 completed_at, duration_ms, error_message, started_at，默认值 'pending' 只是起点 | transient |\n| `finance.core_finance_payment_items.write_off_status` | **无 DEFAULT** | 表内存在过程痕迹列 write_off_by, write_off_date，且该列无 DEFAULT（连起点都没定义），先补 DEFAULT 再谈流转 | transient |\n| `gis.spatial_analysis.status` | `completed` | 表内存在过程痕迹列 execution_time_ms, result_data, result_geometry，但默认值是完成态 'completed'，默认值设反了 | misdefault |\n| `lims.maintenance_records.status` | `pending` | 表内存在过程痕迹列 actual_end_date, actual_start_date, conclusion, next_maintenance_date…，默认值 'pending' 只是起点 | transient |\n| `mobile.photo_uploads.upload_status` | `uploading` | 表内存在过程痕迹列 upload_progress, uploaded_at，默认值 'uploading' 只是起点 | transient |\n| `portal.portal_todos.status` | `pending` | 表内存在过程痕迹列 completed_at, due_date，默认值 'pending' 只是起点 | transient |\n\n落地前要补：谁在什么条件下把这一列改到什么值。`misdefault` 那列还要先把 DEFAULT 改成起点值——它现在默认「已完成」，等于任务一创建就宣告结束。\n\n## 三、无 DEFAULT 且代码从不写：删列\n\n- 本轮无此类列\n\n## 复跑\n\n```bash\npython3 scripts/gen-status-frozen-candidates.py --dsn \"dbname=topems_prod\" --write\npython3 scripts/gen-status-frozen-candidates.py --check\n```\n"
 }
