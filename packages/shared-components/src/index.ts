@@ -115,13 +115,3 @@ export {
   type ComponentMeta,
   type RegisteredComponent,
 } from './registry';
-
-export {
-  lightTheme,
-  darkTheme,
-  cyberpunkTheme,
-  getThemeByMode,
-  applyThemeToStyles,
-  type ThemeMode,
-  type ThemeConfig,
-} from './theme';

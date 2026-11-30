@@ -6,7 +6,7 @@ import { iconSm } from '../sharedStyles';
  * 适用于数据统计、仪表盘、分析报表等场景
  */
 
-import { analyzeGradient } from '@/theme/gradient';
+import { analyzeGradient } from '@/theme/gradientAnalysis';
 import React, { useState, useCallback, useMemo } from 'react';
 import {
   Box,

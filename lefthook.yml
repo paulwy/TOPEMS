@@ -784,6 +784,12 @@ pre-push:
       tags: frontend design-tokens
       run: node scripts/check-design-tokens.mjs --gate
 
+    # [Gate DT] Token 分层冲突（generated-tokens.css ↔ redesign-tokens.css 同名不同值）
+    # 22 处历史冲突已固化在 scripts/ci/token-layer-conflicts.json，只许降不许升
+    token-layer-conflicts:
+      tags: frontend design-tokens
+      run: node scripts/check-token-layers.mjs --gate
+
     # [Gate MN-DB] 菜单前端 ↔ 运行时 public.core_menus 真值校验（A 方案：DB 单一权威）
     # 只在能连库时生效：无 DSN（本机 / 无库 CI）时 SKIP + WARN，不阻断团队流；
     # 有 DSN 但运行时缺失 / 旧租户回潮 / 组悬空 / 全局重复 → 阻断 push（说明迁移未 apply 或补种漏项）。

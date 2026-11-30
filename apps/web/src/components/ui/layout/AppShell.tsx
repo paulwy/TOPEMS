@@ -5,6 +5,7 @@ import { TopBar, type TopBarProps } from './TopBar';
 import i18n from '@/i18n';
 import { SideRail, type SideRailProps } from './SideRail';
 import { useAutoBreadcrumbs } from '@/hooks/useAutoBreadcrumbs';
+import { semanticTokens } from '@topems/tokens';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 
 export interface AppShellProps extends TopBarProps, Omit<SideRailProps, 'title'> {
@@ -47,7 +48,10 @@ export const AppShell: React.FC<AppShellProps> = ({
     });
   };
 
-  const sidebarWidth = sidebarExpanded ? '280px' : '72px';
+  // 宽度取 token 单一源（原硬编码 280/72 已上移为 designTokens.sidebar）
+  const sidebarWidth = sidebarExpanded
+    ? `${semanticTokens.sidebar.width}px`
+    : `${semanticTokens.sidebar.collapsedWidth}px`;
 
   // 自动面包屑：统一走 useAutoBreadcrumbs（导航注册表链路，含 i18n 资源版本订阅），
   // 覆盖 sidebar 菜单之外的模块路由（如 /bi/data-analysis → 首页 / 数据决策 / 销售分析）

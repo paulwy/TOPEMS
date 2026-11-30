@@ -929,8 +929,9 @@ export const semanticTokens = {
 
   /** 侧边栏组件语义 Token */
   sidebar: {
-    width: 240,
-    collapsedWidth: 64,
+    /** 侧栏展开/收起宽度（px）。以 AppShell 的实际渲染值为准：240/64 从未被引用 */
+    width: 280,
+    collapsedWidth: 72,
     itemHeight: 40,
     itemGap: 2,
     groupTitle: {
@@ -979,6 +980,28 @@ export const semanticTokens = {
     stripeBg: designTokens.colors.grey[50],
     stripeBgDark: 'rgba(255, 255, 255, 0.03)',
     denseCellPadding: '8px 16px',
+  },
+
+  /**
+   * 控件/容器固定尺寸（原 apps/web/src/theme/design-tokens.ts 的 sizeTokens 迁入）。
+   * 只放"像素级固定尺寸"，间距走 spacing，语义色走 colors。
+   */
+  size: {
+    containerMobile: '100%',
+    formControlSm: '120px',
+    formControlMd: '240px',
+    formControlLg: '360px',
+    drawerSm: '240px',
+    drawerMd: '320px',
+    inputHeightSm: '32px',
+    inputHeightMd: '40px',
+    inputHeightLg: '48px',
+    cardHeight: '200px',
+    tableHeaderHeight: '56px',
+    modalWidthSm: '480px',
+    modalWidthMd: '720px',
+    modalWidthLg: '960px',
+    mobileToolbarHeight: '56px',
   },
 
   /** 页面布局语义 Token */

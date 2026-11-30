@@ -16,7 +16,7 @@ import {
   Button,
 } from '@mui/material';
 import i18n from '@/i18n';
-import { analyzeGradient } from '@/theme/gradient';
+import { analyzeGradient } from '@/theme/gradientAnalysis';
 import { ChevronRight, RefreshCw, MoreHorizontal } from 'lucide-react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { BackButton } from '@topems/shared-components';

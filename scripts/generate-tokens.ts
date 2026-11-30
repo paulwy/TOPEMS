@@ -16,23 +16,6 @@ function toKebab(str: string): string {
     .toLowerCase();
 }
 
-function flatten(obj: Record<string, unknown>, prefix = ''): Record<string, string | number> {
-  const result: Record<string, string | number> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    const newKey = prefix ? `${prefix}-${toKebab(key)}` : toKebab(key);
-    if (value === null || value === undefined) continue;
-    if (typeof value === 'object' && !Array.isArray(value)) {
-      Object.assign(result, flatten(value as Record<string, unknown>, newKey));
-    } else if (typeof value === 'string' || typeof value === 'number') {
-      result[newKey] = value;
-    }
-  }
-  return result;
-}
-
-const designFlat = flatten(designTokens as Record<string, unknown>);
-const semanticFlat = flatten(semanticTokens as Record<string, unknown>);
-
 const cssVars: string[] = [];
 
 // Primary
