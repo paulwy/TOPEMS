@@ -49,18 +49,12 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "/plugin/marketplace",
             get(marketplace::get_marketplace_summary),
         )
-        .route(
-            "/plugin/marketplace/list",
-            get(marketplace::list_plugins),
-        )
+        .route("/plugin/marketplace/list", get(marketplace::list_plugins))
         .route(
             "/plugin/marketplace/categories",
             get(marketplace::list_categories),
         )
-        .route(
-            "/plugin/plugins/{code}",
-            get(marketplace::get_plugin),
-        )
+        .route("/plugin/plugins/{code}", get(marketplace::get_plugin))
         .route(
             "/plugin/plugins/{plugin_id}/versions",
             get(marketplace::get_plugin_versions),
@@ -117,10 +111,7 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "/plugin/tenant/{tenant_id}/available",
             get(tenant_plugins::get_available_plugins),
         )
-        .route(
-            "/plugins/my",
-            get(tenant_plugins::list_my_plugins),
-        )
+        .route("/plugins/my", get(tenant_plugins::list_my_plugins))
         .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:read",
         )));
@@ -164,10 +155,7 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
 
     // --- Dev / plugin owner (publish, upload) ---
     let dev = Router::new()
-        .route(
-            "/plugin/dev/plugins",
-            post(tenant_plugins::upload_plugin),
-        )
+        .route("/plugin/dev/plugins", post(tenant_plugins::upload_plugin))
         .route(
             "/plugin/dev/plugins/{code}",
             put(tenant_plugins::update_plugin),
@@ -337,10 +325,7 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- R4 registry marker (re-establishes `plugin` prefix in backendModuleSet
     // after B2 rename admin:plugin:*; never routed to in practice, scan-only) ---
     let plugin_prefix_marker = Router::new()
-        .route(
-            "/plugins/internal/marker",
-            get(|| async { "ok" }),
-        )
+        .route("/plugins/internal/marker", get(|| async { "ok" }))
         .layer(axum::middleware::from_fn(require_permission(
             "plugin-registry:dashboard:read",
         )));
