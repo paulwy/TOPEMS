@@ -14170,7 +14170,7 @@
       "schema": "scm",
       "table": "order_delay_followups",
       "rls_enabled": true,
-      "force_rls": false,
+      "force_rls": true,
       "policies": [
         {
           "name": "rls_tenant_isolation",
@@ -14582,6 +14582,42 @@
     },
     {
       "schema": "scm",
+      "table": "supplier_blacklists",
+      "rls_enabled": true,
+      "force_rls": false,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_certificates",
+      "rls_enabled": true,
+      "force_rls": false,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
       "table": "supplier_delivery_appointments",
       "rls_enabled": true,
       "force_rls": true,
@@ -14613,6 +14649,78 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_exits",
+      "rls_enabled": true,
+      "force_rls": false,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_freeze_dispositions",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_freeze_records",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((current_setting('app.rls_system'::text, true) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_freeze_reviews",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
         }
       ]
     },
@@ -14667,6 +14775,42 @@
           ],
           "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
           "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_switch_executions",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "supplier_switch_shortlists",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
         }
       ]
     },
