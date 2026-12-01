@@ -36,6 +36,37 @@ OUT_MD = ROOT / 'docs/database/status-flow-closure-2026-11-30.md'
 
 LIT = re.compile(r"\b([a-z_]+)\s*=\s*'([a-z][a-z0-9_]*)'")
 
+STMT_START = re.compile(r"\b(SELECT|UPDATE|INSERT\s+INTO|DELETE\s+FROM)\b", re.I)
+KW = re.compile(r"\b(SET|VALUES|WHERE|AND|OR|HAVING|ON|CHECK)\b", re.I)
+
+
+def _stmt_ctx(src: str, pos: int) -> str:
+    """从最近的 SQL 语句开头到命中位置。
+
+    原先用固定 900 字符窗口判“上下文提到该表”，同一函数里先后查两张表时会串味：
+    `qa_lims_instrument_data` 的扫描把后面 `qa_lims_collection_tasks` 的
+    `status = 'active'` 算成了它的泄漏。按语句截断后，归属只认本条 SQL。
+    """
+    head = src[max(0, pos - 4000):pos]
+    start = 0
+    for m in STMT_START.finditer(head):
+        start = m.start()
+    return head[start:] + src[pos:pos + 200]
+
+
+def _lit_kind(src: str, pos: int) -> str:
+    """这条 `列 = '值'` 是写还是读：看前面最近的那个 SQL 关键字。
+
+    SET / VALUES 之后是写；WHERE / AND / OR / HAVING / ON / CHECK 之后是读。
+    原实现一律记成 `writes`，于是 `WHERE status = 'calibration'` 这种统计口径的
+    读取被当成“写了集合外的值”，凭空制造泄漏。
+    """
+    last = ''
+    for m in KW.finditer(src[max(0, pos - 300):pos]):
+        last = m.group(1).upper()
+    return 'write' if last in ('SET', 'VALUES') else 'read'
+
+
 ENUM_SQL = (
     "select c.table_schema||'.'||c.table_name||'.'||c.column_name||'|'||t.typname||'|'||"
     "string_agg(e.enumlabel,',' order by e.enumsortorder) "
@@ -188,11 +219,11 @@ def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[
     """(生产泄漏, 测试泄漏)。生产泄漏是真缺陷；测试里的字面量只是用例数据。"""
     owner = item['owner']
     if not owner:
-        return ['<owner 未知，跳过扫描>'], [], []
+        return ['<owner 未知，跳过扫描>'], [], [], []
     if owner not in src_cache:
         base = ROOT / 'svc' / owner
         src_cache[owner] = [(rel(p), read(p)) for p in walk_rs(base)] if base.is_dir() else []
-    prod, test, ind = [], [], []
+    prod, test, ind, reads = [], [], [], []
     pat_ind = indirect(item['column'])
     seen: set[str] = set()
     for path, src in src_cache[owner]:
@@ -207,27 +238,33 @@ def scan(item: dict, src_cache: dict[str, list[tuple[str, str]]]) -> tuple[list[
         for m in LIT.finditer(src):
             if m.group(1) != item['column']:
                 continue
-            ctx = src[max(0, m.start() - 900):m.start() + 200]
+            ctx = _stmt_ctx(src, m.start())
             if not re.search(rf"\b{re.escape(item['table'])}\b", ctx):
                 continue
             v = m.group(2)
             if v in item['allowed']:
                 continue
             line = src[:m.start()].count('\n') + 1
+            if _lit_kind(src, m.start()) == 'read':
+                # 读值不是泄漏：按口径「迁移边 ∪ INSERT 值 ∪ 读值」，读到的值本就合法。
+                hit = f'{path}:{line} reads {v}'
+                if hit not in reads:
+                    reads.append(hit)
+                continue
             hit = f'{path}:{line} writes {v}'
             if v in seen:
                 continue
             seen.add(v)
             (test if is_test else prod).append(hit)
-    return prod, test, ind
+    return prod, test, ind, reads
 
 
 def build() -> tuple[list[dict], str]:
     cache: dict[str, list[tuple[str, str]]] = {}
     rows = []
     for it in candidates():
-        prod, test, ind = scan(it, cache)
-        rows.append({**it, 'prod_leak': prod, 'test_leak': test, 'indirect': ind,
+        prod, test, ind, reads = scan(it, cache)
+        rows.append({**it, 'prod_leak': prod, 'test_leak': test, 'indirect': ind, 'reads': reads,
                      # 有 enum 兜底的列不算「值集只来自测试」：值域是库类型定的，
                      # 流转边只是它的子集。
                      'closed': (not it['test_only'] or bool(it.get('enum'))) and not prod and not ind})
@@ -244,7 +281,9 @@ def build() -> tuple[list[dict], str]:
          f'- 枚举兜底 **{len(enum_covered)} 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定',
          f'- 值集只来自测试 **{len(test_only)} 列**：集合本身不可信，先别签',
          f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入',
-         f'- 有参数化写入口 **{len(mid)} 列**：值在运行期才定（`SET col = $1`），闭合证不了', '',
+         f'- 有参数化写入口 **{len(mid)} 列**：值在运行期才定（`SET col = $1`），闭合证不了',
+         f"- 只读过滤值 **{sum(len(r.get('reads') or []) for r in rows)} 处**："
+         "`WHERE 列 = 'x'` 是读不是写，不算泄漏", '',
          '## 闭合（可进候选）', '',
          '| 列 | 值集 | 依据服务 | 测试里出现集合外值 |', '| --- | --- | --- | --- |']
     for r in closed:

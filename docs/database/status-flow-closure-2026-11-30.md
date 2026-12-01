@@ -2,11 +2,12 @@
 
 对 `status-flow-design` 里有值集的 12 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
-- 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
+- 闭合 **6 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
 - 枚举兜底 **1 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
 - 值集只来自测试 **2 列**：集合本身不可信，先别签
-- 生产泄漏 **1 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
-- 有参数化写入口 **2 列**：值在运行期才定（`SET col = $1`），闭合证不了
+- 生产泄漏 **0 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
+- 有参数化写入口 **3 列**：值在运行期才定（`SET col = $1`），闭合证不了
+- 只读过滤值 **10 处**：`WHERE 列 = 'x'` 是读不是写，不算泄漏
 
 ## 闭合（可进候选）
 
@@ -15,6 +16,7 @@
 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | `analytics` | — |
 | `communication.core_notification_deliveries.status` | `failed`, `pending` | `communication` | — |
 | `communication.core_notification_subscriptions.status` | `active`, `paused` | `communication` | — |
+| `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `lims` | — |
 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `lims` | — |
 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `lims` | — |
 
@@ -33,13 +35,7 @@
 | 列 | 测试里抽到的值集 | 依据服务 | 生产代码里实际出现的值 |
 | --- | --- | --- | --- |
 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | `mes` | — |
-| `mes.quality_records.quality_status` | `fail`, `pass` | `mes` | `rejected` |
-
-## 生产泄漏（先定这些值去留）
-
-| 列 | 已有值集 | 生产代码里的值 |
-| --- | --- | --- |
-| `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `svc/lims/src/modules/statistics.rs:156 writes calibration`<br>`svc/lims/src/modules/statistics.rs:164 writes maintenance`<br>`svc/lims/src/modules/statistics.rs:172 writes disabled` |
+| `mes.quality_records.quality_status` | `fail`, `pass` | `mes` | — |
 
 ## 有参数化写入口（闭合不可证）
 
@@ -49,6 +45,7 @@
 | --- | --- | --- |
 | `bi.analytics_datasources.status` | `active`, `running` | `svc/analytics/src/modules/bi/datasource.rs:939 SET status = <运行期值>` |
 | `core.core_plugin_instances.runtime_status` | `offline`, `running`, `stopped` | `svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>` |
+| `lims.qa_lims_instrument_data.status` | `collected`, `pending` | `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>` |
 
 **这 2 列的实参都直接来自请求体，不是内部分支**，所以不是「再扫一遍」能定的：
 

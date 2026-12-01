@@ -17,6 +17,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -36,6 +37,7 @@
    "indirect": [
     "svc/analytics/src/modules/bi/datasource.rs:939 SET status = <运行期值>"
    ],
+   "reads": [],
    "closed": false
   },
   {
@@ -67,6 +69,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -84,6 +87,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -101,6 +105,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -121,6 +126,7 @@
    "indirect": [
     "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>"
    ],
+   "reads": [],
    "closed": false
   },
   {
@@ -135,14 +141,18 @@
    "enum": null,
    "test_only": false,
    "owner": "lims",
-   "prod_leak": [
-    "svc/lims/src/modules/statistics.rs:156 writes calibration",
-    "svc/lims/src/modules/statistics.rs:164 writes maintenance",
-    "svc/lims/src/modules/statistics.rs:172 writes disabled"
-   ],
+   "prod_leak": [],
    "test_leak": [],
    "indirect": [],
-   "closed": false
+   "reads": [
+    "svc/lims/src/modules/statistics.rs:156 reads calibration",
+    "svc/lims/src/modules/statistics.rs:164 reads maintenance",
+    "svc/lims/src/modules/statistics.rs:172 reads disabled",
+    "svc/lims/src/modules/dashboard.rs:140 reads calibration",
+    "svc/lims/src/modules/dashboard.rs:148 reads maintenance",
+    "svc/lims/src/modules/dashboard.rs:156 reads disabled"
+   ],
+   "closed": true
   },
   {
    "key": "lims.qa_lims_instrument_data.status",
@@ -156,14 +166,14 @@
    "enum": null,
    "test_only": false,
    "owner": "lims",
-   "prod_leak": [
-    "svc/lims/src/modules/instrument_data/statistics.rs:50 writes parsed",
-    "svc/lims/src/modules/instrument_data/statistics.rs:57 writes parse_failed",
-    "svc/lims/src/modules/instrument_data/statistics.rs:76 writes active"
-   ],
+   "prod_leak": [],
    "test_leak": [],
    "indirect": [
     "svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>"
+   ],
+   "reads": [
+    "svc/lims/src/modules/instrument_data/statistics.rs:50 reads parsed",
+    "svc/lims/src/modules/instrument_data/statistics.rs:57 reads parse_failed"
    ],
    "closed": false
   },
@@ -184,6 +194,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -201,6 +212,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": true
   },
   {
@@ -218,6 +230,7 @@
    "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [],
    "closed": false
   },
   {
@@ -232,14 +245,16 @@
    "enum": null,
    "test_only": true,
    "owner": "mes",
-   "prod_leak": [
-    "svc/mes/src/modules/anomaly_detection.rs:1206 writes rejected"
-   ],
+   "prod_leak": [],
    "test_leak": [],
    "indirect": [],
+   "reads": [
+    "svc/mes/src/modules/anomaly_detection.rs:1206 reads rejected",
+    "svc/mes/src/modules/anomaly_detection.rs:1513 reads rejected"
+   ],
    "closed": false
   }
  ],
- "closed": 6,
- "leak": 6
+ "closed": 7,
+ "leak": 5
 }
