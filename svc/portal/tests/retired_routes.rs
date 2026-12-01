@@ -70,10 +70,7 @@ fn openapi_no_longer_advertises_retired_paths() {
         .iter()
         .filter(|p| RETIRED_PREFIXES.iter().any(|pre| p.starts_with(pre)))
         .collect();
-    assert!(
-        leaked.is_empty(),
-        "OpenAPI 仍在宣称已退役路径：{leaked:?}"
-    );
+    assert!(leaked.is_empty(), "OpenAPI 仍在宣称已退役路径：{leaked:?}");
 }
 
 /// 保留的路由与 GraphQL 必须仍在契约里——防「一刀切」误删。
