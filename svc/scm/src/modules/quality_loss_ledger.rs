@@ -76,7 +76,6 @@ fn ratio(numerator: f64, denominator: f64) -> Option<f64> {
 /// 说明：退货/让步本身就是不合格的一种去向，所以不再重复扣"不合格"的分，
 /// 只扣它们带来的额外损失——退货有运输与交期成本，让步有隐性质量风险。
 /// 没有检验样本时返回 `None`，不要用一个没有数据支撑的分数去误导评估。
-#[must_use]
 pub fn suggested_quality_score(
     inspected: f64,
     failed: f64,
@@ -249,7 +248,7 @@ pub async fn quality_loss_overview(
          ORDER BY COALESCE(sum(i.failed_quantity), 0) DESC"
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(i32::try_from(days).unwrap_or(i32::MAX))
     .bind(supplier_filter)
     .fetch_all(&mut scope)
     .await;
@@ -283,7 +282,7 @@ pub async fn quality_loss_overview(
          LIMIT 50"
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(i32::try_from(days).unwrap_or(i32::MAX))
     .bind(supplier_filter)
     .fetch_all(&mut scope)
     .await;
@@ -308,7 +307,7 @@ pub async fn quality_loss_overview(
          GROUP BY supplier_id"
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(i32::try_from(days).unwrap_or(i32::MAX))
     .bind(supplier_filter)
     .fetch_all(&mut scope)
     .await;

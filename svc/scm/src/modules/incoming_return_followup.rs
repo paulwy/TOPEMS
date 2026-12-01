@@ -74,7 +74,6 @@ pub fn can_followup(return_status: &str) -> bool {
 }
 
 /// 补发数量校验：必须为正，且不能超过退货量。
-#[must_use]
 pub fn validate_replacement(quantity: f64, return_quantity: f64) -> Result<(), &'static str> {
     if quantity <= 0.0 {
         return Err("补发数量必须大于 0");
@@ -86,7 +85,6 @@ pub fn validate_replacement(quantity: f64, return_quantity: f64) -> Result<(), &
 }
 
 /// 扣款金额校验：必须为正。
-#[must_use]
 pub fn validate_deduction(amount: f64) -> Result<(), &'static str> {
     if amount <= 0.0 {
         return Err("扣款金额必须大于 0");
@@ -343,7 +341,7 @@ pub async fn list_all_followups(
             return ApiResponse::from(TopemsError::internal("查询退货后续失败", e));
         }
     };
-    let count = count.unwrap_or(rows.len() as i64);
+    let count = count.unwrap_or_else(|| i64::try_from(rows.len()).unwrap_or(i64::MAX));
     let summary = summary.unwrap_or(FollowupSummary {
         replacements: 0,
         deducted_amount: 0.0,

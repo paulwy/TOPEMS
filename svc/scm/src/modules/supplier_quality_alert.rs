@@ -86,7 +86,6 @@ pub fn recalc_overall(quality: f64, delivery: f64, price: f64, service: f64) -> 
 }
 
 /// 建议分与已记录分的差距；任一侧无值时返回 `None`（无法比较，不要造一个差值）。
-#[must_use]
 pub fn score_gap(suggested: Option<f64>, recorded: Option<f64>) -> Option<f64> {
     match (suggested, recorded) {
         (Some(s), Some(r)) => Some(round1(s - r)),
@@ -251,7 +250,7 @@ pub async fn alert_overview(
     let mut summary = AlertSummary {
         days,
         threshold,
-        suppliers: quality_rows.len() as i64,
+        suppliers: i64::try_from(quality_rows.len()).unwrap_or(i64::MAX),
         critical: 0,
         warning: 0,
         ok: 0,
@@ -261,7 +260,7 @@ pub async fn alert_overview(
 
     let mut rows = Vec::with_capacity(quality_rows.len());
     let mut gap_sum = 0.0;
-    let mut gap_count = 0i64;
+    let mut gap_count = 0u32;
 
     for q in quality_rows {
         let (supplier_id, matched_by_name) = match q.supplier_id.clone() {
@@ -345,7 +344,7 @@ pub async fn alert_overview(
     });
 
     if gap_count > 0 {
-        summary.avg_gap = Some(round1(gap_sum / gap_count as f64));
+        summary.avg_gap = Some(round1(gap_sum / f64::from(gap_count)));
     }
 
     ApiResponse::success(AlertOverview { summary, rows }, "查询成功")
@@ -385,7 +384,7 @@ async fn load_supplier_quality(
          GROUP BY n.supplier_id, n.supplier_name"
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(i32::try_from(days).unwrap_or(i32::MAX))
     .fetch_all(&mut *scope)
     .await?;
 
@@ -531,12 +530,9 @@ pub async fn sync_quality_score(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let sid = match Uuid::parse_str(&supplier_id) {
-        Ok(v) => v,
-        Err(_) => {
-            return ApiResponse::from(TopemsError::ValidationFailed("供应商 ID 不合法".into()))
-        }
-    };
+    if Uuid::parse_str(&supplier_id).is_err() {
+        return ApiResponse::from(TopemsError::ValidationFailed("供应商 ID 不合法".into()));
+    }
 
     let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
