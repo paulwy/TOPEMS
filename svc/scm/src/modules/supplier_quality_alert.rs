@@ -543,7 +543,8 @@ pub async fn sync_quality_score(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }

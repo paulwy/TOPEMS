@@ -503,7 +503,8 @@ pub async fn create_followup(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }
@@ -832,7 +833,8 @@ pub async fn waive_followup(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+    if let Err(e) =
+        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }
