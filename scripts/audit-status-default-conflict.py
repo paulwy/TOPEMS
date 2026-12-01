@@ -77,10 +77,42 @@ def scan() -> list[dict]:
     return out
 
 
+PROBE_SETUP = ("DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+               "CREATE SCHEMA probe_tmp;"
+               "CREATE TABLE probe_tmp.probe_tbl("
+               "status text DEFAULT 'zzz',"
+               "constraint probe_tbl_status_sc check (status in ('a','b')));")
+PROBE_TEARDOWN = "DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+
+
+def probe() -> int:
+    """反证：造一条 DEFAULT 'zzz' 但 CHECK 只允许 a/b 的列，--check 必须判红。"""
+    r0 = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', PROBE_SETUP],
+                        capture_output=True, text=True)
+    if r0.returncode != 0:
+        raise SystemExit(f'probe 准备失败：{r0.stderr.strip()}')
+    try:
+        r = subprocess.run([sys.executable, __file__, '--check'],
+                           capture_output=True, text=True)
+        hit = 'probe_tbl' in (r.stdout + r.stderr)
+        ok = r.returncode == 1 and hit
+        print(f"[probe] 注入 probe_tmp.probe_tbl(status DEFAULT 'zzz' / CHECK in a,b) → "
+              f'rc={r.returncode} 命中={hit}：{"判红正确" if ok else "判据失灵"}')
+        return 0 if ok else 1
+    finally:
+        subprocess.run(['psql', '-d', 'topems_prod', '-tAc', PROBE_TEARDOWN],
+                       capture_output=True, text=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe', action='store_true',
+                    help='反证：临时造默认值越界列，断言 --check 判红后清理')
     args = ap.parse_args()
+
+    if args.probe:
+        return probe()
 
     rows = scan()
     live = [r for r in rows if r['key'] not in EXEMPT]

@@ -57,10 +57,40 @@ def psql(sql: str) -> list[str]:
     return [l for l in r.stdout.splitlines() if l.strip()]
 
 
+PROBE_SETUP = ("DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+               "CREATE SCHEMA probe_tmp;"
+               "CREATE TABLE probe_tmp._deprecated_probe(id int);"
+               "INSERT INTO probe_tmp._deprecated_probe VALUES (1);")
+PROBE_TEARDOWN = "DROP SCHEMA IF EXISTS probe_tmp CASCADE;"
+
+
+def probe() -> int:
+    """反证：真库里造一张「有 1 行的废弃表」，--check 必须判红，然后清理。
+
+    绿的探针只证明「当前库干净」，证明不了「库里脏了它会喊」。
+    """
+    psql(PROBE_SETUP)
+    try:
+        r = subprocess.run([sys.executable, __file__, '--check'],
+                           capture_output=True, text=True)
+        hit = '_deprecated_probe' in (r.stdout + r.stderr)
+        ok = r.returncode == 1 and hit
+        print(f'[probe] 注入 probe_tmp._deprecated_probe(1 行) → rc={r.returncode} '
+              f'命中={hit}：{"判红正确" if ok else "判据失灵"}')
+        return 0 if ok else 1
+    finally:
+        psql(PROBE_TEARDOWN)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe', action='store_true',
+                    help='反证：临时造违规对象，断言 --check 判红后清理')
     args = ap.parse_args()
+
+    if args.probe:
+        return probe()
 
     fails: list[str] = []
 

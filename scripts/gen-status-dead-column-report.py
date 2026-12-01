@@ -391,22 +391,60 @@ def render(rows: list[dict]) -> str:
     return '\n'.join(L)
 
 
+def probe() -> int:
+    """反证：把报告副本里的一列判定改掉，--check 必须报「判定漂移」。
+
+    只改临时副本（--report），真实报告一个字节都不动——门禁的反证本身
+    不能变成对受保护数据的写操作。
+    """
+    import tempfile
+
+    if not OUT_JSON.exists():
+        print('[probe] 真实报告不存在，先 --write', file=sys.stderr)
+        return 1
+    data = json.loads(OUT_JSON.read_text(encoding='utf-8'))
+    if not data.get('rows'):
+        print('[probe] 报告无 rows，无法构造漂移', file=sys.stderr)
+        return 1
+    flipped = json.loads(json.dumps(data))
+    target = flipped['rows'][0]
+    target['verdict'] = '__probe_flipped__'
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = Path(tmp) / 'bad.json'
+        bad.write_text(json.dumps(flipped, ensure_ascii=False), encoding='utf-8')
+        r = subprocess.run([sys.executable, __file__, '--check', '--report', str(bad)],
+                           capture_output=True, text=True)
+        hit = '判定漂移' in (r.stdout + r.stderr) and target['key'] in (r.stdout + r.stderr)
+        ok = r.returncode == 1 and hit
+        print(f"[probe] 改坏 {target['key']} 的判定 → rc={r.returncode} 命中={hit}："
+              f'{"判红正确" if ok else "判据失灵"}')
+        return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--probe', action='store_true',
+                    help='反证：拿一份改坏的报告副本跑 --check，断言判红（不碰真实报告）')
+    ap.add_argument('--report', type=str, default=None,
+                    help='--check 比对的报告路径（默认 docs/database/status-dead-columns-2026-11-30.json）')
     a = ap.parse_args()
+
+    if a.probe:
+        return probe()
 
     rows = collect()
     md = render(rows)
     payload = json.dumps({'generated': '2026-11-30', 'rows': rows}, ensure_ascii=False, indent=2) + '\n'
 
     if a.check:
-        if not OUT_JSON.exists():
+        report = Path(a.report) if a.report else OUT_JSON
+        if not report.exists():
             print('[dead-columns] FAIL 缺报告，先跑 --write', file=sys.stderr)
             return 1
         old = {r['key']: r['verdict'] for r in
-               json.loads(OUT_JSON.read_text(encoding='utf-8'))['rows']}
+               json.loads(report.read_text(encoding='utf-8'))['rows']}
         new = {r['key']: r['verdict'] for r in rows}
         # 只比判定，不比整篇 md：报告里有表行数，而生产库行数随时在变，
         # 拿整篇文本比对会让这条门禁天天假 FAIL。
