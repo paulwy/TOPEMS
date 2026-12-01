@@ -153,16 +153,16 @@
 值集：`pending`
 
 迁移边：
-- 任意 → `pending` ← `svc/communication/src/notification.rs:6078` · `retry_delivery()`
-- failed → `pending` ← `svc/communication/src/notification.rs:6437` · `retry_all_failed()`
+- 任意 → `pending` ← `svc/communication/src/notification.rs:6082` · `retry_delivery()`
+- failed → `pending` ← `svc/communication/src/notification.rs:6441` · `retry_all_failed()`
 
 ### `communication.core_notification_subscriptions.status`
 
 值集：`paused`、`active`
 
 迁移边：
-- 任意 → `paused` ← `svc/communication/src/notification.rs:5369` · `pause_subscription()`
-- 任意 → `active` ← `svc/communication/src/notification.rs:5441` · `resume_subscription()`
+- 任意 → `paused` ← `svc/communication/src/notification.rs:5373` · `pause_subscription()`
+- 任意 → `active` ← `svc/communication/src/notification.rs:5445` · `resume_subscription()`
 
 ### `communication.notification_channels.status`
 
