@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { Ban, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
+import { Ban, Clock, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -16,6 +16,7 @@ import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialo
 import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrityDialog';
 import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
 import OrderFulfillmentDialog from '@/components/scm/OrderFulfillmentDialog';
+import OrderDelayDialog from '@/components/scm/OrderDelayDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -135,6 +136,7 @@ export default function ScmPurchaseOrderPage() {
   const [integrityOpen, setIntegrityOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
+  const [delayOpen, setDelayOpen] = useState(false);
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -297,6 +299,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.order_fulfillment.k39')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<Clock size={16} />}
+                onClick={() => setDelayOpen(true)}
+              >
+                {i18n.t('scm.order_delay.k55')}
+              </Button>
             </Stack>
           </>
         }
@@ -324,6 +334,16 @@ export default function ScmPurchaseOrderPage() {
           void queryClient.invalidateQueries();
         }}
       />
+
+      {delayOpen ? (
+        <OrderDelayDialog
+          open
+          onClose={() => setDelayOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       {fulfillmentOpen ? (
         <OrderFulfillmentDialog
