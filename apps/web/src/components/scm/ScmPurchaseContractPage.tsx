@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
-import { Ban, BarChart3, CheckCircle2, FileCheck, List, RotateCcw, Send, XCircle } from 'lucide-react';
+import { Ban, BarChart3, CheckCircle2, FileCheck, Gauge, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import {
   Alert,
   Box,
@@ -24,6 +24,7 @@ import type { PurchaseContract, ExecutionSummary } from '@/api/scm';
 import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsDialog';
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
 import ContractCoverageDialog from '@/components/scm/ContractCoverageDialog';
+import ContractQuotaDialog from '@/components/scm/ContractQuotaDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,11 +36,14 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseContracts);
 /** 头部：执行总览 + 合同覆盖体检入口（T132） */
 const ContractHeader: React.FC = () => {
   const [coverageOpen, setCoverageOpen] = useState(false);
+  const [quotaOpen, setQuotaOpen] = useState(false);
   const queryClient = useQueryClient();
+  const refreshStats = () =>
+    void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_CONTRACTS });
   return (
     <Stack spacing={1.5}>
       <StatsCards />
-      <Stack direction='row' sx={{ justifyContent: 'flex-end' }}>
+      <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end' }}>
         <Button
           size='small'
           variant='outlined'
@@ -48,16 +52,31 @@ const ContractHeader: React.FC = () => {
         >
           {i18n.t('scm.contract_coverage.k0')}
         </Button>
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<Gauge size={16} />}
+          onClick={() => setQuotaOpen(true)}
+        >
+          {i18n.t('scm.contract_quota.k0')}
+        </Button>
       </Stack>
+      {quotaOpen ? (
+        <ContractQuotaDialog
+          open
+          onClose={() => {
+            setQuotaOpen(false);
+            refreshStats();
+          }}
+        />
+      ) : null}
       {coverageOpen ? (
         <ContractCoverageDialog
           open
           onClose={() => {
             setCoverageOpen(false);
             // 挂了合同之后执行总览（已下单金额 / 未挂合同订单）要跟着变
-            void queryClient.invalidateQueries({
-              queryKey: QUERY_KEYS.SCM.PURCHASE_CONTRACTS,
-            });
+            refreshStats();
           }}
         />
       ) : null}
