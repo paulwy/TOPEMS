@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
-import { Ban, BarChart3, CheckCircle2, List, RotateCcw, Send, XCircle } from 'lucide-react';
+import { Ban, BarChart3, CheckCircle2, FileCheck, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import {
   Alert,
   Box,
@@ -23,6 +23,7 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseContract, ExecutionSummary } from '@/api/scm';
 import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsDialog';
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
+import ContractCoverageDialog from '@/components/scm/ContractCoverageDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -30,6 +31,39 @@ import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
 
 const apiAdapter = createCrudPageAdapter(scmApi.purchaseContracts);
+
+/** 头部：执行总览 + 合同覆盖体检入口（T132） */
+const ContractHeader: React.FC = () => {
+  const [coverageOpen, setCoverageOpen] = useState(false);
+  const queryClient = useQueryClient();
+  return (
+    <Stack spacing={1.5}>
+      <StatsCards />
+      <Stack direction='row' sx={{ justifyContent: 'flex-end' }}>
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<FileCheck size={16} />}
+          onClick={() => setCoverageOpen(true)}
+        >
+          {i18n.t('scm.contract_coverage.k0')}
+        </Button>
+      </Stack>
+      {coverageOpen ? (
+        <ContractCoverageDialog
+          open
+          onClose={() => {
+            setCoverageOpen(false);
+            // 挂了合同之后执行总览（已下单金额 / 未挂合同订单）要跟着变
+            void queryClient.invalidateQueries({
+              queryKey: QUERY_KEYS.SCM.PURCHASE_CONTRACTS,
+            });
+          }}
+        />
+      ) : null}
+    </Stack>
+  );
+};
 
 /** 合同执行总览（T56）：合同额 / 已下单额 / 执行率 / 未挂合同订单 */
 const StatsCards: React.FC = () => {
@@ -299,7 +333,7 @@ export default function ScmPurchaseContractPage() {
         schema={purchaseContractWizardSchema as EntitySchema & SchemaExtensions}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
-        headerContent={<StatsCards />}
+        headerContent={<ContractHeader />}
         rowActionGuard={rowActionGuard}
         breadcrumbs={[
           { label: t('scm.scm_purchase_contract_page.k1') },
