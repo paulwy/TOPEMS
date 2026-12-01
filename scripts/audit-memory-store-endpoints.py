@@ -213,7 +213,8 @@ def selftest() -> int:
 
 MOD_DIR = PORTAL_SRC / "modules"
 SQL_RE = re.compile(r"sqlx::query|query_scalar|\.fetch_all\(|\.fetch_one\(|\.fetch_optional\(")
-LOCK_RE = re.compile(r"(?:Mutex|RwLock)<")
+LOCK_RE = re.compile(r"(?:Mutex|RwLock|OnceLock)<")
+HTTP_RE = re.compile(r"http_client|reqwest::|erp_base_url\(|base_url\(\)")
 
 
 def module_paths(module: str) -> list[Path]:
@@ -231,6 +232,7 @@ def module_metrics(module: str) -> dict:
     lines = 0
     sql = 0
     locks = 0
+    http = 0
     for p in paths:
         try:
             text = p.read_text(encoding="utf-8", errors="ignore")
@@ -239,7 +241,8 @@ def module_metrics(module: str) -> dict:
         lines += text.count("\n") + 1
         sql += len(SQL_RE.findall(text))
         locks += len(LOCK_RE.findall(text))
-    return {"lines": lines, "files": len(paths), "sql": sql, "locks": locks}
+        http += len(HTTP_RE.findall(text))
+    return {"lines": lines, "files": len(paths), "sql": sql, "locks": locks, "http": http}
 
 
 def collect_all_modules(routes: list) -> list[str]:
@@ -268,8 +271,12 @@ def evaluate_all(routes: list, front: list, others: list) -> list[dict]:
             verdict = "GraphQL·活" if gql else "无 HTTP 入口"
         elif fhits or ohits:
             verdict = "有调用方"
-        else:
+        elif meta["http"] > 0:
+            verdict = "BFF 转发·零消费"
+        elif meta["locks"] > 0:
             verdict = "内存态·零消费" if not gql else "内存态·零消费（GraphQL 复用）"
+        else:
+            verdict = "纯静态·零消费"
         rows.append(
             {
                 "module": m,
@@ -277,6 +284,7 @@ def evaluate_all(routes: list, front: list, others: list) -> list[dict]:
                 "files": meta["files"],
                 "sql": meta["sql"],
                 "locks": meta["locks"],
+                "http": meta["http"],
                 "rest_endpoints": len(eps),
                 "front_refs": len(fhits),
                 "other_refs": len(ohits),
@@ -289,25 +297,108 @@ def evaluate_all(routes: list, front: list, others: list) -> list[dict]:
 
 def render_all_md(rows: list[dict]) -> str:
     total_ep = sum(r["rest_endpoints"] for r in rows)
-    dead = [r for r in rows if r["verdict"].startswith("内存态·零消费")]
+    dead = [r for r in rows if "零消费" in r["verdict"]]
     dead_ep = sum(r["rest_endpoints"] for r in dead)
+    mem = [r for r in dead if r["verdict"].startswith("内存态")]
+    bff = [r for r in dead if r["verdict"].startswith("BFF")]
+    st = [r for r in dead if r["verdict"].startswith("纯静态")]
     sql_mods = [r for r in rows if r["sql"] > 0]
     out = [
         f"portal 全量 {total_ep} 个 HTTP 端点 / {len(rows)} 个模块；"
-        f"内存态·零消费 {len(dead)} 个模块 / **{dead_ep} 个端点**；"
+        f"零消费 {len(dead)} 个模块 / **{dead_ep} 个端点**"
+        f"（内存态 {len(mem)} / BFF 转发 {len(bff)} / 纯静态 {len(st)}）；"
         f"有库访问 {len(sql_mods)} 个模块。",
         "",
-        "| 模块 | 行数 | SQL | 端点 | 前端 | 其他服务 | GraphQL | 判读 |",
-        "|---|---:|---:|---:|---:|---:|---:|---|",
+        "| 模块 | 行数 | SQL | HTTP | 端点 | 前端 | 其他服务 | GraphQL | 判读 |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in sorted(rows, key=lambda x: (-x["rest_endpoints"], x["module"])):
         if not r["rest_endpoints"] and r["verdict"] in ("无 HTTP 入口",):
             continue
         out.append(
-            f"| `{r['module']}` | {r['lines']:,} | {r['sql']} | {r['rest_endpoints']} | "
+            f"| `{r['module']}` | {r['lines']:,} | {r['sql']} | {r['http']} | {r['rest_endpoints']} | "
             f"{r['front_refs']} | {r['other_refs']} | {r['graphql_refs']} | {r['verdict']} |"
         )
     return "\n".join(out)
+
+
+FN_START = re.compile(r"^\s*pub (?:async )?fn (\w+)", re.M)
+WRITE_CALL = re.compile(r"\.(?:push|insert|extend|entry|append|remove|clear|retain)\s*\(")
+
+
+def module_writers(module: str) -> list[str]:
+    """模块内会写内存 store 的 pub fn（排除 *_handler 包装）。"""
+    names: list[str] = []
+    for p in module_paths(module):
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        hits = list(FN_START.finditer(text))
+        for i, m in enumerate(hits):
+            name = m.group(1)
+            if name.endswith("_handler") or name.endswith("_http"):
+                continue
+            end = hits[i + 1].start() if i + 1 < len(hits) else len(text)
+            body = text[m.start():end]
+            if WRITE_CALL.search(body):
+                names.append(name)
+    return names
+
+
+def external_callers(name: str, module: str) -> list[str]:
+    """写入函数在本模块之外被谁调用。
+
+    只认两种形态，避免 `from_str` / `get_metrics` 这类通用名跨模块撞名造成假阳性：
+      1) 限定调用 `<module>::<fn>(`
+      2) 文件里 `use ...modules::<module>::` 且出现裸调用 `<fn>(`
+    """
+    out: list[str] = []
+    pat_call = re.compile(r"\b" + re.escape(name) + r"\s*\(")
+    pat_mod = re.compile(r"modules::" + re.escape(module) + r"\b")
+    pat_qual = re.compile(re.escape(module) + r"::" + re.escape(name) + r"\b")
+    for p in PORTAL_SRC.rglob("*.rs"):
+        if p.stem == module or p.parent.name == module:
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        if pat_qual.search(text) or (pat_mod.search(text) and pat_call.search(text)):
+            out.append(str(p.relative_to(ROOT)))
+    return out
+
+
+def writer_report(modules: list[str]) -> list[dict]:
+    rows: list[dict] = []
+    for m in modules:
+        writers = module_writers(m)
+        # 每个写入函数在模块外的调用点（按是否只出现在 embedded.rs 归类）
+        only_http, inner = [], []
+        for w in writers:
+            ext = external_callers(w, m)
+            if not ext:
+                only_http.append(w)
+            elif all(e == "svc/portal/src/embedded.rs" for e in ext):
+                only_http.append(w)
+            else:
+                inner.append((w, ext))
+        if not writers:
+            verdict = "无可写状态"
+        elif not inner:
+            verdict = "自循环（写入仅由自身 HTTP handler 触发）"
+        else:
+            verdict = "有内部数据源"
+        rows.append(
+            {
+                "module": m,
+                "writers": len(writers),
+                "http_only": len(only_http),
+                "inner": [{"fn": w, "callers": c[:3]} for w, c in inner],
+                "verdict": verdict,
+            }
+        )
+    return rows
 
 
 def main() -> int:
@@ -317,6 +408,23 @@ def main() -> int:
     modules = json.loads(BASELINE.read_text(encoding="utf-8"))["modules"]
     routes = parse_routes(EMBEDDED.read_text(encoding="utf-8", errors="ignore"))
     rows = evaluate(modules, routes, frontend_texts(), other_service_texts())
+
+    if "--writers" in sys.argv:
+        mods = [r["module"] for r in evaluate_all(routes, frontend_texts(), other_service_texts())
+                if r["verdict"].startswith("内存态·零消费")]
+        rows = writer_report(mods)
+        if "--json" in sys.argv:
+            print(json.dumps({"modules": rows}, ensure_ascii=False, indent=2))
+        else:
+            loop = [r for r in rows if r["verdict"].startswith("自循环")]
+            feed = [r for r in rows if r["verdict"] == "有内部数据源"]
+            print(f"内存态模块 {len(rows)} 个：自循环 {len(loop)}，有内部数据源 {len(feed)}")
+            print()
+            print("| 模块 | 写入函数 | 仅 HTTP 触发 | 判读 |")
+            print("|---|---:|---:|---|")
+            for r in rows:
+                print(f"| `{r['module']}` | {r['writers']} | {r['http_only']} | {r['verdict']} |")
+        return 0
 
     if "--all" in sys.argv:
         all_rows = evaluate_all(routes, frontend_texts(), other_service_texts())

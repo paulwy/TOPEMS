@@ -81,6 +81,7 @@ python3 scripts/audit-memory-store-endpoints.py --json      # 机器可读
 python3 scripts/audit-memory-store-endpoints.py --check     # 断言 REST 端点仍零消费
 python3 scripts/audit-memory-store-endpoints.py --selftest  # 5/5 解析与判读自证
 python3 scripts/audit-memory-store-endpoints.py --all       # portal 全量 365 条路由
+python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（启发式，见上节）
 ```
 
 `--check` 的语义：一旦某个 REST 模块出现前端或其他服务调用方，就判红——这时该模块不能再按
@@ -88,38 +89,57 @@ python3 scripts/audit-memory-store-endpoints.py --all       # portal 全量 365 
 
 ## 全量口径（`--all`：portal 全部 365 条路由）
 
-把范围从 19 个内存态模块扩到 portal 全部 64 个模块，形状比预想的更集中：
+把范围扩到 portal 全部 64 个模块后，340 个零消费端点要按「数据从哪来」再分三类——
+只数「0 条 SQL」会得出错误结论：0 SQL 既可能是内存 store，也可能是 HTTP 转发。
 
 | 类别 | 模块数 | 端点数 | 说明 |
 |---|---:|---:|---|
-| 内存态·零消费 | 25 | **340** | 0 条 SQL，前端与其他服务引用 0；13 个是主表 REST 模块、4 个本次补盘、8 个演示型小模块 |
-| 有库访问 | 8 | 25 | 端点最多的 `help`(10)、`dashboard`(5)、`todos`(4)、`quick_actions`(4)、`aggregation`(2) |
-| 无 HTTP 入口（GraphQL 侧） | 31 | 0 | `graphql_*` / `query_governance` / `rate_limiting` 等，挂在 `/api/portal/graphql` |
+| 内存态（Mutex / OnceLock store） | 17 | 313 | 19 模块基线里的 13 个 + 本次补盘的 4 个 |
+| BFF 转发（HTTP 调下游） | 3 | 12 | `announcements`(19 处 http_client→ERP) / `notifications` / `search` |
+| 纯静态（无 store、无 HTTP） | 5 | 17 | `monitoring` / `navigation` / `settings` / `services` / `user` |
 
-关键数字：**365 条路由中，前端引用 0 条**。唯一一处「其他服务引用」是
-`svc/unified-core/src/routes/mod.rs:14` 的注释（说明 help 已迁到 portal），不是调用。
+> 修正：本文件早先把这 8 个小模块一律写成「只写内存，重启即丢」，是错的。
+> `announcements` 实际是 `POST {erp}/api/erp/announcements` 的代理，不持有数据；
+> `monitoring/navigation/services/settings/user` 是纯常量返回，连内存都不写。
+> 它们的共同点只有一条：**都不拥有数据**，且端点零消费。
 
-本次补盘的 6 个模块（66 端点）与 19 个基线同族，全部 0 SQL：
+本次补盘的 4 个模块（66 端点）全部是内存态、0 SQL：
 
-| 模块 | 行数 | 端点 | 数据来源 |
+| 模块 | 行数 | 端点 | store |
 |---|---:|---:|---|
-| `gateway_monitoring` | 2,032 | 22 | `Mutex<Vec<Metric>>` 全局 store |
+| `gateway_monitoring` | 2,032 | 22 | `Mutex<Vec<Metric>>` |
 | `gateway_security` | 1,988 | 19 | `GatewaySecurityStore`（Mutex 字段） |
 | `adaptive_execution` | 1,655 | 15 | `OnceLock` + `Mutex` 内层 |
 | `schema_versioning` | 1,660 | 10 | 目录 6 文件，纯计算 + 内存 types |
 
-另外 8 个是「演示型」小模块，端点数少但形态一样：`announcements`(7) / `monitoring`(5) /
-`navigation`(5) / `settings`(5) / `notifications`(3) / `search`(2) / `services`(1) / `user`(1)。
-它们的名字恰好是门户首页最常用的功能区，但全部 0 SQL——公告、通知、用户设置、全局搜索
-都只写内存，进程重启即丢。
+`gateway_monitoring` 的单模块闭环：22 个端点里含**两个写入端点**
+（`POST .../gateway-monitoring/metrics` → `record_metric`，`POST .../traces` → `start_trace`），
+而这两个函数在模块外的调用点为零——`graphql_persisted_queries.rs` 里的 `start_trace`
+来自 `graphql_monitoring`，不是它。端点零消费 → 无人写入 → 读取端点恒返回空集。
+这不是「数据存在但没人查」，是「数据根本不会产生」。
 
-`gateway_monitoring` 值得单说：22 条路由**全是 GET**，唯一写入方 `record_metric` 由它自己的
-POST handler 触发。端点零消费 → 没有写入 → 读取端点返回的永远是空集/默认值。
-这是「自循环」形态：数据源就是它自己的 HTTP 面。
+365 条路由里，**前端引用 0 条**。唯一一处「其他服务引用」是
+`svc/unified-core/src/routes/mod.rs:14` 的注释（说明 help 已迁到 portal），不是调用。
+
+## 写入路径分析（`--writers`，启发式）
+
+`--writers` 试图回答「这些内存 store 的写入是否只由自身 HTTP handler 触发」：
+模块内会写 store 的 pub fn（函数体内含 `.push/.insert/.extend/.entry`），再按
+「限定调用 `<module>::<fn>(`」或「文件 import 了该模块且出现裸调用」找模块外调用点。
+
+结果（25 个零消费模块）：候选自循环 6 个、有跨模块调用 12 个、无可写函数 7 个。
+
+**但这个判据只能作参考，不能作结论**：`from_str` / `as_str` / `get_metrics` 这类通用名在
+十几个模块里同名，而通配导入（`use ...::*;`）让「文件 import 了该模块 + 出现同名调用」
+条件极易满足。第一版按裸名字匹配时，25 个模块里 17 个被误判为「有内部数据源」。
+
+目前唯一逐点核对过的是 `gateway_monitoring`（上节）。其余模块的写入链路要下结论，
+只能靠编译器（`cargo check` 的 unused 检测）或运行时探针，不能靠文本。
+
 
 ## 未决
 
 1. 245 条 `.route()` 的实际删除未执行：属于代码改造，需要连带处理 handler、`openapi.d.ts` 生成物与
    GraphQL 复用边界，等退役窗口确认后再做。
-2. 全量 340 个内存态端点的写入路径未逐个确认。`gateway_monitoring` 已证明是自循环；
-   其余模块若存在同样的「写入只由自身端点触发」结构，则不仅是端点无用，连内存里的数据都不存在。
+2. 写入路径只核对了 `gateway_monitoring` 一个（确认自循环）。其余 16 个内存态模块的写入链路
+   需要编译器或运行时探针才能定论，文本启发式（`--writers`）已证明不可靠，见上节。
