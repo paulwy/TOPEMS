@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import '@testing-library/jest-dom';
 
@@ -70,6 +70,37 @@ describe('ListPageTemplate', () => {
 
     expect(screen.getByText('暂无数据')).toBeInTheDocument();
     expect(screen.getByText('当前列表为空')).toBeInTheDocument();
+  });
+
+  it('错误态传 onRefresh 时渲染带重试按钮的 ErrorState', () => {
+    const onRefresh = vi.fn();
+    renderWithRouter(
+      <ListPageTemplate
+        header={{ title: '客户管理' }}
+        columns={columns}
+        data={[]}
+        rowKey='id'
+        error='加载失败'
+        onRefresh={onRefresh}
+      />
+    );
+    expect(screen.getByText('加载失败')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button'));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('错误态未传 onRefresh 时保留裸文本条、无重试按钮', () => {
+    renderWithRouter(
+      <ListPageTemplate
+        header={{ title: '客户管理' }}
+        columns={columns}
+        data={[]}
+        rowKey='id'
+        error='加载失败'
+      />
+    );
+    expect(screen.getByText('加载失败')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });
 

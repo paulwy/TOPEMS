@@ -4,7 +4,7 @@ import styles from './ListPageTemplate.module.css';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, type PageHeaderProps } from '../layout';
 import { DataTable, type DataTableProps, type DataTableColumn } from '../data';
-import { EmptyState } from '../feedback';
+import { EmptyState, ErrorState } from '../feedback';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resolveDetailPathPattern } from '@/routes/detailPathMap';
@@ -20,6 +20,8 @@ export interface ListPageTemplateProps<T extends object> extends Omit<
   rowKey: keyof T | ((row: T) => string);
   loading?: boolean;
   error?: string | null;
+  /** 错误态重试回调；提供时错误条升级为带重试按钮的 ErrorState */
+  onRefresh?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
   emptyAction?: { label: string; onClick: () => void; icon?: React.ReactNode };
@@ -42,6 +44,7 @@ export function ListPageTemplate<T extends object>({
   rowKey,
   loading = false,
   error = null,
+  onRefresh,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -86,7 +89,9 @@ export function ListPageTemplate<T extends object>({
     >
       <PageHeader {...header} />
 
-      {error && (
+      {error && onRefresh ? (
+        <ErrorState message={error} onRetry={onRefresh} />
+      ) : error ? (
         <div
           style={{
             padding: 'var(--space-4)',
@@ -98,7 +103,7 @@ export function ListPageTemplate<T extends object>({
         >
           {error}
         </div>
-      )}
+      ) : null}
 
       {toolbar && <div className={styles.il2}>{toolbar}</div>}
 
