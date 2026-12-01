@@ -37,6 +37,8 @@ interface SupplierFreezeDialogProps {
   open: boolean;
   onClose: () => void;
   onChanged?: () => void;
+  /** 从 360 画像带过来的供应商名，打开即预选并进入冻结表单 */
+  focusName?: string | null;
 }
 
 const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info'> = {
@@ -67,6 +69,7 @@ export default function SupplierFreezeDialog({
   open,
   onClose,
   onChanged,
+  focusName,
 }: SupplierFreezeDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
@@ -114,7 +117,18 @@ export default function SupplierFreezeDialog({
       setErrorText(null);
       void load();
       void loadScmSupplierOptions()
-        .then(setOptions)
+        .then((opts) => {
+          setOptions(opts);
+          const name = focusName?.trim();
+          if (name) {
+            const hit = opts.find((o) => o.label.includes(name));
+            if (hit) {
+              setSupplier(hit);
+              setReason('');
+              setMode('freeze');
+            }
+          }
+        })
         .catch(() => setOptions([]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

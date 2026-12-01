@@ -37,6 +37,8 @@ import { useTranslation } from 'react-i18next';
 interface SupplierBlacklistDialogProps {
   open: boolean;
   onClose: () => void;
+  /** 从 360 画像带过来的供应商名，打开即筛台账、并把这家的候选拉出来 */
+  focusName?: string | null;
 }
 
 const CATEGORIES = ['quality', 'delivery', 'compliance', 'finance', 'fraud', 'other'];
@@ -52,7 +54,11 @@ const levelColor = (level: string) => {
  *
  * 上半是台账与解除，下半是新增拉黑——拉之前先看证据，别凭印象。
  */
-export default function SupplierBlacklistDialog({ open, onClose }: SupplierBlacklistDialogProps) {
+export default function SupplierBlacklistDialog({
+  open,
+  onClose,
+  focusName,
+}: SupplierBlacklistDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<BlacklistBoard | null>(null);
   const [keyword, setKeyword] = useState('');
@@ -136,10 +142,11 @@ export default function SupplierBlacklistDialog({ open, onClose }: SupplierBlack
       setReleaseTarget(null);
       setMessage(null);
       setErrorText(null);
-      setKeyword('');
+      const name = focusName?.trim() ?? '';
+      setKeyword(name);
       setStatusFilter('all');
-      void loadOptions();
-      void loadBoard('', '');
+      void loadOptions(name);
+      void loadBoard(name, '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

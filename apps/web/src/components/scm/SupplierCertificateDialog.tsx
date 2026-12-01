@@ -29,6 +29,8 @@ import { useTranslation } from 'react-i18next';
 interface SupplierCertificateDialogProps {
   open: boolean;
   onClose: () => void;
+  /** 从 360 画像带过来的供应商名，打开即筛到这家 */
+  focusName?: string | null;
 }
 
 const CERT_TYPES = ['business_license', 'quality_system', 'environmental', 'safety', 'other'];
@@ -41,10 +43,12 @@ const CERT_TYPES = ['business_license', 'quality_system', 'environmental', 'safe
 export default function SupplierCertificateDialog({
   open,
   onClose,
+  focusName,
 }: SupplierCertificateDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<CertBoard | null>(null);
   const [loading, setLoading] = useState(false);
+  const [focus, setFocus] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -80,6 +84,7 @@ export default function SupplierCertificateDialog({
       setBoard(null);
       setMessage(null);
       setErrorText(null);
+      setFocus(focusName ?? '');
       void load();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -151,6 +156,18 @@ export default function SupplierCertificateDialog({
     return <Chip size='small' variant='outlined' label={t('scm.supplier_certificate.k11')} />;
   };
 
+  const keyword = focus.trim();
+  const focusRows = board
+    ? keyword
+      ? board.rows.filter((r) => (r.supplierName ?? '').includes(keyword))
+      : board.rows
+    : [];
+  const focusMissing = board
+    ? keyword
+      ? board.missing.filter((m) => (m.supplierName ?? '').includes(keyword))
+      : board.missing
+    : [];
+
   return (
     <Dialog
       open={open}
@@ -182,6 +199,21 @@ export default function SupplierCertificateDialog({
 
             {board ? (
               <>
+                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                  <TextField
+                    size='small'
+                    label={t('scm.supplier_certificate.k41')}
+                    value={focus}
+                    onChange={(e) => setFocus(e.target.value)}
+                    sx={{ width: 260 }}
+                  />
+                  {focus.trim() ? (
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.supplier_certificate.k42', { name: focus.trim(), count: focusRows.length })}
+                    </Typography>
+                  ) : null}
+                </Stack>
+
                 <Stack direction='row' spacing={2} sx={{ flexWrap: 'wrap' }}>
                   {[
                     { label: t('scm.supplier_certificate.k3'), value: board.validCount, color: 'text.primary' },
@@ -242,7 +274,7 @@ export default function SupplierCertificateDialog({
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {board.rows.map((row) => (
+                      {focusRows.map((row) => (
                         <TableRow key={row.id} hover>
                           <TableCell sx={{ minWidth: 190 }}>
                             <Typography variant='body2' noWrap>
@@ -293,11 +325,13 @@ export default function SupplierCertificateDialog({
                           </TableCell>
                         </TableRow>
                       ))}
-                      {board.rows.length === 0 ? (
+                      {focusRows.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={7} align='center' sx={{ py: 4 }}>
                             <Typography variant='body2' color='text.secondary'>
-                              {t('scm.supplier_certificate.k27')}
+                              {keyword
+                                ? t('scm.supplier_certificate.k43', { name: keyword })
+                                : t('scm.supplier_certificate.k27')}
                             </Typography>
                           </TableCell>
                         </TableRow>
@@ -306,17 +340,17 @@ export default function SupplierCertificateDialog({
                   </Table>
                 </TableContainer>
 
-                {board.missing.length > 0 ? (
+                {focusMissing.length > 0 ? (
                   <Box>
                     <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
-                      {t('scm.supplier_certificate.k28', { count: board.missing.length })}
+                      {t('scm.supplier_certificate.k28', { count: focusMissing.length })}
                     </Typography>
                     <Typography variant='caption' color='text.secondary'>
-                      {board.missing
+                      {focusMissing
                         .slice(0, 8)
                         .map((m) => m.supplierName ?? '-')
                         .join('、')}
-                      {board.missing.length > 8 ? ' …' : ''}
+                      {focusMissing.length > 8 ? ' …' : ''}
                     </Typography>
                   </Box>
                 ) : null}

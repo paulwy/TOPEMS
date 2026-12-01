@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
 import { Ban, BarChart3, FileCheck, LogOut, Shield } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
+import type { RowAction } from '@/components/templates';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { supplierSchema } from '@/schemas/scm';
 import { masterDataApi } from '@/api/master-data';
+import { SCM_PATHS } from '@/module-configs/scm/config';
+import type { ProfileAction } from '@/api/scm/supplierProfile';
 import { useTranslation } from 'react-i18next';
 import SupplierFreezeDialog from './SupplierFreezeDialog';
 import SupplierCertificateDialog from './SupplierCertificateDialog';
@@ -19,11 +23,81 @@ const apiAdapter = createCrudPageAdapter(masterDataApi.suppliers);
 
 export default function ScmSupplierPage() {
   const { t } = useTranslation('scm');
+  const navigate = useNavigate();
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [blacklistOpen, setBlacklistOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // T99：画像动作直达——带着"这家是谁"进下一个面板，而不是让人自己再搜一遍
+  const [profileTarget, setProfileTarget] = useState<{
+    no?: string | null;
+    name?: string | null;
+  } | null>(null);
+  const [focusName, setFocusName] = useState<string | null>(null);
+
+  const openProfile = (row?: Record<string, unknown>) => {
+    if (row) {
+      const no = row.supplier_no ?? row.code ?? null;
+      setProfileTarget({
+        no: no ? String(no) : null,
+        name: row.name ? String(row.name) : null,
+      });
+    } else {
+      setProfileTarget(null);
+    }
+    setProfileOpen(true);
+  };
+
+  const customRowActions: RowAction[] = useMemo(
+    () => [
+      {
+        key: 'profile-360',
+        label: t('scm.supplier_profile.k51'),
+        icon: <BarChart3 size={16} />,
+        onClick: (row) => openProfile(row),
+      },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [t]
+  );
+
+  // 画像里的建议直接落到对应台账：能就地打开的就带供应商名过去，页面级的才跳路由
+  const handleProfileAction = (
+    action: ProfileAction,
+    supplier: { no?: string | null; name?: string | null } | null
+  ) => {
+    const name = supplier?.name ?? profileTarget?.name ?? null;
+    setProfileOpen(false);
+    switch (action.target) {
+      case 'certificate':
+        setFocusName(name);
+        setCertOpen(true);
+        return;
+      case 'freeze':
+        setFocusName(name);
+        setFreezeOpen(true);
+        return;
+      case 'blacklist':
+        setFocusName(name);
+        setBlacklistOpen(true);
+        return;
+      case 'returns':
+        navigate(SCM_PATHS.incomingReturns);
+        return;
+      case 'evaluation':
+        navigate(SCM_PATHS.supplierEvaluation);
+        return;
+      case 'products':
+        navigate(SCM_PATHS.supplierProducts);
+        return;
+      case 'orders':
+        navigate(SCM_PATHS.purchaseOrders);
+        return;
+      default:
+        return;
+    }
+  };
 
   // T90：冻结管控入口。冻结期间新建采购订单会被后端拦下，台账里能先看清在途代价。
   const headerContent = useMemo(
@@ -33,7 +107,7 @@ export default function ScmSupplierPage() {
           size='small'
           variant='contained'
           startIcon={<BarChart3 size={16} />}
-          onClick={() => setProfileOpen(true)}
+          onClick={() => openProfile()}
         >
           {t('scm.supplier_profile.k0')}
         </Button>
@@ -72,6 +146,7 @@ export default function ScmSupplierPage() {
         </Button>
       </Stack>
     ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [t]
   );
 
@@ -82,19 +157,37 @@ export default function ScmSupplierPage() {
         apiAdapter={apiAdapter}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_supplier_page.k0') }]}
         headerContent={headerContent}
+        customRowActions={customRowActions}
       />
       {freezeOpen ? (
-        <SupplierFreezeDialog open={freezeOpen} onClose={() => setFreezeOpen(false)} />
+        <SupplierFreezeDialog
+          open={freezeOpen}
+          onClose={() => setFreezeOpen(false)}
+          focusName={focusName}
+        />
       ) : null}
       {certOpen ? (
-        <SupplierCertificateDialog open={certOpen} onClose={() => setCertOpen(false)} />
+        <SupplierCertificateDialog
+          open={certOpen}
+          onClose={() => setCertOpen(false)}
+          focusName={focusName}
+        />
       ) : null}
       {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
       {blacklistOpen ? (
-        <SupplierBlacklistDialog open={blacklistOpen} onClose={() => setBlacklistOpen(false)} />
+        <SupplierBlacklistDialog
+          open={blacklistOpen}
+          onClose={() => setBlacklistOpen(false)}
+          focusName={focusName}
+        />
       ) : null}
       {profileOpen ? (
-        <SupplierProfile360Dialog open={profileOpen} onClose={() => setProfileOpen(false)} />
+        <SupplierProfile360Dialog
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          initialSupplier={profileTarget}
+          onAction={handleProfileAction}
+        />
       ) : null}
     </>
   );

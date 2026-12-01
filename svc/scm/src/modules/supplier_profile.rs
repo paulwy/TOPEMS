@@ -94,6 +94,19 @@ pub fn is_sparse(f: &Facts) -> bool {
         && f.pending_claim <= 0.0
 }
 
+/// 结论：空壳不算数、冻结中不给"健康"，其余按分数三档。
+#[must_use]
+pub fn grade_for(f: &Facts, score: i32) -> &'static str {
+    if is_sparse(f) {
+        "unknown"
+    } else if f.frozen && score >= 80 {
+        // 冻结说明已经出过事，别再用高分说它"健康"
+        "watch"
+    } else {
+        grade_of(score)
+    }
+}
+
 /// 三档：健康 / 观察 / 风险。
 #[must_use]
 pub fn grade_of(score: i32) -> &'static str {
@@ -114,15 +127,19 @@ pub struct Action {
     pub why: String,
     pub severity: String,
     pub entry: String,
+    /// 前端下一步能直接打开的面板：certificate / freeze / blacklist / returns /
+    /// evaluation / products / orders。页面级跳转不再靠解析 entry 文案。
+    pub target: String,
 }
 
-fn act(key: &str, title: &str, why: String, severity: &str, entry: &str) -> Action {
+fn act(key: &str, title: &str, why: String, severity: &str, entry: &str, target: &str) -> Action {
     Action {
         key: key.to_string(),
         title: title.to_string(),
         why,
         severity: severity.to_string(),
         entry: entry.to_string(),
+        target: target.to_string(),
     }
 }
 
@@ -140,6 +157,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "这家在生效黑名单里，新订单下不出去，先确认是否解除".into(),
             "high",
             "供应商页 · 供应商黑名单",
+            "blacklist",
         ));
     }
     if f.certs_expired > 0 {
@@ -149,6 +167,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             format!("{} 项资质已过期，合规上不该继续接单", f.certs_expired),
             "high",
             "供应商页 · 资质到期预警",
+            "certificate",
         ));
     } else if f.certs_expiring > 0 {
         mid.push(act(
@@ -157,6 +176,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             format!("{} 项资质 30 天内到期，续不上会转成过期", f.certs_expiring),
             "medium",
             "供应商页 · 资质到期预警",
+            "certificate",
         ));
     }
     if f.certs_total == 0 {
@@ -166,6 +186,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "一家资质都没登记，后续无法做证照体检".into(),
             "medium",
             "供应商页 · 资质到期预警",
+            "certificate",
         ));
     }
     if f.frozen {
@@ -175,6 +196,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "这家还在冻结中，订单入口处于拦截状态".into(),
             "high",
             "供应商页 · 供应商冻结管控",
+            "freeze",
         ));
     }
     if f.open_returns > 0 {
@@ -184,6 +206,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             format!("{} 张退货单没收尾，货和钱都还悬着", f.open_returns),
             "medium",
             "采购质量 · 退货管理",
+            "returns",
         ));
     }
     if f.pending_claim > 0.0 {
@@ -193,6 +216,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             format!("待处置金额 ¥{:.2}，不结掉会影响后续结算", f.pending_claim),
             "medium",
             "采购质量 · 退货后续处置",
+            "returns",
         ));
     }
     if let Some(rate) = f.on_time_rate {
@@ -206,6 +230,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
                 ),
                 "medium",
                 "供应商评估 · 交付绩效",
+                "evaluation",
             ));
         }
     }
@@ -216,6 +241,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "没有在建物料，无法参与配额分单和换供".into(),
             "low",
             "供应商页 · 供应商物料",
+            "products",
         ));
     }
     if f.inflight_count > 0 {
@@ -225,6 +251,7 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             format!("{} 张在途单还没到货，注意交期", f.inflight_count),
             "low",
             "采购管理 · 采购订单",
+            "orders",
         ));
     }
 
@@ -333,7 +360,7 @@ async fn resolve_supplier(txn: &mut sqlx::PgConnection, raw: &str) -> Result<Uui
     }
 }
 
-fn verdict_of(grade: &str, actions: &[Action]) -> String {
+fn verdict_of(grade: &str, score: i32, actions: &[Action]) -> String {
     match grade {
         "unknown" => "还没有业务数据，这个分数不作数：先补资质、补物料再看。".to_string(),
         "healthy" => {
@@ -342,6 +369,10 @@ fn verdict_of(grade: &str, actions: &[Action]) -> String {
             } else {
                 "整体健康，只有一些小事可以顺带收掉。".to_string()
             }
+        }
+        "watch" if score >= 80 => {
+            // 分数还行但结论仍降级，通常是冻结这类"状态性"问题，说清楚别让人误以为质量差
+            "分数还行，但手上有没收尾的事，按下面的顺序处理掉就能回到健康。".to_string()
         }
         "watch" => "有几处要盯，先按下面的顺序处理。".to_string(),
         _ => "风险偏多，建议先把高危项清掉再谈合作。".to_string(),
@@ -544,7 +575,9 @@ pub async fn profile(
                                 AND valid_to >= CURRENT_DATE AND valid_to < CURRENT_DATE + 30)::bigint AS expiring,
                COUNT(*) FILTER (WHERE COALESCE(status, '') = 'expired' OR valid_to < CURRENT_DATE)::bigint AS expired
         FROM scm.supplier_certificates
+        -- renewed 是续证后的归档旧证，不参与体检，否则续过证也会算成过期
         WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+          AND COALESCE(status, '') <> 'renewed'
         "#
     ))
     .bind(supplier)
@@ -642,13 +675,9 @@ pub async fn profile(
         material_count,
     };
     let score = score_of(&facts);
-    let grade = if is_sparse(&facts) {
-        "unknown".to_string()
-    } else {
-        grade_of(score).to_string()
-    };
+    let grade = grade_for(&facts, score).to_string();
     let actions = build_actions(&facts);
-    let verdict = verdict_of(&grade, &actions);
+    let verdict = verdict_of(&grade, score, &actions);
 
     let body = Profile360 {
         supplier_id: supplier.to_string(),
@@ -720,6 +749,49 @@ mod tests {
             delivered_orders: 10,
             inflight_count: 2,
             material_count: 4,
+        }
+    }
+
+    #[test]
+    fn frozen_supplier_is_never_healthy() {
+        let f = clean();
+        assert_eq!(grade_for(&f, score_of(&f)), "healthy");
+        // 冻结只扣 15 分，分数仍是 85，但结论必须降级
+        let mut frozen = clean();
+        frozen.frozen = true;
+        assert_eq!(score_of(&frozen), 85);
+        assert_eq!(grade_for(&frozen, score_of(&frozen)), "watch");
+    }
+
+    #[test]
+    fn every_action_carries_a_target() {
+        // T99 前端靠 target 决定打开哪个面板，空值会让"去处理"点下去没反应
+        let mut worst = clean();
+        worst.blacklisted = true;
+        worst.frozen = true;
+        worst.certs_expired = 2;
+        worst.open_returns = 1;
+        worst.pending_claim = 500.0;
+        worst.on_time_rate = Some(50.0);
+        worst.material_count = 0;
+        let acts = build_actions(&worst);
+        assert!(!acts.is_empty());
+        for a in &acts {
+            assert!(!a.target.is_empty(), "action {} has empty target", a.key);
+            assert!(
+                matches!(
+                    a.target.as_str(),
+                    "certificate"
+                        | "freeze"
+                        | "blacklist"
+                        | "returns"
+                        | "evaluation"
+                        | "products"
+                        | "orders"
+                ),
+                "unexpected target {}",
+                a.target
+            );
         }
     }
 

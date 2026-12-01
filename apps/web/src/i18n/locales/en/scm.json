@@ -3456,5 +3456,10 @@
   "scm.supplier_profile.k46": "Watch",
   "scm.supplier_profile.k47": "Risk",
   "scm.supplier_profile.k48": "Close",
-  "scm.supplier_profile.k49": "Not enough data"
+  "scm.supplier_profile.k49": "Not enough data",
+  "scm.supplier_profile.k50": "Handle it",
+  "scm.supplier_profile.k51": "360 profile",
+  "scm.supplier_certificate.k41": "Filter by supplier",
+  "scm.supplier_certificate.k42": "Filtered to \"{{name}}\", {{count}} row(s); counters above are the full ledger",
+  "scm.supplier_certificate.k43": "\"{{name}}\" has no certificate record here. The check only lists the first 30 suppliers without certificates; clear the filter to see everything."
 }

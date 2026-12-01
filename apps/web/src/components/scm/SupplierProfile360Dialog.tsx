@@ -25,6 +25,13 @@ import { useTranslation } from 'react-i18next';
 interface SupplierProfile360DialogProps {
   open: boolean;
   onClose: () => void;
+  /** 从列表行进入时预置供应商，省掉再搜一次 */
+  initialSupplier?: { no?: string | null; name?: string | null } | null;
+  /** 建议项的「去处理」；不传则只显示入口文案。带上当前选中的供应商，下一个面板才能直接筛到它 */
+  onAction?: (
+    action: ProfileAction,
+    supplier: { no?: string | null; name?: string | null } | null
+  ) => void;
 }
 
 const money = (v?: number | null) =>
@@ -50,7 +57,12 @@ const severityColor = (severity: string) => {
  *
  * T90–T97 攒了七八块台账，但没人拼起来看。这里一次看全，并给"先做哪件"。
  */
-export default function SupplierProfile360Dialog({ open, onClose }: SupplierProfile360DialogProps) {
+export default function SupplierProfile360Dialog({
+  open,
+  onClose,
+  initialSupplier,
+  onAction,
+}: SupplierProfile360DialogProps) {
   const { t } = useTranslation('scm');
   const [options, setOptions] = useState<MasterDataSupplier[]>([]);
   const [supplier, setSupplier] = useState<MasterDataSupplier | null>(null);
@@ -97,6 +109,17 @@ export default function SupplierProfile360Dialog({ open, onClose }: SupplierProf
       setProfile(null);
       setErrorText(null);
       void loadOptions();
+      const no = initialSupplier?.no?.trim();
+      if (no) {
+        // 列表行只有 MDM 侧字段，构造一个最小选中项，画像仍按 supplier_no 查
+        const seeded = {
+          id: no,
+          supplier_no: no,
+          name: initialSupplier?.name ?? no,
+        } as MasterDataSupplier;
+        setSupplier(seeded);
+        void load(no);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -142,9 +165,27 @@ export default function SupplierProfile360Dialog({ open, onClose }: SupplierProf
           {a.why}
         </Typography>
       </Box>
-      <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
-        {a.entry}
-      </Typography>
+      <Stack spacing={0.5} sx={{ alignItems: 'flex-end' }}>
+        <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+          {a.entry}
+        </Typography>
+        {onAction ? (
+          <Button
+            size='small'
+            variant='outlined'
+            onClick={() =>
+              onAction(
+                a,
+                supplier
+                  ? { no: supplier.supplier_no ?? null, name: supplier.name ?? null }
+                  : null
+              )
+            }
+          >
+            {t('scm.supplier_profile.k50')}
+          </Button>
+        ) : null}
+      </Stack>
     </Box>
   );
 

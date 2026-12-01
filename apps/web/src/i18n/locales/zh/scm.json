@@ -2555,5 +2555,10 @@
   "scm.supplier_profile.k46": "观察",
   "scm.supplier_profile.k47": "风险",
   "scm.supplier_profile.k48": "关闭",
-  "scm.supplier_profile.k49": "数据不足"
+  "scm.supplier_profile.k49": "数据不足",
+  "scm.supplier_profile.k50": "去处理",
+  "scm.supplier_profile.k51": "360 画像",
+  "scm.supplier_certificate.k41": "按供应商筛选",
+  "scm.supplier_certificate.k42": "已筛到「{{name}}」，共 {{count}} 条，上方统计为全量",
+  "scm.supplier_certificate.k43": "「{{name}}」在这份台账里没有证照记录。证照体检只列前 30 家未登记供应商，清空筛选可看全量。"
 }

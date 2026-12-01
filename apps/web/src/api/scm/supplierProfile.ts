@@ -14,6 +14,8 @@ export interface ProfileAction {
   why: string;
   severity: 'high' | 'medium' | 'low';
   entry: string;
+  /** 下一步该打开的面板：certificate / freeze / blacklist / returns / evaluation / products / orders */
+  target: string;
 }
 
 export interface ScaleBlock {
