@@ -381,7 +381,7 @@ def selftest() -> int:
     """
     bad: list[str] = []
 
-    d = parse_pg_dsn("postgres://topems:pw123@localhost:5432/topems_prod")
+    d = parse_pg_dsn("postgres://topems:pw123@localhost:5432/topems_prod")  # gitleaks:allow —— 自测夹具，非真实口令
     if not d or d["user"] != "topems" or d["password"] != "pw123" \
             or d["host"] != "localhost" or d["port"] != "5432" or d["db"] != "topems_prod":
         bad.append(f"DSN 解析错误：{d}")
