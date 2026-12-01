@@ -16,6 +16,8 @@ export interface ReturnFollowup {
   statusLabel: string;
   quantity: number;
   amount: number;
+  receivedQuantity: number;
+  varianceQuantity: number;
   noticeId?: string | null;
   noticeNumber?: string | null;
   remark?: string | null;
@@ -51,6 +53,62 @@ export interface CreateFollowupResult {
   created: boolean;
 }
 
+
+/** 补发闭环体检（T80）：一张补发现在卡在哪一步 */
+export interface ClosureRow {
+  id: string;
+  followupNumber: string;
+  returnNumber: string;
+  returnOrderId: string;
+  supplierName?: string | null;
+  materialCode?: string | null;
+  materialName?: string | null;
+  quantity: number;
+  noticeNumber?: string | null;
+  noticeStatus?: string | null;
+  arrivalDate?: string | null;
+  inspectionNumber?: string | null;
+  inspectionStatus?: string | null;
+  dispositionType?: string | null;
+  receivedQuantity?: number | null;
+  state: 'waiting' | 'stale' | 'arrived' | 'inspecting' | 'closable' | 'rejected' | 'missing';
+  stateLabel: string;
+  action: string;
+  waitingDays: number;
+  canClose: boolean;
+}
+
+export interface ClosureSummary {
+  pending: number;
+  waiting: number;
+  arrived: number;
+  inspecting: number;
+  closable: number;
+  rejected: number;
+  stale: number;
+}
+
+export interface ClosureOverview {
+  days: number;
+  staleDays: number;
+  summary: ClosureSummary;
+  items: ClosureRow[];
+}
+
+export interface CompleteFollowupResult {
+  id: string;
+  followupNumber: string;
+  quantity: number;
+  receivedQuantity: number;
+  varianceQuantity: number;
+}
+
+export interface CloseReadyResult {
+  closed: number;
+  numbers: string[];
+  skipped: number;
+}
+
 export const returnFollowupApi = {
   /** 某张退货单的后续处置 */
   listByReturn: async (returnOrderId: string): Promise<ApiResponse<ReturnFollowup[]>> => {
@@ -74,6 +132,24 @@ export const returnFollowupApi = {
     body: CreateFollowupRequest
   ): Promise<ApiResponse<CreateFollowupResult>> => {
     return apiClient.scm.post(`/incoming-returns/${returnOrderId}/followups`, body);
+  },
+
+  /** 补发闭环体检：待收货 / 待检验 / 检验中 / 可闭环 / 补发不合格 */
+  closureOverview: async (days = 180): Promise<ApiResponse<ClosureOverview>> => {
+    return apiClient.scm.get('/return-followups/closure-overview', { params: { days } });
+  },
+
+  /** 手动闭环补发（可回填实收数量） */
+  complete: async (
+    followupId: string,
+    body?: { received_quantity?: number; remark?: string }
+  ): Promise<ApiResponse<CompleteFollowupResult>> => {
+    return apiClient.scm.post(`/return-followups/${followupId}/complete`, body ?? {});
+  },
+
+  /** 一键闭环所有「检验合格 / 让步接收」的补发 */
+  closeReady: async (days = 180): Promise<ApiResponse<CloseReadyResult>> => {
+    return apiClient.scm.post('/return-followups/close-ready', { days });
   },
 
   /** 放弃处置（供应商已用别的方式赔付） */

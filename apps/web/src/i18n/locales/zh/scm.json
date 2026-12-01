@@ -1829,5 +1829,15 @@
   "scm.incoming_return.k41": "已放弃",
   "scm.incoming_return.k44": "登记后自动生成到货通知，货到后按正常来料检验流程走",
   "scm.incoming_return.k45": "扣款金额作为应付结算凭据，登记后即生效",
-  "scm.incoming_return.k43": "待到货"
+  "scm.incoming_return.k43": "待到货",
+  "scm.incoming_return.k46": "{{count}} 张补发已到货并检验合格，可以直接闭环",
+  "scm.incoming_return.k47": "一键闭环",
+  "scm.incoming_return.k48": "闭环",
+  "scm.incoming_return.k49": "实收",
+  "scm.incoming_return.k50": "差异",
+  "scm.incoming_return.k52": "已闭环 {{count}} 张补发",
+  "scm.incoming_return.k53": "{{number}} 已闭环：实收 {{received}}，差异 {{variance}}",
+  "scm.incoming_return.k54": "{{count}} 张补发已到货，去来料检验建单并通过后自动闭环",
+  "scm.incoming_return.k55": "{{count}} 张补发超过 30 天未到货，需要催供应商",
+  "scm.incoming_return.k56": "已闭环"
 }

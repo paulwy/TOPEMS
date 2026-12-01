@@ -1706,6 +1706,25 @@ pub async fn inspection_pass(
         }
     };
 
+    // 补发单：检验合格即闭环，回填实收数量（与检验同一事务提交）
+    if let Ok(row) = &result {
+        let notice_id: Option<Uuid> = row.try_get("notice_id").ok().flatten();
+        let passed: f64 = row.try_get("passed_quantity").unwrap_or(0.0);
+        if let Some(notice_id) = notice_id {
+            if let Some(number) = crate::modules::return_followup_closure::close_by_notice_conn(
+                &mut **txn,
+                tenant_bind,
+                notice_id,
+                passed,
+                Utc::now(),
+            )
+            .await
+            {
+                tracing::info!("检验合格，补发处置已闭环: {} 实收 {}", number, passed);
+            }
+        }
+    }
+
     log_audit_event(
         &state.system_pool,
         "pass".to_string(),

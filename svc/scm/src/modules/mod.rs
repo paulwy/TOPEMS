@@ -57,6 +57,7 @@ pub mod purchase_requisition_status;
 pub mod quality_loss_ledger;
 pub mod quote_revision;
 pub mod requisition_auto_convert;
+pub mod return_followup_closure;
 pub mod scm_plugin;
 pub mod settings;
 pub mod settings_policy;
@@ -143,6 +144,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inspection_consistency::create_routes())
         .merge(incoming_return_order::create_routes())
         .merge(incoming_return_followup::create_routes())
+        .merge(return_followup_closure::create_routes())
         .merge(quality_loss_ledger::create_routes())
         .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())

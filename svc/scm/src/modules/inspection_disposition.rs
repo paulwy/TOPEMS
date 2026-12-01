@@ -398,6 +398,25 @@ pub async fn apply_disposition(
                 return ApiResponse::server_error("回写处置结果失败");
             }
         }
+
+        // 让步接收等于货已补齐：补发处置一并闭环
+        if let Some(notice_id) = notice_id {
+            if let Some(number) = super::return_followup_closure::close_by_notice(
+                &mut scope,
+                tenant,
+                notice_id,
+                failed_quantity,
+                chrono::Utc::now(),
+            )
+            .await
+            {
+                tracing::info!(
+                    "让步接收，补发处置已闭环: {} 实收 {}",
+                    number,
+                    failed_quantity
+                );
+            }
+        }
     } else {
         // 退货要真的留下单据：退货单是采购找供应商要货、仓库发货的唯一凭证
         if action == "return" {

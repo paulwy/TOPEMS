@@ -2698,5 +2698,15 @@
   "scm.incoming_return.k41": "Waived",
   "scm.incoming_return.k44": "Registers an arrival notice; the replacement then goes through normal incoming inspection",
   "scm.incoming_return.k45": "The deduction amount is booked as settlement evidence immediately",
-  "scm.incoming_return.k43": "Awaiting arrival"
+  "scm.incoming_return.k43": "Awaiting arrival",
+  "scm.incoming_return.k46": "{{count}} replacement(s) arrived and passed inspection — ready to close",
+  "scm.incoming_return.k47": "Close all",
+  "scm.incoming_return.k48": "Close",
+  "scm.incoming_return.k49": "received",
+  "scm.incoming_return.k50": "variance",
+  "scm.incoming_return.k52": "Closed {{count}} replacement(s)",
+  "scm.incoming_return.k53": "{{number}} closed: received {{received}}, variance {{variance}}",
+  "scm.incoming_return.k54": "{{count}} replacement(s) arrived — create an incoming inspection to close them",
+  "scm.incoming_return.k55": "{{count}} replacement(s) overdue over 30 days — chase the supplier",
+  "scm.incoming_return.k56": "closed"
 }

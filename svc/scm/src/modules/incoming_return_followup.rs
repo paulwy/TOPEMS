@@ -125,6 +125,8 @@ pub struct FollowupRow {
     pub status_label: String,
     pub quantity: f64,
     pub amount: f64,
+    pub received_quantity: f64,
+    pub variance_quantity: f64,
     pub notice_id: Option<String>,
     pub notice_number: Option<String>,
     pub remark: Option<String>,
@@ -223,7 +225,8 @@ pub async fn list_followups(
         "scm",
         "SELECT id::text AS id, followup_number, return_order_id::text AS return_order_id, \
                 return_number, followup_type, status, quantity::float8 AS quantity, \
-                amount::float8 AS amount, notice_id::text AS notice_id, notice_number, \
+                amount::float8 AS amount, received_quantity::float8 AS received_quantity, \
+                variance_quantity::float8 AS variance_quantity, notice_id::text AS notice_id, notice_number, \
                 remark, completed_at, created_at \
          FROM scm.incoming_return_followups \
          WHERE tenant_id = $1::uuid AND return_order_id = $2 AND deleted_at IS NULL \
@@ -286,7 +289,8 @@ pub async fn list_all_followups(
             "scm",
             "SELECT id::text AS id, followup_number, return_order_id::text AS return_order_id, \
                     return_number, followup_type, status, quantity::float8 AS quantity, \
-                    amount::float8 AS amount, notice_id::text AS notice_id, notice_number, \
+                    amount::float8 AS amount, received_quantity::float8 AS received_quantity, \
+                variance_quantity::float8 AS variance_quantity, notice_id::text AS notice_id, notice_number, \
                     remark, completed_at, created_at \
              FROM scm.incoming_return_followups \
              WHERE tenant_id = $1::uuid AND deleted_at IS NULL \
@@ -311,7 +315,8 @@ pub async fn list_all_followups(
             "scm",
             "SELECT id::text AS id, followup_number, return_order_id::text AS return_order_id, \
                     return_number, followup_type, status, quantity::float8 AS quantity, \
-                    amount::float8 AS amount, notice_id::text AS notice_id, notice_number, \
+                    amount::float8 AS amount, received_quantity::float8 AS received_quantity, \
+                variance_quantity::float8 AS variance_quantity, notice_id::text AS notice_id, notice_number, \
                     remark, completed_at, created_at \
              FROM scm.incoming_return_followups \
              WHERE tenant_id = $1::uuid AND deleted_at IS NULL \
@@ -434,6 +439,8 @@ fn map_row(row: sqlx::postgres::PgRow) -> FollowupRow {
         status,
         quantity: row.try_get("quantity").unwrap_or(0.0),
         amount: row.try_get("amount").unwrap_or(0.0),
+        received_quantity: row.try_get("received_quantity").unwrap_or(0.0),
+        variance_quantity: row.try_get("variance_quantity").unwrap_or(0.0),
         notice_id: row.try_get("notice_id").ok().flatten(),
         notice_number: row.try_get("notice_number").ok().flatten(),
         remark: row.try_get("remark").ok().flatten(),

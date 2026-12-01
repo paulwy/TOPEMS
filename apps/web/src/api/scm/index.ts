@@ -70,6 +70,11 @@ export type {
   FollowupStatus,
   CreateFollowupRequest,
   CreateFollowupResult,
+  ClosureRow,
+  ClosureSummary,
+  ClosureOverview,
+  CompleteFollowupResult,
+  CloseReadyResult,
 } from './returnFollowup';
 export type {
   ReturnOrder,

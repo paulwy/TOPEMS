@@ -25,7 +25,13 @@ import type { RowAction } from '@/components/templates/list/types';
 
 import { incomingReturnSchema } from '@/schemas/scm';
 import { scmApi } from '@/api/scm';
-import type { ReturnOrder, ReturnOrderSummary, ReturnFollowup, FollowupType } from '@/api/scm';
+import type {
+  ReturnOrder,
+  ReturnOrderSummary,
+  ReturnFollowup,
+  FollowupType,
+  ClosureOverview,
+} from '@/api/scm';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
 
@@ -41,7 +47,11 @@ const buildFollowupLabel = (list: ReturnFollowup[]): string => {
     .map((item) => {
       if (item.followupType === 'replacement') {
         const qty = item.quantity.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
-        return `${i18n.t('scm.incoming_return.k32')} ${qty}`;
+        const suffix =
+          item.status === 'done'
+            ? i18n.t('scm.incoming_return.k56')
+            : i18n.t('scm.incoming_return.k43');
+        return `${i18n.t('scm.incoming_return.k32')} ${qty}（${suffix}）`;
       }
       const amount = item.amount.toLocaleString('zh-CN', {
         minimumFractionDigits: 2,
@@ -165,6 +175,69 @@ const ScmIncomingReturnPage: React.FC = () => {
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['incomingReturn'], refetchType: 'active' });
+    queryClient.invalidateQueries({ queryKey: ['returnFollowup'], refetchType: 'active' });
+  };
+
+  const { data: closure } = useQuery<ClosureOverview | null>({
+    queryKey: ['returnFollowup', 'closure'],
+    queryFn: async () => {
+      const res = await scmApi.returnFollowups.closureOverview(180);
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 15_000,
+  });
+
+  const closureById = useMemo(() => {
+    const map = new Map<string, NonNullable<ClosureOverview['items']>[number]>();
+    (closure?.items || []).forEach((item) => map.set(item.id, item));
+    return map;
+  }, [closure]);
+
+  const [closingReady, setClosingReady] = useState(false);
+  const closeAllReady = async () => {
+    setClosingReady(true);
+    try {
+      const res = await scmApi.returnFollowups.closeReady(180);
+      if (res.success && res.data) {
+        addNotification({
+          type: 'success',
+          message: t('scm.incoming_return.k52', { count: res.data.closed }),
+        });
+        invalidate();
+      } else {
+        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+      }
+    } catch {
+      addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
+    } finally {
+      setClosingReady(false);
+    }
+  };
+
+  const closeOne = async (item: ReturnFollowup) => {
+    if (!followupTarget) return;
+    setFollowupSaving(true);
+    try {
+      const res = await scmApi.returnFollowups.complete(item.id);
+      if (res.success && res.data) {
+        addNotification({
+          type: 'success',
+          message: t('scm.incoming_return.k53', {
+            number: res.data.followupNumber,
+            received: res.data.receivedQuantity,
+            variance: res.data.varianceQuantity,
+          }),
+        });
+        await loadFollowups(followupTarget.id);
+        invalidate();
+      } else {
+        addNotification({ type: 'error', message: res.message || i18n.t('scm.incoming_return.k17') });
+      }
+    } catch {
+      addNotification({ type: 'error', message: i18n.t('scm.incoming_return.k17') });
+    } finally {
+      setFollowupSaving(false);
+    }
   };
 
   const submitAction = async () => {
@@ -317,6 +390,33 @@ const ScmIncomingReturnPage: React.FC = () => {
         customRowActions={customRowActions}
         headerContent={
           <>
+            {closure && closure.summary.closable > 0 ? (
+              <Alert
+                severity='info'
+                icon={<PackageCheck size={20} />}
+                sx={{ mb: 2 }}
+                action={
+                  <Button
+                    color='inherit'
+                    size='small'
+                    disabled={closingReady}
+                    onClick={() => void closeAllReady()}
+                  >
+                    {t('scm.incoming_return.k47')}
+                  </Button>
+                }
+              >
+                {t('scm.incoming_return.k46', { count: closure.summary.closable })}
+              </Alert>
+            ) : closure && closure.summary.arrived > 0 ? (
+              <Alert severity='warning' icon={<PackageCheck size={20} />} sx={{ mb: 2 }}>
+                {t('scm.incoming_return.k54', { count: closure.summary.arrived })}
+              </Alert>
+            ) : closure && closure.summary.stale > 0 ? (
+              <Alert severity='error' icon={<PackageCheck size={20} />} sx={{ mb: 2 }}>
+                {t('scm.incoming_return.k55', { count: closure.summary.stale })}
+              </Alert>
+            ) : null}
             {summary && summary.pending > 0 ? (
               <Alert severity='warning' icon={<Truck size={20} />} sx={{ mb: 2 }}>
                 {t('scm.incoming_return.k20', { count: summary.pending })}
@@ -442,7 +542,7 @@ const ScmIncomingReturnPage: React.FC = () => {
                         size='small'
                         label={
                           item.followupType === 'replacement' && item.status === 'pending'
-                            ? t('scm.incoming_return.k43')
+                            ? (closureById.get(item.id)?.stateLabel ?? t('scm.incoming_return.k43'))
                             : item.statusLabel
                         }
                         color={statusColor(item.status)}
@@ -451,6 +551,11 @@ const ScmIncomingReturnPage: React.FC = () => {
                       {item.followupType === 'replacement' ? (
                         <Typography variant='body2' color='text.secondary'>
                           {item.quantity}
+                          {item.status === 'done'
+                            ? ` · ${t('scm.incoming_return.k49')} ${item.receivedQuantity}（${t(
+                                'scm.incoming_return.k50'
+                              )} ${item.varianceQuantity}）`
+                            : ''}
                           {item.noticeNumber ? ` · ${item.noticeNumber}` : ''}
                         </Typography>
                       ) : (
@@ -458,7 +563,17 @@ const ScmIncomingReturnPage: React.FC = () => {
                           ¥{item.amount.toFixed(2)}
                         </Typography>
                       )}
-                      {item.status === 'pending' ? (
+                      {item.status === 'pending' && closureById.get(item.id)?.canClose ? (
+                        <Button
+                          size='small'
+                          variant='outlined'
+                          sx={{ ml: 'auto' }}
+                          disabled={followupSaving}
+                          onClick={() => void closeOne(item)}
+                        >
+                          {t('scm.incoming_return.k48')}
+                        </Button>
+                      ) : item.status === 'pending' ? (
                         <Button
                           size='small'
                           sx={{ ml: 'auto' }}
