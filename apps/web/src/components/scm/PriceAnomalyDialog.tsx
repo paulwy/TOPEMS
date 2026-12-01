@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -39,11 +40,6 @@ interface PriceAnomalyDialogProps {
   onClose: () => void;
   onChanged?: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const price = (v?: number | null, digits = 4) =>
   v === null || v === undefined
@@ -180,7 +176,7 @@ export default function PriceAnomalyDialog({
         t('scm.price_anomaly.k46', {
           item: task.itemName,
           price: price(r?.achievedPrice),
-          saved: money(r?.savedAmount),
+          saved: formatMoney(r?.savedAmount),
         })
       );
       setResolveTarget(null);
@@ -331,7 +327,7 @@ export default function PriceAnomalyDialog({
               {t('scm.price_anomaly.k15')}
             </Typography>
             <Typography variant='h6' color='error.main'>
-              {money(summary?.impactAmount)}
+              {formatMoney(summary?.impactAmount)}
             </Typography>
           </Paper>
           <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
@@ -430,7 +426,7 @@ export default function PriceAnomalyDialog({
                       </Typography>
                     </TableCell>
                     <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                      {money(row.impactAmount)}
+                      {formatMoney(row.impactAmount)}
                     </TableCell>
                     <TableCell>
                       <Chip
@@ -498,8 +494,8 @@ export default function PriceAnomalyDialog({
             label={`${t('scm.price_anomaly.k38')} ${taskSummary?.resolvedCount ?? 0}`}
           />
           <Typography variant='caption' color='text.secondary'>
-            {t('scm.price_anomaly.k42')} {money(taskSummary?.savedAmount)} ·{' '}
-            {t('scm.price_anomaly.k43')} {money(taskSummary?.openImpactAmount)}
+            {t('scm.price_anomaly.k42')} {formatMoney(taskSummary?.savedAmount)} ·{' '}
+            {t('scm.price_anomaly.k43')} {formatMoney(taskSummary?.openImpactAmount)}
           </Typography>
         </Stack>
 

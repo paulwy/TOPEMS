@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Autocomplete,
@@ -39,11 +40,6 @@ const num = (v?: number | null, digits = 3) =>
   v === null || v === undefined
     ? '-'
     : v.toLocaleString('zh-CN', { maximumFractionDigits: digits });
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * 按配额分单（T82）
@@ -309,9 +305,9 @@ export default function QuotaAllocationDialog({
                       <TableCell align='right'>
                         {respectMinOrder ? num(l.quantityWithMinOrder) : num(l.quantity)}
                       </TableCell>
-                      <TableCell align='right'>{money(l.unitPrice)}</TableCell>
+                      <TableCell align='right'>{formatMoney(l.unitPrice)}</TableCell>
                       <TableCell align='right'>
-                        {money(
+                        {formatMoney(
                           respectMinOrder
                             ? l.unitPrice == null
                               ? null
@@ -330,7 +326,7 @@ export default function QuotaAllocationDialog({
                     </TableCell>
                     <TableCell />
                     <TableCell align='right' sx={{ fontWeight: 600 }}>
-                      {money(totalAmount)}
+                      {formatMoney(totalAmount)}
                     </TableCell>
                   </TableRow>
                 </TableBody>
@@ -361,7 +357,7 @@ export default function QuotaAllocationDialog({
                   </Typography>
                   <Typography variant='body2'>{o.supplierName}</Typography>
                   <Typography variant='caption' color='text.secondary'>
-                    {`${num(o.quantity)} × ${money(o.amount)}`}
+                    {`${num(o.quantity)} × ${formatMoney(o.amount)}`}
                   </Typography>
                 </Stack>
               ))}

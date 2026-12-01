@@ -137,7 +137,7 @@ describe('ScmOverviewPage（采购总览）', () => {
 
   it('库存总值取 supply-summary 的真实金额，不再显示 0', () => {
     render(<ScmOverviewPage />);
-    expect(screen.getByTestId('inventory-value').textContent).toBe('302,200');
+    expect(screen.getByTestId('inventory-value').textContent).toBe('302,200.00');
   });
 
   it('逾期送货预约取 supply-summary 的 delivery.overdue', () => {

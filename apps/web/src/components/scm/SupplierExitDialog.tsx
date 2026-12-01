@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Autocomplete,
@@ -34,11 +35,6 @@ interface SupplierExitDialogProps {
   open: boolean;
   onClose: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 /**
  * 供应商退出交接（T96）
@@ -186,7 +182,7 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                 <Typography variant='subtitle2'>{review.supplierName}</Typography>
                 <Chip size='small' variant='outlined' label={review.supplierStatus ?? '-'} />
                 <Typography variant='body2' color='text.secondary'>
-                  {t('scm.supplier_exit.k4', { amount: money(review.inflightAmount) })}
+                  {t('scm.supplier_exit.k4', { amount: formatMoney(review.inflightAmount) })}
                 </Typography>
                 <Typography
                   variant='body2'
@@ -229,7 +225,7 @@ export default function SupplierExitDialog({ open, onClose }: SupplierExitDialog
                           {item.hits}
                         </TableCell>
                         <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                          {item.amount ? money(item.amount) : '-'}
+                          {item.amount ? formatMoney(item.amount) : '-'}
                         </TableCell>
                         <TableCell>
                           {item.severity === 'blocker' ? (

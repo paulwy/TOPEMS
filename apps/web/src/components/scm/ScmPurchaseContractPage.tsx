@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import { Ban, BarChart3, CheckCircle2, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import {
   Alert,
@@ -46,9 +47,7 @@ const StatsCards: React.FC = () => {
 
   if (!summary) return null;
 
-  const money = (v: number) =>
-    v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
+  
   const cards = [
     {
       label: i18n.t('scm.purchase_contract.k87'),
@@ -58,13 +57,13 @@ const StatsCards: React.FC = () => {
     },
     {
       label: i18n.t('scm.purchase_contract.k88'),
-      value: money(summary.contract_amount),
+      value: formatNumber(summary.contract_amount),
       sub: i18n.t('scm.purchase_contract.k79') + ` ${summary.execution_rate}%`,
       color: 'text.primary',
     },
     {
       label: i18n.t('scm.purchase_contract.k89'),
-      value: money(summary.ordered_amount),
+      value: formatNumber(summary.ordered_amount),
       sub: i18n.t('scm.purchase_contract.k90') + ` ${summary.order_unlinked}`,
       color: 'success.main',
     },
@@ -72,7 +71,7 @@ const StatsCards: React.FC = () => {
       label: i18n.t('scm.purchase_contract.k90'),
       value: String(summary.order_unlinked),
       sub:
-        i18n.t('scm.purchase_contract.k84') + ` ${money(summary.order_unlinked_amount)}`,
+        i18n.t('scm.purchase_contract.k84') + ` ${formatNumber(summary.order_unlinked_amount)}`,
       color: summary.order_unlinked > 0 ? 'warning.main' : 'info.main',
     },
   ];

@@ -42,10 +42,6 @@ interface CandidateRow extends PriceComparisonCandidate {
 }
 
 /** 后端 Decimal（含税总价）序列化为字符串，统一收口 */
-const fmtMoney = (value?: number | string | null): string => {
-  const num = typeof value === 'string' ? Number(value) : value;
-  return num == null || !Number.isFinite(num) ? '-' : num.toFixed(2);
-};
 
 const weightedTotal = (row: { qualityScore: number; serviceScore: number } & PriceComparisonCandidate) =>
   row.qualityScore * 0.3 +
@@ -262,7 +258,7 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                       <TableCell>{idx + 1}</TableCell>
                       <TableCell>{r.supplier_name || '-'}</TableCell>
                       <TableCell>{r.quote_no}</TableCell>
-                      <TableCell align='right'>{fmtMoney(r.total_amount)}</TableCell>
+                      <TableCell align='right'>{formatNumber(r.total_amount)}</TableCell>
                       <TableCell align='right'>
                         {r.delivery_days == null ? '-' : r.delivery_days}
                       </TableCell>

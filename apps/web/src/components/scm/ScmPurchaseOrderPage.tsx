@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
 import { Ban, Clock, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
@@ -51,14 +52,12 @@ const InboundStatsCards: React.FC<InboundStatsCardsProps> = ({ onOpenReceipt }) 
 
   if (!overview) return null;
 
-  const money = (v: number) =>
-    v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
+  
   const cards = [
     {
       label: i18n.t('scm.purchase_order.k90'),
       value: String(overview.transferable_count),
-      sub: `${i18n.t('scm.purchase_order.k92')} ${money(overview.transferable_amount)}`,
+      sub: `${i18n.t('scm.purchase_order.k92')} ${formatNumber(overview.transferable_amount)}`,
       color: overview.transferable_count > 0 ? 'primary.main' : 'text.secondary',
     },
     {

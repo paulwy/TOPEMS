@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -26,9 +27,6 @@ import type {
 } from '@/api/scm';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import i18n from '@/i18n';
-
-const money = (v: number) =>
-  v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const num = (v: number) =>
   v.toLocaleString('zh-CN', { maximumFractionDigits: 2 });
@@ -60,7 +58,7 @@ const OverviewCards: React.FC<{ data: InventoryOverview | null }> = ({ data }) =
     },
     {
       label: i18n.t('scm.inventory_ledger.k3'),
-      value: money(data.total_value),
+      value: formatNumber(data.total_value),
       sub: `${i18n.t('scm.inventory_ledger.k7')} ${num(data.month_outbound_quantity)}`,
       color: 'success.main',
     },
@@ -148,7 +146,7 @@ const StockTable: React.FC<{ rows: InventoryStockLine[] }> = ({ rows }) => (
             align='right'
             sx={{ whiteSpace: 'nowrap' }}
           >
-            {money(r.total_value)}
+            {formatNumber(r.total_value)}
           </TableCell>
           <TableCell
             align='right'
@@ -231,7 +229,7 @@ const MovementTable: React.FC<{ rows: InventoryMovementLine[] }> = ({ rows }) =>
             align='right'
             sx={{ whiteSpace: 'nowrap' }}
           >
-            {money(m.total_value)}
+            {formatNumber(m.total_value)}
           </TableCell>
           <TableCell sx={{ whiteSpace: 'nowrap' }}>
             {m.movement_at || '-'}

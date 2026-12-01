@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Autocomplete,
@@ -43,11 +44,6 @@ const DISPOSITION_COLOR: Record<string, 'default' | 'success' | 'info' | 'warnin
   transfer: 'info',
   cancel: 'warning',
 };
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 /**
  * 冻结供应商的在途订单处置（T91）
@@ -238,7 +234,7 @@ export default function FreezeDispositionDialog({
               <Typography variant='caption' color='text.secondary'>
                 {t('scm.freeze_disposition.k5')}
               </Typography>
-              <Typography variant='h6' component='div'>{money(summary?.inflightAmount)}</Typography>
+              <Typography variant='h6' component='div'>{formatMoney(summary?.inflightAmount)}</Typography>
             </Paper>
             <Paper variant='outlined' sx={{ px: 2, py: 1, minWidth: 128 }}>
               <Typography variant='caption' color='text.secondary'>
@@ -310,7 +306,7 @@ export default function FreezeDispositionDialog({
                         </Typography>
                       </TableCell>
                       <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                        {money(row.orderAmount)}
+                        {formatMoney(row.orderAmount)}
                       </TableCell>
                       <TableCell sx={{ maxWidth: 220 }}>
                         <Chip

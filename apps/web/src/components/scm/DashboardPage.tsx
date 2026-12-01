@@ -21,7 +21,7 @@ import {
 } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { scmApi, scmAnalyticsApi } from '@/api/scm';
-import { formatNumber } from '@/utils/format';
+import { formatNumber, formatMoney } from '@/utils/format';
 import type {
   SupplyChainRealTimeStatus,
   MrpPlan,
@@ -220,9 +220,7 @@ export const DashboardPage: React.FC = () => {
         id: 'turnover',
         title: i18n.t('scm.dashboard_page.k14'),
         value: formatNumber(kpi?.inventory.turnover_rate, 2),
-        subtitle: `${i18n.t('scm.dashboard_page.turnover_basis')} ¥${Number(
-          kpi?.inventory.outbound_value_90d ?? 0
-        ).toLocaleString()}`,
+        subtitle: `${i18n.t('scm.dashboard_page.turnover_basis')} ${formatMoney(kpi?.inventory.outbound_value_90d)}`,
         icon: <RefreshCw size={24} />,
         color: 'info',
       },
@@ -266,7 +264,7 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'monthAmount',
         title: t('scm.dashboard_page.k24'),
-        value: `¥${Number(kpi?.purchase.month_amount ?? 0).toLocaleString('zh-CN')}`,
+        value: formatMoney(kpi?.purchase.month_amount),
         icon: <DollarSign size={24} />,
         color: 'info',
       },

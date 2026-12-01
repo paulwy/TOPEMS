@@ -22,6 +22,7 @@ import { SCM_PATHS } from '@/module-configs/scm/config';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import { formatMoney, formatNumber } from '@/utils/format';
 import { useTheme } from '@mui/material';
 import { dashboardSummaryApi, mrpPlanApi, purchaseOrderApi, supplyChainDashboardApi } from '@/api/scm';
 import type { PurchaseOrder } from '@/api/scm/types';
@@ -90,9 +91,6 @@ const ScmOverviewPage: React.FC = () => {
   const overview = overviewQuery.data;
   const purchase = overview?.purchase;
 
-  const formatMoney = (v: number | undefined) =>
-    Number(v ?? 0).toLocaleString('zh-CN', { maximumFractionDigits: 2 });
-
   const stats: StatCard[] = useMemo(
     () => [
       {
@@ -134,7 +132,7 @@ const ScmOverviewPage: React.FC = () => {
       {
         id: 'inventory-value',
         title: i18n.t('scm.scm_overview_page.inventory_value'),
-        value: formatMoney(inventory?.total_value),
+        value: formatNumber(inventory?.total_value, 2),
         subtitle:
           inventory != null
             ? `${inventory.total_skus} SKU · ${i18n.t('scm.scm_overview_page.low_stock')} ${inventory.low_stock_count}`
@@ -272,7 +270,7 @@ const ScmOverviewPage: React.FC = () => {
       id: po.id,
       title: po.order_number,
       description:
-        po.total_amount != null ? `¥${Number(po.total_amount).toLocaleString('zh-CN')}` : '',
+        po.total_amount != null ? formatMoney(po.total_amount) : '',
       time: po.order_date ? String(po.order_date).slice(0, 10) : '',
       icon: <ShoppingCart size={18} />,
       status:

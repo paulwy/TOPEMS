@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -27,9 +28,6 @@ const num = (v: number) =>
   v.toLocaleString('zh-CN', { maximumFractionDigits: 3 });
 
 const pct = (v: number | null) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`);
-
-const money = (v: number) =>
-  `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const WINDOWS = [30, 90, 180, 365];
 
@@ -169,7 +167,7 @@ const ScmQualityLossPage: React.FC = () => {
             <Stat label={t('scm.quality_loss.k12')} value={num(summary.scrappedQuantity)} />
             <Stat
               label={t('scm.quality_loss.k30')}
-              value={money(summary.deductedAmount)}
+              value={formatMoney(summary.deductedAmount)}
               hint={t('scm.quality_loss.k35', {
                 count: summary.deductionCount,
                 pending: num(summary.replacementPendingQuantity),
@@ -215,7 +213,7 @@ const ScmQualityLossPage: React.FC = () => {
                         <TableCell align='right'>
                           {row.deductedAmount > 0 ? (
                             <Typography variant='body2' color='error.main'>
-                              {money(row.deductedAmount)}
+                              {formatMoney(row.deductedAmount)}
                             </Typography>
                           ) : (
                             '-'

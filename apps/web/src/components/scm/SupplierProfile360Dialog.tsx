@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Autocomplete,
@@ -46,11 +47,6 @@ interface SupplierProfile360DialogProps {
     supplier: { no?: string | null; name?: string | null } | null
   ) => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const gradeColor = (grade: string) => {
   if (grade === 'healthy') return 'success';
@@ -401,12 +397,12 @@ export default function SupplierProfile360Dialog({
                     label: t('scm.supplier_profile.k8'),
                     value: `${profile.scale.totalQuota.toFixed(2)}${t('scm.supplier_profile.k11')}`,
                   },
-                  { label: t('scm.supplier_profile.k9'), value: money(profile.scale.avgPrice) },
+                  { label: t('scm.supplier_profile.k9'), value: formatMoney(profile.scale.avgPrice) },
                 ])}
                 {card(t('scm.supplier_profile.k12'), [
                   {
                     label: t('scm.supplier_profile.k13'),
-                    value: `${profile.delivery.orders180d} · ${money(profile.delivery.amount180d)}`,
+                    value: `${profile.delivery.orders180d} · ${formatMoney(profile.delivery.amount180d)}`,
                   },
                   {
                     label: t('scm.supplier_profile.k15'),
@@ -430,7 +426,7 @@ export default function SupplierProfile360Dialog({
                   },
                   {
                     label: t('scm.supplier_profile.k18'),
-                    value: `${profile.delivery.inflightCount} · ${money(
+                    value: `${profile.delivery.inflightCount} · ${formatMoney(
                       profile.delivery.inflightAmount
                     )}`,
                   },
@@ -461,7 +457,7 @@ export default function SupplierProfile360Dialog({
                   },
                   {
                     label: t('scm.supplier_profile.k27'),
-                    value: money(profile.quality.pendingClaim),
+                    value: formatMoney(profile.quality.pendingClaim),
                   },
                 ])}
                 {card(t('scm.supplier_profile.k29'), [
@@ -533,7 +529,7 @@ export default function SupplierProfile360Dialog({
                                 : ` ${t('scm.supplier_profile.k67', { n: o.daysLeft })}`
                           }`
                         : '-',
-                      money(o.totalAmount),
+                      formatMoney(o.totalAmount),
                       orderStatusText(o.status),
                     ]),
                     onOpenDoc
@@ -623,7 +619,7 @@ export default function SupplierProfile360Dialog({
                     ],
                     workspace.claims.slice(0, 6).map((c) => [
                       c.followupNumber ?? c.returnNumber ?? '-',
-                      money(c.amount),
+                      formatMoney(c.amount),
                       c.status ?? '-',
                     ]),
                     onOpenDoc

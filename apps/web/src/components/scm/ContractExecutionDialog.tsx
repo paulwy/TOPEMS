@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -27,12 +28,6 @@ interface ContractExecutionDialogProps {
   contract: PurchaseContract | null;
   onClose: () => void;
 }
-
-const fmtMoney = (value?: number | string | null): string => {
-  const num = typeof value === 'string' ? Number(value) : value;
-  if (num == null || !Number.isFinite(num)) return '-';
-  return num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-};
 
 /**
  * 采购合同执行情况（T56）。
@@ -77,17 +72,17 @@ const ContractExecutionDialog: React.FC<ContractExecutionDialogProps> = ({
     ? [
         {
           label: i18n.t('scm.purchase_contract.k76'),
-          value: fmtMoney(execution.contract_amount),
+          value: formatNumber(execution.contract_amount),
           color: 'text.primary',
         },
         {
           label: i18n.t('scm.purchase_contract.k77'),
-          value: fmtMoney(execution.ordered_amount),
+          value: formatNumber(execution.ordered_amount),
           color: 'primary.main',
         },
         {
           label: i18n.t('scm.purchase_contract.k78'),
-          value: fmtMoney(execution.remaining_amount),
+          value: formatNumber(execution.remaining_amount),
           color: 'success.main',
         },
         {
@@ -196,7 +191,7 @@ const ContractExecutionDialog: React.FC<ContractExecutionDialogProps> = ({
                       >
                         <TableCell>{order.po_no || '-'}</TableCell>
                         <TableCell>{order.status || '-'}</TableCell>
-                        <TableCell align='right'>{fmtMoney(order.total_amount)}</TableCell>
+                        <TableCell align='right'>{formatNumber(order.total_amount)}</TableCell>
                         <TableCell>{order.order_date || '-'}</TableCell>
                       </TableRow>
                     ))}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -34,11 +35,6 @@ interface RequisitionIntegrityDialogProps {
   onClose: () => void;
   onChanged?: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const ISSUE_ORDER: Record<string, number> = {
   no_items: 0,
@@ -118,8 +114,8 @@ export default function RequisitionIntegrityDialog({
       setLastResult(
         t('scm.requisition_integrity.k14', {
           no: row.requisitionNo,
-          before: money(result?.amountBefore ?? 0),
-          after: money(result?.amountAfter ?? 0),
+          before: formatMoney(result?.amountBefore ?? 0),
+          after: formatMoney(result?.amountAfter ?? 0),
         }) + supplierText
       );
       addNotification({ type: 'success', message: t('scm.requisition_integrity.k15') });
@@ -145,8 +141,8 @@ export default function RequisitionIntegrityDialog({
       setLastResult(
         t('scm.requisition_integrity.k17', {
           changed: result?.changed ?? 0,
-          before: money(result?.amountBefore ?? 0),
-          after: money(result?.amountAfter ?? 0),
+          before: formatMoney(result?.amountBefore ?? 0),
+          after: formatMoney(result?.amountAfter ?? 0),
         })
       );
       addNotification({ type: 'success', message: t('scm.requisition_integrity.k18') });
@@ -294,7 +290,7 @@ export default function RequisitionIntegrityDialog({
                           variant='body2'
                           sx={{ color: row.totalAmount > 0 ? 'inherit' : 'error.main', fontWeight: 600 }}
                         >
-                          {money(row.totalAmount)}
+                          {formatMoney(row.totalAmount)}
                         </Typography>
                         <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
                           {t('scm.requisition_integrity.k23', {

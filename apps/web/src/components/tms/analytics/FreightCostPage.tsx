@@ -27,6 +27,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { formatNumber } from '@/utils/format';
 import { Box, Paper, Typography, CircularProgress, Alert, useTheme } from '@mui/material';
 import { DollarSign, TrendingUp, Package } from 'lucide-react';
 
@@ -61,7 +62,7 @@ export default function FreightCostPage() {
     {
       id: 'totalFreight',
       title: t('tms.freight_cost_page.k8'),
-      value: totalFreight.toLocaleString(),
+      value: formatNumber(totalFreight, 2),
       prefix: '¥',
       icon: <DollarSign size={24} />,
       color: 'primary',
@@ -76,7 +77,7 @@ export default function FreightCostPage() {
     {
       id: 'avgFreight',
       title: t('tms.freight_cost_page.k10'),
-      value: avgFreight.toLocaleString(),
+      value: formatNumber(avgFreight, 2),
       prefix: '¥',
       icon: <TrendingUp size={24} />,
       color: 'warning',

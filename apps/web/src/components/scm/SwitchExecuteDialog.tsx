@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -35,11 +36,6 @@ interface SwitchExecuteDialogProps {
   onClose: () => void;
   onDone: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const pct = (v?: number | null) => `${(v ?? 0).toFixed(1)}%`;
 
@@ -130,7 +126,7 @@ export default function SwitchExecuteDialog({
         setMessage(
           t('scm.switch_execute.k21', {
             n: res.data.transferredOrders,
-            amount: money(res.data.transferredAmount),
+            amount: formatMoney(res.data.transferredAmount),
             q: res.data.quotaMaterials,
           })
         );
@@ -182,7 +178,7 @@ export default function SwitchExecuteDialog({
                       {t('scm.switch_execute.k3', { count: plan.orders.length })}
                     </Typography>
                     <Typography variant='caption' color='text.secondary'>
-                      {t('scm.switch_execute.k4', { amount: money(pickedAmount) })}
+                      {t('scm.switch_execute.k4', { amount: formatMoney(pickedAmount) })}
                     </Typography>
                   </Stack>
                   <TableContainer>
@@ -231,7 +227,7 @@ export default function SwitchExecuteDialog({
                                 label={STATUS_LABEL[o.status] ?? o.status}
                               />
                             </TableCell>
-                            <TableCell align='right'>{money(o.amount)}</TableCell>
+                            <TableCell align='right'>{formatMoney(o.amount)}</TableCell>
                             <TableCell sx={{ whiteSpace: 'nowrap' }}>
                               {o.expectedDate ?? o.orderDate ?? '-'}
                             </TableCell>

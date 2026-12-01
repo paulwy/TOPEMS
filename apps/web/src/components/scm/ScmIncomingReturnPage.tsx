@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -54,11 +55,7 @@ const buildFollowupLabel = (list: ReturnFollowup[]): string => {
             : i18n.t('scm.incoming_return.k43');
         return `${i18n.t('scm.incoming_return.k32')} ${qty}（${suffix}）`;
       }
-      const amount = item.amount.toLocaleString('zh-CN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      });
-      return `${i18n.t('scm.incoming_return.k33')} ¥${amount}`;
+      return `${i18n.t('scm.incoming_return.k33')} ${formatMoney(item.amount)}`;
     })
     .join(' / ');
 };
@@ -566,7 +563,7 @@ const ScmIncomingReturnPage: React.FC = () => {
                         </Typography>
                       ) : (
                         <Typography variant='body2' color='text.secondary'>
-                          ¥{item.amount.toFixed(2)}
+                          {formatMoney(item.amount)}
                         </Typography>
                       )}
                       {item.status === 'pending' && closureById.get(item.id)?.canClose ? (

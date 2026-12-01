@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Autocomplete,
@@ -46,11 +47,6 @@ const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info'> = {
   suspended: 'warning',
   caution: 'info',
 };
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const todayPlus = (days: number) => {
   const d = new Date();
@@ -203,7 +199,7 @@ export default function SupplierFreezeDialog({
           name: supplier.label,
           level: levelLabel(data?.record.level ?? level),
           orders: data?.inflightOrders ?? 0,
-          amount: money(data?.inflightAmount),
+          amount: formatMoney(data?.inflightAmount),
         })
       );
       await load();
@@ -308,7 +304,7 @@ export default function SupplierFreezeDialog({
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k9')}
             </Typography>
-            <Typography variant='h6'>{money(summary?.inflightAmount)}</Typography>
+            <Typography variant='h6'>{formatMoney(summary?.inflightAmount)}</Typography>
           </Paper>
         </Stack>
 
@@ -430,7 +426,7 @@ export default function SupplierFreezeDialog({
                       {row.inflightOrders}
                     </TableCell>
                     <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                      {money(row.inflightAmount)}
+                      {formatMoney(row.inflightAmount)}
                     </TableCell>
                     <TableCell>{row.owner ?? '-'}</TableCell>
                     <TableCell align='right'>

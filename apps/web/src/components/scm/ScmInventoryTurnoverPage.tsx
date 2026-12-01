@@ -17,6 +17,7 @@ import { inventoryTurnoverSchema } from '@/schemas/scm';
 import { useNotificationStore } from '@/store';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import { formatNumber } from '@/utils/format';
 import InventoryTrendDialog from './InventoryTrendDialog';
 import InventoryAbcDialog from './InventoryAbcDialog';
 import InventoryAlertDialog from './InventoryAlertDialog';
@@ -103,9 +104,7 @@ const OverviewCards: React.FC<OverviewCardsProps> = ({ range }) => {
     {
       key: 'k83',
       label: t('scm.inventory_turnover_page.k83'),
-      value: stat
-        ? stat.value.toLocaleString(undefined, { maximumFractionDigits: 2 })
-        : '—',
+      value: formatNumber(stat?.value, 2),
     },
     {
       key: 'k84',

@@ -65,12 +65,7 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
     if (open) void load();
   }, [open, load]);
 
-  const money = (v: number) =>
-    Number(v ?? 0).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-
+  
   return (
     <Dialog
       open={open}
@@ -130,7 +125,7 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
                   <TableCell>{row.category || '-'}</TableCell>
                   <TableCell align='right'>{Number(row.sku_count ?? 0).toLocaleString()}</TableCell>
                   <TableCell align='right'>{`${formatNumber(row.sku_percentage, 1)}%`}</TableCell>
-                  <TableCell align='right'>{money(row.inventory_value)}</TableCell>
+                  <TableCell align='right'>{formatNumber(row.inventory_value)}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <LinearProgress

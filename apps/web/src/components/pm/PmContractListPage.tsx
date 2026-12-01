@@ -10,12 +10,8 @@ import type { Contract } from '@/api/pm';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { designTokens } from '@/theme/tokens';
 import i18n from '@/i18n';
+import { formatMoney } from '@/utils/format';
 
-const CURRENCY_FORMATTER = new Intl.NumberFormat('zh-CN', {
-  style: 'currency',
-  currency: 'CNY',
-  minimumFractionDigits: 0,
-});
 interface StatCardProps {
   label: string;
   value: React.ReactNode;
@@ -181,7 +177,7 @@ const PmContractListPage: React.FC = () => {
         />
         <StatCard
           label={i18n.t('pm.pm_contract_list_page.k7')}
-          value={CURRENCY_FORMATTER.format(totalAmount)}
+          value={formatMoney(totalAmount)}
           valueColor='secondary.dark'
           bgColor={theme.palette.purple[200]}
           icon={<DollarSign size={24} />}

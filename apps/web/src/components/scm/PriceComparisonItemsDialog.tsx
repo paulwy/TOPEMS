@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -28,10 +29,6 @@ interface PriceComparisonItemsDialogProps {
 }
 
 /** 后端 Decimal（报价金额）序列化为字符串，统一收口 */
-const fmtMoney = (value?: number | string | null): string => {
-  const num = typeof value === 'string' ? Number(value) : value;
-  return num == null || !Number.isFinite(num) ? '-' : num.toFixed(2);
-};
 
 const fmtScore = (value?: number | null): string =>
   value == null || !Number.isFinite(value) ? '-' : Number(value).toFixed(2);
@@ -150,7 +147,7 @@ const PriceComparisonItemsDialog: React.FC<PriceComparisonItemsDialogProps> = ({
                         <TableCell>{line.rank ?? '-'}</TableCell>
                         <TableCell>{line.supplier_name || '-'}</TableCell>
                         <TableCell>{line.quote_no || '-'}</TableCell>
-                        <TableCell align='right'>{fmtMoney(line.quote_total_amount)}</TableCell>
+                        <TableCell align='right'>{formatNumber(line.quote_total_amount)}</TableCell>
                         <TableCell align='right'>
                           {line.quote_delivery_days == null ? '-' : line.quote_delivery_days}
                         </TableCell>

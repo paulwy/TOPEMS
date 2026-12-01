@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { scmApi } from '@/api/scm';
+import { formatNumber } from '@/utils/format';
 import type { PolicyBundle, PolicyImpact, PolicyScope } from '@/api/scm';
 
 /**
@@ -122,9 +123,7 @@ export function usePolicyForm(scope: PolicyScope): UsePolicyFormResult {
 
 /** 金额千分位，供影响面文案使用。 */
 export function fmtMoney(v?: number | null): string {
-  return typeof v === 'number'
-    ? v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : '-';
+  return formatNumber(v, 2);
 }
 
 export function fmtNum(v?: number | null): string {

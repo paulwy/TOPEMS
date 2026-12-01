@@ -15,6 +15,7 @@ import { FSMActionButtons } from '@/components/tms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
 import type { SectionConfig } from '@/components/templates/DetailPageTemplate';
 import { TMS_PATHS } from '@/module-configs/tms/config';
+import { formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 
 export default function ShipmentDetailPage() {
@@ -93,7 +94,7 @@ export default function ShipmentDetailPage() {
               <Grid size={{ xs: 12, md: 6 }}>
                 <InfoField
                   label={t('tms.shipment_detail_page.k8')}
-                  value={shipment.freight_amount != null ? `¥${shipment.freight_amount}` : '-'}
+                  value={formatMoney(shipment.freight_amount)}
                 />
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>

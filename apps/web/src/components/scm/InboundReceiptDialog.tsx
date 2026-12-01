@@ -34,9 +34,6 @@ interface InboundReceiptDialogProps {
   onChanged?: () => void;
 }
 
-const money = (v: number) =>
-  v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
 /**
  * 入库单收货弹窗（T58）。
  *
@@ -128,7 +125,7 @@ export default function InboundReceiptDialog({
               {
                 label: i18n.t('scm.inbound_receipt.k1'),
                 value: String(summary?.pending_count ?? items.length),
-                sub: `${i18n.t('scm.inbound_receipt.k5')} ${money(summary?.pending_amount ?? 0)}`,
+                sub: `${i18n.t('scm.inbound_receipt.k5')} ${formatNumber(summary?.pending_amount ?? 0)}`,
                 color: 'warning.main',
               },
               {
@@ -238,7 +235,7 @@ export default function InboundReceiptDialog({
                       align='right'
                       sx={{ whiteSpace: 'nowrap' }}
                     >
-                      {money(row.amount)}
+                      {formatNumber(row.amount)}
                     </TableCell>
                     <TableCell
                       align='right'

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -27,10 +28,6 @@ interface PurchaseContractItemsDialogProps {
 }
 
 /** 后端 Decimal 字段（unit_price/amount）序列化为字符串，这里统一收口 */
-const fmtMoney = (value?: number | string | null): string => {
-  const num = typeof value === 'string' ? Number(value) : value;
-  return num == null || !Number.isFinite(num) ? '-' : num.toFixed(2);
-};
 
 const fmtQty = (value?: number | null): string =>
   value == null || !Number.isFinite(value) ? '-' : String(value);
@@ -139,8 +136,8 @@ const PurchaseContractItemsDialog: React.FC<PurchaseContractItemsDialogProps> = 
                     <TableCell>{line.specification || '-'}</TableCell>
                     <TableCell>{line.unit || '-'}</TableCell>
                     <TableCell align='right'>{fmtQty(line.quantity)}</TableCell>
-                    <TableCell align='right'>{fmtMoney(line.unit_price)}</TableCell>
-                    <TableCell align='right'>{fmtMoney(line.amount)}</TableCell>
+                    <TableCell align='right'>{formatNumber(line.unit_price)}</TableCell>
+                    <TableCell align='right'>{formatNumber(line.amount)}</TableCell>
                     <TableCell>{line.delivery_date || '-'}</TableCell>
                     <TableCell>{line.remarks || '-'}</TableCell>
                   </TableRow>
@@ -153,7 +150,7 @@ const PurchaseContractItemsDialog: React.FC<PurchaseContractItemsDialogProps> = 
           variant='subtitle2'
           sx={{ mt: 2, textAlign: 'right' }}
         >
-          {i18n.t('scm.purchase_contract.k50')}：{fmtMoney(total)} {contract?.currency || ''}
+          {i18n.t('scm.purchase_contract.k50')}：{formatNumber(total)} {contract?.currency || ''}
         </Typography>
       </DialogContent>
     </Dialog>

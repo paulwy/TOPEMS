@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -32,9 +33,6 @@ interface PurchaseOrderIntegrityDialogProps {
   onFixLines: (item: IntegrityItem) => void;
   onChanged: () => void;
 }
-
-const money = (v: number): string =>
-  v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * 订单明细体检（T71）。
@@ -101,7 +99,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       }
       addNotification({
         title: '金额已对齐',
-        message: `${res.data.poNo}：${money(res.data.beforeTotal)} → ${money(res.data.afterTotal)}`,
+        message: `${res.data.poNo}：${formatNumber(res.data.beforeTotal)} → ${formatNumber(res.data.afterTotal)}`,
         type: 'success',
       });
       await load();
@@ -123,7 +121,7 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
       }
       addNotification({
         title: '已生成占位明细',
-        message: `${res.data.poNo}：1 × ${money(res.data.unitPrice)}，请补全物料信息`,
+        message: `${res.data.poNo}：1 × ${formatNumber(res.data.unitPrice)}，请补全物料信息`,
         type: 'success',
       });
       setConfirmId(null);
@@ -301,10 +299,10 @@ const PurchaseOrderIntegrityDialog: React.FC<PurchaseOrderIntegrityDialogProps> 
                           />
                         </TableCell>
                         <TableCell align='right'>{item.lineCount}</TableCell>
-                        <TableCell align='right'>{money(item.totalAmount)}</TableCell>
-                        <TableCell align='right'>{money(item.lineSum)}</TableCell>
+                        <TableCell align='right'>{formatNumber(item.totalAmount)}</TableCell>
+                        <TableCell align='right'>{formatNumber(item.lineSum)}</TableCell>
                         <TableCell align='right'>
-                          {item.issue === 'shell' ? '-' : money(item.delta)}
+                          {item.issue === 'shell' ? '-' : formatNumber(item.delta)}
                         </TableCell>
                         <TableCell
                           align='center'

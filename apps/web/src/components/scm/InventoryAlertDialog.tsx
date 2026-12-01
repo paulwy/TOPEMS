@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -105,12 +106,7 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
     setPage(0);
   }, [open, alertType, slowDays, overstockDays]);
 
-  const money = (v: number) =>
-    Number(v ?? 0).toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-
+  
   const typeColor = (type: InventoryAlertType): 'error' | 'warning' | 'info' => {
     if (type === 'stockout') return 'error';
     if (type === 'overstock') return 'warning';
@@ -190,7 +186,7 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
               size='small'
               color='warning'
               variant='outlined'
-              label={`${t('scm.inventory_turnover_page.alert_overstock')} ${stats.overstock} · ${money(
+              label={`${t('scm.inventory_turnover_page.alert_overstock')} ${stats.overstock} · ${formatNumber(
                 stats.overstock_value
               )}`}
             />
@@ -200,11 +196,11 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
               variant='outlined'
               label={`${t('scm.inventory_turnover_page.alert_slow_moving')} ${
                 stats.slow_moving
-              } · ${money(stats.slow_moving_value)}`}
+              } · ${formatNumber(stats.slow_moving_value)}`}
             />
             <Chip
               size='small'
-              label={`${t('scm.inventory_turnover_page.k74')} ${money(stats.total_risk_value)}`}
+              label={`${t('scm.inventory_turnover_page.k74')} ${formatNumber(stats.total_risk_value)}`}
             />
           </Box>
         </Stack>
@@ -258,7 +254,7 @@ const InventoryAlertDialog: React.FC<InventoryAlertDialogProps> = ({ open, onClo
                     <TableCell align='right'>
                       {Number(row.inventory_qty ?? 0).toLocaleString()}
                     </TableCell>
-                    <TableCell align='right'>{money(row.inventory_value)}</TableCell>
+                    <TableCell align='right'>{formatNumber(row.inventory_value)}</TableCell>
                     <TableCell align='right'>
                       {row.coverage_days == null ? t('scm.inventory_turnover.k33') : row.coverage_days.toFixed(1)}
                     </TableCell>

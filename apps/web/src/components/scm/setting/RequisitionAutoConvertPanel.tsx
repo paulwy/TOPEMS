@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -14,9 +15,6 @@ import {
 } from '@mui/material';
 import { requisitionAutoConvert } from '@/api/scm/requisitionAutoConvert';
 import type { ConvertPreview } from '@/api/scm/requisitionAutoConvert';
-
-const fmt = (v?: number | null): string =>
-  v == null || !Number.isFinite(v) ? '-' : v.toLocaleString('zh-CN', { minimumFractionDigits: 2 });
 
 function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: string }) {
   return (
@@ -118,7 +116,7 @@ export default function RequisitionAutoConvertPanel() {
               <TableRow key={row.requisitionId} hover>
                 <TableCell sx={{ whiteSpace: 'nowrap' }}>{row.requisitionNo}</TableCell>
                 <TableCell>{row.title}</TableCell>
-                <TableCell align='right'>{fmt(row.totalAmount)}</TableCell>
+                <TableCell align='right'>{formatNumber(row.totalAmount)}</TableCell>
                 <TableCell>
                   {row.state === 'converted' ? (
                     <Chip size='small' label='已转过单' />

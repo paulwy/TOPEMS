@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -29,9 +30,6 @@ interface DeliveryLinkOrderDialogProps {
   onClose: () => void;
   onChanged?: () => void;
 }
-
-const money = (v: number) =>
-  v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * 预约关联采购订单（T60）。
@@ -149,7 +147,7 @@ export default function DeliveryLinkOrderDialog({
                 >
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.po_no}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.supplier_name}</TableCell>
-                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{money(c.total_amount)}</TableCell>
+                  <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(c.total_amount)}</TableCell>
                   <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                     <Chip
                       size='small'

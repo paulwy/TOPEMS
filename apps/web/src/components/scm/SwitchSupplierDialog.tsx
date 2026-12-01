@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -32,11 +33,6 @@ interface SwitchSupplierDialogProps {
   supplierName?: string | null;
   onClose: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const pct = (v?: number | null) => `${(v ?? 0).toFixed(1)}%`;
 
@@ -169,7 +165,7 @@ export default function SwitchSupplierDialog({
                         key={m.materialCode}
                         size='small'
                         variant='outlined'
-                        label={`${m.materialCode} · ${money(m.unitPrice)}${
+                        label={`${m.materialCode} · ${formatMoney(m.unitPrice)}${
                           m.quotaPercentage !== null && m.quotaPercentage !== undefined
                             ? ` · ${t('scm.switch_supplier.k3', { v: pct(m.quotaPercentage) })}`
                             : ''
@@ -247,7 +243,7 @@ export default function SwitchSupplierDialog({
                           <TableCell align='right'>
                             {c.sharedMaterials}/{board.materials.length}
                           </TableCell>
-                          <TableCell align='right'>{money(c.avgPrice)}</TableCell>
+                          <TableCell align='right'>{formatMoney(c.avgPrice)}</TableCell>
                           <TableCell
                             align='right'
                             sx={{ color: c.priceEdgePct >= 0 ? 'success.main' : 'error.main' }}
@@ -391,7 +387,7 @@ export default function SwitchSupplierDialog({
               {t('scm.switch_supplier.k31', {
                 name: pick?.supplierName ?? '',
                 cov: pct(pick?.coveragePct),
-                price: money(pick?.avgPrice),
+                price: formatMoney(pick?.avgPrice),
                 score: (pick?.score ?? 0).toFixed(1),
               })}
             </Alert>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { formatMoney } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -32,11 +33,6 @@ interface FreezeReviewDialogProps {
   supplierName?: string | null;
   onClose: () => void;
 }
-
-const money = (v?: number | null) =>
-  v === null || v === undefined
-    ? '-'
-    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const pct = (v?: number | null) => `${(v ?? 0).toFixed(1)}%`;
 
@@ -130,7 +126,7 @@ export default function FreezeReviewDialog({
     delta?: string;
   }> = [
     { key: 'orders', before: (s) => `${s.orders}`, after: (s) => `${s.orders}` },
-    { key: 'amount', before: (s) => money(s.amount), after: (s) => money(s.amount) },
+    { key: 'amount', before: (s) => formatMoney(s.amount), after: (s) => formatMoney(s.amount) },
     { key: 'delivered', before: (s) => `${s.delivered}`, after: (s) => `${s.delivered}` },
     { key: 'overdue', before: (s) => `${s.overdue}`, after: (s) => `${s.overdue}` },
     { key: 'onTime', before: (s) => pct(s.onTimeRate), after: (s) => pct(s.onTimeRate) },
@@ -147,8 +143,8 @@ export default function FreezeReviewDialog({
     },
     {
       key: 'deduction',
-      before: (s) => money(s.deductionAmount),
-      after: (s) => money(s.deductionAmount),
+      before: (s) => formatMoney(s.deductionAmount),
+      after: (s) => formatMoney(s.deductionAmount),
     },
     { key: 'inspections', before: (s) => `${s.inspections}`, after: (s) => `${s.inspections}` },
     { key: 'passRate', before: (s) => pct(s.passRate), after: (s) => pct(s.passRate) },
@@ -217,7 +213,7 @@ export default function FreezeReviewDialog({
               <Typography variant='body2' color='text.secondary'>
                 {t('scm.freeze_review.k5', {
                   orders: board.inflightOrders,
-                  amount: money(board.inflightAmount),
+                  amount: formatMoney(board.inflightAmount),
                 })}
               </Typography>
             </Stack>

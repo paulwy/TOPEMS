@@ -102,7 +102,7 @@ describe('ScmDashboardPage（供应链概览）', () => {
   it('质检合格率取已检批次的合格比，本月采购额取当月金额', () => {
     render(<DashboardPage />);
     expect(screen.getByTestId('quality').textContent).toBe('100%');
-    expect(screen.getByTestId('month-amount').textContent).toBe('¥3');
+    expect(screen.getByTestId('month-amount').textContent).toBe('¥3.00');
   });
 
   it('供应商卡副标题带总数口径', () => {

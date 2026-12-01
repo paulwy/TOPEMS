@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
@@ -34,11 +35,6 @@ interface DeliveryReceiveDialogProps {
   /** 入库成功后通知外层刷新列表与看板 */
   onChanged?: () => void;
 }
-
-const money = (v?: number) =>
-  typeof v === 'number'
-    ? v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : '-';
 
 const num = (v?: number) =>
   typeof v === 'number' ? v.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : '-';
@@ -232,7 +228,7 @@ export default function DeliveryReceiveDialog({
                     {t('k10')}
                   </Typography>
                   <Typography variant='body2'>
-                    {preview.purchase_order ? money(preview.purchase_order.total_amount) : '-'}
+                    {preview.purchase_order ? formatNumber(preview.purchase_order.total_amount) : '-'}
                   </Typography>
                 </Box>
                 <Box sx={{ minWidth: 96 }}>
@@ -292,8 +288,8 @@ export default function DeliveryReceiveDialog({
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.specification || '-'}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{it.unit || '-'}</TableCell>
                         <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{num(it.quantity)}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{money(it.unit_price)}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{money(it.total_price)}</TableCell>
+                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(it.unit_price)}</TableCell>
+                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(it.total_price)}</TableCell>
                       </TableRow>
                     ))}
                     <TableRow>
@@ -301,7 +297,7 @@ export default function DeliveryReceiveDialog({
                         <strong>{t('k18')}</strong>
                       </TableCell>
                       <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
-                        <strong>{money(totalAmount)}</strong>
+                        <strong>{formatNumber(totalAmount)}</strong>
                       </TableCell>
                     </TableRow>
                   </TableBody>
@@ -332,7 +328,7 @@ export default function DeliveryReceiveDialog({
                       <TableRow key={c.id}>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.po_no}</TableCell>
                         <TableCell sx={{ whiteSpace: 'nowrap' }}>{c.supplier_name}</TableCell>
-                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{money(c.total_amount)}</TableCell>
+                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>{formatNumber(c.total_amount)}</TableCell>
                         <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
                           <Chip
                             size='small'

@@ -23,6 +23,7 @@ import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatMoney } from '@/utils/format';
 
 const getContractStatusLabels = (): Record<string, string> => ({
   draft: i18n.t('pm.pm_contract_detail_page.k0'),
@@ -85,14 +86,6 @@ const PmContractDetailPage: React.FC = () => {
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString('zh-CN');
-  };
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
   };
   const getMilestoneStatusSx = (status?: string) => {
     if (status === 'completed') {
@@ -183,7 +176,7 @@ const PmContractDetailPage: React.FC = () => {
                 {i18n.t('pm.pm_contract_detail_page.k12')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatCurrency(contract.amount)}
+                {formatMoney(contract.amount)}
               </Typography>
             </Box>
             <Box
@@ -380,7 +373,7 @@ const PmContractDetailPage: React.FC = () => {
                         variant='body2'
                         sx={{ color: 'secondary.700', mt: 0.5 }}
                       >
-                        {formatCurrency(milestone.payment_amount)}
+                        {formatMoney(milestone.payment_amount)}
                       </Typography>
                     </Box>
                   </Box>
@@ -435,7 +428,7 @@ const PmContractDetailPage: React.FC = () => {
                         {formatDate(payment.due_date)}
                       </TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>
-                        {formatCurrency(payment.payment_amount)}
+                        {formatMoney(payment.payment_amount)}
                       </TableCell>
                       <TableCell sx={{ color: 'grey.600' }}>
                         {payment.payment_percent || 0}%
@@ -494,7 +487,7 @@ const PmContractDetailPage: React.FC = () => {
         getContractTypeLabels()[contract.contract_type] || contract.contract_type,
       ],
       stats: [
-        { label: i18n.t('pm.pm_contract_detail_page.k33'), value: formatCurrency(contract.amount) },
+        { label: i18n.t('pm.pm_contract_detail_page.k33'), value: formatMoney(contract.amount) },
         { label: i18n.t('pm.pm_contract_detail_page.k34'), value: contract.party_a || '-' },
         { label: i18n.t('pm.pm_contract_detail_page.k35'), value: contract.party_b || '-' },
         { label: i18n.t('pm.pm_contract_detail_page.k36'), value: formatDate(contract.sign_date) },
