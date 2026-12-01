@@ -329,7 +329,7 @@ pub async fn board(
           )
         "#
     ))
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     {
         Ok(r) => r.try_get("n").unwrap_or(0),

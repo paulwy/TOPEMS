@@ -25,6 +25,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::count_i64;
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -228,6 +229,21 @@ async fn load_items(
         .collect())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/certificate-requests",
+    params(
+        ("status" = Option<String>, Query, description = "open/done/waived，缺省全部"),
+        ("supplier" = Option<String>, Query, description = "按供应商筛选（ID 或业务编号）")
+    ),
+    responses(
+        (status = 200, description = "资质催办台账（含在催/逾期/已收口统计）"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-certificate-request"
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -239,6 +255,14 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate_request 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -247,16 +271,17 @@ pub async fn board(
     }
 
     // 统计一律按全量算，不受 status 过滤影响，否则切到"已放弃"就看不出还有多少在催
-    let all = match load_items(&mut **txn, None).await {
+    let all = match load_items(&mut *scope, None).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let open_count = all.iter().filter(|i| i.status == "open").count() as i64;
-    let overdue_count = all
-        .iter()
-        .filter(|i| i.status == "open" && i.overdue_days > 0)
-        .count() as i64;
-    let done_count = all.iter().filter(|i| i.status == "done").count() as i64;
+    let open_count = count_i64(all.iter().filter(|i| i.status == "open").count());
+    let overdue_count = count_i64(
+        all.iter()
+            .filter(|i| i.status == "open" && i.overdue_days > 0)
+            .count(),
+    );
+    let done_count = count_i64(all.iter().filter(|i| i.status == "done").count());
 
     let status = q
         .status
@@ -264,7 +289,7 @@ pub async fn board(
         .map(str::trim)
         .filter(|v| !v.is_empty() && *v != "all");
     let items = match status {
-        Some(s) => match load_items(&mut **txn, Some(s)).await {
+        Some(s) => match load_items(&mut *scope, Some(s)).await {
             Ok(v) => v,
             Err(e) => return ApiResponse::from(e),
         },
@@ -283,6 +308,19 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/certificate-requests",
+    params(("id" = String, Path, description = "供应商 ID 或业务编号")),
+    responses(
+        (status = 200, description = "已生成资质催办单"),
+        (status = 400, description = "参数校验失败"),
+        (status = 404, description = "供应商不存在"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-certificate-request"
+)]
 pub async fn create_request(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -295,6 +333,14 @@ pub async fn create_request(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate_request 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -302,7 +348,7 @@ pub async fn create_request(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let supplier = match super::supplier_profile::resolve_supplier(txn, &id).await {
+    let supplier = match super::supplier_profile::resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -346,7 +392,7 @@ pub async fn create_request(
         "SELECT supplier_no, name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -368,7 +414,7 @@ pub async fn create_request(
     ))
     .bind(supplier)
     .bind(cert_type)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         let owner: Option<String> = existing.try_get("owner").ok();
@@ -416,12 +462,13 @@ pub async fn create_request(
     .bind(due)
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert certificate request", e));
     }
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
@@ -441,6 +488,19 @@ pub async fn create_request(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/certificate-requests/{id}/close",
+    params(("id" = Uuid, Path, description = "催办单 ID")),
+    responses(
+        (status = 200, description = "催办单已收口"),
+        (status = 400, description = "状态或参数校验失败"),
+        (status = 404, description = "催办单不存在"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-certificate-request"
+)]
 pub async fn close_request(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -452,6 +512,14 @@ pub async fn close_request(
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate_request 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
     };
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
@@ -483,7 +551,7 @@ pub async fn close_request(
         "#
     ))
     .bind(rid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -503,7 +571,7 @@ pub async fn close_request(
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .map(str::to_string);
-    if status == "waived" && note.as_deref().map_or(true, |v| v.chars().count() < 2) {
+    if status == "waived" && note.as_deref().is_none_or(|v| v.chars().count() < 2) {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "不催了要写清原因（至少 2 个字）".into(),
         ));
@@ -525,7 +593,7 @@ pub async fn close_request(
             "SELECT 1 AS ok FROM scm.supplier_certificates WHERE id = $1::uuid AND deleted_at IS NULL"
         ))
         .bind(cid)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut *scope)
         .await;
         if !matches!(exists, Ok(Some(_))) {
             return ApiResponse::from(TopemsError::ValidationFailed("挂的证照不存在".into()));
@@ -547,18 +615,20 @@ pub async fn close_request(
     .bind(closed_by)
     .bind(&note)
     .bind(cert_id)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("close certificate request", e));
     }
 
-    let items = match load_items(&mut **txn, None).await {
+    let items = match load_items(&mut *scope, None).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let closed = items.into_iter().find(|i| i.id == rid.to_string()).map_or(
-        CertRequest {
+    let closed = items
+        .into_iter()
+        .find(|i| i.id == rid.to_string())
+        .unwrap_or(CertRequest {
             id: rid.to_string(),
             supplier_id: row.try_get("supplier_id").unwrap_or_default(),
             supplier_no: None,
@@ -575,10 +645,9 @@ pub async fn close_request(
             closed_at: None,
             close_note: note.clone(),
             certificate_id: cert_id.map(|v| v.to_string()),
-        },
-        |v| v,
-    );
+        });
 
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
