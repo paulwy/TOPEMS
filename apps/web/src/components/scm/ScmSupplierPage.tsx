@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Button } from '@mui/material';
-import { Shield } from 'lucide-react';
+import { Button, Stack } from '@mui/material';
+import { FileCheck, Shield } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { supplierSchema } from '@/schemas/scm';
 import { masterDataApi } from '@/api/master-data';
 import { useTranslation } from 'react-i18next';
 import SupplierFreezeDialog from './SupplierFreezeDialog';
+import SupplierCertificateDialog from './SupplierCertificateDialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -16,18 +17,29 @@ const apiAdapter = createCrudPageAdapter(masterDataApi.suppliers);
 export default function ScmSupplierPage() {
   const { t } = useTranslation('scm');
   const [freezeOpen, setFreezeOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
 
   // T90：冻结管控入口。冻结期间新建采购订单会被后端拦下，台账里能先看清在途代价。
   const headerContent = useMemo(
     () => (
-      <Button
-        size='small'
-        variant='outlined'
-        startIcon={<Shield size={16} />}
-        onClick={() => setFreezeOpen(true)}
-      >
-        {t('scm.supplier_freeze.k0')}
-      </Button>
+      <Stack direction='row' spacing={1}>
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<FileCheck size={16} />}
+          onClick={() => setCertOpen(true)}
+        >
+          {t('scm.supplier_certificate.k0')}
+        </Button>
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<Shield size={16} />}
+          onClick={() => setFreezeOpen(true)}
+        >
+          {t('scm.supplier_freeze.k0')}
+        </Button>
+      </Stack>
     ),
     [t]
   );
@@ -42,6 +54,9 @@ export default function ScmSupplierPage() {
       />
       {freezeOpen ? (
         <SupplierFreezeDialog open={freezeOpen} onClose={() => setFreezeOpen(false)} />
+      ) : null}
+      {certOpen ? (
+        <SupplierCertificateDialog open={certOpen} onClose={() => setCertOpen(false)} />
       ) : null}
     </>
   );
