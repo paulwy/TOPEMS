@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   ClipboardCheck,
+  Layers,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
@@ -29,6 +30,7 @@ import SupplierProfile360Dialog from './SupplierProfile360Dialog';
 import SupplierConsistencyDialog from './SupplierConsistencyDialog';
 import SupplierMaterialSeedDialog from './SupplierMaterialSeedDialog';
 import SupplierReadinessDialog from './SupplierReadinessDialog';
+import SupplierMdmPushDialog from './SupplierMdmPushDialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -52,6 +54,8 @@ export default function ScmSupplierPage() {
   const [consistencyOpen, setConsistencyOpen] = useState(false);
   // T129：一家现在到底能不能下单、卡在哪，摆成一张表
   const [readinessOpen, setReadinessOpen] = useState(false);
+  // T130：列表读 MDM、建档只写 SCM，缺的那一头得补推过去
+  const [mdmPushOpen, setMdmPushOpen] = useState(false);
   // T128：准入建档之后还得挂料，不然对照里选不到这家、照样下不了单
   const [seedTarget, setSeedTarget] = useState<{
     no?: string | null;
@@ -201,6 +205,14 @@ export default function ScmSupplierPage() {
         <Button
           size='small'
           variant='outlined'
+          startIcon={<Layers size={16} />}
+          onClick={() => setMdmPushOpen(true)}
+        >
+          {t('scm.mdm_push.k0')}
+        </Button>
+        <Button
+          size='small'
+          variant='outlined'
           startIcon={<Boxes size={16} />}
           onClick={() => setSeedTarget({ no: null, name: null })}
         >
@@ -299,6 +311,9 @@ export default function ScmSupplierPage() {
           open={consistencyOpen}
           onClose={() => setConsistencyOpen(false)}
         />
+      ) : null}
+      {mdmPushOpen ? (
+        <SupplierMdmPushDialog open onClose={() => setMdmPushOpen(false)} />
       ) : null}
       {readinessOpen ? (
         <SupplierReadinessDialog
