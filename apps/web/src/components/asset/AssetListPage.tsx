@@ -39,6 +39,7 @@ import { designTokens } from '@/theme/tokens';
 import { useNotificationStore } from '@/store';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatMoney } from '@/utils/format';
 
 // 本地扩展类型：后端返回的部分字段名与 Asset 类型定义不一致，这里补充以便前端字段访问通过类型检查
 type AssetRow = Asset & {
@@ -78,13 +79,6 @@ function extractListData(response: unknown): AssetRow[] {
   }
   return [];
 }
-
-const formatCurrency = (value: number | string | undefined | null): string => {
-  if (value === undefined || value === null || value === '') return '-';
-  const num = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(num)) return '-';
-  return `¥${num.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-};
 
 export const AssetListPage: React.FC = () => {
   const theme = useTheme();
@@ -339,7 +333,7 @@ export const AssetListPage: React.FC = () => {
                 variant='h6'
                 sx={{ fontWeight: 700, color: 'secondary.main' }}
               >
-                {formatCurrency(stats.totalValue)}
+                {formatMoney(stats.totalValue)}
               </Typography>
             </Box>
           </Box>
@@ -516,7 +510,7 @@ export const AssetListPage: React.FC = () => {
                 >
                   {t('asset:assetlist.detail_purchase_price')}
                 </Typography>
-                <Typography variant='body2'>{formatCurrency(asset.purchase_price)}</Typography>
+                <Typography variant='body2'>{formatMoney(asset.purchase_price)}</Typography>
               </Box>
             </Box>
           </Grid>
