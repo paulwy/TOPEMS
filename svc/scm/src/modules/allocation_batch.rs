@@ -101,6 +101,16 @@ pub struct BatchRow {
     pub mismatch_count: i64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/allocation-batches",
+    responses(
+        (status = 200, description = "配额分单批次列表", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_batches(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -329,6 +339,17 @@ async fn load_batch(
     Ok(Some(BatchDetail { batch, lines }))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/allocation-batches/{id}",
+    params(("id" = uuid::Uuid, Path, description = "批次 ID")),
+    responses(
+        (status = 200, description = "配额分单批次明细", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn batch_detail(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -357,6 +378,17 @@ pub async fn batch_detail(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/allocation-batches/{id}/verify",
+    params(("id" = uuid::Uuid, Path, description = "批次 ID")),
+    responses(
+        (status = 200, description = "按计划量核对实下量", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn verify_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

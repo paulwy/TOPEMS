@@ -117,6 +117,16 @@ pub struct CandidateRow {
 }
 
 /// 可分单物料：至少一家 active 供应商配额 > 0。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/quota-allocation/candidates",
+    responses(
+        (status = 200, description = "可分单物料（有 active 供应商配额）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_candidates(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -388,6 +398,16 @@ fn build_preview(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/quota-allocation/preview",
+    responses(
+        (status = 200, description = "按配额拆分预览", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -470,6 +490,17 @@ fn allocation_no(prefix: &str, at: &chrono::DateTime<Utc>, seq: usize) -> String
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/quota-allocation/commit",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "按配额拆分并生成采购订单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn commit(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -322,6 +322,16 @@ async fn compute_coverage(
     Ok(CoverageOverview { summary, items })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/mrp-suggestions/coverage",
+    responses(
+        (status = 200, description = "MRP 建议重复下单覆盖体检（现算）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn coverage_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -353,6 +363,16 @@ pub async fn coverage_overview(
 }
 
 /// 现算一遍并把结论写回建议行（列表可直接展示，不必每次现算）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/mrp-suggestions/coverage/refresh",
+    responses(
+        (status = 200, description = "重算覆盖结论并写回建议行", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn coverage_refresh(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -435,6 +455,17 @@ pub struct WriteOffResult {
 /// 核销完全被覆盖的建议：置 rejected 并在备注留痕。
 ///
 /// 只允许「完全覆盖」的单子核销 —— 部分覆盖说明缺口还在，核销了就会少买。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/mrp-suggestions/{id}/write-off",
+    params(("id" = String, Path, description = "建议 ID")),
+    responses(
+        (status = 200, description = "核销已被完全覆盖的 MRP 建议", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn write_off_suggestion(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

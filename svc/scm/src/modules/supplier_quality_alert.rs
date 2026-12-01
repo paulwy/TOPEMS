@@ -190,6 +190,16 @@ pub struct SyncResult {
 // 查询
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/supplier-quality-alerts",
+    responses(
+        (status = 200, description = "供应商质量预警总览", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn alert_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -511,6 +521,17 @@ impl TierPolicyDefault {
 // 回写
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/supplier-quality-alerts/{supplier_id}/sync-quality-score",
+    params(("supplier_id" = String, Path, description = "供应商 ID")),
+    responses(
+        (status = 200, description = "把建议质量分回写到评估单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn sync_quality_score(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -522,7 +543,7 @@ pub async fn sync_quality_score(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }

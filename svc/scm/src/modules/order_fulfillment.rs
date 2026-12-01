@@ -182,6 +182,16 @@ pub struct FulfillmentLedger {
     pub items: Vec<FulfillmentRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-orders/fulfillment",
+    responses(
+        (status = 200, description = "采购订单履约台账（订单量/已到货/已入库/尾量）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn fulfillment_ledger(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -327,6 +337,17 @@ pub struct CloseShortResult {
     pub short_closed_quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/fulfillment/close-short",
+    params(("id" = String, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "尾量结案", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn close_short(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -482,6 +503,17 @@ pub struct AdoptArrivalResult {
     pub quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/fulfillment/adopt-arrival",
+    params(("id" = String, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "按到货补建入库单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn adopt_arrival(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
