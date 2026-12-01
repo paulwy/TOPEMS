@@ -1,6 +1,6 @@
 # portal 端点 × 前端覆盖盘点（C2）
 
-> 生成时间：2026-11-30T10:40:12.381Z；脚本：`scripts/audit-portal-frontend-coverage.mjs`（可复跑，`--gate` 已接 lefthook）
+> 生成时间：2026-12-01（245 条零消费路由退役后刷新）；脚本：`scripts/audit-portal-frontend-coverage.mjs`（可复跑，`--gate` 已接 lefthook）
 >
 > 口径：端点取自 `svc/portal/src/embedded.rs` 的 `.route(...)` 挂载点（相对路径按 `/api/portal` 前缀归一）；
 > 前端触达只认两种写法——绝对字面量 `/api/portal/...`、以及 `apiClient.portal.<verb>('/path')`。
@@ -8,7 +8,7 @@
 
 ## 结论
 
-- portal 挂载端点 **363** 个，前端实际触达 **8** 个（`/graphql` + `/help/*` 7 个），**未接 355 个**。
+- portal 挂载端点 **134** 个，前端实际触达 **8** 个（`/graphql` + `/help/*` 7 个），**未接 126 个**。（2026-12-01 删除 13 个零消费模块的 245 条路由前是 363/355。）
 - 32 个业务组里 **30 组零接入**，合计 **329** 个端点。
 - 未接的不是"8 组"——P1-7 记的 8 组是已删除的 `api/portal/` 客户端封装量，真实规模是整片运维面。
 - 前端对 portal 的依赖几乎只有 GraphQL 聚合入口；`admin_ops_routes`（orchestration / query-optimizer / edge-computing /
@@ -56,7 +56,7 @@
 1. **不是"漏接"，是"没人排期"**：这些端点在 `admin_ops_routes` 里挂 `portal:admin`，开放给管理员；没有前端页面不等于不可用（可直接调用/脚本用），但意味着能力对业务用户不可见。
 2. **不要为了消除数字而建页面**：`deployment-manager` / `gateway-security` / `edge-computing` 这类属于运维面，
    界面形态（是否做在 web、是否独立运维台、是否只保留 API）是产品决策，技术侧不该自发建"假页面"。
-3. **要防的是静默增长**：已把当前 355 个未接端点冻结进基线，后端再加端点而前端未接会 FAIL，
+3. **要防的是静默增长**：已把当前 126 个未接端点冻结进基线，后端再加端点而前端未接会 FAIL，
    迫使每次新增都显式回答"这个能力有没有入口"。
 4. **候选退役面**：`graphql` 组 26 个非主入口端点、`persisted-query` / `realtime-processing` / `streaming-processing`
    若确认无外部消费方可下线。后三组（58 端点）的证据已收口：

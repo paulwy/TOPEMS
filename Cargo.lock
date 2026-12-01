@@ -6159,6 +6159,7 @@ dependencies = [
  "topems-shared-event",
  "topems-shared-observability",
  "topems-shared-service-client",
+ "tower",
  "tower-cookies",
  "tracing",
  "utoipa",

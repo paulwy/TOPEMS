@@ -39,6 +39,25 @@ ROUTE_RE = re.compile(
     re.S,
 )
 
+# 2026-12-01 C2 第三阶段：这 13 个模块的 245 条 HTTP 路由已从 embedded.rs 删除
+# （模块代码保留，GraphQL 仍在用）。任何人把它们挂回去，--check 必须红——
+# 否则「零消费」断言在端点数为 0 时会退化成空断言。
+RETIRED_PREFIXES = (
+    "/api/portal/ai-ops",
+    "/api/portal/deep-federation",
+    "/api/portal/deployment-manager",
+    "/api/portal/edge-computing",
+    "/api/portal/intelligent-gateway",
+    "/api/portal/orchestration",
+    "/api/portal/persisted-query",
+    "/api/portal/query-optimizer",
+    "/api/portal/realtime-processing",
+    "/api/portal/security-v1",
+    "/api/portal/streaming-processing",
+    "/api/portal/subscription-manager",
+    "/api/portal/version-control",
+)
+
 # 前端真源码；排除 node_modules 与生成物（openapi.d.ts 只是类型投影，不是消费）
 FRONT_SKIP = ("node_modules", "/dist/", "/storybook-static/", "generated/")
 
@@ -107,6 +126,11 @@ def graphql_refs(module: str) -> list[str]:
     return hits
 
 
+def retired_leaks(routes: list) -> list[str]:
+    """返回挂回 embedded.rs 的退役路由（按前缀判定）。"""
+    return sorted({r[0] for r in routes if any(r[0].startswith(p) for p in RETIRED_PREFIXES)})
+
+
 def evaluate(modules: dict, routes: list, front: list, others: list) -> list[dict]:
     rows: list[dict] = []
     for m, meta in sorted(modules.items()):
@@ -164,6 +188,7 @@ def render_md(rows: list[dict]) -> str:
 
 def selftest() -> int:
     bad = 0
+    total = 0
     cases = [
         (
             "REST 端点有前端引用 → 不能按死代码处置",
@@ -195,19 +220,33 @@ def selftest() -> int:
         got = evaluate(mods, routes, front, others)[0]["verdict"]
         ok = got == expect
         print(f"[selftest] {'PASS' if ok else 'FAIL'} {desc}：期望 {expect}，实际 {got}")
+        total += 1
         bad += 0 if ok else 1
+
+    le_ok = retired_leaks([("/api/portal/ai-ops/cache/stats", "get", "ai_ops", "x")]) == [
+        "/api/portal/ai-ops/cache/stats"
+    ]
+    print(f"[selftest] {'PASS' if le_ok else 'FAIL'} 退役前缀被挂回 → 判为泄漏")
+    total += 1
+    bad += 0 if le_ok else 1
+    le_no = retired_leaks([("/api/portal/todos", "get", "todos", "x")]) == []
+    print(f"[selftest] {'PASS' if le_no else 'FAIL'} 保留路由 → 不误报泄漏")
+    total += 1
+    bad += 0 if le_no else 1
 
     parse_case = '.route(\n    "/api/portal/ai-ops/x",\n    get(modules::ai_ops::list_x),\n)'
     got = parse_routes(parse_case)
     ok = got == [("/api/portal/ai-ops/x", "get", "ai_ops", "list_x")]
     print(f"[selftest] {'PASS' if ok else 'FAIL'} 跨行 route 解析：{got}")
+    total += 1
     bad += 0 if ok else 1
 
     ok = module_prefix("deployment_manager") == "deployment-manager"
     print(f"[selftest] {'PASS' if ok else 'FAIL'} 模块名转路径前缀")
+    total += 1
     bad += 0 if ok else 1
 
-    print(f"[selftest] {5 - bad}/5 组通过")
+    print(f"[selftest] {total - bad}/{total} 组通过")
     return 0 if bad == 0 else 1
 
 
@@ -439,6 +478,14 @@ def main() -> int:
         return 0
 
     if "--check" in sys.argv:
+        leaked = retired_leaks(routes)
+        if leaked:
+            print("❌ [MEM-EP] 已退役模块的路由被重新挂载（245 条已于 2026-12-01 删除）：")
+            for p_ in leaked[:20]:
+                print(f"   - {p_}")
+            if len(leaked) > 20:
+                print(f"   ... 另有 {len(leaked) - 20} 条")
+            return 1
         bad = [r for r in rows if r["verdict"] == "REST·有调用方"]
         if bad:
             print("❌ [MEM-EP] REST 端点出现了调用方，不能再按死代码处置：")
@@ -447,10 +494,16 @@ def main() -> int:
             return 1
         dead = sum(r["rest_endpoints"] for r in rows if r["verdict"].startswith("REST·零消费"))
         reused = sum(1 for r in rows if r["verdict"] == "REST·零消费（GraphQL 复用）")
-        print(
-            f"[MEM-EP] PASS：REST 端点 {dead} 个仍零消费（其中 {reused} 个模块被 GraphQL 复用，"
-            "HTTP 路由可退役、模块代码需保留）；GraphQL 独立模块不受影响"
-        )
+        if dead == 0:
+            print(
+                "[MEM-EP] PASS：13 个模块的 REST 路由已全量退役（0 条残留），"
+                "模块代码按 GraphQL 复用保留；门禁同时守住「挂回即红」"
+            )
+        else:
+            print(
+                f"[MEM-EP] PASS：REST 端点 {dead} 个仍零消费（其中 {reused} 个模块被 GraphQL 复用，"
+                "HTTP 路由可退役、模块代码需保留）；GraphQL 独立模块不受影响"
+            )
         return 0
 
     print(render_md(rows))
