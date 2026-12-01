@@ -170177,6 +170177,122 @@
           }
         ]
       }
+    },
+    "/api/scm/purchase-orders/contract-coverage": {
+      "get": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "coverage",
+        "responses": {
+          "200": {
+            "description": "get /api/scm/purchase-orders/contract-coverage"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/attach-contract": {
+      "post": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "attach_contract",
+        "responses": {
+          "200": {
+            "description": "post /api/scm/purchase-orders/attach-contract"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/mdm-status-drift": {
+      "get": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "status_drift",
+        "responses": {
+          "200": {
+            "description": "get /api/scm/suppliers/mdm-status-drift"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/{idOrNo}/align-mdm-status": {
+      "post": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "align_one",
+        "parameters": [
+          {
+            "name": "idOrNo",
+            "in": "path",
+            "description": "idOrNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/scm/suppliers/{idOrNo}/align-mdm-status"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/mdm-status-align-batch": {
+      "post": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "align_batch",
+        "responses": {
+          "200": {
+            "description": "post /api/scm/suppliers/mdm-status-align-batch"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

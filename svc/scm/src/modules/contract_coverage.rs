@@ -9,6 +9,14 @@
 //!
 //! 挂之前三道校验：合同已批准、没过期、供应商对得上 —— 挂错合同比不挂更难查。
 
+// 计数/长度转换：来源都是内存集合长度，量级远小于 2^53 且非负；沿用 delivery_receipt.rs 约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, State},
     routing::{get, post},
@@ -122,7 +130,14 @@ pub struct CoverageBoard {
     pub hint: String,
 }
 
-async fn coverage(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/contract-coverage",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/purchase-orders/contract-coverage"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn coverage(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -301,7 +316,14 @@ pub struct AttachReceipt {
     pub hint: String,
 }
 
-async fn attach_contract(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/attach-contract",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/scm/purchase-orders/attach-contract"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn attach_contract(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

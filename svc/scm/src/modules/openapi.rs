@@ -96,6 +96,11 @@ pub struct SupplierDeliveryAppointment {
 #[openapi(
     // V72.5: 12 条 paths 已注册（suppliers×5 + purchase_orders×7），对应 handlers 已补 #[utoipa::path] 宏
     paths(
+        crate::modules::contract_coverage::coverage,
+        crate::modules::contract_coverage::attach_contract,
+        crate::modules::supplier_mdm_status_sync::status_drift,
+        crate::modules::supplier_mdm_status_sync::align_one,
+        crate::modules::supplier_mdm_status_sync::align_batch,
         crate::modules::supplier_mdm_sync::push_batch,
         crate::modules::supplier_mdm_sync::push_one,
         crate::modules::supplier_mdm_sync::mdm_gap,
