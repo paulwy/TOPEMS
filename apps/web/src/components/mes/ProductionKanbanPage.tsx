@@ -24,6 +24,7 @@ import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { mesApi } from '@/api/mes';
 import type { ProductionKanbanData } from '@/api/mes';
 import { LoadingSpinner } from '@topems/shared-components';
+import { formatNumber } from '@/utils/format';
 import {
   Factory,
   Package,
@@ -121,13 +122,13 @@ const ProductionKanbanPage: React.FC = () => {
     },
     {
       title: i18n.t('mes.production_kanban_page.stat_pass_rate'),
-      value: `${summary.pass_rate.toFixed(2)}%`,
+      value: `${formatNumber(summary.pass_rate, 2)}%`,
       icon: <TrendingUp size={24} />,
       color: 'secondary',
     },
     {
       title: i18n.t('mes.production_kanban_page.stat_oee'),
-      value: `${summary.oee.toFixed(2)}%`,
+      value: `${formatNumber(summary.oee, 2)}%`,
       icon: <Gauge size={24} />,
       color: 'secondary',
     },
