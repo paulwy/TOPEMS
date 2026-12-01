@@ -28,6 +28,7 @@ import {
 } from '@mui/material';
 import { governanceApi } from '@/api/master-data/governance';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -55,14 +56,16 @@ const MasterGovernancePage: React.FC = () => {
   });
   const [workflowId, setWorkflowId] = useState('');
 
-  const { data: dimResp } = useQuery({
+  const dimsQuery = useQuery({
     queryKey: ['master-gov-dimensions'],
     queryFn: () => governanceApi.getDimensionScores(),
   });
   const dims = useMemo(
     () =>
-      Array.isArray(dimResp?.data) ? (dimResp.data as unknown as Record<string, unknown>[]) : [],
-    [dimResp]
+      Array.isArray(dimsQuery.data?.data)
+        ? (dimsQuery.data.data as unknown as Record<string, unknown>[])
+        : [],
+    [dimsQuery]
   );
 
   const { data: historyResp } = useQuery({
@@ -204,27 +207,31 @@ const MasterGovernancePage: React.FC = () => {
         </Typography>
       </Stack>
       <Card>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.governance.k8')}</TableCell>
-                <TableCell>{t('master.governance.k9')}</TableCell>
-                <TableCell>{t('master.governance.k10')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {dims.length === 0 && emptyRow(3)}
-              {dims.map((d, i) => (
-                <TableRow key={i}>
-                  <TableCell>{String(d.name ?? d.dimension ?? d.key ?? '-')}</TableCell>
-                  <TableCell>{String(d.score ?? 0)}</TableCell>
-                  <TableCell>{String(d.weight ?? 0)}</TableCell>
+        {dimsQuery.isError ? (
+          <ErrorState onRetry={() => void dimsQuery.refetch()} />
+        ) : (
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.governance.k8')}</TableCell>
+                  <TableCell>{t('master.governance.k9')}</TableCell>
+                  <TableCell>{t('master.governance.k10')}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {dims.length === 0 && emptyRow(3)}
+                {dims.map((d, i) => (
+                  <TableRow key={i}>
+                    <TableCell>{String(d.name ?? d.dimension ?? d.key ?? '-')}</TableCell>
+                    <TableCell>{String(d.score ?? 0)}</TableCell>
+                    <TableCell>{String(d.weight ?? 0)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
       </Card>
       <Card sx={{ p: 2 }}>
         <Typography
