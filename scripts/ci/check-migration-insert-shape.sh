@@ -22,7 +22,10 @@ if [ -z "${MIGRATION_INSERT_SHAPE_FORCE:-}" ]; then
     base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
   fi
 
-  if ! git diff --name-only "$base"...HEAD 2>/dev/null | grep -Eq "$RELEVANT_RE"; then
+  # 同 check-ledger-ddl-drift.sh：`git diff | grep -Eq` 在 set -o pipefail 下会被 SIGPIPE
+  # 判成失败（grep -q 命中即退出 → git 141），导致「有迁移改动」被读成「没改动」→ 恒 SKIP。
+  CHANGED="$(git diff --name-only "$base"...HEAD 2>/dev/null || true)"
+  if ! grep -Eq "$RELEVANT_RE" <<< "$CHANGED"; then
     printf '\033[32m[Gate INSERT] SKIP\033[0m 本次推送未涉及迁移文件（database/migrations|svc/*/migrations|migrations）\n'
     exit 0
   fi

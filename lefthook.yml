@@ -1413,4 +1413,12 @@ pre-push:
       tags: database migrations
       glob: '{database/migrations/**,svc/*/migrations/**,scripts/migration/legacy-transaction-block-allowlist.txt,scripts/ci/check-migration-txn-blocks.py}'
       run: python3 scripts/ci/check-migration-txn-blocks.py
+    # [Gate SH-PIPEFAIL] shell 门禁的静默失效：`set -o pipefail` 下 `git … | grep -q`
+    # 恒失败（grep -q 命中即退出 → git SIGPIPE 141 → pipefail 判整条管道失败），
+    # 写成 `if ! git diff | grep -q; then SKIP` 就变成「只要 diff 够大就恒 SKIP」。
+    # 2026-12-01 实测害了两条门禁（ledger-ddl-drift、migration-insert-shape）从未真正执行。
+    shell-pipefail-grepq:
+      tags: ci shell
+      glob: '{scripts/**/*.sh,scripts/**/*.bash,scripts/ci/check-shell-pipefail-grepq.py}'
+      run: python3 scripts/ci/check-shell-pipefail-grepq.py
 

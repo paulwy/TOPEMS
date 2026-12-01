@@ -22,7 +22,12 @@ if [ -z "${MIGRATION_DRIFT_FORCE:-}" ]; then
     base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
   fi
 
-  if ! git diff --name-only "$base"...HEAD 2>/dev/null | grep -Eq "$RELEVANT_RE"; then
+  # 注意：不能写成 `git diff ... | grep -Eq`。本脚本开了 set -o pipefail，
+  # grep -q 命中即退出会让 git 收到 SIGPIPE（退出码 141），整条管道判失败，
+  # 于是「有迁移变更」也被读成「没变更」→ 恒 SKIP。2026-12-01 实测复现：
+  # 1243 个变更文件、其中 46 个迁移文件，仍打印 SKIP。必须先落地成变量再匹配。
+  CHANGED="$(git diff --name-only "$base"...HEAD 2>/dev/null || true)"
+  if ! grep -Eq "$RELEVANT_RE" <<< "$CHANGED"; then
     printf '\033[32m[Gate DRIFT] SKIP\033[0m 本次推送未涉及迁移/结构相关路径（database/migrations|baseline|checksums|scripts/migration|断言清单）\n'
     exit 0
   fi

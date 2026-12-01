@@ -1,8 +1,8 @@
 # 门禁看板（pre-push 52 条全量复跑 · 当轮快照）
 
 > 条数口径：本表是 2026-12-01 当轮复跑的**快照**，当时 pre-push 为 52 条。
-> 其后新增第 53 条 `migration-order`（清单 §8.4）与第 54 条 `migration-txn-blocks`（§8.7），本表未重跑，条数不回填。
-> 状态变化：`migration-drill-anchor` 已于同日转绿（原 FAIL 归因有误，见 §8.7）。
+> 其后新增第 53 条 `migration-order`（§8.4）、第 54 条 `migration-txn-blocks`（§8.7）、第 55 条 `shell-pipefail-grepq`（§8.8），本表未重跑，条数不回填。
+> 状态变化：`migration-drill-anchor` 转绿（原 FAIL 归因有误，§8.7）；`ledger-ddl-drift`、`migration-insert-shape` 两条 SKIP 是**假 SKIP**——`pipefail + git | grep -q` 恒失败，修后真跑均 PASS（§8.8）。
 
 > 2026-12-01 00:5x CST 复跑；HEAD 为 scm 请求事务收敛 + clippy/fmt/shellcheck 收口之后的提交。
 > 复跑方式：`TOPEMS_AUDIT_DSN="dbname=topems_prod" python3 scripts/ci/run-gate-board.py`
