@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 
 import subprocess
@@ -52,6 +53,25 @@ HEAVY_HINTS = (
 )
 
 SKIP_RE = re.compile(r"\bSKIP\b")
+# 只有「门禁级 SKIP」才算跳过：行首 SKIP，或带 [Gate X] 前缀的 SKIP。
+# 子检查里的「xxx → SKIP（无输入）」是正常输出（如 schema-defense 的 TABLE_DEFS 契约表为 0），
+# 不能把整条门禁判成跳过——那会把「跑了且通过」误记成「没跑」。
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+GATE_SKIP_RE = re.compile(r"^(?:\[Gate [^\]]+\]\s*)?SKIP\b")
+
+
+def is_gate_skip(out: str) -> bool:
+    for line in ANSI_RE.sub("", out).splitlines():
+        if GATE_SKIP_RE.match(line.strip()):
+            return True
+    return False
+
+
+# 看板的意义是「全量真跑」，所以默认强制那些按 git diff 范围自动跳过的门禁。
+FORCE_ENV = {
+    "MIGRATION_DRIFT_FORCE": "1",
+    "MIGRATION_INSERT_SHAPE_FORCE": "1",
+}
 
 
 def load_commands() -> list[tuple[str, str]]:
@@ -76,7 +96,7 @@ def tail(text: str, lines: int = 6, width: int = 160) -> str:
     return "\n".join(r[:width] for r in rows)
 
 
-def run_one(name: str, command: str, timeout: int) -> dict:
+def run_one(name: str, command: str, timeout: int, force: bool = True) -> dict:
     started = time.time()
     try:
         proc = subprocess.run(
@@ -85,6 +105,7 @@ def run_one(name: str, command: str, timeout: int) -> dict:
             capture_output=True,
             text=True,
             timeout=timeout,
+            env={**os.environ, **(FORCE_ENV if force else {})},
         )
         out = (proc.stdout or "") + (proc.stderr or "")
         code = proc.returncode
@@ -98,7 +119,7 @@ def run_one(name: str, command: str, timeout: int) -> dict:
     if code is None:
         status = "TIMEOUT"
     elif code == 0:
-        status = "SKIP" if SKIP_RE.search(out) else "PASS"
+        status = "SKIP" if is_gate_skip(out) else "PASS"
     else:
         status = "FAIL"
 
@@ -135,6 +156,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-heavy", action="store_true")
     ap.add_argument("--only", default="")
+    ap.add_argument(
+        "--no-force",
+        action="store_true",
+        help="不注入 MIGRATION_*_FORCE（按门禁自己的 git diff 范围判跳过）",
+    )
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--json", default="")
     ap.add_argument("--md", default="")
@@ -161,7 +187,7 @@ def main() -> int:
     results: list[dict] = []
     for i, (name, command) in enumerate(commands, 1):
         print(f"[{i}/{len(commands)}] {name} ...", end="", flush=True)
-        r = run_one(name, command, args.timeout)
+        r = run_one(name, command, args.timeout, force=not args.no_force)
         results.append(r)
         print(f" {r['status']} ({r['seconds']}s)", flush=True)
         if r["status"] in ("FAIL", "TIMEOUT") and r["tail"]:
@@ -177,6 +203,9 @@ def main() -> int:
     # SKIP 必须显式列出来：静默跳过会让「全绿」变成伪证（无 DSN、缺工具时的典型形态）
     for r in skipped:
         print(f"  - {r['name']}: SKIP（该门禁自报跳过，未真正执行）")
+    if not args.no_force:
+        print("  说明：默认已注入 MIGRATION_DRIFT_FORCE=1 / MIGRATION_INSERT_SHAPE_FORCE=1，"
+              "按 git diff 范围自动跳过的门禁在这里会真跑；--no-force 可还原。")
 
     if args.json:
         Path(args.json).write_text(
