@@ -19,6 +19,7 @@
   python3 scripts/audit-memory-store-endpoints.py --json     # 机器可读
   python3 scripts/audit-memory-store-endpoints.py --check    # 断言 REST 端点仍零消费
   python3 scripts/audit-memory-store-endpoints.py --selftest # 解析与判读的自证
+  python3 scripts/audit-memory-store-endpoints.py --all      # portal 全部路由（含非内存态模块）
 """
 from __future__ import annotations
 
@@ -210,6 +211,105 @@ def selftest() -> int:
     return 0 if bad == 0 else 1
 
 
+MOD_DIR = PORTAL_SRC / "modules"
+SQL_RE = re.compile(r"sqlx::query|query_scalar|\.fetch_all\(|\.fetch_one\(|\.fetch_optional\(")
+LOCK_RE = re.compile(r"(?:Mutex|RwLock)<")
+
+
+def module_paths(module: str) -> list[Path]:
+    f = MOD_DIR / f"{module}.rs"
+    if f.is_file():
+        return [f]
+    d = MOD_DIR / module
+    if d.is_dir():
+        return sorted(d.rglob("*.rs"))
+    return []
+
+
+def module_metrics(module: str) -> dict:
+    paths = module_paths(module)
+    lines = 0
+    sql = 0
+    locks = 0
+    for p in paths:
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        lines += text.count("\n") + 1
+        sql += len(SQL_RE.findall(text))
+        locks += len(LOCK_RE.findall(text))
+    return {"lines": lines, "files": len(paths), "sql": sql, "locks": locks}
+
+
+def collect_all_modules(routes: list) -> list[str]:
+    mods = {r[2] for r in routes}
+    for f in MOD_DIR.glob("*.rs"):
+        if f.stem not in ("mod",):
+            mods.add(f.stem)
+    for d in MOD_DIR.iterdir():
+        if d.is_dir():
+            mods.add(d.name)
+    return sorted(mods)
+
+
+def evaluate_all(routes: list, front: list, others: list) -> list[dict]:
+    rows: list[dict] = []
+    for m in collect_all_modules(routes):
+        meta = module_metrics(m)
+        eps = [r for r in routes if r[2] == m]
+        prefix = f"/portal/{module_prefix(m)}/"
+        fhits = [f for f, t in front if prefix in t]
+        ohits = [f for f, t in others if prefix in t]
+        gql = graphql_refs(m)
+        if meta["sql"] > 0:
+            verdict = "有库访问"
+        elif not eps:
+            verdict = "GraphQL·活" if gql else "无 HTTP 入口"
+        elif fhits or ohits:
+            verdict = "有调用方"
+        else:
+            verdict = "内存态·零消费" if not gql else "内存态·零消费（GraphQL 复用）"
+        rows.append(
+            {
+                "module": m,
+                "lines": meta["lines"],
+                "files": meta["files"],
+                "sql": meta["sql"],
+                "locks": meta["locks"],
+                "rest_endpoints": len(eps),
+                "front_refs": len(fhits),
+                "other_refs": len(ohits),
+                "graphql_refs": len(gql),
+                "verdict": verdict,
+            }
+        )
+    return rows
+
+
+def render_all_md(rows: list[dict]) -> str:
+    total_ep = sum(r["rest_endpoints"] for r in rows)
+    dead = [r for r in rows if r["verdict"].startswith("内存态·零消费")]
+    dead_ep = sum(r["rest_endpoints"] for r in dead)
+    sql_mods = [r for r in rows if r["sql"] > 0]
+    out = [
+        f"portal 全量 {total_ep} 个 HTTP 端点 / {len(rows)} 个模块；"
+        f"内存态·零消费 {len(dead)} 个模块 / **{dead_ep} 个端点**；"
+        f"有库访问 {len(sql_mods)} 个模块。",
+        "",
+        "| 模块 | 行数 | SQL | 端点 | 前端 | 其他服务 | GraphQL | 判读 |",
+        "|---|---:|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in sorted(rows, key=lambda x: (-x["rest_endpoints"], x["module"])):
+        if not r["rest_endpoints"] and r["verdict"] in ("无 HTTP 入口",):
+            continue
+        out.append(
+            f"| `{r['module']}` | {r['lines']:,} | {r['sql']} | {r['rest_endpoints']} | "
+            f"{r['front_refs']} | {r['other_refs']} | {r['graphql_refs']} | {r['verdict']} |"
+        )
+    return "\n".join(out)
+
+
 def main() -> int:
     if "--selftest" in sys.argv:
         return selftest()
@@ -217,6 +317,14 @@ def main() -> int:
     modules = json.loads(BASELINE.read_text(encoding="utf-8"))["modules"]
     routes = parse_routes(EMBEDDED.read_text(encoding="utf-8", errors="ignore"))
     rows = evaluate(modules, routes, frontend_texts(), other_service_texts())
+
+    if "--all" in sys.argv:
+        all_rows = evaluate_all(routes, frontend_texts(), other_service_texts())
+        if "--json" in sys.argv:
+            print(json.dumps({"modules": all_rows}, ensure_ascii=False, indent=2))
+        else:
+            print(render_all_md(all_rows))
+        return 0
 
     if "--json" in sys.argv:
         print(json.dumps({"modules": rows}, ensure_ascii=False, indent=2))

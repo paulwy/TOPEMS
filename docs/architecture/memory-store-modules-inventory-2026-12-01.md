@@ -11,7 +11,8 @@
 唯一被前端调用的 portal 路径是 `/api/portal/graphql`，而它是 GraphQL BFF 端点，由 `embedded::build_router`
 提供——生产由 server（8099）的嵌入态提供，不依赖 portal 进程（8063）。
 
-因此 C2 的零消费 HTTP 入口总数是 **245 + 58 = 303**，不是 58。
+因此 C2 的零消费 HTTP 入口总数是 **245 + 58 = 303**，不是 58；把范围扩到 portal 全量 365 条路由后，
+零消费的「内存态」端点是 **340 个**（见「全量口径」一节）。
 
 但**模块代码不能当死代码删**：13 个 REST 模块虽然 HTTP 路由无人调用，其函数仍被 GraphQL resolver
 通配导入复用（`use crate::modules::<x>::*;`，`cargo check -p topems-portal` 无 unused-import 警告，
@@ -79,14 +80,46 @@ python3 scripts/audit-memory-store-endpoints.py            # 表格
 python3 scripts/audit-memory-store-endpoints.py --json      # 机器可读
 python3 scripts/audit-memory-store-endpoints.py --check     # 断言 REST 端点仍零消费
 python3 scripts/audit-memory-store-endpoints.py --selftest  # 5/5 解析与判读自证
+python3 scripts/audit-memory-store-endpoints.py --all       # portal 全量 365 条路由
 ```
 
 `--check` 的语义：一旦某个 REST 模块出现前端或其他服务调用方，就判红——这时该模块不能再按
 「HTTP 可退役」处置，必须重新评估。
 
+## 全量口径（`--all`：portal 全部 365 条路由）
+
+把范围从 19 个内存态模块扩到 portal 全部 64 个模块，形状比预想的更集中：
+
+| 类别 | 模块数 | 端点数 | 说明 |
+|---|---:|---:|---|
+| 内存态·零消费 | 25 | **340** | 0 条 SQL，前端与其他服务引用 0；13 个是主表 REST 模块、4 个本次补盘、8 个演示型小模块 |
+| 有库访问 | 8 | 25 | 端点最多的 `help`(10)、`dashboard`(5)、`todos`(4)、`quick_actions`(4)、`aggregation`(2) |
+| 无 HTTP 入口（GraphQL 侧） | 31 | 0 | `graphql_*` / `query_governance` / `rate_limiting` 等，挂在 `/api/portal/graphql` |
+
+关键数字：**365 条路由中，前端引用 0 条**。唯一一处「其他服务引用」是
+`svc/unified-core/src/routes/mod.rs:14` 的注释（说明 help 已迁到 portal），不是调用。
+
+本次补盘的 6 个模块（66 端点）与 19 个基线同族，全部 0 SQL：
+
+| 模块 | 行数 | 端点 | 数据来源 |
+|---|---:|---:|---|
+| `gateway_monitoring` | 2,032 | 22 | `Mutex<Vec<Metric>>` 全局 store |
+| `gateway_security` | 1,988 | 19 | `GatewaySecurityStore`（Mutex 字段） |
+| `adaptive_execution` | 1,655 | 15 | `OnceLock` + `Mutex` 内层 |
+| `schema_versioning` | 1,660 | 10 | 目录 6 文件，纯计算 + 内存 types |
+
+另外 8 个是「演示型」小模块，端点数少但形态一样：`announcements`(7) / `monitoring`(5) /
+`navigation`(5) / `settings`(5) / `notifications`(3) / `search`(2) / `services`(1) / `user`(1)。
+它们的名字恰好是门户首页最常用的功能区，但全部 0 SQL——公告、通知、用户设置、全局搜索
+都只写内存，进程重启即丢。
+
+`gateway_monitoring` 值得单说：22 条路由**全是 GET**，唯一写入方 `record_metric` 由它自己的
+POST handler 触发。端点零消费 → 没有写入 → 读取端点返回的永远是空集/默认值。
+这是「自循环」形态：数据源就是它自己的 HTTP 面。
+
 ## 未决
 
 1. 245 条 `.route()` 的实际删除未执行：属于代码改造，需要连带处理 handler、`openapi.d.ts` 生成物与
    GraphQL 复用边界，等退役窗口确认后再做。
-2. `gateway_monitoring`(22) / `gateway_security`(19) / `adaptive_execution`(15) / `schema_versioning`(10)
-   另有 66 个 REST 端点，不在内存态 19 模块基线里（可能有 SQL），未纳入本次盘点。
+2. 全量 340 个内存态端点的写入路径未逐个确认。`gateway_monitoring` 已证明是自循环；
+   其余模块若存在同样的「写入只由自身端点触发」结构，则不仅是端点无用，连内存里的数据都不存在。
