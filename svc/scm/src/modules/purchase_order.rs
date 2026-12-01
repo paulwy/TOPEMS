@@ -365,6 +365,23 @@ pub async fn create_order(
         ));
     };
 
+    // T90：供应商处于暂停下单/拉黑状态时，先把单拦下来，别等对完账才发现不该下
+    match super::supplier_freeze::active_block(&mut *txn, supplier_id).await {
+        Ok(Some(block)) => {
+            let reason = block.reason.as_deref().unwrap_or("未填写原因");
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "供应商已被冻结（{}，自 {} 起）：{}，如需继续采购请先在供应商冻结台账解冻",
+                block.level,
+                block.frozen_on.format("%Y-%m-%d"),
+                reason
+            )));
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("校验供应商冻结状态失败: {}", e);
+        }
+    }
+
     if let Some(contract_id) = req.contract_id {
         match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
             Ok((_, contract_supplier)) => {
