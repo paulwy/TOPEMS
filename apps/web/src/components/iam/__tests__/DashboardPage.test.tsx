@@ -32,12 +32,10 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => vi.fn(),
 }));
 
-vi.mock('lucide-react', () => ({
-  Users: () => <div>icon</div>,
-  ShieldCheck: () => <div>icon</div>,
-  KeyRound: () => <div>icon</div>,
-  ArrowRight: () => <div>icon</div>,
-}));
+vi.mock('lucide-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('lucide-react')>();
+  return { ...actual };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),

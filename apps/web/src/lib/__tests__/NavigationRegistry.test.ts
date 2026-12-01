@@ -94,7 +94,7 @@ describe('NavigationRegistryV2', () => {
       path: '/restricted',
       source: 'core' as const,
       permission: 'admin:read',
-      navItems: [{ code: 'r1', label: 'R1', path: '/restricted/1' }],
+      navItems: [{ code: 'r1', label: 'R1', path: '/restricted/1', permission: 'admin:read' }],
     });
 
     const withPerm = registry.getTopNavItems(() => false);

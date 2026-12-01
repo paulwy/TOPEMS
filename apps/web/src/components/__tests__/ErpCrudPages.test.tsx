@@ -458,8 +458,8 @@ describe('ErpCrudPages（批次6：Supplier/VehicleRequest/MeetingRoom 纯包装
         { label: 'erp.asset_management_page.k10' },
       ]);
       expect(props.headerContent).toBeTruthy();
-      // 总价 = 1000+2000+500+300 = 3800 → ¥3800.00；retired+transferred 合并计数 2
-      expect(screen.getByText('¥3800.00')).toBeInTheDocument();
+      // 总价 = 1000+2000+500+300 = 3800 → ¥3,800.00；retired+transferred 合并计数 2
+      expect(screen.getByText('¥3,800.00')).toBeInTheDocument();
       expect(screen.getByText('erp.asset_management_page.k1')).toBeInTheDocument();
       expect(screen.getByText('erp.asset_management_page.k2')).toBeInTheDocument();
       expect(screen.getByText('erp.asset_management_page.k3')).toBeInTheDocument();

@@ -260,42 +260,42 @@ describe('SCM mrpPlanApi', () => {
     vi.clearAllMocks();
   });
 
-  it('should call GET /mrp/suggestions for list', async () => {
+  it('should call GET /mrp-plans for list', async () => {
     mockApiClient.get.mockResolvedValue({ success: true, data: { items: [], total: 0 } });
     await mrpPlanApi.list();
-    expect(mockApiClient.get).toHaveBeenCalledWith('/mrp/suggestions', { params: undefined });
+    expect(mockApiClient.get).toHaveBeenCalledWith('/mrp-plans', { params: undefined });
   });
 
-  it('should call POST /mrp/suggestions for create', async () => {
+  it('should call POST /mrp-plans for create', async () => {
     const data = { name: 'MRP Plan 1' };
     mockApiClient.post.mockResolvedValue({ success: true, data });
     await mrpPlanApi.create(data);
-    expect(mockApiClient.post).toHaveBeenCalledWith('/mrp/suggestions', data);
+    expect(mockApiClient.post).toHaveBeenCalledWith('/mrp-plans', data);
   });
 
-  it('should call GET /mrp/suggestions/:id for get', async () => {
+  it('should call GET /mrp-plans/:id for get', async () => {
     mockApiClient.get.mockResolvedValue({ success: true, data: { id: '1' } });
     await mrpPlanApi.get('1');
-    expect(mockApiClient.get).toHaveBeenCalledWith('/mrp/suggestions/1');
+    expect(mockApiClient.get).toHaveBeenCalledWith('/mrp-plans/1');
   });
 
-  it('should call PUT /mrp/suggestions/:id for update', async () => {
+  it('should call PUT /mrp-plans/:id for update', async () => {
     const data = { status: 'confirmed' };
     mockApiClient.put.mockResolvedValue({ success: true, data });
     await mrpPlanApi.update('1', data);
-    expect(mockApiClient.put).toHaveBeenCalledWith('/mrp/suggestions/1', data);
+    expect(mockApiClient.put).toHaveBeenCalledWith('/mrp-plans/1', data);
   });
 
-  it('should call DELETE /mrp/suggestions/:id for delete', async () => {
+  it('should call DELETE /mrp-plans/:id for delete', async () => {
     mockApiClient.delete.mockResolvedValue({ success: true, data: undefined });
     await mrpPlanApi.delete('1');
-    expect(mockApiClient.delete).toHaveBeenCalledWith('/mrp/suggestions/1');
+    expect(mockApiClient.delete).toHaveBeenCalledWith('/mrp-plans/1');
   });
 
-  it('should call POST /mrp/suggestions/:id/confirm for calculate', async () => {
+  it('should call POST /mrp-plans/:id/calculate for calculate', async () => {
     mockApiClient.post.mockResolvedValue({ success: true, data: {} });
     await mrpPlanApi.calculate('1');
-    expect(mockApiClient.post).toHaveBeenCalledWith('/mrp/suggestions/1/confirm');
+    expect(mockApiClient.post).toHaveBeenCalledWith('/mrp-plans/1/calculate');
   });
 });
 
@@ -488,7 +488,7 @@ describe('SCM inventoryTurnoverApi', () => {
   it('should call GET /inventory-turnover/:id for get', async () => {
     mockApiClient.get.mockResolvedValue({ success: true, data: { id: '1' } });
     await inventoryTurnoverApi.get('1');
-    expect(mockApiClient.get).toHaveBeenCalledWith('/inventory-turnover/1');
+    expect(mockApiClient.get).toHaveBeenCalledWith('/inventory-turnover/1', { params: undefined });
   });
 
   it('should call GET /inventory-turnover/abc-analysis for abcClassification', async () => {
