@@ -29,7 +29,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const catalogPath = process.argv[2] || 'scripts/ci/data/prod_cols.psv';
+// --selftest 只反证 classify()，不需要列目录；argv[2] 在自测时会拿到 '--selftest' 这个开关，
+// 必须显式排除，否则自测在顶部就被当成「目录不存在」拒掉。
+const __argv = process.argv.slice(2);
+const catalogPath =
+  __argv[0] && !__argv[0].startsWith('--') ? __argv[0] : 'scripts/ci/data/prod_cols.psv';
 if (!fs.existsSync(catalogPath)) {
   console.error(`缺少列目录 ${catalogPath}，请按文件头注释生成`);
   process.exit(2);
@@ -482,6 +486,43 @@ function classify(code, target, rustType) {
     return { risk: 'medium', why: 'DB 列可空但 Rust 非 Option，遇 NULL 会 ColumnDecode（现有 .ok() 会静默为 null）' };
   }
   return null;
+}
+
+// ---------------------------------------------------------------- selftest
+// 判据核心是 classify()：Rust 解码类型能否安全解 DB 列类型。这里逐族钉住，
+// 因为它一旦放宽（例如把 String↔UUID 判为可接受），扫描输出就永远是 high=0，
+// 而线上是 ColumnDecode 500。
+if (process.argv.includes('--selftest')) {
+  const T = (type, opt = {}) => ({
+    info: { type, notNull: opt.notNull ?? true, kind: opt.kind ?? 'r' },
+    cast: opt.cast ?? null,
+    agg: opt.agg ?? null,
+    strength: opt.strength ?? 'strong',
+    expr: opt.expr ?? 'col',
+  });
+  const cases = [
+    ['String 解 UUID 列', 'String', T('uuid'), 'high'],
+    ['String 解 TEXT 列', 'String', T('text'), null],
+    ['i64 解 NUMERIC 列', 'i64', T('numeric'), 'high'],
+    ['i64 解 BIGINT 列', 'i64', T('bigint'), null],
+    ['BigDecimal 解 NUMERIC 列', 'BigDecimal', T('numeric'), null],
+    ['Option<Uuid> 解 UUID 列', 'Option<Uuid>', T('uuid'), null],
+    ['f64 解 INTEGER 列', 'f64', T('integer'), 'high'],
+    ['可空列 + 非 Option', 'String', T('text', { notNull: false }), 'medium'],
+    ['表达式类型推断不确定', 'String', T('text', { strength: 'weak' }), 'medium'],
+  ];
+  const bad = [];
+  for (const [label, code, target, want] of cases) {
+    const got = classify(code, target, code)?.risk ?? null;
+    if (got !== want) bad.push(`${label}：期望 ${want}，实际 ${got}`);
+  }
+  if (bad.length) {
+    console.error('[Gate DECODE-CONTRACT] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate DECODE-CONTRACT] SELFTEST PASS：跨族解码判 high / 同族放行 / 可空非 Option 判 medium / 弱推断判 medium');
+  process.exit(0);
 }
 
 const lineAt = (src, pos) => src.slice(0, pos).split('\n').length;
