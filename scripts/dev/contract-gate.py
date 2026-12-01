@@ -132,48 +132,87 @@ def load_shared_allowlist() -> dict[tuple[str, str], str]:
 
 
 def load_frontend_base_map() -> dict[str, str]:
-    """从 runtime.ts 解析 services: { name: getEnv('VITE_X', '/api/...') }。"""
+    """从 runtime.ts 解析 services: { name: getEnv('VITE_X', '/api/...') }。
+
+    同时登记 camelCase 别名：runtime.ts 的服务键是 kebab-case（如 'master-data'），
+    而 apiClient 上的属性名是 camelCase（`apiClient.masterData`），前端端点提取出的
+    svc 名也是 camelCase。缺了别名时 `base_map.get('masterData')` 落空，路径退化成
+    无前缀的 '/suppliers'，与后端 '/api/master-data/suppliers' 永远对不上 —— 2026-12-02
+    实测该缺陷使 master-data 的 312 条在役端点全部误报为契约缺口。
+    """
     src = RUNTIME.read_text(encoding="utf-8")
     pat = re.compile(
-        r"([\w-]+)\s*:\s*getEnv\(\s*'VITE_[A-Z_]+'\s*,\s*'([^']+)'"
+        r"['\"]?([\w-]+)['\"]?\s*:\s*getEnv\(\s*'VITE_[A-Z_]+'\s*,\s*'([^']+)'"
     )
     m = {}
     for name, base in pat.findall(src):
-        m[name] = base.rstrip("/")
+        base = base.rstrip("/")
+        m[name] = base
+        if "-" in name:
+            parts = name.split("-")
+            m[parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])] = base
     return m
 
 
 def collect_backend_routes() -> set[str]:
     """静态提取后端挂载路由全集。
 
-    覆盖三种注册形态：
-      .route("/p", get(h))              简写 handler
+    覆盖四种注册形态：
+      .route("/p", get(h))                 简写 handler
+      .route("/p", get(h).post(h2))        链式方法注册
       .route("/p", axum::routing::get(h))  全限定 handler
-      .get("/p", h) / .post("/p", h)    方法级路由（axum 0.8 Router 方法）
+      .get("/p", h) / .post("/p", h)       方法级路由（axum 0.8 Router 方法）
+
+    nest 前缀必须还原：`.nest("/mdm-v55", Router::new().route("/products", ...))`
+    的真实路径是 `/api/master-data/mdm-v55/products`，只取 `.route()` 的字面路径
+    会得到 `/api/master-data/products`，与前端 `/api/master-data/mdm-v55/products`
+    永久对不上 —— 2026-12-02 实测该缺陷是 master-data 312 条在役端点误报的直接成因。
     """
     path_re = r'(?:"(?P<path>[^"\\]*(?:\\.[^"\\]*)*)"|r#"(?P<path_raw>[^"]*)"#)'
     route_re = re.compile(
-        r'\.route\(\s*' + path_re + r'\s*,\s*(?:(?:axum::)?routing::)?(?:get|post|put|delete|patch|options|head|any)\s*\(',
+        r'\.route\(\s*' + path_re,
         re.MULTILINE,
     )
+    # 只把内联 `.nest("/p", Router::new()...)` 当作路由前缀段；`.nest("/p", some_fn())`
+    # 的子路由在别的文件里定义，后续 .route() 仍属外层 Router，不能套前缀。
+    nest_re = re.compile(r"\.nest\(\s*" + path_re + r"\s*,\s*Router::new\(", re.MULTILINE)
     method_re = re.compile(
         r'\.(?:get|post|put|delete|patch|options|head)\(\s*' + path_re,
         re.MULTILINE,
     )
+
+    def literal(m) -> str:
+        return m.group("path") if m.group("path") is not None else m.group("path_raw")
+
+    def extract(src_dir: Path, prefix: str) -> set[str]:
+        out: set[str] = set()
+        for rs in src_dir.rglob("*.rs"):
+            content = rs.read_text(encoding="utf-8", errors="replace")
+            nests = [(m.start(), literal(m)) for m in nest_re.finditer(content)]
+            for m in route_re.finditer(content):
+                pos = m.start()
+                nest = ""
+                for npos, npath in nests:
+                    if npos < pos:
+                        nest = npath
+                    else:
+                        break
+                path = nest + literal(m)
+                full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
+                out.add(fold_dup(full))
+            for m in method_re.finditer(content):
+                path = literal(m)
+                full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
+                out.add(fold_dup(full))
+        return out
+
     routes: set[str] = set()
     for crate_dir in sorted((REPO_ROOT / "svc").iterdir()):
         src_dir = crate_dir / "src"
         if not src_dir.is_dir():
             continue
         crate = crate_dir.name
-        prefix = CRATE_PREFIX.get(crate, f"/api/{crate}")
-        for rs in src_dir.rglob("*.rs"):
-            content = rs.read_text(encoding="utf-8", errors="replace")
-            for rex in (route_re, method_re):
-                for m in rex.finditer(content):
-                    path = m.group("path") if m.group("path") is not None else m.group("path_raw")
-                    full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
-                    routes.add(full)
+        routes |= extract(src_dir, CRATE_PREFIX.get(crate, f"/api/{crate}"))
     # lib/* 无前缀（路径即全路径或测试）
     lib_dir = REPO_ROOT / "lib"
     if lib_dir.is_dir():
@@ -181,12 +220,7 @@ def collect_backend_routes() -> set[str]:
             src_dir = crate_dir / "src"
             if not src_dir.is_dir():
                 continue
-            for rs in src_dir.rglob("*.rs"):
-                content = rs.read_text(encoding="utf-8", errors="replace")
-                for rex in (route_re, method_re):
-                    for m in rex.finditer(content):
-                        path = m.group("path") if m.group("path") is not None else m.group("path_raw")
-                        routes.add(path)
+            routes |= extract(src_dir, "")
     return routes
 
 
