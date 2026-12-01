@@ -21,7 +21,8 @@ import {
 } from '@mui/material';
 import { CheckCircle, RefreshCw, Shield } from 'lucide-react';
 import { switchSupplierApi } from '@/api/scm/switchSupplier';
-import type { SwitchBoard, SwitchCandidate } from '@/api/scm/switchSupplier';
+import type { SwitchBoard, SwitchCandidate, SwitchShortlist } from '@/api/scm/switchSupplier';
+import SwitchExecuteDialog from './SwitchExecuteDialog';
 import { useTranslation } from 'react-i18next';
 
 interface SwitchSupplierDialogProps {
@@ -63,6 +64,7 @@ export default function SwitchSupplierDialog({
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [pick, setPick] = useState<SwitchCandidate | null>(null);
+  const [execTarget, setExecTarget] = useState<SwitchShortlist | null>(null);
   const [note, setNote] = useState('');
   const [owner, setOwner] = useState('李采购');
 
@@ -337,6 +339,19 @@ export default function SwitchSupplierDialog({
                               {s.note}
                             </Typography>
                           ) : null}
+                          <Box sx={{ flex: 1 }} />
+                          {s.status === 'shortlisted' ? (
+                            <Button
+                              size='small'
+                              variant='outlined'
+                              sx={{ whiteSpace: 'nowrap' }}
+                              onClick={() => setExecTarget(s)}
+                            >
+                              {t('scm.switch_supplier.k36')}
+                            </Button>
+                          ) : (
+                            <Chip size='small' color='success' label={t('scm.switch_supplier.k37')} />
+                          )}
                         </Stack>
                       ))}
                     </Stack>
@@ -356,6 +371,15 @@ export default function SwitchSupplierDialog({
         </Button>
         <Button onClick={onClose}>{t('scm.switch_supplier.k29')}</Button>
       </DialogActions>
+
+      <SwitchExecuteDialog
+        open={execTarget !== null}
+        supplierId={supplierId}
+        targetSupplierId={execTarget?.targetSupplierId ?? ''}
+        targetSupplierName={execTarget?.targetSupplierName ?? null}
+        onClose={() => setExecTarget(null)}
+        onDone={() => void load()}
+      />
 
       <Dialog open={pick !== null} onClose={() => setPick(null)} maxWidth='sm' fullWidth>
         <DialogTitle>{t('scm.switch_supplier.k30')}</DialogTitle>
