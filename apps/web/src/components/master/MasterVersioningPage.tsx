@@ -97,10 +97,11 @@ const MasterVersioningPage: React.FC = () => {
     [historyQuery]
   );
 
-  const { data: auditResp } = useQuery({
+  const auditQuery = useQuery({
     queryKey: ['master-audit-log', auditPage, pageSize],
     queryFn: () => versioningApi.queryAuditLog({ page: auditPage + 1, pageSize }),
   });
+  const auditResp = auditQuery.data;
   const auditRows = useMemo(
     () => ((auditResp?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
     [auditResp]
@@ -110,21 +111,23 @@ const MasterVersioningPage: React.FC = () => {
     [auditResp]
   );
 
-  const { data: permResp } = useQuery({
+  const permQuery = useQuery({
     queryKey: ['master-permissions'],
     queryFn: () => versioningApi.getResourcePermissions(),
   });
+  const permResp = permQuery.data;
   const permRows = useMemo(
     () =>
       Array.isArray(permResp?.data) ? (permResp.data as unknown as Record<string, unknown>[]) : [],
     [permResp]
   );
 
-  const { data: complianceResp } = useQuery({
+  const complianceQuery = useQuery({
     queryKey: ['master-compliance-audit', query],
     queryFn: () => versioningApi.getComplianceAudit(query.entity_type, query.entity_id),
     enabled: Boolean(query.entity_type && query.entity_id),
   });
+  const complianceResp = complianceQuery.data;
 
   const createSnapshot = useMutation({
     mutationFn: () =>
@@ -320,96 +323,106 @@ const MasterVersioningPage: React.FC = () => {
 
   const renderAudit = () => (
     <Card>
-      <TableContainer>
-        <Table size='small'>
-          <TableHead>
-            <TableRow>
-              <TableCell>{t('master.versioning.k23')}</TableCell>
-              <TableCell>{t('master.versioning.k24')}</TableCell>
-              <TableCell>{t('master.versioning.k25')}</TableCell>
-              <TableCell>{t('master.versioning.k26')}</TableCell>
-              <TableCell>{t('master.versioning.k27')}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {auditRows.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  sx={{ textAlign: 'center', color: 'text.secondary' }}
-                >
-                  {t('master.versioning.k18')}
-                </TableCell>
-              </TableRow>
-            )}
-            {auditRows.map((r) => (
-              <TableRow key={String(r.id)}>
-                <TableCell sx={cellStyle}>{String(r.timestamp || '-')}</TableCell>
-                <TableCell>{String(r.user_id)}</TableCell>
-                <TableCell>{String(r.action)}</TableCell>
-                <TableCell sx={cellStyle}>{String(r.resource_type)}</TableCell>
-                <TableCell sx={cellStyle}>{String(r.resource_id || '-')}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <TablePagination
-        component='div'
-        count={auditTotal}
-        page={auditPage}
-        rowsPerPage={pageSize}
-        onPageChange={(_, p) => setAuditPage(p)}
-        onRowsPerPageChange={(e) => {
-          setPageSize(Number(e.target.value));
-          setAuditPage(0);
-        }}
-        labelRowsPerPage={t('master.versioning.k19')}
-      />
+      {auditQuery.isError && auditQuery.isFetched ? (
+        <ErrorState onRetry={() => void auditQuery.refetch()} />
+      ) : (
+        <>
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.versioning.k23')}</TableCell>
+                  <TableCell>{t('master.versioning.k24')}</TableCell>
+                  <TableCell>{t('master.versioning.k25')}</TableCell>
+                  <TableCell>{t('master.versioning.k26')}</TableCell>
+                  <TableCell>{t('master.versioning.k27')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {auditRows.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={5}
+                      sx={{ textAlign: 'center', color: 'text.secondary' }}
+                    >
+                      {t('master.versioning.k18')}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {auditRows.map((r) => (
+                  <TableRow key={String(r.id)}>
+                    <TableCell sx={cellStyle}>{String(r.timestamp || '-')}</TableCell>
+                    <TableCell>{String(r.user_id)}</TableCell>
+                    <TableCell>{String(r.action)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(r.resource_type)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(r.resource_id || '-')}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+          <TablePagination
+            component='div'
+            count={auditTotal}
+            page={auditPage}
+            rowsPerPage={pageSize}
+            onPageChange={(_, p) => setAuditPage(p)}
+            onRowsPerPageChange={(e) => {
+              setPageSize(Number(e.target.value));
+              setAuditPage(0);
+            }}
+            labelRowsPerPage={t('master.versioning.k19')}
+          />
+        </>
+      )}
     </Card>
   );
 
   const renderPermissions = () => (
     <Card>
-      <TableContainer>
-        <Table size='small'>
-          <TableHead>
-            <TableRow>
-              <TableCell>{t('master.versioning.k24')}</TableCell>
-              <TableCell>{t('master.versioning.k26')}</TableCell>
-              <TableCell>{t('master.versioning.k28')}</TableCell>
-              <TableCell>{t('master.versioning.k29')}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {permRows.length === 0 && (
+      {permQuery.isError && permQuery.isFetched ? (
+        <ErrorState onRetry={() => void permQuery.refetch()} />
+      ) : (
+        <TableContainer>
+          <Table size='small'>
+            <TableHead>
               <TableRow>
-                <TableCell
-                  colSpan={4}
-                  sx={{ textAlign: 'center', color: 'text.secondary' }}
-                >
-                  {t('master.versioning.k18')}
-                </TableCell>
+                <TableCell>{t('master.versioning.k24')}</TableCell>
+                <TableCell>{t('master.versioning.k26')}</TableCell>
+                <TableCell>{t('master.versioning.k28')}</TableCell>
+                <TableCell>{t('master.versioning.k29')}</TableCell>
               </TableRow>
-            )}
-            {permRows.map((r) => (
-              <TableRow key={String(r.id)}>
-                <TableCell>{String(r.user_id)}</TableCell>
-                <TableCell sx={cellStyle}>{String(r.resource_type)}</TableCell>
-                <TableCell>
-                  <Chip
-                    size='small'
-                    label={String(r.action)}
-                  />
-                </TableCell>
-                <TableCell sx={cellStyle}>
-                  {r.granted_at ? formatDateTime(r.granted_at as string) : '-'}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {permRows.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={4}
+                    sx={{ textAlign: 'center', color: 'text.secondary' }}
+                  >
+                    {t('master.versioning.k18')}
+                  </TableCell>
+                </TableRow>
+              )}
+              {permRows.map((r) => (
+                <TableRow key={String(r.id)}>
+                  <TableCell>{String(r.user_id)}</TableCell>
+                  <TableCell sx={cellStyle}>{String(r.resource_type)}</TableCell>
+                  <TableCell>
+                    <Chip
+                      size='small'
+                      label={String(r.action)}
+                    />
+                  </TableCell>
+                  <TableCell sx={cellStyle}>
+                    {r.granted_at ? formatDateTime(r.granted_at as string) : '-'}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
     </Card>
   );
 
@@ -429,6 +442,9 @@ const MasterVersioningPage: React.FC = () => {
     };
     return (
       <Card sx={{ p: 3 }}>
+        {complianceQuery.isError && complianceQuery.isFetched ? (
+          <ErrorState onRetry={() => void complianceQuery.refetch()} />
+        ) : (
         <Stack spacing={2}>
           <Typography
             variant='body2'
@@ -509,6 +525,7 @@ const MasterVersioningPage: React.FC = () => {
             </Typography>
           )}
         </Stack>
+        )}
       </Card>
     );
   };
