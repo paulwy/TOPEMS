@@ -29,6 +29,7 @@ import { recommendationSchema } from '@/schemas/crm';
 import { crmApi, crmAnalyticsApi } from '@/api/crm';
 import type { RecommendationResult, RecommendationRequest } from '@/api/crm';
 import { useQuery } from '@tanstack/react-query';
+import { formatNumber, EMPTY_DISPLAY } from '@/utils/format';
 
 // ============ 辅助函数 ============
 
@@ -51,6 +52,14 @@ const getConfidenceColor = (confidence: number): 'success' | 'primary' | 'warnin
   if (confidence >= 0.5) return 'warning';
   return 'error';
 };
+
+// confidence 为 0–1 后端主值；空/NaN/坏串占位 `-`，真实 0 保留 0
+const confidencePercent = (confidence: unknown): string => {
+  const n = Number(confidence);
+  if (!Number.isFinite(n)) return EMPTY_DISPLAY;
+  return formatNumber(n * 100, 0);
+};
+const formatConfidence = (confidence: unknown): string => `${confidencePercent(confidence)}%`;
 
 // ============ 组件 ============
 
@@ -167,7 +176,7 @@ const CRMRecommendationPage: React.FC = () => {
             variant='body2'
             sx={{ fontWeight: 500 }}
           >
-            {(row.confidence * 100).toFixed(0)}%
+            {formatConfidence(row.confidence)}
           </Typography>
         </Box>
       ),
@@ -229,7 +238,7 @@ const CRMRecommendationPage: React.FC = () => {
                   </Typography>
                   <Typography variant='body2'>
                     {t('crm.recommendation.text_confidence_label', {
-                      pct: (recommendation.confidence * 100).toFixed(0),
+                      pct: confidencePercent(recommendation.confidence),
                     })}
                   </Typography>
                 </Box>
@@ -293,7 +302,7 @@ const CRMRecommendationPage: React.FC = () => {
                             variant='h6'
                             color={getConfidenceColor(item.confidence)}
                           >
-                            {(item.confidence * 100).toFixed(0)}%
+                            {formatConfidence(item.confidence)}
                           </Typography>
                           <Typography
                             variant='caption'
@@ -404,7 +413,7 @@ const CRMRecommendationPage: React.FC = () => {
                   variant='body2'
                   sx={{ fontWeight: 700, width: 44, textAlign: 'right' }}
                 >
-                  {Math.round(row.confidence * 100)}%
+                  {formatConfidence(row.confidence)}
                 </Typography>
               </Box>
             ))}
