@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
-import { Ban, FileCheck, LogOut, Shield } from 'lucide-react';
+import { Ban, BarChart3, FileCheck, LogOut, Shield } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { supplierSchema } from '@/schemas/scm';
@@ -10,6 +10,7 @@ import SupplierFreezeDialog from './SupplierFreezeDialog';
 import SupplierCertificateDialog from './SupplierCertificateDialog';
 import SupplierExitDialog from './SupplierExitDialog';
 import SupplierBlacklistDialog from './SupplierBlacklistDialog';
+import SupplierProfile360Dialog from './SupplierProfile360Dialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -22,11 +23,20 @@ export default function ScmSupplierPage() {
   const [certOpen, setCertOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [blacklistOpen, setBlacklistOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   // T90：冻结管控入口。冻结期间新建采购订单会被后端拦下，台账里能先看清在途代价。
   const headerContent = useMemo(
     () => (
       <Stack direction='row' spacing={1}>
+        <Button
+          size='small'
+          variant='contained'
+          startIcon={<BarChart3 size={16} />}
+          onClick={() => setProfileOpen(true)}
+        >
+          {t('scm.supplier_profile.k0')}
+        </Button>
         <Button
           size='small'
           variant='outlined'
@@ -82,6 +92,9 @@ export default function ScmSupplierPage() {
       {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
       {blacklistOpen ? (
         <SupplierBlacklistDialog open={blacklistOpen} onClose={() => setBlacklistOpen(false)} />
+      ) : null}
+      {profileOpen ? (
+        <SupplierProfile360Dialog open={profileOpen} onClose={() => setProfileOpen(false)} />
       ) : null}
     </>
   );

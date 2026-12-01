@@ -1,0 +1,376 @@
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { BarChart3 } from 'lucide-react';
+import { supplierProfileApi } from '@/api/scm/supplierProfile';
+import type { Profile360, ProfileAction } from '@/api/scm/supplierProfile';
+import { masterDataSuppliersApi } from '@/api/master-data/suppliers';
+import type { MasterDataSupplier } from '@/api/master-data/suppliers';
+import { useTranslation } from 'react-i18next';
+
+interface SupplierProfile360DialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const money = (v?: number | null) =>
+  v === null || v === undefined
+    ? '-'
+    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+const gradeColor = (grade: string) => {
+  if (grade === 'healthy') return 'success';
+  if (grade === 'watch') return 'warning';
+  if (grade === 'unknown') return 'default';
+  return 'error';
+};
+
+const severityColor = (severity: string) => {
+  if (severity === 'high') return 'error.main';
+  if (severity === 'medium') return 'warning.main';
+  return 'info.main';
+};
+
+/**
+ * 供应商 360 画像（T98）
+ *
+ * T90–T97 攒了七八块台账，但没人拼起来看。这里一次看全，并给"先做哪件"。
+ */
+export default function SupplierProfile360Dialog({ open, onClose }: SupplierProfile360DialogProps) {
+  const { t } = useTranslation('scm');
+  const [options, setOptions] = useState<MasterDataSupplier[]>([]);
+  const [supplier, setSupplier] = useState<MasterDataSupplier | null>(null);
+  const [profile, setProfile] = useState<Profile360 | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
+
+  const loadOptions = async (keyword?: string) => {
+    try {
+      const res = await masterDataSuppliersApi.list({
+        page: 1,
+        page_size: 50,
+        keyword: keyword?.trim() || undefined,
+      });
+      if (res.success && res.data) {
+        setOptions(res.data.items ?? []);
+      }
+    } catch {
+      /* 拉不到列表也不影响手动输入编号 */
+    }
+  };
+
+  const load = async (id: string) => {
+    setLoading(true);
+    setErrorText(null);
+    try {
+      const res = await supplierProfileApi.profile360(id);
+      if (res.success && res.data) {
+        setProfile(res.data);
+      } else {
+        setErrorText(res.message || t('scm.supplier_profile.k5'));
+      }
+    } catch (err) {
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setErrorText(msg || t('scm.supplier_profile.k5'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open) {
+      setSupplier(null);
+      setProfile(null);
+      setErrorText(null);
+      void loadOptions();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const cell = (label: string, value: string) => (
+    <Box key={label}>
+      <Typography variant='caption' color='text.secondary'>
+        {label}
+      </Typography>
+      <Typography variant='body2'>{value}</Typography>
+    </Box>
+  );
+
+  const card = (title: string, cells: { label: string; value: string }[]) => (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+      <Typography variant='subtitle2' sx={{ mb: 1 }}>
+        {title}
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 1 }}>
+        {cells.map((c) => cell(c.label, c.value))}
+      </Box>
+    </Box>
+  );
+
+  const actionRow = (a: ProfileAction) => (
+    <Box
+      key={a.key}
+      sx={{
+        display: 'flex',
+        gap: 1.5,
+        alignItems: 'flex-start',
+        borderLeft: 3,
+        borderColor: severityColor(a.severity),
+        pl: 1.5,
+        py: 0.75,
+      }}
+    >
+      <Box sx={{ flex: 1 }}>
+        <Typography variant='body2' sx={{ fontWeight: 600 }}>
+          {a.title}
+        </Typography>
+        <Typography variant='caption' color='text.secondary'>
+          {a.why}
+        </Typography>
+      </Box>
+      <Typography variant='caption' color='text.secondary' sx={{ whiteSpace: 'nowrap' }}>
+        {a.entry}
+      </Typography>
+    </Box>
+  );
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      fullWidth
+      sx={{ '& .MuiDialog-paper': { width: 1100, maxWidth: 'calc(100vw - 80px)' } }}
+    >
+      <DialogTitle>
+        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+          <BarChart3 size={18} />
+          <Typography variant='h6' component='span'>
+            {t('scm.supplier_profile.k1')}
+          </Typography>
+          <Typography variant='caption' color='text.secondary'>
+            {t('scm.supplier_profile.k2')}
+          </Typography>
+        </Stack>
+      </DialogTitle>
+      <DialogContent dividers sx={{ maxHeight: 'calc(100vh - 200px)' }}>
+        <Stack spacing={2}>
+          <Autocomplete
+            options={options}
+            value={supplier}
+            getOptionLabel={(o) => `${o.name}${o.supplier_no ? ` · ${o.supplier_no}` : ''}`}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            onInputChange={(_e, value, why) => {
+              if (why === 'input') void loadOptions(value);
+            }}
+            onChange={(_e, v) => {
+              setSupplier(v);
+              setProfile(null);
+              if (v) void load(v.supplier_no || v.id);
+            }}
+            renderInput={(params) => (
+              <TextField {...params} size='small' label={t('scm.supplier_profile.k3')} />
+            )}
+            sx={{ maxWidth: 460 }}
+          />
+
+          {errorText ? <Alert severity='error'>{errorText}</Alert> : null}
+          {loading ? (
+            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+              <CircularProgress size={26} />
+            </Box>
+          ) : null}
+
+          {profile && !loading ? (
+            <>
+              <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+                <Box sx={{ textAlign: 'center', minWidth: 92 }}>
+                  <Typography variant='h4' sx={{ lineHeight: 1.1 }}>
+                    {profile.score}
+                  </Typography>
+                  <Typography variant='caption' color='text.secondary'>
+                    {t('scm.supplier_profile.k4')}
+                  </Typography>
+                </Box>
+                <Chip
+                  color={gradeColor(profile.grade)}
+                  label={t(
+                    `scm.supplier_profile.${
+                      profile.grade === 'healthy'
+                        ? 'k45'
+                        : profile.grade === 'watch'
+                          ? 'k46'
+                          : profile.grade === 'unknown'
+                            ? 'k49'
+                            : 'k47'
+                    }`
+                  )}
+                />
+                <Box sx={{ flex: 1, minWidth: 320 }}>
+                  <Typography variant='subtitle1'>
+                    {profile.supplierName}
+                    <Typography component='span' variant='caption' color='text.secondary' sx={{ ml: 1 }}>
+                      {profile.supplierNo}
+                    </Typography>
+                  </Typography>
+                  <Typography variant='body2' color='text.secondary'>
+                    {profile.verdict}
+                  </Typography>
+                </Box>
+                <Stack direction='row' spacing={0.75} sx={{ flexWrap: 'wrap' }}>
+                  <Chip size='small' variant='outlined' label={profile.status ?? '-'} />
+                  {profile.joinedAt ? (
+                    <Chip
+                      size='small'
+                      variant='outlined'
+                      label={`${t('scm.supplier_profile.k41')} ${profile.joinedAt}`}
+                    />
+                  ) : null}
+                  {profile.riskLevel ? (
+                    <Chip
+                      size='small'
+                      variant='outlined'
+                      label={`${t('scm.supplier_profile.k43')} ${profile.riskLevel}`}
+                    />
+                  ) : null}
+                </Stack>
+              </Box>
+
+              <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                {card(t('scm.supplier_profile.k6'), [
+                  {
+                    label: t('scm.supplier_profile.k7'),
+                    value: `${profile.scale.materialCount} ${t('scm.supplier_profile.k10')}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k8'),
+                    value: `${profile.scale.totalQuota.toFixed(2)}${t('scm.supplier_profile.k11')}`,
+                  },
+                  { label: t('scm.supplier_profile.k9'), value: money(profile.scale.avgPrice) },
+                ])}
+                {card(t('scm.supplier_profile.k12'), [
+                  {
+                    label: t('scm.supplier_profile.k13'),
+                    value: `${profile.delivery.orders180d} · ${money(profile.delivery.amount180d)}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k15'),
+                    value: `${profile.delivery.deliveredOrders}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k16'),
+                    value:
+                      profile.delivery.onTimeRate === null ||
+                      profile.delivery.onTimeRate === undefined
+                        ? t('scm.supplier_profile.k28')
+                        : `${profile.delivery.onTimeRate.toFixed(1)}${t('scm.supplier_profile.k11')}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k17'),
+                    value:
+                      profile.delivery.avgDelayDays === null ||
+                      profile.delivery.avgDelayDays === undefined
+                        ? t('scm.supplier_profile.k28')
+                        : `${profile.delivery.avgDelayDays.toFixed(1)}${t('scm.supplier_profile.k19')}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k18'),
+                    value: `${profile.delivery.inflightCount} · ${money(
+                      profile.delivery.inflightAmount
+                    )}`,
+                  },
+                ])}
+                {card(t('scm.supplier_profile.k21'), [
+                  {
+                    label: t('scm.supplier_profile.k22'),
+                    value: `${profile.quality.inspections180d}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k23'),
+                    value: `${profile.quality.failedBatches}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k24'),
+                    value:
+                      profile.quality.defectRate === null || profile.quality.defectRate === undefined
+                        ? t('scm.supplier_profile.k28')
+                        : `${profile.quality.defectRate.toFixed(1)}${t('scm.supplier_profile.k11')}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k25'),
+                    value: `${profile.quality.returns180d}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k26'),
+                    value: `${profile.quality.openReturns}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k27'),
+                    value: money(profile.quality.pendingClaim),
+                  },
+                ])}
+                {card(t('scm.supplier_profile.k29'), [
+                  {
+                    label: t('scm.supplier_profile.k30'),
+                    value: profile.risk.blacklisted
+                      ? t('scm.supplier_profile.k37')
+                      : t('scm.supplier_profile.k38'),
+                  },
+                  {
+                    label: t('scm.supplier_profile.k31'),
+                    value: profile.risk.frozen
+                      ? t('scm.supplier_profile.k37')
+                      : t('scm.supplier_profile.k38'),
+                  },
+                  {
+                    label: t('scm.supplier_profile.k32'),
+                    value: `${profile.risk.certsValid} / ${profile.risk.certsTotal}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k33'),
+                    value: `${profile.risk.certsExpiring}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k34'),
+                    value: `${profile.risk.certsExpired}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k35'),
+                    value: `${profile.risk.shortlistedSwitch}`,
+                  },
+                ])}
+              </Box>
+
+              <Divider />
+              <Typography variant='subtitle2'>{t('scm.supplier_profile.k39')}</Typography>
+              {profile.actions.length === 0 ? (
+                <Typography variant='body2' color='text.secondary'>
+                  {t('scm.supplier_profile.k40')}
+                </Typography>
+              ) : (
+                <Stack spacing={0.5}>{profile.actions.map(actionRow)}</Stack>
+              )}
+            </>
+          ) : null}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose}>{t('scm.supplier_profile.k48')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
