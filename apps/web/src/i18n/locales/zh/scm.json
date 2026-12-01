@@ -2713,5 +2713,8 @@
   "scm.supplier_freeze.k65": "近 30 天被拦 {{n}} 次",
   "scm.block_audit.k20": "只看 {{name}}",
   "scm.supplier_profile.k82": "近 30 天被拦",
-  "scm.switch_supplier.k38": "近 30 天被拦 {{n}} 次"
+  "scm.switch_supplier.k38": "近 30 天被拦 {{n}} 次",
+  "scm.switch_execute.k25": "执行前体检没通过",
+  "scm.switch_execute.k26": "可以执行，但先看这几条提醒",
+  "scm.switch_execute.k27": "体检通过：候选可用、在途单都在可转状态"
 }

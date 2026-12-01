@@ -45,9 +45,23 @@ export interface ExecuteResult {
   skippedOrders: string[];
 }
 
+/** T113：执行前置体检——候选是否还可用、有没有缺口物料、配额会不会一起动 */
+export interface SwitchCheck {
+  supplierId: string;
+  targetSupplierId: string;
+  ready: boolean;
+  blockers: string[];
+  warnings: string[];
+  hint: string;
+}
+
 export const switchExecuteApi = {
   plan: async (supplierId: string, targetId: string): Promise<ApiResponse<SwitchPlan>> => {
     return apiClient.scm.get(`/suppliers/${supplierId}/switch-plan/${targetId}`);
+  },
+
+  check: async (supplierId: string, targetId: string): Promise<ApiResponse<SwitchCheck>> => {
+    return apiClient.scm.get(`/suppliers/${supplierId}/switch-check/${targetId}`);
   },
 
   execute: async (

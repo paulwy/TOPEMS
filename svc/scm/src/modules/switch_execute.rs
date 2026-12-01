@@ -28,6 +28,7 @@ use crate::shared::permission::{check_permission, require_tenant_bind, ModulePer
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/suppliers/{id}/switch-plan/{target}", get(plan))
+        .route("/suppliers/{id}/switch-check/{target}", get(check))
         .route("/suppliers/{id}/switch-executions", post(execute))
 }
 
@@ -48,6 +49,61 @@ pub fn handover(from_quota: Option<f64>, to_quota: Option<f64>) -> (f64, f64) {
     let from = from_quota.unwrap_or(0.0).max(0.0);
     let to = to_quota.unwrap_or(0.0).max(0.0);
     (0.0, ((to + from) * 100.0).round() / 100.0)
+}
+
+/// 体检结论：有阻断项就不能执行，只有提醒项还是可以走。
+#[must_use]
+pub fn check_ready(blockers: &[String]) -> bool {
+    blockers.is_empty()
+}
+
+/// 候选自己最近也被拦过：转过去很可能同样卡住，先提醒一句。
+#[must_use]
+pub fn blocked_candidate_warning(blocked_last30: i64) -> Option<String> {
+    if blocked_last30 <= 0 {
+        return None;
+    }
+    Some(format!(
+        "这候选近 30 天也被拦了 {blocked_last30} 次，转过去可能同样卡住，先确认它自己的冻结状态"
+    ))
+}
+
+/// 候选不供的物料：转单能转，但这些物料换完没人接，得另想办法。
+#[must_use]
+pub fn gap_warning(count: i64, codes: &[String]) -> Option<String> {
+    if count <= 0 {
+        return None;
+    }
+    let shown = codes.iter().take(5).cloned().collect::<Vec<_>>().join("、");
+    Some(format!(
+        "{count} 个物料候选不供（{shown}）：单可以转，这些物料换完没人接，需要另找来源"
+    ))
+}
+
+/// 配额会跟着交接，得让人知道原供应商在这几个物料上会被清零。
+#[must_use]
+pub fn quota_warning(pair_count: i64) -> Option<String> {
+    if pair_count <= 0 {
+        return None;
+    }
+    Some(format!(
+        "{pair_count} 个物料的配额会一起交接：原供应商在该物料上的配额清零，接管方累加"
+    ))
+}
+
+/// 体检一句话结论：先说阻断，再挑一条提醒。
+#[must_use]
+pub fn check_hint(ready: bool, blockers: &[String], warnings: &[String]) -> String {
+    if !ready {
+        return blockers
+            .first()
+            .cloned()
+            .unwrap_or_else(|| "体检未通过".to_string());
+    }
+    match warnings.first() {
+        Some(w) => format!("可以执行，但有提醒：{w}"),
+        None => "体检通过：候选可用、在途单都在可转状态".to_string(),
+    }
 }
 
 /// 一次执行至少要转一张单或交接一个物料，否则没有意义。
@@ -94,6 +150,17 @@ pub struct SwitchPlan {
     pub blocked_reason: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwitchCheck {
+    pub supplier_id: String,
+    pub target_supplier_id: String,
+    pub ready: bool,
+    pub blockers: Vec<String>,
+    pub warnings: Vec<String>,
+    pub hint: String,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecuteRequest {
@@ -117,6 +184,139 @@ pub struct ExecuteResult {
 }
 
 // ===================== 端点 =====================
+
+pub async fn check(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path((id, target)): Path<(String, String)>,
+) -> ApiResponse<SwitchCheck> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+        return e.0;
+    }
+    if let Err(e) = require_tenant_bind(&claims) {
+        return e.0;
+    }
+    let source = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::from(TopemsError::ValidationFailed("供应商 id 非法".into())),
+    };
+    let dest = match Uuid::parse_str(&target) {
+        Ok(v) => v,
+        Err(_) => {
+            return ApiResponse::from(TopemsError::ValidationFailed("接管供应商 id 非法".into()))
+        }
+    };
+    match build_check(txn, source, dest).await {
+        Ok(v) => ApiResponse::success(v, "ok"),
+        Err(e) => ApiResponse::from(e),
+    }
+}
+
+/// 执行前置体检：候选还可用吗、缺口物料有没有人接、配额会不会一起动。
+async fn build_check(
+    txn: &mut sqlx::PgConnection,
+    source: Uuid,
+    dest: Uuid,
+) -> Result<SwitchCheck, TopemsError> {
+    let dest_row = match sqlx::query(only_own_schema_query!(
+        "scm",
+        "SELECT status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
+    ))
+    .bind(dest)
+    .fetch_optional(&mut *txn)
+    .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return Err(TopemsError::ResourceNotFound("接管供应商不存在".into())),
+        Err(e) => return Err(TopemsError::internal("load target failed", e)),
+    };
+    let dest_status: Option<String> = dest_row.try_get("status").ok();
+    let dest_level = super::supplier_freeze::active_block(&mut *txn, dest)
+        .await
+        .ok()
+        .flatten()
+        .map(|l| l.level);
+
+    let mut blockers: Vec<String> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
+
+    if !is_shortlisted(txn, source, dest).await.unwrap_or(false) {
+        blockers.push("候选还没在换供候选里锁定：先锁定再执行，别换到一半换个人".into());
+    }
+    if !super::switch_supplier::eligible(dest_status.as_deref(), dest_level.as_deref()) {
+        blockers.push("接管方当前不可用（已停用或处于拦单冻结），先把它的冻结处理掉".into());
+    }
+
+    let dest_blocked = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS c FROM scm.supplier_block_events
+        WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+          AND occurred_at >= now() - interval '30 days'
+        "#
+    ))
+    .bind(dest)
+    .fetch_one(&mut *txn)
+    .await
+    {
+        Ok(r) => r.try_get::<i64, _>("c").unwrap_or(0),
+        Err(e) => return Err(TopemsError::internal("load target block events", e)),
+    };
+    if let Some(w) = blocked_candidate_warning(dest_blocked) {
+        warnings.push(w);
+    }
+
+    let gap_row = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COALESCE(array_agg(sp.material_code ORDER BY sp.material_code), '{}') AS codes
+        FROM scm.supplier_products sp
+        WHERE sp.supplier_id = $1::uuid AND sp.deleted_at IS NULL
+          AND sp.material_code IS NOT NULL AND btrim(sp.material_code) <> ''
+          AND NOT EXISTS (
+            SELECT 1 FROM scm.supplier_products d
+            WHERE d.supplier_id = $2::uuid AND d.deleted_at IS NULL
+              AND d.material_code = sp.material_code
+          )
+        "#
+    ))
+    .bind(source)
+    .bind(dest)
+    .fetch_one(&mut *txn)
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => return Err(TopemsError::internal("load gap materials", e)),
+    };
+    let gap_codes: Vec<String> = gap_row.try_get("codes").ok().unwrap_or_default();
+    if let Some(w) = gap_warning(gap_codes.len() as i64, &gap_codes) {
+        warnings.push(w);
+    }
+
+    let pairs = load_quota_pairs(txn, source, dest)
+        .await
+        .unwrap_or_default();
+    if let Some(w) = quota_warning(pairs.len() as i64) {
+        warnings.push(w);
+    }
+
+    let ready = check_ready(&blockers);
+    let hint = check_hint(ready, &blockers, &warnings);
+    Ok(SwitchCheck {
+        supplier_id: source.to_string(),
+        target_supplier_id: dest.to_string(),
+        ready,
+        blockers,
+        warnings,
+        hint,
+    })
+}
 
 pub async fn plan(
     State(state): State<ApiState>,
@@ -343,6 +543,15 @@ pub async fn execute(
         }
     };
 
+    // 执行前先体检：候选不可用就别动单，提醒项只提示不拦
+    let gate = match build_check(txn, source, dest).await {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
+    if !gate.ready {
+        return ApiResponse::from(TopemsError::ValidationFailed(gate.hint));
+    }
+
     let board = match build_plan(txn, source, dest).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
@@ -536,6 +745,35 @@ mod tests {
         assert_eq!(handover(Some(22.3), Some(25.0)), (0.0, 47.3));
         assert_eq!(handover(Some(10.0), None), (0.0, 10.0));
         assert_eq!(handover(None, None), (0.0, 0.0));
+    }
+
+    #[test]
+    fn check_blocks_only_on_blockers() {
+        assert!(check_ready(&[]));
+        assert!(!check_ready(&["候选没锁定".to_string()]));
+        // 只有提醒不算阻断
+        assert!(blocked_candidate_warning(0).is_none());
+        assert!(blocked_candidate_warning(3)
+            .unwrap()
+            .contains("也被拦了 3 次"));
+        assert!(gap_warning(0, &[]).is_none());
+        let gap = gap_warning(2, &["M-A".into(), "M-B".into()]).unwrap();
+        assert!(gap.contains("2 个物料"));
+        assert!(gap.contains("M-A、M-B"));
+        assert!(quota_warning(0).is_none());
+        assert!(quota_warning(2).unwrap().contains("清零"));
+    }
+
+    #[test]
+    fn check_hint_prefers_blocker() {
+        let blockers = vec!["接管方当前不可用".to_string()];
+        let warnings = vec!["有提醒".to_string()];
+        assert_eq!(check_hint(false, &blockers, &warnings), "接管方当前不可用");
+        assert_eq!(
+            check_hint(true, &[], &warnings),
+            "可以执行，但有提醒：有提醒"
+        );
+        assert!(check_hint(true, &[], &[]).contains("体检通过"));
     }
 
     #[test]

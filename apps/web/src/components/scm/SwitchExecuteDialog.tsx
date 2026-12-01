@@ -25,7 +25,7 @@ import {
 } from '@mui/material';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { switchExecuteApi } from '@/api/scm/switchExecute';
-import type { SwitchPlan } from '@/api/scm/switchExecute';
+import type { SwitchCheck, SwitchPlan } from '@/api/scm/switchExecute';
 import { useTranslation } from 'react-i18next';
 
 interface SwitchExecuteDialogProps {
@@ -61,6 +61,8 @@ export default function SwitchExecuteDialog({
 }: SwitchExecuteDialogProps) {
   const { t } = useTranslation('scm');
   const [plan, setPlan] = useState<SwitchPlan | null>(null);
+  // T113：执行前置体检，阻断项没清掉就不给执行
+  const [check, setCheck] = useState<SwitchCheck | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -75,7 +77,11 @@ export default function SwitchExecuteDialog({
     setLoading(true);
     setErrorText(null);
     try {
-      const res = await switchExecuteApi.plan(supplierId, targetSupplierId);
+      const [res, gate] = await Promise.all([
+        switchExecuteApi.plan(supplierId, targetSupplierId),
+        switchExecuteApi.check(supplierId, targetSupplierId),
+      ]);
+      setCheck(gate.success ? (gate.data ?? null) : null);
       if (res.success && res.data) {
         setPlan(res.data);
         setPicked(res.data.orders.map((o) => o.id));
@@ -93,6 +99,7 @@ export default function SwitchExecuteDialog({
   useEffect(() => {
     if (open) {
       setPlan(null);
+      setCheck(null);
       setMessage(null);
       setErrorText(null);
       setNote('');
@@ -161,7 +168,38 @@ export default function SwitchExecuteDialog({
           <Stack spacing={2}>
             {errorText ? <Alert severity='error'>{errorText}</Alert> : null}
             {message ? <Alert severity='success'>{message}</Alert> : null}
-            {plan?.blockedReason ? <Alert severity='warning'>{plan.blockedReason}</Alert> : null}
+            {/* 体检已经把「未锁定 / 候选不可用」说清楚，别和 plan 的原因重复弹两条 */}
+            {plan?.blockedReason && !check ? (
+              <Alert severity='warning'>{plan.blockedReason}</Alert>
+            ) : null}
+
+            {check && !check.ready ? (
+              <Alert severity='error'>
+                <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.5 }}>
+                  {t('scm.switch_execute.k25')}
+                </Typography>
+                {check.blockers.map((b) => (
+                  <Typography key={b} variant='caption' component='div'>
+                    · {b}
+                  </Typography>
+                ))}
+              </Alert>
+            ) : null}
+            {check && check.ready && check.warnings.length ? (
+              <Alert severity='warning'>
+                <Typography variant='body2' sx={{ fontWeight: 600, mb: 0.5 }}>
+                  {t('scm.switch_execute.k26')}
+                </Typography>
+                {check.warnings.map((w) => (
+                  <Typography key={w} variant='caption' component='div'>
+                    · {w}
+                  </Typography>
+                ))}
+              </Alert>
+            ) : null}
+            {check && check.ready && !check.warnings.length ? (
+              <Alert severity='success'>{t('scm.switch_execute.k27')}</Alert>
+            ) : null}
 
             {plan ? (
               <>
@@ -338,7 +376,12 @@ export default function SwitchExecuteDialog({
         <Button onClick={onClose}>{t('scm.switch_execute.k24')}</Button>
         <Button
           variant='contained'
-          disabled={busy || !!plan?.blockedReason || (picked.length === 0 && !handoverQuota)}
+          disabled={
+            busy ||
+            !!plan?.blockedReason ||
+            (check ? !check.ready : false) ||
+            (picked.length === 0 && !handoverQuota)
+          }
           onClick={() => void submit()}
         >
           {t('scm.switch_execute.k19')}
