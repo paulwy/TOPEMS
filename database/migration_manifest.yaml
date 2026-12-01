@@ -3931,3 +3931,10 @@ pending_forward_patches:
     effect: "新建 scm.supplier_block_events（冻结/拉黑期间下单拦截留痕：supplier/block_kind/block_level/requester/item_count/total_amount/source_page/occurred_at）+ 2 索引（tenant_id+occurred_at、supplier_id+occurred_at）+ RLS 租户隔离策略；T108 拦截事件事后复盘与解冻优先级评估"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
     note: "2026-12-01 补登记：T108 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000070"
+    file: "database/migrations/20261202000070_scm_return_settlements.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T127 前向补丁待 apply-forward"
+    effect: "scm.incoming_return_orders 增列 settlement_mode（refund/replace/deduct/writeoff）/ settlement_amount / settlement_note / settled_at / settled_by（退货结算结论留痕）+ 1 部分索引（tenant_id+status，未结算且未删除）；T127 退货敞口可查可汇总"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
+    note: "2026-12-02 补登记：T127 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
