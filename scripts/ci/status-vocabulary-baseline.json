@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T04:46:31.194Z",
+  "generated_at": "2026-12-01T04:59:17.956Z",
   "frontend": {
     "admin": {
       "value_count": 15,
@@ -1887,8 +1887,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/master/MasterGovernancePage.tsx:47",
-            "apps/web/src/components/master/MasterGovernancePage.tsx:123"
+            "apps/web/src/components/master/MasterGovernancePage.tsx:48",
+            "apps/web/src/components/master/MasterGovernancePage.tsx:126"
           ]
         },
         {
@@ -1896,8 +1896,8 @@
           "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/master/MasterGovernancePage.tsx:54",
-            "apps/web/src/components/master/MasterGovernancePage.tsx:146"
+            "apps/web/src/components/master/MasterGovernancePage.tsx:55",
+            "apps/web/src/components/master/MasterGovernancePage.tsx:149"
           ]
         },
         {
@@ -3215,8 +3215,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 15,
-      "occurrences": 80,
+      "value_count": 18,
+      "occurrences": 88,
       "values": [
         {
           "value": "pending",
@@ -3279,6 +3279,16 @@
           ]
         },
         {
+          "value": "waived",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:234",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:531",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:42"
+          ]
+        },
+        {
           "value": "confirmed",
           "count": 3,
           "covered": false,
@@ -3309,6 +3319,35 @@
           ]
         },
         {
+          "value": "open",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:230",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:461",
+            "svc/scm/src/modules/price_anomaly.rs:712"
+          ]
+        },
+        {
+          "value": "negotiating",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:230",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:461"
+          ]
+        },
+        {
+          "value": "resolved",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:233",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:531",
+            "svc/scm/src/modules/price_anomaly.rs:823"
+          ]
+        },
+        {
           "value": "arrived",
           "count": 2,
           "covered": false,
@@ -3316,16 +3355,6 @@
             "apps/web/src/components/scm/ScmDeliveryAppointmentPage.tsx:264",
             "apps/web/src/components/scm/ScmIncomingNoticePage.tsx:105",
             "svc/scm/src/modules/delivery_receipt.rs:237"
-          ]
-        },
-        {
-          "value": "waived",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:42",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:143",
-            "svc/scm/src/modules/incoming_return_followup.rs:813"
           ]
         },
         {
@@ -3369,7 +3398,7 @@
           ]
         }
       ],
-      "uncovered_count": 12,
+      "uncovered_count": 15,
       "note": ""
     },
     "shared": {
@@ -8119,8 +8148,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 27,
-      "occurrences": 202,
+      "value_count": 29,
+      "occurrences": 205,
       "values": [
         {
           "value": "pending",
@@ -8282,6 +8311,16 @@
           ]
         },
         {
+          "value": "waived",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:234",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:531",
+            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:42"
+          ]
+        },
+        {
           "value": "declined",
           "count": 2,
           "covered": true,
@@ -8312,16 +8351,6 @@
           "covered": false,
           "samples": [
             "svc/scm/src/modules/data_sync.rs:1715"
-          ]
-        },
-        {
-          "value": "waived",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:42",
-            "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:143",
-            "svc/scm/src/modules/incoming_return_followup.rs:813"
           ]
         },
         {
@@ -8359,6 +8388,26 @@
           ]
         },
         {
+          "value": "resolved",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:233",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:531",
+            "svc/scm/src/modules/price_anomaly.rs:823"
+          ]
+        },
+        {
+          "value": "open",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:230",
+            "apps/web/src/components/scm/PriceAnomalyDialog.tsx:461",
+            "svc/scm/src/modules/price_anomaly.rs:712"
+          ]
+        },
+        {
           "value": "healthy",
           "count": 1,
           "covered": false,
@@ -8375,7 +8424,7 @@
           ]
         }
       ],
-      "uncovered_count": 20,
+      "uncovered_count": 22,
       "note": ""
     },
     "server": {
@@ -9141,9 +9190,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 489,
-    "backend_values": 448,
-    "uncovered_values": 739,
+    "frontend_values": 492,
+    "backend_values": 450,
+    "uncovered_values": 744,
     "db_constrained_columns": 103
   }
 }
