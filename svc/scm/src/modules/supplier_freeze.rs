@@ -40,6 +40,7 @@ pub fn create_routes() -> Router<ApiState> {
         .route("/suppliers/freeze-board", get(freeze_board))
         .route("/suppliers/{id}/freeze", post(freeze))
         .route("/suppliers/{id}/unfreeze", post(unfreeze))
+        .route("/suppliers/{id}/unfreeze-check", get(unfreeze_check))
         .route("/suppliers/{id}/freeze-history", get(freeze_history))
 }
 
@@ -327,6 +328,8 @@ pub struct FreezeRequest {
 pub struct UnfreezeRequest {
     pub reason: Option<String>,
     pub owner: Option<String>,
+    /// T106：还有资质催办没收口时，必须写豁免理由才允许解冻
+    pub waive_reason: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -647,6 +650,146 @@ pub async fn freeze(
     )
 }
 
+// ===================== 解冻体检（T106） =====================
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnfreezeCheck {
+    pub frozen: bool,
+    pub can_release: bool,
+    pub open_requests: i64,
+    pub overdue_requests: i64,
+    pub earliest_due: Option<String>,
+    pub blockers: Vec<String>,
+    pub hint: String,
+}
+
+/// 豁免理由至少 6 个字：要让人真的想一下，而不是敲个"急"。
+#[must_use]
+pub fn waive_ok(raw: Option<&str>) -> bool {
+    raw.map(|v| v.trim().chars().count() >= 6).unwrap_or(false)
+}
+
+/// 解冻被拦时给出的说明，带上最早一条的到期日。
+#[must_use]
+pub fn waiting_message(open: i64, overdue: i64, earliest_due: Option<&str>) -> String {
+    let due = earliest_due.unwrap_or("-");
+    if overdue > 0 {
+        format!(
+            "这家还有 {open} 条资质催办没收口，其中 {overdue} 条已超期（最早 {due} 到期）：先补齐再解冻，或写清豁免理由（至少 6 个字）强制解冻"
+        )
+    } else {
+        format!(
+            "这家还有 {open} 条资质催办没收口（最早 {due} 到期）：先补齐再解冻，或写清豁免理由（至少 6 个字）强制解冻"
+        )
+    }
+}
+
+/// 返回（在催条数，超期条数，最早到期日）。
+type OpenRequests = (i64, i64, Option<String>);
+
+async fn load_open_cert_requests(
+    txn: &mut sqlx::PgConnection,
+    supplier_uuid: Uuid,
+) -> Result<OpenRequests, sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS open_cnt,
+               COUNT(*) FILTER (WHERE due_date < CURRENT_DATE)::bigint AS overdue_cnt,
+               to_char(MIN(due_date), 'YYYY-MM-DD') AS earliest_due
+        FROM scm.supplier_certificate_requests
+        WHERE supplier_id = $1::uuid AND status = 'open' AND deleted_at IS NULL
+        "#
+    ))
+    .bind(supplier_uuid)
+    .fetch_one(&mut *txn)
+    .await?;
+    Ok((
+        row.try_get("open_cnt").unwrap_or(0),
+        row.try_get("overdue_cnt").unwrap_or(0),
+        row.try_get("earliest_due").ok().flatten(),
+    ))
+}
+
+pub async fn unfreeze_check(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+) -> ApiResponse<UnfreezeCheck> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let supplier_uuid = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::from(TopemsError::ValidationFailed("供应商 id 非法".into())),
+    };
+
+    let frozen = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS c FROM scm.supplier_freeze_records
+        WHERE supplier_id = $1::uuid AND tenant_id = $2::uuid
+          AND deleted_at IS NULL AND status = 'frozen'
+        "#
+    ))
+    .bind(supplier_uuid)
+    .bind(tenant)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(r) => r.try_get::<i64, _>("c").unwrap_or(0) > 0,
+        Err(e) => return ApiResponse::from(TopemsError::internal("load freeze", e)),
+    };
+
+    let (open_requests, overdue_requests, earliest_due) =
+        match load_open_cert_requests(&mut **txn, supplier_uuid).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("load cert requests", e)),
+        };
+
+    let mut blockers = Vec::new();
+    // 没冻结就没有"解冻前置"问题，别拿催办去吓人
+    if frozen && open_requests > 0 {
+        blockers.push(waiting_message(
+            open_requests,
+            overdue_requests,
+            earliest_due.as_deref(),
+        ));
+    }
+    let can_release = frozen && blockers.is_empty();
+    let hint = if !frozen {
+        "这家当前没有生效中的冻结".to_string()
+    } else if can_release {
+        "资质都收口了，可以直接解冻".to_string()
+    } else {
+        "资质没补齐，解冻要写豁免理由".to_string()
+    };
+
+    ApiResponse::success(
+        UnfreezeCheck {
+            frozen,
+            can_release,
+            open_requests,
+            overdue_requests,
+            earliest_due,
+            blockers,
+            hint,
+        },
+        "ok",
+    )
+}
+
 pub async fn unfreeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -670,9 +813,10 @@ pub async fn unfreeze(
         Ok(v) => v,
         Err(_) => return ApiResponse::from(TopemsError::ValidationFailed("供应商 id 非法".into())),
     };
-    let req = body.map(|b| b.0).unwrap_or(UnfreezeRequest {
+    let mut req = body.map(|b| b.0).unwrap_or(UnfreezeRequest {
         reason: None,
         owner: None,
+        waive_reason: None,
     });
 
     let row = match sqlx::query(only_own_schema_query!(
@@ -720,6 +864,33 @@ pub async fn unfreeze(
         .try_get::<NaiveDate, _>("frozen_on")
         .unwrap_or_else(|_| Utc::now().date_naive());
     let frozen_days = (Utc::now().date_naive() - frozen_on).num_days();
+
+    // T106：资质催办没补齐就解冻，等于把当初冻结的理由又留了一遍
+    let (open_requests, overdue_requests, earliest_due) =
+        match load_open_cert_requests(&mut **txn, supplier_uuid).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("load cert requests", e)),
+        };
+    let waive = req
+        .waive_reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty());
+    if open_requests > 0 && !waive_ok(waive) {
+        return ApiResponse::from(TopemsError::ValidationFailed(waiting_message(
+            open_requests,
+            overdue_requests,
+            earliest_due.as_deref(),
+        )));
+    }
+    if open_requests > 0 {
+        // 强制解冻也要留痕：以后复盘能看出这次是破例放行的
+        let extra = format!("｜强制解冻：{}", waive.unwrap_or_default());
+        req.reason = Some(match req.reason.as_deref().map(str::trim) {
+            Some(r) if !r.is_empty() => format!("{r}{extra}"),
+            _ => format!("解冻{extra}"),
+        });
+    }
 
     if let Err(e) = sqlx::query(only_own_schema_query!(
         "scm",
@@ -885,6 +1056,28 @@ pub async fn freeze_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waive_reason_needs_real_words() {
+        assert!(!waive_ok(None));
+        assert!(!waive_ok(Some("   ")));
+        assert!(!waive_ok(Some("急")));
+        // 6 个字是下限：逼人写清楚为什么可以破例
+        assert!(!waive_ok(Some("先放行一次")));
+        assert!(waive_ok(Some("客户急单先放行一次")));
+    }
+
+    #[test]
+    fn waiting_message_mentions_overdue_and_due_date() {
+        let blocked = waiting_message(2, 1, Some("2026-11-20"));
+        assert!(blocked.contains("2 条资质催办"));
+        assert!(blocked.contains("1 条已超期"));
+        assert!(blocked.contains("2026-11-20"));
+
+        let waiting = waiting_message(1, 0, Some("2026-12-15"));
+        assert!(waiting.contains("1 条资质催办没收口"));
+        assert!(!waiting.contains("已超期"));
+    }
 
     #[test]
     fn level_normalization_falls_back_to_suspended() {

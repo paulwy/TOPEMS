@@ -2675,5 +2675,10 @@
   "scm.cert_escalation.k48": "确认升级",
   "scm.cert_escalation.k49": "催办升级",
   "scm.cert_escalation.k50": "由资质超期升级",
-  "scm.cert_escalation.k51": "去处置在途 {{n}} 单"
+  "scm.cert_escalation.k51": "去处置在途 {{n}} 单",
+  "scm.supplier_freeze.k52": "正在体检资质催办…",
+  "scm.supplier_freeze.k53": "资质先放一放，仍要强制解冻",
+  "scm.supplier_freeze.k54": "破例理由（至少 6 个字，会记入冻结历史）",
+  "scm.supplier_freeze.k55": "写清楚为什么可以不等资质补齐",
+  "scm.supplier_freeze.k56": "（本次为强制解冻，理由已记入冻结历史）"
 }

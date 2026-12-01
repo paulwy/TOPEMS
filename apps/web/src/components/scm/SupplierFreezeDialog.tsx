@@ -9,6 +9,8 @@ import {
   CircularProgress,
   Dialog,
   DialogActions,
+  FormControlLabel,
+  Checkbox,
   DialogContent,
   DialogTitle,
   MenuItem,
@@ -25,7 +27,12 @@ import {
 } from '@mui/material';
 import { CheckCircle, RefreshCw, Shield, ShieldCheck } from 'lucide-react';
 import { supplierFreezeApi } from '@/api/scm/supplierFreeze';
-import type { FreezeBoard, FreezeRecord, FreezeRow } from '@/api/scm/supplierFreeze';
+import type {
+  FreezeBoard,
+  FreezeRecord,
+  FreezeRow,
+  UnfreezeCheck,
+} from '@/api/scm/supplierFreeze';
 import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -89,6 +96,11 @@ export default function SupplierFreezeDialog({
   const [dispTarget, setDispTarget] = useState<FreezeRow | null>(null);
   const [reviewTarget, setReviewTarget] = useState<FreezeRow | null>(null);
   const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
+  // T106：解冻前体检——还有没收口的资质催办就先拦一下
+  const [check, setCheck] = useState<UnfreezeCheck | null>(null);
+  const [checkLoading, setCheckLoading] = useState(false);
+  const [waive, setWaive] = useState(false);
+  const [waiveReason, setWaiveReason] = useState('');
 
   const summary = board?.summary;
   const items = useMemo(() => {
@@ -171,8 +183,20 @@ export default function SupplierFreezeDialog({
     setReason('');
     setOwner(row.owner ?? '李采购');
     setErrorText(null);
+    setCheck(null);
+    setCheckLoading(true);
+    setWaive(false);
+    setWaiveReason('');
     setMode('unfreeze');
+    void supplierFreezeApi
+      .unfreezeCheck(row.supplierId)
+      .then((res) => setCheck(res.data ?? null))
+      .catch(() => setCheck(null))
+      .finally(() => setCheckLoading(false));
   };
+
+  const waiveReady = waive && waiveReason.trim().length >= 6;
+  const blocked = Boolean(check && !check.canRelease);
 
   const openHistory = async (row: FreezeRow) => {
     setTarget(row);
@@ -231,6 +255,7 @@ export default function SupplierFreezeDialog({
       const res = await supplierFreezeApi.unfreeze(target.supplierId, {
         reason: reason.trim() || undefined,
         owner: owner.trim() || undefined,
+        waiveReason: blocked ? waiveReason.trim() : undefined,
       });
       setMode(null);
       setLastMessage(
@@ -238,7 +263,7 @@ export default function SupplierFreezeDialog({
           name: target.supplierName,
           days: res.data?.frozenDays ?? 0,
           status: res.data?.supplierStatus ?? 'active',
-        })
+        }) + (blocked ? t('scm.supplier_freeze.k56') : '')
       );
       await load();
       onChanged?.();
@@ -579,6 +604,51 @@ export default function SupplierFreezeDialog({
                     orders: target?.inflightOrders ?? 0,
                   })}
                 </Alert>
+                {checkLoading ? (
+                  <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+                    <CircularProgress size={14} />
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.supplier_freeze.k52')}
+                    </Typography>
+                  </Stack>
+                ) : check && blocked ? (
+                  <>
+                    <Alert severity='warning'>
+                      <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                        {check.hint}
+                      </Typography>
+                      {check.blockers.map((b, i) => (
+                        <Typography key={i} variant='body2' sx={{ mt: 0.5, fontSize: 12.5 }}>
+                          {b}
+                        </Typography>
+                      ))}
+                    </Alert>
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          size='small'
+                          checked={waive}
+                          onChange={(e) => setWaive(e.target.checked)}
+                        />
+                      }
+                      label={t('scm.supplier_freeze.k53')}
+                    />
+                    {waive ? (
+                      <TextField
+                        size='small'
+                        label={t('scm.supplier_freeze.k54')}
+                        value={waiveReason}
+                        onChange={(e) => setWaiveReason(e.target.value)}
+                        helperText={t('scm.supplier_freeze.k55')}
+                        multiline
+                        minRows={2}
+                        error={waiveReason.trim().length > 0 && !waiveReady}
+                      />
+                    ) : null}
+                  </>
+                ) : check && check.openRequests > 0 ? (
+                  <Alert severity='info'>{check.hint}</Alert>
+                ) : null}
                 <TextField
                   size='small'
                   label={t('scm.supplier_freeze.k38')}
@@ -601,7 +671,7 @@ export default function SupplierFreezeDialog({
           <Button onClick={() => setMode(null)}>{t('scm.supplier_freeze.k39')}</Button>
           <Button
             variant='contained'
-            disabled={busy}
+            disabled={busy || (mode === 'unfreeze' && (checkLoading || (blocked && !waiveReady)))}
             onClick={() => void (mode === 'freeze' ? submitFreeze() : submitUnfreeze())}
           >
             {mode === 'freeze' ? t('scm.supplier_freeze.k3') : t('scm.supplier_freeze.k27')}

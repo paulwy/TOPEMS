@@ -32,6 +32,17 @@ export interface FreezeRow {
   sourceRef?: string | null;
 }
 
+/** T106：解冻前置体检 */
+export interface UnfreezeCheck {
+  frozen: boolean;
+  canRelease: boolean;
+  openRequests: number;
+  overdueRequests: number;
+  earliestDue?: string | null;
+  blockers: string[];
+  hint: string;
+}
+
 export interface FreezeSummary {
   frozen: number;
   caution: number;
@@ -103,9 +114,13 @@ export const supplierFreezeApi = {
 
   unfreeze: async (
     supplierId: string,
-    payload?: { reason?: string; owner?: string }
+    payload?: { reason?: string; owner?: string; waiveReason?: string }
   ): Promise<ApiResponse<UnfreezeResult>> => {
     return apiClient.scm.post(`/suppliers/${supplierId}/unfreeze`, payload ?? {});
+  },
+
+  unfreezeCheck: async (supplierId: string): Promise<ApiResponse<UnfreezeCheck>> => {
+    return apiClient.scm.get(`/suppliers/${supplierId}/unfreeze-check`);
   },
 
   history: async (supplierId: string): Promise<ApiResponse<FreezeHistory>> => {

@@ -3576,5 +3576,10 @@
   "scm.cert_escalation.k48": "Confirm",
   "scm.cert_escalation.k49": "Escalations",
   "scm.cert_escalation.k50": "From cert escalation",
-  "scm.cert_escalation.k51": "Handle {{n}} in-flight orders"
+  "scm.cert_escalation.k51": "Handle {{n}} in-flight orders",
+  "scm.supplier_freeze.k52": "Checking outstanding certificate requests…",
+  "scm.supplier_freeze.k53": "Release anyway without closing the certificates",
+  "scm.supplier_freeze.k54": "Waiver reason (6+ characters, recorded in freeze history)",
+  "scm.supplier_freeze.k55": "Explain why the certificates can wait",
+  "scm.supplier_freeze.k56": " (force-released; the waiver reason was recorded)"
 }
