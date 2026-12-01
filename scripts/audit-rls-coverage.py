@@ -239,12 +239,58 @@ def key(r: dict) -> str:
     return f"{r['schema']}.{r['table']}"
 
 
+PROBE_TABLE = "public._probe_rls_bare"
+PROBE_SETUP = (f"DROP TABLE IF EXISTS {PROBE_TABLE}; "
+               f"CREATE TABLE {PROBE_TABLE}(id bigserial primary key, tenant_id uuid);")
+PROBE_TEARDOWN = f"DROP TABLE IF EXISTS {PROBE_TABLE};"
+
+
+def _run_gate(dsn: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, __file__, "--gate", "--dsn", dsn, "--no-report"],
+        capture_output=True, text=True,
+    )
+
+
+def probe(dsn: str) -> int:
+    """双分支反证：先证明干净库 PASS，再证明多一张裸奔表会 FAIL。
+
+    只在 `public` 建一张 `_probe_rls_bare`（带 tenant_id、无策略、命中 L1），
+    `finally` 必删。全程 `--no-report`，报告的 md 一个字节都不动。
+    """
+    base = _run_gate(dsn)
+    green = base.returncode == 0
+    r0 = subprocess.run(["psql", "-d", "topems_prod", "-tAc", PROBE_SETUP],
+                        capture_output=True, text=True)
+    if r0.returncode != 0:
+        raise SystemExit(f"probe 准备失败：{r0.stderr.strip()}")
+    try:
+        injected = _run_gate(dsn)
+        hit = PROBE_TABLE in (injected.stdout + injected.stderr)
+        red = injected.returncode == 1 and hit
+    finally:
+        subprocess.run(["psql", "-d", "topems_prod", "-tAc", PROBE_TEARDOWN],
+                       capture_output=True, text=True)
+    ok = green and red
+    print(f"[probe] 干净库 rc={base.returncode}（期望 0）/ 注入 {PROBE_TABLE} 后 "
+          f"rc={injected.returncode} 命中={hit}（期望 1/True）："
+          f"{'双分支正确' if ok else '判据失灵'}")
+    return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dsn")
     ap.add_argument("--gate", action="store_true")
     ap.add_argument("--write-baseline", action="store_true")
+    ap.add_argument("--no-report", action="store_true",
+                    help="不刷新报告文件（--probe 内部使用：反证不能改动要交付的产物）")
+    ap.add_argument("--probe", action="store_true",
+                    help="双分支反证：干净库应 PASS，注入裸奔表应 FAIL，跑完必删")
     args = ap.parse_args()
+
+    if args.probe:
+        return probe(args.dsn or "dbname=topems_prod")
 
     if not args.dsn:
         if args.gate:
@@ -270,7 +316,8 @@ def main() -> int:
                             encoding="utf-8")
         print(f"[baseline] 写入 {BASELINE}（{len(uncovered)} 条）")
 
-    write_report(uncovered, disposable, no_tenant, allow_all, bad_guc, empty_tenant)
+    if not args.no_report:
+        write_report(uncovered, disposable, no_tenant, allow_all, bad_guc, empty_tenant)
 
     print(f"业务表 {len(rows)} / 有策略 {sum(1 for r in rows if r['has_policy'])} / "
           f"L1 裸奔 {len(uncovered)} / L2 弃用 {len(disposable)} / L3 无租户列 {len(no_tenant)}")

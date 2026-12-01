@@ -48,12 +48,58 @@ def psql(dsn: str, sql: str) -> list[list[str]]:
     return rows
 
 
+# module 段不许下划线：过滤正则 `^[a-z-]+:[a-z0-9_]+:(read|...)$` 的
+# 第一段是 [a-z-]+，第一版写成 probe_mod 直接被正则滤掉，注入后依然 PASS。
+PROBE_CODE = "probe:probe_res:create"
+PROBE_SETUP = (
+    f"DELETE FROM public.core_permissions WHERE code='{PROBE_CODE}';"
+    f"INSERT INTO public.core_permissions(code,name,resource,action) "
+    f"VALUES ('{PROBE_CODE}','探针-写','probe_res','create');"
+)
+PROBE_TEARDOWN = f"DELETE FROM public.core_permissions WHERE code='{PROBE_CODE}';"
+
+
+def _run_gate(dsn: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, __file__, "--gate", "--dsn", dsn],
+                          capture_output=True, text=True)
+
+
+def probe(dsn: str) -> int:
+    """双分支反证：干净库应 PASS；多一条只有 :create 没有 :read 的码应 FAIL。
+
+    只往 `public.core_permissions` 插一行 `probe_mod:probe_res:create`，
+    `finally` 必删——反证不能在权限表里留下任何东西。
+    """
+    base = _run_gate(dsn)
+    green = base.returncode == 0
+    r0 = subprocess.run(["psql", "-d", dsn, "-tAc", PROBE_SETUP], capture_output=True, text=True)
+    if r0.returncode != 0:
+        raise SystemExit(f"probe 准备失败：{r0.stderr.strip()}")
+    try:
+        injected = _run_gate(dsn)
+        out = injected.stdout + injected.stderr
+        hit = "probe:probe_res" in out
+        red = injected.returncode == 1 and hit
+    finally:
+        subprocess.run(["psql", "-d", dsn, "-tAc", PROBE_TEARDOWN], capture_output=True, text=True)
+    ok = green and red
+    print(f"[probe] 干净库 rc={base.returncode}（期望 0）/ 注入 {PROBE_CODE} 后 "
+          f"rc={injected.returncode} 命中={hit}（期望 1/True）："
+          f"{'双分支正确' if ok else '判据失灵'}")
+    return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dsn", default=os.environ.get("TOPEMS_AUDIT_DSN", "dbname=topems_prod"))
     ap.add_argument("--gate", action="store_true")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--probe", action="store_true",
+                    help="双分支反证：干净库 PASS，注入一条 write-only 权限码应 FAIL，跑完必删")
     args = ap.parse_args()
+
+    if args.probe:
+        return probe(args.dsn)
 
     # 三段码：module:resource:action
     rows = psql(
