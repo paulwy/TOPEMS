@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 973
-    ledger_rows_14digit: 959
+    ledger_rows: 974
+    ledger_rows_14digit: 960
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000053"
+    anchor: "20261202000054"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -45,7 +45,7 @@ ledger_evidence:
       脚本 scripts/audit-migration-ledger-vs-disk.py）；
       20261202000027（im-chat 菜单登记）应用后复核：950 行 / max 20261202000027 / failed 0 / 14 位 936；
       2026-12-01 合并 origin 后统一改号并应用 22 条（20261202000031–52）复核：
-      973 行 / max 20261202000053 / failed 0 / 14 位 959 / 旧 3 位 14（含 SCM 菜单 global 收敛）
+      974 行 / max 20261202000054 / failed 0 / 14 位 960 / 旧 3 位 14（含 SCM 菜单 global 收敛 + po_change_logs RLS）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
