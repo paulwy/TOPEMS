@@ -39,6 +39,12 @@ interface SupplierProfile360DialogProps {
     action: ProfileAction,
     supplier: { no?: string | null; name?: string | null } | null
   ) => void;
+  /** 明细行点击：订单/退货跳到那一笔，证照就地打开续证 */
+  onOpenDoc?: (
+    kind: 'order' | 'return' | 'cert',
+    doc: { no?: string | null; name?: string | null },
+    supplier: { no?: string | null; name?: string | null } | null
+  ) => void;
 }
 
 const money = (v?: number | null) =>
@@ -69,6 +75,7 @@ export default function SupplierProfile360Dialog({
   onClose,
   initialSupplier,
   onAction,
+  onOpenDoc,
 }: SupplierProfile360DialogProps) {
   const { t } = useTranslation('scm');
   const [options, setOptions] = useState<MasterDataSupplier[]>([]);
@@ -229,7 +236,8 @@ export default function SupplierProfile360Dialog({
     title: string,
     count: number,
     head: string[],
-    rows: (string | number)[][]
+    rows: (string | number)[][],
+    onRowClick?: (idx: number) => void
   ) => (
     <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
       <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
@@ -256,7 +264,12 @@ export default function SupplierProfile360Dialog({
             </TableHead>
             <TableBody>
               {rows.map((cells, idx) => (
-                <TableRow key={`${title}-${idx}`}>
+                <TableRow
+                  key={`${title}-${idx}`}
+                  hover={Boolean(onRowClick)}
+                  onClick={onRowClick ? () => onRowClick(idx) : undefined}
+                  sx={onRowClick ? { cursor: 'pointer' } : undefined}
+                >
                   {cells.map((c, i) => (
                     <TableCell key={`${title}-${idx}-${i}`} sx={{ py: 0.25, px: 0.5 }}>
                       <Typography variant='caption'>{c}</Typography>
@@ -495,6 +508,9 @@ export default function SupplierProfile360Dialog({
 
               <Divider />
               <Typography variant='subtitle2'>{t('scm.supplier_profile.k52')}</Typography>
+              <Typography variant='caption' color='text.secondary'>
+                {t('scm.supplier_profile.k75')}
+              </Typography>
               {workspace ? (
                 <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
                   {detailCard(
@@ -519,7 +535,21 @@ export default function SupplierProfile360Dialog({
                         : '-',
                       money(o.totalAmount),
                       orderStatusText(o.status),
-                    ])
+                    ]),
+                    onOpenDoc
+                      ? (idx) => {
+                          const o = workspace.inflightOrders[idx];
+                          if (o)
+                            onOpenDoc(
+                              'order',
+                              { no: o.poNo ?? null },
+                              {
+                                no: supplier?.supplier_no ?? null,
+                                name: supplier?.name ?? null,
+                              }
+                            );
+                        }
+                      : undefined
                   )}
                   {detailCard(
                     t('scm.supplier_profile.k54'),
@@ -533,7 +563,21 @@ export default function SupplierProfile360Dialog({
                       r.returnNumber ?? '-',
                       r.materialCode ?? '-',
                       String(r.returnQuantity),
-                    ])
+                    ]),
+                    onOpenDoc
+                      ? (idx) => {
+                          const r = workspace.openReturns[idx];
+                          if (r)
+                            onOpenDoc(
+                              'return',
+                              { no: r.returnNumber ?? null },
+                              {
+                                no: supplier?.supplier_no ?? null,
+                                name: supplier?.name ?? null,
+                              }
+                            );
+                        }
+                      : undefined
                   )}
                   {detailCard(
                     t('scm.supplier_profile.k55'),
@@ -553,7 +597,21 @@ export default function SupplierProfile360Dialog({
                             : ` ${t('scm.supplier_profile.k67', { n: c.daysLeft })}`
                       }`,
                       certStatusText(c.status),
-                    ])
+                    ]),
+                    onOpenDoc
+                      ? (idx) => {
+                          const c = workspace.certificates[idx];
+                          if (c)
+                            onOpenDoc(
+                              'cert',
+                              { no: c.certNo ?? null, name: c.certName ?? null },
+                              {
+                                no: supplier?.supplier_no ?? null,
+                                name: supplier?.name ?? null,
+                              }
+                            );
+                        }
+                      : undefined
                   )}
                   {detailCard(
                     t('scm.supplier_profile.k56'),
@@ -567,7 +625,21 @@ export default function SupplierProfile360Dialog({
                       c.followupNumber ?? c.returnNumber ?? '-',
                       money(c.amount),
                       c.status ?? '-',
-                    ])
+                    ]),
+                    onOpenDoc
+                      ? (idx) => {
+                          const c = workspace.claims[idx];
+                          if (c)
+                            onOpenDoc(
+                              'return',
+                              { no: c.returnNumber ?? null },
+                              {
+                                no: supplier?.supplier_no ?? null,
+                                name: supplier?.name ?? null,
+                              }
+                            );
+                        }
+                      : undefined
                   )}
                 </Box>
               ) : null}

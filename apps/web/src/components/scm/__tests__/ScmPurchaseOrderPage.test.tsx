@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 
 import ScmPurchaseOrderPage from '@/components/scm/ScmPurchaseOrderPage';
@@ -19,10 +20,11 @@ const { overviewFixture } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/components/templates/CrudPage', () => ({
-  default: ({ schema, breadcrumbs, headerContent }: any) => (
+  default: ({ schema, breadcrumbs, headerContent, initialSearch }: any) => (
     <div data-testid='crud-page'>
       <div data-testid='schema-name'>{schema?.name}</div>
       <div data-testid='breadcrumbs'>{breadcrumbs?.length}</div>
+      <div data-testid='initial-search'>{initialSearch ?? ''}</div>
       {headerContent}
     </div>
   ),
@@ -96,27 +98,66 @@ vi.mock('@/i18n', () => ({ default: { t: (key: string) => key } }));
 
 describe('ScmPurchaseOrderPage', () => {
   it('渲染 CrudPage 并传入正确的 schema', () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="schema-name"]')?.textContent).toBe(
       'purchaseOrder'
     );
   });
 
+  // T101：从画像/工作台带单号跳进来，首屏就该筛到那一笔
+  it('URL 带 keyword 时把单号作为首屏搜索词传给列表', () => {
+    render(
+      <MemoryRouter initialEntries={['/scm/purchase-orders?keyword=PO-20261201-001']}>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
+    expect(document.querySelector('[data-testid="initial-search"]')?.textContent).toBe(
+      'PO-20261201-001'
+    );
+  });
+
+  it('URL 带 supplier 时按供应商名首屏筛选', () => {
+    render(
+      <MemoryRouter initialEntries={['/scm/purchase-orders?supplier=优质原材料供应商']}>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
+    expect(document.querySelector('[data-testid="initial-search"]')?.textContent).toBe(
+      '优质原材料供应商'
+    );
+  });
+
   it('渲染 2 个面包屑', () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="breadcrumbs"]')?.textContent).toBe('2');
   });
 
   // T57：转单概况
   it('页头渲染转单概况卡，可转单数与可转金额同口径', () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     const ready = screen.getByText('scm.purchase_order.k90').parentElement?.textContent;
     expect(ready).toContain('3');
     expect(ready).toContain('24,940.00');
   });
 
   it('已转入库、在途、失败三态各自独立计数', () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     expect(screen.getByText('scm.purchase_order.k91').parentElement?.textContent).toContain('1');
     expect(screen.getByText('scm.purchase_order.k94').parentElement?.textContent).toContain('0');
   });

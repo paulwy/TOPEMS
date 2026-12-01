@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import ScmIncomingInspectionPage from '../scm/ScmIncomingInspectionPage';
 import ScmEvaluationPage from '../scm/ScmEvaluationPage';
@@ -91,7 +92,11 @@ describe('ScmCrudPages3', () => {
 
   describe('ScmIncomingInspectionPage（自定义适配器）', () => {
     it('renders incoming inspection page with SCM breadcrumbs', () => {
-      render(<ScmIncomingInspectionPage />);
+      render(
+      <MemoryRouter>
+        <ScmIncomingInspectionPage />
+      </MemoryRouter>
+    );
 
       expect(screen.getByTestId('crud-page')).toBeInTheDocument();
       expect(mockCrudPage).toHaveBeenCalledWith(
@@ -103,7 +108,11 @@ describe('ScmCrudPages3', () => {
     });
 
     it('unwraps custom inspections envelope (non-items) for CrudPage', async () => {
-      render(<ScmIncomingInspectionPage />);
+      render(
+      <MemoryRouter>
+        <ScmIncomingInspectionPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       const result = await props.apiAdapter.list({ page: 1, pageSize: 20 });
@@ -127,7 +136,11 @@ describe('ScmCrudPages3', () => {
         data: { id: 'ii-1', inspection_no: 'II-001' },
       });
 
-      render(<ScmIncomingInspectionPage />);
+      render(
+      <MemoryRouter>
+        <ScmIncomingInspectionPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       await expect(props.apiAdapter.create({ inspection_no: 'II-002' })).resolves.toEqual({
@@ -153,7 +166,11 @@ describe('ScmCrudPages3', () => {
         data: null,
       });
 
-      render(<ScmIncomingInspectionPage />);
+      render(
+      <MemoryRouter>
+        <ScmIncomingInspectionPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       // 页面适配器用自有 key（k0），非 crud_page_adapter 翻译表
@@ -165,7 +182,11 @@ describe('ScmCrudPages3', () => {
 
   describe('ScmEvaluationPage', () => {
     it('renders evaluation page with SCM breadcrumbs', () => {
-      render(<ScmEvaluationPage />);
+      render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
 
       expect(screen.getByTestId('crud-page')).toBeInTheDocument();
       expect(mockCrudPage).toHaveBeenCalledWith(
@@ -177,7 +198,11 @@ describe('ScmCrudPages3', () => {
     });
 
     it('maps evaluation list params and unwraps response', async () => {
-      render(<ScmEvaluationPage />);
+      render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       const result = await props.apiAdapter.list({ page: 2, pageSize: 10, status: 'completed' });
@@ -204,7 +229,11 @@ describe('ScmCrudPages3', () => {
       });
       vi.mocked(scmApi.evaluations.delete).mockResolvedValue({ success: true });
 
-      render(<ScmEvaluationPage />);
+      render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       await expect(props.apiAdapter.create({ evaluation_no: 'EV-002' })).resolves.toEqual({
@@ -228,7 +257,11 @@ describe('ScmCrudPages3', () => {
       vi.mocked(scmApi.evaluations.update).mockResolvedValueOnce({ success: false });
       vi.mocked(scmApi.evaluations.delete).mockResolvedValueOnce({ success: false });
 
-      render(<ScmEvaluationPage />);
+      render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
       const props = mockCrudPage.mock.calls[0][0];
 
       await expect(props.apiAdapter.list({})).rejects.toThrow('加载列表失败');

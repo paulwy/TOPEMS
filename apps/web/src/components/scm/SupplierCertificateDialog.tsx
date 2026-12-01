@@ -31,6 +31,8 @@ interface SupplierCertificateDialogProps {
   onClose: () => void;
   /** 从 360 画像带过来的供应商名，打开即筛到这家 */
   focusName?: string | null;
+  /** 从 360 明细点某张证照进来：直接打开这张证的续证表单 */
+  focusCert?: { no?: string | null; name?: string | null } | null;
 }
 
 const CERT_TYPES = ['business_license', 'quality_system', 'environmental', 'safety', 'other'];
@@ -44,6 +46,7 @@ export default function SupplierCertificateDialog({
   open,
   onClose,
   focusName,
+  focusCert,
 }: SupplierCertificateDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<CertBoard | null>(null);
@@ -62,18 +65,20 @@ export default function SupplierCertificateDialog({
     note: '',
   });
 
-  const load = async () => {
+  const load = async (): Promise<CertBoard | null> => {
     setLoading(true);
     setErrorText(null);
     try {
       const res = await supplierCertificateApi.board();
       if (res.success && res.data) {
         setBoard(res.data);
-      } else {
-        setErrorText(res.message || t('scm.supplier_certificate.k20'));
+        return res.data;
       }
+      setErrorText(res.message || t('scm.supplier_certificate.k20'));
+      return null;
     } catch {
       setErrorText(t('scm.supplier_certificate.k20'));
+      return null;
     } finally {
       setLoading(false);
     }
@@ -85,7 +90,20 @@ export default function SupplierCertificateDialog({
       setMessage(null);
       setErrorText(null);
       setFocus(focusName ?? '');
-      void load();
+      setRenewTarget(null);
+      // T101：从画像明细点某张证照进来，载完台账直接把这张证的续证表单摊开
+      void load().then((data) => {
+        if (!data || !focusCert) return;
+        // 宁可不开，也不能摊开别家公司的证——同名证照撞车时按供应商名兜底校验
+        const sameSupplier = (r: CertRow) =>
+          focusName ? (r.supplierName ?? '').includes(focusName) : true;
+        const hit = data.rows.find((r) => {
+          if (focusCert.no && r.certNo === focusCert.no) return sameSupplier(r);
+          if (!focusName || !focusCert.name) return false;
+          return r.certName === focusCert.name && sameSupplier(r);
+        });
+        if (hit) openRenew(hit);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

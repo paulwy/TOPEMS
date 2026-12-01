@@ -3484,5 +3484,6 @@
   "scm.supplier_profile.k71": "draft",
   "scm.supplier_profile.k72": "pending",
   "scm.supplier_profile.k73": "approved",
-  "scm.supplier_profile.k74": "confirmed"
+  "scm.supplier_profile.k74": "confirmed",
+  "scm.supplier_profile.k75": "Click any row to jump to that document; a certificate row opens its renewal form."
 }

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Stack } from '@mui/material';
 import { Scale } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { supplierProductSchema } from '@/schemas/scm';
@@ -20,10 +21,15 @@ const apiAdapter = createCrudPageAdapter(scmApi.supplierProducts);
 export default function ScmSupplierProductPage() {
   const { t } = useTranslation('scm');
   const [allocationOpen, setAllocationOpen] = useState(false);
+  // T101：从画像/工作台跳进来时带着单号或供应商名，落地即筛到那一笔
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('keyword') ?? searchParams.get('supplier') ?? undefined;
 
   return (
     <>
       <CrudPage
+        key={initialSearch ?? 'all'}
+        initialSearch={initialSearch}
         schema={supplierProductSchema}
         apiAdapter={apiAdapter}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.supplier_product.k0') }]}

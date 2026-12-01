@@ -18,6 +18,7 @@ import {
 import { CheckCircle, PackageCheck, Truck } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -194,6 +195,9 @@ const ScmIncomingReturnPage: React.FC = () => {
   }, [closure]);
 
   const [closingReady, setClosingReady] = useState(false);
+  // T101：从画像/工作台跳进来时带着单号或供应商名，落地即筛到那一笔
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('keyword') ?? searchParams.get('supplier') ?? undefined;
   const closeAllReady = async () => {
     setClosingReady(true);
     try {
@@ -385,6 +389,8 @@ const ScmIncomingReturnPage: React.FC = () => {
   return (
     <>
       <CrudPage
+        key={initialSearch ?? 'all'}
+        initialSearch={initialSearch}
         schema={incomingReturnSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}

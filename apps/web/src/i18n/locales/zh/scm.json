@@ -2583,5 +2583,6 @@
   "scm.supplier_profile.k71": "草稿",
   "scm.supplier_profile.k72": "待审批",
   "scm.supplier_profile.k73": "已审批",
-  "scm.supplier_profile.k74": "已确认"
+  "scm.supplier_profile.k74": "已确认",
+  "scm.supplier_profile.k75": "点任意一行直达那张单据；证照行点开就是这张证的续证表单"
 }

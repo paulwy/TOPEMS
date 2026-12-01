@@ -35,6 +35,11 @@ export default function ScmSupplierPage() {
     name?: string | null;
   } | null>(null);
   const [focusName, setFocusName] = useState<string | null>(null);
+  // T101：从 360 明细点某张证照进来，资质台账要直接摊开那张证的续证表单
+  const [focusCert, setFocusCert] = useState<{
+    no?: string | null;
+    name?: string | null;
+  } | null>(null);
 
   const openProfile = (row?: Record<string, unknown>) => {
     if (row) {
@@ -69,9 +74,12 @@ export default function ScmSupplierPage() {
   ) => {
     const name = supplier?.name ?? profileTarget?.name ?? null;
     setProfileOpen(false);
+    const withSupplier = (path: string) =>
+      name ? `${path}?supplier=${encodeURIComponent(name)}` : path;
     switch (action.target) {
       case 'certificate':
         setFocusName(name);
+        setFocusCert(null);
         setCertOpen(true);
         return;
       case 'freeze':
@@ -83,20 +91,47 @@ export default function ScmSupplierPage() {
         setBlacklistOpen(true);
         return;
       case 'returns':
-        navigate(SCM_PATHS.incomingReturns);
+        navigate(withSupplier(SCM_PATHS.incomingReturns));
         return;
       case 'evaluation':
-        navigate(SCM_PATHS.supplierEvaluation);
+        navigate(withSupplier(SCM_PATHS.supplierEvaluation));
         return;
       case 'products':
-        navigate(SCM_PATHS.supplierProducts);
+        navigate(withSupplier(SCM_PATHS.supplierProducts));
         return;
       case 'orders':
-        navigate(SCM_PATHS.purchaseOrders);
+        navigate(withSupplier(SCM_PATHS.purchaseOrders));
         return;
       default:
         return;
     }
+  };
+
+  // 明细行点击：单号级别的落到那一笔（列表首屏即筛），证照就地开续证
+  const handleOpenDoc = (
+    kind: 'order' | 'return' | 'cert',
+    doc: { no?: string | null; name?: string | null },
+    supplier?: { no?: string | null; name?: string | null } | null
+  ) => {
+    if (kind === 'order' && doc.no) {
+      setProfileOpen(false);
+      navigate(`${SCM_PATHS.purchaseOrders}?keyword=${encodeURIComponent(doc.no)}`);
+      return;
+    }
+    if (kind === 'return') {
+      setProfileOpen(false);
+      navigate(
+        doc.no
+          ? `${SCM_PATHS.incomingReturns}?keyword=${encodeURIComponent(doc.no)}`
+          : SCM_PATHS.incomingReturns
+      );
+      return;
+    }
+    setProfileOpen(false);
+    // 360 里选的是哪家，就按哪家去定位这张证，别落到同名证照的别家身上
+    setFocusName(supplier?.name ?? profileTarget?.name ?? null);
+    setFocusCert(doc);
+    setCertOpen(true);
   };
 
   // T90：冻结管控入口。冻结期间新建采购订单会被后端拦下，台账里能先看清在途代价。
@@ -169,8 +204,12 @@ export default function ScmSupplierPage() {
       {certOpen ? (
         <SupplierCertificateDialog
           open={certOpen}
-          onClose={() => setCertOpen(false)}
+          onClose={() => {
+            setCertOpen(false);
+            setFocusCert(null);
+          }}
           focusName={focusName}
+          focusCert={focusCert}
         />
       ) : null}
       {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
@@ -187,6 +226,7 @@ export default function ScmSupplierPage() {
           onClose={() => setProfileOpen(false)}
           initialSupplier={profileTarget}
           onAction={handleProfileAction}
+          onOpenDoc={handleOpenDoc}
         />
       ) : null}
     </>

@@ -144,6 +144,11 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   breadcrumbs?: Array<{ label: string; href?: string }>;
   /** 列表查询的额外参数 */
   extraQueryParams?: Record<string, unknown>;
+  /**
+   * 首屏搜索词。用于从别的页面带条件跳进来（`?keyword=PO-xxx`、`?supplier=某供应商`）：
+   * 搜索框预填，列表直接筛到那一笔，而不是让人落地后自己再搜一次。
+   */
+  initialSearch?: string;
   /** 行数据的 ID 字段名，默认 'id' */
   idField?: string;
   /** 自定义头部内容（覆盖 Schema 中的 headerContent）。支持渲染函数接收数据、总数和当前搜索词 */
@@ -240,6 +245,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   customColumns,
   breadcrumbs,
   extraQueryParams,
+  initialSearch,
   idField = 'id',
   headerContent: headerContentProp,
   treeDataAdapter,
@@ -334,6 +340,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   // ── 状态 ──
   const { page, setPage, pageSize, setPageSize, search, setSearch } = useCrudPagination({
     defaultPageSize: schema.list?.pageSize ?? 10,
+    initialSearch,
   });
   const [viewMode, setViewMode] = useState<'list' | 'tree'>(hasTree ? 'tree' : 'list');
   const [filterValues, setFilterValues] = useState<Record<string, string>>(() => {

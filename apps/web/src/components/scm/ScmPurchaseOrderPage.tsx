@@ -22,6 +22,7 @@ import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
 import PurchaseOrderTerminateDialog from '@/components/scm/PurchaseOrderTerminateDialog';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
@@ -127,6 +128,9 @@ interface InboundDialogState {
  */
 export default function ScmPurchaseOrderPage() {
   const { t } = useTranslation('scm');
+  // T101：从画像/工作台跳进来时带着单号，落地即筛到那一笔
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('keyword') ?? searchParams.get('supplier') ?? undefined;
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
@@ -260,6 +264,8 @@ export default function ScmPurchaseOrderPage() {
   return (
     <>
       <CrudPage
+        key={initialSearch ?? 'all'}
+        initialSearch={initialSearch}
         schema={purchaseOrderSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}

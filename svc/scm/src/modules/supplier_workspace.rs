@@ -18,6 +18,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
+use uuid::Uuid;
+
 use super::supplier_profile::resolve_supplier;
 use super::ApiState;
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
@@ -44,6 +46,7 @@ pub struct Workspace {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OrderLine {
+    pub po_id: Option<String>,
     pub po_no: Option<String>,
     pub order_date: Option<String>,
     pub expected_date: Option<String>,
@@ -56,6 +59,7 @@ pub struct OrderLine {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReturnLine {
+    pub return_order_id: Option<String>,
     pub return_number: Option<String>,
     pub material_code: Option<String>,
     pub material_name: Option<String>,
@@ -68,6 +72,7 @@ pub struct ReturnLine {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CertLine {
+    pub certificate_id: Option<String>,
     pub cert_name: Option<String>,
     pub cert_no: Option<String>,
     pub valid_to: Option<String>,
@@ -79,6 +84,7 @@ pub struct CertLine {
 #[serde(rename_all = "camelCase")]
 pub struct ClaimLine {
     pub followup_number: Option<String>,
+    pub return_order_id: Option<String>,
     pub return_number: Option<String>,
     pub followup_type: Option<String>,
     pub amount: f64,
@@ -132,7 +138,8 @@ pub async fn workspace(
     let order_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT po_no,
+        SELECT id AS po_id,
+               po_no,
                to_char(order_date, 'YYYY-MM-DD') AS order_date,
                to_char(expected_date, 'YYYY-MM-DD') AS expected_date,
                COALESCE(total_amount, 0)::float8 AS total_amount,
@@ -155,6 +162,11 @@ pub async fn workspace(
         Ok(rows) => rows
             .iter()
             .map(|r| OrderLine {
+                po_id: r
+                    .try_get::<Option<Uuid>, _>("po_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
                 po_no: r.try_get("po_no").ok(),
                 order_date: r.try_get("order_date").ok(),
                 expected_date: r.try_get("expected_date").ok(),
@@ -169,7 +181,7 @@ pub async fn workspace(
     let return_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT return_number, material_code, material_name,
+        SELECT id AS return_order_id, return_number, material_code, material_name,
                COALESCE(return_quantity, 0)::float8 AS return_quantity,
                reason, status,
                to_char(created_at, 'YYYY-MM-DD') AS created_at
@@ -190,6 +202,11 @@ pub async fn workspace(
         Ok(rows) => rows
             .iter()
             .map(|r| ReturnLine {
+                return_order_id: r
+                    .try_get::<Option<Uuid>, _>("return_order_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
                 return_number: r.try_get("return_number").ok(),
                 material_code: r.try_get("material_code").ok(),
                 material_name: r.try_get("material_name").ok(),
@@ -206,7 +223,7 @@ pub async fn workspace(
     let cert_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT cert_name, cert_no,
+        SELECT id AS certificate_id, cert_name, cert_no,
                to_char(valid_to, 'YYYY-MM-DD') AS valid_to,
                (valid_to - CURRENT_DATE) AS days_left,
                status
@@ -226,6 +243,11 @@ pub async fn workspace(
         Ok(rows) => rows
             .iter()
             .map(|r| CertLine {
+                certificate_id: r
+                    .try_get::<Option<Uuid>, _>("certificate_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
                 cert_name: r.try_get("cert_name").ok(),
                 cert_no: r.try_get("cert_no").ok(),
                 valid_to: r.try_get("valid_to").ok(),
@@ -239,7 +261,7 @@ pub async fn workspace(
     let claim_rows = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT f.followup_number, f.return_number, f.followup_type,
+        SELECT f.followup_number, f.return_number, f.return_order_id, f.followup_type,
                COALESCE(f.amount, 0)::float8 AS amount,
                f.status,
                to_char(f.created_at, 'YYYY-MM-DD') AS created_at
@@ -261,6 +283,11 @@ pub async fn workspace(
             .iter()
             .map(|r| ClaimLine {
                 followup_number: r.try_get("followup_number").ok(),
+                return_order_id: r
+                    .try_get::<Option<Uuid>, _>("return_order_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
                 return_number: r.try_get("return_number").ok(),
                 followup_type: r.try_get("followup_type").ok(),
                 amount: r.try_get::<f64, _>("amount").unwrap_or(0.0),
