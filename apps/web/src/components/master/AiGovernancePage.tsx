@@ -900,17 +900,22 @@ const AiGovernancePage: React.FC = () => {
               <CardContent>
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                   <Chip
+                    label={`${t('total_models')}: ${classifyStats.total_models}`}
+                  />
+                  <Chip
                     label={`${t('total_classifications')}: ${classifyStats.total_classifications}`}
                   />
                   <Chip
-                    label={`${t('approved')}: ${classifyStats.approved}`}
-                    color='success'
+                    label={`${t('avg_confidence')}: ${
+                      Number.isFinite(classifyStats.avg_confidence)
+                        ? (classifyStats.avg_confidence * 100).toFixed(1)
+                        : '0.0'
+                    }%`}
+                    color='info'
                   />
                   <Chip
-                    label={`${t('pending')}: ${classifyStats.pending}`}
-                    color='warning'
+                    label={`${t('entity_types')}: ${classifyStats.entity_types.length}`}
                   />
-                  <Chip label={`${t('accuracy')}: ${(classifyStats.accuracy * 100).toFixed(1)}%`} />
                 </Box>
               </CardContent>
             </Card>

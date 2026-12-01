@@ -77,10 +77,10 @@ export interface ClassificationResult {
 }
 
 export interface ClassificationStats {
+  total_models: number;
   total_classifications: number;
-  approved: number;
-  pending: number;
-  accuracy: number;
+  avg_confidence: number;
+  entity_types: string[];
 }
 
 export const aiGovernanceApi = {
