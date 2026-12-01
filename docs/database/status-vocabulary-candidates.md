@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-01T07:30:29.626Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-01T07:56:30.131Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,8 +8,8 @@
 
 ## 汇总
 
-- 前端：41 个域、492 个不同值
-- 后端：28 个服务、452 个不同值
+- 前端：41 个域、493 个不同值
+- 后端：28 个服务、451 个不同值
 - 代码用到但库内无任何约束覆盖的值：746 个（前端+后端合计）
 
 ## 前端词表
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 9（该 schema 无任何 status 约束） |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 18 | 88 | 15 |
+| scm | 19 | 89 | 16 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 14 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-**pending**(24)、draft(13)、approved(11)、**active**(7)、**verified**(4)、**completed**(4)、**waived**(4)、**confirmed**(3)、**done**(3)、cancelled(2)、**open**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**passed**(1)、**failed**(1)、**rejected**(1)
+**pending**(24)、draft(13)、approved(11)、**active**(7)、**verified**(4)、**completed**(4)、**waived**(4)、**confirmed**(3)、**done**(3)、cancelled(2)、**open**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**passed**(1)、**failed**(1)、**rejected**(1)、**shortlisted**(1)
 
 ### shared
 
@@ -248,10 +248,10 @@ pending(9)、**completed**(7)、**confirmed**(5)、**received**(5)、**shipped**
 | pdm | 8 | 37 | 6 |
 | plugin-registry | 4 | 7 | 4（该 schema 无任何 status 约束） |
 | pm | 19 | 80 | 18 |
-| portal | 15 | 43 | 15（该 schema 无任何 status 约束） |
+| portal | 12 | 38 | 12（该 schema 无任何 status 约束） |
 | qms | 18 | 48 | 5 |
 | rd | 14 | 49 | 14（该 schema 无任何 status 约束） |
-| scm | 31 | 214 | 24 |
+| scm | 33 | 217 | 26 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 13 | 67 | 9 |
 | ticket | 6 | 10 | 0 |
@@ -335,7 +335,7 @@ active(15)、**draft**(10)、**running**(3)、inactive(3)、**pending_approval**
 
 ### portal
 
-**open**(16)、**pending**(5)、**running**(4)、**healthy**(3)、**ok**(3)、**x**(2)、**resolved**(2)、**not_found**(1)、**unread**(1)、**s**(1)、**completed**(1)、**rolled_back**(1)、**failed**(1)、**closed**(1)、**cancelled**(1)
+**open**(16)、**pending**(4)、**running**(4)、**healthy**(3)、**x**(2)、**ok**(2)、**resolved**(2)、**not_found**(1)、**unread**(1)、**s**(1)、**closed**(1)、**cancelled**(1)
 
 ### qms
 
@@ -347,7 +347,7 @@ completed(13)、in_progress(10)、pending(5)、**resolved**(3)、**pending_audit
 
 ### scm
 
-**pending**(49)、draft(23)、**active**(19)、approved(15)、**completed**(13)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**done**(8)、**confirmed**(6)、**rejected**(5)、**frozen**(5)、**passed**(4)、**closed**(4)、**receiving**(2)、**shipped**(2)、**inactive**(2)、cancelled(2)、**waived**(2)、declined(2)、**released**(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**open**(1)、**healthy**(1)、**degraded**(1)
+**pending**(49)、draft(23)、**active**(19)、approved(15)、**completed**(13)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**done**(8)、**confirmed**(6)、**frozen**(6)、**rejected**(5)、**passed**(4)、**closed**(4)、**receiving**(2)、**shipped**(2)、**inactive**(2)、cancelled(2)、**waived**(2)、declined(2)、**released**(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**open**(1)、**converted**(1)、**shortlisted**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 
