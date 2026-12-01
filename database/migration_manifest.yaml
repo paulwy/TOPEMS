@@ -3768,3 +3768,31 @@ pending_forward_patches:
     effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
     destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
+  - version: "20261202000028"
+    file: "database/migrations/20261202000028_scm_requisition_pricing_backfill.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：max 20261202000027，无 20261201120000 的 success 行）"
+    effect: "SCM 请购补价回填（原 20261201120000_scm_requisition_pricing_backfill.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：origin 同版本另有 20261201120000_flow_templates_settings_real.sql，
+      sqlx 以 version 唯一、两文件同时存在会让「谁被执行」不确定。SCM 侧未应用、未登记，故改到水位之后
+      20261202000028。改号前须确认各环境账本无 20261201120000 的 success 行（本机 topems_prod 已确认无）。
+  - version: "20261202000029"
+    file: "database/migrations/20261202000029_scm_mrp_suggestion_coverage.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201140000 的 success 行）"
+    effect: "MRP 建议覆盖（原 20261201140000_scm_mrp_suggestion_coverage.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：同版本另有 20261201140000_erp_addressbook_graph_real.sql（该文件自带外层
+      BEGIN;/COMMIT;，是 validate.sh 唯一 1 条 Errors 的来源）。SCM 侧未应用、未登记，改到 20261202000029。
+  - version: "20261202000030"
+    file: "database/migrations/20261202000030_scm_purchase_order_fulfillment.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201160000 的 success 行）"
+    effect: "采购订单履约（原 20261201160000_scm_purchase_order_fulfillment.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：同版本另有 20261201160000_scm_inspection_inbound.sql。SCM 侧未履约登记，
+      改到 20261202000030；改号前须确认各环境账本无 20261201160000 的 success 行。
