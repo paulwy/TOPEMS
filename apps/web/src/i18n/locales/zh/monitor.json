@@ -29,8 +29,7 @@
       "action": {
         "copy_log": "复制日志",
         "link_log": "关联日志"
-      },
-      "message": "Message"
+      }
     },
     "alert_history": {
       "message": "Message"

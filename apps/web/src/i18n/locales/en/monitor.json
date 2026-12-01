@@ -29,8 +29,7 @@
       "action": {
         "copy_log": "Copy Log",
         "link_log": "Linked Logs"
-      },
-      "message": "Message"
+      }
     },
     "alert_history": {
       "message": "Message"
@@ -938,7 +937,6 @@
   "monitor.logs.message.export_fail_title": "Failed",
   "monitor.logs.message.link_filtered": "Filtered linked logs by Trace ID",
   "monitor.alert_history.message": "Message",
-  "monitor.logs.message": "Message",
   "common": {
     "action_type": {
       "webhook": "Webhook Callback"
