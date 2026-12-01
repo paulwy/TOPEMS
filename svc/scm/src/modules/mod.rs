@@ -44,6 +44,7 @@ pub mod mrp_suggestion_status;
 pub mod openapi;
 pub mod order_fulfillment;
 pub mod po_inbound;
+pub mod price_anomaly;
 pub mod price_comparison;
 pub mod purchase_contract;
 pub mod purchase_contract_approval_status;
@@ -157,6 +158,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(mrp_suggestion_coverage::create_routes())
         .merge(order_fulfillment::create_routes())
         .merge(supplier_delivery::create_routes())
+        .merge(price_anomaly::create_routes())
         .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())

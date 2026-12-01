@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
-import { CheckCircle2, List, Sparkles } from 'lucide-react';
+import { CheckCircle2, List, Scale, Sparkles } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -14,6 +14,7 @@ import type {
 } from '@/api/scm';
 import PriceComparisonCompareDialog from '@/components/scm/PriceComparisonCompareDialog';
 import PriceComparisonItemsDialog from '@/components/scm/PriceComparisonItemsDialog';
+import PriceAnomalyDialog from '@/components/scm/PriceAnomalyDialog';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -42,6 +43,7 @@ export default function ScmPriceComparisonPage() {
 
   const [compareOpen, setCompareOpen] = useState(false);
   const [itemsTarget, setItemsTarget] = useState<PriceComparison | null>(null);
+  const [anomalyOpen, setAnomalyOpen] = useState(false);
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: [priceComparisonSchema.entity] });
@@ -113,6 +115,14 @@ export default function ScmPriceComparisonPage() {
           </Typography>
         </Stack>
         <Button
+          variant='outlined'
+          size='small'
+          startIcon={<Scale size={16} />}
+          onClick={() => setAnomalyOpen(true)}
+        >
+          {i18n.t('scm.price_anomaly.k63')}
+        </Button>
+        <Button
           variant='contained'
           size='small'
           startIcon={<Sparkles size={16} />}
@@ -155,6 +165,10 @@ export default function ScmPriceComparisonPage() {
         comparison={itemsTarget}
         onClose={() => setItemsTarget(null)}
       />
+
+      {anomalyOpen ? (
+        <PriceAnomalyDialog open onClose={() => setAnomalyOpen(false)} onChanged={refresh} />
+      ) : null}
     </>
   );
 }
