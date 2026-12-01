@@ -39,3 +39,30 @@
 2. **其中 7 条在生产的克隆库上能跑通，说明生产里确实还留着旧类型**（`date`、`numeric`、
    `varchar`）。如果要做类型收敛，应另写一条面向生产的迁移（幂等 + 前置断言 + 明确覆盖清单），
    而不是把这些 drill 复活。
+
+## 补充：2026-12-01 补迁的 8 条
+
+同日还有 8 条 drill/测试迁移留在 `database/migrations/`，本次一并迁入本目录，现清单为 23 条：
+
+```
+20261103170000_db04_unify_remaining_naive_timestamps_5433.sql
+20261103173000_db04_prod_unify_remaining_naive_timestamps_174cols.sql
+20261103180000_db05_tenant_permissions_tenant_id_varchar_to_uuid.sql
+20261103190000_db06_jsonb_text_align_test.sql
+20261103200000_db07_test_timestamp_uuid_align_prod.sql
+20261104080000_db19_index_batch2_4cols.sql
+20261105190000_db25_restore_cascaded_fks.sql
+20261105235000_test_baseline_20_reverse_tables.sql
+```
+
+判定依据同上（不属于生产迁移链、不应对生产执行）。迁出后 `database/migrations/` 内已无
+`_dbNN_` / `_test_` 文件。
+
+这 8 条在生产库 `_sqlx_migrations` 里都有成功记账（上段那 15 条则一条都没有应用过）。文件路径变化
+不改变 `_sqlx_migrations.checksum`（按内容 SHA-384 计算），但文件不在扫描目录内时
+`sqlx migrate run` 会报 `previously applied but missing in the resolved migrations` 并中止整批。
+`scripts/migrate.sh` 已在其 sqlx 调用中加 `--ignore-missing` 处理；直接手敲 sqlx 时需自行加上。
+
+`scripts/migrate.sh run` 另有 drill 预检守卫：生产库（库名含 prod）命中未应用的
+`_dbNN_` / `_test_` 迁移时列出清单并 exit 3，需显式 `--allow-drills` 才放行。
+守卫正则**不含 `_drill`**——那是 EHS「安全演练」业务表，仍在 `database/migrations/`。
