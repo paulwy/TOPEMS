@@ -3597,8 +3597,8 @@ pending_forward_patches:
     effect: "B391 移动端写门细码入字典：mobile:approval:write / mobile:device:manage / mobile:settings:write / mobile:write / mobile:read / mobile:delete，授权 admin+superadmin"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT ... WHERE NOT EXISTS core_permissions + core_role_permissions"
     note: "B391 登记：写门由「非只读即 mobile:admin」拆为按路径细码"
-  - version: "20261201120000"
-    file: "database/migrations/20261201120000_flow_templates_settings_real.sql"
+  - version: "20261202000036"
+    file: "database/migrations/20261202000036_flow_templates_settings_real.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
     effect: "flow.core_flow_templates / flow.core_flow_settings 接真建表，带 tenant_id + ENABLE/FORCE RLS（系统通道放行，其余按 app.tenant_id fail-closed）；(tenant_id, code) 与 (tenant_id, setting_key) 唯一，jsonb 承载定义与设置"
@@ -3608,15 +3608,15 @@ pending_forward_patches:
       20261202000026。sqlx 按 version 升序执行未应用项，仍可正常应用，但会造成「水位 > 该版本却未应用」
       的常态：审计对账持续报 C 类顺序漂移，压缩包/基线重建时易被误判为已承接。建议作者改号到
       20261202000027 之后；改号前此登记仅保证 manifest 与磁盘不再报 unregistered_pending。
-  - version: "20261201130000"
-    file: "database/migrations/20261201130000_communication_im_rooms_real.sql"
+  - version: "20261202000037"
+    file: "database/migrations/20261202000037_communication_im_rooms_real.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
     effect: "communication.im_rooms / im_room_members / im_messages 三表建成（IM 聊天室接真），含 IF NOT EXISTS 与 pg_policies 判重"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/索引/策略"
     note: "2026-12-01 归属登记：他人 staged；同 20261201120000 的 C 类漂移说明与改号建议"
-  - version: "20261201140000"
-    file: "database/migrations/20261201140000_erp_addressbook_graph_real.sql"
+  - version: "20261202000038"
+    file: "database/migrations/20261202000038_erp_addressbook_graph_real.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
     effect: "ERP 通讯录社交层建表：分组/组内成员/收藏/标签/导入导出任务，contact_id + contact_type 软引用 HRM 不建跨域外键"
@@ -3678,98 +3678,98 @@ pending_forward_patches:
     effect: "入库单收货闭环演示数据（T58）：给 T57 的入库单补 detail 行与 total_quantity，并给对应采购单补明细，使收货动作能写真实数量"
     destructive_scan: "仅 INSERT/带守卫的 UPDATE（按单号 + tenant_id 判重）；无 DELETE/TRUNCATE/DROP"
     note: "B402 登记：base（T58 入库单收货闭环）带入，未入 manifest/checksums；同批把本轮库存种子再次后移（见 B397）"
-  - version: "20261201070000"
-    file: "database/migrations/20261201070000_scm_inventory_ledger_menu.sql"
+  - version: "20261202000031"
+    file: "database/migrations/20261202000031_scm_inventory_ledger_menu.sql"
     status: to_apply
     effect: "库存台账页面菜单落库（T59）：向 public.core_menus 注册 /scm/inventory-ledger（GlobalLayoutV3 会按 code 二次过滤，缺菜单则入口不渲染）"
     destructive_scan: "仅 INSERT 菜单（幂等判重）；无 DELETE/TRUNCATE/DROP"
     note: "B403 登记：base（T59 库存台账）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push。**同批修正了它本身的前向缺陷**：原文件把 scm_analytics 分组 id 写死成某个库的 uuid，而 `20260724000005_seed_module_menus.sql` 里分组是 gen_random_uuid() 抽的，全新库必然 `core_menus_group_id_fkey` 违反（drill 实测 FAIL）；另外原语句没写 tenant_id，会插出 `(NULL, code)` 的行、绕开 `(tenant_id, code)` 唯一键。改为按 (tenant_id, code) 现场查分组、并显式写 tenant_id。该迁移在任何库都尚未 applied，改内容安全。"
-  - version: "20261201080000"
-    file: "database/migrations/20261201080000_scm_delivery_receipt_demo.sql"
+  - version: "20261202000032"
+    file: "database/migrations/20261202000032_scm_delivery_receipt_demo.sql"
     status: to_apply
     effect: "送货预约到货闭环演示数据（T60）：补一条 confirmed 采购订单 + 已审批送货预约，使「到货入库」有可收货对象"
     destructive_scan: "仅 INSERT 演示数据（按单号/预约号 + tenant_id 判重）；无 DELETE/TRUNCATE/DROP"
     note: "B404 登记：base（T60 送货预约到货闭环）带入，未入 manifest/checksums；同批把本轮库存种子第四次后移到 20261201990000（见 B397）"
-  - version: "20261201090000"
-    file: "database/migrations/20261201090000_scm_supplier_admission_link.sql"
+  - version: "20261202000033"
+    file: "database/migrations/20261202000033_scm_supplier_admission_link.sql"
     status: to_apply
     effect: "供应商准入单增加指向正式供应商档案的字段（T61）：准入「激活」后能真正写进供应商主数据"
     destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 带 WHERE 守卫的回填；无 DELETE/TRUNCATE/DROP TABLE"
     note: "B405 登记：base（T61 准入→档案关联）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201100000"
-    file: "database/migrations/20261201100000_scm_supplier_quota.sql"
+  - version: "20261202000034"
+    file: "database/migrations/20261202000034_scm_supplier_quota.sql"
     status: to_apply
     effect: "供应商物料配额（T63）：scm.supplier_products 增加 quota_percentage（0–100，同物料合计 100），并按 (tenant_id, material_code) 建部分索引"
     destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/TRUNCATE/DROP"
     note: "B406 登记：base（T63 供应商物料配额）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201100100"
-    file: "database/migrations/20261201100100_scm_supplier_quota_demo.sql"
+  - version: "20261202000035"
+    file: "database/migrations/20261202000035_scm_supplier_quota_demo.sql"
     status: to_apply
     effect: "配额演示数据（T63）：给 MAT-TEST-001 补两家供应商报价（单价/优先级不同），使配额校验与自动平衡有可操作对象"
     destructive_scan: "仅 INSERT 演示数据（同物料同供应商判重，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B407 登记：base（T63 配额演示）带入，未入 manifest/checksums"
-  - version: "20261201150000"
-    file: "database/migrations/20261201150000_scm_po_change_logs.sql"
+  - version: "20261202000039"
+    file: "database/migrations/20261202000039_scm_po_change_logs.sql"
     status: to_apply
     effect: "采购订单变更留痕：新建 scm.po_change_logs（订单变更前后值 + 变更人/原因），支撑已审批订单改数量/交期后的追溯"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B411 登记：base 原文件名 20261201120000_scm_po_change_logs.sql 与同批 flow 迁移**版本号重复**（validate: Duplicate migration version 20260120000 ×2），改名到 20261201150000 消重；两文件在任何库都尚未 applied，改名安全"
-  - version: "20261201160000"
-    file: "database/migrations/20261201160000_scm_inspection_inbound.sql"
+  - version: "20261202000040"
+    file: "database/migrations/20261202000040_scm_inspection_inbound.sql"
     status: to_apply
     effect: "T72 质检转入库：给 scm.incoming_inspections 增 inbound_order_id / inbound_order_number / inbound_at 三列 + 部分索引，形成检验单→入库单追溯链"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B412 登记：base（T72 来料检验转质检入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201170000"
-    file: "database/migrations/20261201170000_scm_inspection_disposition.sql"
+  - version: "20261202000041"
+    file: "database/migrations/20261202000041_scm_inspection_disposition.sql"
     status: to_apply
     effect: "检验不合格品处置：给 scm.incoming_inspections 增加处置方式/处置数量/处置时间等列，支撑让步接收、退货、报废三条处置路径"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B413 登记：base（检验单一致性体检与入库后锁数）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201180000"
-    file: "database/migrations/20261201180000_scm_incoming_return_orders.sql"
+  - version: "20261202000042"
+    file: "database/migrations/20261202000042_scm_incoming_return_orders.sql"
     status: to_apply
     effect: "来料退货单：新建 scm.incoming_return_orders（检验不合格退货的发运/办结闭环），随表 RLS"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B414 登记：base（来料退货单与退货发运/办结闭环）带入，未入 manifest/checksums"
-  - version: "20261201190000"
-    file: "database/migrations/20261201190000_scm_process_menu_entries.sql"
+  - version: "20261202000043"
+    file: "database/migrations/20261202000043_scm_process_menu_entries.sql"
     status: to_apply
     effect: "T77 菜单补齐：把来料通知/来料检验/退货管理/质量损失台账四个页面按 scm_process 分组幂等写入 public.core_menus"
     destructive_scan: "INSERT ... SELECT（幂等，WHERE NOT EXISTS 判存）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B415 登记：base（质量损失台账与评估质量分）带入，未入 manifest/checksums"
-  - version: "20261201192500"
-    file: "database/migrations/20261201192500_scm_supplier_quality_alert_menu.sql"
+  - version: "20261202000044"
+    file: "database/migrations/20261202000044_scm_supplier_quality_alert_menu.sql"
     status: to_apply
     effect: "T78 菜单补齐：把「供应商质量预警」按 scm_process 分组幂等写入 public.core_menus（侧边栏以 DB 为权威）"
     destructive_scan: "INSERT ... SELECT（WHERE NOT EXISTS 判存，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B416 登记：base（供应商质量预警与质量分回写）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201195000"
-    file: "database/migrations/20261201195000_scm_return_followups.sql"
+  - version: "20261202000045"
+    file: "database/migrations/20261202000045_scm_return_followups.sql"
     status: to_apply
     effect: "T79 退货后续处置：新建 scm.incoming_return_followups（供应商补发/质量扣款），每种处置唯一（部分唯一索引）、随表 RLS"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B417 登记：base（来料退货后续处置闭环）带入，未入 manifest/checksums"
-  - version: "20261201210000"
-    file: "database/migrations/20261201210000_scm_return_followup_closure.sql"
+  - version: "20261202000046"
+    file: "database/migrations/20261202000046_scm_return_followup_closure.sql"
     status: to_apply
     effect: "T80 补发到货闭环：给 scm.incoming_return_followups 增 received_quantity / variance_quantity 两列 + 按 notice 的部分索引，检验合格时按到货通知反查并自动闭环"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B418 登记：base（补发到货后自动闭环）带入，未入 manifest/checksums"
-  - version: "20261201230000"
-    file: "database/migrations/20261201230000_scm_quota_allocation.sql"
+  - version: "20261202000047"
+    file: "database/migrations/20261202000047_scm_quota_allocation.sql"
     status: to_apply
     effect: "T82 配额分单：给 scm.purchase_orders 增 allocation_group / allocation_material_code 两列 + 按批次索引，同一次按供应商配额拆分生成的多张订单可回查应下/实下"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / COMMENT ON COLUMN / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B419 登记：base（供应商配额落地为按配额分单）带入，未入 manifest/checksums"
-  - version: "20261201990000"
-    file: "database/migrations/20261201990000_scm_inventory_demo_seed.sql"
+  - version: "20261202000049"
+    file: "database/migrations/20261202000049_scm_inventory_demo_seed.sql"
     status: to_apply
     effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
     destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
-  - version: "20261202000028"
-    file: "database/migrations/20261202000028_scm_requisition_pricing_backfill.sql"
+  - version: "20261202000050"
+    file: "database/migrations/20261202000050_scm_requisition_pricing_backfill.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（2026-12-01 核查：max 20261202000027，无 20261201120000 的 success 行）"
     effect: "SCM 请购补价回填（原 20261201120000_scm_requisition_pricing_backfill.sql）"
@@ -3778,8 +3778,8 @@ pending_forward_patches:
       2026-12-01 撞号改号：origin 同版本另有 20261201120000_flow_templates_settings_real.sql，
       sqlx 以 version 唯一、两文件同时存在会让「谁被执行」不确定。SCM 侧未应用、未登记，故改到水位之后
       20261202000028。改号前须确认各环境账本无 20261201120000 的 success 行（本机 topems_prod 已确认无）。
-  - version: "20261202000029"
-    file: "database/migrations/20261202000029_scm_mrp_suggestion_coverage.sql"
+  - version: "20261202000051"
+    file: "database/migrations/20261202000051_scm_mrp_suggestion_coverage.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201140000 的 success 行）"
     effect: "MRP 建议覆盖（原 20261201140000_scm_mrp_suggestion_coverage.sql）"
@@ -3787,8 +3787,8 @@ pending_forward_patches:
     note: >-
       2026-12-01 撞号改号：同版本另有 20261201140000_erp_addressbook_graph_real.sql（该文件自带外层
       BEGIN;/COMMIT;，是 validate.sh 唯一 1 条 Errors 的来源）。SCM 侧未应用、未登记，改到 20261202000029。
-  - version: "20261202000030"
-    file: "database/migrations/20261202000030_scm_purchase_order_fulfillment.sql"
+  - version: "20261202000052"
+    file: "database/migrations/20261202000052_scm_purchase_order_fulfillment.sql"
     status: to_apply
     ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201160000 的 success 行）"
     effect: "采购订单履约（原 20261201160000_scm_purchase_order_fulfillment.sql）"
@@ -3796,3 +3796,10 @@ pending_forward_patches:
     note: >-
       2026-12-01 撞号改号：同版本另有 20261201160000_scm_inspection_inbound.sql。SCM 侧未履约登记，
       改到 20261202000030；改号前须确认各环境账本无 20261201160000 的 success 行。
+  - version: "20261202000048"
+    file: "database/migrations/20261202000048_scm_quota_allocation_batches.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查；原为 20261201233000，与同批 scm 迁移一并改号）"
+    effect: "配额分单批次落库：scm.quota_allocation_batches / quota_allocation_lines，批次号 + 每行计划量可核对"
+    destructive_scan: "仅 CREATE TABLE IF NOT EXISTS/索引；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "2026-12-01 统一改号登记：origin 带入时漏登记，改号到水位之后 20261202000048"
