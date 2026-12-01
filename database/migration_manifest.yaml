@@ -34,7 +34,7 @@ ledger_evidence:
     ledger_rows_14digit: 961
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000059"
+    anchor: "20261202000061"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -3861,3 +3861,17 @@ pending_forward_patches:
     effect: "scm.supplier_freeze_reviews 建表（T92 冻结供应商历史订单复盘结论）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
     note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201250000（< 账本 max 20261202000056），改号至 59 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000060"
+    file: "database/migrations/20261202000060_scm_supplier_switch_shortlists.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_switch_shortlists 建表（T93 换供候选锁定：shortlisted/converted/dropped）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201270000（< 账本 max 20261202000059），改号至 60 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第六次同型缺陷）"
+  - version: "20261202000061"
+    file: "database/migrations/20261202000061_scm_supplier_switch_executions.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_switch_executions 建表（T94 换供执行：在途订单批量转单 + 配额交接）+ 2 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201280000（< 账本 max 20261202000059），改号至 61 并补 FORCE RLS + topems_app 授权"

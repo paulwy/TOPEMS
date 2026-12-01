@@ -30,9 +30,13 @@ CREATE INDEX IF NOT EXISTS idx_scm_switch_exec_supplier
     ON scm.supplier_switch_executions (supplier_id);
 
 ALTER TABLE scm.supplier_switch_executions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.supplier_switch_executions FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS rls_tenant_isolation ON scm.supplier_switch_executions;
 CREATE POLICY rls_tenant_isolation ON scm.supplier_switch_executions
     USING (tenant_id = current_setting('app.tenant_id', true)::uuid
            OR current_setting('app.rls_system', true) = 'on')
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid
            OR current_setting('app.rls_system', true) = 'on');
+
+-- 应用角色授权：ENABLE/FORCE 只开策略，不授予表权限（topems_app 需显式 GRANT）
+GRANT SELECT, INSERT, UPDATE, DELETE ON scm.supplier_switch_executions TO topems_app;
