@@ -59,3 +59,50 @@ export const draftFixApi = {
     return apiClient.scm.post(`/purchase-orders/${orderId}/fix-draft`);
   },
 };
+
+/** T122：草稿换供应商——只列当前能下单的候选，选中即改并写进备注 */
+export interface DraftSupplierOption {
+  supplierId: string;
+  supplierName: string;
+  status: string;
+  quoted: boolean;
+  leadDays?: number | null;
+  unitPrice?: number | null;
+  blockReason?: string | null;
+}
+
+export interface DraftSupplierOptions {
+  orderId: string;
+  orderNo: string;
+  productCode?: string | null;
+  currentSupplierId?: string | null;
+  currentSupplierName?: string | null;
+  currentBlockReason?: string | null;
+  options: DraftSupplierOption[];
+  othersTotal: number;
+  hint: string;
+}
+
+export interface DraftSwapReceipt {
+  orderId: string;
+  orderNo: string;
+  fromSupplier: string;
+  toSupplier: string;
+  hint: string;
+}
+
+export const draftSupplierSwapApi = {
+  options: async (orderId: string): Promise<ApiResponse<DraftSupplierOptions>> => {
+    return apiClient.scm.get(`/purchase-orders/${orderId}/supplier-options`);
+  },
+  swap: async (
+    orderId: string,
+    supplierId: string,
+    reason?: string,
+  ): Promise<ApiResponse<DraftSwapReceipt>> => {
+    return apiClient.scm.post(`/purchase-orders/${orderId}/swap-supplier`, {
+      supplierId,
+      reason,
+    });
+  },
+};

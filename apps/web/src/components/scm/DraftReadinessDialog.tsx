@@ -23,6 +23,7 @@ import { ClipboardCheck, RefreshCw } from 'lucide-react';
 import { draftFixApi, draftReadinessApi } from '@/api/scm/draftReadiness';
 import type { DraftBoard, DraftFixReceipt, DraftRow } from '@/api/scm/draftReadiness';
 import { formatMoney } from '@/utils/format';
+import DraftSwapSupplierDialog from './DraftSwapSupplierDialog';
 import { useTranslation } from 'react-i18next';
 
 interface DraftReadinessDialogProps {
@@ -45,6 +46,8 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const [onlyBlocked, setOnlyBlocked] = useState(false);
   const [fixingId, setFixingId] = useState<string | null>(null);
   const [fixResult, setFixResult] = useState<DraftFixReceipt | null>(null);
+  const [swapFor, setSwapFor] = useState<DraftRow | null>(null);
+  const [swapMsg, setSwapMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,12 +67,14 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
     setBoard(null);
     setOnlyBlocked(false);
     setFixResult(null);
+    setSwapMsg(null);
     void load();
   }, [open, load]);
 
   // 能自动修的只有两类：金额对不上、缺到货日；空壳和冻结供应商得人来
   const canAutoFix = (row: DraftRow) =>
     row.issues.some((i) => i.code === 'amount_mismatch' || i.code === 'no_expected_date');
+  const canSwap = (row: DraftRow) => row.issues.some((i) => i.code === 'supplier_blocked');
 
   const fixOne = async (row: DraftRow) => {
     setFixingId(row.orderId);
@@ -197,6 +202,14 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           </Alert>
         ) : null}
 
+        {swapMsg ? (
+          <Alert severity='success' sx={{ mb: 1.5, py: 0.5 }} onClose={() => setSwapMsg(null)}>
+            <Typography variant='body2' sx={{ fontSize: 13 }}>
+              {swapMsg}
+            </Typography>
+          </Alert>
+        ) : null}
+
         {errorText ? (
           <Alert severity='error' sx={{ mb: 2 }}>
             {errorText}
@@ -231,6 +244,9 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                   <TableCell>{t('scm.draft_readiness.k15')}</TableCell>
                   <TableCell align='center' sx={{ width: 96 }}>
                     {t('scm.draft_readiness.k21')}
+                  </TableCell>
+                  <TableCell align='center' sx={{ width: 104 }}>
+                    {t('scm.draft_readiness.k24')}
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -320,6 +336,17 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                           : t('scm.draft_readiness.k21')}
                       </Button>
                     </TableCell>
+                    <TableCell align='center'>
+                      <Button
+                        size='small'
+                        variant='text'
+                        disabled={!canSwap(row)}
+                        onClick={() => setSwapFor(row)}
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                      >
+                        {t('scm.draft_readiness.k24')}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -333,6 +360,18 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
       </DialogActions>
+
+      <DraftSwapSupplierDialog
+        open={!!swapFor}
+        orderId={swapFor?.orderId ?? null}
+        orderNo={swapFor?.orderNo}
+        onClose={() => setSwapFor(null)}
+        onDone={(msg) => {
+          setSwapMsg(msg);
+          setFixResult(null);
+          void load();
+        }}
+      />
     </Dialog>
   );
 }
