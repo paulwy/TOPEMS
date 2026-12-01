@@ -313,12 +313,12 @@ pub async fn quality_loss_overview(
     .fetch_all(&mut scope)
     .await;
 
+    // 退货数量口径统一走检验单 disposition_type='return'（与 summary.returned_quantity 同源），
+    // 退货单表只取单据张数，避免同一批货在两处各算一次。
     let mut return_orders_total: i64 = 0;
-    let mut return_quantity_total: f64 = 0.0;
     if let Ok(rows) = return_rows {
         for row in rows {
             return_orders_total += row.try_get::<i64, _>("orders").unwrap_or(0);
-            return_quantity_total += row.try_get::<f64, _>("quantity").unwrap_or(0.0);
         }
     }
 
