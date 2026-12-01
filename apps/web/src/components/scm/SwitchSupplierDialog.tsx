@@ -155,6 +155,11 @@ export default function SwitchSupplierDialog({
 
             {board ? (
               <>
+                {board.demand && board.demand.pressure !== 'none' ? (
+                  <Alert severity={board.demand.pressure === 'high' ? 'error' : 'warning'}>
+                    {board.demand.hint}
+                  </Alert>
+                ) : null}
                 <Box>
                   <Typography variant='subtitle2' sx={{ mb: 1 }}>
                     {t('scm.switch_supplier.k2', { count: board.materials.length })}
@@ -220,6 +225,15 @@ export default function SwitchSupplierDialog({
                               <Typography variant='caption' color='text.secondary' noWrap>
                                 {c.supplierNo ?? '-'}
                               </Typography>
+                              {c.blockedLast30 > 0 ? (
+                                <Chip
+                                  size='small'
+                                  color='error'
+                                  variant='outlined'
+                                  sx={{ width: 'fit-content' }}
+                                  label={t('scm.switch_supplier.k38', { n: c.blockedLast30 })}
+                                />
+                              ) : null}
                             </Stack>
                           </TableCell>
                           <TableCell sx={{ whiteSpace: 'nowrap' }}>

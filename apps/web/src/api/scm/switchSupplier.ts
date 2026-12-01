@@ -30,6 +30,8 @@ export interface SwitchCandidate {
   quotaTotal?: number | null;
   priceEdgePct: number;
   leadEdgePct: number;
+  /** T112：候选自己近 30 天被拦几次，已计入扣分 */
+  blockedLast30: number;
   score: number;
   sharedCodes: string[];
 }
@@ -53,11 +55,22 @@ export interface SwitchShortlist {
   createdAt?: string | null;
 }
 
+/** T112：原供应商的需求压力，决定换供急不急 */
+export interface SwitchDemand {
+  blockedLast30: number;
+  blockedAmount30: number;
+  inflightCount: number;
+  inflightAmount: number;
+  pressure: 'none' | 'watch' | 'high';
+  hint: string;
+}
+
 export interface SwitchBoard {
   supplierId: string;
   supplierName?: string | null;
   materials: TargetMaterial[];
   candidates: SwitchCandidate[];
+  demand: SwitchDemand;
   gaps: SwitchGap[];
   shortlists: SwitchShortlist[];
 }

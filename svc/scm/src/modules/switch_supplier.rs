@@ -74,6 +74,78 @@ pub fn score_of(coverage: f64, price_edge: f64, lead_edge: f64) -> f64 {
     ((coverage * 60.0 + price_factor * 30.0 + lead_factor * 10.0) * 10.0).round() / 10.0
 }
 
+/// 候选自己最近也被拦过，说明它同样在被业务硬压、或是刚被处理过，别让它排前面。
+/// 按次数分档扣分：1-2 次扣 3，3-5 次扣 8，6 次以上扣 15。
+#[must_use]
+pub fn block_penalty(blocked_last30: i64) -> f64 {
+    match blocked_last30 {
+        i if i <= 0 => 0.0,
+        1..=2 => 3.0,
+        3..=5 => 8.0,
+        _ => 15.0,
+    }
+}
+
+/// 换供有多急：没人再给这家下单就不急，一直被拦说明需求堵在那儿。
+#[must_use]
+pub fn switch_pressure(blocked_last30: i64, inflight_amount: f64) -> &'static str {
+    if blocked_last30 >= 3 || inflight_amount >= 10000.0 {
+        "high"
+    } else if blocked_last30 > 0 || inflight_amount > 0.0 {
+        "watch"
+    } else {
+        "none"
+    }
+}
+
+/// 金额带千分位，提示文案里 ¥29080.00 这种读起来费劲。
+#[must_use]
+pub fn money_cn(v: f64) -> String {
+    let neg = v < 0.0;
+    let text = format!("{:.2}", v.abs());
+    let (int_part, dec) = text.split_once('.').unwrap_or((text.as_str(), "00"));
+    let chars: Vec<char> = int_part.chars().collect();
+    let mut out = String::new();
+    for (i, c) in chars.iter().enumerate() {
+        if i > 0 && (chars.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(*c);
+    }
+    format!("{}{}.{}", if neg { "-" } else { "" }, out, dec)
+}
+
+/// 给换供弹窗的一句话说明，别让人只看候选分就决定。
+#[must_use]
+pub fn demand_hint(
+    blocked_last30: i64,
+    blocked_amount: f64,
+    inflight_count: i64,
+    inflight_amount: f64,
+) -> String {
+    match switch_pressure(blocked_last30, inflight_amount) {
+        "high" => format!(
+            "近 30 天有 {blocked_last30} 次下单被拦（¥{}），另有 {inflight_count} 单在途 ¥{}：先把在途转出去，再谈解冻",
+            money_cn(blocked_amount),
+            money_cn(inflight_amount)
+        ),
+        "watch" if blocked_last30 == 0 => format!(
+            "近 30 天没人给这家下单，但还有 {inflight_count} 单在途 ¥{}：换供可以排期，先把在途走完",
+            money_cn(inflight_amount)
+        ),
+        "watch" if inflight_count == 0 => format!(
+            "近 30 天有 {blocked_last30} 次下单被拦（¥{}），已无在途单：换供可以排期",
+            money_cn(blocked_amount)
+        ),
+        "watch" => format!(
+            "近 30 天有 {blocked_last30} 次下单被拦（¥{}），{inflight_count} 单在途 ¥{}：换供可以排期，不用抢",
+            money_cn(blocked_amount),
+            money_cn(inflight_amount)
+        ),
+        _ => "近 30 天没有下单被拦，也没在途单，换供不着急".to_string(),
+    }
+}
+
 /// 候选是否可用：状态必须是 active，且不在拦单冻结里。
 #[must_use]
 pub fn eligible(status: Option<&str>, freeze_level: Option<&str>) -> bool {
@@ -115,8 +187,22 @@ pub struct Candidate {
     pub quota_total: Option<f64>,
     pub price_edge_pct: f64,
     pub lead_edge_pct: f64,
+    /// T112：候选自己近 30 天被拦几次，扣分用
+    pub blocked_last30: i64,
     pub score: f64,
     pub shared_codes: Vec<String>,
+}
+
+/// 被换掉的那家现在的处境：需求是不是还堵在它这儿。
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SwitchDemand {
+    pub blocked_last30: i64,
+    pub blocked_amount30: f64,
+    pub inflight_count: i64,
+    pub inflight_amount: f64,
+    pub pressure: String,
+    pub hint: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -149,6 +235,8 @@ pub struct CandidateBoard {
     pub supplier_name: Option<String>,
     pub materials: Vec<TargetMaterial>,
     pub candidates: Vec<Candidate>,
+    /// T112：原供应商的需求压力，决定换供急不急
+    pub demand: SwitchDemand,
     pub gaps: Vec<Gap>,
     pub shortlists: Vec<Shortlist>,
 }
@@ -262,6 +350,7 @@ pub async fn candidates(
     };
 
     let frozen_map = load_frozen_map(txn).await.unwrap_or_default();
+    let blocked_map = load_blocked_map(txn).await.unwrap_or_default();
 
     let rows = if codes.is_empty() {
         Vec::new()
@@ -306,6 +395,7 @@ pub async fn candidates(
         for c in &shared_codes {
             *covered.entry(c.clone()).or_insert(0) += 1;
         }
+        let blocked_last30 = blocked_map.get(&sid).copied().unwrap_or(0);
         let coverage = coverage_ratio(shared, target_total);
         let pe = price_edge_pct(target_price, avg_price.unwrap_or(0.0));
         let le = lead_edge_pct(target_lead, avg_lead.unwrap_or(0.0));
@@ -323,7 +413,10 @@ pub async fn candidates(
             quota_total: r.try_get("quota_total").ok(),
             price_edge_pct: pe,
             lead_edge_pct: le,
-            score: score_of(coverage, pe, le),
+            blocked_last30,
+            // 自己也刚被拦过的候选，分要往下压，不能只看覆盖和价格
+            score: ((score_of(coverage, pe, le) - block_penalty(blocked_last30)) * 10.0).round()
+                / 10.0,
             shared_codes,
         });
     }
@@ -334,6 +427,50 @@ pub async fn candidates(
                 .unwrap_or(std::cmp::Ordering::Equal),
         )
     });
+
+    let demand_row = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT
+          COALESCE((SELECT COUNT(*) FROM scm.supplier_block_events e
+                    WHERE e.supplier_id = $1::uuid AND e.deleted_at IS NULL
+                      AND e.occurred_at >= now() - interval '30 days'), 0)::bigint AS blocked_cnt,
+          COALESCE((SELECT SUM(e.total_amount) FROM scm.supplier_block_events e
+                    WHERE e.supplier_id = $1::uuid AND e.deleted_at IS NULL
+                      AND e.occurred_at >= now() - interval '30 days'), 0)::float8 AS blocked_amount,
+          COALESCE((SELECT COUNT(*) FROM scm.purchase_orders po
+                    WHERE po.supplier_id = $1::uuid AND po.deleted_at IS NULL
+                      AND po.status = ANY($2::text[])), 0)::bigint AS inflight_cnt,
+          COALESCE((SELECT SUM(po.total_amount) FROM scm.purchase_orders po
+                    WHERE po.supplier_id = $1::uuid AND po.deleted_at IS NULL
+                      AND po.status = ANY($2::text[])), 0)::float8 AS inflight_amount
+        "#
+    ))
+    .bind(supplier_uuid)
+    .bind(vec!["approved", "confirmed", "pending"])
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => return ApiResponse::from(TopemsError::internal("load switch demand", e)),
+    };
+    let blocked_last30: i64 = demand_row.try_get("blocked_cnt").unwrap_or(0);
+    let blocked_amount30: f64 = demand_row.try_get("blocked_amount").unwrap_or(0.0);
+    let inflight_count: i64 = demand_row.try_get("inflight_cnt").unwrap_or(0);
+    let inflight_amount: f64 = demand_row.try_get("inflight_amount").unwrap_or(0.0);
+    let demand = SwitchDemand {
+        blocked_last30,
+        blocked_amount30,
+        inflight_count,
+        inflight_amount,
+        pressure: switch_pressure(blocked_last30, inflight_amount).to_string(),
+        hint: demand_hint(
+            blocked_last30,
+            blocked_amount30,
+            inflight_count,
+            inflight_amount,
+        ),
+    };
 
     let gaps: Vec<Gap> = materials
         .iter()
@@ -389,11 +526,36 @@ pub async fn candidates(
             supplier_name,
             materials,
             candidates,
+            demand,
             gaps,
             shortlists,
         },
         "ok",
     )
+}
+
+/// 近 30 天各供应商被拦次数，一次查完再按 id 取，避免在分组查询里做相关子查询。
+async fn load_blocked_map(
+    txn: &mut sqlx::PgConnection,
+) -> Result<HashMap<String, i64>, sqlx::Error> {
+    let rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT supplier_id::text AS supplier_id, COUNT(*)::bigint AS c
+        FROM scm.supplier_block_events
+        WHERE deleted_at IS NULL AND occurred_at >= now() - interval '30 days'
+        GROUP BY 1
+        "#
+    ))
+    .fetch_all(&mut *txn)
+    .await?;
+    let mut map = HashMap::new();
+    for r in rows {
+        let id: String = r.try_get("supplier_id").unwrap_or_default();
+        let c: i64 = r.try_get("c").unwrap_or(0);
+        map.insert(id, c);
+    }
+    Ok(map)
 }
 
 async fn load_frozen_map(
@@ -607,6 +769,49 @@ mod tests {
         assert!(full_cheap > partial_expensive);
         assert_eq!(full_cheap, 100.0);
         assert_eq!(partial_expensive, 30.0);
+    }
+
+    #[test]
+    fn blocked_candidate_is_penalised() {
+        assert_eq!(block_penalty(0), 0.0);
+        assert_eq!(block_penalty(2), 3.0);
+        assert_eq!(block_penalty(5), 8.0);
+        assert_eq!(block_penalty(9), 15.0);
+        // 同样覆盖与价差，自己被拦过的候选分更低
+        let clean = score_of(1.0, 0.0, 0.0) - block_penalty(0);
+        let dirty = score_of(1.0, 0.0, 0.0) - block_penalty(4);
+        assert!(dirty < clean);
+    }
+
+    #[test]
+    fn money_reads_with_thousands() {
+        assert_eq!(money_cn(29080.0), "29,080.00");
+        assert_eq!(money_cn(999.5), "999.50");
+        assert_eq!(money_cn(1234567.0), "1,234,567.00");
+        assert_eq!(money_cn(0.0), "0.00");
+    }
+
+    #[test]
+    fn pressure_follows_blocked_and_inflight() {
+        assert_eq!(switch_pressure(0, 0.0), "none");
+        assert_eq!(switch_pressure(1, 0.0), "watch");
+        assert_eq!(switch_pressure(0, 500.0), "watch");
+        assert_eq!(switch_pressure(3, 0.0), "high");
+        assert_eq!(switch_pressure(0, 12000.0), "high");
+    }
+
+    #[test]
+    fn demand_hint_mentions_numbers() {
+        let high = demand_hint(5, 29080.0, 2, 4200.0);
+        assert!(high.contains("5 次"));
+        assert!(high.contains("29,080.00"));
+        assert!(high.contains("2 单在途"));
+        let none = demand_hint(0, 0.0, 0, 0.0);
+        assert!(none.contains("不着急"));
+        // 没人下单、只剩在途：别写成"0 次被拦"，读起来像报错
+        let only_inflight = demand_hint(0, 0.0, 2, 7590.0);
+        assert!(only_inflight.contains("没人给这家下单"));
+        assert!(!only_inflight.contains("0 次"));
     }
 
     #[test]

@@ -3613,5 +3613,6 @@
   "scm.supplier_freeze.k66": "Nothing overdue: every expected release date is still on schedule.",
   "scm.supplier_freeze.k65": "{{n}} blocked in 30d",
   "scm.block_audit.k20": "Only {{name}}",
-  "scm.supplier_profile.k82": "Blocked · 30d"
+  "scm.supplier_profile.k82": "Blocked · 30d",
+  "scm.switch_supplier.k38": "Blocked {{n}}× · 30d"
 }
