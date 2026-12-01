@@ -3731,3 +3731,15 @@ pending_forward_patches:
     effect: "T77 菜单补齐：把来料通知/来料检验/退货管理/质量损失台账四个页面按 scm_process 分组幂等写入 public.core_menus"
     destructive_scan: "INSERT ... SELECT（幂等，WHERE NOT EXISTS 判存）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B415 登记：base（质量损失台账与评估质量分）带入，未入 manifest/checksums"
+  - version: "20261201192500"
+    file: "database/migrations/20261201192500_scm_supplier_quality_alert_menu.sql"
+    status: to_apply
+    effect: "T78 菜单补齐：把「供应商质量预警」按 scm_process 分组幂等写入 public.core_menus（侧边栏以 DB 为权威）"
+    destructive_scan: "INSERT ... SELECT（WHERE NOT EXISTS 判存，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B416 登记：base（供应商质量预警与质量分回写）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201195000"
+    file: "database/migrations/20261201195000_scm_return_followups.sql"
+    status: to_apply
+    effect: "T79 退货后续处置：新建 scm.incoming_return_followups（供应商补发/质量扣款），每种处置唯一（部分唯一索引）、随表 RLS"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B417 登记：base（来料退货后续处置闭环）带入，未入 manifest/checksums"
