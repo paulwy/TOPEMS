@@ -3903,3 +3903,17 @@ pending_forward_patches:
     effect: "scm.supplier_blacklists 建表（T97 供应商黑名单与恢复：severity hard/soft、status active/released/expired、reason_category 六类）+ 3 索引 + 3 CHECK + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
     note: "2026-12-01 登记：同事带入时版本号为 20261201310000（< 账本 max 20261202000064），改号至 65 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第八次同型缺陷）"
+  - version: "20261202000066"
+    file: "database/migrations/20261202000066_scm_supplier_certificate_requests.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T102 前向补丁待 apply-forward"
+    effect: "scm.supplier_certificate_requests 建表（T102 供应商资质催办待办：status open/done/waived、cert_type 五类、due_date 催办期限）+ 3 普通索引 + 1 部分唯一索引（同供应商同类在催唯一）+ ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T102 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000067"
+    file: "database/migrations/20261202000067_scm_supplier_cert_escalations.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T104 前向补丁待 apply-forward"
+    effect: "scm.supplier_certificate_requests 增列 remind_count/last_reminded_at/escalated_level（T104 再催/升级档位）+ scm.supplier_cert_escalations 建表（升级留痕：action remind/escalate、level freeze/exit_review）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T104 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"

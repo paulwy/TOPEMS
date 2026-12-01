@@ -4062,8 +4062,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "web-shared": {
-      "value_count": 63,
-      "occurrences": 419,
+      "value_count": 64,
+      "occurrences": 420,
       "values": [
         {
           "value": "online",
@@ -4631,9 +4631,17 @@
           "samples": [
             "apps/web/src/services/OfflineSync.ts:61"
           ]
+        },
+        {
+          "value": "done",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/scm/supplierCertificateRequest.ts:68"
+          ]
         }
       ],
-      "uncovered_count": 63,
+      "uncovered_count": 64,
       "note": "该 schema 无任何 status 约束"
     },
     "wms": {
