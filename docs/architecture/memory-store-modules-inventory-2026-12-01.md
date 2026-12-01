@@ -118,6 +118,96 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 来自 `graphql_monitoring`，不是它。端点零消费 → 无人写入 → 读取端点恒返回空集。
 这不是「数据存在但没人查」，是「数据根本不会产生」。
 
+### 66 端点逐路由明细（2026-12-01 复核）
+
+模块级复核（`audit-memory-store-endpoints.py --all`）：四模块 **SQL 0、HTTP 转发 0、前端引用 0、其他服务引用 0**；判读均为「内存态·零消费（GraphQL 复用）」，GraphQL 侧为 `use crate::modules::<m>::*;` 通配导入（复用边界待编译器定论，见下节未决）。路径前缀均为 `/api/portal/`。
+
+#### `gateway_monitoring`（22）
+
+| 方法 | 路径 | handler |
+|---|---|---|
+| GET | `gateway-monitoring/anomalies` | `get_anomalies_handler` |
+| POST | `gateway-monitoring/anomaly/detect` | `detect_anomalies_handler` |
+| POST | `gateway-monitoring/anomaly/model` | `create_model_handler` |
+| PUT | `gateway-monitoring/anomaly/model/{id}` | `update_model_handler` |
+| POST | `gateway-monitoring/anomaly/model/{id}/train` | `train_model_handler` |
+| GET | `gateway-monitoring/anomaly/models` | `get_models_handler` |
+| GET | `gateway-monitoring/anomaly/summary` | `get_anomaly_summary_handler` |
+| GET | `gateway-monitoring/dashboard` | `get_dashboard_handler` |
+| GET | `gateway-monitoring/health` | `get_health_handler` |
+| POST | `gateway-monitoring/metric` | `record_metric_handler` |
+| GET | `gateway-monitoring/metric/{metric_name}/history` | `get_metric_history_handler` |
+| GET | `gateway-monitoring/metrics` | `get_metrics_handler` |
+| GET | `gateway-monitoring/performance` | `get_performance_handler` |
+| GET | `gateway-monitoring/slow-queries` | `get_slow_queries_handler` |
+| POST | `gateway-monitoring/threshold` | `set_threshold_handler` |
+| GET | `gateway-monitoring/thresholds` | `get_thresholds_handler` |
+| POST | `gateway-monitoring/trace/end` | `end_trace_handler` |
+| POST | `gateway-monitoring/trace/resolver` | `add_resolver_timing_handler` |
+| POST | `gateway-monitoring/trace/start` | `start_trace_handler` |
+| GET | `gateway-monitoring/trace/{id}` | `get_trace_handler` |
+| GET | `gateway-monitoring/traces` | `list_traces_handler` |
+| POST | `gateway-monitoring/traces/export` | `export_traces_handler` |
+
+#### `gateway_security`（19）
+
+| 方法 | 路径 | handler |
+|---|---|---|
+| POST | `gateway-security/access/evaluate` | `evaluate_access_handler` |
+| POST | `gateway-security/access/grant` | `grant_access_handler` |
+| GET | `gateway-security/access/policies` | `list_access_policies_handler` |
+| POST | `gateway-security/access/policy` | `create_access_policy_handler` |
+| POST | `gateway-security/access/simulate` | `simulate_access_handler` |
+| DELETE | `gateway-security/access/{id}` | `revoke_access_handler` |
+| GET | `gateway-security/audit/actor/{id}` | `get_audit_by_actor_handler` |
+| POST | `gateway-security/audit/export` | `export_audit_handler` |
+| GET | `gateway-security/audit/query` | `query_audit_handler` |
+| GET | `gateway-security/audit/resource/{type}/{id}` | `get_audit_by_resource_handler` |
+| GET | `gateway-security/audit/summary` | `get_audit_summary_handler` |
+| POST | `gateway-security/audit/write` | `write_audit_handler` |
+| POST | `gateway-security/authenticate` | `authenticate_handler` |
+| GET | `gateway-security/incidents` | `get_incidents_handler` |
+| GET | `gateway-security/permissions/user/{id}` | `get_user_permissions_handler` |
+| POST | `gateway-security/policies` | `create_security_policy_handler` |
+| GET | `gateway-security/policies` | `list_security_policies_handler` |
+| PUT | `gateway-security/policies/{id}` | `update_security_policy_handler` |
+| POST | `gateway-security/validate-token` | `validate_token_handler` |
+
+#### `adaptive_execution`（15）
+
+| 方法 | 路径 | handler |
+|---|---|---|
+| POST | `adaptive-execution/analyze` | `analyze_query_handler` |
+| POST | `adaptive-execution/execute` | `execute_adaptive_query_handler` |
+| POST | `adaptive-execution/execution/configure` | `configure_strategy_handler` |
+| GET | `adaptive-execution/execution/metrics` | `get_execution_metrics_handler` |
+| GET | `adaptive-execution/execution/profile/{hash}` | `get_execution_profile_handler` |
+| POST | `adaptive-execution/optimization/batch` | `batch_optimize_handler` |
+| GET | `adaptive-execution/optimization/suggestions` | `get_optimization_suggestions_handler` |
+| POST | `adaptive-execution/optimize` | `optimize_query_handler` |
+| POST | `adaptive-execution/streams` | `create_stream_handler` |
+| GET | `adaptive-execution/streams` | `list_streams_handler` |
+| GET | `adaptive-execution/streams/metrics` | `stream_metrics_handler` |
+| GET | `adaptive-execution/streams/{id}` | `get_stream_handler` |
+| DELETE | `adaptive-execution/streams/{id}` | `close_stream_handler` |
+| POST | `adaptive-execution/streams/{id}/subscribe` | `subscribe_stream_handler` |
+| DELETE | `adaptive-execution/streams/{id}/unsubscribe` | `unsubscribe_stream_handler` |
+
+#### `schema_versioning`（10）
+
+| 方法 | 路径 | handler |
+|---|---|---|
+| POST | `schema-versioning/negotiate` | `negotiate_version_handler` |
+| POST | `schema-versioning/schema/compare` | `compare_schemas_handler` |
+| GET | `schema-versioning/schema/current` | `get_current_schema_handler` |
+| POST | `schema-versioning/schema/detect-breaking` | `detect_breaking_changes_handler` |
+| POST | `schema-versioning/schema/versions` | `publish_schema_version_handler` |
+| GET | `schema-versioning/schema/versions` | `list_schema_versions_handler` |
+| GET | `schema-versioning/schema/versions/{version}` | `get_schema_version_handler` |
+| PUT | `schema-versioning/schema/versions/{version}/rollback` | `rollback_schema_handler` |
+| GET | `schema-versioning/versions/supported` | `get_supported_versions_handler` |
+| PUT | `schema-versioning/versions/{version}/deprecate` | `deprecate_version_handler` |
+
 365 条路由里，**前端引用 0 条**。唯一一处「其他服务引用」是
 `svc/unified-core/src/routes/mod.rs:14` 的注释（说明 help 已迁到 portal），不是调用。
 
@@ -133,13 +223,25 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 十几个模块里同名，而通配导入（`use ...::*;`）让「文件 import 了该模块 + 出现同名调用」
 条件极易满足。第一版按裸名字匹配时，25 个模块里 17 个被误判为「有内部数据源」。
 
-目前唯一逐点核对过的是 `gateway_monitoring`（上节）。其余模块的写入链路要下结论，
-只能靠编译器（`cargo check` 的 unused 检测）或运行时探针，不能靠文本。
+2026-12-01 复核四模块写路径（`--writers` + 人工核名）：
+
+- `gateway_monitoring`：11 个写函数全部仅由自身 HTTP handler 触发，**自循环**（与上节一致）。
+- `gateway_security`：13 个写函数全部仅 HTTP 触发，**自循环**。
+- `schema_versioning`：2 个写函数全部仅 HTTP 触发，**自循环**。
+- `adaptive_execution`：脚本唯一「有内部数据源」命中是 `as_str`——人工核对为枚举/类型的
+  `&'static str` 转换方法（`adaptive_execution.rs:82/176/242`），**不是写 store 的函数**，属通用名假阳性；
+  真正写 store 的 `.insert/.push` 所在函数未在模块外被限定调用。
+
+其余 16 个内存态模块的写入链路要下结论，仍只能靠编译器（`cargo check` 的 unused 检测）或运行时探针，不能靠文本。
 
 
 ## 未决
 
 1. 245 条 `.route()` 的实际删除未执行：属于代码改造，需要连带处理 handler、`openapi.d.ts` 生成物与
    GraphQL 复用边界，等退役窗口确认后再做。
-2. 写入路径只核对了 `gateway_monitoring` 一个（确认自循环）。其余 16 个内存态模块的写入链路
+2. 写入路径已复核四模块（`gateway_monitoring`/`gateway_security`/`schema_versioning` 自循环，
+   `adaptive_execution` 的跨模块命中为 `as_str` 假阳性）；其余 16 个内存态模块的写入链路
    需要编译器或运行时探针才能定论，文本启发式（`--writers`）已证明不可靠，见上节。
+3. GraphQL 复用边界：四模块在 resolver 侧均为 `use crate::modules::<m>::*;` 通配导入，
+   文本扫描无法区分「真调用了模块函数」与「仅通配导入未使用」；删 HTTP 路由前需 `cargo check`
+   unused-import/unused-function 检测或运行时探针确认模块代码是否被 GraphQL 复用。
