@@ -409,6 +409,58 @@ def print_report(r: dict) -> None:
         print(f'  … 其余 {len(unused) - 10} 项见 --json')
 
 
+def selftest() -> int:
+    """反证三处纯解析：`_call_bodies` / `_strip_test_modules` / 注解正则。
+
+    这条门禁的失败形态是「静默」的：BE 写了库里没有的码，非超管永远 403；
+    解析若把测试夹具算成生产强制点，或把 `#[cfg(test)]` 段当生产代码，
+    报出来的缺失清单就全是噪音，真问题被埋掉（实测 13 条里 9 条是夹具）。
+    """
+    bad: list[str] = []
+
+    one = list(_call_bodies('let ok = require_permission("iam:users_read")?;', 'require_permission'))
+    if len(one) != 1 or '"iam:users_read"' not in one[0]:
+        bad.append(f'单层调用未取到字面量：{one}')
+
+    nested = list(_call_bodies('require_permission(check(perm("x")));', 'require_permission'))
+    if not nested or 'check(perm("x"))' not in nested[0]:
+        bad.append(f'嵌套括号未配平：{nested}')
+
+    defined = list(_call_bodies('pub fn require_permission(p: &str) -> bool { true }', 'require_permission'))
+    if defined:
+        bad.append(f'函数定义被当成调用点：{defined}')
+
+    raw = 'fn prod() { require_permission("mes:orders_read"); }\n#[cfg(test)]\nmod tests { require_permission("data:read"); }'
+    stripped = _strip_test_modules(raw)
+    if 'mes:orders_read' not in stripped:
+        bad.append('#[cfg(test)] 前面的生产代码被连带砍掉')
+    if 'data:read' in stripped:
+        bad.append('#[cfg(test)] 之后的测试夹具未被剥离')
+
+    clean = 'fn prod() { require_permission("mes:orders_read"); }'
+    if _strip_test_modules(clean) != clean:
+        bad.append('无 #[cfg(test)] 的文件被改动')
+
+    anno = SECURITY_ATTR_RE.search('security(("BearerAuth" = ["iam:users_read", "iam:users_write"]))')
+    if not anno:
+        bad.append('OpenAPI security 注解未匹配')
+    else:
+        lits = [x for x in LITERAL_RE.findall(anno.group(1)) if CODE_RE.match(x)]
+        if lits != ['iam:users_read', 'iam:users_write']:
+            bad.append(f'注解里的权限码提取错误：{lits}')
+
+    if CODE_RE.match('not-a-code'):
+        bad.append('未带冒号的字符串被判成权限码')
+
+    if bad:
+        print('[PERM] SELFTEST FAIL', file=sys.stderr)
+        for b in bad:
+            print(f'  - {b}', file=sys.stderr)
+        return 1
+    print('[PERM] SELFTEST PASS：调用体括号配平 / 定义跳过 / cfg(test) 剥离 / 注解与码形态')
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--dsn')
@@ -500,4 +552,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())
