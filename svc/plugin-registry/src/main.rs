@@ -59,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
 
     // checker:ignore R2 — plugin-registry is tenant-agnostic metadata service, no tenant isolation required
     let protected_routes = Router::new()
-        .merge(modules::create_routes())
+        .merge(modules::create_routes_with_prefix(""))
         .route("/health/detailed", get(detailed_health))
         .layer(axum::middleware::from_fn_with_state(
             app_state.auth_state.clone(),
@@ -87,10 +87,14 @@ async fn main() -> anyhow::Result<()> {
     //   3. `POST /api/plugin/plugins/{code}/reviews` 依赖 `Extension<Claims>`，在无鉴权层
     //      永远不会被注入 → 必然 500，是坏路由而非可用能力。
     //
-    // 独立进程的 58 条业务路由：2026-12-01 已把 create_routes() 内的路径改成相对形式
-    // （`/plugin/...`），经 build_application 的 `nest("/api", …)` 后落在 `/api/plugin/*`，
-    // 与 BFF(:8099) 同一对外路径。此前 create_routes 自带 `/api/plugin` 前缀，nest 后变成
-    // `/api/api/plugin/*`，前端与网关都打不到。
+    // 独立进程的 57 条业务路由：2026-12-01 起走 `create_routes_with_prefix("")`，路径为
+    // 相对形式（`/plugin/...`），经 build_application 的 `nest("/api", …)` 后落在
+    // `/api/plugin/*`，与 BFF(:8099) 同一对外路径。此前 create_routes 硬编码
+    // `/api/plugin` 前缀，nest 后变成 `/api/api/plugin/*`，前端与网关都打不到。
+    //
+    // 注意不能直接把 create_routes 改死成相对路径：BFF 是 `router.merge(module.routes())`，
+    // 不给模块路由加前缀，裸路径会让 BFF 掉到 `/plugin/*`。所以保留 create_routes()（= "/api"）
+    // 给 BFF，独立进程用带参版本。
     //
     // 实测（本进程 127.0.0.1:8096）：
     //   GET /api/plugin/marketplace      → 401（路由存在，需 JWT）
