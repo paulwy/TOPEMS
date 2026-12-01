@@ -13,6 +13,14 @@
 //! 成功回写 `mdm_supplier_id` / `mdm_pushed_at`，失败把原因留在 `sync_error` 并累加
 //! `sync_retry_count`，下次重推能看出卡在哪。
 
+// 计数/长度转换：来源都是内存集合长度，量级远小于 2^53 且非负；沿用 delivery_receipt.rs 约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     http::HeaderMap,
@@ -116,7 +124,14 @@ pub struct GapQuery {
     pub scope: Option<String>,
 }
 
-async fn mdm_gap(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/mdm-gap",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/mdm-gap"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn mdm_gap(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -246,7 +261,17 @@ pub struct PushFailure {
     pub reason: String,
 }
 
-async fn push_one(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{idOrNo}/push-to-mdm",
+    tag = "Auto-Backfill",
+    params(
+        ("idOrNo" = String, Path, description = "idOrNo"),
+    ),
+    responses((status = 200, description = "post /api/scm/suppliers/{idOrNo}/push-to-mdm"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn push_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -286,7 +311,14 @@ async fn push_one(
     }
 }
 
-async fn push_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/mdm-push-batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/scm/suppliers/mdm-push-batch"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn push_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

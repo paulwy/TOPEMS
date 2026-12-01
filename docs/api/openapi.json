@@ -170103,6 +170103,80 @@
           }
         ]
       }
+    },
+    "/api/scm/suppliers/mdm-gap": {
+      "get": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "mdm_gap",
+        "responses": {
+          "200": {
+            "description": "get /api/scm/suppliers/mdm-gap"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/{idOrNo}/push-to-mdm": {
+      "post": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "push_one",
+        "parameters": [
+          {
+            "name": "idOrNo",
+            "in": "path",
+            "description": "idOrNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/scm/suppliers/{idOrNo}/push-to-mdm"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/mdm-push-batch": {
+      "post": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "push_batch",
+        "responses": {
+          "200": {
+            "description": "post /api/scm/suppliers/mdm-push-batch"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
