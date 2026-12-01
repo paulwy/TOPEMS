@@ -54,6 +54,7 @@ pub mod purchase_contract_approval_status;
 pub mod purchase_contract_status;
 pub mod purchase_inquiry;
 pub mod purchase_item;
+pub mod purchase_item_catalog;
 pub mod purchase_order;
 pub mod purchase_order_change;
 pub mod purchase_order_integrity;
@@ -188,6 +189,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_exit::create_routes())
         .merge(supplier_freeze::create_routes())
         .merge(supplier_freeze_cost::create_routes())
+        .merge(purchase_item_catalog::create_routes())
         .merge(supplier_profile::create_routes())
         .merge(supplier_workspace::create_routes())
         .merge(mrp::create_routes())
