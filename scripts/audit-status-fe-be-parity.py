@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -213,11 +214,85 @@ def render(rows: list[dict]) -> str:
     return '\n'.join(L)
 
 
+def rebase(root: Path) -> None:
+    """把 ROOT 与四个输入路径重定向到别的目录（自测用：不碰真仓库）。"""
+    global ROOT, CATALOG, EVIDENCE, FLOW, BASELINE, OUT_MD, OUT_JSON
+    ROOT = root
+    CATALOG = ROOT / 'docs/database/status-check-catalog.json'
+    EVIDENCE = ROOT / 'docs/database/status-evidence-2026-11-30.json'
+    FLOW = ROOT / 'docs/database/status-flow-design-2026-11-30.json'
+    BASELINE = ROOT / 'status-fe-be-parity-baseline.json'
+    OUT_MD = ROOT / 'docs/database/status-fe-be-parity-2026-11-30.md'
+    OUT_JSON = ROOT / 'docs/database/status-fe-be-parity-2026-11-30.json'
+
+
+SELFTEST_FRONTEND = """export interface ProbeRow {
+  status?: 'a' | 'c';
+  code?: string;
+}
+"""
+
+
+def selftest() -> int:
+    """双分支反证：造一套最小 fixture（catalog + evidence + 前端 DTO）。
+
+    红：前端声明 a|c、后端值集 a|b → 必须 FAIL 且命中 `wms.probe_t.status`。
+    绿：前端改成 a|b → 必须 PASS。只证红不证绿，等于没证明绑定规则没把整片判成 diff。
+    """
+    import json as _json
+    import tempfile
+
+    tmp = Path(tempfile.mkdtemp(prefix='parity-'))
+    try:
+        (tmp / 'docs/database').mkdir(parents=True)
+        (tmp / 'apps/web/src/api/wms').mkdir(parents=True)
+        (tmp / 'docs/database/status-check-catalog.json').write_text(_json.dumps({
+            'uncovered': [
+                {'schema': 'wms', 'table': 'probe_t', 'column': 'status'},
+                {'schema': 'wms', 'table': 'probe_t', 'column': 'code'},
+            ]
+        }), encoding='utf-8')
+        (tmp / 'docs/database/status-evidence-2026-11-30.json').write_text(_json.dumps({
+            'A_confirmed': [{'key': 'wms.probe_t.status', 'evidence': [{'values': ['a', 'b']}]}],
+            'C_single': [],
+        }), encoding='utf-8')
+        (tmp / 'status-fe-be-parity-baseline.json').write_text(
+            _json.dumps({'allow': [], 'known_drift': []}), encoding='utf-8')
+        fe = tmp / 'apps/web/src/api/wms/probe.ts'
+
+        def run() -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, __file__, '--gate', '--root', str(tmp)],
+                                  capture_output=True, text=True)
+
+        fe.write_text(SELFTEST_FRONTEND, encoding='utf-8')
+        red = run()
+        red_ok = red.returncode == 1 and 'wms.probe_t.status' in (red.stdout + red.stderr)
+
+        fe.write_text(SELFTEST_FRONTEND.replace("'a' | 'c'", "'a' | 'b'"), encoding='utf-8')
+        green = run()
+        green_ok = green.returncode == 0
+
+        ok = red_ok and green_ok
+        print(f'[selftest] 红分支 rc={red.returncode} 命中={red_ok} / '
+              f'绿分支 rc={green.returncode}：{"双分支正确" if ok else "判据失灵"}')
+        return 0 if ok else 1
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--gate', action='store_true')
+    ap.add_argument('--root', help='输入/输出根目录（自测用）')
+    ap.add_argument('--selftest', action='store_true', help='双分支反证（临时 fixture，不碰真仓库）')
     a = ap.parse_args()
+
+    if a.selftest:
+        return selftest()
+    if a.root:
+        rebase(Path(a.root).resolve())
 
     tabs, be = load_tables(), load_backend()
     rows = collect(tabs, be)
@@ -254,7 +329,12 @@ def main() -> int:
                 print(f'  - {k}', file=sys.stderr)
             return 1
         drift = base.get('known_drift') or []
-        print(f'[parity] PASS {len(rows)} 对；允许的已知不一致 {len(drift)} 条' +
+        # PASS 必须打出三态分母：只写「6 对」分不清是「都比对过且一致」还是
+        # 「大部分 unverified（后端还没有权威值集，等于没比）」。数字假不出来。
+        n_ok = sum(1 for r in rows if r['verdict'] == 'ok')
+        n_un = sum(1 for r in rows if r['verdict'] == 'unverified')
+        print(f'[parity] PASS {len(rows)} 对（一致 {n_ok} / 后端无权威值集 {n_un}）；'
+              f'允许的已知不一致 {len(drift)} 条' +
               (f"，待修：{', '.join(d['key'] for d in drift)}" if drift else ''))
         return 0
 
