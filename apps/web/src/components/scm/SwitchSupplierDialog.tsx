@@ -20,6 +20,7 @@ import {
   Typography,
 } from '@mui/material';
 import { CheckCircle, RefreshCw, Shield } from 'lucide-react';
+import { useTheme } from '@mui/material/styles';
 import { switchSupplierApi } from '@/api/scm/switchSupplier';
 import type { SwitchBoard, SwitchCandidate, SwitchShortlist } from '@/api/scm/switchSupplier';
 import SwitchExecuteDialog from './SwitchExecuteDialog';
@@ -58,6 +59,7 @@ export default function SwitchSupplierDialog({
   onClose,
 }: SwitchSupplierDialogProps) {
   const { t } = useTranslation('scm');
+  const theme = useTheme();
   const [board, setBoard] = useState<SwitchBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -317,7 +319,7 @@ export default function SwitchSupplierDialog({
                             pb: 0.75,
                           }}
                         >
-                          <CheckCircle size={14} color='#2e7d32' />
+                          <CheckCircle size={14} color={theme.palette.success.main} />
                           <Typography variant='body2'>{s.targetSupplierName ?? '-'}</Typography>
                           <Typography variant='caption' color='text.secondary'>
                             {t('scm.switch_supplier.k26', {

@@ -21,6 +21,7 @@ import {
   Typography,
 } from '@mui/material';
 import { AlertTriangle, FileCheck, RefreshCw } from 'lucide-react';
+import { alpha } from '@mui/material/styles';
 import { supplierCertificateApi } from '@/api/scm/supplierCertificate';
 import type { CertBoard, CertRow } from '@/api/scm/supplierCertificate';
 import { useTranslation } from 'react-i18next';
@@ -142,7 +143,7 @@ export default function SupplierCertificateDialog({
       return (
         <Chip
           size='small'
-          sx={{ bgcolor: 'rgba(237,108,2,0.12)', color: '#b26a00' }}
+          sx={(theme) => ({ bgcolor: alpha(theme.palette.warning.main, 0.12), color: 'warning.dark' })}
           label={t('scm.supplier_certificate.k10')}
         />
       );
@@ -184,7 +185,7 @@ export default function SupplierCertificateDialog({
                 <Stack direction='row' spacing={2} sx={{ flexWrap: 'wrap' }}>
                   {[
                     { label: t('scm.supplier_certificate.k3'), value: board.validCount, color: 'text.primary' },
-                    { label: t('scm.supplier_certificate.k4'), value: board.expiringCount, color: '#b26a00' },
+                    { label: t('scm.supplier_certificate.k4'), value: board.expiringCount, color: 'warning.dark' },
                     { label: t('scm.supplier_certificate.k5'), value: board.expiredCount, color: 'error.main' },
                     { label: t('scm.supplier_certificate.k6'), value: board.missing.length, color: 'text.secondary' },
                   ].map((card) => (
@@ -269,7 +270,7 @@ export default function SupplierCertificateDialog({
                                   row.daysLeft < 0
                                     ? 'error.main'
                                     : row.daysLeft <= 30
-                                      ? '#b26a00'
+                                      ? 'warning.dark'
                                       : 'text.primary',
                                 fontWeight: row.daysLeft <= 30 ? 600 : 400,
                               }}
