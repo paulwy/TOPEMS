@@ -160,3 +160,23 @@ lsof -nP -iTCP -sTCP:LISTEN | awk '$9 ~ /:80[0-9][0-9]$/'
 # 访问日志
 grep -c "/api/portal/" /opt/homebrew/var/log/nginx/access.log
 ```
+
+# 第二阶段：19 个内存态模块的 245 个 REST 端点
+
+上面 58 个端点的结论是「零消费」，但没有回答同一目录下另外 19 个模块
+（`scripts/audit-portal-memory-store.py` 冻结的 30,807 行 / 72 锁 / 0 SQL）挂了什么。
+
+补盘结果（`docs/architecture/memory-store-modules-inventory-2026-12-01.md`，脚本
+`scripts/audit-memory-store-endpoints.py`）：**245 个 REST 端点，前端与其他服务引用均为 0**。
+唯一被前端调用的是 `/api/portal/graphql`，而它由 server 嵌入态提供，不依赖 8063。
+
+合计零消费 HTTP 入口 **303 个**（58 + 245）。
+
+关键限定：13 个 REST 模块的函数被 GraphQL resolver 通配导入复用（`cargo check` 无 unused-import 警告可证），
+所以可以删的是 **HTTP 路由层**，不是模块代码。
+
+```bash
+python3 scripts/audit-memory-store-endpoints.py --check      # 断言仍零消费
+python3 scripts/audit-memory-store-endpoints.py --selftest   # 5/5
+```
+

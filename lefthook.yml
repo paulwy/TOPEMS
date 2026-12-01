@@ -863,6 +863,14 @@ pre-push:
       glob: '{svc/portal/src/modules/**,scripts/audit-portal-memory-store.py,scripts/ci/portal-memory-store-baseline.json}'
       run: python3 scripts/audit-portal-memory-store.py --gate
 
+    # [Gate MEM-EP] 内存态 portal 模块的 REST 端点仍零消费（245 条）。
+    # 一旦前端或其他服务开始调某个模块，该模块就不能再按「HTTP 可退役」处置——
+    # 这条会先红，逼着重评，而不是等退役窗口才发现有人在用。
+    portal-rest-consumers:
+      tags: backend frontend
+      glob: '{svc/portal/src/embedded.rs,apps/**,scripts/audit-memory-store-endpoints.py}'
+      run: python3 scripts/audit-memory-store-endpoints.py --check
+
     # [Gate AUTH-COOKIE] 认证 cookie 加固（A2 尾项）：后端无 CSRF 校验，真实防线只有 refresh
     # cookie 的 HttpOnly + SameSite=Lax + Secure。这三个属性被改弱（尤其 SameSite=None）即 FAIL。
     auth-cookie-hardening:
