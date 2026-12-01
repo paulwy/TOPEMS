@@ -351,6 +351,16 @@ async fn compute_anomalies(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/price-anomalies",
+    responses(
+        (status = 200, description = "物料价格异常台账（偏离基准价的采购行）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn price_anomalies(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -552,6 +562,16 @@ fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
     s
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/price-anomalies/tasks",
+    responses(
+        (status = 200, description = "议价任务列表", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_tasks(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -586,6 +606,17 @@ pub async fn list_tasks(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/price-anomalies/tasks",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "按异常行生成议价任务", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn create_tasks(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -763,6 +794,18 @@ async fn load_task(
     Ok(row.as_ref().map(parse_price_task))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/price-anomalies/tasks/{id}/resolve",
+    params(("id" = String, Path, description = "任务 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "议价完成，回填议价后价格", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn resolve_task(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -893,6 +936,18 @@ pub async fn resolve_task(
     ApiResponse::success(final_task, "price negotiation resolved")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/price-anomalies/tasks/{id}/waive",
+    params(("id" = String, Path, description = "任务 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "放弃议价任务（留原因）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn waive_task(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
