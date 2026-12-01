@@ -37,10 +37,27 @@ if [ "${1:-}" = "diff" ]; then printf '%s\n' "${FAKE_DIFF:-svc/scm/src/main.rs}"
 exit 1
 EOS
 
+  # 假 cargo 支持「按次返回不同 rc / 输出」：用于自证 clippy 陈旧诊断重跑分支。
+  #   FAKE_CARGO_RC       固定 rc（旧用例）
+  #   FAKE_CARGO_RC_LIST  逐行 rc，第 N 次调用取第 N 行（不足则沿用最后一行）
+  #   FAKE_CARGO_OUT      每次调用前 cat 该文件到 stdout（模拟诊断输出）
+  #   FAKE_CARGO_COUNT    调用次数计数器文件
   cat >"$tmp/bin/cargo" <<'EOS'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"${FAKE_CARGO_LOG:-/dev/null}"
-exit "${FAKE_CARGO_RC:-0}"
+n=0
+if [ -n "${FAKE_CARGO_COUNT:-}" ]; then
+  [ -f "$FAKE_CARGO_COUNT" ] && n="$(cat "$FAKE_CARGO_COUNT")"
+  n=$((n + 1))
+  echo "$n" >"$FAKE_CARGO_COUNT"
+fi
+if [ -n "${FAKE_CARGO_OUT:-}" ] && [ -f "$FAKE_CARGO_OUT" ]; then cat "$FAKE_CARGO_OUT"; fi
+rc="${FAKE_CARGO_RC:-0}"
+if [ -n "${FAKE_CARGO_RC_LIST:-}" ]; then
+  rc="$(printf '%s\n' "$FAKE_CARGO_RC_LIST" | sed -n "${n}p")"
+  [ -z "$rc" ] && rc="$(printf '%s\n' "$FAKE_CARGO_RC_LIST" | tail -1)"
+fi
+exit "${rc:-0}"
 EOS
   chmod +x "$tmp/bin/git" "$tmp/bin/cargo"
 
@@ -49,8 +66,22 @@ EOS
     log="$tmp/cargo.log"
     : >"$log"
     out="$( cd "$repo_root" && FAKE_DIFF="$diff" FAKE_CARGO_RC="$cargo_rc" FAKE_CARGO_LOG="$log" \
+      FAKE_CARGO_OUT="" FAKE_CARGO_RC_LIST="" FAKE_CARGO_COUNT="" \
       SWAGGER_UI_DOWNLOAD_URL="http://selftest.invalid" PATH="$tmp/bin:$PATH" \
       "${BASH:-bash}" "$self" check 2>&1 )"
+    rc=$?
+  }
+
+  # 同一入口，跑 clippy 模式，可控 rc 序列与诊断输出
+  run_self_clippy() {
+    local diff="$1" rc_list="$2" out_file="$3"
+    log="$tmp/cargo.log"
+    : >"$log"
+    : >"$tmp/cargo.count"
+    out="$( cd "$repo_root" && FAKE_DIFF="$diff" FAKE_CARGO_RC_LIST="$rc_list" \
+      FAKE_CARGO_OUT="$out_file" FAKE_CARGO_COUNT="$tmp/cargo.count" FAKE_CARGO_LOG="$log" \
+      SWAGGER_UI_DOWNLOAD_URL="http://selftest.invalid" PATH="$tmp/bin:$PATH" \
+      "${BASH:-bash}" "$self" clippy 2>&1 )"
     rc=$?
   }
 
@@ -79,12 +110,26 @@ EOS
   run_self "svc/scm/src/main.rs" 1
   assert_case "cargo 失败 → 门禁拦截" 1 "$rc" ""
 
+  # 陈旧诊断自证：cargo 依据 mtime/fingerprint 判定 crate 无需重编，把上一次的
+  # diagnostics 原样重放 → 「报错行号与源码对不上」。脚本应 touch 报错位置后重跑一次：
+  #   重跑通过 = 陈旧诊断（放行，rc=0）；重跑仍失败 = 真红（rc=1）。
+  printf 'fn main() {}\n' >"$tmp/fake.rs"
+  printf 'error: fake stale diagnostic\n  --> %s/fake.rs:1:1\n' "$tmp" >"$tmp/diag.txt"
+
+  run_self_clippy "svc/scm/src/main.rs" "1
+0" "$tmp/diag.txt"
+  assert_case "clippy 首跑失败+重跑通过 → 判陈旧诊断放行" 0 "$rc" "陈旧诊断"
+
+  run_self_clippy "svc/scm/src/main.rs" "1
+1" "$tmp/diag.txt"
+  assert_case "clippy 两次都失败 → 判真实告警拦截" 1 "$rc" "重跑仍失败"
+
   rm -rf "$tmp"
   if [ "$fails" -ne 0 ]; then
     printf 'SELFTEST FAIL（%s 项）\n' "$fails"
     return 1
   fi
-  printf 'SELFTEST PASS（三态：SKIP / 增量通过 / 增量失败拦截）\n'
+  printf 'SELFTEST PASS（六态：SKIP / 增量通过 / 增量失败拦截 / 增量把 -p 传给 cargo / 陈旧诊断重跑放行 / 真实告警两次都拦）\n'
   return 0
 }
 
@@ -156,6 +201,49 @@ run_full() {
   esac
 }
 
+# clippy 增量会重放陈旧诊断：cargo 按 mtime/fingerprint 认定 crate 无需重编，
+# 直接把上一次（源码尚未修好时）保存的 diagnostics 原样吐出来。表现是
+# 「报错行号上的代码根本不是报的那种写法」——照着它改代码会改错方向。
+# 处置（只读 + 触 mtime，不改内容）：失败后按诊断里的 `--> path:line:col`
+# touch 相关 .rs 再重跑一次。重跑通过 → 陈旧诊断，放行并说明；重跑仍失败 → 真红。
+# 只在失败路径多跑一次，正常路径成本为零。
+clippy_with_stale_diag_retry() {
+  local log rc path touched
+  log="$(mktemp "${TMPDIR:-/tmp}/topems-clippy.XXXXXX")"
+  "${CARGO:-cargo}" clippy $PKGS --all-targets -- -D warnings 2>&1 | tee "$log"
+  rc=${PIPESTATUS[0]}
+  if [ "$rc" -eq 0 ]; then
+    rm -f "$log"
+    return 0
+  fi
+
+  touched=""
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    case "$path" in *.rs) ;; *) continue ;; esac
+    [ -f "$path" ] || continue
+    touch "$path"
+    touched="$touched $path"
+  done < <(sed -nE 's/^[[:space:]]*--> ([^:]+):[0-9]+:[0-9]+.*/\1/p' "$log" | sort -u)
+
+  if [ -z "$touched" ]; then
+    echo "[cargo-changed] clippy 失败且诊断不带文件位置，无法排除陈旧诊断 → 按真实失败处理" >&2
+    rm -f "$log"
+    return "$rc"
+  fi
+
+  echo "[cargo-changed] clippy 首跑失败，已 touch 诊断涉及文件后重跑一次（排除 cargo 增量缓存重放的陈旧诊断）：$touched" >&2
+  "${CARGO:-cargo}" clippy $PKGS --all-targets -- -D warnings
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    echo "[cargo-changed] 重跑通过 → 首跑是陈旧诊断（源码中没有该告警），放行。若怀疑判据，删除对应 target 产物后重跑复核。" >&2
+  else
+    echo "[cargo-changed] 重跑仍失败 → 真实 clippy 告警，请按本次输出修复。" >&2
+  fi
+  rm -f "$log"
+  return "$rc"
+}
+
 # 2) 归属：svc/<dir> 或 lib/<dir>；lib 根 crate 的 src/tests/examples 归到 lib；
 #    其他路径视为 workspace 级（触发全量兜底）。
 #    注：不能用正则字面量 [^/]，macOS/BSD awk 的词法在转义外的 / 处截断正则，
@@ -203,7 +291,8 @@ done
 echo "[cargo-changed] 增量 ${MODE}: ${PKGS}"
 topems_ensure_swagger_ui_archive || exit 1
 if [ "$MODE" = clippy ]; then
-  "${CARGO:-cargo}" clippy $PKGS --all-targets -- -D warnings
+  clippy_with_stale_diag_retry
+  exit $?
 elif [ "$MODE" = test ]; then
   if "${CARGO:-cargo}" test $PKGS --lib; then
     :
