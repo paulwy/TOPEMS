@@ -72,15 +72,23 @@ def read(path: str) -> str:
 # 判自证不能只 grep 字符串：脚本注释里写「以后可以补 --selftest」也会被算成有自证。
 # 必须是「带引号的开关字面量」且源码里出现 argv —— 即真的在读参数。
 PROBE_RE = re.compile(r"""["']--(?:selftest|probe)["']""")
+# bash 没有 argv，判参数就是 `[ "$1" = "--selftest" ]` / `case "$1" in`。
+# 不认这种形态，wrapper 类门禁（如 check-migration-insert-shape.sh）补了自测也永远算未覆盖。
+SHELL_PROBE_RE = re.compile(r"""\[\[?\s[^\]]*--(?:selftest|probe)[^\]]*\]\]?""")
 
 
 def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
     src = read(script)
     if not src:
         return False, "脚本不存在"
-    # 真解析的三种形态：`sys.argv`/`process.argv` 判断、argparse 的 add_argument、parse_args
-    parses = any(k in src for k in ("argv", "add_argument", "parse_args"))
-    if PROBE_RE.search(src) and parses:
+    # 注释行先剔掉：`# 以后可以补 --selftest` 与 `# [ "$1" = "--selftest" ] 待接` 都不是自证。
+    code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
+    # 真解析的形态：
+    #   Python/Node —— `sys.argv`/`process.argv` 判断、argparse 的 add_argument / parse_args
+    #   bash        —— `[ "$1" = "--selftest" ]` 之类的开关比较
+    parses = any(k in code for k in ("argv", "add_argument", "parse_args"))
+    shell_parses = bool(SHELL_PROBE_RE.search(code))
+    if PROBE_RE.search(code) and (parses or shell_parses):
         return True, "--selftest/--probe"
     if proxy_src and script in proxy_src:
         return True, "由 selftest-status-generators.py 反证"
@@ -140,6 +148,12 @@ def selftest() -> int:
         proxy_only = os.path.join(d, "proxy.py")
         with open(proxy_only, "w", encoding="utf-8") as fh:
             fh.write("print('no probe here')\n")
+        hit_sh = os.path.join(d, "hit.sh")
+        with open(hit_sh, "w", encoding="utf-8") as fh:
+            fh.write('if [ "${1:-}" = "--selftest" ]; then exit 0; fi\n')
+        miss_sh = os.path.join(d, "miss.sh")
+        with open(miss_sh, "w", encoding="utf-8") as fh:
+            fh.write('# 待接：以后用 [ "$1" = "--selftest" ] 判参数\necho ok\n')
 
         if not has_probe(hit, "")[0]:
             bad.append("真读 argv 的 --selftest 未被识别")
@@ -149,6 +163,10 @@ def selftest() -> int:
             bad.append("由 selftest-status-generators.py 反证的脚本未被识别")
         if has_probe(proxy_only, "")[0]:
             bad.append("既无开关又不在代理清单里的脚本被误判")
+        if not has_probe(hit_sh, "")[0]:
+            bad.append("bash 形态的参数开关（[ \"$1\" = \"--selftest\" ]）未被识别")
+        if has_probe(miss_sh, "")[0]:
+            bad.append("bash 注释里提 --selftest 被误判为有自证")
     finally:
         import shutil
 
@@ -159,7 +177,7 @@ def selftest() -> int:
         for b in bad:
             print(f"  - {b}", file=sys.stderr)
         return 1
-    print("[gate-selftest] SELFTEST PASS：真解析识别 / 注释不算 / 代理清单识别 / 无关脚本不误判")
+    print("[gate-selftest] SELFTEST PASS：真解析识别（python/node/bash）/ 注释不算 / 代理清单识别 / 无关脚本不误判")
     return 0
 
 

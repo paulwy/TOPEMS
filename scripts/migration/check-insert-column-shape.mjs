@@ -340,16 +340,11 @@ function checkSemantics(table, mapping, file, line, errors) {
   }
 }
 
-// ---- 主流程 -------------------------------------------------------------------
-const useChanged = process.argv.includes('--changed-only');
-collectDirs();
-const files = useChanged ? changedFiles() : listFiles();
-const errors = [];
-let insertCount = 0;
-
-for (const file of files) {
-  const rel = relative(ROOT, file);
-  const toks = tokenize(readFileSync(file, 'utf8'), rel);
+// ---- 扫描一段源码（可被自测直接调用，不接触磁盘） ------------------------------
+function scanSource(src, rel) {
+  const toks = tokenize(src, rel);
+  const errs = [];
+  let count = 0;
   for (let i = 0; i < toks.length; i += 1) {
     if (!isWord(toks[i], 'INSERT') || !isWord(toks[i + 1], 'INTO')) continue;
     let end = i + 2;
@@ -360,9 +355,66 @@ for (const file of files) {
       else if (depth === 0 && isPunct(toks[end], ';')) break;
       end += 1;
     }
-    insertCount += 1;
-    analyzeInsert(toks, i, end, rel, errors);
+    count += 1;
+    analyzeInsert(toks, i, end, rel, errs);
   }
+  return { count, errors: errs };
+}
+
+// ---- 自测：本门禁存在的原因就是 000011 那次「列数对、语义错」 --------------------
+function selftest() {
+  const checks = [];
+  const run = (name, sql, expect) => {
+    const r = scanSource(sql, `<selftest:${name}>`);
+    checks.push({ name, ...r, expect });
+  };
+
+  run('干净直插', "INSERT INTO core_permissions (code, resource, action, name, level) "
+    + "VALUES ('aps:material_plan:create', 'aps:material_plan', 'create', 'n', 1);", 0);
+
+  run('列数与值数不符', 'INSERT INTO demo (a, b, c) VALUES (1, 2);', 1);
+
+  run('000011 语义错位', "INSERT INTO core_permissions (code, resource, action, name, level) "
+    + "VALUES ('aps:material_plan:create', 'create', 'material_plancreate', 'n', 1);", 1);
+
+  const commented = scanSource("-- INSERT INTO demo (a, b) VALUES (1);\nSELECT 1;", '<selftest:注释>');
+  checks.push({ name: '注释里的 INSERT 不计', count: commented.count, expectCount: 0 });
+
+  const bad = [];
+  for (const c of checks) {
+    if (c.expectCount !== undefined) {
+      if (c.count !== c.expectCount) bad.push(`${c.name}：期望 0 条 INSERT，实际 ${c.count}`);
+      continue;
+    }
+    const ok = c.expect === 0 ? c.errors.length === 0 : c.errors.length > 0;
+    if (!ok) bad.push(`${c.name}：期望 ${c.expect === 0 ? '无错误' : '命中错误'}，实际 ${c.errors.length} 条 ${JSON.stringify(c.errors)}`);
+  }
+
+  if (bad.length) {
+    console.error('[Gate INSERT] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate INSERT] SELFTEST PASS：干净直插放行 / 列数不符命中 / 000011 语义错位命中 / 注释不误报');
+}
+
+if (process.argv.includes('--selftest')) {
+  selftest();
+  process.exit(0);
+}
+
+// ---- 主流程 -------------------------------------------------------------------
+const useChanged = process.argv.includes('--changed-only');
+collectDirs();
+const files = useChanged ? changedFiles() : listFiles();
+const errors = [];
+let insertCount = 0;
+
+for (const file of files) {
+  const rel = relative(ROOT, file);
+  const r = scanSource(readFileSync(file, 'utf8'), rel);
+  insertCount += r.count;
+  errors.push(...r.errors);
 }
 
 if (errors.length) {
