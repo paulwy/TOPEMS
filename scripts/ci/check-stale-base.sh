@@ -5,21 +5,84 @@
 #       远端 non-fast-forward rejected。本脚本在 cargo 门禁前先拦截旧 base。
 # 行为：fetch 最新远端 refs → 校验 origin/main 是 HEAD 的祖先 → 落后即拒绝。
 # 边界：fetch 失败（离线/网络）放行；origin/main 不存在（新仓库首推）放行。
+# 用法：
+#   bash scripts/ci/check-stale-base.sh            # 门禁本体
+#   bash scripts/ci/check-stale-base.sh --selftest  # 四态自证（假 git 注入）
 set -u
 
+GIT="${GIT_BIN:-git}"
+
+# 自证：用假 git 注入四种分支，证明「该放行的放行、该拦截的拦截」。
+# 断言四态：① fetch 失败→放行 ② origin/main 缺失→放行 ③ 是祖先→放行 ④ 落后→拦截。
+selftest() {
+  local tmp mode fails=0
+  tmp="$(mktemp -d)"
+  mkdir -p "$tmp/bin"
+  cat >"$tmp/bin/git" <<'EOS'
+#!/usr/bin/env bash
+case "${1:-}" in
+  fetch)
+    [ "${FAKE_GIT_MODE:-}" = "fetch-fail" ] && exit 1
+    exit 0
+    ;;
+  rev-parse)
+    [ "${FAKE_GIT_MODE:-}" = "no-origin" ] && exit 1
+    exit 0
+    ;;
+  merge-base)
+    [ "${FAKE_GIT_MODE:-}" = "behind" ] && exit 1
+    exit 0
+    ;;
+esac
+exit 1
+EOS
+  chmod +x "$tmp/bin/git"
+
+  check_case() {
+    local desc="$1" want="$2" got
+    FAKE_GIT_MODE="$mode" PATH="$tmp/bin:$PATH" "$BASH" "$0" >/dev/null 2>&1
+    got=$?
+    if [ "$got" -eq "$want" ]; then
+      printf '  ok   %s（rc=%s）\n' "$desc" "$got"
+    else
+      printf '  FAIL %s（期望 rc=%s，实际 rc=%s）\n' "$desc" "$want" "$got"
+      fails=$((fails + 1))
+    fi
+  }
+
+  mode="fetch-fail"; check_case "fetch 失败 → 放行" 0
+  mode="no-origin";  check_case "origin/main 缺失 → 放行" 0
+  mode="ok";         check_case "origin/main 是祖先 → 放行" 0
+  mode="behind";     check_case "落后 base → 拦截" 1
+
+  rm -rf "$tmp"
+  if [ "$fails" -ne 0 ]; then
+    printf 'SELFTEST FAIL（%s 项）\n' "$fails"
+    return 1
+  fi
+  printf 'SELFTEST PASS（四态：fetch 失败 / 无 origin / 祖先 / 落后）\n'
+  return 0
+}
+
+if [ "${1:-}" = "--selftest" ]; then
+  BASH="${BASH:-bash}"
+  selftest
+  exit $?
+fi
+
 # 1) 刷新远端 refs（只读，不影响工作区）；失败不阻断（离线场景放行）
-if ! git fetch origin --quiet 2>/dev/null; then
+if ! "$GIT" fetch origin --quiet 2>/dev/null; then
   echo "[stale-base] fetch origin 失败（离线？），跳过检查"
   exit 0
 fi
 
 # 2) origin/main 不存在（新仓库首次推送）→ 放行
-if ! git rev-parse --verify origin/main >/dev/null 2>&1; then
+if ! "$GIT" rev-parse --verify origin/main >/dev/null 2>&1; then
   exit 0
 fi
 
 # 3) 校验：origin/main 必须是 HEAD 的祖先（HEAD 包含远端全部提交）→ 放行
-if git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
+if "$GIT" merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
   exit 0
 fi
 
