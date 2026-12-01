@@ -28,6 +28,14 @@ vi.mock('@/components/templates/CrudPage', () => ({
   ),
 }));
 
+vi.mock('@/api/scm/allocationBatch', () => ({
+  allocationBatchApi: {
+    list: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    detail: vi.fn().mockResolvedValue({ success: true, data: null }),
+    verify: vi.fn().mockResolvedValue({ success: true, data: null }),
+  },
+}));
+
 vi.mock('@/schema-dsl/crudPageAdapter', () => ({
   createCrudPageAdapter: vi.fn(() => ({})),
 }));

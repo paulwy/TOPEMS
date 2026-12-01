@@ -14,6 +14,8 @@ import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog'
 import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
 import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialog';
 import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrityDialog';
+import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
+import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
 import PurchaseOrderTerminateDialog from '@/components/scm/PurchaseOrderTerminateDialog';
@@ -130,9 +132,23 @@ export default function ScmPurchaseOrderPage() {
   // T70：变更与终止剩余（仅执行中的订单）
   const [changeTarget, setChangeTarget] = useState<PurchaseOrder | null>(null);
   const [integrityOpen, setIntegrityOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
+  const { data: allocationBatches } = useQuery({
+    queryKey: ['scm', 'allocation-batches'],
+    queryFn: async () => {
+      const res = await allocationBatchApi.list(50);
+      return res.success ? (res.data ?? []) : [];
+    },
+  });
+  const batchAttention = useMemo(() => {
+    const rows = Array.isArray(allocationBatches) ? allocationBatches : [];
+    return rows.filter((b) => b.mismatchCount > 0 && b.status !== 'verified').length;
+  }, [allocationBatches]);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   // T71：空壳订单/金额不一致的体检结果，用来在页头给出提示条
@@ -257,6 +273,21 @@ export default function ScmPurchaseOrderPage() {
               </Alert>
             ) : null}
             <InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />
+            {batchAttention > 0 ? (
+              <Alert
+                severity='error'
+                icon={<ShieldAlert size={20} />}
+                onClick={() => setBatchOpen(true)}
+                sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
+              >
+                {i18n.t('scm.allocation_batch.k31', { count: batchAttention })}
+              </Alert>
+            ) : null}
+            <Stack direction='row' sx={{ justifyContent: 'flex-end', mb: 1 }}>
+              <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
+                {i18n.t('scm.allocation_batch.k0')}
+              </Button>
+            </Stack>
           </>
         }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
@@ -283,6 +314,10 @@ export default function ScmPurchaseOrderPage() {
           void queryClient.invalidateQueries();
         }}
       />
+
+      {batchOpen ? (
+        <AllocationBatchDialog open onClose={() => setBatchOpen(false)} />
+      ) : null}
 
       <PurchaseOrderIntegrityDialog
         open={integrityOpen}

@@ -643,6 +643,63 @@ pub async fn commit(
         ));
     }
 
+    // T83：批次与每行计划量落库，供「配额分单批次」核对（计划 vs 实下）。
+    let batch_insert = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.quota_allocation_batches
+            (id, tenant_id, material_code, material_name, requested_quantity,
+             total_quota, note, status, created_at, updated_at)
+        VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, 'draft', $8, $8)
+        "#
+    ))
+    .bind(group)
+    .bind(tenant)
+    .bind(&code)
+    .bind(&plan.material_name)
+    .bind(plan.quantity)
+    .bind(plan.total_quota)
+    .bind(plan.note.clone())
+    .bind(now)
+    .execute(&mut **txn)
+    .await;
+    if let Err(e) = batch_insert {
+        tracing::error!("配额分单批次落库失败: material={}, err={}", code, e);
+        return ApiResponse::from(TopemsError::internal("配额分单批次落库失败", e));
+    }
+
+    for order in &orders {
+        let line_insert = sqlx::query(only_own_schema_query!(
+            "scm",
+            r#"
+            INSERT INTO scm.quota_allocation_lines
+                (tenant_id, batch_id, supplier_id, supplier_name, quota_percentage,
+                 planned_quantity, order_id, order_number, created_at)
+            VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)
+            "#
+        ))
+        .bind(tenant)
+        .bind(group)
+        .bind(order.supplier_id)
+        .bind(&order.supplier_name)
+        .bind(order.quota_percentage)
+        .bind(order.quantity)
+        .bind(order.id)
+        .bind(&order.order_number)
+        .bind(now)
+        .execute(&mut **txn)
+        .await;
+        if let Err(e) = line_insert {
+            tracing::error!(
+                "配额分单明细落库失败: batch={}, order={}, err={}",
+                group,
+                order.order_number,
+                e
+            );
+            return ApiResponse::from(TopemsError::internal("配额分单明细落库失败", e));
+        }
+    }
+
     let txn_owned = guard.take();
     if let Some(t) = txn_owned {
         if let Err(e) = t.commit().await {

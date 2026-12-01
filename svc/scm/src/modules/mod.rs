@@ -7,6 +7,7 @@ use topems_shared_db::scope::Db;
 use topems_shared_event::event::EventPublisher;
 use topems_shared_event::redis::RedisCacheService;
 
+pub mod allocation_batch;
 pub mod analytics;
 pub mod audit;
 pub mod contract_execution;
@@ -148,6 +149,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(return_followup_closure::create_routes())
         .merge(quality_loss_ledger::create_routes())
         .merge(quota_allocation::create_routes())
+        .merge(allocation_batch::create_routes())
         .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
