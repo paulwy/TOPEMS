@@ -19,7 +19,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { RefreshCw, FileCheck } from 'lucide-react';
+import { RefreshCw, FileCheck, FileSignature } from 'lucide-react';
 import { contractCoverageApi } from '@/api/scm/contractCoverage';
 import type { CoverageAdvice, CoverageBoard } from '@/api/scm/contractCoverage';
 import { useTranslation } from 'react-i18next';
@@ -49,6 +49,7 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,6 +70,42 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
       void load();
     }
   }, [open, load]);
+
+  const draftOne = async (supplierId: string) => {
+    setDrafting(supplierId);
+    setErrorText(null);
+    setResult(null);
+    try {
+      const res = await contractCoverageApi.draftFromCoverage({ supplierId });
+      setResult(res.data?.hint ?? res.message ?? null);
+      await load();
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDrafting(null);
+    }
+  };
+
+  const draftAll = async () => {
+    setDrafting('__batch__');
+    setErrorText(null);
+    setResult(null);
+    try {
+      const res = await contractCoverageApi.draftBatch({});
+      const skipped = res.data?.skipped ?? [];
+      const base = res.data?.hint ?? res.message ?? null;
+      setResult(
+        skipped.length > 0
+          ? `${base}：${skipped.map((s) => `${s.supplierName}（${s.reason}）`).join('；')}`
+          : base
+      );
+      await load();
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : String(e));
+    } finally {
+      setDrafting(null);
+    }
+  };
 
   const attach = async (contractId: string, supplierId: string) => {
     setBusyKey(supplierId);
@@ -94,6 +131,17 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
             {t('scm.contract_coverage.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
+          <Button
+            size='small'
+            variant='outlined'
+            startIcon={<FileSignature size={14} />}
+            onClick={() => void draftAll()}
+            disabled={loading || drafting !== null || !board || board.rows.length === 0}
+          >
+            {drafting === '__batch__'
+              ? t('scm.contract_coverage.k18')
+              : t('scm.contract_coverage.k17')}
+          </Button>
           <Button
             size='small'
             variant='outlined'
@@ -197,6 +245,16 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
                                     : t('scm.contract_coverage.k13', {
                                         no: r.contracts[0].contractNo,
                                       })}
+                                </Button>
+                              ) : r.advice === 'signFramework' ? (
+                                <Button
+                                  size='small'
+                                  disabled={busyKey !== null || drafting !== null}
+                                  onClick={() => void draftOne(r.supplierId)}
+                                >
+                                  {drafting === r.supplierId
+                                    ? t('scm.contract_coverage.k19')
+                                    : t('scm.contract_coverage.k20')}
                                 </Button>
                               ) : (
                                 <Typography variant='caption' color='text.secondary'>

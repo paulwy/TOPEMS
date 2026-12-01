@@ -3106,5 +3106,9 @@
   "scm.contract_quota.level_watch": "快满了",
   "scm.contract_quota.level_over": "已超额",
   "scm.contract_quota.level_noQuota": "合同没填额",
-  "scm.contract_quota.level_expired": "合同已过期"
+  "scm.contract_quota.level_expired": "合同已过期",
+  "scm.contract_coverage.k17": "给该签框架的一次起草",
+  "scm.contract_coverage.k18": "起草中…",
+  "scm.contract_coverage.k19": "起草中…",
+  "scm.contract_coverage.k20": "起草框架合同"
 }

@@ -4007,5 +4007,9 @@
   "scm.contract_quota.level_watch": "Nearly full",
   "scm.contract_quota.level_over": "Over quota",
   "scm.contract_quota.level_noQuota": "No quota set",
-  "scm.contract_quota.level_expired": "Expired"
+  "scm.contract_quota.level_expired": "Expired",
+  "scm.contract_coverage.k17": "Draft frameworks for all",
+  "scm.contract_coverage.k18": "Drafting…",
+  "scm.contract_coverage.k19": "Drafting…",
+  "scm.contract_coverage.k20": "Draft framework"
 }

@@ -11,6 +11,7 @@ pub mod allocation_batch;
 pub mod analytics;
 pub mod audit;
 pub mod contract_coverage;
+pub mod contract_draft_from_coverage;
 pub mod contract_execution;
 pub mod contract_quota_guard;
 pub mod dashboard_kpi;
@@ -164,6 +165,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_mdm_status_sync::create_routes())
         .merge(purchase_contract::create_routes())
         .merge(contract_coverage::create_routes())
+        .merge(contract_draft_from_coverage::create_routes())
         .merge(contract_quota_guard::create_routes())
         .merge(contract_execution::create_routes())
         .merge(po_inbound::create_routes())

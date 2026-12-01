@@ -47,9 +47,56 @@ export interface AttachReceipt {
   hint: string;
 }
 
+export interface DraftResult {
+  supplierId: string;
+  supplierName: string;
+  contractId: string;
+  contractNo: string;
+  title: string;
+  totalAmount: number;
+  orderCount: number;
+  historicalAmount: number;
+  months: number;
+  bufferPercent: number;
+  expiryDate: string | null;
+  hint: string;
+}
+
+export interface DraftSkipped {
+  supplierId: string;
+  supplierName: string;
+  reason: string;
+}
+
+export interface DraftBatchResult {
+  created: DraftResult[];
+  skipped: DraftSkipped[];
+  hint: string;
+}
+
 export const contractCoverageApi = {
   board(): Promise<ApiResponse<CoverageBoard>> {
     return apiClient.scm.get<CoverageBoard>('/purchase-orders/contract-coverage');
+  },
+  draftFromCoverage(payload: {
+    supplierId: string;
+    months?: number;
+    bufferPercent?: number;
+  }): Promise<ApiResponse<DraftResult>> {
+    return apiClient.scm.post<DraftResult>(
+      '/purchase-contracts/draft-from-coverage',
+      payload
+    );
+  },
+  draftBatch(payload: {
+    supplierIds?: string[];
+    months?: number;
+    bufferPercent?: number;
+  } = {}): Promise<ApiResponse<DraftBatchResult>> {
+    return apiClient.scm.post<DraftBatchResult>(
+      '/purchase-contracts/draft-from-coverage-batch',
+      payload
+    );
   },
   attach(payload: {
     contractId: string;
