@@ -199,11 +199,11 @@ def collect_backend_routes() -> set[str]:
                         break
                 path = nest + literal(m)
                 full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
-                out.add(fold_dup(full))
+                out.add(full)
             for m in method_re.finditer(content):
                 path = literal(m)
                 full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
-                out.add(fold_dup(full))
+                out.add(full)
         return out
 
     routes: set[str] = set()
@@ -243,17 +243,6 @@ def extract_frontend_endpoints():
     eps = S.extract_endpoints()
     calls = eps[0] if isinstance(eps, tuple) else eps
     return [e for e in calls if len(e) >= 7]
-
-
-def fold_dup(p: str) -> str:
-    """折叠相邻重复段：/api/core/iam/iam/users → /api/core/iam/users（前端 path 已含子前缀时 base+path 双拼）。"""
-    segs = p.split("/")
-    out = []
-    for s in segs:
-        if out and s and out[-1] == s:
-            continue
-        out.append(s)
-    return "/".join(out)
 
 
 def collect_business_imports() -> set[str]:
@@ -320,7 +309,6 @@ def run(fail_on_gap: bool = True, as_json: bool = False, strict: bool = False) -
         cands = {full}
         if path.startswith("/api/"):
             cands.add(norm(path))          # path 本身即全路径（如 finance 文件内 /api/core/...）
-        cands.add(norm(fold_dup(real_base + path)))  # 双拼折叠
         if not strict and (svc, full) in KNOWN_MOUNTED_ENDPOINTS:
             continue  # 逐条实测锚点（默认模式）
         if not strict and (svc, full) in KNOWN_UNMOUNTED_ENDPOINTS:
