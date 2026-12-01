@@ -41,6 +41,7 @@
 | `~/TOPEMS-doubao`（`doubao/work`） | **含 2 个未提交改动**（`database/checksums.txt`、`scripts/dev/run-local-gates.sh`） | **豁免保留**，处理完改动后按规范摘除 |
 | `~/topems-window` | 干净 detached（a73b6bccb，2026-11-25 生产窗口用） | 2026-11-27 已移除 |
 | `/private/tmp/topems-push`、`…/topems-drill-head.*` | 临时/演练用，已无引用 | 2026-11-27 已移除 |
+| `~/TOPEMS/.worktrees/gov`（`gov/audit`） | 2026-12-01 建，治理线隔离工作树（脚本/审计文档/运维约定），`node_modules` 自带 1.7 G（符号链接到 pnpm store） | 治理线合回 main 后 `git worktree remove`；见 `worktree-isolation-2026-12-01.md` |
 
 被标记「豁免」的条目必须写在这里；没有登记的工作树一律视为可回收。
 
