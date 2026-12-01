@@ -11,6 +11,7 @@ import { CRM_PATHS } from '@/module-configs/crm/config';
 import { PageContainer } from '@/components/common';
 import { designTokens } from '@/theme/tokens';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatMoney } from '@/utils/format';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -56,14 +57,6 @@ const OpportunityDetailPage: React.FC = () => {
     customerQuery.data?.success && customerQuery.data.data ? customerQuery.data.data.name : '';
   const loading = opportunityQuery.isLoading;
   const errorMessage = opportunityQuery.isError ? t('crm.opportunityDetail.error_load') : undefined;
-
-  const formatMoney = (amount?: number) => {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-    }).format(amount);
-  };
 
   const formatDate = (date?: string) => {
     if (!date) return '-';
