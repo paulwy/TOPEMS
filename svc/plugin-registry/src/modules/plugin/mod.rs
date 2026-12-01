@@ -55,7 +55,10 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             &(prefix.to_string() + "/plugin/marketplace/categories"),
             get(marketplace::list_categories),
         )
-        .route(&(prefix.to_string() + "/plugin/plugins/{code}"), get(marketplace::get_plugin))
+        .route(
+            &(prefix.to_string() + "/plugin/plugins/{code}"),
+            get(marketplace::get_plugin),
+        )
         .route(
             &(prefix.to_string() + "/plugin/plugins/{plugin_id}/versions"),
             get(marketplace::get_plugin_versions),
@@ -112,7 +115,10 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             &(prefix.to_string() + "/plugin/tenant/{tenant_id}/available"),
             get(tenant_plugins::get_available_plugins),
         )
-        .route(&(prefix.to_string() + "/plugins/my"), get(tenant_plugins::list_my_plugins))
+        .route(
+            &(prefix.to_string() + "/plugins/my"),
+            get(tenant_plugins::list_my_plugins),
+        )
         .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:read",
         )));
@@ -187,7 +193,8 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Versioning ---
     let versioning_routes = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/versions/compare/{from_version}/{to_version}"),
+            &(prefix.to_string()
+                + "/plugin/plugins/{plugin_code}/versions/compare/{from_version}/{to_version}"),
             get(versioning::compare_plugin_versions),
         )
         .route(
@@ -329,7 +336,10 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- R4 registry marker (re-establishes `plugin` prefix in backendModuleSet
     // after B2 rename admin:plugin:*; never routed to in practice, scan-only) ---
     let plugin_prefix_marker = Router::new()
-        .route(&(prefix.to_string() + "/plugins/internal/marker"), get(|| async { "ok" }))
+        .route(
+            &(prefix.to_string() + "/plugins/internal/marker"),
+            get(|| async { "ok" }),
+        )
         .layer(axum::middleware::from_fn(require_permission(
             "plugin-registry:dashboard:read",
         )));
