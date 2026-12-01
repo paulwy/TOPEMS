@@ -3939,5 +3939,18 @@
   "scm.mdm_push.k15": "Test profile, skipped in auto batch",
   "scm.mdm_push.k16": "Ready to push",
   "scm.mdm_push.k17": "Push",
-  "scm.mdm_push.k18": "Close"
+  "scm.mdm_push.k18": "Close",
+  "scm.mdm_push.k19": "MDM sync",
+  "scm.mdm_align.k0": "Status alignment",
+  "scm.mdm_align.k1": "{{n}} mismatched",
+  "scm.mdm_align.k2": "{{n}} compared",
+  "scm.mdm_align.k3": "Supplier",
+  "scm.mdm_align.k4": "SCM status",
+  "scm.mdm_align.k5": "MDM status",
+  "scm.mdm_align.k6": "What to do",
+  "scm.mdm_align.k7": "Align",
+  "scm.mdm_align.k8": "Align all ({{n}})",
+  "scm.mdm_align.k9": "Aligning…",
+  "scm.mdm_align.k10": "Statuses match",
+  "scm.mdm_align.k11": "Absent"
 }

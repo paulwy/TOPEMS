@@ -99,6 +99,7 @@ pub mod supplier_exit;
 pub mod supplier_freeze;
 pub mod supplier_freeze_cost;
 pub mod supplier_material_seed;
+pub mod supplier_mdm_status_sync;
 pub mod supplier_mdm_sync;
 pub mod supplier_onboarding;
 pub mod supplier_product;
@@ -158,6 +159,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_material_seed::create_routes())
         .merge(supplier_readiness::create_routes())
         .merge(supplier_mdm_sync::create_routes())
+        .merge(supplier_mdm_status_sync::create_routes())
         .merge(purchase_contract::create_routes())
         .merge(contract_execution::create_routes())
         .merge(po_inbound::create_routes())

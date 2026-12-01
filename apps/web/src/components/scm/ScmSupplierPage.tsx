@@ -208,7 +208,7 @@ export default function ScmSupplierPage() {
           startIcon={<Layers size={16} />}
           onClick={() => setMdmPushOpen(true)}
         >
-          {t('scm.mdm_push.k0')}
+          {t('scm.mdm_push.k19')}
         </Button>
         <Button
           size='small'

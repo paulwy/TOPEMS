@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Divider,
   Paper,
   Stack,
   Table,
@@ -23,6 +24,8 @@ import {
 import { Layers, RefreshCw } from 'lucide-react';
 import { supplierMdmSyncApi } from '@/api/scm/supplierMdmSync';
 import type { MdmGapBoard, MdmPushBatchReceipt } from '@/api/scm/supplierMdmSync';
+import { supplierMdmStatusApi } from '@/api/scm/supplierMdmStatus';
+import type { DriftBoard } from '@/api/scm/supplierMdmStatus';
 import { useTranslation } from 'react-i18next';
 
 interface SupplierMdmPushDialogProps {
@@ -31,28 +34,33 @@ interface SupplierMdmPushDialogProps {
 }
 
 /**
- * 补推 MDM（T130）
+ * MDM 同步（T130 + T131）
  *
- * 供应商列表页读 MDM，准入建档只写 SCM —— 新供应商建完在列表里搜不到。
- * 这里把「SCM 有、MDM 没有」的挑出来，勾一批推过去。
+ * 供应商列表页读 MDM，SCM 这边建档、停用、冻结都只写自己那张表。两头都要对：
+ * 上面补「SCM 有 MDM 没有」的，下面修「状态对不上」的。
  */
 export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPushDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<MdmGapBoard | null>(null);
+  const [drift, setDrift] = useState<DriftBoard | null>(null);
   const [loading, setLoading] = useState(false);
-  const [pushing, setPushing] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [result, setResult] = useState<MdmPushBatchReceipt | null>(null);
+  const [alignMsg, setAlignMsg] = useState<string | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setErrorText(null);
     try {
-      const res = await supplierMdmSyncApi.gap();
-      const next = res.data ?? null;
+      const [gapRes, driftRes] = await Promise.all([
+        supplierMdmSyncApi.gap(),
+        supplierMdmStatusApi.drift(),
+      ]);
+      const next = gapRes.data ?? null;
       setBoard(next);
-      // 默认勾上「能推、又不像是测试档案」的那些
+      setDrift(driftRes.data ?? null);
       setPicked((next?.rows ?? []).filter((r) => r.ready && !r.autoSkip).map((r) => r.supplierId));
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : String(e));
@@ -64,6 +72,7 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
   useEffect(() => {
     if (open) {
       setResult(null);
+      setAlignMsg(null);
       void load();
     }
   }, [open, load]);
@@ -71,6 +80,7 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
   const rows = board?.rows ?? [];
   const pushable = useMemo(() => rows.filter((r) => r.ready), [rows]);
   const allPicked = pushable.length > 0 && picked.length === pushable.length;
+  const fixable = useMemo(() => (drift?.rows ?? []).filter((r) => r.fixable), [drift]);
 
   const toggle = (id: string) => {
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -82,7 +92,7 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
 
   const pushSelected = async () => {
     if (picked.length === 0) return;
-    setPushing(true);
+    setBusy(true);
     setErrorText(null);
     try {
       const res = await supplierMdmSyncApi.pushBatch(picked);
@@ -91,12 +101,12 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : String(e));
     } finally {
-      setPushing(false);
+      setBusy(false);
     }
   };
 
   const pushOne = async (idOrNo: string) => {
-    setPushing(true);
+    setBusy(true);
     setErrorText(null);
     try {
       const res = await supplierMdmSyncApi.pushOne(idOrNo);
@@ -115,7 +125,37 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : String(e));
     } finally {
-      setPushing(false);
+      setBusy(false);
+    }
+  };
+
+  const alignAll = async () => {
+    setBusy(true);
+    setErrorText(null);
+    setAlignMsg(null);
+    try {
+      const res = await supplierMdmStatusApi.alignBatch();
+      setAlignMsg(res.data?.hint ?? res.message ?? null);
+      await load();
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const alignOne = async (idOrNo: string) => {
+    setBusy(true);
+    setErrorText(null);
+    setAlignMsg(null);
+    try {
+      const res = await supplierMdmStatusApi.alignOne(idOrNo);
+      setAlignMsg(res.data?.hint ?? res.message ?? null);
+      await load();
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -125,7 +165,7 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
         <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
           <Layers size={18} />
           <Typography variant='h6' sx={{ fontWeight: 600 }}>
-            {t('scm.mdm_push.k0')}
+            {t('scm.mdm_push.k19')}
           </Typography>
           <Box sx={{ flex: 1 }} />
           <Button
@@ -133,7 +173,7 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
             variant='outlined'
             startIcon={<RefreshCw size={14} />}
             onClick={() => void load()}
-            disabled={loading || pushing}
+            disabled={loading || busy}
           >
             {t('scm.mdm_push.k1')}
           </Button>
@@ -190,12 +230,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                   <Button
                     size='small'
                     variant='contained'
-                    disabled={picked.length === 0 || pushing}
+                    disabled={picked.length === 0 || busy}
                     onClick={() => void pushSelected()}
                   >
-                    {pushing
-                      ? t('scm.mdm_push.k5')
-                      : t('scm.mdm_push.k6', { n: picked.length })}
+                    {busy ? t('scm.mdm_push.k5') : t('scm.mdm_push.k6', { n: picked.length })}
                   </Button>
                 </Stack>
 
@@ -277,10 +315,109 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                             <TableCell>
                               <Button
                                 size='small'
-                                disabled={!r.ready || pushing}
+                                disabled={!r.ready || busy}
                                 onClick={() => void pushOne(r.supplierId)}
                               >
                                 {t('scm.mdm_push.k17')}
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </>
+            ) : null}
+
+            <Divider sx={{ my: 1 }} />
+
+            {drift ? (
+              <>
+                <Alert severity={drift.drifted > 0 ? 'warning' : 'success'}>{drift.hint}</Alert>
+                {alignMsg ? <Alert severity='info'>{alignMsg}</Alert> : null}
+                <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
+                    {t('scm.mdm_align.k0')}
+                  </Typography>
+                  <Chip
+                    size='small'
+                    color='warning'
+                    variant='outlined'
+                    label={t('scm.mdm_align.k1', { n: drift.drifted })}
+                  />
+                  <Chip
+                    size='small'
+                    variant='outlined'
+                    label={t('scm.mdm_align.k2', { n: drift.compared })}
+                  />
+                  <Box sx={{ flex: 1 }} />
+                  <Button
+                    size='small'
+                    variant='contained'
+                    disabled={fixable.length === 0 || busy}
+                    onClick={() => void alignAll()}
+                  >
+                    {busy ? t('scm.mdm_align.k9') : t('scm.mdm_align.k8', { n: fixable.length })}
+                  </Button>
+                </Stack>
+
+                <TableContainer component={Paper} variant='outlined'>
+                  <Table size='small'>
+                    <TableHead>
+                      <TableRow>
+                        <TableCell>{t('scm.mdm_align.k3')}</TableCell>
+                        <TableCell>{t('scm.mdm_align.k4')}</TableCell>
+                        <TableCell>{t('scm.mdm_align.k5')}</TableCell>
+                        <TableCell>{t('scm.mdm_align.k6')}</TableCell>
+                        <TableCell width={96} />
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {drift.rows.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5}>
+                            <Typography variant='body2' color='text.secondary'>
+                              {t('scm.mdm_align.k10')}
+                            </Typography>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        drift.rows.map((r) => (
+                          <TableRow key={r.supplierId} hover>
+                            <TableCell>
+                              <Typography variant='body2'>{r.supplierName}</Typography>
+                              <Typography variant='caption' color='text.secondary'>
+                                {r.supplierNo || t('scm.mdm_push.k12')}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size='small'
+                                variant='outlined'
+                                label={r.scmStatus}
+                                sx={{ width: 'fit-content' }}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size='small'
+                                color={r.fixable ? 'warning' : 'default'}
+                                variant='outlined'
+                                label={r.mdmStatus ?? t('scm.mdm_align.k11')}
+                                sx={{ width: 'fit-content' }}
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Typography variant='caption'>{r.hint}</Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Button
+                                size='small'
+                                disabled={!r.fixable || busy}
+                                onClick={() => void alignOne(r.supplierId)}
+                              >
+                                {t('scm.mdm_align.k7')}
                               </Button>
                             </TableCell>
                           </TableRow>

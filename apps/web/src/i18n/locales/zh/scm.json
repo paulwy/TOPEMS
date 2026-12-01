@@ -3038,5 +3038,18 @@
   "scm.mdm_push.k15": "测试档案，自动批量不推",
   "scm.mdm_push.k16": "可以推",
   "scm.mdm_push.k17": "推这家",
-  "scm.mdm_push.k18": "关闭"
+  "scm.mdm_push.k18": "关闭",
+  "scm.mdm_push.k19": "MDM 同步",
+  "scm.mdm_align.k0": "状态对齐",
+  "scm.mdm_align.k1": "{{n}} 家对不上",
+  "scm.mdm_align.k2": "比了 {{n}} 家",
+  "scm.mdm_align.k3": "供应商",
+  "scm.mdm_align.k4": "SCM 状态",
+  "scm.mdm_align.k5": "MDM 状态",
+  "scm.mdm_align.k6": "该怎么处理",
+  "scm.mdm_align.k7": "对齐这家",
+  "scm.mdm_align.k8": "全部对齐（{{n}} 家）",
+  "scm.mdm_align.k9": "对齐中…",
+  "scm.mdm_align.k10": "两边状态都对得上",
+  "scm.mdm_align.k11": "MDM 没有"
 }
