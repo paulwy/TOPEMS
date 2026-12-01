@@ -547,6 +547,7 @@ pub async fn list_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
         ORDER BY priority DESC, created_at DESC
@@ -1024,6 +1025,7 @@ pub async fn get_unread_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND is_read = FALSE
           AND ($2::text IS NULL OR notification_type = $2)
         ORDER BY priority DESC, created_at DESC
@@ -1744,6 +1746,7 @@ pub async fn get_notification_stats(
                SUM(CASE WHEN is_read = FALSE THEN 1 ELSE 0 END) as unread_count
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
         GROUP BY notification_type
         ORDER BY count DESC
         "#
@@ -2097,6 +2100,7 @@ pub async fn list_archived_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND is_archived = TRUE
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)

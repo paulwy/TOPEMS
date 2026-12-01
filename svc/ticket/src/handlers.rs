@@ -268,8 +268,9 @@ impl TicketService {
               AND ($6::uuid IS NULL OR reporter_id = $6)
               AND ($7::text IS NULL OR source_service = $7)
               AND ($8::text IS NULL OR source_business_id = $8)
-              AND ($9::text IS NULL OR ticket_no ILIKE '%' || $9 || '%' OR title ILIKE '%' || $9 || '%'
-                   OR description ILIKE '%' || $9 || '%')
+              AND ($9::bool IS NULL OR (sla_due_at IS NOT NULL AND sla_due_at < NOW() AND status NOT IN ('resolved', 'closed', 'cancelled')) = $9)
+              AND ($10::text IS NULL OR ticket_no ILIKE '%' || $10 || '%' OR title ILIKE '%' || $10 || '%'
+                   OR description ILIKE '%' || $10 || '%')
             "#,
         )
         .bind(tenant_id)
@@ -280,6 +281,7 @@ impl TicketService {
         .bind(query.reporter_id)
         .bind(&query.source_service)
         .bind(&query.source_business_id)
+        .bind(query.sla_breached)
         .bind(&query.q)
         .fetch_one(&mut scope)
         .await?;

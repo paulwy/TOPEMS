@@ -96,6 +96,23 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/channels/{id}/metrics",
             admin_only(get(notification::get_channel_metrics)),
+        )
+        // 个人通知偏好（仅认证，非管理类）
+        .route(
+            "/notification/preferences",
+            get(notification::get_preferences),
+        )
+        .route(
+            "/notification/preferences/categories",
+            get(notification::get_category_preferences),
+        )
+        .route(
+            "/notification/preferences/quiet-hours",
+            get(notification::get_quiet_hours),
+        )
+        .route(
+            "/notification/preferences/defaults",
+            get(notification::get_default_preferences),
         );
 
     // ===== 通知写入路由（个人类仅需认证；管理类挂 admin_only） =====
@@ -187,6 +204,31 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/channels/{id}/test",
             admin_only(post(notification::test_channel)),
+        )
+        // 个人通知偏好写入（仅认证，非管理类）
+        .route(
+            "/notification/preferences",
+            put(notification::update_preferences),
+        )
+        .route(
+            "/notification/preferences/categories/{category}",
+            put(notification::update_category_preference),
+        )
+        .route(
+            "/notification/preferences/global-mute",
+            post(notification::set_global_mute),
+        )
+        .route(
+            "/notification/preferences/global-mute",
+            delete(notification::cancel_global_mute),
+        )
+        .route(
+            "/notification/preferences/quiet-hours",
+            put(notification::update_quiet_hours),
+        )
+        .route(
+            "/notification/preferences/reset",
+            post(notification::reset_preferences),
         );
 
     // ===== IM 路由（需要认证） =====
