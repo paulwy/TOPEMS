@@ -75,7 +75,7 @@
 | 层 | 结论 | 依据 |
 |---|---|---|
 | HTTP 路由层（303 端点） | 可退役 | 前端/其他服务引用 0；生产 nginx 全部指向 8099，8063 无入站 |
-| 模块函数（19 模块 / 30,807 行） | **可删（16 个内存态模块）** | 16 个 Reserved 模块零使用者（编译器定论）；`graphql_*` 与 `schema_versioning` 有活引用，保留 |
+| 模块函数（19 模块 / 30,807 行） | **已删（16 个内存态模块）** | 16 个 Reserved 模块零使用者（编译器定论）；`graphql_*` 与 `schema_versioning` 有活引用，保留 |
 | portal 进程（8063） | 待确认后退役 | 唯一活端点 `/api/portal/graphql` 已由 server 嵌入态覆盖；前置仍是「部署环境无外部直连 8063」 |
 
 删路由的影响面是可评估的：`.route()` 共 311 条 + 对应 handler 包装，`cargo check` 与
@@ -307,7 +307,7 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 2. ~~其余 16 个内存态模块的写入链路~~：**已定论（2026-12-01）**。`#[deprecated]` 探针 + 移除后编译双判据：
    16 个模块零外部使用者，写入链路只剩已删的 311 条 REST 路由；此前「有跨模块调用」与「GraphQL 复用」两条结论
    都是同名假阳性 + `allow(dead_code)` + glob 导入的组合误判。工具 `scripts/probe-portal-writer-callers.py`，
-   证据 `docs/architecture/portal-memory-store-writer-chains-2026-12-01.md`。处置选项 A（整目录删除）待拍板。
+   证据 `docs/architecture/portal-memory-store-writer-chains-2026-12-01.md`。用户当日拍板方案 A，已执行：16 个模块文件 + 16 行 `pub mod` + 49 行空导入已删除，`cargo check`/`cargo test`/门禁看板全部通过（见该文档「处置」节）。
 3. GraphQL 复用边界：删路由后 `cargo check -p topems-portal --all-targets` 零告警，说明模块函数
    与 import 仍被引用；但 `topems-portal` 是 lib crate，`pub fn` 本身不触发 dead_code，
    所以「零告警」只否证了「导入整段失效」，不等于每个 handler 都被 GraphQL 调用。

@@ -82,19 +82,30 @@ schema_versioning::init_schema_versioning  ←  modules/graphql_schema_builder.r
 三者叠加，得到「cargo check 干净 = 被 GraphQL 复用」这个错误推断。正确的判据只有两个：
 **符号级的 deprecated 探针**，和**移除后的编译结果**。
 
-## 处置选项
+## 处置：方案 A 已执行（2026-12-01）
 
-| 方案 | 动作 | 影响 | 回滚 |
-|---|---|---|---|
-| A（推荐） | 删 16 个模块文件 + 3 个 graphql 文件里的 65 行空导入 | portal 少 28,639 行；`cargo check`/门禁/看板行为不变 | `git revert` 即可恢复，代码留在 git 历史 |
-| B | 保留文件，把 `#![allow(dead_code)]` 换成 `#[cfg(feature = "reserved-v5x")]` | 未启用模块不进编译，`cargo check` 能看见「有人偷用」 | 改一遍属性即可 |
-| C | 不动 | 死代码继续参与编译、继续误导后续审计 | - |
+```text
+删除 svc/portal/src/modules/{16 个模块}.rs                28,639 行
+删除 modules/mod.rs 里 16 行 pub mod
+删除 graphql_mutation_admin/impls/subscription_impls 里 49 行 use crate::modules::<m>::*;
+保留 modules/schema_versioning/（唯一活模块）
+```
 
-A 与 B 的差别只在「代码是否留在工作树」：A 让仓库变小、审计口径干净；B 保留现场但要长期维护 feature 门。
-两者都不影响运行——这些模块今天就没有任何调用方。
+验证（删除后全部通过）：
 
-**前置条件对 A 不成立也不会翻车**：唯一的外部入口是 `/api/portal/graphql`（由 server 嵌入态提供），
-而它不经过这 16 个模块。`schema_versioning` 被 `graphql_schema_builder` 调用，不在此列，保留。
+| 检查 | 结果 |
+|---|---|
+| `cargo check -p topems-portal --all-targets` | rc=0，0 error，0 warning |
+| `cargo test -p topems-portal --all-targets` | 38 passed，0 failed（含 `retired_routes` 探针） |
+| `scripts/audit-memory-store-endpoints.py --check` | PASS（17 模块 REST 路由 0 残留，挂回即红仍生效） |
+| `scripts/audit-portal-frontend-coverage.mjs --gate` | PASS（未接 64 = 基线 64） |
+| 门禁看板 `--skip-heavy` | 50 条红 0 条 |
+
+回滚方式：`git revert <commit>`；删除的文件都在 git 历史里，无数据损失。
+`schema_versioning` 未动——它被 `graphql_schema_builder::init_schema_versioning` 调用，是唯一有活引用的模块。
+
+**业务含义**：V52–V60 那批「Reserved 待业务接入」的网关/联邦/优化模块，从今天起需要重新开发才能启用；
+如果哪天要启用，从 git 历史取回对应文件 + 恢复 `pub mod` 与导入即可。
 
 ## 复跑
 
