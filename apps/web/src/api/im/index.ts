@@ -104,6 +104,10 @@ export const imApi = {
   createChatMessage: async (data: CreateChatMessageRequest): Promise<ApiResponse<ChatMessage>> => {
     return apiClient.im.post<ChatMessage>(`/rooms/${data.chat_id}/messages`, data);
   },
+  // 标记房间已读：回写成员表 last_read_at，后端广播 op=read 事件（一期未读数二期）。
+  markChatRoomRead: async (chatId: string): Promise<ApiResponse<unknown>> => {
+    return apiClient.im.post<unknown>(`/rooms/${chatId}/read`);
+  },
   updateChatMessage: async (id: string, content: string): Promise<ApiResponse<ChatMessage>> => {
     return apiClient.im.put<ChatMessage>(`/messages/${id}`, {
       content,

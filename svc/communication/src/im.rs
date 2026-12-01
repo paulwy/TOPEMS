@@ -882,6 +882,7 @@ pub async fn mark_messages_read(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
 ) -> Json<serde_json::Value> {
     let c = match im_ctx(&claims) {
@@ -901,7 +902,24 @@ pub async fn mark_messages_read(
         return fail(e);
     }
     match svc::mark_read(conn, room_id, c.user_id).await {
-        Ok(v) => ok(v, "已读"),
+        Ok(v) => {
+            // 提交后发布 ImMessageEvent(op=read)：通知同房间其他成员刷新已读/未读；
+            // 整室已读无单条消息 id，message_id 置 nil，reader_id 为阅读人。
+            let event_payload = ImMessageEventPayload {
+                tenant_id: Some(c.tenant_id),
+                op: "read".to_string(),
+                room_id,
+                message_id: Uuid::nil(),
+                sender_id: None,
+                sender_name: None,
+                content: String::new(),
+                message_type: "read".to_string(),
+                created_at: chrono::Utc::now(),
+                reader_id: Some(c.user_id),
+            };
+            crate::im_event::publish_im_message(&publisher, event_payload);
+            ok(v, "已读")
+        }
         Err(e) => fail(e),
     }
 }

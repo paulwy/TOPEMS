@@ -139,6 +139,8 @@ export const ChatPage: React.FC = () => {
         void queryClient.invalidateQueries({ queryKey: ['im-rooms'] });
         return;
       }
+      // op=read 为已读回执，一期不产生气泡；未读数增量留二期。
+      if (frame.op === 'read') return;
       mergeIntoMessages(roomId, frameToChatMessage(frame));
     },
     [queryClient, mergeIntoMessages]
@@ -160,6 +162,13 @@ export const ChatPage: React.FC = () => {
     subscribeRoom(activeRoomId);
     return () => leaveRoom();
   }, [activeRoomId, subscribeRoom, leaveRoom]);
+
+  // 进入/切换房间后上报已读（fire-and-forget，失败不阻塞消息流）；后端回写
+  // last_read_at 并广播 op=read 事件，同房间其他成员据此刷新已读/未读。
+  useEffect(() => {
+    if (!activeRoomId) return;
+    imApi.markChatRoomRead(activeRoomId).catch(() => {});
+  }, [activeRoomId]);
 
   const messagesQuery = useQuery<ChatMessage[]>({
     queryKey: ['im-messages', activeRoomId],
