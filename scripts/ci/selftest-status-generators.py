@@ -58,6 +58,51 @@ def _mutate_candidates(path: str) -> str:
     return f"候选 SQL 首个值加后缀（{new[m.start(1):m.end(1)][:40]}…）"
 
 
+
+def _dump(path: str, data) -> None:
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=1)
+
+
+def _mutate_liveness(path: str) -> str:
+    """把 code_ready 里的表挪进 untouched：它的代码写入就在仓库里，判据应立刻发现。"""
+    data = json.load(open(path, encoding="utf-8"))
+    ready = data.get("code_ready") or []
+    if not ready:
+        raise SystemExit("liveness 快照里 code_ready 为空，变异方式需要更新")
+    probe = ready[0]
+    data["untouched"] = list(data.get("untouched") or []) + [probe]
+    _dump(path, data)
+    return f"把 code_ready 的 {probe} 挪进 untouched"
+
+
+def _mutate_undecided(path: str) -> str:
+    data = json.load(open(path, encoding="utf-8"))
+    row = next((c for c in data["columns"] if c.get("verdict") == "unreferenced"), None)
+    if row is None:
+        raise SystemExit("undecided 快照里没有 unreferenced 列，变异方式需要更新")
+    old = row["key"]
+    row["key"] = "bogus.probe.status"
+    _dump(path, data)
+    return f"unreferenced 列 {old} 改名成不存在的列"
+
+
+def _mutate_frozen(path: str) -> str:
+    data = json.load(open(path, encoding="utf-8"))
+    row = data["columns"][0]
+    old = row.get("semantics")
+    row["semantics"] = "terminal"
+    _dump(path, data)
+    return f"{row['key']} 从 {old} 改判 terminal（SQL 里没有它的约束）"
+
+
+def _mutate_add_row(path: str) -> str:
+    data = json.load(open(path, encoding="utf-8"))
+    data.setdefault("rows", []).append({"key": "bogus.probe.status"})
+    _dump(path, data)
+    return "追加一条不存在的列（列集合应与上游重算一致）"
+
+
 CASES = [
     {
         "name": "status-evidence",
@@ -76,6 +121,48 @@ CASES = [
         "target": "migrations_deferred/20261203000001_status_check_candidates.sql",
         "cmd": ["python3", "scripts/gen-status-check-candidates.py", "--check"],
         "mutate": _mutate_candidates,
+    },
+    {
+        "name": "status-liveness",
+        "target": "docs/database/status-liveness-2026-11-30.json",
+        "cmd": ["python3", "scripts/audit-status-liveness.py", "--check"],
+        "mutate": _mutate_liveness,
+    },
+    {
+        "name": "status-undecided",
+        "target": "docs/database/status-undecided-2026-11-30.json",
+        "cmd": ["python3", "scripts/gen-status-undecided-report.py", "--check"],
+        "mutate": _mutate_undecided,
+    },
+    {
+        "name": "status-frozen",
+        "target": "docs/database/status-frozen-candidates-2026-11-30.json",
+        "cmd": ["python3", "scripts/gen-status-frozen-candidates.py", "--check"],
+        "mutate": _mutate_frozen,
+    },
+    {
+        "name": "status-sibling",
+        "target": "docs/database/status-sibling-vocabulary-2026-11-30.json",
+        "cmd": ["python3", "scripts/audit-status-sibling-vocabulary.py", "--check"],
+        "mutate": _mutate_add_row,
+    },
+    {
+        "name": "status-scope",
+        "target": "docs/database/status-confirm-scope-2026-11-30.json",
+        "cmd": ["python3", "scripts/gen-status-confirm-scope.py", "--check"],
+        "mutate": _mutate_add_row,
+    },
+    {
+        "name": "status-confirm",
+        "target": "docs/database/status-business-confirm-2026-11-30.json",
+        "cmd": ["python3", "scripts/gen-status-business-confirm.py", "--check"],
+        "mutate": _mutate_add_row,
+    },
+    {
+        "name": "status-input",
+        "target": "docs/database/status-input-tasks-2026-11-30.json",
+        "cmd": ["python3", "scripts/gen-status-input-tasks.py", "--check"],
+        "mutate": _mutate_add_row,
     },
 ]
 
