@@ -30,9 +30,9 @@ const GENERATED = path.join(THEME_DIR, 'generated-tokens.css');
 const REDESIGN = path.join(THEME_DIR, 'redesign-tokens.css');
 const BASELINE = path.join(rootDir, 'scripts/ci/token-layer-conflicts.json');
 
-/** 抽出 css 文本中的 `--name: value;` 映射（同名取最后一次声明，符合 CSS 层叠） */
-function parseVars(file) {
-  const text = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+/** 抽出 css 文本中的 `--name: value;` 映射（同名取最后一次声明，符合 CSS 层叠；整段注释先剥离） */
+function parseVarsText(text) {
+  text = text.replace(/\/\*[\s\S]*?\*\//g, '');
   const map = new Map();
   const re = /(--[\w-]+)\s*:\s*([^;]+);/g;
   let m;
@@ -40,6 +40,45 @@ function parseVars(file) {
     map.set(m[1], m[2].replace(/\s+/g, ' ').trim());
   }
   return map;
+}
+
+function parseVars(file) {
+  return parseVarsText(fs.readFileSync(file, 'utf8'));
+}
+
+/** 两段 CSS 文本的同名变量取值差异 */
+function diffLayers(textA, textB) {
+  const a = parseVarsText(textA);
+  const b = parseVarsText(textB);
+  const shared = [...a.keys()].filter((k) => b.has(k)).sort();
+  const conflicts = [];
+  for (const name of shared) {
+    if (a.get(name) !== b.get(name)) conflicts.push({ name, generated: a.get(name), redesign: b.get(name) });
+  }
+  return { sizeA: a.size, sizeB: b.size, shared, conflicts };
+}
+
+// ---------------------------------------------------------------- selftest
+// 判据：只抓「两层都声明了同名变量且取值不同」。同名同值、单层独有、注释里的声明都不算。
+if (process.argv.slice(2).includes('--selftest')) {
+  const cases = [
+    ['同名同值不冲突', ':root{--a:1px;--b:red;}', ':root{--a:1px;--b:red;}', 0],
+    ['同名异值冲突', ':root{--a:1px;}', ':root{--a:2px;}', 1],
+    ['只在一层出现不冲突', ':root{--a:1px;--only:blue;}', ':root{--a:1px;}', 0],
+    ['注释里的声明不算', ':root{--a:1px;}', ':root{--a:1px;/* --a:9px; */}', 0],
+  ];
+  const bad = [];
+  for (const [label, ta, tb, want] of cases) {
+    const got = diffLayers(ta, tb).conflicts.length;
+    if (got !== want) bad.push(`${label}：期望 ${want} 条冲突，实际 ${got} 条`);
+  }
+  if (bad.length) {
+    console.error('[Gate TOKEN-LAYERS] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate TOKEN-LAYERS] SELFTEST PASS：同值放行 / 异值命中 / 单层独有放过 / 注释不计数');
+  process.exit(0);
 }
 
 const generated = parseVars(GENERATED);

@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-const rootDir = process.cwd();
+const argv = process.argv.slice(2);
+const rootIdx = argv.indexOf('--root');
+/** 扫描根：默认当前工作目录（pre-push 从仓库根跑）；--root 供 --selftest 指向临时 fixture */
+let rootDir = rootIdx >= 0 && argv[rootIdx + 1] ? path.resolve(argv[rootIdx + 1]) : process.cwd();
 const scanRoots = ['apps/web/src'];
 const strict = process.argv.includes('--strict');
 const gate = process.argv.includes('--gate');
@@ -166,12 +169,57 @@ function collectFindings(filePath) {
   return findings;
 }
 
-const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
-const findings = files.flatMap(collectFindings);
-const grouped = findings.reduce((acc, finding) => {
-  acc[finding.rule] = (acc[finding.rule] || 0) + 1;
-  return acc;
-}, {});
+function runScan() {
+  const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
+  const findings = files.flatMap(collectFindings);
+  const grouped = findings.reduce((acc, finding) => {
+    acc[finding.rule] = (acc[finding.rule] || 0) + 1;
+    return acc;
+  }, {});
+  return { files, findings, grouped };
+}
+
+// ---------------------------------------------------------------- selftest
+// 判据：硬编码色/间距要命中，但四类必须放过——
+//   var(--token, fallback) 的兜底值、块注释里的示例值、allowedFiles 里的定义源、纯 token 引用。
+if (argv.includes('--selftest')) {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'design-tokens-selftest-'));
+  const bad = [];
+  const write = (rel, body) => {
+    const abs = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, body, 'utf8');
+  };
+  try {
+    write('apps/web/src/pages/clean.tsx', 'const s = { color: "var(--fc-primary, #abc)" };\n');
+    write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
+    write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
+    write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
+
+    rootDir = tmp;
+    const { findings, grouped } = runScan();
+    const byFile = (name) => findings.filter((f) => f.file.endsWith(name));
+
+    if (byFile('clean.tsx').length) bad.push(`var() 兜底值误报：${byFile('clean.tsx')[0].sample}`);
+    if (!grouped['hardcoded-color']) bad.push('硬编码色 #123456 未命中');
+    if (!grouped['fixed-px-spacing']) bad.push('固定 px 间距未命中');
+    if (byFile('comment.tsx').length) bad.push(`块注释里的示例值误报：${byFile('comment.tsx')[0].sample}`);
+    if (findings.some((f) => f.file.endsWith('theme/tokens.ts')))
+      bad.push('allowedFiles 里的 token 定义源被误报');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  if (bad.length) {
+    console.error('[Gate DESIGN-TOKENS] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码命中 / var 兜底·注释·定义源放过');
+  process.exit(0);
+}
+
+const { files, findings, grouped } = runScan();
 
 console.log('========================================');
 console.log('Design Token 自动化扫描');
