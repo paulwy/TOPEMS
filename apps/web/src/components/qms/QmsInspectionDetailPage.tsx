@@ -28,6 +28,7 @@ import { StatusBadge } from '@/components/qms/StatusBadge';
 import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
 import { DetailPageTemplate } from '@/components/templates';
 import { QMS_PATHS } from '@/module-configs/qms/config';
+import { formatNumber } from '@/utils/format';
 import i18n from '@/i18n';
 
 export default function QmsInspectionDetailPage() {
@@ -144,7 +145,7 @@ export default function QmsInspectionDetailPage() {
     },
     {
       label: i18n.t('qms.qms_inspection_detail_page.k13'),
-      value: `${inspection.qualification_rate ?? 0}%`,
+      value: `${formatNumber(inspection.qualification_rate, 1)}%`,
     },
     { label: i18n.t('qms.qms_inspection_detail_page.k14'), value: inspection.result ?? '-' },
     {
