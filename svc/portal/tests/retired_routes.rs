@@ -49,8 +49,9 @@ async fn router_builds_after_retirement() {
         "JWT_REFRESH_SECRET",
         "test-only-refresh-secret-0123456789abcdef0123456789",
     );
+    // 禁止回退到任何真实库：未显式注入即失败，避免测试误连生产 DSN。
     let dsn = std::env::var("TOPEMS_TEST_DSN")
-        .unwrap_or_else(|_| "postgres:///topems_prod?host=/tmp".to_string());
+        .expect("TOPEMS_TEST_DSN 未设置：集成测试必须显式注入测试库 DSN");
     let pool = PgPoolOptions::new()
         .max_connections(1)
         .connect_lazy(&dsn)
