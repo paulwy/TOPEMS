@@ -24,8 +24,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORTAL_SRC = path.join(ROOT, 'svc/portal/src');
-const WEB_SRC = path.join(ROOT, 'apps/web/src');
 const BASELINE = path.join(ROOT, 'scripts/ci/portal-frontend-coverage-baseline.json');
 
 const args = process.argv.slice(2);
@@ -46,8 +44,8 @@ function walk(dir, exts, out = []) {
 }
 
 /** 从 portal 源码提取挂载的路由（embedded.rs 是唯一挂载点） */
-function extractPortalRoutes() {
-  const file = path.join(PORTAL_SRC, 'embedded.rs');
+function extractPortalRoutes(portalSrc) {
+  const file = path.join(portalSrc, 'embedded.rs');
   const text = fs.readFileSync(file, 'utf8');
   const routes = new Set();
   const re = /\.route\(\s*\n?\s*"([^"]+)"/g;
@@ -71,8 +69,8 @@ function extractPortalRoutes() {
  *   ② 相对路径经统一客户端：apiClient.portal.get('/help/faqs') / post(`/x/${id}`)
  * 只认这两种——裸字符串 '/services' 无法判断归属哪个服务，宁可不认（会偏向低估已接数，保守）。
  */
-function extractFrontendRefs() {
-  const files = walk(WEB_SRC, ['.ts', '.tsx']);
+function extractFrontendRefs(webSrc) {
+  const files = walk(webSrc, ['.ts', '.tsx']);
   const refs = new Set();
   const ABS_RE = /\/api\/portal\/[A-Za-z0-9_\-/.]*/g;
   const REL_RE = /apiClient\.portal\.[a-z]+(?:<[^>]*>)?\(\s*[`'"]([^`'"]+)[`'"]/g;
@@ -112,19 +110,67 @@ function groupOf(route) {
   return segs[2] || 'root';
 }
 
-const routes = extractPortalRoutes();
-const refs = extractFrontendRefs();
-const groups = new Map();
-const uncovered = [];
-
-for (const r of routes) {
-  const g = groupOf(r);
-  if (!groups.has(g)) groups.set(g, { total: 0, covered: 0 });
-  const st = groups.get(g);
-  st.total += 1;
-  if (isCovered(r, refs)) st.covered += 1;
-  else uncovered.push(r);
+function compute(root) {
+  const routes = extractPortalRoutes(path.join(root, 'svc/portal/src'));
+  const refs = extractFrontendRefs(path.join(root, 'apps/web/src'));
+  const groups = new Map();
+  const uncovered = [];
+  for (const r of routes) {
+    const g = groupOf(r);
+    if (!groups.has(g)) groups.set(g, { total: 0, covered: 0 });
+    const st = groups.get(g);
+    st.total += 1;
+    if (isCovered(r, refs)) st.covered += 1;
+    else uncovered.push(r);
+  }
+  return { routes, refs, groups, uncovered };
 }
+
+// ---------------------------------------------------------------- selftest
+// 判据：后端挂载的路由 vs 前端两种引用写法（绝对 /api/portal/... 、apiClient.portal.xxx(...)）。
+// 三组 fixture：已接（绝对路径）、已接（相对路径带查询串）、未接（运维面整组无页面）。
+if (args.includes('--selftest')) {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-cov-selftest-'));
+  const bad = [];
+  const write = (rel, body) => {
+    const abs = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, body, 'utf8');
+  };
+  try {
+    write(
+      'svc/portal/src/embedded.rs',
+      [
+        '.route("/graphql", post(graphql_handler))',
+        '.route("/help/faqs", get(faqs))',
+        '.route("/orchestration/plan", get(plan))',
+      ].join('\n') + '\n'
+    );
+    write('apps/web/src/api/portal.ts', "export const g = () => fetch('/api/portal/graphql');\n");
+    write(
+      'apps/web/src/pages/Help.tsx',
+      "const r = await apiClient.portal.get('/help/faqs?page=1');\n"
+    );
+
+    const { routes, uncovered } = compute(tmp);
+    if (routes.length !== 3) bad.push(`路由数期望 3，实际 ${routes.length}`);
+    const got = uncovered.slice().sort().join(',');
+    const want = '/api/portal/orchestration/plan';
+    if (got !== want) bad.push(`未接集合期望 ${want}，实际 ${got || '(空)'}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  if (bad.length) {
+    console.error('[C2] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[C2] SELFTEST PASS：绝对路径与相对路径引用均识别为已接，运维面路由判为未接');
+  process.exit(0);
+}
+
+const { routes, refs, groups, uncovered } = compute(ROOT);
 
 const summary = {
   generated_at: new Date().toISOString(),
