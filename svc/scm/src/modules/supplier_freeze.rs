@@ -137,6 +137,17 @@ pub struct FreezeBoard {
     pub items: Vec<FreezeRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/freeze-board",
+    responses(
+        (status = 200, description = "冻结台账：列出当前冻结中的供应商与到期日"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn freeze_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -147,6 +158,15 @@ pub async fn freeze_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_freeze 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -187,7 +207,7 @@ pub async fn freeze_board(
     ))
     .bind(tenant)
     .bind(INFLIGHT_STATUSES.to_vec())
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -206,7 +226,7 @@ pub async fn freeze_board(
         "#
     ))
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     {
         Ok(r) => r.try_get("c").unwrap_or(0),
@@ -455,6 +475,19 @@ async fn inflight_stats(
     ))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze",
+    params(("id" = String, Path, description = "主键 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "冻结供应商并记录等级与原因"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn freeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -467,6 +500,15 @@ pub async fn freeze(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_freeze 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -522,7 +564,7 @@ pub async fn freeze(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -535,7 +577,7 @@ pub async fn freeze(
         .try_get("status")
         .unwrap_or_else(|_| "active".to_string());
 
-    let active = match load_active_freeze(txn, supplier_uuid).await {
+    let active = match load_active_freeze(&mut *scope, supplier_uuid).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("load freeze failed", e)),
     };
@@ -556,7 +598,7 @@ pub async fn freeze(
             "#
         ))
         .bind(*record_id)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await
         {
             return ApiResponse::from(TopemsError::internal("close previous freeze", e));
@@ -587,7 +629,7 @@ pub async fn freeze(
     .bind(&req.owner)
     .bind(expected_release)
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert freeze record", e));
@@ -605,21 +647,23 @@ pub async fn freeze(
     ))
     .bind(supplier_uuid)
     .bind(frozen_status)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
     }
 
-    let (inflight_orders, inflight_amount) = match inflight_stats(txn, supplier_uuid).await {
+    let (inflight_orders, inflight_amount) = match inflight_stats(&mut *scope, supplier_uuid).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("inflight stats", e)),
     };
-    let record = match load_record(txn, record_id).await {
+    let record = match load_record(&mut *scope, record_id).await {
         Ok(Some(r)) => r,
         Ok(None) => return ApiResponse::server_error("冻结记录写入后读不到"),
         Err(e) => return ApiResponse::from(TopemsError::internal("reload freeze record", e)),
     };
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -640,6 +684,19 @@ pub async fn freeze(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/unfreeze",
+    params(("id" = String, Path, description = "主键 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "解冻供应商并留痕"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn unfreeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -652,6 +709,15 @@ pub async fn unfreeze(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_freeze 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -683,7 +749,7 @@ pub async fn unfreeze(
     ))
     .bind(supplier_uuid)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -724,7 +790,7 @@ pub async fn unfreeze(
     ))
     .bind(old_id)
     .bind(&req.reason)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("release freeze record", e));
@@ -759,7 +825,7 @@ pub async fn unfreeze(
     )
     .bind(&req.owner)
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert release record", e));
@@ -774,17 +840,19 @@ pub async fn unfreeze(
     ))
     .bind(supplier_uuid)
     .bind(&previous_status)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("restore supplier status", e));
     }
 
-    let record = match load_record(txn, new_id).await {
+    let record = match load_record(&mut *scope, new_id).await {
         Ok(Some(r)) => r,
         Ok(None) => return ApiResponse::server_error("解冻记录写入后读不到"),
         Err(e) => return ApiResponse::from(TopemsError::internal("reload release record", e)),
     };
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -815,6 +883,18 @@ pub struct FreezeHistory {
     pub items: Vec<FreezeRecord>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-history",
+    params(("id" = String, Path, description = "主键 id")),
+    responses(
+        (status = 200, description = "供应商冻结/解冻历史"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn freeze_history(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -826,6 +906,15 @@ pub async fn freeze_history(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_freeze 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -853,7 +942,7 @@ pub async fn freeze_history(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,

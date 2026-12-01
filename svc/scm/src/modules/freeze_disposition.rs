@@ -77,7 +77,7 @@ pub fn can_abort_order(status: Option<&str>) -> bool {
 }
 
 /// 转单前置校验。返回 Err 时给的是可以直接展示给业务的原话。
-#[must_use]
+// `Result` 本身带 `#[must_use]`，这里不再重复标注（clippy::double_must_use）。
 pub fn transfer_allowed(
     current_supplier: Uuid,
     target_supplier: Uuid,
@@ -189,6 +189,18 @@ pub struct PlanResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-dispositions",
+    params(("id" = String, Path, description = "主键 id")),
+    responses(
+        (status = 200, description = "冻结期在途订单处置台账"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn list_dispositions(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -200,6 +212,15 @@ pub async fn list_dispositions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 freeze_disposition 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -216,7 +237,7 @@ pub async fn list_dispositions(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r.try_get("name").ok(),
@@ -239,7 +260,7 @@ pub async fn list_dispositions(
     ))
     .bind(supplier_uuid)
     .bind(INFLIGHT_STATUSES.to_vec())
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -262,7 +283,7 @@ pub async fn list_dispositions(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -351,6 +372,19 @@ pub async fn list_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze-dispositions/plan",
+    params(("id" = String, Path, description = "主键 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "生成在途订单处置计划"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn plan_dispositions(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -362,6 +396,15 @@ pub async fn plan_dispositions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 freeze_disposition 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -379,7 +422,7 @@ pub async fn plan_dispositions(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r.try_get("name").unwrap_or_default(),
@@ -400,7 +443,7 @@ pub async fn plan_dispositions(
     ))
     .bind(supplier_uuid)
     .bind(INFLIGHT_STATUSES.to_vec())
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -421,7 +464,7 @@ pub async fn plan_dispositions(
             "SELECT 1 AS x FROM scm.supplier_freeze_dispositions WHERE order_id = $1::uuid AND deleted_at IS NULL LIMIT 1"
         ))
         .bind(order_uuid)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut *scope)
         .await
         {
             Ok(Some(_)) => Some(1),
@@ -456,7 +499,7 @@ pub async fn plan_dispositions(
                 .flatten(),
         )
         .bind(created_by)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await
         {
             return ApiResponse::from(TopemsError::internal("insert disposition", e));
@@ -464,7 +507,8 @@ pub async fn plan_dispositions(
         registered += 1;
     }
 
-    let inflight_orders = orders.len() as i64;
+    let inflight_orders = i64::try_from(orders.len()).unwrap_or(i64::MAX);
+    drop(scope);
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
             tracing::error!("事务提交失败: {}", e);
@@ -481,6 +525,19 @@ pub async fn plan_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/freeze-dispositions/{id}/resolve",
+    params(("id" = String, Path, description = "主键 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "处置单结案（转单/取消/保留）"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn resolve_disposition(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -493,6 +550,15 @@ pub async fn resolve_disposition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 freeze_disposition 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -525,7 +591,7 @@ pub async fn resolve_disposition(
     ))
     .bind(disposition_uuid)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -567,7 +633,7 @@ pub async fn resolve_disposition(
         "#
     ))
     .bind(order_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -599,7 +665,7 @@ pub async fn resolve_disposition(
                 "UPDATE scm.purchase_orders SET status = 'cancelled', updated_at = now() WHERE id = $1::uuid"
             ))
             .bind(order_uuid)
-            .execute(&mut **txn)
+            .execute(&mut *scope)
             .await
             {
                 return ApiResponse::from(TopemsError::internal("cancel order", e));
@@ -630,7 +696,7 @@ pub async fn resolve_disposition(
                 "SELECT name, status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
             ))
             .bind(target_uuid)
-            .fetch_optional(&mut **txn)
+            .fetch_optional(&mut *scope)
             .await
             {
                 Ok(Some(r)) => r,
@@ -644,7 +710,7 @@ pub async fn resolve_disposition(
             let target_status: Option<String> = target.try_get("status").ok();
             let target_name: Option<String> = target.try_get("name").ok();
             let target_level =
-                match super::supplier_freeze::active_block(&mut **txn, target_uuid).await {
+                match super::supplier_freeze::active_block(&mut *scope, target_uuid).await {
                     Ok(v) => v.map(|b| b.level),
                     Err(e) => {
                         return ApiResponse::from(TopemsError::internal("check target freeze", e))
@@ -671,7 +737,7 @@ pub async fn resolve_disposition(
             ))
             .bind(order_uuid)
             .bind(target_uuid)
-            .execute(&mut **txn)
+            .execute(&mut *scope)
             .await
             {
                 return ApiResponse::from(TopemsError::internal("transfer order", e));
@@ -715,7 +781,7 @@ pub async fn resolve_disposition(
             .map(str::trim)
             .filter(|v| !v.is_empty()),
     )
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("update disposition", e));
@@ -734,6 +800,8 @@ pub async fn resolve_disposition(
         "cancel" => format!("{} 已取消", po_no.clone().unwrap_or_default()),
         _ => "处置已记录".to_string(),
     };
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

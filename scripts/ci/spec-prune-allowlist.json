@@ -161,6 +161,1074 @@
     {
       "path": "/api/scm/supplier-materials/{id}",
       "reason": "实测 404：同上的幻影路径，真实是 /api/scm/supplier-products/{id}（get/update/delete 注解均为该路径）"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/analyze",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execution/metrics",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execution/profile/{hash}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimization/batch",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimization/suggestions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimize",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/streams/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/streams/metrics",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/cleanup",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/entry/{key}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/evict",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/hit-rate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/healing/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/healing/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/check",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/checks",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/run",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/summary",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/recovery/plan",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/recovery/status/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/load/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/loads",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/rule",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/rules",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/simulate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/authenticate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/identity/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/policy/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/propagate/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/verify",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/check",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/detect",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/model",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/report",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/resolve/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/vector/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/cancel",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/validate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/activate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/diff",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/rollback",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/configs",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/cancel",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/rollback",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/start",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployments",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/environment",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/auto",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/disable",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/test",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/accel-stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/accelerate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/coalesce",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/config/sync",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/functions/deploy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/latency-budget",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/latency-stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/optimal-location",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/optimize",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/precompute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/render",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/render-history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/edge-computing/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomalies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/detect",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model/{id}/train",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/models",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/summary",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/dashboard",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/metric",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/metric/{metric_name}/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/performance",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/slow-queries",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/threshold",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/thresholds",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/end",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/resolver",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/start",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/traces",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/traces/export",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/evaluate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/grant",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/simulate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/actor/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/export",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/query",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/resource/{type}/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/summary",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/write",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/authenticate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/incidents",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/permissions/user/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/policies/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/gateway-security/validate-token",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/affinity/{service_id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/routing/table",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/routing/warmup",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/conflicts",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/discover",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/plan",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/rollback",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/status/{plan_id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/validate/{plan_id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/health/check/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/plan",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/cancel",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/registry/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/route",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/routing/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/rules",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/rules/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/service/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/service/register",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/services",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/orchestration/services/capability/{cap}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}/execute",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}/versions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/get/{key}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/invalidate/{version}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/purge",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/set",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/version",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/versions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/invalidate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/read/{key}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/replication-stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/store",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/sync",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/list",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/persisted-query/register",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/accelerate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/acceleration/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compilation/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compilation/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compile",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/improvement",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/performance/profile",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/compare",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/cost",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/planner/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/query-optimizer/strategy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/result",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/start",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/stop",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregations",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/events/range/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/{id}/cancel",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/{id}/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/execute/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/request",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/pause",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/pending",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/resume",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscriptions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/negotiate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/compare",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/current",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/detect-breaking",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions/{version}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions/{version}/rollback",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/schema-versioning/versions/supported",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/events",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/identity/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/field-rules",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/mask",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/preview",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/rules",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/rules/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/policies",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/policies/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/session/{id}/trust",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/trust/evaluate",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/trust/score/{identity}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/security-v1/validate-query",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/apply/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/config/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/drain/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/dropped",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/reset/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/state/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/check",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/history",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule/{id}/disable",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule/{id}/enable",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rules",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}/events",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}/publish",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/channels",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/dlq",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/publish",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/batch-window",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/queue-length",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/create",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/publish",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/purge",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/stats",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribe",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribe/{subscriber_id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribers",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canaries",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/results",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/rollback",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/start",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/stop",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/check",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/migration-path",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/policy",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/report",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/status",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/versions",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/versions/{version}",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
+    },
+    {
+      "path": "/api/portal/version-control/versions/{version}/sunset",
+      "reason": "base C2 第三阶段删除的 portal 零消费路由（base 213f21016 删 245 条、d529ccd97 删 66 条），本机实测 404（2026-12-01 逐条 curl：267/267 返回 404）。保留在并集里只会让 spec 说谎，故从 spec 并集剔除；如需恢复对应前端入口，先在后端把路由和注解一起补回来。"
     }
   ]
 }

@@ -203,6 +203,15 @@ pub async fn fulfillment_ledger(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 order_fulfillment 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
     {
         return e.0;
@@ -258,7 +267,7 @@ pub async fn fulfillment_ledger(
     .bind(tenant)
     .bind(status_filter.as_deref())
     .bind(limit)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -359,6 +368,15 @@ pub async fn close_short(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 order_fulfillment 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
@@ -391,7 +409,7 @@ pub async fn close_short(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(row)) => row,
@@ -421,7 +439,7 @@ pub async fn close_short(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     .unwrap_or(0.0);
 
@@ -462,12 +480,14 @@ pub async fn close_short(
         "部分交货尾量结案：已入库 {received:.3}，放弃 {short:.3}"
     ))
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         tracing::error!("尾量结案失败: {}", e);
         return ApiResponse::from(TopemsError::Internal("尾量结案失败".to_string()));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -525,6 +545,15 @@ pub async fn adopt_arrival(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 order_fulfillment 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
@@ -557,7 +586,7 @@ pub async fn adopt_arrival(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(row)) => row,
@@ -589,11 +618,12 @@ pub async fn adopt_arrival(
             "SELECT order_number FROM scm.wms_inbound_order_snapshots WHERE id = $1"
         ))
         .bind(inbound_id)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut *scope)
         .await
         .ok()
         .flatten()
         .unwrap_or_default();
+        drop(scope);
         if let Some(t) = guard.take() {
             if let Err(e) = t.commit().await {
                 tracing::error!("rls commit failed: {}", e);
@@ -626,7 +656,7 @@ pub async fn adopt_arrival(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     .unwrap_or(0.0);
 
@@ -641,7 +671,7 @@ pub async fn adopt_arrival(
     ))
     .bind(order_id)
     .bind(tenant)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     .unwrap_or(0.0);
 
@@ -676,7 +706,7 @@ pub async fn adopt_arrival(
     .bind(ordered)
     .bind(tenant)
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         tracing::error!("补建入库单失败: {}", e);
@@ -697,7 +727,7 @@ pub async fn adopt_arrival(
     .bind(&inbound_number)
     .bind(now)
     .bind(tenant)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         tracing::error!("回写采购订单入库单号失败: {}", e);
@@ -705,6 +735,8 @@ pub async fn adopt_arrival(
             "回写采购订单入库单号失败".to_string(),
         ));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

@@ -583,6 +583,30 @@ impl std::fmt::Debug for ScopedTxn<'_> {
     }
 }
 
+/// 解引用到同一事务的连接。
+///
+/// 只给「同一个请求事务内、需要把连接交给既有辅助函数」的场景用（例如 `fn load_x(txn: &mut PgConnection)`）：
+/// 事务级 `SET LOCAL search_path` 已经落在连接上，借用连接不会绕过作用域。
+/// 新代码优先直接在 `ScopedTxn` 上执行查询；本 impl 是给历史辅助函数签名的兼容层。
+impl std::ops::Deref for ScopedTxn<'_> {
+    type Target = PgConnection;
+
+    fn deref(&self) -> &PgConnection {
+        match &self.inner {
+            TxRef::Owned(tx) => tx,
+            TxRef::Borrowed(conn) => conn,
+            TxRef::Savepoint(tx) => tx,
+            TxRef::Consumed => unreachable!("ScopedTxn 已收尾，不能再访问连接"),
+        }
+    }
+}
+
+impl std::ops::DerefMut for ScopedTxn<'_> {
+    fn deref_mut(&mut self) -> &mut PgConnection {
+        self.conn_mut()
+    }
+}
+
 impl<'c> Executor<'c> for &'c mut ScopedTxn<'_> {
     type Database = Postgres;
 

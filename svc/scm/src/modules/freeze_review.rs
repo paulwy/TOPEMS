@@ -50,6 +50,7 @@ pub fn rate(part: f64, total: f64) -> f64 {
 
 /// 准时率：已交单里没逾期的那部分。
 #[must_use]
+#[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 计数→比率，量级远小于 2^53
 pub fn on_time_rate(delivered: i64, overdue: i64) -> f64 {
     if delivered <= 0 {
         return 0.0;
@@ -175,6 +176,18 @@ pub struct ConcludeResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/freeze-review",
+    params(("id" = String, Path, description = "主键 id")),
+    responses(
+        (status = 200, description = "冻结期复盘：冻结前后交付对比"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn review(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -186,6 +199,15 @@ pub async fn review(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 freeze_review 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -202,7 +224,7 @@ pub async fn review(
         "SELECT name, status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -223,7 +245,7 @@ pub async fn review(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(v) => v,
@@ -253,12 +275,12 @@ pub async fn review(
     };
 
     let before_start = window_start(frozen_on, window_days);
-    let before = match segment(txn, supplier_uuid, before_start, frozen_on).await {
+    let before = match segment(&mut *scope, supplier_uuid, before_start, frozen_on).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("load before segment", e)),
     };
     let after = match segment(
-        txn,
+        &mut *scope,
         supplier_uuid,
         frozen_on,
         today + chrono::Duration::days(1),
@@ -279,7 +301,7 @@ pub async fn review(
     ))
     .bind(supplier_uuid)
     .bind(INFLIGHT_STATUSES.to_vec())
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     {
         Ok(r) => (
@@ -301,7 +323,7 @@ pub async fn review(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(v) => v,
@@ -462,6 +484,19 @@ async fn segment(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/freeze-review/conclude",
+    params(("id" = String, Path, description = "主键 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "复盘结论：解冻/继续冻结/换供"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-freeze"
+)]
 pub async fn conclude(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -474,6 +509,15 @@ pub async fn conclude(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 freeze_review 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -508,7 +552,7 @@ pub async fn conclude(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r.try_get("name").ok(),
@@ -527,7 +571,7 @@ pub async fn conclude(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(v) => v,
@@ -575,11 +619,13 @@ pub async fn conclude(
     )
     .bind(snapshot.to_string())
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert review", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

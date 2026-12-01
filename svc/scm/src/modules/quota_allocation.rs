@@ -137,6 +137,15 @@ pub async fn list_candidates(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 quota_allocation 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
     {
         return e.0;
@@ -159,7 +168,7 @@ pub async fn list_candidates(
         ORDER BY sp.material_code
         "#
     ))
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -176,7 +185,7 @@ pub async fn list_candidates(
     for r in rows {
         let code: String = r.try_get("material_code").unwrap_or_default();
         // 名称优先用物料主数据（供应商侧填的往往是自己的供应名），取不到才回退
-        let master_name = match load_material(&mut **txn, &code, tenant).await {
+        let master_name = match load_material(&mut *scope, &code, tenant).await {
             Some(m) if !m.material_name.trim().is_empty() => Some(m.material_name),
             _ => None,
         };
@@ -419,6 +428,15 @@ pub async fn preview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 quota_allocation 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
     {
         return e.0;
@@ -431,8 +449,8 @@ pub async fn preview(
     if code.is_empty() {
         return ApiResponse::from(TopemsError::ValidationFailed("请提供物料编码".to_string()));
     }
-    let material = load_material(&mut **txn, code, tenant).await;
-    let products = match load_products(&mut **txn, code, tenant).await {
+    let material = load_material(&mut *scope, code, tenant).await;
+    let products = match load_products(&mut *scope, code, tenant).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -512,6 +530,15 @@ pub async fn commit(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 quota_allocation 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) =
         check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
@@ -529,8 +556,8 @@ pub async fn commit(
     }
     let respect_min = req.respect_min_order.unwrap_or(true);
 
-    let material = load_material(&mut **txn, &code, tenant).await;
-    let products = match load_products(&mut **txn, &code, tenant).await {
+    let material = load_material(&mut *scope, &code, tenant).await;
+    let products = match load_products(&mut *scope, &code, tenant).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -615,7 +642,7 @@ pub async fn commit(
         .bind(tenant)
         .bind(group)
         .bind(&code)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await;
 
         if let Err(e) = inserted {
@@ -649,7 +676,7 @@ pub async fn commit(
         .bind(line.lead_time_days)
         .bind(format!("[配额分单] 物料编码 {code}"))
         .bind(now)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await;
 
         if let Err(e) = item {
@@ -692,7 +719,7 @@ pub async fn commit(
     .bind(plan.total_quota)
     .bind(plan.note.clone())
     .bind(now)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await;
     if let Err(e) = batch_insert {
         tracing::error!("配额分单批次落库失败: material={}, err={}", code, e);
@@ -718,7 +745,7 @@ pub async fn commit(
         .bind(order.id)
         .bind(&order.order_number)
         .bind(now)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await;
         if let Err(e) = line_insert {
             tracing::error!(
@@ -731,6 +758,7 @@ pub async fn commit(
         }
     }
 
+    drop(scope);
     let txn_owned = guard.take();
     if let Some(t) = txn_owned {
         if let Err(e) = t.commit().await {
