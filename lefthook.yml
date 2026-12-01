@@ -1033,7 +1033,10 @@ pre-push:
     status-vocab:
       tags: frontend database
       glob: '{apps/web/src/**,svc/**/*.rs,scripts/audit-status-vocabulary.mjs,scripts/ci/status-vocabulary-baseline.json}'
-      run: node scripts/audit-status-vocabulary.mjs --gate
+      run: |
+        if node scripts/audit-status-vocabulary.mjs --gate; then exit 0; fi
+        echo "处置：先核实来源（grep 使用点或迁移 COMMENT ON TABLE），确认后 bash scripts/ci/regen-assets.sh vocab --write 重写基线" >&2
+        exit 1
 
     # [Gate SHADOW] 影子副本复活检测（B2/B3）：权威表在 X schema，禁止在 Y schema
     # 再出现同名空副本（search_path 排序不对时写入会落到副本，请求成功但数据无人读）。
@@ -1168,7 +1171,10 @@ pre-push:
     # 秒级（711 文件 SHA-256）；无 glob 过滤，每次 push 全量机械比对。
     manifest-drift:
       tags: database migrations
-      run: bash scripts/migration/gen-manifest.sh --check
+      run: |
+        if bash scripts/migration/gen-manifest.sh --check; then exit 0; fi
+        echo "处置：bash scripts/ci/regen-assets.sh --write（自动补登漏登记的前向补丁，随后人工补 effect/destructive_scan）" >&2
+        exit 1
 
     # [2026-11-06 NEW Gate INSERT] 迁移 INSERT 列序/列数静态防线：
     # 历史事故：20261107000011 的 VALUES 行实际为 (code, resource, action, name, level)，
