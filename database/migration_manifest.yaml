@@ -3617,12 +3617,12 @@ pending_forward_patches:
     effect: "补计量单位字典种子：向 master_data.uoms 写入 PCS/EA/SET/KG 等 20 余条标准单位（租户 000...001，表不存在时跳过）"
     destructive_scan: "仅 INSERT 种子数据（带 to_regclass 守卫与幂等写法）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B396 登记：base cff028f53（计量单位字典）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
-  - version: "20261201990000"
-    file: "database/migrations/20261201990000_scm_inventory_demo_seed.sql"
+  - version: "20261201235900"
+    file: "database/migrations/20261201235900_scm_inventory_demo_seed.sql"
     status: to_apply
     effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
     destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
-    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
+    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（2026-12-01 B392 合并时再让一次：`20261201990000` 的小时位 99 不合法，`check-migration-names` 判 invalid 14-digit ts，改为 `20261201235900`，仍是当日尾部且在 20261202 之前）（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
   - version: "20261201020000"
     file: "database/migrations/20261201020000_scm_mrp_plans.sql"
     status: to_apply

@@ -31,7 +31,7 @@ use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub const FOLLOWUP_TYPES: [&str; 2] = ["replacement", "deduction"];
 
@@ -186,21 +186,33 @@ pub struct CreateFollowupResult {
 // 列表
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:incoming-notice:read"])),
+    path = "/incoming-returns/{id}/followups",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/inbound"
+)]
 pub async fn list_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(return_id): Path<String>,
 ) -> ApiResponse<Vec<FollowupRow>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:incoming-notice:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -244,21 +256,32 @@ pub async fn list_followups(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:incoming-notice:read"])),
+    path = "/return-followups",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/inbound"
+)]
 pub async fn list_all_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<FollowupQuery>,
 ) -> ApiResponse<FollowupList> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:incoming-notice:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -458,6 +481,14 @@ fn map_row(row: sqlx::postgres::PgRow) -> FollowupRow {
 // 创建处置
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    path = "/incoming-returns/{id}/followups",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/inbound"
+)]
 pub async fn create_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -465,15 +496,19 @@ pub async fn create_followup(
     Path(return_id): Path<String>,
     Json(req): Json<CreateFollowupRequest>,
 ) -> ApiResponse<CreateFollowupResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:incoming-notice:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -775,6 +810,14 @@ async fn finish_replacement(
 // 放弃
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    path = "/return-followups/{id}/waive",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/inbound"
+)]
 pub async fn waive_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -782,15 +825,19 @@ pub async fn waive_followup(
     Path(followup_id): Path<String>,
     Json(req): Json<WaiveFollowupRequest>,
 ) -> ApiResponse<CreateFollowupResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:incoming-notice:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

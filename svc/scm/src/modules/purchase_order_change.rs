@@ -20,7 +20,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -149,7 +149,7 @@ fn read_business_date(row: &sqlx::postgres::PgRow, key: &str) -> Option<NaiveDat
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/purchase-orders/{id}/change/preview",
+    path = "/purchase-orders/{id}/change/preview",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     responses(
         (status = 200, description = "订单变更预检", body = serde_json::Value),
@@ -158,7 +158,7 @@ fn read_business_date(row: &sqlx::postgres::PgRow, key: &str) -> Option<NaiveDat
     tag = "SCM/sourcing"
 )]
 pub async fn change_preview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -168,8 +168,11 @@ pub async fn change_preview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -268,7 +271,7 @@ pub async fn change_preview(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/purchase-orders/{id}/change",
+    path = "/purchase-orders/{id}/change",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -289,9 +292,11 @@ pub async fn apply_change(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -559,7 +564,7 @@ pub struct TerminateRequest {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:approve"])),
-    path = "/api/scm/purchase-orders/{id}/terminate",
+    path = "/purchase-orders/{id}/terminate",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -580,9 +585,11 @@ pub async fn terminate_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

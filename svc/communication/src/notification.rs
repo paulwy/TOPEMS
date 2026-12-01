@@ -115,7 +115,7 @@ pub fn truncate_notification_title(title: &str, max_len: usize) -> String {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/notify/send",
+    path = "/notify/send",
     tag = "notification",
     request_body = SendNotificationRequest,
     responses(

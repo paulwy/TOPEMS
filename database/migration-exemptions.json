@@ -266,6 +266,39 @@
       ],
       "evidence": "本地 topems 账本 _sqlx_migrations 查 version in (20261129200000..20261129240000) 结果 0 行（未应用）；scripts/migration/validate.sh 修复后 Explicit transaction blocks 0 / Checksum errors 0 / Errors 0；gen-manifest.sh --check registered=335 disk=925 unregistered_pending=0 checksum_mismatch=0；migration-drill-anchor 空库前向 PASS（224s）",
       "approved": true
+    },
+    {
+      "id": "B20261130-ledger-menu-group-fk",
+      "reason": "T59 库存台账菜单迁移写死 prod 残值 group_id 'bfa7431a-…' 且未写 tenant_id，空库 drill 必撞 core_menus_group_id_fkey / tenant_id NOT NULL。改为按 core_menu_groups.code='scm_analytics' 解析 group/tenant，判重补 tenant 维度；语义不变。",
+      "files": [
+        "20261201070000_scm_inventory_ledger_menu.sql"
+      ],
+      "evidence": "scripts/migration/validate.sh Errors 0；空库 drill anchor 通过（提交后复跑）",
+      "date": "2026-11-30",
+      "committer": "paulwy",
+      "approved": true
+    },
+    {
+      "id": "B20261130-flow-settings-txn-control",
+      "reason": "flow 设置/模板迁移自带 BEGIN;/COMMIT;，外层 --single-transaction 会被提前结束、账本写到事务外。删除两处事务控制，语句与幂等语义不变，由执行器统一提交。",
+      "files": [
+        "20261201121500_flow_templates_settings_real.sql"
+      ],
+      "evidence": "scripts/migration/validate.sh Explicit transaction blocks 0",
+      "date": "2026-11-30",
+      "committer": "paulwy",
+      "approved": true
+    },
+    {
+      "id": "B20261130-erp-addressbook-txn-control",
+      "reason": "ERP 通讯录关系图迁移（main 侧并行批次）自带 BEGIN;/COMMIT;，同样会破坏单事务 + 账本原子性。删除两处事务控制，语义不变。",
+      "files": [
+        "20261201141000_erp_addressbook_graph_real.sql"
+      ],
+      "evidence": "scripts/migration/validate.sh Explicit transaction blocks 0",
+      "date": "2026-11-30",
+      "committer": "paulwy",
+      "approved": true
     }
   ]
 }

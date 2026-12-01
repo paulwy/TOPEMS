@@ -14,7 +14,7 @@ use crate::models::purchase_contract::{
     CreatePurchaseContractRequest, PurchaseContract, PurchaseContractItem,
     PurchaseContractQueryParams, UpdatePurchaseContractRequest,
 };
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -198,7 +198,7 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/purchase-contract"
 )]
 pub async fn list_contracts(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PurchaseContractQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -208,7 +208,7 @@ pub async fn list_contracts(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -308,7 +308,7 @@ pub async fn list_contracts(
     clippy::cast_possible_wrap
 )]
 pub async fn create_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<CreatePurchaseContractRequest>,
@@ -318,7 +318,7 @@ pub async fn create_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:write", &ModulePermission::PurchaseOrderWrite) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -465,7 +465,7 @@ pub async fn create_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn get_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -475,7 +475,7 @@ pub async fn get_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -500,15 +500,10 @@ pub async fn get_contract(
     }
 }
 
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap
-)]
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-contracts/{id}",
+    security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    path = "/purchase-contracts/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -518,8 +513,14 @@ pub async fn get_contract(
     ),
     tag = "SCM"
 )]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap
+)]
+
 pub async fn update_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -530,7 +531,11 @@ pub async fn update_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -695,8 +700,8 @@ pub async fn update_contract(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-contracts/{id}",
+    security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    path = "/purchase-contracts/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -708,7 +713,7 @@ pub async fn update_contract(
 )]
 
 pub async fn delete_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -718,7 +723,11 @@ pub async fn delete_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -819,7 +828,7 @@ pub async fn delete_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn submit_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -830,7 +839,11 @@ pub async fn submit_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -885,7 +898,7 @@ pub async fn submit_contract(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    security(("BearerAuth" = ["scm:purchase-contract:approve"])),
     path = "/purchase-contracts/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -897,7 +910,7 @@ pub async fn submit_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn approve_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -908,7 +921,11 @@ pub async fn approve_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -972,7 +989,7 @@ pub async fn approve_contract(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-contract:write"])),
+    security(("BearerAuth" = ["scm:purchase-contract:approve"])),
     path = "/purchase-contracts/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -984,7 +1001,7 @@ pub async fn approve_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn reject_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -995,7 +1012,11 @@ pub async fn reject_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1071,7 +1092,7 @@ pub async fn reject_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn cancel_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1082,7 +1103,11 @@ pub async fn cancel_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1149,7 +1174,7 @@ pub async fn cancel_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn terminate_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1160,7 +1185,11 @@ pub async fn terminate_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1233,7 +1262,7 @@ pub async fn terminate_contract(
     tag = "SCM/purchase-contract"
 )]
 pub async fn renew_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1244,7 +1273,11 @@ pub async fn renew_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

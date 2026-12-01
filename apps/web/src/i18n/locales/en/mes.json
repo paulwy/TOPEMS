@@ -511,7 +511,7 @@
   "mes.index.k25": "Disconnected",
   "mes.index.eq_maint_suffix": " equipment(s) due for maintenance",
   "mes.index.eq_repair_suffix": " equipment(s) awaiting repair",
-  "mes.index.order_abnormal_prefix": "",
+  "mes.index.order_abnormal_prefix": "Abnormal ",
   "mes.index.order_abnormal_suffix": " production order(s) abnormal",
   "mes.index.dashboard_load_error": "Failed to load production dashboard data",
   "mes.index.refreshing": "Refreshing",
@@ -3012,5 +3012,7 @@
   "mes.work_order_page.error_load": "Failed to load work orders, please retry",
   "mes.quality.k56": "Concession Accepted",
   "mes.work_report.k45": "Reworking",
-  "mes.work_report.k46": "Archived"
+  "mes.work_report.k46": "Archived",
+  "mes.quality_traceability.title": "Quality Traceability",
+  "mes.quality_traceability.description": "End-to-end quality traceability, batch linkage and exception tracking"
 }

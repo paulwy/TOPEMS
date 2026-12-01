@@ -31,7 +31,7 @@ use uuid::Uuid;
 
 use super::supplier_quote_status::SupplierQuoteStatus;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -116,7 +116,7 @@ async fn next_po_no(scope: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<String
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/inquiries/{id}/create-order",
     request_body = CreateOrderFromInquiryRequest,
     params(("id" = Uuid, Path, description = "询价单 id")),
@@ -140,9 +140,11 @@ pub async fn create_order_from_award(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -463,7 +465,7 @@ pub async fn create_order_from_award(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/scm/inquiries/{id}/orders",
     params(("id" = Uuid, Path, description = "询价单 id")),
     responses(
@@ -484,8 +486,11 @@ pub async fn list_inquiry_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {

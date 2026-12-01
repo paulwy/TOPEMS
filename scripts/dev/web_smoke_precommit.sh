@@ -234,12 +234,15 @@ set +a
 export DATABASE_URL="$DB_URL" MIGRATE_URL="$DB_URL" TEST_DATABASE_URL="$DB_URL"
 export SERVER_PORT="$PORT" BIND_ADDR="127.0.0.1"
 export REDIS_URL="redis://127.0.0.1:$REDIS_PORT"
-export CORE_URL="http://127.0.0.1:$DEAD_PORT"
+# 下游服务统一回指隔离 BFF 自身：monolith 内置全部模块，跨服务 TypedServiceClient
+# 若指向死端口会连接超时/失败，被冒烟判成 network_error/handler_error（存量假红）。
+# 回指自身后，跨服务调用走进程内路由，契约探测才反映真实语义（同 run_monolith.sh 约定）。
+export CORE_URL="http://127.0.0.1:$PORT"
 for v in WMS HRM NOTIFICATION MES QMS CRM WORKFLOW COMM FLOW IAM DOC FILE PORTAL \
          ERP FINANCE AI PM PDM SCM SRM LIMS EHS RD BI MONITOR MOBILE GIS \
          INTEGRATION SEARCH COMMUNICATION BILLING TICKET FEEDBACK MASTER_DATA \
          PLUGIN_REGISTRY TMS; do
-  export "${v}_SERVICE_URL=http://127.0.0.1:$DEAD_PORT"
+  export "${v}_SERVICE_URL=http://127.0.0.1:$PORT"
 done
 
 RPID=""

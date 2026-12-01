@@ -16,7 +16,7 @@ use crate::models::supplier_evaluation::{
     CreateSupplierEvaluationRequest, SupplierEvaluation, UpdateSupplierEvaluationRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -73,27 +73,25 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/evaluation"
 )]
 pub async fn list_evaluations(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
     Query(params): Query<SupplierEvaluationQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierEvaluationRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -194,8 +192,8 @@ pub async fn list_evaluations(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/evaluations",
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -210,21 +208,19 @@ pub async fn create_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -397,26 +393,24 @@ pub async fn create_evaluation(
     tag = "SCM/evaluation"
 )]
 pub async fn get_evaluation(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierEvaluationRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -453,8 +447,8 @@ pub async fn get_evaluation(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/evaluations/{id}",
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -473,21 +467,19 @@ pub async fn update_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -618,8 +610,8 @@ pub async fn update_evaluation(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/evaluations/{id}",
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -637,21 +629,19 @@ pub async fn delete_evaluation(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

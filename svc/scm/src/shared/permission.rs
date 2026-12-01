@@ -116,6 +116,43 @@ pub async fn check_permission<T>(
     check_module_permission_claims(claims, &shared_perm).await
 }
 
+/// B392：SCM 细码校验——让 OpenAPI 声明的细码与运行时的实际判定同码。
+///
+/// 历史问题：utoipa 宣告 `scm:sync:write`、`scm:purchase-item:write` 等细码，
+/// 但运行时只校验模块级 `scm:write`（ScmPermission -> ModuleCode::Scm），
+/// 且这些细码从未入字典，管理员无从授予——契约与执行两张皮。
+///
+/// 判定顺序（任一满足即通过）：
+/// 1. 超管；
+/// 2. 模块管理码 `scm:admin`；
+/// 3. 该端点声明的细码本身；
+/// 4. 旧模块级码（`scm:read` / `scm:write` / `scm:approve`）——向后兼容，
+///    保证既有只持有模块码的角色不被本批改动打成 403。
+///
+/// `legacy` 传入该端点原本使用的 `ScmPermission`，仅用于第 4 步。
+pub fn check_scm_code<T>(
+    claims: &Claims,
+    code: &str,
+    legacy: &ScmPermission,
+) -> Result<(), axum::Json<ApiResponse<T>>> {
+    if claims.is_superuser {
+        return Ok(());
+    }
+    if claims.has_permission("scm:admin") {
+        return Ok(());
+    }
+    if claims.has_permission(code) {
+        return Ok(());
+    }
+    if claims.has_permission(&legacy.to_shared().to_string()) {
+        return Ok(());
+    }
+    Err(axum::Json(ApiResponse::error(
+        403,
+        &format!("权限不足：需要 {} 权限", code),
+    )))
+}
+
 pub async fn check_supplier_permission<T>(
     _db: &Db,
     claims: &Claims,

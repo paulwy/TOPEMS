@@ -32,7 +32,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -111,8 +111,8 @@ pub struct ReceiveResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inbound-orders",
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -120,20 +120,24 @@ pub struct ReceiveResult {
     tag = "SCM/inbound-orders"
 )]
 pub async fn list_inbound_orders(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<InboundListQuery>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -241,8 +245,8 @@ pub async fn list_inbound_orders(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inbound-orders/receipt-summary",
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders/receipt-summary",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -250,19 +254,23 @@ pub async fn list_inbound_orders(
     tag = "SCM/inbound-orders"
 )]
 pub async fn receipt_summary(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -318,8 +326,8 @@ pub async fn receipt_summary(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:write"])),
-    path = "/api/scm/inbound-orders/{id}/receive",
+    security(("BearerAuth" = ["scm:inbound-receipt:write"])),
+    path = "/inbound-orders/{id}/receive",
     params(
         ("id" = uuid::Uuid, Path, description = "入库单 id"),
     ),
@@ -330,11 +338,19 @@ pub async fn receipt_summary(
     tag = "SCM/inbound-orders"
 )]
 pub async fn receive_inbound_order(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let order_id = match uuid::Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("入库单 ID 格式不合法"),
@@ -345,11 +361,6 @@ pub async fn receive_inbound_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -385,7 +396,7 @@ pub async fn receive_inbound_order(
     let order_number: String = current.try_get("order_number").unwrap_or_default();
     let quantity: f64 = current.try_get("quantity").unwrap_or(0.0);
     let purchase_order_id: Option<uuid::Uuid> = current.try_get("purchase_order_id").ok();
-    let supplier_id: Option<uuid::Uuid> = current.try_get("supplier_id").ok();
+    let _supplier_id: Option<uuid::Uuid> = current.try_get("supplier_id").ok();
     let warehouse_id: Option<uuid::Uuid> = current.try_get("warehouse_id").ok();
 
     let updated = sqlx::query(only_own_schema_query!(
@@ -520,8 +531,6 @@ pub async fn receive_inbound_order(
             Err(e) => return ApiResponse::server_error(&format!("回写采购订单失败: {e}")),
         }
     }
-
-    let _ = supplier_id;
 
     let out = ReceiveResult {
         id: order_id.to_string(),

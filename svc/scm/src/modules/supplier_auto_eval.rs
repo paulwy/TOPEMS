@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
 //! 供应商自动评估（T64）。
 //!
 //! 分级配置里有 `autoEvaluate` 与 `evaluationPeriodDays`，但全仓没有任何地方按周期
@@ -33,7 +40,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::settings_policy::{classify_tier, TierPolicy};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -248,8 +255,8 @@ pub struct RunResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:supplier:read"])),
-    path = "/api/scm/supplier-eval/overview",
+    security(("BearerAuth" = ["scm:evaluation:read"])),
+    path = "/supplier-eval/overview",
     responses(
         (status = 200, description = "供应商自动评估概况", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -258,7 +265,7 @@ pub struct RunResult {
 )]
 #[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 评分汇总：计数→比率
 pub async fn eval_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<EvalOverview> {
@@ -267,7 +274,11 @@ pub async fn eval_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -388,8 +399,8 @@ pub async fn eval_overview(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
-    path = "/api/scm/supplier-eval/run",
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/supplier-eval/run",
     responses(
         (status = 200, description = "执行一轮供应商评估", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -398,7 +409,7 @@ pub async fn eval_overview(
 )]
 #[allow(clippy::cast_precision_loss, clippy::as_conversions)] // 评分汇总：计数→比率
 pub async fn run_evaluation(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<RunRequest>,
@@ -408,7 +419,11 @@ pub async fn run_evaluation(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

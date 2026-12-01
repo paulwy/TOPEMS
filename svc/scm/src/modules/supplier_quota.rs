@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
 //! 供应商物料配额（T63）。
 //!
 //! 配额模板页（`/scm/setting/quota-template`）此前只有三个参数：默认分配方式、
@@ -32,7 +39,7 @@ use uuid::Uuid;
 
 use super::settings_policy::{load_quota_policy, QuotaPolicy};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -231,8 +238,8 @@ pub struct SaveAllocationsResponse {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:supplier:read"])),
-    path = "/api/scm/supplier-quota/materials",
+    security(("BearerAuth" = ["scm:supplier-quota:read"])),
+    path = "/supplier-quota/materials",
     responses(
         (status = 200, description = "供应商物料配额现状", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -240,7 +247,7 @@ pub struct SaveAllocationsResponse {
     tag = "SCM/supplier"
 )]
 pub async fn list_materials(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ListQuery>,
@@ -250,7 +257,11 @@ pub async fn list_materials(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -384,8 +395,8 @@ pub async fn list_materials(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["scm:supplier:write"])),
-    path = "/api/scm/supplier-quota/materials/{code}",
+    security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    path = "/supplier-quota/materials/{code}",
     params(
         ("code" = String, Path, description = "物料编码"),
     ),
@@ -396,7 +407,7 @@ pub async fn list_materials(
     tag = "SCM/supplier"
 )]
 pub async fn save_allocations(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(material_code): Path<String>,
@@ -407,7 +418,11 @@ pub async fn save_allocations(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -515,8 +530,8 @@ pub async fn save_allocations(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:supplier:write"])),
-    path = "/api/scm/supplier-quota/materials/{code}/auto-balance",
+    security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    path = "/supplier-quota/materials/{code}/auto-balance",
     params(
         ("code" = String, Path, description = "物料编码"),
     ),
@@ -527,7 +542,7 @@ pub async fn save_allocations(
     tag = "SCM/supplier"
 )]
 pub async fn auto_balance(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(material_code): Path<String>,
@@ -537,7 +552,11 @@ pub async fn auto_balance(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

@@ -27,7 +27,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 数量容差：numeric(15,3) 下 0.0005 以内算相等。
 const QTY_EPSILON: f64 = 0.0005;
@@ -101,21 +101,32 @@ pub struct BatchRow {
     pub mismatch_count: i64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier-quota:read"])),
+    path = "/allocation-batches",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
+)]
 pub async fn list_batches(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<BatchListQuery>,
 ) -> ApiResponse<Vec<BatchRow>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::SupplierRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -321,7 +332,7 @@ async fn load_batch(
             .try_get::<DateTime<Utc>, _>("created_at")
             .unwrap_or_else(|_| Utc::now()),
         verified_at: head.try_get("verified_at").ok().flatten(),
-        line_count: lines.len() as i64,
+        line_count: i64::try_from(lines.len()).unwrap_or(i64::MAX),
         planned_quantity: round3(planned_total),
         actual_quantity: round3(actual_total),
         mismatch_count,
@@ -329,21 +340,33 @@ async fn load_batch(
     Ok(Some(BatchDetail { batch, lines }))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier-quota:read"])),
+    path = "/allocation-batches/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
+)]
 pub async fn batch_detail(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::SupplierRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -357,22 +380,33 @@ pub async fn batch_detail(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    path = "/allocation-batches/{id}/verify",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
+)]
 pub async fn verify_batch(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::SupplierWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -388,7 +422,7 @@ pub async fn verify_batch(
         Err(e) => return ApiResponse::from(e),
     };
 
-    let verdict = batch_verdict(detail.batch.mismatch_count as usize);
+    let verdict = batch_verdict(usize::try_from(detail.batch.mismatch_count).unwrap_or(usize::MAX));
     let updated = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
