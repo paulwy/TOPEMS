@@ -1182,8 +1182,10 @@ pre-push:
     # [V232-P3 NEW Gate J] cargo fmt workspace check — Rust-only
     cargo-fmt-check:
       tags: rust fmt
+      # 判红口径仍是全仓 `cargo fmt --all --check`；这层包装只负责「红的时候说清归属」
+      # （svc/<服务> × 已 staged / 已暂存 / 已提交），避免几百行 diff 逼人肉 grep。
       run: |
-        cargo fmt --all --check
+        bash scripts/ci/check-cargo-fmt.sh
 
     # [V232-P3 NEW Gate K] cargo clippy — 增量模式（2026-11-05 修订）
     # 与 check 同理：只对本次 push 变更 crate 执行 clippy；无 .rs 变更秒级跳过。

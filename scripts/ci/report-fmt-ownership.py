@@ -184,7 +184,20 @@ def main() -> int:
 
     hits = collect(args.input)
     if not hits:
+        # 零违规同样要落快照：否则文档会停留在上一次「153 处」的状态，
+        # 读者看到的是过期红条，比没有文档更误导。
         print('[Gate FMT-OWNER] 0 处格式违规')
+        if args.md:
+            os.makedirs(os.path.dirname(os.path.abspath(args.md)), exist_ok=True)
+            now = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+            io.open(args.md, 'w', encoding='utf-8').write(
+                f'# cargo fmt 违规归属快照（{now}）\n\n'
+                '合计 **0 处** / **0 个文件** / **0 个归属**：全仓 `cargo fmt --all --check` 通过。\n\n'
+                '## 判读口径\n\n'
+                '- 本表不阻断；只有「已提交却不合规」才是必须由任何人修的真问题（`--strict` 判红）。\n'
+                '- 复跑：`python3 scripts/ci/report-fmt-ownership.py --md docs/audit/2026-11/fmt-ownership-2026-12-01.md`\n'
+            )
+            print(f'[Gate FMT-OWNER] 快照写入 {args.md}')
         return 0
     r = build(hits, git_marks())
 
