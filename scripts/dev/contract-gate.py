@@ -116,10 +116,15 @@ KNOWN_UNMOUNTED_ENDPOINTS = {
 
 
 def load_shared_allowlist() -> dict[tuple[str, str], str]:
-    """读取与 api-contract.mjs 共用的豁免表：{(METHOD, 归一化路径): reason}。
+    """读取与 api-contract.mjs 共用的豁免表：{(METHOD, full 路径): reason}。
 
-    归一化口径与 api-contract.mjs 的 stubKey 一致：`{xxx}` 折叠为 `*`，
-    method 大写。这样同一份 JSON 在两个门禁里命中同一批端点。
+    统一 full 口径：key 必须是**含服务 base 前缀的完整路径**
+    （如 `/api/core/doc/documents/my-checkouts`），与 api-contract.mjs 的
+    `stubKey(method, c.full)` 完全同一口径，同一份 JSON 在两个门禁命中同一批端点。
+
+    占位归一：`{xxx}` / `:x` 折叠为 `{}`，method 大写。
+    历史条目若仍写成相对路径，比对时由 cands 兜底命中，但会计入
+    non_full_hits 提示按 full 口径补全 base 前缀。
     """
     try:
         doc = json.loads(SHARED_ALLOWLIST.read_text(encoding="utf-8"))
@@ -194,19 +199,45 @@ def collect_backend_routes() -> set[str]:
     def literal(m) -> str:
         return m.group("path") if m.group("path") is not None else m.group("path_raw")
 
+    def _scan_close(content: str, open_idx: int) -> int:
+        """从 '(' 位置做括号计数，跳过字符串字面量，返回匹配 ')' 的下标。"""
+        depth = 0
+        i = open_idx
+        n = len(content)
+        while i < n:
+            c = content[i]
+            if c == '"':
+                i += 1
+                while i < n and content[i] != '"':
+                    i += 2 if content[i] == "\\" else 1
+            elif c == "(":
+                depth += 1
+            elif c == ")":
+                depth -= 1
+                if depth == 0:
+                    return i
+            i += 1
+        return n
+
     def extract(src_dir: Path, prefix: str) -> set[str]:
         out: set[str] = set()
         for rs in src_dir.rglob("*.rs"):
             content = rs.read_text(encoding="utf-8", errors="replace")
-            nests = [(m.start(), literal(m)) for m in nest_re.finditer(content)]
+            # nest 必须带闭合范围：`.nest("/p", Router::new()....)` 闭合之后的
+            # `.route()` 属于外层 Router，不能套前缀（曾把 /master-data 外层
+            # 的 /suppliers 误算成 /master-data/master-data/suppliers 双拼）。
+            nests: list[tuple[int, int, str]] = []
+            for m in nest_re.finditer(content):
+                op = content.index("(", m.start())  # .nest( 的括号，不是 Router::new() 的
+                nests.append((m.start(), _scan_close(content, op), literal(m)))
             for m in route_re.finditer(content):
                 pos = m.start()
                 nest = ""
-                for npos, npath in nests:
-                    if npos < pos:
+                best = -1
+                for nstart, nend, npath in nests:
+                    if nstart < pos < nend and nstart > best:
+                        best = nstart
                         nest = npath
-                    else:
-                        break
                 path = nest + literal(m)
                 full = path if path.startswith("/api/") or path.startswith("/api-docs") else prefix + path
                 out.add(full)
@@ -236,10 +267,10 @@ def collect_backend_routes() -> set[str]:
 
 def norm(p: str) -> str:
     """归一动态段与查询占位：
-      /:x 或 /{param}（路径段）→ /{}
+      /:x 或 /{param} 或 /*（白名单历史写法）→ /{}
       尾部裸 :x（extract 对 ${query} 模板的占位，非路径段）→ 剔除
     """
-    p = re.sub(r"/:x|/\{[^}]*\}", "/{}", p)
+    p = re.sub(r"/:x|/\{[^}]*\}|/\*", "/{}", p)
     p = re.sub(r":[^/]*$", "", p)  # 尾部查询占位（如 /usage:x → /usage）
     p = re.sub(r"/\.\.\.$", "", p)  # 列表省略模板（/notifications/... → /notifications）
     return p.rstrip("/")
@@ -306,6 +337,8 @@ def run(fail_on_gap: bool = True, as_json: bool = False, strict: bool = False) -
     gaps: list[dict] = []
     allowlisted = 0
     allow = load_shared_allowlist()
+    allow_hit: set[tuple[str, str]] = set()
+    non_full_hits: list[dict] = []
     checked = 0
     for e in eps:
         svc, base, method, path, file, line, kind = e[:7]
@@ -324,22 +357,56 @@ def run(fail_on_gap: bool = True, as_json: bool = False, strict: bool = False) -
         if not strict and (svc, full) in KNOWN_UNMOUNTED_ENDPOINTS:
             continue  # 已知开发缺口登记（后端实现后须移除）
         if not (cands & back):
-            if (method.upper(), full) in allow:
+            # 白名单统一 full 口径：先按 full 命中；相对路径写法由 cands 兜底，
+            # 但记入 non_full_hits，推动把条目改写成带 base 前缀的 full 路径。
+            hit = None
+            for c in [full] + [x for x in sorted(cands) if x != full]:
+                key = (method.upper(), c)
+                if key in allow:
+                    hit = key
+                    break
+            if hit is not None:
                 allowlisted += 1
+                allow_hit.add(hit)
+                if hit[1] != full:
+                    non_full_hits.append({
+                        "svc": svc, "method": method, "allow_path": hit[1],
+                        "full": full, "file": file, "line": line,
+                    })
                 continue  # 共用豁免表已登记（实现后从 JSON 删除，门禁自动恢复守护）
             gaps.append({
                 "svc": svc, "method": method, "path": real_base + path,
                 "full": full, "file": file, "line": line, "kind": kind,
             })
 
+    stale = [
+        {"method": m, "path": p, "reason": r}
+        for (m, p), r in sorted(allow.items())
+        if (m, p) not in allow_hit
+    ]
+
     if as_json:
-        print(json.dumps({"checked": checked, "filtered_dead": dead, "allowlisted": allowlisted, "gaps": gaps}, ensure_ascii=False, indent=1))
+        print(json.dumps({
+            "checked": checked, "filtered_dead": dead, "allowlisted": allowlisted,
+            "gaps": gaps,
+            "allowlist_stale": stale,
+            "allowlist_non_full_hits": non_full_hits,
+        }, ensure_ascii=False, indent=1))
     else:
         print(f"[contract-gate] 前端端点 {checked} 条 / 后端路由 {len(back)} 条 / 缺口 {len(gaps)} 条（调用面过滤豁免 {dead} 条死封装，共用白名单豁免 {allowlisted} 条）")
         for g in gaps[:40]:
             print(f"  GAP  {g['svc']:12} {g['method']:6} {g['full'][:70]:70} | {g['file']}:{g['line']}")
         if gaps:
             print(f"[contract-gate] ✗ 发现 {len(gaps)} 条前端封装但后端未挂载的契约缺口（白名单除外）")
+        if non_full_hits:
+            print(f"[contract-gate] ⚠ {len(non_full_hits)} 条豁免经相对路径命中，应改写为 full 口径（补 base 前缀）")
+            for h in non_full_hits[:10]:
+                print(f"  ALLOW-NONFULL {h['method']:6} {h['allow_path']} ≠ full {h['full']} | {h['file']}:{h['line']}")
+        if stale:
+            print(f"[contract-gate] 白名单 {len(stale)} 条本轮未到达（调用面/锚点过滤更宽，不代表条目失效；"
+                  f"有效性以 api-contract.mjs 为准，勿据本行删表）")
+            for s in stale[:10]:
+                print(f"  UNREACHED {s['method']:6} {s['path']}")
 
     return 1 if (gaps and fail_on_gap) else 0
 
