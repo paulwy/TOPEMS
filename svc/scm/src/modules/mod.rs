@@ -39,6 +39,7 @@ pub mod inventory_turnover;
 pub mod master_data_ref_status;
 pub mod mrp;
 pub mod mrp_plan;
+pub mod mrp_suggestion_coverage;
 pub mod mrp_suggestion_status;
 pub mod openapi;
 pub mod po_inbound;
@@ -151,6 +152,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(quality_loss_ledger::create_routes())
         .merge(quota_allocation::create_routes())
         .merge(allocation_batch::create_routes())
+        .merge(mrp_suggestion_coverage::create_routes())
         .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
