@@ -341,6 +341,50 @@ def build() -> tuple[list[dict], str]:
     return rows, '\n'.join(L)
 
 
+UNIT_CASES = [
+    # (源码, 期望列, 期望值, 期望类别)
+    ("UPDATE t SET status = 'a' WHERE id = 1", 'status', 'a', 'write'),
+    ("SELECT count(*) FROM t WHERE status = 'b'", 'status', 'b', 'read'),
+    ("SELECT 1 FROM t WHERE a = 1 AND status = 'c'", 'status', 'c', 'read'),
+    ("UPDATE t SET a = 1, status = 'e'", 'status', 'e', 'write'),
+]
+
+
+def _unit_cases() -> bool:
+    """把刚修的两个判定钉住：读写分类、按语句归属。
+
+    这两个函数此前没有断言，`where 当写` 的 bug 是靠人眼看报告发现的。
+    """
+    ok = True
+    for src, col, val, want in UNIT_CASES:
+        hit = None
+        for m in LIT.finditer(src):
+            if m.group(1) == col and m.group(2) == val:
+                hit = m.start()
+                break
+        if hit is None:
+            print(f'  ✗ 用例没抓到位：{src!r}', file=sys.stderr)
+            ok = False
+            continue
+        got = _lit_kind(src, hit)
+        if got != want:
+            print(f'  ✗ {src!r} → {got}（期望 {want}）', file=sys.stderr)
+            ok = False
+
+    # 注：LIT 只匹配 `列 = '值'`，INSERT 的 `(col) VALUES ('x')` 不在其内——
+    # INSERT 值集由 candidates() 从迁移文件单独抽，不走这条扫描。
+
+    # 串味：同一函数两条语句，第二条的归属不能把第一张表带上
+    src = ("sqlx::query(\"SELECT * FROM a WHERE status = 'x'\");"
+           "sqlx::query(\"SELECT * FROM b WHERE status = 'active'\");")
+    pos = src.rindex("'active'")
+    ctx = _stmt_ctx(src, pos)
+    if 'FROM b' not in ctx or 'FROM a' in ctx:
+        print(f'  ✗ 语句归属串味：ctx={ctx[:80]!r}', file=sys.stderr)
+        ok = False
+    return ok
+
+
 def selftest() -> int:
     """双分支反证：真报告应同步（绿），报告被改一个字节应判红。
 
@@ -348,6 +392,10 @@ def selftest() -> int:
     反证不能变成对受保护产物的写操作。
     """
     import tempfile
+
+    if not _unit_cases():
+        print('[selftest] 判定函数用例失败（读写分类 / 语句归属）')
+        return 1
 
     if not (OUT_JSON.exists() and OUT_MD.exists()):
         print('[selftest] 缺生成物，先 --write', file=sys.stderr)
