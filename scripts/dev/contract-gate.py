@@ -97,6 +97,9 @@ CRATE_PREFIX = {
     "unified-core": "/api/core",
     "master-data": "/api/master-data",
     "analytics": "/api/bi",   # svc/analytics main.rs api_prefix="/api/bi"（前端 bi 同名）
+    # plugin-registry main.rs api_prefix="/api"：路由表写死 /plugin/...，前缀由 nest 一次拼上，
+    # 净结果 /api/plugin/...（BFF 直接 merge；独立进程由 build_application nest /api）
+    "plugin-registry": "/api",
 }
 # 其余 svc crate 默认 /api/{crate}（main.rs 逐服务 nest），lib/* 无前缀
 
@@ -151,6 +154,13 @@ def load_frontend_base_map() -> dict[str, str]:
         if "-" in name:
             parts = name.split("-")
             m[parts[0] + "".join(p[:1].upper() + p[1:] for p in parts[1:])] = base
+    # 前端自建 axios 实例名与 runtime.ts 服务键不同名的，显式登记别名。
+    # `pluginAxios = apiClient.pluginRegistry`（apps/web/src/api/plugin/marketplace.ts），
+    # web_contract_smoke 解析出的 svc 名是 "plugin"，缺别名时 base 落空，
+    # 路径退化成裸的 /tenant/...、/runtime/...，与后端 /api/plugin/* 永久对不上。
+    for alias in ("plugin", "pluginAxios"):
+        if "plugin-registry" in m:
+            m.setdefault(alias, m["plugin-registry"])
     return m
 
 
