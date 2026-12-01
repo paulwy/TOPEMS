@@ -9,6 +9,7 @@ import {
   Shield,
   ShieldAlert,
   ShieldCheck,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
@@ -27,6 +28,7 @@ import SupplierBlacklistDialog from './SupplierBlacklistDialog';
 import SupplierProfile360Dialog from './SupplierProfile360Dialog';
 import SupplierConsistencyDialog from './SupplierConsistencyDialog';
 import SupplierMaterialSeedDialog from './SupplierMaterialSeedDialog';
+import SupplierReadinessDialog from './SupplierReadinessDialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -48,6 +50,8 @@ export default function ScmSupplierPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   // T125：主档 / 冻结台账 / 资质 / 订单四张表摆在一起对，找互相矛盾的供应商
   const [consistencyOpen, setConsistencyOpen] = useState(false);
+  // T129：一家现在到底能不能下单、卡在哪，摆成一张表
+  const [readinessOpen, setReadinessOpen] = useState(false);
   // T128：准入建档之后还得挂料，不然对照里选不到这家、照样下不了单
   const [seedTarget, setSeedTarget] = useState<{
     no?: string | null;
@@ -189,6 +193,14 @@ export default function ScmSupplierPage() {
         <Button
           size='small'
           variant='outlined'
+          startIcon={<ClipboardCheck size={16} />}
+          onClick={() => setReadinessOpen(true)}
+        >
+          {t('scm.readiness.k0')}
+        </Button>
+        <Button
+          size='small'
+          variant='outlined'
           startIcon={<Boxes size={16} />}
           onClick={() => setSeedTarget({ no: null, name: null })}
         >
@@ -286,6 +298,13 @@ export default function ScmSupplierPage() {
         <SupplierConsistencyDialog
           open={consistencyOpen}
           onClose={() => setConsistencyOpen(false)}
+        />
+      ) : null}
+      {readinessOpen ? (
+        <SupplierReadinessDialog
+          open
+          onClose={() => setReadinessOpen(false)}
+          onSeed={(no, name) => setSeedTarget({ no, name })}
         />
       ) : null}
       {seedTarget ? (
