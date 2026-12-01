@@ -196,7 +196,7 @@ export default function SupplierFreezeDialog({
   };
 
   const waiveReady = waive && waiveReason.trim().length >= 6;
-  const blocked = Boolean(check && !check.canRelease);
+  const blocked = Boolean(check && check.frozen && !check.canRelease);
 
   const openHistory = async (row: FreezeRow) => {
     setTarget(row);
@@ -308,14 +308,14 @@ export default function SupplierFreezeDialog({
           </Button>
         </Stack>
 
-        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+        <Stack direction='row' spacing={1} sx={{ mb: 2 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k5')}
             </Typography>
             <Typography variant='h6'>{summary?.frozen ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k6')}
             </Typography>
@@ -323,7 +323,7 @@ export default function SupplierFreezeDialog({
               {summary?.suspended ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k7')}
             </Typography>
@@ -331,17 +331,38 @@ export default function SupplierFreezeDialog({
               {summary?.blacklist ?? 0}
             </Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k8')}
             </Typography>
             <Typography variant='h6'>{summary?.inflightOrders ?? 0}</Typography>
           </Paper>
-          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
             <Typography variant='caption' color='text.secondary'>
               {t('scm.supplier_freeze.k9')}
             </Typography>
-            <Typography variant='h6'>{formatMoney(summary?.inflightAmount)}</Typography>
+            <Typography
+              variant='h6'
+              noWrap
+              sx={{ fontSize: 15 }}
+              title={formatMoney(summary?.inflightAmount)}
+            >
+              {formatMoney(summary?.inflightAmount)}
+            </Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.2, flex: '1 1 0', minWidth: 0 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k60')}
+            </Typography>
+            <Typography
+              variant='h6'
+              color={(summary?.readyToRelease ?? 0) > 0 ? 'success.main' : 'text.primary'}
+            >
+              {summary?.readyToRelease ?? 0}
+            </Typography>
+            <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+              {t('scm.supplier_freeze.k61', { n: summary?.blockedByCert ?? 0 })}
+            </Typography>
           </Paper>
         </Stack>
 
@@ -402,15 +423,44 @@ export default function SupplierFreezeDialog({
                       <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
                         {row.supplierNo ?? '-'}
                       </Typography>
-                      {row.source === 'cert_escalation' ? (
+                      <Stack
+                        direction='row'
+                        spacing={0.5}
+                        sx={{ mt: 0.5, flexWrap: 'wrap', gap: 0.5 }}
+                      >
+                        {row.source === 'cert_escalation' ? (
+                          <Chip
+                            size='small'
+                            color='warning'
+                            variant='outlined'
+                            label={t('scm.cert_escalation.k50')}
+                            sx={{ width: 'fit-content' }}
+                          />
+                        ) : null}
+                        {/* T107：解冻条件直接摆到行上，别等人点开表单才知道被资质卡住 */}
                         <Chip
                           size='small'
-                          color='warning'
                           variant='outlined'
-                          label={t('scm.cert_escalation.k50')}
-                          sx={{ mt: 0.5, width: 'fit-content' }}
+                          color={
+                            row.releaseState === 'ready'
+                              ? 'success'
+                              : row.releaseState === 'overdue'
+                                ? 'error'
+                                : 'warning'
+                          }
+                          label={
+                            row.releaseState === 'ready'
+                              ? t('scm.supplier_freeze.k57')
+                              : row.releaseState === 'overdue'
+                                ? t('scm.supplier_freeze.k59', {
+                                    n: row.overdueCertRequests,
+                                  })
+                                : t('scm.supplier_freeze.k58', { n: row.openCertRequests })
+                          }
+                          onClick={() => openUnfreeze(row)}
+                          sx={{ width: 'fit-content', cursor: 'pointer' }}
                         />
-                      ) : null}
+                      </Stack>
                     </TableCell>
                     <TableCell>
                       <Chip
@@ -646,8 +696,8 @@ export default function SupplierFreezeDialog({
                       />
                     ) : null}
                   </>
-                ) : check && check.openRequests > 0 ? (
-                  <Alert severity='info'>{check.hint}</Alert>
+                ) : check && check.frozen ? (
+                  <Alert severity='success'>{check.hint}</Alert>
                 ) : null}
                 <TextField
                   size='small'

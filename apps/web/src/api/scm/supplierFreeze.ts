@@ -30,6 +30,10 @@ export interface FreezeRow {
   /** T105：manual 人工 / cert_escalation 资质催办超期升级 */
   source?: string | null;
   sourceRef?: string | null;
+  /** T107：解冻条件 ready / waiting / overdue */
+  openCertRequests: number;
+  overdueCertRequests: number;
+  releaseState: 'ready' | 'waiting' | 'overdue';
 }
 
 /** T106：解冻前置体检 */
@@ -52,6 +56,8 @@ export interface FreezeSummary {
   inflightAmount: number;
   longFrozen: number;
   releasedThisMonth: number;
+  readyToRelease: number;
+  blockedByCert: number;
 }
 
 export interface FreezeBoard {

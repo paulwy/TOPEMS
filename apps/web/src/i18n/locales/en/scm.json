@@ -3581,5 +3581,10 @@
   "scm.supplier_freeze.k53": "Release anyway without closing the certificates",
   "scm.supplier_freeze.k54": "Waiver reason (6+ characters, recorded in freeze history)",
   "scm.supplier_freeze.k55": "Explain why the certificates can wait",
-  "scm.supplier_freeze.k56": " (force-released; the waiver reason was recorded)"
+  "scm.supplier_freeze.k56": " (force-released; the waiver reason was recorded)",
+  "scm.supplier_freeze.k57": "Ready to release",
+  "scm.supplier_freeze.k58": "{{n}} cert(s) pending",
+  "scm.supplier_freeze.k59": "{{n}} cert(s) overdue",
+  "scm.supplier_freeze.k60": "Ready to release",
+  "scm.supplier_freeze.k61": "{{n}} blocked by certs"
 }

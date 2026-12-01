@@ -119,6 +119,10 @@ pub struct FreezeRow {
     /// T105：manual 人工 / cert_escalation 资质催办超期升级
     pub source: Option<String>,
     pub source_ref: Option<String>,
+    /// T107：解冻条件——ready 可解冻 / waiting 有在催未超期 / overdue 有超期
+    pub open_cert_requests: i64,
+    pub overdue_cert_requests: i64,
+    pub release_state: String,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -132,6 +136,10 @@ pub struct FreezeSummary {
     pub inflight_amount: f64,
     pub long_frozen: i64,
     pub released_this_month: i64,
+    /// T107：这几家里资质已收口、随时可解冻的户数
+    pub ready_to_release: i64,
+    /// T107：被资质催办卡住、解冻要写豁免理由的户数
+    pub blocked_by_cert: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -184,7 +192,13 @@ pub async fn freeze_board(
                 WHERE po.supplier_id = r.supplier_id AND po.deleted_at IS NULL
                   AND po.status = ANY($2::text[]))::float8 AS inflight_amount,
                (SELECT to_char(MAX(po.order_date), 'YYYY-MM-DD') FROM scm.purchase_orders po
-                WHERE po.supplier_id = r.supplier_id AND po.deleted_at IS NULL) AS last_order_date
+                WHERE po.supplier_id = r.supplier_id AND po.deleted_at IS NULL) AS last_order_date,
+               (SELECT COUNT(*)::bigint FROM scm.supplier_certificate_requests cr
+                WHERE cr.supplier_id = r.supplier_id AND cr.deleted_at IS NULL
+                  AND cr.status = 'open') AS open_cert_requests,
+               (SELECT COUNT(*)::bigint FROM scm.supplier_certificate_requests cr
+                WHERE cr.supplier_id = r.supplier_id AND cr.deleted_at IS NULL
+                  AND cr.status = 'open' AND cr.due_date < CURRENT_DATE) AS overdue_cert_requests
         FROM scm.supplier_freeze_records r
         LEFT JOIN scm.suppliers s ON s.id = r.supplier_id
         WHERE r.tenant_id = $1::uuid AND r.deleted_at IS NULL AND r.status = 'frozen'
@@ -245,6 +259,9 @@ pub async fn freeze_board(
         let long = frozen_date.map(|d| long_frozen(d, today)).unwrap_or(false);
         let inflight_orders: i64 = row.try_get("inflight_orders").unwrap_or(0);
         let inflight_amount: f64 = row.try_get("inflight_amount").unwrap_or(0.0);
+        let open_cert_requests: i64 = row.try_get("open_cert_requests").unwrap_or(0);
+        let overdue_cert_requests: i64 = row.try_get("overdue_cert_requests").unwrap_or(0);
+        let state = release_state(open_cert_requests, overdue_cert_requests).to_string();
 
         out.summary.frozen += 1;
         match level.as_str() {
@@ -257,6 +274,10 @@ pub async fn freeze_board(
         }
         out.summary.inflight_orders += inflight_orders;
         out.summary.inflight_amount += inflight_amount;
+        match state.as_str() {
+            "ready" => out.summary.ready_to_release += 1,
+            _ => out.summary.blocked_by_cert += 1,
+        }
 
         out.items.push(FreezeRow {
             record_id: row.try_get("record_id").unwrap_or_default(),
@@ -278,6 +299,9 @@ pub async fn freeze_board(
             supplier_status: row.try_get("supplier_status").ok().flatten(),
             source: row.try_get("source").ok().flatten(),
             source_ref: row.try_get("source_ref").ok().flatten(),
+            open_cert_requests,
+            overdue_cert_requests,
+            release_state: state,
         });
     }
 
@@ -294,6 +318,18 @@ pub async fn freeze_board(
     out.summary.inflight_amount = (out.summary.inflight_amount * 100.0).round() / 100.0;
 
     ApiResponse::success(out, "供应商冻结台账")
+}
+
+/// T107：台账上直接看出这家能不能解冻。
+/// 有超期催办最扎眼（overdue），只有未超期的在催是 waiting，全收口才 ready。
+pub fn release_state(open: i64, overdue: i64) -> &'static str {
+    if open <= 0 {
+        "ready"
+    } else if overdue > 0 {
+        "overdue"
+    } else {
+        "waiting"
+    }
 }
 
 // ===================== 冻结 / 解冻 =====================
@@ -1056,6 +1092,14 @@ pub async fn freeze_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn release_state_prefers_overdue() {
+        assert_eq!(release_state(0, 0), "ready");
+        assert_eq!(release_state(2, 0), "waiting");
+        assert_eq!(release_state(2, 1), "overdue");
+        assert_eq!(release_state(1, 0), "waiting");
+    }
 
     #[test]
     fn waive_reason_needs_real_words() {

@@ -2680,5 +2680,10 @@
   "scm.supplier_freeze.k53": "资质先放一放，仍要强制解冻",
   "scm.supplier_freeze.k54": "破例理由（至少 6 个字，会记入冻结历史）",
   "scm.supplier_freeze.k55": "写清楚为什么可以不等资质补齐",
-  "scm.supplier_freeze.k56": "（本次为强制解冻，理由已记入冻结历史）"
+  "scm.supplier_freeze.k56": "（本次为强制解冻，理由已记入冻结历史）",
+  "scm.supplier_freeze.k57": "可解冻",
+  "scm.supplier_freeze.k58": "待资质 {{n}} 条",
+  "scm.supplier_freeze.k59": "资质超期 {{n}} 条",
+  "scm.supplier_freeze.k60": "可解冻",
+  "scm.supplier_freeze.k61": "还有 {{n}} 家被资质卡住"
 }
