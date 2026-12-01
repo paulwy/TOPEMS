@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 // schema JSON 体积小（~数十 KB），保持 eager 静态导入
 import schemaZh from './locales/zh/schema.json';
 import schemaEn from './locales/en/schema.json';
+import { readableKeyTail } from './keyTail';
+export { readableKeyTail } from './keyTail';
 
 /**
  * 将扁平 key（含点号）转换为嵌套对象结构。
@@ -598,6 +600,8 @@ i18n.use(initReactI18next).init({
   interpolation: {
     escapeValue: false,
   },
+  // A-P2：对象 / 数组类型取值兜底，禁止把库内部错误抛到界面
+  returnedObjectHandler: (key: string) => readableKeyTail(key),
   partialBundledLanguages: true,
 });
 
