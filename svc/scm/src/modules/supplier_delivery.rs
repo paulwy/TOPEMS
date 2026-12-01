@@ -196,6 +196,16 @@ fn parse_date(v: Option<String>) -> Option<NaiveDate> {
     v.and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/api/scm/suppliers/delivery-performance",
+    responses(
+        (status = 200, description = "供应商交付绩效 OTD 台账", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn delivery_performance(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -689,6 +699,17 @@ async fn write_one(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/api/scm/suppliers/{id}/delivery-performance/writeback",
+    params(("id" = String, Path, description = "供应商 ID")),
+    responses(
+        (status = 200, description = "把交付绩效分回写评估单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn writeback(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -747,6 +768,16 @@ pub async fn writeback(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/api/scm/suppliers/delivery-performance/writeback-batch",
+    responses(
+        (status = 200, description = "批量回写交付绩效分", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn writeback_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

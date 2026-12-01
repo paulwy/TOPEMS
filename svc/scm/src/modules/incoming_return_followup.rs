@@ -186,6 +186,17 @@ pub struct CreateFollowupResult {
 // 列表
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/incoming-returns/{id}/followups",
+    params(("id" = String, Path, description = "退货单 ID")),
+    responses(
+        (status = 200, description = "退货单的处置列表", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -244,6 +255,16 @@ pub async fn list_followups(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/return-followups",
+    responses(
+        (status = 200, description = "退货后续处置列表（跨退货单）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn list_all_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -458,6 +479,18 @@ fn map_row(row: sqlx::postgres::PgRow) -> FollowupRow {
 // 创建处置
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/incoming-returns/{id}/followups",
+    params(("id" = String, Path, description = "退货单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "登记退货后续处置（供应商补发/质量扣款）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn create_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -470,7 +503,7 @@ pub async fn create_followup(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }
@@ -775,6 +808,18 @@ async fn finish_replacement(
 // 放弃
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/return-followups/{id}/waive",
+    params(("id" = String, Path, description = "处置 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "放弃一条退货后续处置", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn waive_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -787,7 +832,7 @@ pub async fn waive_followup(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
     {
         return e.0;
     }
