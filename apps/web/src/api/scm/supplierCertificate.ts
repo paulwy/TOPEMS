@@ -31,6 +31,11 @@ export interface NoCertSupplier {
   supplierId: string;
   supplierName?: string | null;
   supplierStatus?: string | null;
+  /** T102：这家最近一条在催的资质催办，用于在名单上直接显示"已在催、等到哪天" */
+  requestId?: string | null;
+  requestOwner?: string | null;
+  requestDueDate?: string | null;
+  requestOverdueDays: number;
 }
 
 export interface CertBoard {
@@ -40,6 +45,8 @@ export interface CertBoard {
   expiredCount: number;
   urgentCount: number;
   missing: NoCertSupplier[];
+  /** 未登记资质供应商的真实总数（missing 只带前 30 家做名单） */
+  missingTotal: number;
   daysWindow: number;
 }
 

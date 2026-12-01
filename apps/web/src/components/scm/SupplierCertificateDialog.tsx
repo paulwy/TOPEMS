@@ -24,6 +24,8 @@ import { AlertTriangle, FileCheck, RefreshCw } from 'lucide-react';
 import { alpha } from '@mui/material/styles';
 import { supplierCertificateApi } from '@/api/scm/supplierCertificate';
 import type { CertBoard, CertRow } from '@/api/scm/supplierCertificate';
+import { supplierCertificateRequestApi } from '@/api/scm/supplierCertificateRequest';
+import type { CertRequest, CertRequestBoard } from '@/api/scm/supplierCertificateRequest';
 import { useTranslation } from 'react-i18next';
 
 interface SupplierCertificateDialogProps {
@@ -55,7 +57,32 @@ export default function SupplierCertificateDialog({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [renewTarget, setRenewTarget] = useState<CertRow | null>(null);
+  // T102：登记表单同时服务"续证"和"从未登记直接补录"，所以不能只存 CertRow
+  const [certTarget, setCertTarget] = useState<{
+    id?: string;
+    requestId?: string;
+    supplierId: string;
+    supplierName?: string | null;
+    certName: string;
+    certType: string;
+    oldValidTo?: string | null;
+  } | null>(null);
+  const [requests, setRequests] = useState<CertRequestBoard | null>(null);
+  const [requestTarget, setRequestTarget] = useState<{
+    supplierId: string;
+    supplierName?: string | null;
+    certName: string;
+    certType: string;
+  } | null>(null);
+  const [requestForm, setRequestForm] = useState({
+    owner: '李采购',
+    dueDate: '',
+    note: '',
+  });
+  const [requestBusy, setRequestBusy] = useState(false);
+  const [closeTarget, setCloseTarget] = useState<CertRequest | null>(null);
+  const [closeNote, setCloseNote] = useState('');
+  const [closeBusy, setCloseBusy] = useState(false);
   const [form, setForm] = useState({
     certType: 'business_license',
     certNo: '',
@@ -69,7 +96,13 @@ export default function SupplierCertificateDialog({
     setLoading(true);
     setErrorText(null);
     try {
-      const res = await supplierCertificateApi.board();
+      const [res, reqRes] = await Promise.all([
+        supplierCertificateApi.board(),
+        supplierCertificateRequestApi.board().catch(() => null),
+      ]);
+      if (reqRes?.success && reqRes.data) {
+        setRequests(reqRes.data);
+      }
       if (res.success && res.data) {
         setBoard(res.data);
         return res.data;
@@ -90,7 +123,7 @@ export default function SupplierCertificateDialog({
       setMessage(null);
       setErrorText(null);
       setFocus(focusName ?? '');
-      setRenewTarget(null);
+      setCertTarget(null);
       // T101：从画像明细点某张证照进来，载完台账直接把这张证的续证表单摊开
       void load().then((data) => {
         if (!data || !focusCert) return;
@@ -109,7 +142,14 @@ export default function SupplierCertificateDialog({
   }, [open]);
 
   const openRenew = (row: CertRow) => {
-    setRenewTarget(row);
+    setCertTarget({
+      id: row.id,
+      supplierId: row.supplierId,
+      supplierName: row.supplierName,
+      certName: row.certName,
+      certType: row.certType,
+      oldValidTo: row.validTo,
+    });
     setMessage(null);
     setErrorText(null);
     setForm({
@@ -123,7 +163,7 @@ export default function SupplierCertificateDialog({
   };
 
   const submitRenew = async () => {
-    if (!renewTarget) return;
+    if (!certTarget) return;
     if (!form.validTo) {
       setErrorText(t('scm.supplier_certificate.k21'));
       return;
@@ -131,19 +171,26 @@ export default function SupplierCertificateDialog({
     setBusy(true);
     setErrorText(null);
     try {
-      const res = await supplierCertificateApi.register(renewTarget.supplierId, {
+      const res = await supplierCertificateApi.register(certTarget.supplierId, {
         certType: form.certType,
-        certName: renewTarget.certName,
+        certName: certTarget.certName,
         certNo: form.certNo.trim() || undefined,
         issuer: form.issuer.trim() || undefined,
         validTo: form.validTo,
         owner: form.owner.trim() || undefined,
         note: form.note.trim() || undefined,
-        supersedesId: renewTarget.id,
+        supersedesId: certTarget.id,
       });
       if (res.success) {
-        setMessage(t('scm.supplier_certificate.k22', { name: renewTarget.supplierName ?? '' }));
-        setRenewTarget(null);
+        // 从催办一路点进来的，登记完就把这条催办收口，不用再回台账点一次
+        if (certTarget.requestId && res.data?.certificate?.id) {
+          await supplierCertificateRequestApi.close(certTarget.requestId, {
+            status: 'done',
+            certificateId: res.data.certificate.id,
+          });
+        }
+        setMessage(t('scm.supplier_certificate.k22', { name: certTarget.supplierName ?? '' }));
+        setCertTarget(null);
         await load();
       } else {
         setErrorText(res.message || t('scm.supplier_certificate.k23'));
@@ -152,6 +199,87 @@ export default function SupplierCertificateDialog({
       setErrorText(t('scm.supplier_certificate.k23'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  // 未登记的直接进登记表单：不用先去别处建供应商上下文
+  const openRegister = (supplier: {
+    supplierId: string;
+    supplierName?: string | null;
+    certName?: string;
+    requestId?: string;
+  }) => {
+    setCertTarget({
+      requestId: supplier.requestId,
+      supplierId: supplier.supplierId,
+      supplierName: supplier.supplierName,
+      certName: supplier.certName ?? '营业执照',
+      certType: 'business_license',
+      oldValidTo: null,
+    });
+    setMessage(null);
+    setErrorText(null);
+    setForm({
+      certType: 'business_license',
+      certNo: '',
+      validTo: '',
+      issuer: '',
+      owner: '李采购',
+      note: '',
+    });
+  };
+
+  const submitRequest = async () => {
+    if (!requestTarget) return;
+    setRequestBusy(true);
+    setErrorText(null);
+    try {
+      const res = await supplierCertificateRequestApi.create(requestTarget.supplierId, {
+        certType: requestTarget.certType,
+        certName: requestTarget.certName,
+        owner: requestForm.owner.trim() || undefined,
+        dueDate: requestForm.dueDate.trim() || undefined,
+        note: requestForm.note.trim() || undefined,
+      });
+      if (res.success) {
+        setMessage(res.message || t('scm.supplier_cert_request.k30'));
+        setRequestTarget(null);
+        await load();
+      } else {
+        setErrorText(res.message || t('scm.supplier_cert_request.k13'));
+      }
+    } catch {
+      setErrorText(t('scm.supplier_cert_request.k13'));
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+
+  const submitClose = async () => {
+    if (!closeTarget) return;
+    if (closeNote.trim().length < 2) {
+      setErrorText(t('scm.supplier_cert_request.k32'));
+      return;
+    }
+    setCloseBusy(true);
+    setErrorText(null);
+    try {
+      const res = await supplierCertificateRequestApi.close(closeTarget.id, {
+        status: 'waived',
+        note: closeNote.trim(),
+      });
+      if (res.success) {
+        setMessage(t('scm.supplier_cert_request.k33'));
+        setCloseTarget(null);
+        setCloseNote('');
+        await load();
+      } else {
+        setErrorText(res.message || t('scm.supplier_cert_request.k34'));
+      }
+    } catch {
+      setErrorText(t('scm.supplier_cert_request.k34'));
+    } finally {
+      setCloseBusy(false);
     }
   };
 
@@ -237,7 +365,11 @@ export default function SupplierCertificateDialog({
                     { label: t('scm.supplier_certificate.k3'), value: board.validCount, color: 'text.primary' },
                     { label: t('scm.supplier_certificate.k4'), value: board.expiringCount, color: 'warning.dark' },
                     { label: t('scm.supplier_certificate.k5'), value: board.expiredCount, color: 'error.main' },
-                    { label: t('scm.supplier_certificate.k6'), value: board.missing.length, color: 'text.secondary' },
+                    {
+                      label: t('scm.supplier_certificate.k6'),
+                      value: board.missingTotal ?? board.missing.length,
+                      color: 'text.secondary',
+                    },
                   ].map((card) => (
                     <Box
                       key={card.label}
@@ -360,16 +492,205 @@ export default function SupplierCertificateDialog({
 
                 {focusMissing.length > 0 ? (
                   <Box>
-                    <Typography variant='subtitle2' sx={{ mb: 0.5 }}>
-                      {t('scm.supplier_certificate.k28', { count: focusMissing.length })}
-                    </Typography>
-                    <Typography variant='caption' color='text.secondary'>
-                      {focusMissing
-                        .slice(0, 8)
-                        .map((m) => m.supplierName ?? '-')
-                        .join('、')}
-                      {focusMissing.length > 8 ? ' …' : ''}
-                    </Typography>
+                    <Stack direction='row' spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
+                      <Typography variant='subtitle2'>
+                        {t('scm.supplier_certificate.k28', {
+                          count: focusMissing.length,
+                          total: board.missingTotal ?? focusMissing.length,
+                        })}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary'>
+                        {t('scm.supplier_cert_request.k2')}
+                      </Typography>
+                    </Stack>
+                    <TableContainer sx={{ maxHeight: 260 }}>
+                      <Table size='small' stickyHeader>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>{t('scm.supplier_cert_request.k3')}</TableCell>
+                            <TableCell>{t('scm.supplier_cert_request.k4')}</TableCell>
+                            <TableCell>{t('scm.supplier_cert_request.k5')}</TableCell>
+                            <TableCell align='right' />
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {focusMissing.map((m) => (
+                            <TableRow key={m.supplierId} hover>
+                              <TableCell sx={{ minWidth: 200 }}>
+                                <Typography variant='body2' noWrap>
+                                  {m.supplierName ?? '-'}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>
+                                <Typography variant='caption' color='text.secondary'>
+                                  {m.supplierStatus === 'active'
+                                    ? t('scm.supplier_cert_request.k6')
+                                    : t('scm.supplier_cert_request.k7')}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>
+                                {m.requestId ? (
+                                  <Stack spacing={0.25} sx={{ alignItems: 'flex-start' }}>
+                                    <Chip
+                                      size='small'
+                                      sx={{ width: 'fit-content' }}
+                                      color={m.requestOverdueDays > 0 ? 'error' : 'info'}
+                                      label={
+                                        m.requestOverdueDays > 0
+                                          ? t('scm.supplier_cert_request.k8', {
+                                              n: m.requestOverdueDays,
+                                            })
+                                          : t('scm.supplier_cert_request.k9', {
+                                              date: m.requestDueDate ?? '-',
+                                            })
+                                      }
+                                    />
+                                    <Typography variant='caption' color='text.secondary'>
+                                      {m.requestOwner ?? '-'}
+                                    </Typography>
+                                  </Stack>
+                                ) : (
+                                  <Typography variant='caption' color='text.secondary'>
+                                    {t('scm.supplier_cert_request.k10')}
+                                  </Typography>
+                                )}
+                              </TableCell>
+                              <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                                <Button
+                                  size='small'
+                                  onClick={() =>
+                                    openRegister({
+                                      supplierId: m.supplierId,
+                                      supplierName: m.supplierName,
+                                      requestId: m.requestId ?? undefined,
+                                    })
+                                  }
+                                >
+                                  {t('scm.supplier_cert_request.k11')}
+                                </Button>
+                                {m.requestId ? null : (
+                                  <Button
+                                    size='small'
+                                    onClick={() => {
+                                      setRequestTarget({
+                                        supplierId: m.supplierId,
+                                        supplierName: m.supplierName,
+                                        certName: '营业执照',
+                                        certType: 'business_license',
+                                      });
+                                      setRequestForm({ owner: '李采购', dueDate: '', note: '' });
+                                    }}
+                                  >
+                                    {t('scm.supplier_cert_request.k12')}
+                                  </Button>
+                                )}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Box>
+                ) : null}
+
+                {requests && requests.openCount + requests.doneCount > 0 ? (
+                  <Box>
+                    <Stack direction='row' spacing={1} sx={{ alignItems: 'baseline', mb: 0.5 }}>
+                      <Typography variant='subtitle2'>
+                        {t('scm.supplier_cert_request.k13')}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary'>
+                        {t('scm.supplier_cert_request.k14', {
+                          open: requests.openCount,
+                          overdue: requests.overdueCount,
+                          done: requests.doneCount,
+                        })}
+                      </Typography>
+                    </Stack>
+                    <TableContainer sx={{ maxHeight: 240 }}>
+                      <Table size='small' stickyHeader>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell>{t('scm.supplier_cert_request.k3')}</TableCell>
+                            <TableCell>{t('scm.supplier_cert_request.k15')}</TableCell>
+                            <TableCell>{t('scm.supplier_cert_request.k16')}</TableCell>
+                            <TableCell>{t('scm.supplier_cert_request.k17')}</TableCell>
+                            <TableCell align='right' />
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {(requests.items ?? []).slice(0, 10).map((r) => (
+                            <TableRow key={r.id} hover>
+                              <TableCell sx={{ minWidth: 180 }}>
+                                <Typography variant='body2' noWrap>
+                                  {r.supplierName ?? '-'}
+                                </Typography>
+                              </TableCell>
+                              <TableCell>
+                                <Typography variant='caption'>{r.certName}</Typography>
+                              </TableCell>
+                              <TableCell>
+                                <Typography variant='caption'>{r.owner ?? '-'}</Typography>
+                              </TableCell>
+                              <TableCell>
+                                {r.status === 'open' ? (
+                                  <Chip
+                                    size='small'
+                                    sx={{ width: 'fit-content' }}
+                                    color={r.overdueDays > 0 ? 'error' : 'info'}
+                                    label={
+                                      r.overdueDays > 0
+                                        ? t('scm.supplier_cert_request.k8', { n: r.overdueDays })
+                                        : t('scm.supplier_cert_request.k9', {
+                                            date: r.dueDate ?? '-',
+                                          })
+                                    }
+                                  />
+                                ) : (
+                                  <Chip
+                                    size='small'
+                                    variant='outlined'
+                                    label={
+                                      r.status === 'done'
+                                        ? t('scm.supplier_cert_request.k18')
+                                        : t('scm.supplier_cert_request.k19')
+                                    }
+                                  />
+                                )}
+                              </TableCell>
+                              <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                                {r.status === 'open' ? (
+                                  <>
+                                    <Button
+                                      size='small'
+                                      onClick={() =>
+                                        openRegister({
+                                          supplierId: r.supplierId,
+                                          supplierName: r.supplierName,
+                                          certName: r.certName,
+                                          requestId: r.id,
+                                        })
+                                      }
+                                    >
+                                      {t('scm.supplier_cert_request.k11')}
+                                    </Button>
+                                    <Button
+                                      size='small'
+                                      onClick={() => {
+                                        setCloseTarget(r);
+                                        setCloseNote('');
+                                      }}
+                                    >
+                                      {t('scm.supplier_cert_request.k20')}
+                                    </Button>
+                                  </>
+                                ) : null}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
                   </Box>
                 ) : null}
               </>
@@ -387,16 +708,105 @@ export default function SupplierCertificateDialog({
         <Button onClick={onClose}>{t('scm.supplier_certificate.k31')}</Button>
       </DialogActions>
 
-      <Dialog open={renewTarget !== null} onClose={() => setRenewTarget(null)} maxWidth='sm' fullWidth>
-        <DialogTitle>{t('scm.supplier_certificate.k32')}</DialogTitle>
+      <Dialog open={requestTarget !== null} onClose={() => setRequestTarget(null)} maxWidth='sm' fullWidth>
+        <DialogTitle>{t('scm.supplier_cert_request.k21')}</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
             <Alert severity='info'>
-              {t('scm.supplier_certificate.k33', {
-                name: renewTarget?.supplierName ?? '',
-                cert: renewTarget?.certName ?? '',
-                old: renewTarget?.validTo ?? '',
+              {t('scm.supplier_cert_request.k22', {
+                name: requestTarget?.supplierName ?? '',
+                cert: requestTarget?.certName ?? '',
               })}
+            </Alert>
+            <Stack direction='row' spacing={2}>
+              <TextField
+                size='small'
+                label={t('scm.supplier_cert_request.k16')}
+                value={requestForm.owner}
+                onChange={(e) => setRequestForm({ ...requestForm, owner: e.target.value })}
+                fullWidth
+              />
+              <TextField
+                size='small'
+                label={t('scm.supplier_cert_request.k17')}
+                placeholder='YYYY-MM-DD'
+                helperText={t('scm.supplier_cert_request.k23')}
+                value={requestForm.dueDate}
+                onChange={(e) => setRequestForm({ ...requestForm, dueDate: e.target.value })}
+                sx={{ width: 220 }}
+              />
+            </Stack>
+            <TextField
+              size='small'
+              label={t('scm.supplier_cert_request.k24')}
+              value={requestForm.note}
+              onChange={(e) => setRequestForm({ ...requestForm, note: e.target.value })}
+              fullWidth
+              multiline
+              minRows={2}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setRequestTarget(null)}>
+            {t('scm.supplier_cert_request.k27')}
+          </Button>
+          <Button variant='contained' disabled={requestBusy} onClick={() => void submitRequest()}>
+            {t('scm.supplier_cert_request.k21')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={closeTarget !== null} onClose={() => setCloseTarget(null)} maxWidth='xs' fullWidth>
+        <DialogTitle>{t('scm.supplier_cert_request.k20')}</DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Alert severity='warning'>
+              {t('scm.supplier_cert_request.k28', {
+                name: closeTarget?.supplierName ?? '',
+                cert: closeTarget?.certName ?? '',
+              })}
+            </Alert>
+            <TextField
+              size='small'
+              label={t('scm.supplier_cert_request.k24')}
+              value={closeNote}
+              onChange={(e) => setCloseNote(e.target.value)}
+              fullWidth
+              multiline
+              minRows={2}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCloseTarget(null)}>
+            {t('scm.supplier_cert_request.k27')}
+          </Button>
+          <Button variant='contained' disabled={closeBusy} onClick={() => void submitClose()}>
+            {t('scm.supplier_cert_request.k29')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={certTarget !== null} onClose={() => setCertTarget(null)} maxWidth='sm' fullWidth>
+        <DialogTitle>
+          {certTarget?.id
+            ? t('scm.supplier_certificate.k32')
+            : t('scm.supplier_cert_request.k25')}
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2}>
+            <Alert severity='info'>
+              {certTarget?.id
+                ? t('scm.supplier_certificate.k33', {
+                    name: certTarget?.supplierName ?? '',
+                    cert: certTarget?.certName ?? '',
+                    old: certTarget?.oldValidTo ?? '',
+                  })
+                : t('scm.supplier_cert_request.k26', {
+                    name: certTarget?.supplierName ?? '',
+                    cert: certTarget?.certName ?? '',
+                  })}
             </Alert>
             <TextField
               select
@@ -456,7 +866,7 @@ export default function SupplierCertificateDialog({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRenewTarget(null)}>{t('scm.supplier_certificate.k31')}</Button>
+          <Button onClick={() => setCertTarget(null)}>{t('scm.supplier_certificate.k31')}</Button>
           <Button variant='contained' disabled={busy} onClick={() => void submitRenew()}>
             {t('scm.supplier_certificate.k40')}
           </Button>

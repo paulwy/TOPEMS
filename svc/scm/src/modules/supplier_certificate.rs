@@ -101,6 +101,11 @@ pub struct NoCertSupplier {
     pub supplier_id: String,
     pub supplier_name: Option<String>,
     pub supplier_status: Option<String>,
+    /// T102：这一家最近一条在催的资质催办，前端据此显示"已在催，等到哪天"
+    pub request_id: Option<String>,
+    pub request_owner: Option<String>,
+    pub request_due_date: Option<String>,
+    pub request_overdue_days: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -112,6 +117,8 @@ pub struct CertBoard {
     pub expired_count: i64,
     pub urgent_count: i64,
     pub missing: Vec<NoCertSupplier>,
+    /// 未登记的真实总数：missing 只取前 30 家给名单用，卡片上的数字要准
+    pub missing_total: i64,
     pub days_window: i64,
 }
 
@@ -259,7 +266,19 @@ pub async fn board(
     let miss_rows = match sqlx::query(only_own_schema_query!(
         "scm",
         r#"
-        SELECT s.id::text AS supplier_id, s.name AS supplier_name, s.status AS supplier_status
+        SELECT s.id::text AS supplier_id, s.name AS supplier_name, s.status AS supplier_status,
+               (SELECT r.id::text FROM scm.supplier_certificate_requests r
+                 WHERE r.supplier_id = s.id AND r.status = 'open' AND r.deleted_at IS NULL
+                 ORDER BY r.requested_at DESC LIMIT 1) AS request_id,
+               (SELECT r.owner FROM scm.supplier_certificate_requests r
+                 WHERE r.supplier_id = s.id AND r.status = 'open' AND r.deleted_at IS NULL
+                 ORDER BY r.requested_at DESC LIMIT 1) AS request_owner,
+               (SELECT to_char(r.due_date, 'YYYY-MM-DD') FROM scm.supplier_certificate_requests r
+                 WHERE r.supplier_id = s.id AND r.status = 'open' AND r.deleted_at IS NULL
+                 ORDER BY r.requested_at DESC LIMIT 1) AS request_due_date,
+               COALESCE((SELECT GREATEST(CURRENT_DATE - r.due_date, 0) FROM scm.supplier_certificate_requests r
+                 WHERE r.supplier_id = s.id AND r.status = 'open' AND r.deleted_at IS NULL
+                 ORDER BY r.requested_at DESC LIMIT 1), 0)::bigint AS request_overdue_days
         FROM scm.suppliers s
         WHERE s.deleted_at IS NULL AND s.status <> 'archived'
           AND NOT EXISTS (
@@ -277,12 +296,36 @@ pub async fn board(
         Ok(rows) => rows,
         Err(e) => return ApiResponse::from(TopemsError::internal("load missing certs", e)),
     };
+    let missing_total: i64 = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS n
+        FROM scm.suppliers s
+        WHERE s.deleted_at IS NULL AND s.status <> 'archived'
+          AND NOT EXISTS (
+              SELECT 1 FROM scm.supplier_certificates c
+              WHERE c.supplier_id = s.id AND c.deleted_at IS NULL
+                AND c.status IN ('valid', 'expiring', 'expired')
+          )
+        "#
+    ))
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(r) => r.try_get("n").unwrap_or(0),
+        Err(e) => return ApiResponse::from(TopemsError::internal("count missing certs", e)),
+    };
+
     let missing: Vec<NoCertSupplier> = miss_rows
         .iter()
         .map(|r| NoCertSupplier {
             supplier_id: r.try_get("supplier_id").unwrap_or_default(),
             supplier_name: r.try_get("supplier_name").ok(),
             supplier_status: r.try_get("supplier_status").ok(),
+            request_id: r.try_get("request_id").ok().flatten(),
+            request_owner: r.try_get("request_owner").ok().flatten(),
+            request_due_date: r.try_get("request_due_date").ok().flatten(),
+            request_overdue_days: r.try_get("request_overdue_days").unwrap_or(0),
         })
         .collect();
 
@@ -294,6 +337,7 @@ pub async fn board(
             expired_count,
             urgent_count,
             missing,
+            missing_total,
             days_window: EXPIRING_DAYS,
         },
         "ok",
@@ -377,6 +421,8 @@ pub async fn list_by_supplier(
             days_window: EXPIRING_DAYS,
             rows: out,
             missing: Vec::new(),
+            // 单家视图不关心未登记名单，这里给 0 而不是全租户总数
+            missing_total: 0,
         },
         "ok",
     )
