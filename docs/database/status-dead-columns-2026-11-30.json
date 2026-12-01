@@ -20,7 +20,7 @@
         "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "bi.analytics_datasources.status",
@@ -31,8 +31,8 @@
       "ui": "apps/web/src/components/__tests__/BIDataSourcePage.test.tsx",
       "ui_column_shown": false,
       "owner": "analytics",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 4,
+      "nonnull": 4,
       "writes": [
         "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
       ],
@@ -41,7 +41,7 @@
         "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "bi.reports.status",
@@ -66,13 +66,10 @@
         "values": [
           "draft",
           "published",
-          "archived",
-          "pending",
-          "scheduled",
-          "cancelled"
+          "archived"
         ]
       },
-      "verdict": "landed"
+      "verdict": "enum_typed"
     },
     {
       "key": "core.knowledge_bases.status",
@@ -93,7 +90,7 @@
         "svc/ai/src/modules/ai_knowledge/service.rs:75 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "gis.devices.status",
@@ -116,7 +113,7 @@
         "svc/gis/src/services/tenant_service.rs:261 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "hrm.employees.marital_status",
@@ -127,7 +124,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 3,
+      "rows": 20,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -150,7 +147,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "table_wired_column_unused"
     },
     {
       "key": "lims.inspection_tasks.status",
@@ -167,7 +164,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "dead"
     },
     {
       "key": "lims.instruments.status",
@@ -184,7 +181,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "dead"
     },
     {
       "key": "lims.qa_lab_instruments.status",
@@ -243,7 +240,7 @@
         "svc/lims/src/modules/reagent.rs:141 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lims_analytes.status",
@@ -283,7 +280,7 @@
         "svc/lims/src/modules/audit.rs:125 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "dead_but_read"
     },
     {
       "key": "lims.qa_lims_method_categories.status",
@@ -304,7 +301,7 @@
         "svc/lims/src/modules/test_method.rs:803 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lims_pt_plans.status",
@@ -325,7 +322,7 @@
         "svc/lims/src/modules/proficiency_testing.rs:271 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lims_test_methods.status",
@@ -346,7 +343,7 @@
         "svc/lims/src/modules/test_method.rs:247 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.samples.status",
@@ -363,7 +360,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "dead"
     },
     {
       "key": "plugin_finance.accounting_subjects.status",
@@ -380,7 +377,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "dead"
+      "verdict": "archived"
     },
     {
       "key": "wms.inbound_orders.inspection_status",
@@ -398,7 +395,7 @@
         "apps/web/src/api/wms/types.ts"
       ],
       "reads": [
-        "svc/wms/src/modules/inbound_order.rs:183 SELECT"
+        "svc/wms/src/modules/inbound_order.rs:182 SELECT"
       ],
       "enum": null,
       "verdict": "fe_only"

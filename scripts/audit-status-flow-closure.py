@@ -82,8 +82,11 @@ ENUM_SQL = (
 
 
 def _psql(sql: str) -> str:
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', sql],
-                       capture_output=True, text=True)
+    # DSN 与其它 audit 脚本同口径：TOPEMS_AUDIT_DSN 优先，缺省仍指本机 prod 库。
+    r = subprocess.run(['psql', '-d', os.environ.get('TOPEMS_AUDIT_DSN', 'dbname=topems_prod'),
+                        '-tAc', sql], capture_output=True, text=True)
+    if r.returncode:
+        raise RuntimeError(r.stderr.strip())
     return r.stdout
 
 
@@ -102,7 +105,7 @@ def pg_enums() -> dict[str, dict]:
     静态扫描只能看到 tests 里的 draft/published，于是被判成「值集只来自测试」——
     可库里 `bi.report_status` 明明是六值枚举，写入端还强制过类型转换。
     """
-    r = subprocess.run(['psql', '-d', 'topems_prod', '-tAc', ENUM_SQL],
+    r = subprocess.run(['psql', '-d', os.environ.get('TOPEMS_AUDIT_DSN', 'dbname=topems_prod'), '-tAc', ENUM_SQL],
                        capture_output=True, text=True)
     out = {}
     for line in r.stdout.splitlines():
