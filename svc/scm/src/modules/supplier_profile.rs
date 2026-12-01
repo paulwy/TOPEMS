@@ -22,6 +22,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::ratio_i64;
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
@@ -421,6 +422,18 @@ fn verdict_of(grade: &str, score: i32, actions: &[Action]) -> String {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/profile-360",
+    params(("id" = String, Path, description = "供应商 ID 或业务编号")),
+    responses(
+        (status = 200, description = "供应商 360 画像（评分、维度明细、动作清单）"),
+        (status = 404, description = "供应商不存在"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-profile"
+)]
 pub async fn profile(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -438,7 +451,16 @@ pub async fn profile(
     if let Err(e) = require_tenant_bind(&claims) {
         return e.0;
     }
-    let supplier = match resolve_supplier(txn, &id).await {
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_profile 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -453,7 +475,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -476,7 +498,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (material_count, total_quota, avg_price) = match scale_row {
@@ -504,7 +526,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (orders_180d, amount_180d, delivered, ontime, avg_delay) = match delivery_row {
@@ -528,7 +550,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (inflight_count, inflight_amount) = match inflight_row {
@@ -554,7 +576,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (inspections_180d, failed_batches, inspected_qty, failed_qty) = match quality_row {
@@ -578,7 +600,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (returns_180d, open_returns) = match returns_row {
@@ -600,7 +622,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let pending_claim = match claim_row {
@@ -623,7 +645,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let (certs_total, certs_valid, certs_expiring, certs_expired) = match cert_row {
@@ -644,7 +666,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let frozen = match freeze_row {
@@ -652,7 +674,7 @@ pub async fn profile(
         Err(e) => return ApiResponse::from(TopemsError::internal("load freeze", e)),
     };
 
-    let blacklist = super::supplier_blacklist::active_block(&mut **txn, supplier)
+    let blacklist = super::supplier_blacklist::active_block(&mut *scope, supplier)
         .await
         .unwrap_or(None);
     let (blacklisted, blacklist_severity) = match blacklist {
@@ -668,7 +690,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let shortlisted_switch = match switch_row {
@@ -684,7 +706,7 @@ pub async fn profile(
         "#
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await;
 
     let exit_records = match exit_row {
@@ -718,7 +740,7 @@ pub async fn profile(
     };
 
     let on_time_rate = if delivered > 0 {
-        Some((ontime as f64) * 100.0 / (delivered as f64))
+        Some(ratio_i64(ontime) * 100.0 / ratio_i64(delivered))
     } else {
         None
     };

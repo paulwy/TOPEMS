@@ -144,6 +144,7 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::supplier_blacklist::precheck,
         crate::modules::supplier_blacklist::create_entry,
         crate::modules::supplier_blacklist::release_entry,
+        crate::modules::supplier_profile::profile,
         crate::modules::supplier_freeze::freeze_board,
         crate::modules::supplier_freeze::freeze,
         crate::modules::supplier_freeze::unfreeze,
