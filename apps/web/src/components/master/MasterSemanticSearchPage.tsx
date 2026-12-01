@@ -190,7 +190,7 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        {searchResultQuery.isError && searchResultQuery.isFetched ? (
+        {searchResultQuery.isError ? (
           <ErrorState onRetry={() => void searchResultQuery.refetch()} />
         ) : (
         <TableContainer>
@@ -257,7 +257,7 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        {subgraphQuery.isError && subgraphQuery.isFetched ? (
+        {subgraphQuery.isError ? (
           <ErrorState onRetry={() => void subgraphQuery.refetch()} />
         ) : (
           <>
@@ -321,7 +321,7 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        {tagsQuery.isError && tagsQuery.isFetched ? (
+        {tagsQuery.isError ? (
           <ErrorState onRetry={() => void tagsQuery.refetch()} />
         ) : (
           <TableContainer>

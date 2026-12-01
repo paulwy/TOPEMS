@@ -216,7 +216,7 @@ const MasterVersioningPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        {historyQuery.isError && historyQuery.isFetched ? (
+        {historyQuery.isError ? (
           <ErrorState onRetry={() => void historyQuery.refetch()} />
         ) : (
         <>
@@ -323,7 +323,7 @@ const MasterVersioningPage: React.FC = () => {
 
   const renderAudit = () => (
     <Card>
-      {auditQuery.isError && auditQuery.isFetched ? (
+      {auditQuery.isError ? (
         <ErrorState onRetry={() => void auditQuery.refetch()} />
       ) : (
         <>
@@ -380,7 +380,7 @@ const MasterVersioningPage: React.FC = () => {
 
   const renderPermissions = () => (
     <Card>
-      {permQuery.isError && permQuery.isFetched ? (
+      {permQuery.isError ? (
         <ErrorState onRetry={() => void permQuery.refetch()} />
       ) : (
         <TableContainer>
@@ -442,7 +442,7 @@ const MasterVersioningPage: React.FC = () => {
     };
     return (
       <Card sx={{ p: 3 }}>
-        {complianceQuery.isError && complianceQuery.isFetched ? (
+        {complianceQuery.isError ? (
           <ErrorState onRetry={() => void complianceQuery.refetch()} />
         ) : (
         <Stack spacing={2}>
