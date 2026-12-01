@@ -26,6 +26,7 @@ import {
   Typography,
 } from '@mui/material';
 import { materialApi, uomApi, sampleApi } from '@/api/master-data/masterData';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 
 interface ListLike {
@@ -66,7 +67,7 @@ const PublicMasterDataPage: React.FC = () => {
   const tabKey = ['materials', 'uoms', 'samples'][tab];
   const queryKey = ['master-data', tabKey, page, pageSize];
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey,
     queryFn: async () => {
       const params = { page: page + 1, page_size: pageSize };
@@ -230,6 +231,14 @@ const PublicMasterDataPage: React.FC = () => {
   }, [tab, t]);
 
   const title = ['materials', 'uoms', 'samples'][tab] ?? 'materials';
+
+  if (isError) {
+    return (
+      <Box sx={{ p: 3 }}>
+        <ErrorState onRetry={() => void refetch()} />
+      </Box>
+    );
+  }
 
   return (
     <Box sx={{ p: 3 }}>

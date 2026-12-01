@@ -27,6 +27,7 @@ import {
 } from '@mui/material';
 import { knowledgeGraphApi } from '@/api/master-data/knowledgeGraph';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -47,11 +48,11 @@ const MasterKnowledgeGraphPage: React.FC = () => {
   const [pathOpen, setPathOpen] = useState(false);
   const [pathForm, setPathForm] = useState({ from_node: '', to_node: '' });
 
-  const { data: statsResp } = useQuery({
+  const statsQuery = useQuery({
     queryKey: ['master-kg-stats'],
     queryFn: () => knowledgeGraphApi.getAssetStats(),
   });
-  const stats = statsResp?.data as
+  const stats = statsQuery.data?.data as
     | {
         total?: number;
         by_type?: Array<{ type: string; count: number }>;
@@ -141,7 +142,11 @@ const MasterKnowledgeGraphPage: React.FC = () => {
     </TableRow>
   );
 
-  const renderOverview = () => (
+  const renderOverview = () => {
+    if (statsQuery.isError) {
+      return <ErrorState onRetry={() => void statsQuery.refetch()} />;
+    }
+    return (
     <Stack spacing={2}>
       <Card sx={{ p: 3 }}>
         <Typography
@@ -206,6 +211,7 @@ const MasterKnowledgeGraphPage: React.FC = () => {
       </Card>
     </Stack>
   );
+};
 
   const renderGraph = () => (
     <Stack spacing={2}>
