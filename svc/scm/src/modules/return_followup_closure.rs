@@ -232,6 +232,16 @@ pub struct ClosureOverview {
     pub items: Vec<ClosureRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/return-followups/closure-overview",
+    responses(
+        (status = 200, description = "补发到货闭环总览", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -397,6 +407,18 @@ pub struct CompleteResult {
     pub variance_quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/return-followups/{id}/complete",
+    params(("id" = String, Path, description = "处置 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "按实收数量手工闭环处置", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn complete_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -559,6 +581,17 @@ pub struct CloseReadyResult {
     pub skipped: i64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/return-followups/close-ready",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量闭环已到货的补发处置", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn close_ready(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

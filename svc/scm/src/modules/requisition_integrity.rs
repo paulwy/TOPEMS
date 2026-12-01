@@ -161,6 +161,16 @@ pub struct RequisitionIntegrityOverview {
     pub items: Vec<RequisitionIntegrityItem>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-requisitions/integrity",
+    responses(
+        (status = 200, description = "采购申请转单体检", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn integrity_scan(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -601,6 +611,17 @@ async fn backfill_inner(
     ))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-requisitions/{id}/backfill",
+    params(("id" = String, Path, description = "采购申请 ID")),
+    responses(
+        (status = 200, description = "单条补价回填（三级回退）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn backfill_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -695,6 +716,17 @@ pub struct BackfillBatchResult {
     pub failures: Vec<String>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-requisitions/backfill-batch",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量补价回填", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn backfill_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
