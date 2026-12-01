@@ -29,6 +29,7 @@ import type {
   StatCard,
   TabItem,
 } from '@/components/templates/StatsPageTemplate';
+import { formatMoney } from '@/utils/format';
 
 type TabValue = 'period' | 'trend' | 'forecast' | 'work-order';
 
@@ -84,14 +85,6 @@ const ProductionCostPage: React.FC = () => {
     } finally {
       setLoadingWorkOrder(false);
     }
-  };
-
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 2,
-    }).format(value);
   };
 
   // total=0 时占比没有定义，显示 0.00% 而不是 NaN%
@@ -176,7 +169,7 @@ const ProductionCostPage: React.FC = () => {
           {
             id: 'total-cost',
             title: i18n.t('pages.production_cost_page.k1'),
-            value: formatCurrency(reportData.total_cost),
+            value: formatMoney(reportData.total_cost),
             icon: (
               <DollarSign
                 size={20}
@@ -194,7 +187,7 @@ const ProductionCostPage: React.FC = () => {
           {
             id: 'trend-total',
             title: i18n.t('mes.production_cost_page.b374_total'),
-            value: formatCurrency(trendTotal),
+            value: formatMoney(trendTotal),
             icon: (
               <DollarSign
                 size={20}
@@ -206,7 +199,7 @@ const ProductionCostPage: React.FC = () => {
           {
             id: 'trend-avg-unit-cost',
             title: i18n.t('mes.production_cost_page.b374_avg_unit'),
-            value: formatCurrency(trendAvgUnitCost),
+            value: formatMoney(trendAvgUnitCost),
           },
         ];
 
@@ -303,13 +296,13 @@ const ProductionCostPage: React.FC = () => {
                 id: 'total_cost',
                 label: i18n.t('mes.production_cost_page.k14'),
                 field: 'total_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'unit_cost',
                 label: i18n.t('mes.production_cost_page.k15'),
                 field: 'unit_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'percentage',
@@ -339,7 +332,7 @@ const ProductionCostPage: React.FC = () => {
                 id: 'total_cost',
                 label: i18n.t('mes.production_cost_page.k19'),
                 field: 'total_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'percentage',
@@ -375,31 +368,31 @@ const ProductionCostPage: React.FC = () => {
                 id: 'total_cost',
                 label: i18n.t('mes.production_cost_page.k26'),
                 field: 'total_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'material_cost',
                 label: i18n.t('mes.production_cost_page.k27'),
                 field: 'material_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'labor_cost',
                 label: i18n.t('mes.production_cost_page.k28'),
                 field: 'labor_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'overhead_cost',
                 label: i18n.t('mes.production_cost_page.k29'),
                 field: 'overhead_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
               {
                 id: 'avg_unit_cost',
                 label: i18n.t('mes.production_cost_page.b374_avg_unit'),
                 field: 'avg_unit_cost',
-                render: (value) => formatCurrency(value as number),
+                render: (value) => formatMoney(value as number),
               },
             ],
             data: trendPoints as unknown as Record<string, unknown>[],
@@ -537,7 +530,7 @@ const ProductionCostPage: React.FC = () => {
                           {i18n.t('pages.production_cost_page.k13')}
                         </Typography>
                         <Typography variant='h6'>
-                          {formatCurrency(workOrderCost.unit_cost)}
+                          {formatMoney(workOrderCost.unit_cost)}
                         </Typography>
                       </CardContent>
                     </Card>
@@ -577,21 +570,21 @@ const ProductionCostPage: React.FC = () => {
                       <TableBody>
                         <TableRow>
                           <TableCell>{i18n.t('mes.production_cost_page.k39')}</TableCell>
-                          <TableCell>{formatCurrency(workOrderCost.material_cost)}</TableCell>
+                          <TableCell>{formatMoney(workOrderCost.material_cost)}</TableCell>
                           <TableCell>
                             {costShare(workOrderCost.material_cost, workOrderCost.total_cost)}%
                           </TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell>{i18n.t('mes.production_cost_page.k40')}</TableCell>
-                          <TableCell>{formatCurrency(workOrderCost.labor_cost)}</TableCell>
+                          <TableCell>{formatMoney(workOrderCost.labor_cost)}</TableCell>
                           <TableCell>
                             {costShare(workOrderCost.labor_cost, workOrderCost.total_cost)}%
                           </TableCell>
                         </TableRow>
                         <TableRow>
                           <TableCell>{i18n.t('mes.production_cost_page.k41')}</TableCell>
-                          <TableCell>{formatCurrency(workOrderCost.overhead_cost)}</TableCell>
+                          <TableCell>{formatMoney(workOrderCost.overhead_cost)}</TableCell>
                           <TableCell>
                             {costShare(workOrderCost.overhead_cost, workOrderCost.total_cost)}%
                           </TableCell>
@@ -601,7 +594,7 @@ const ProductionCostPage: React.FC = () => {
                             <strong>{i18n.t('mes.production_cost_page.k42')}</strong>
                           </TableCell>
                           <TableCell>
-                            <strong>{formatCurrency(workOrderCost.total_cost)}</strong>
+                            <strong>{formatMoney(workOrderCost.total_cost)}</strong>
                           </TableCell>
                           <TableCell>
                             <strong>100%</strong>
@@ -645,9 +638,9 @@ const ProductionCostPage: React.FC = () => {
                                 {item.quantity} {item.unit}
                               </TableCell>
                               <TableCell align='right'>
-                                {item.unit_price > 0 ? formatCurrency(item.unit_price) : '-'}
+                                {item.unit_price > 0 ? formatMoney(item.unit_price) : '-'}
                               </TableCell>
-                              <TableCell align='right'>{formatCurrency(item.amount)}</TableCell>
+                              <TableCell align='right'>{formatMoney(item.amount)}</TableCell>
                               <TableCell align='right'>{item.percentage}%</TableCell>
                             </TableRow>
                           ))}

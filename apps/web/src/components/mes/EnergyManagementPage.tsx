@@ -20,6 +20,7 @@ import type {
   StatCard,
   TabItem,
 } from '@/components/templates/StatsPageTemplate';
+import { formatMoney } from '@/utils/format';
 
 type TabValue = 'realtime' | 'report' | 'forecast' | 'alerts';
 
@@ -126,14 +127,6 @@ const EnergyManagementPage: React.FC = () => {
     return new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2 }).format(value);
   };
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 2,
-    }).format(value);
-  };
-
   const realTimeData = useMemo(
     () => realTimeConsumption.data?.data || [],
     [realTimeConsumption.data]
@@ -221,13 +214,13 @@ const EnergyManagementPage: React.FC = () => {
           {
             id: 'total-cost',
             title: i18n.t('pages.energy_management_page.k4'),
-            value: formatCurrency(reportData.total_cost),
+            value: formatMoney(reportData.total_cost),
             color: 'primary',
           },
           {
             id: 'avg-cost',
             title: i18n.t('pages.energy_management_page.k5'),
-            value: formatCurrency(reportData.avg_cost_per_unit),
+            value: formatMoney(reportData.avg_cost_per_unit),
             color: 'secondary',
           },
         ];
@@ -246,7 +239,7 @@ const EnergyManagementPage: React.FC = () => {
           {
             id: 'forecast-cost',
             title: i18n.t('pages.energy_management_page.k7'),
-            value: formatCurrency(forecastData.forecast_cost),
+            value: formatMoney(forecastData.forecast_cost),
             color: 'primary',
           },
           {
