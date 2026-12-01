@@ -152,7 +152,7 @@
     "svc/lims/src/modules/dashboard.rs:148 reads maintenance",
     "svc/lims/src/modules/dashboard.rs:156 reads disabled"
    ],
-   "closed": true
+   "closed": false
   },
   {
    "key": "lims.qa_lims_instrument_data.status",
@@ -255,6 +255,6 @@
    "closed": false
   }
  ],
- "closed": 7,
- "leak": 5
+ "closed": 6,
+ "leak": 6
 }

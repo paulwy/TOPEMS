@@ -267,12 +267,20 @@ def build() -> tuple[list[dict], str]:
         rows.append({**it, 'prod_leak': prod, 'test_leak': test, 'indirect': ind, 'reads': reads,
                      # 有 enum 兜底的列不算「值集只来自测试」：值域是库类型定的，
                      # 流转边只是它的子集。
-                     'closed': (not it['test_only'] or bool(it.get('enum'))) and not prod and not ind})
+                     #
+                     # reads（读越界）也要参与闭合判定：`WHERE status = 'calibration'`
+                     # 不进写集不代表这个值不存在，恰恰说明写集推得比真实值域窄——
+                     # 拿这种集合当闸门，签下去就会拒绝合法写入
+                     # （lims.qa_lab_instruments.status 就是这么被误判成闭合的）。
+                     'closed': (not it['test_only'] or bool(it.get('enum')))
+                               and not prod and not ind and not reads})
     closed = [r for r in rows if r['closed']]
     enum_covered = [r for r in rows if r['closed'] and r['test_only'] and r.get('enum')]
     test_only = [r for r in rows if r['test_only'] and not r['closed']]
     mid = [r for r in rows if r['indirect'] and not r['test_only'] and not r['prod_leak']]
-    leaky = [r for r in rows if not r['closed'] and not r['test_only'] and not r['indirect']]
+    read_gap = [r for r in rows if r['reads'] and not r['closed'] and not r['test_only'] and not r['indirect']]
+    leaky = [r for r in rows if not r['closed'] and not r['test_only'] and not r['indirect']
+             and not r['reads']]
     L = ['# 流转边值集闭合性（2026-11-30）', '',
          f'对 `status-flow-design` 里有值集的 {len(rows)} 列，扫一遍该服务内所有 '
          '`列 = \'字面量\'`（上下文须提到表名），检查是否全部落在迁移边值集内。'
@@ -281,6 +289,8 @@ def build() -> tuple[list[dict], str]:
          f'- 枚举兜底 **{len(enum_covered)} 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定',
          f'- 值集只来自测试 **{len(test_only)} 列**：集合本身不可信，先别签',
          f'- 生产泄漏 **{len(leaky)} 列**：生产代码在用集合外的值，签下去就是拒绝合法写入',
+         f'- 读值越界 **{len(read_gap)} 列**：只有 `WHERE 列 = \'x\'` 读到集合外的值，'
+         '说明写集推得比真实值域窄，同样不能当闸门',
          f'- 有参数化写入口 **{len(mid)} 列**：值在运行期才定（`SET col = $1`），闭合证不了',
          f"- 只读过滤值 **{sum(len(r.get('reads') or []) for r in rows)} 处**："
          "`WHERE 列 = 'x'` 是读不是写，不算泄漏", '',
@@ -309,6 +319,16 @@ def build() -> tuple[list[dict], str]:
         for r in test_only:
             prod_vals = '、'.join(f'`{x.split(" writes ")[-1]}`' for x in r['prod_leak']) or '—'
             L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | `{r['owner']}` | {prod_vals} |")
+        L.append('')
+    if read_gap:
+        L += ['## 读值越界（写集偏窄，不能当闸门）', '',
+              '这些列的写入值都落在集合内，但生产代码有 `WHERE 列 = \'x\'` 读到了集合外的值。'
+              '读不需要通过 CHECK，所以运行时不会报错——可一旦把写集当 CHECK 签下去，'
+              '界面按这些值过滤就再也查不到数据。先把读值并进值集，再谈闭合。', '',
+              '| 列 | 现有写集 | 读到的集合外值 |', '| --- | --- | --- |']
+        for r in read_gap:
+            L.append(f"| `{r['key']}` | {', '.join(f'`{v}`' for v in r['allowed'])} | "
+                     + '<br>'.join(f'`{x.split(" reads ")[-1]}`' for x in r['reads']) + ' |')
         L.append('')
     if leaky:
         L += ['## 生产泄漏（先定这些值去留）', '',

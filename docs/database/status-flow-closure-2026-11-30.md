@@ -2,10 +2,11 @@
 
 对 `status-flow-design` 里有值集的 12 列，扫一遍该服务内所有 `列 = '字面量'`（上下文须提到表名），检查是否全部落在迁移边值集内。生产代码与 `tests/` 分开算——测试里的字面量只是用例数据，不能当值域证据。
 
-- 闭合 **6 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
+- 闭合 **5 列**：生产代码里出现的每个值都在集合里，且值集不是纯测试来的，可当闸门用
 - 枚举兜底 **1 列**：流转边只有测试值，但列上有同义 PG enum，值域由类型定
 - 值集只来自测试 **2 列**：集合本身不可信，先别签
 - 生产泄漏 **0 列**：生产代码在用集合外的值，签下去就是拒绝合法写入
+- 读值越界 **1 列**：只有 `WHERE 列 = 'x'` 读到集合外的值，说明写集推得比真实值域窄，同样不能当闸门
 - 有参数化写入口 **3 列**：值在运行期才定（`SET col = $1`），闭合证不了
 - 只读过滤值 **10 处**：`WHERE 列 = 'x'` 是读不是写，不算泄漏
 
@@ -16,7 +17,6 @@
 | `bi.analytics_comparison_analyses.status` | `completed`, `draft`, `failed`, `running` | `analytics` | — |
 | `communication.core_notification_deliveries.status` | `failed`, `pending` | `communication` | — |
 | `communication.core_notification_subscriptions.status` | `active`, `paused` | `communication` | — |
-| `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `lims` | — |
 | `lims.qa_lims_pt_plans.status` | `evaluated`, `planning`, `sample_received`, `testing` | `lims` | — |
 | `lims.qa_lims_rfid_tags.status` | `assigned`, `unused` | `lims` | — |
 
@@ -36,6 +36,14 @@
 | --- | --- | --- | --- |
 | `mes.equipment_inspection_records.overall_status` | `abnormal`, `normal` | `mes` | — |
 | `mes.quality_records.quality_status` | `fail`, `pass` | `mes` | — |
+
+## 读值越界（写集偏窄，不能当闸门）
+
+这些列的写入值都落在集合内，但生产代码有 `WHERE 列 = 'x'` 读到了集合外的值。读不需要通过 CHECK，所以运行时不会报错——可一旦把写集当 CHECK 签下去，界面按这些值过滤就再也查不到数据。先把读值并进值集，再谈闭合。
+
+| 列 | 现有写集 | 读到的集合外值 |
+| --- | --- | --- |
+| `lims.qa_lab_instruments.status` | `calibrated`, `normal` | `calibration`<br>`maintenance`<br>`disabled`<br>`calibration`<br>`maintenance`<br>`disabled` |
 
 ## 有参数化写入口（闭合不可证）
 

@@ -1,7 +1,7 @@
 # 门禁看板（pre-push 52 条全量复跑 · 当轮快照）
 
 > 条数口径：本表是 2026-12-01 当轮复跑的**快照**，当时 pre-push 为 52 条。
-> 其后新增第 53 条 `migration-order`（§8.4）、第 54 条 `migration-txn-blocks`（§8.7）、第 55 条 `shell-pipefail-grepq`（§8.8），本表未重跑，条数不回填。
+> 其后新增第 53 条 `migration-order`（§8.4）、第 54 条 `migration-txn-blocks`（§8.7）、第 55 条 `shell-pipefail-grepq`（§8.8）、第 56 条 `status-code-write-align`（§8.16），本表未重跑，条数不回填。
 > 状态变化：`migration-drill-anchor` 转绿（原 FAIL 归因有误，§8.7）；`ledger-ddl-drift`、`migration-insert-shape` 两条 SKIP 是**假 SKIP**——`pipefail + git | grep -q` 恒失败，修后真跑均 PASS（§8.8）。
 
 > 2026-12-01 00:5x CST 复跑；HEAD 为 scm 请求事务收敛 + clippy/fmt/shellcheck 收口之后的提交。
@@ -104,3 +104,12 @@ python3 scripts/ci/run-gate-board.py --skip-heavy
 # 单条
 python3 scripts/ci/run-gate-board.py --only status-
 ```
+
+## 第 56 条 `status-code-write-align`（2026-12-01）
+
+值域闭合的第四面：代码写进去的值必须落在该列 CHECK 的允许集内。前三面（CHECK 存在 / 默认值合法 / 前后端一致）都绿，接口照样可能 500——本轮就检出 4 列（详见 §8.16）。
+
+- 判据：`scripts/audit-status-code-vs-check.py`，复用 `audit-status-flow-closure.py` 的读写判定与语句归属，归属必须带 schema（`erp.suppliers` 与 `srm.suppliers` 同名不同表）。
+- 自证：`--probe` 双分支——越界写必须命中，合规写必须放行，0.1s。
+- glob 限定 `svc/**/*.rs`、`database/migrations/**sc**`、脚本自身；无 DSN 时 SKIP（与 `resource-read-gaps` 同口径）。
+- 当前实测：108 约束 / 75 组写入值 / 越界 0，PASS 0.6s。

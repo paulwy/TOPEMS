@@ -18,6 +18,7 @@ pub enum SrmError {
 /// 供应商状态机：与 `models/supplier.rs` 中 status 取值一致
 pub const SUPPLIER_STATES: &[&str] = &[
     "pending",
+    "pending_approval",
     "approved",
     "active",
     "suspended",
@@ -31,6 +32,10 @@ pub const SUPPLIER_TERMINAL: &[&str] = &["blacklisted", "terminated", "rejected"
 
 /// 供应商状态机允许的 (from, to) 转移
 pub const SUPPLIER_TRANSITIONS: &[(&str, &str)] = &[
+    // pending 可直接批（旧路径）或先进审批（supplier.rs 启动审批流写 pending_approval）
+    ("pending", "pending_approval"),
+    ("pending_approval", "approved"),
+    ("pending_approval", "rejected"),
     ("pending", "approved"),
     ("pending", "rejected"),
     ("approved", "active"),
@@ -1168,9 +1173,10 @@ mod tests {
     // =========================================================================
 
     #[test]
-    fn supplier_states_has_seven_entries() {
-        assert_eq!(SUPPLIER_STATES.len(), 7);
+    fn supplier_states_has_eight_entries() {
+        assert_eq!(SUPPLIER_STATES.len(), 8);
         assert!(SUPPLIER_STATES.contains(&"pending"));
+        assert!(SUPPLIER_STATES.contains(&"pending_approval"));
         assert!(SUPPLIER_STATES.contains(&"active"));
     }
 

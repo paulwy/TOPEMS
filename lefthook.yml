@@ -1422,3 +1422,18 @@ pre-push:
       glob: '{scripts/**/*.sh,scripts/**/*.bash,scripts/ci/check-shell-pipefail-grepq.py}'
       run: python3 scripts/ci/check-shell-pipefail-grepq.py
 
+    # [Gate STATUS-CODE] 值域闭合的第四面：代码写进去的值必须被该列 CHECK 接受。
+    # 前三面（CHECK 存在 / 默认值合法 / 前后端值集一致）都绿也不代表能跑——
+    # 2026-12-01 检出 4 列代码在写 DB 拒收的值（confirmed / locked /
+    # pending_approval / passed），触发即 CHECK 违反 → 500，而无约束的测试库上
+    # 单测还会假绿。归属必须带 schema，同名跨 schema 表（erp/srm.suppliers）会串味。
+    status-code-write-align:
+      tags: database
+      glob: '{svc/**/*.rs,database/migrations/**sc**,scripts/audit-status-code-vs-check.py}'
+      run: |
+        if [ -z "${TOPEMS_AUDIT_DSN:-}${DATABASE_URL:-}" ] && ! grep -q '^DATABASE_URL=' .env 2>/dev/null; then
+          printf '\033[33m[Gate STATUS-CODE] SKIP\033[0m 未配置 DSN，跳过代码写入值校验\n'
+          exit 0
+        fi
+        python3 scripts/audit-status-code-vs-check.py --dsn "${TOPEMS_AUDIT_DSN:-dbname=topems_prod}"
+
