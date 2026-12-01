@@ -46,6 +46,8 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', '.git', 'c
 const SKIP_FILE = /\.(test|spec|stories)\.(t|j)sx?$/;
 
 const VALUE_RE = /^[a-z][a-z0-9_]{0,39}$/;
+/** TS 原语名：出现在 typeof 守卫或类型标注里，永远不是业务状态值 */
+const TS_PRIMITIVES = new Set(['string', 'number', 'boolean', 'object', 'undefined', 'function', 'symbol', 'bigint', 'null']);
 
 /** 前端：status === 'x' / status !== 'x' / status: 'x' / status == 'x' */
 const FE_PATTERNS = [
@@ -94,6 +96,7 @@ function runScan() {
 
   function record(bucket, domain, value, where) {
     if (!VALUE_RE.test(value)) return;
+    if (TS_PRIMITIVES.has(value)) return;
     if (!bucket.has(domain)) bucket.set(domain, new Map());
     const m = bucket.get(domain);
     m.set(value, (m.get(value) || 0) + 1);
@@ -117,6 +120,9 @@ function runScan() {
           const src = lines[line - 1] || '';
           // 排除注释行
           if (/^\s*(\/\/|\*|#)/.test(src)) continue;
+          // 排除类型守卫：typeof x.status === 'string' 里的 'string' 是 TS 类型名，不是状态值
+          const before = text.slice(Math.max(0, m.index - 80), m.index);
+          if (/typeof\s+[\w.$?\[\]()]*\s*$/.test(before)) continue;
           record(bucket, domain, m[1], `${path.relative(ROOT, file)}:${line}`);
         }
       }
@@ -175,6 +181,7 @@ if (args.includes('--selftest')) {
         "const s = { status: 'pending' };",
         "// status === 'commented_out'",
         "const kind = type === 'not_a_status';",
+        "if (typeof r.status === 'string') {}",
       ].join('\n') + '\n'
     );
     write('apps/web/src/components/orders/List.test.tsx', "if (x.status === 'test_only') {}\n");
@@ -190,7 +197,7 @@ if (args.includes('--selftest')) {
     const beVals = [...(be.get('wms') || new Map()).keys()].sort().join(',');
     if (feVals !== 'pending,picking') bad.push(`前端值集期望 pending,picking，实际 ${feVals || '(空)'}`);
     if (beVals !== 'receiving') bad.push(`后端值集期望 receiving，实际 ${beVals || '(空)'}`);
-    for (const banned of ['commented_out', 'not_a_status', 'test_only']) {
+    for (const banned of ['commented_out', 'not_a_status', 'test_only', 'string']) {
       const hit = [...fe.values()].some((m) => m.has(banned)) || [...be.values()].some((m) => m.has(banned));
       if (hit) bad.push(`不该入词表的值被收录：${banned}`);
     }
