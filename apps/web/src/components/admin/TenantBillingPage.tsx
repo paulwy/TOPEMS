@@ -2,7 +2,9 @@ import { designTokens } from '@topems/tokens';
 import styles from './TenantBillingPage.module.css';
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
+import { ADMIN_PATHS } from '@/module-configs/admin/config';
 import {
   Box,
   Typography,
@@ -118,6 +120,7 @@ const plans = [
   },
 ];
 const TenantBillingPage: React.FC = () => {
+  const navigate = useNavigate();
   const contextQuery = useQuery({
     queryKey: QUERY_KEYS.TENANT.CURRENT,
     queryFn: async () => {
@@ -209,6 +212,31 @@ const TenantBillingPage: React.FC = () => {
     ],
     []
   );
+  if (contextQuery.isError || (!contextQuery.isLoading && !tenantId)) {
+    return (
+      <PageContainer>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 2,
+            py: 8,
+          }}
+        >
+          <Alert severity='error'>
+            {i18n.t('admin.tenant_billing_page.context_failed')}
+          </Alert>
+          <Button
+            variant='contained'
+            onClick={() => navigate(ADMIN_PATHS.tenant)}
+          >
+            {i18n.t('admin.tenant_billing_page.back_to_list')}
+          </Button>
+        </Box>
+      </PageContainer>
+    );
+  }
   if (loading || !tenant) {
     return (
       <PageContainer loading>

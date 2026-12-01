@@ -2452,6 +2452,8 @@
   "pages.tenant_detail_page.k35": "Billing",
   "pages.tenant_detail_page.k36": "Tenant Details",
   "pages.tenant_detail_page.k37": "Member",
+  "pages.tenant_detail_page.empty_no_id": "No tenant specified. Select a tenant from the list to view its details.",
+  "pages.tenant_detail_page.back_to_list": "Back to tenant list",
   "pages.tenant_detail_page.k38": "Mailbox Address",
   "pages.tenant_detail_page.k39": "Role",
   "pages.tenant_detail_page.k40": "Role",

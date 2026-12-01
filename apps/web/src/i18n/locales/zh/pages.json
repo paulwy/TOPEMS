@@ -2453,6 +2453,8 @@
   "pages.tenant_detail_page.k35": "计费",
   "pages.tenant_detail_page.k36": "租户详情",
   "pages.tenant_detail_page.k37": "邀请成员",
+  "pages.tenant_detail_page.empty_no_id": "未指定租户，请从租户列表选择要查看的租户。",
+  "pages.tenant_detail_page.back_to_list": "返回租户列表",
   "pages.tenant_detail_page.k38": "邮箱地址",
   "pages.tenant_detail_page.k39": "角色",
   "pages.tenant_detail_page.k40": "角色",

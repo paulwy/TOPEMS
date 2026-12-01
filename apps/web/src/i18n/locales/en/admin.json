@@ -1248,6 +1248,8 @@
   "admin.tenant_billing_page.k48": "Default",
   "admin.tenant_billing_page.k49": "Payment Method",
   "admin.tenant_billing_page.k50": "Add Payment Method",
+  "admin.tenant_billing_page.context_failed": "Failed to load the current tenant. Please try again later or return to the tenant list.",
+  "admin.tenant_billing_page.back_to_list": "Back to tenant list",
   "admin.tenant_settings_page.k2": "Administrator",
   "admin.tenant_settings_page.k3": "Member",
   "admin.tenant_settings_page.k4": "Visitor",
