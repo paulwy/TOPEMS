@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 972
-    ledger_rows_14digit: 958
+    ledger_rows: 973
+    ledger_rows_14digit: 959
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000052"
+    anchor: "20261202000053"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -45,7 +45,7 @@ ledger_evidence:
       脚本 scripts/audit-migration-ledger-vs-disk.py）；
       20261202000027（im-chat 菜单登记）应用后复核：950 行 / max 20261202000027 / failed 0 / 14 位 936；
       2026-12-01 合并 origin 后统一改号并应用 22 条（20261202000031–52）复核：
-      972 行 / max 20261202000052 / failed 0 / 14 位 958 / 旧 3 位 14
+      973 行 / max 20261202000053 / failed 0 / 14 位 959 / 旧 3 位 14（含 SCM 菜单 global 收敛）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -3815,3 +3815,10 @@ pending_forward_patches:
       并按 scm_analytics 分组补齐 scm-inventory-ledger
     destructive_scan: "2 条 UPDATE：软删 2 行重复副本 + 改 3 行 tenant_id；无 DELETE/TRUNCATE/DROP"
     note: "2026-12-01 登记：修 000031（分组 tenant 判重错配导致漏插）与 000043（硬编码 tenant 0001）"
+  - version: "20261202000054"
+    file: "database/migrations/20261202000054_scm_po_change_logs_rls.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：max 20261202000053，failed 0）"
+    effect: "scm.po_change_logs 补 ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ... ENABLE/FORCE、CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：rls-coverage 门禁报该表有 tenant_id 却无策略（000039 建表时漏）"
