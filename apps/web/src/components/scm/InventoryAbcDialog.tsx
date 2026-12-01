@@ -19,6 +19,7 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { scmApi } from '@/api/scm';
+import { formatNumber } from '@/utils/format';
 import type { AbcAnalysisItem, TurnoverAnalysisQueryParams } from '@/api/scm/types';
 
 interface InventoryAbcDialogProps {
@@ -128,7 +129,7 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
                 >
                   <TableCell>{row.category || '-'}</TableCell>
                   <TableCell align='right'>{Number(row.sku_count ?? 0).toLocaleString()}</TableCell>
-                  <TableCell align='right'>{Number(row.sku_percentage ?? 0).toFixed(1)}%</TableCell>
+                  <TableCell align='right'>{`${formatNumber(row.sku_percentage, 1)}%`}</TableCell>
                   <TableCell align='right'>{money(row.inventory_value)}</TableCell>
                   <TableCell>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -141,15 +142,15 @@ const InventoryAbcDialog: React.FC<InventoryAbcDialogProps> = ({ open, onClose, 
                         variant='caption'
                         color='text.secondary'
                       >
-                        {Number(row.value_percentage ?? 0).toFixed(1)}%
+                        {`${formatNumber(row.value_percentage, 1)}%`}
                       </Typography>
                     </Box>
                   </TableCell>
                   <TableCell align='right'>
-                    {Number(row.avg_turnover_rate ?? 0).toFixed(2)}
+                    {formatNumber(row.avg_turnover_rate, 2)}
                   </TableCell>
                   <TableCell align='right'>
-                    {Number(row.avg_turnover_days ?? 0).toFixed(1)}
+                    {formatNumber(row.avg_turnover_days, 1)}
                   </TableCell>
                 </TableRow>
               ))}

@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { CheckCircle, Clock, RefreshCw, Send, Truck } from 'lucide-react';
 import { orderDelayApi } from '@/api/scm/orderDelay';
+import { formatNumber } from '@/utils/format';
 import type { DelayFollowup, DelayLedger, DelayRow } from '@/api/scm/orderDelay';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
@@ -281,7 +282,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
               {t('scm.order_delay.k17')}
             </Typography>
             <Typography variant='h6'>
-              {t('scm.order_delay.k18', { days: summary?.avgOverdueDays ?? 0 })}
+              {t('scm.order_delay.k18', { days: formatNumber(summary?.avgOverdueDays, 1) })}
             </Typography>
           </Paper>
         </Stack>

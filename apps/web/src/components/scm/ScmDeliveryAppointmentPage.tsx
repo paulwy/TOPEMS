@@ -6,6 +6,7 @@ import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { scmApi } from '@/api/scm';
+import { formatNumber } from '@/utils/format';
 import type { SupplierDeliveryAppointment, DeliveryOverview, DeliveryBoard } from '@/api/scm';
 import { deliveryAppointmentSchema } from '@/schemas/scm';
 import { useNotificationStore } from '@/store';
@@ -79,7 +80,7 @@ const StatsCards: React.FC = () => {
     },
     {
       label: t('scm.delivery_receipt.k42'),
-      value: `${board?.on_time_rate ?? overview?.on_time_rate ?? 0}%`,
+      value: `${formatNumber(board?.on_time_rate ?? overview?.on_time_rate, 0)}%`,
       sub: `${i18nInst.t('scm.scm_delivery_appointment_page.completed')} ${
         board?.completed_this_month ?? 0
       } · ${i18nInst.t('scm.scm_delivery_appointment_page.rate_label')} ${

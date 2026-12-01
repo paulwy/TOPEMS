@@ -25,6 +25,7 @@ import type { InboundReceiptLine, InboundReceiptSummary } from '@/api/scm';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
+import { formatNumber } from '@/utils/format';
 
 interface InboundReceiptDialogProps {
   open: boolean;
@@ -138,7 +139,7 @@ export default function InboundReceiptDialog({
               },
               {
                 label: i18n.t('scm.inbound_receipt.k3'),
-                value: String(summary?.oldest_pending_days ?? 0),
+                value: formatNumber(summary?.oldest_pending_days, 0),
                 sub: i18n.t('scm.inbound_receipt.k7'),
                 color: (summary?.oldest_pending_days ?? 0) > 3 ? 'error.main' : 'text.secondary',
               },

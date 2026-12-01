@@ -28,6 +28,7 @@ import type {
   PurchaseInquiry,
 } from '@/api/scm';
 import i18n from '@/i18n';
+import { formatNumber } from '@/utils/format';
 
 interface PriceComparisonCompareDialogProps {
   open: boolean;
@@ -288,10 +289,10 @@ const PriceComparisonCompareDialog: React.FC<PriceComparisonCompareDialogProps> 
                         />
                       </TableCell>
                       <TableCell align='right'>
-                        {Number(r.price_score ?? 0).toFixed(1)}
+                        {formatNumber(r.price_score, 1)}
                       </TableCell>
                       <TableCell align='right'>
-                        {Number(r.delivery_score ?? 0).toFixed(1)}
+                        {formatNumber(r.delivery_score, 1)}
                       </TableCell>
                       <TableCell align='right'>
                         <strong>{weightedTotal(r).toFixed(2)}</strong>

@@ -21,6 +21,7 @@ import {
 } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { scmApi, scmAnalyticsApi } from '@/api/scm';
+import { formatNumber } from '@/utils/format';
 import type {
   SupplyChainRealTimeStatus,
   MrpPlan,
@@ -218,7 +219,7 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'turnover',
         title: i18n.t('scm.dashboard_page.k14'),
-        value: (kpi?.inventory.turnover_rate ?? 0).toFixed(2),
+        value: formatNumber(kpi?.inventory.turnover_rate, 2),
         subtitle: `${i18n.t('scm.dashboard_page.turnover_basis')} ¥${Number(
           kpi?.inventory.outbound_value_90d ?? 0
         ).toLocaleString()}`,
@@ -237,7 +238,7 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'quality',
         title: i18n.t('scm.dashboard_page.k16'),
-        value: `${kpi?.quality.pass_rate ?? 0}%`,
+        value: `${formatNumber(kpi?.quality.pass_rate, 0)}%`,
         subtitle: `${i18n.t('scm.dashboard_page.inspected')} ${kpi?.quality.passed ?? 0}/${
           kpi?.quality.inspected ?? 0
         } · ${i18n.t('scm.dashboard_page.pending')} ${kpi?.quality.pending ?? 0}`,
@@ -247,7 +248,7 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'delivery',
         title: i18n.t('scm.dashboard_page.k18'),
-        value: `${kpi?.delivery.on_time_rate ?? 0}%`,
+        value: `${formatNumber(kpi?.delivery.on_time_rate, 0)}%`,
         subtitle: `${i18n.t('scm.dashboard_page.delivered')} ${kpi?.delivery.delivered ?? 0}/${
           kpi?.delivery.total ?? 0
         }`,
@@ -257,7 +258,7 @@ export const DashboardPage: React.FC = () => {
       {
         id: 'completion',
         title: t('scm.dashboard_page.k20'),
-        value: `${kpi?.purchase.completion_rate ?? 0}%`,
+        value: `${formatNumber(kpi?.purchase.completion_rate, 0)}%`,
         subtitle: `${i18n.t('scm.dashboard_page.k43')} ${kpi?.purchase.completed_orders ?? 0}`,
         icon: <TrendingUp size={24} />,
         color: 'primary',
