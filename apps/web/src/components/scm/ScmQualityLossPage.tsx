@@ -28,6 +28,9 @@ const num = (v: number) =>
 
 const pct = (v: number | null) => (v == null ? '-' : `${(v * 100).toFixed(1)}%`);
 
+const money = (v: number) =>
+  `¥${v.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 const WINDOWS = [30, 90, 180, 365];
 
 const LEVEL_COLOR: Record<string, 'success' | 'warning' | 'error' | 'default'> = {
@@ -164,6 +167,15 @@ const ScmQualityLossPage: React.FC = () => {
               tone='warning.main'
             />
             <Stat label={t('scm.quality_loss.k12')} value={num(summary.scrappedQuantity)} />
+            <Stat
+              label={t('scm.quality_loss.k30')}
+              value={money(summary.deductedAmount)}
+              hint={t('scm.quality_loss.k35', {
+                count: summary.deductionCount,
+                pending: num(summary.replacementPendingQuantity),
+              })}
+              tone={summary.deductedAmount > 0 ? 'error.main' : undefined}
+            />
           </Stack>
 
           <Paper variant='outlined' sx={{ p: 2 }}>
@@ -172,7 +184,7 @@ const ScmQualityLossPage: React.FC = () => {
               <Typography variant='subtitle1'>{t('scm.quality_loss.k13')}</Typography>
             </Stack>
             <TableContainer>
-              <Table size='small' sx={{ minWidth: 980 }}>
+              <Table size='small' sx={{ minWidth: 1220 }}>
                 <TableHead>
                   <TableRow>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{t('scm.quality_loss.k15')}</TableCell>
@@ -183,6 +195,8 @@ const ScmQualityLossPage: React.FC = () => {
                     <TableCell align='right'>{t('scm.quality_loss.k18')}</TableCell>
                     <TableCell align='right'>{t('scm.quality_loss.k11')}</TableCell>
                     <TableCell align='right'>{t('scm.quality_loss.k8')}</TableCell>
+                    <TableCell align='right'>{t('scm.quality_loss.k30')}</TableCell>
+                    <TableCell align='right'>{t('scm.quality_loss.k33')}</TableCell>
                     <TableCell align='right'>{t('scm.quality_loss.k19')}</TableCell>
                   </TableRow>
                 </TableHead>
@@ -199,6 +213,28 @@ const ScmQualityLossPage: React.FC = () => {
                         <TableCell align='right'>{num(row.concessionQuantity)}</TableCell>
                         <TableCell align='right'>{pct(row.defectRate)}</TableCell>
                         <TableCell align='right'>
+                          {row.deductedAmount > 0 ? (
+                            <Typography variant='body2' color='error.main'>
+                              {money(row.deductedAmount)}
+                            </Typography>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                        <TableCell align='right'>
+                          {row.replacementPendingQuantity > 0 ||
+                          row.replacementReceivedQuantity > 0 ? (
+                            <Typography variant='body2'>
+                              {t('scm.quality_loss.k34', {
+                                received: num(row.replacementReceivedQuantity),
+                                pending: num(row.replacementPendingQuantity),
+                              })}
+                            </Typography>
+                          ) : (
+                            '-'
+                          )}
+                        </TableCell>
+                        <TableCell align='right'>
                           <Chip
                             size='small'
                             variant='outlined'
@@ -214,7 +250,7 @@ const ScmQualityLossPage: React.FC = () => {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={9} align='center'>
+                      <TableCell colSpan={11} align='center'>
                         {t('scm.quality_loss.k21')}
                       </TableCell>
                     </TableRow>

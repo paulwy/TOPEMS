@@ -2708,5 +2708,11 @@
   "scm.incoming_return.k53": "{{number}} closed: received {{received}}, variance {{variance}}",
   "scm.incoming_return.k54": "{{count}} replacement(s) arrived — create an incoming inspection to close them",
   "scm.incoming_return.k55": "{{count}} replacement(s) overdue over 30 days — chase the supplier",
-  "scm.incoming_return.k56": "closed"
+  "scm.incoming_return.k56": "closed",
+  "scm.quality_loss.k30": "Quality deduction",
+  "scm.quality_loss.k31": "{{count}} settled",
+  "scm.quality_loss.k32": "Pending replacement",
+  "scm.quality_loss.k33": "Replacement",
+  "scm.quality_loss.k34": "{{received}} in / {{pending}} pending",
+  "scm.quality_loss.k35": "{{count}} settled · {{pending}} pending replacement"
 }

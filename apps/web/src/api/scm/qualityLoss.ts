@@ -14,6 +14,9 @@ export interface QualityLossSummary {
   returnRate: number | null;
   returnOrders: number;
   suppliersInvolved: number;
+  deductedAmount: number;
+  deductionCount: number;
+  replacementPendingQuantity: number;
 }
 
 export interface SupplierLossRow {
@@ -31,6 +34,10 @@ export interface SupplierLossRow {
   returnRate: number | null;
   suggestedQualityScore: number | null;
   level: 'good' | 'watch' | 'risk' | 'unknown' | string;
+  deductionCount: number;
+  deductedAmount: number;
+  replacementPendingQuantity: number;
+  replacementReceivedQuantity: number;
 }
 
 export interface MaterialLossRow {

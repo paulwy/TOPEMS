@@ -1839,5 +1839,11 @@
   "scm.incoming_return.k53": "{{number}} 已闭环：实收 {{received}}，差异 {{variance}}",
   "scm.incoming_return.k54": "{{count}} 张补发已到货，去来料检验建单并通过后自动闭环",
   "scm.incoming_return.k55": "{{count}} 张补发超过 30 天未到货，需要催供应商",
-  "scm.incoming_return.k56": "已闭环"
+  "scm.incoming_return.k56": "已闭环",
+  "scm.quality_loss.k30": "质量扣款",
+  "scm.quality_loss.k31": "{{count}} 笔已入账",
+  "scm.quality_loss.k32": "待补发",
+  "scm.quality_loss.k33": "补发进度",
+  "scm.quality_loss.k34": "已补 {{received}} / 待补 {{pending}}",
+  "scm.quality_loss.k35": "{{count}} 笔已入账 · 待补发 {{pending}}"
 }

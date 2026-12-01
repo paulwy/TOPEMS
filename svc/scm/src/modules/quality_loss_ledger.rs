@@ -36,6 +36,33 @@ fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
 
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+/// 归集键：有供应商 ID 用 ID，没有就用名称；两者都空归到「未关联供应商」。
+#[must_use]
+pub fn supplier_key_of(supplier_id: &Option<Uuid>, supplier_name: &str) -> String {
+    match supplier_id {
+        Some(id) => format!("id:{id}"),
+        None => {
+            let name = supplier_name.trim();
+            if name.is_empty() {
+                "name:未关联供应商".to_string()
+            } else {
+                format!("name:{name}")
+            }
+        }
+    }
+}
+
+/// 质量成本合计：扣款是实付，补发欠货是待兑现的敞口。
+#[must_use]
+pub fn quality_cost(deducted: f64, pending_quantity: f64, unit_price_hint: Option<f64>) -> f64 {
+    let pending_value = unit_price_hint.unwrap_or(0.0).max(0.0) * pending_quantity.max(0.0);
+    round2(deducted.max(0.0) + pending_value)
+}
+
 fn ratio(numerator: f64, denominator: f64) -> Option<f64> {
     if denominator <= 0.0 {
         None
@@ -100,6 +127,11 @@ pub struct LossSummary {
     pub return_rate: Option<f64>,
     pub return_orders: i64,
     pub suppliers_involved: i64,
+    /// 质量扣款合计（已入账）
+    pub deducted_amount: f64,
+    pub deduction_count: i64,
+    /// 待供应商补发合计
+    pub replacement_pending_quantity: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -119,6 +151,14 @@ pub struct SupplierLossRow {
     pub return_rate: Option<f64>,
     pub suggested_quality_score: Option<f64>,
     pub level: String,
+    /// 已入账的质量扣款笔数
+    pub deduction_count: i64,
+    /// 已入账的质量扣款金额（真实数字，不是估算）
+    pub deducted_amount: f64,
+    /// 还在等供应商补发的数量
+    pub replacement_pending_quantity: f64,
+    /// 补发已收到并检验合格的数量
+    pub replacement_received_quantity: f64,
 }
 
 #[derive(Debug, Serialize)]
@@ -272,6 +312,50 @@ pub async fn quality_loss_overview(
         }
     }
 
+    // 质量扣款与补发进度：按退货单的供应商归集，金额是真实入账值
+    let followup_rows = sqlx::query(only_own_schema_query!(
+        "scm",
+        "SELECT o.supplier_id AS supplier_id, \
+                COALESCE(NULLIF(o.supplier_name, ''), '未关联供应商') AS supplier_name, \
+                count(*) FILTER (WHERE f.followup_type = 'deduction' AND f.status = 'done')::bigint AS deduction_count, \
+                COALESCE(sum(CASE WHEN f.followup_type = 'deduction' AND f.status = 'done' THEN f.amount ELSE 0 END), 0)::float8 AS deducted_amount, \
+                COALESCE(sum(CASE WHEN f.followup_type = 'replacement' AND f.status = 'pending' THEN f.quantity ELSE 0 END), 0)::float8 AS replacement_pending, \
+                COALESCE(sum(CASE WHEN f.followup_type = 'replacement' AND f.status = 'done' THEN f.received_quantity ELSE 0 END), 0)::float8 AS replacement_received \
+         FROM scm.incoming_return_followups f \
+         JOIN scm.incoming_return_orders o \
+                ON o.id = f.return_order_id AND o.deleted_at IS NULL \
+         WHERE f.tenant_id = $1::uuid AND f.deleted_at IS NULL \
+           AND f.created_at >= now() - ($2::int * interval '1 day') \
+           AND ($3::uuid IS NULL OR o.supplier_id = $3) \
+         GROUP BY o.supplier_id, COALESCE(NULLIF(o.supplier_name, ''), '未关联供应商')"
+    ))
+    .bind(tenant)
+    .bind(days as i32)
+    .bind(supplier_filter)
+    .fetch_all(&mut scope)
+    .await;
+
+    let mut deduction_map: std::collections::HashMap<String, (i64, f64, f64, f64)> =
+        std::collections::HashMap::new();
+    if let Ok(rows) = followup_rows {
+        for row in rows {
+            let key = supplier_key_of(
+                &row.try_get::<Option<Uuid>, _>("supplier_id").ok().flatten(),
+                &row.try_get::<String, _>("supplier_name")
+                    .unwrap_or_default(),
+            );
+            deduction_map.insert(
+                key,
+                (
+                    row.try_get("deduction_count").unwrap_or(0),
+                    row.try_get("deducted_amount").unwrap_or(0.0),
+                    row.try_get("replacement_pending").unwrap_or(0.0),
+                    row.try_get("replacement_received").unwrap_or(0.0),
+                ),
+            );
+        }
+    }
+
     let mut summary = LossSummary {
         days,
         batches: 0,
@@ -285,6 +369,9 @@ pub async fn quality_loss_overview(
         return_rate: None,
         return_orders: return_orders_total,
         suppliers_involved: 0,
+        deducted_amount: 0.0,
+        deduction_count: 0,
+        replacement_pending_quantity: 0.0,
     };
 
     let mut suppliers = Vec::with_capacity(supplier_rows.len());
@@ -308,15 +395,19 @@ pub async fn quality_loss_overview(
         summary.concession_quantity += concession;
         summary.suppliers_involved += 1;
 
+        let supplier_key: Option<Uuid> = row.try_get("supplier_id").ok().flatten();
+        let supplier_name: String = row
+            .try_get::<String, _>("supplier_name")
+            .unwrap_or_else(|_| "未关联供应商".to_string());
+        let (deduction_count, deducted_amount, replacement_pending, replacement_received) =
+            deduction_map
+                .get(&supplier_key_of(&supplier_key, &supplier_name))
+                .copied()
+                .unwrap_or((0, 0.0, 0.0, 0.0));
+
         suppliers.push(SupplierLossRow {
-            supplier_id: row
-                .try_get::<Option<Uuid>, _>("supplier_id")
-                .ok()
-                .flatten()
-                .map(|v| v.to_string()),
-            supplier_name: row
-                .try_get::<String, _>("supplier_name")
-                .unwrap_or_else(|_| "未关联供应商".to_string()),
+            supplier_id: supplier_key.map(|v| v.to_string()),
+            supplier_name,
             batches,
             failed_batches,
             inspected_quantity: inspected,
@@ -329,9 +420,16 @@ pub async fn quality_loss_overview(
             return_rate: ratio(returned, inspected).map(round1),
             suggested_quality_score: score,
             level: loss_level(score).to_string(),
+            deduction_count,
+            deducted_amount: round2(deducted_amount),
+            replacement_pending_quantity: replacement_pending,
+            replacement_received_quantity: replacement_received,
         });
     }
 
+    summary.deducted_amount = round2(deduction_map.values().map(|v| v.1).sum());
+    summary.deduction_count = deduction_map.values().map(|v| v.0).sum();
+    summary.replacement_pending_quantity = deduction_map.values().map(|v| v.2).sum();
     summary.defect_rate = ratio(summary.failed_quantity, summary.inspected_quantity).map(round1);
     summary.return_rate = ratio(summary.returned_quantity, summary.inspected_quantity).map(round1);
 
@@ -404,6 +502,24 @@ mod tests {
     fn score_never_goes_below_zero() {
         let s = suggested_quality_score(10.0, 10.0, 10.0, 10.0).unwrap();
         assert_eq!(s, 0.0);
+    }
+
+    #[test]
+    fn supplier_key_separates_same_name_without_id() {
+        let a = supplier_key_of(&None, "未关联供应商");
+        let b = supplier_key_of(&None, "AUTOsupplier471960");
+        assert_ne!(a, b);
+        let id = Uuid::parse_str("a7800000-0000-4000-8000-000000000078").unwrap();
+        assert_eq!(supplier_key_of(&Some(id), "任何名字"), format!("id:{id}"));
+        assert_eq!(supplier_key_of(&None, "  "), "name:未关联供应商");
+    }
+
+    #[test]
+    fn cost_adds_deduction_and_open_replacement() {
+        // 没有单价时不编造货值，只算已经发生的扣款
+        assert_eq!(quality_cost(360.0, 8.0, None), 360.0);
+        assert_eq!(quality_cost(360.0, 8.0, Some(12.5)), 460.0);
+        assert_eq!(quality_cost(-5.0, -1.0, None), 0.0);
     }
 
     #[test]
