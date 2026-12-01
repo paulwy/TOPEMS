@@ -944,7 +944,8 @@
       "k20": "Cancel",
       "k21": "Cancel",
       "e1": "${action}Failed:",
-      "e2": "Operation failed"
+      "e2": "Operation failed",
+      "pending_approval": "Pending Approval"
     },
     "supplier_admission_page": {
       "k6": "Operation failed",
@@ -964,7 +965,7 @@
       "k19": "Confirm Approve",
       "k20": "Reject",
       "k21": "Confirm Rejection",
-      "k22": "Admission",
+      "k22": "Create supplier profile",
       "k23": "Confirm Admission",
       "k24": "Supplier Admission Management",
       "e1": "Confirm: Are you sure you want to submit supplier admission \"{{v1}}\" for review?",
@@ -978,7 +979,8 @@
       "k16": "Submit",
       "k18": "Pass",
       "m1": "Submit Failed:",
-      "m2": "Operation Failed:"
+      "m2": "Operation Failed:",
+      "k32": "Pending Approval"
     },
     "delivery_appointment": {
       "k23": "Other",
@@ -1307,7 +1309,7 @@
       "k23": "Today",
       "k27": "Weekly Procurement Trend",
       "k28": "Procurement Type Distribution",
-      "k26": "Supplier Procurement Amount",
+      "k26": "Supplier Purchase Amount (CNY)",
       "k22": "Pending Inspection",
       "k24": "This Month's Purchase Amount",
       "k10": "Supplier",
@@ -1341,7 +1343,10 @@
       "k9": "Close",
       "m1": "MRP Run Failed:",
       "m3": "MRP Plan",
-      "l1": "MRP Run Completed"
+      "l1": "MRP Run Completed",
+      "k69": "Deleted successfully",
+      "k79": "Start Date",
+      "k80": "End Date"
     },
     "scm_inventory_turnover_page": {
       "k0": "Inventory turnover data is read-only and does not support creation",
@@ -1404,7 +1409,8 @@
       "k34": "Supply Chain Management",
       "k35": "Supply Chain",
       "k36": "Home",
-      "k38": "Quick Actions"
+      "k38": "Quick Actions",
+      "delivery_pending": "Pending Approval"
     },
     "scm_purchase_item_page": {
       "k0": "Failed to load purchase details",
@@ -1434,16 +1440,16 @@
       "k2": "Supplier Tiering"
     },
     "setting_purchase_threshold_page": {
-      "r1": "Procurement threshold configuration parameters (page under construction...)"
+      "r1": "Minimum purchase amount, per-order cap, approval threshold and auto-approve threshold. Pending orders at or above the approval threshold must be approved before confirmation."
     },
     "setting_quota_template_page": {
-      "r1": "Quota template configuration parameters (page under construction...)"
+      "r1": "Default allocation method, minimum quota percentage and auto-balance switch; used as the default quota policy."
     },
     "setting_sourcing_strategy_page": {
-      "r1": "Sourcing strategy configuration parameters (page under construction...)"
+      "r1": "Default sourcing method, minimum suppliers per RFQ and quote validity; saved to SCM settings and used for RFQ/quote defaults and checks."
     },
     "setting_supplier_tier_page": {
-      "r1": "Supplier tiering configuration parameters (page under construction...)"
+      "r1": "Score boundaries for tiers A/B/C (strictly decreasing) and the evaluation period. Suppliers are tiered by their latest evaluation score; below C becomes D."
     },
     "evaluation": {
       "k1": "Supplier performance evaluation, including quality, delivery, service, price and other multi-dimensional scoring",
@@ -1604,7 +1610,8 @@
       "k27": "All Statuses",
       "k31": "Completed",
       "k32": "Cancelled",
-      "k33": "Basic Information"
+      "k33": "Basic Information",
+      "k53": "Pending Approval"
     },
     "purchase_item": {
       "k0": "Purchase Detail Management",
@@ -1661,7 +1668,8 @@
       "k36": "Basic Information",
       "k38": "Add Purchase Order",
       "k39": "Edit Purchase Order",
-      "k40": "Purchase Order Details"
+      "k40": "Purchase Order Details",
+      "k95": "Pending Approval"
     },
     "purchase_requisition": {
       "k0": "Line Number",
@@ -1737,6 +1745,30 @@
     },
     "scm_supplier_page": {
       "k0": "Supplier Management"
+    },
+    "inventory_turnover_page": {
+      "k50": "Start Date",
+      "k80": "End Date"
+    },
+    "inbound_receipt": {
+      "k16": "Created At",
+      "k17": "Actions"
+    },
+    "inventory_ledger": {
+      "k36": "All Types"
+    },
+    "delivery_receipt": {
+      "k44": "Pending Approval"
+    },
+    "supplier_onboarding": {
+      "k23": "Actions"
+    },
+    "incoming_return": {
+      "k14": "Created At",
+      "k36": "Remarks"
+    },
+    "supplier_quality_alert": {
+      "level_ok": "Normal"
     }
   },
   "scm.nav.module_name": "SCM",
@@ -2217,7 +2249,7 @@
   "scm.purchase_contract.k73": "Cancel",
   "scm.purchase_contract.k74": "New expiry date",
   "scm.price_comparison.k52": "Status",
-  "scm.price_comparison.k53": "Pending",
+  "scm.price_comparison.k53": "Pending Approval",
   "scm.price_comparison.k54": "Approved",
   "scm.price_comparison.k55": "Smart comparison",
   "scm.price_comparison.k56": "Inquiry",
@@ -2278,7 +2310,7 @@
   "scm.mrp_plan_page.k66": "Plan created",
   "scm.mrp_plan_page.k67": "Calculation finished",
   "scm.mrp_plan_page.k68": "Plan cancelled",
-  "scm.mrp_plan_page.k69": "Deleted",
+  "scm.mrp_plan_page.k69": "Deleted successfully",
   "scm.mrp_plan_page.k70": "Create",
   "scm.mrp_plan_page.k71": "Calculated",
   "scm.mrp_plan_page.k72": "Draft",
@@ -2288,15 +2320,15 @@
   "scm.mrp_plan_page.k76": "Refresh",
   "scm.mrp_plan_page.k77": "Skip the plan and run once with current parameters (not archived)",
   "scm.mrp_plan_page.k78": "After the plan is created, click \"Calculate\" on its row to generate suggestions under this plan.",
-  "scm.mrp_plan_page.k79": "Start date",
-  "scm.mrp_plan_page.k80": "End date",
+  "scm.mrp_plan_page.k79": "Start Date",
+  "scm.mrp_plan_page.k80": "End Date",
   "scm.mrp_plan_page.k81": "Remarks",
   "scm.mrp_plan.k27": "Suggestions",
   "scm.inventory_turnover.k30": "Warehouse",
   "scm.inventory_turnover.k31": "Inventory Value",
   "scm.inventory_turnover.k32": "No outbound in the period; the backend reports 999 days as a non-moving sentinel, not a real turnover.",
   "scm.inventory_turnover.k33": "Not moving",
-  "scm.inventory_turnover_page.k50": "Start date",
+  "scm.inventory_turnover_page.k50": "Start Date",
   "scm.inventory_turnover_page.k51": "Turnover Trend",
   "scm.inventory_turnover_page.k52": "ABC Analysis",
   "scm.inventory_turnover_page.k53": "Inventory Alerts",
@@ -2325,7 +2357,7 @@
   "scm.inventory_turnover_page.k77": "On hand",
   "scm.inventory_turnover_page.k78": "Coverage days",
   "scm.inventory_turnover_page.k79": "Outbound in period",
-  "scm.inventory_turnover_page.k80": "End date",
+  "scm.inventory_turnover_page.k80": "End Date",
   "scm.inventory_turnover_page.k81": "Overall turnover rate",
   "scm.inventory_turnover_page.k82": "Overall turnover days",
   "scm.inventory_turnover_page.k83": "Total inventory value",
@@ -2344,7 +2376,7 @@
   "scm.scm_overview_page.inventory_by_warehouse": "Inventory value by warehouse",
   "scm.scm_overview_page.inventory_by_warehouse_hint": "Current inventory value grouped by warehouse",
   "scm.scm_overview_page.delivery_overdue": "Overdue delivery appointments",
-  "scm.scm_overview_page.delivery_pending": "pending",
+  "scm.scm_overview_page.delivery_pending": "Pending Approval",
   "scm.scm_overview_page.delivery_due_7d": "due in 7 days",
   "scm.dashboard_page.supplier_total": "Total suppliers",
   "scm.dashboard_page.month_orders": "New this month",
@@ -2355,7 +2387,7 @@
   "scm.dashboard_page.delivered": "Delivered",
   "scm.dashboard_page.k43": "Completed",
   "scm.dashboard_page.pending": "Pending",
-  "scm.scm_delivery_appointment_page.pending_approval": "Pending approval",
+  "scm.scm_delivery_appointment_page.pending_approval": "Pending Approval",
   "scm.scm_delivery_appointment_page.today": "Due today",
   "scm.scm_delivery_appointment_page.later": "After 7d",
   "scm.scm_delivery_appointment_page.awaiting_arrival": "Awaiting arrival",
@@ -2385,7 +2417,7 @@
   "scm.purchase_order.k92": "Transferable amount",
   "scm.purchase_order.k93": "Awaiting receipt",
   "scm.purchase_order.k94": "Transfer failed",
-  "scm.purchase_order.k95": "Pending approval",
+  "scm.purchase_order.k95": "Pending Approval",
   "scm.purchase_order.k96": "Total orders",
   "scm.purchase_order.k97": "Draft",
   "scm.purchase_order.k98": "Create inbound order",
@@ -2412,8 +2444,8 @@
   "scm.inbound_receipt.k13": "Supplier",
   "scm.inbound_receipt.k14": "Qty",
   "scm.inbound_receipt.k15": "Amount",
-  "scm.inbound_receipt.k16": "Created at",
-  "scm.inbound_receipt.k17": "Action",
+  "scm.inbound_receipt.k16": "Created At",
+  "scm.inbound_receipt.k17": "Actions",
   "scm.inbound_receipt.k18": "Receive",
   "scm.inbound_receipt.k19": "Refresh",
   "scm.inbound_receipt.k20": "Close",
@@ -2449,7 +2481,7 @@
   "scm.inventory_ledger.k33": "Value",
   "scm.inventory_ledger.k34": "Occurred at",
   "scm.inventory_ledger.k35": "Movement type",
-  "scm.inventory_ledger.k36": "All types",
+  "scm.inventory_ledger.k36": "All Types",
   "scm.inventory_ledger.k37": "Search no. / item",
   "scm.inventory_ledger.k38": "Total",
   "scm.inventory_ledger.k39": "No matching movement.",
@@ -2497,14 +2529,14 @@
   "scm.delivery_receipt.k41": "Overdue",
   "scm.delivery_receipt.k42": "On-time rate (MTD)",
   "scm.delivery_receipt.k43": "Next 7 days",
-  "scm.delivery_receipt.k44": "Pending approval",
+  "scm.delivery_receipt.k44": "Pending Approval",
   "scm.delivery_receipt.k45": "Awaiting arrival",
   "scm.delivery_receipt.k46": "Receive into stock",
   "scm.delivery_receipt.k47": "Received",
   "scm.delivery_receipt.k48": "Loading…",
   "scm.supplier_admission_page.k30": "Total admissions",
   "scm.supplier_admission_page.k31": "Draft",
-  "scm.supplier_admission_page.k32": "Pending",
+  "scm.supplier_admission_page.k32": "Pending Approval",
   "scm.supplier_admission_page.k33": "Rejected",
   "scm.supplier_admission_page.k34": "Awaiting profile",
   "scm.supplier_admission_page.k35": "Approved or active, not yet in supplier master",
@@ -2536,7 +2568,7 @@
   "scm.supplier_onboarding.k20": "{{v1}} possible duplicate master record(s) found — you can link an existing supplier instead",
   "scm.supplier_onboarding.k21": "Existing supplier",
   "scm.supplier_onboarding.k22": "Conflict",
-  "scm.supplier_onboarding.k23": "Action",
+  "scm.supplier_onboarding.k23": "Actions",
   "scm.supplier_onboarding.k24": "Link existing",
   "scm.supplier_onboarding.k25": "Profile created: {{v1}} ({{v2}})",
   "scm.supplier_onboarding.k26": "Confirming will create a supplier master record and set the admission to Active.",
@@ -2601,7 +2633,7 @@
   "scm.incoming_return.k11": "Reason",
   "scm.incoming_return.k12": "Shipped at",
   "scm.incoming_return.k13": "Completed at",
-  "scm.incoming_return.k14": "Created at",
+  "scm.incoming_return.k14": "Created At",
   "scm.incoming_return.k15": "Failed to load return orders",
   "scm.incoming_return.k16": "Return orders are generated from disposition and cannot be created manually",
   "scm.incoming_return.k17": "Action failed, please retry",
@@ -2683,14 +2715,14 @@
   "scm.supplier_quality_alert.k32": "No incoming inspections in window",
   "scm.supplier_quality_alert.level_critical": "Critical",
   "scm.supplier_quality_alert.level_warning": "Warning",
-  "scm.supplier_quality_alert.level_ok": "OK",
+  "scm.supplier_quality_alert.level_ok": "Normal",
   "scm.supplier_quality_alert.level_unknown": "No sample",
   "scm.incoming_return.k31": "Follow-up",
   "scm.incoming_return.k32": "Replacement",
   "scm.incoming_return.k33": "Deduction",
   "scm.incoming_return.k34": "Replacement quantity (max = returned)",
   "scm.incoming_return.k35": "Deduction amount",
-  "scm.incoming_return.k36": "Remark",
+  "scm.incoming_return.k36": "Remarks",
   "scm.incoming_return.k37": "Register",
   "scm.incoming_return.k38": "Existing follow-ups",
   "scm.incoming_return.k39": "Waive",

@@ -160,6 +160,7 @@ import {
   // V64 阶段五: check-icons.cjs 扫描出的 14 个缺失图标
   Gauge,
   RotateCcw,
+  Undo2,
   Heart,
   LifeBuoy,
   Navigation,
@@ -353,6 +354,7 @@ export const lucideIcons: Record<
   // V64 阶段五: check-icons.cjs 扫描出的 14 个缺失图标
   Gauge,
   RotateCcw,
+  Undo2,
   Heart,
   LifeBuoy,
   Navigation,

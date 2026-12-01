@@ -38,7 +38,7 @@ import {
 } from '@mui/material';
 import i18n from '@/i18n';
 import { Eye, Pencil, Trash2, Plus, Upload, Download, List, GitBranch } from 'lucide-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { FormBuilder } from '@/components/common';
 import type { FormFieldConfig } from '@/components/common/FormBuilder';
@@ -218,6 +218,13 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   /** 细粒度覆盖 `writePermission`：删除入口权限码 */
   deletePermission?: string;
   /**
+   * 写操作（新增/编辑/删除）成功后需一并失效的额外查询键。
+   *
+   * 用于刷新与主列表独立缓存的统计卡/汇总区等（其 queryKey 不以 `schema.entity` 为前缀，
+   * 默认的 `[schema.entity]` 失效不会覆盖到）。不传则保持原有行为。
+   */
+  invalidateKeys?: QueryKey[];
+  /**
    * 是否显示内部 ListPageTemplate 的标题区。
    * 默认 false：外层 PageContainer 已提供页面标题，内部标题隐藏避免双标题；
    * 仅当页面没有外层标题（如嵌入微前端场景）时置为 true。
@@ -250,11 +257,25 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   createPermission,
   editPermission,
   deletePermission,
+  invalidateKeys,
 }: CrudPageProps<T>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 写操作成功后：先失效主列表（schema.entity 前缀），再失效页面挂入的额外缓存
+  // （如独立 queryKey 的统计卡），避免新增/改单后汇总区停留旧值。
+  const invalidateAfterWrite = useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: [schema.entity],
+      exact: false,
+      refetchType: 'active',
+    });
+    invalidateKeys?.forEach((key) => {
+      queryClient.invalidateQueries({ queryKey: key, exact: false, refetchType: 'active' });
+    });
+  }, [queryClient, schema.entity, invalidateKeys]);
 
   // ── Tab 状态 ──
   const hasTabs = !!tabsProp && tabsProp.length > 0;
@@ -612,11 +633,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const createMutation = useMutation({
     mutationFn: (data: Partial<T>) => apiAdapter.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.create_success', i18n.t('components.crud_page.k12')),
@@ -636,11 +653,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<T> }) => apiAdapter.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.update_success', i18n.t('components.crud_page.k14')),
@@ -660,11 +673,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiAdapter.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.delete_success', i18n.t('components.crud_page.k16')),

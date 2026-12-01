@@ -16,7 +16,7 @@ export type {
 
 export type { User, Role, Permission, LoginRequest, LoginResponse, AuthState } from './auth';
 
-export { mapApiUserToUser } from './auth';
+export { mapApiUserToUser, getUserDisplayName } from './auth';
 
 export type { Department, Position, UserPosition } from './org';
 

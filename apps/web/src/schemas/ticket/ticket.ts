@@ -105,8 +105,9 @@ export const ticketSchema: EntitySchema = {
       name: 'ticket_no',
       label: i18n.t('shared.ticket.k33'),
       type: 'text',
-      required: true,
-      readonlyOnEdit: true,
+      // 编号由后端创建时生成（CreateTicketRequest 不含 ticket_no），
+      // 表单不展示手填项；列表与详情仍正常展示。
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
     },
@@ -274,7 +275,7 @@ export const ticketSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.ticket.k48'),
-      fields: ['ticket_no', 'title', 'description'],
+      fields: ['title', 'description'],
     },
     {
       title: i18n.t('shared.ticket.k49'),

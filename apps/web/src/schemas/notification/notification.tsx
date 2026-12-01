@@ -80,7 +80,7 @@ export const getNotificationSchema = (): EntitySchema => ({
   fields: [
     {
       name: 'title',
-      label: i18n.t('shared.notification.k11'),
+      label: i18n.t('shared.notification.k6'),
       type: 'text',
       listWidth: 280,
       renderCell: (row: Record<string, unknown>, _index: number) => {
@@ -140,7 +140,7 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'notification_type',
-      label: i18n.t('shared.notification.k12'),
+      label: i18n.t('shared.notification.k8'),
       type: 'select',
       listWidth: 120,
       options: {
@@ -174,7 +174,7 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'is_read',
-      label: i18n.t('shared.notification.k22'),
+      label: i18n.t('shared.notification.k28'),
       type: 'switch',
       listWidth: 100,
       renderCell: (row: Record<string, unknown>, _index: number) => (
@@ -182,8 +182,8 @@ export const getNotificationSchema = (): EntitySchema => ({
           size='small'
           label={
             (row as unknown as NotificationRow).is_read
-              ? i18n.t('shared.notification.k24')
-              : i18n.t('shared.notification.k23')
+              ? i18n.t('shared.notification.k20')
+              : i18n.t('shared.notification.k21')
           }
           color={(row as unknown as NotificationRow).is_read ? 'default' : 'primary'}
           variant='outlined'
@@ -192,14 +192,14 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'priority',
-      label: i18n.t('shared.notification.k25'),
+      label: i18n.t('shared.notification.k14'),
       type: 'number',
       listWidth: 80,
       showInList: false,
     },
     {
       name: 'created_at',
-      label: i18n.t('shared.notification.k26'),
+      label: i18n.t('shared.notification.k19'),
       type: 'datetime',
       listWidth: 160,
       hideInForm: true,
@@ -221,10 +221,10 @@ export const getNotificationSchema = (): EntitySchema => ({
     filters: [
       {
         id: 'notification_type',
-        label: i18n.t('shared.notification.k27'),
+        label: i18n.t('shared.notification.k8'),
         type: 'select',
         options: [
-          { label: i18n.t('shared.notification.k28'), value: 'all' },
+          { label: i18n.t('shared.notification.k29'), value: 'all' },
           { label: i18n.t('shared.notification.k29'), value: 'system' },
           { label: i18n.t('shared.notification.k30'), value: 'workflow' },
           { label: i18n.t('shared.notification.k31'), value: 'reminder' },

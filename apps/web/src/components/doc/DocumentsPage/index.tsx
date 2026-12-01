@@ -498,7 +498,7 @@ const DocumentsPage: React.FC = () => {
 
   return (
     <CardListTemplate
-      title={i18n.t('pages.index.k26')}
+      title={i18n.t('doc.nav.doc-documents')}
       loading={filesLoading}
     >
       <Box
@@ -528,14 +528,15 @@ const DocumentsPage: React.FC = () => {
               >
                 <ChevronLeft sx={{ width: 20, height: 20 }} />
               </Button>
-              <Typography
-                variant='h5'
-                sx={{ fontWeight: 700, color: 'grey.900' }}
-              >
-                {i18n.t('doc.nav.doc-documents')}
-              </Typography>
-              {selectedFolder && (
-                <Typography sx={{ color: 'text.secondary' }}>/ {selectedFolder.name}</Typography>
+              {selectedFolder ? (
+                <Typography sx={{ color: 'text.secondary' }}>{selectedFolder.name}</Typography>
+              ) : (
+                <Typography
+                  variant='body2'
+                  sx={{ color: 'text.secondary' }}
+                >
+                  {i18n.t('doc.nav.doc-documents')}
+                </Typography>
               )}
             </Box>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

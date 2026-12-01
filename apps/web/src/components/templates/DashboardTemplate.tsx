@@ -359,7 +359,8 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     );
   }
 
-  const values = data.map((d) => Number(d[yFieldKey]) || 0);
+  // 数值统一钳制为非负：负值会让柱高/折线 y 坐标越界，渲染出负高度/负宽度的 SVG 图形
+  const values = data.map((d) => Math.max(0, Number(d[yFieldKey]) || 0));
   const max = Math.max(...values, 1);
   const W = 100;
   const H = 100;
@@ -373,12 +374,12 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
       case 'line': {
         const points = values.map((v, i) => {
           const x = (i / Math.max(values.length - 1, 1)) * W;
-          const y = H - (v / max) * (H - 10);
+          const y = Math.min(H, Math.max(10, H - (v / max) * (H - 10)));
           return { x, y, v };
         });
 
         if (type === 'bar') {
-          const barWidth = (W / values.length) * 0.7;
+          const barWidth = Math.max(0, (W / values.length) * 0.7);
           return (
             <svg
               viewBox={`0 0 ${W} ${H}`}
@@ -392,7 +393,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
                   x={(i / values.length) * W + (W / values.length - barWidth) / 2}
                   y={p.y}
                   width={barWidth}
-                  height={H - p.y}
+                  height={Math.max(0, H - p.y)}
                   fill={barColor}
                   opacity={hovered === i ? 1 : 0.8}
                   onMouseEnter={() => setHovered(i)}
@@ -488,7 +489,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
             </Box>
             <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               {data.map((d, i) => {
-                const v = Number(d[yFieldKey]) || 0;
+                const v = Math.max(0, Number(d[yFieldKey]) || 0);
                 const pct = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
                 return (
                   <Box
@@ -534,10 +535,11 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
             height='100%'
           >
             {data.map((d, i) => {
-              const xv = Number(d[xField]) || i;
-              const yv = Number(d[yFieldKey]) || 0;
-              const xPos = (xv / Math.max(...data.map((r) => Number(r[xField]) || 1), 1)) * W;
-              const yPos = H - (yv / max) * (H - 10);
+              const xv = Math.max(0, Number(d[xField]) || i);
+              const yv = Math.max(0, Number(d[yFieldKey]) || 0);
+              const xPos =
+                (xv / Math.max(...data.map((r) => Math.max(0, Number(r[xField]) || 1)), 1)) * W;
+              const yPos = Math.min(H, Math.max(10, H - (yv / max) * (H - 10)));
               return (
                 <circle
                   key={i}
@@ -938,8 +940,7 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
             </Grid>
           )}
 
-          {/* 最近事项：props 里一直声明但此前从未渲染，导致所有依赖 recentItems 的
-              仪表盘（如 SCM 采购总览的「最近采购订单」）该区块整块消失 */}
+          {/* Recent items: declared in props but never rendered before, so recentItems-dependent blocks (e.g. recent purchase orders in the SCM overview) vanished entirely */}
           {recentItems && recentItems.length > 0 && (
             <Box>
               <Typography

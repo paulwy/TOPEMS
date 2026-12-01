@@ -4,6 +4,7 @@ import { Grid } from '@/components';
 import { useNavigate } from 'react-router-dom';
 import { MessageSquare, Phone } from 'lucide-react';
 import { useAuth } from '@/hooks';
+import { getUserDisplayName } from '@topems/shared-types';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
@@ -140,7 +141,7 @@ const gradientMap: Record<string, string> = {
 /** Personal Info Card */
 const PersonalInfoCard: React.FC = () => {
   const { user } = useAuth();
-  const name = user?.realName || i18n.t('shared.hybrid_dashboard.k35');
+  const name = getUserDisplayName(user) || i18n.t('shared.hybrid_dashboard.k35');
   const greeting = getGreeting();
 
   return (
