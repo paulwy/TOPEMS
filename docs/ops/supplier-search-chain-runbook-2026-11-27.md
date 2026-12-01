@@ -201,3 +201,20 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 门禁判据修正：`verify-binaries.sh --static` 的「分支独有标记」在源码里已不存在时（例如网关把
 供应商检索整体交给 search 服务、`svc/server` 不再有 `supplier-management`）会退化为
 「产物必须含本仓绝对路径 + 源码未比产物新」，避免门禁自身变成永久红灯。
+
+### 自动回收：worktree-reaper（2026-12-01 起常驻）
+
+并行会话会不断在 `~/` 下开 worktree 且不收尾，人工清理是「清一批长一批」。现由
+`scripts/ops/worktree-reaper.sh` 自动处理，判定条件是**三个都满足**才动手：
+
+1. 目录里没有任何进程持有（`lsof +D` 为空）；
+2. 24 小时内没有任何文件被改动（含未跟踪文件 mtime）；
+3. 脏改动能成功提交到 `salvage/<name>-<YYYYMMDD>`（提交失败就跳过，绝不删除）。
+
+处理顺序：归档提交 → 尝试推送 → `git worktree remove --force` → `git worktree prune`。
+
+- 手动预演：`bash scripts/ops/worktree-reaper.sh --dry-run`
+- 常驻：`~/Library/LaunchAgents/net.topmap.topems-worktree-reaper.plist`，每天 09:30 跑一次，
+  日志 `~/Library/Logs/topems-worktree-reaper.log`
+- 卸载：`launchctl unload ~/Library/LaunchAgents/net.topmap.topems-worktree-reaper.plist`
+- 巡检只读版（列出脏/体积/占端口）：`bash scripts/ops/worktree-audit.sh`
