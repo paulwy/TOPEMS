@@ -11,6 +11,33 @@ cd "$ROOT_DIR" || exit 1
 
 RELEVANT_RE='^(database/(migrations|baseline|postgres|init)/|database/checksums\.txt|database/migration_drift_assertions\.json|scripts/migration/|scripts/ci/check-ledger-ddl-drift)'
 
+# --selftest：跑检查器自测 + 验本 wrapper 的路径判据。用 here-string 而非管道，
+# 避免 `git diff | grep -q` 在 pipefail 下被 SIGPIPE 判成「无改动」（恒 SKIP 的老病）。
+if [ "${1:-}" = "--selftest" ]; then
+  fail=0
+  if ! node "$ROOT_DIR/scripts/migration/check-ledger-ddl-drift.mjs" --selftest; then
+    echo "[Gate DRIFT] SELFTEST FAIL：检查器自测未通过"
+    fail=1
+  fi
+  expect_path() { # path expect
+    local got
+    if grep -Eq "$RELEVANT_RE" <<< "$1"; then got=hit; else got=miss; fi
+    if [ "$got" != "$2" ]; then
+      echo "[Gate DRIFT] SELFTEST FAIL：路径 $1 判为 $got，期望 $2"
+      fail=1
+    fi
+  }
+  expect_path "database/migrations/20261202000001_x.sql" hit
+  expect_path "database/checksums.txt" hit
+  expect_path "database/migration_drift_assertions.json" hit
+  expect_path "scripts/migration/check-ledger-ddl-drift.mjs" hit
+  expect_path "apps/web/src/pages/orders.tsx" miss
+  expect_path "svc/srm/src/lib.rs" miss
+  if [ "$fail" -ne 0 ]; then exit 1; fi
+  echo "[Gate DRIFT] SELFTEST PASS：检查器判据 12 态 + 路径过滤（迁移/清单命中，业务代码不误拦）"
+  exit 0
+fi
+
 if [ -z "${MIGRATION_DRIFT_FORCE:-}" ]; then
   upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
   if [ -n "$upstream" ]; then
