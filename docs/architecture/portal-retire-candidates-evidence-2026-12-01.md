@@ -11,8 +11,16 @@
 | 网关路由 | nginx 全部 `proxy_pass` 指向 `127.0.0.1:8099`，**没有任何一条指向 8063** |
 | 服务运行态 | 8063 **无进程监听**（`lsof -iTCP:8063` 空），portal 服务当前未启动 |
 | 访问日志 | 2026-10-03 → 2026-11-30 全量 nginx access.log 中 `/api/portal/` 共 7 次，**三组 0 次** |
+| 实现层 | 三组共 5,269 行、**21 处 `Mutex<HashMap>`、0 处 SQL**；对应表已被 `20261202000025` 改名归档 |
 
-判断：这三组可以进入退役流程。但与「删代码」之间还差一步——**外部第三方是否在直连 8063，只能在实际部署环境确认**（见第五节）。
+判断要改口径。上一版写的是「可进入退役流程，但还差外部确认」——实现层查完之后，这三组的性质不是「没人用的能力」，而是 **「本来就没实现的能力」**：
+
+- `persisted_query` 的「持久化」是进程内 `HashMap`，进程重启即丢、多实例不共享；
+- `portal.persisted_queries` / `portal.streams` / `portal.subscribers` / `portal.graphql_streams` 等表
+  早在 `20261202000025_archive_unimplemented_portal_tables.sql` 里被整体改名成 `_deprecated_*_20261130`，
+  **代码从来没读过它们**（这三组 5,268 行里 0 处 `FROM portal.` / `sqlx::query`）。
+
+所以它们不可能有生产消费方——不是「暂时没查到」，是「查到了也没有」。剩下的只有一条外部未知：部署环境里是否有人对着 8063 直连这些路径做探活（见第五节）。
 
 ## 一、范围
 
@@ -77,7 +85,40 @@ grep -c "/api/portal/streaming-processing"   → 0
 
 日志里连 GraphQL 主入口都只有一次 404 手工调用，说明这台机器上 portal 面基本没有实战流量。
 
-## 五、这份证据不能证明什么
+## 五、证据 4：实现层是进程内内存 Map
+
+```bash
+python3 scripts/audit-portal-memory-store.py
+```
+
+| 模块 | 行数 | 锁结构 | SQL |
+| --- | --- | --- | --- |
+| `streaming_processing` | 1,914 | 9 | 0 |
+| `realtime_processing` | 1,766 | 7 | 0 |
+| `persisted_query` | 1,589 | 5 | 0 |
+| 合计（含其余 16 个同形态模块） | 30,807 | 72 | 0 |
+
+三组合计 5,269 行、21 处锁、**0 处 SQL**。全 `svc/portal/src/modules` 里同形态的共 **19 个模块、30,807 行、72 处锁、0 处 SQL**——不只这三组，
+`graphql_federation`、`deployment_manager`、`version_control`、`edge_computing` 等也一样。
+
+表侧的对应关系是硬证据：
+
+```bash
+psql -d topems_prod -tAc "select count(*) from information_schema.tables \
+  where table_schema='portal' and table_name like '\\_deprecated%'"   # 34
+psql -d topems_prod -tAc "select table_name from information_schema.tables \
+  where table_schema='portal' and table_name in \
+  ('_deprecated_portal_persisted_queries_20261130','_deprecated_portal_streams_20261130', \
+   '_deprecated_portal_subscribers_20261130','_deprecated_graphql_streams_20261130')"   # 4 行都在
+```
+
+34 张 `_deprecated_*` 表全部来自 `20261202000025`，其中就包含这三组的存储表。换句话说：**表被归档是因为没有代码用，
+代码不用是因为实现换成了内存 Map**——两头都指向「这套能力从未真正落地」。
+
+新门禁 `portal-memory-store`（`lefthook.yml` 第 59 条）冻结了这 19 个模块的存量，
+新增同类模块即 FAIL，防止「再造一个内存版的持久化能力」再被记成待排期。
+
+## 六、这份证据不能证明什么
 
 1. **外部第三方直连**：`cloudflared` 日志只记连接与隧道配置、不记 URL，且配置指向 `127.0.0.1:80`（nginx）。
    如果外部有系统直连 8063 而绕过 nginx，本仓库和本机日志都看不到。下架前必须在目标环境确认 8063 的暴露面与连接来源。
@@ -85,19 +126,25 @@ grep -c "/api/portal/streaming-processing"   → 0
 3. **未来规划**：某组端点可能是排期中的能力（例如 `streaming-processing` 与后续实时看板），删除会打乱计划。
 4. **契约消费者**：`openapi.json` 已发布，外部可能按契约生成过客户端；删端点属于破坏性契约变更。
 
-## 六、建议动作（按代价从低到高）
+## 七、建议动作（按代价从低到高）
 
-1. **只登记，不改代码**（当前状态）：把 58 条在覆盖文档里标注为「候选退役」，基线继续冻结，哪里都不动。
-   代价最低，但数字不会变，扫描结果仍显示 355 未接。
+1. **只登记，不改代码**（上一版状态）：把 58 条在覆盖文档里标注为「候选退役」，基线继续冻结。
+   实现层查清后这条已经不够——它把「假实现」当成「没排期的真实现」登记，会误导下一轮排期。
 2. **契约层标注 `deprecated`**：保留路由与实现，在 openapi 注释里标 `deprecated: true` 并写明退役窗口。
-   对外可感知、可灰度，删除留到最后一步。适合「暂时不敢删但想停止新增依赖」。
-3. **真正下线**：删 `embedded.rs` 中三组 `.route(...)` + 对应 `modules/*.rs` + openapi 条目 + shared-types 生成物，
-   跑 `--write-baseline` 让基线从 355 掉到 297。
-   前置条件：第五节第 1、4 条确认完毕；且 `portal-frontend-coverage` 门禁在删除后仍能 PASS（防止删路由时误伤其他组）。
+   仅作为外部确认不下来时的缓冲档，不是首选。
+3. **真正下线**（建议档）：删 `embedded.rs` 中三组 `.route(...)` + 对应 `modules/*.rs` + openapi 条目 + shared-types 生成物，
+   跑 `--write-baseline` 让基线从 355 掉到 297。**前置只有一条**：确认部署环境没人直连 8063（第六节第 1 条）。
+   第六节第 4 条（契约消费者）在这一档不再是风险——按内存实现生成的客户端本来就调不通持久化语义。
 
-我的建议是走 **2 → 观察一个发布周期 → 3**。直接删的风险不在本仓库，在「看不见的外部调用方」。
+建议直接走 **3**。上一版推荐「2 → 观察 → 3」，前提是「这些能力是真的、只是没人用」；现在证据显示它们从未落地，
+观察一个发布周期只会让 5,269 行死代码多留一个版本。删之前先跑一次
+`python3 scripts/audit-portal-memory-store.py --gate` 确认存量没变，删之后基线应变为
+`module_count` 减 3、`total_lines` 减 5,269。
 
-## 七、复跑
+同形态的其余 16 个模块（`graphql_federation`、`deployment_manager`、`ai_ops`、`version_control` 等，共约 25,538 行）
+同理，但它们的端点数与前端价值需要单独盘，不在本证据包结论内。
+
+## 八、复跑
 
 ```bash
 # 端点清单（含 uncovered_routes）
