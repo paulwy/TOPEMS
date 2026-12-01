@@ -339,7 +339,7 @@ pub async fn quality_loss_overview(
          GROUP BY o.supplier_id, COALESCE(NULLIF(o.supplier_name, ''), '未关联供应商')"
     ))
     .bind(tenant)
-    .bind(days as i32)
+    .bind(i32::try_from(days).unwrap_or(i32::MAX))
     .bind(supplier_filter)
     .fetch_all(&mut scope)
     .await;

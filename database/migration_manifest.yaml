@@ -3749,3 +3749,9 @@ pending_forward_patches:
     effect: "T80 补发到货闭环：给 scm.incoming_return_followups 增 received_quantity / variance_quantity 两列 + 按 notice 的部分索引，检验合格时按到货通知反查并自动闭环"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B418 登记：base（补发到货后自动闭环）带入，未入 manifest/checksums"
+  - version: "20261201230000"
+    file: "database/migrations/20261201230000_scm_quota_allocation.sql"
+    status: to_apply
+    effect: "T82 配额分单：给 scm.purchase_orders 增 allocation_group / allocation_material_code 两列 + 按批次索引，同一次按供应商配额拆分生成的多张订单可回查应下/实下"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / COMMENT ON COLUMN / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B419 登记：base（供应商配额落地为按配额分单）带入，未入 manifest/checksums"
