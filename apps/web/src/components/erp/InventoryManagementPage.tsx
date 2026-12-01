@@ -2,6 +2,7 @@ import React from 'react';
 import { Box, Typography, useTheme } from '@mui/material';
 import { Package, AlertTriangle, DollarSign, CheckCircle } from 'lucide-react';
 import { PageContainer } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import CrudPage from '@/components/templates/CrudPage';
 import { inventorySchema } from '@/schemas/erp';
 import { erpApi } from '@/api/erp';
@@ -154,7 +155,7 @@ const InventoryManagementPage: React.FC = () => {
         />
         <StatCard
           label={i18n.t('erp.inventory_management_page.k4')}
-          value={`¥${totalValue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`}
+          value={formatMoney(totalValue)}
           icon={<DollarSign size={18} />}
           bgColor='success.50'
           iconColor='success.main'

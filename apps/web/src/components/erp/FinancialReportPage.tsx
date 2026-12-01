@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import i18n from '@/i18n';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
+import { formatMoney } from '@/utils/format';
 import type { StatCard, DataTable, TableColumn } from '@/components/templates/StatsPageTemplate';
 import { Box, Typography, FormControl, InputLabel, Select, MenuItem, Alert } from '@mui/material';
 import { financeReportApi, toBackendPeriod } from '@/api/finance';
@@ -139,9 +140,6 @@ const FinancialReportPage: React.FC = () => {
     });
   };
 
-  const formatCurrency = (amount?: number | null) =>
-    `¥${(amount ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-
   const handleExport = () => {
     addNotification({
       title: i18n.t('erp.financial_report_page.k7'),
@@ -196,21 +194,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'total-assets',
           title: i18n.t('pages.financial_report_page.k13'),
-          value: formatCurrency(balanceSheet.total_assets),
+          value: formatMoney(balanceSheet.total_assets),
           icon: <DollarSign sx={{ width: 24, height: 24 }} />,
           color: 'primary',
         },
         {
           id: 'total-liabilities',
           title: i18n.t('pages.financial_report_page.k14'),
-          value: formatCurrency(balanceSheet.total_liabilities),
+          value: formatMoney(balanceSheet.total_liabilities),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'warning',
         },
         {
           id: 'total-equity',
           title: i18n.t('pages.financial_report_page.k15'),
-          value: formatCurrency(balanceSheet.total_equity),
+          value: formatMoney(balanceSheet.total_equity),
           icon: <Wallet sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
@@ -223,21 +221,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'revenue',
           title: i18n.t('pages.financial_report_page.k3'),
-          value: formatCurrency(revenues.reduce((sum, r) => sum + (r.amount ?? 0), 0)),
+          value: formatMoney(revenues.reduce((sum, r) => sum + (r.amount ?? 0), 0)),
           icon: <TrendingUp sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
         {
           id: 'cost',
           title: i18n.t('pages.financial_report_page.k4'),
-          value: formatCurrency(expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0)),
+          value: formatMoney(expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0)),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'error',
         },
         {
           id: 'net-profit',
           title: i18n.t('pages.financial_report_page.k6'),
-          value: formatCurrency(incomeStatement.net_income),
+          value: formatMoney(incomeStatement.net_income),
           icon: <DollarSign sx={{ width: 24, height: 24 }} />,
           color: (incomeStatement.net_income ?? 0) >= 0 ? 'success' : 'error',
         },
@@ -248,21 +246,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'total-inflow',
           title: i18n.t('erp.financial_report.label.total_inflow'),
-          value: formatCurrency(cashFlowStatement.total_inflow),
+          value: formatMoney(cashFlowStatement.total_inflow),
           icon: <TrendingUp sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
         {
           id: 'total-outflow',
           title: i18n.t('erp.financial_report.label.total_outflow'),
-          value: formatCurrency(cashFlowStatement.total_outflow),
+          value: formatMoney(cashFlowStatement.total_outflow),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'warning',
         },
         {
           id: 'net-cash-flow',
           title: i18n.t('pages.financial_report_page.k10'),
-          value: formatCurrency(cashFlowStatement.net_change),
+          value: formatMoney(cashFlowStatement.net_change),
           icon: <Wallet sx={{ width: 24, height: 24 }} />,
           color: cashFlowStatement.net_change >= 0 ? 'success' : 'error',
         },
@@ -313,7 +311,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.assets.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
         {
@@ -326,7 +324,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.liabilities.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
         {
@@ -339,7 +337,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.equity.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
       ];
@@ -395,7 +393,7 @@ const FinancialReportPage: React.FC = () => {
         ...incomeStatement.revenues.map((item) => ({
           code: item.account_code,
           name: item.account_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage:
             incomeStatement.total_revenue > 0
               ? ((item.amount / incomeStatement.total_revenue) * 100).toFixed(2)
@@ -411,7 +409,7 @@ const FinancialReportPage: React.FC = () => {
         ...incomeStatement.expenses.map((item) => ({
           code: item.account_code,
           name: item.account_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage:
             incomeStatement.total_revenue > 0
               ? ((item.amount / incomeStatement.total_revenue) * 100).toFixed(2)
@@ -421,14 +419,14 @@ const FinancialReportPage: React.FC = () => {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_expense'),
-          amount: formatCurrency(incomeStatement.total_expense),
+          amount: formatMoney(incomeStatement.total_expense),
           percentage: '',
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('pages.financial_report_page.k22'),
-          amount: formatCurrency(incomeStatement.net_income),
+          amount: formatMoney(incomeStatement.net_income),
           percentage: '',
         },
       ];
@@ -470,25 +468,25 @@ const FinancialReportPage: React.FC = () => {
         ...cashFlowStatement.items.map((item) => ({
           code: item.item_code,
           name: item.item_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
         })),
         {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_inflow'),
-          amount: formatCurrency(cashFlowStatement.total_inflow),
+          amount: formatMoney(cashFlowStatement.total_inflow),
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_outflow'),
-          amount: formatCurrency(cashFlowStatement.total_outflow),
+          amount: formatMoney(cashFlowStatement.total_outflow),
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('pages.financial_report_page.k27'),
-          amount: formatCurrency(cashFlowStatement.net_change),
+          amount: formatMoney(cashFlowStatement.net_change),
         },
       ];
       return [{ id: 'cash-flow-table', columns, data }];

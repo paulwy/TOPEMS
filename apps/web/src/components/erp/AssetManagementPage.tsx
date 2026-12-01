@@ -2,6 +2,7 @@
  * 资产管理页面 — Schema 驱动的 CRUD 页面
  */
 import React from 'react';
+import { formatMoney } from '@/utils/format';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { assetSchema } from '@/schemas/erp/asset';
@@ -36,7 +37,7 @@ const AssetStats: React.FC = () => {
     },
     {
       label: i18n.t('erp.asset_management_page.k2'),
-      value: `¥${totalValue.toFixed(2)}`,
+      value: formatMoney(totalValue),
       color: 'success.700',
       textColor: 'success.700',
     },
