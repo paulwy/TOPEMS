@@ -30,7 +30,12 @@ use super::ApiState;
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
-    Router::new().route("/purchase-items/catalog", get(catalog))
+    Router::new()
+        .route("/purchase-items/catalog", get(catalog))
+        .route(
+            "/purchase-items/catalog/{code}/suppliers",
+            get(material_suppliers),
+        )
 }
 
 // ===================== 纯判定 =====================
@@ -316,6 +321,263 @@ async fn catalog(
     ApiResponse::success(board, "ok")
 }
 
+// ===================== 物料 × 供应商对照（T118）=====================
+
+/// 供应商在这颗料上的供货分：价格为主，供过几单为辅，不可用直接压到地板。
+///
+/// - 价格分：以本料最低均价为基准，每贵 1% 扣 0.8 分，最多扣到 0；
+/// - 经验分：供过越多单越稳，5 单封顶给 20 分；
+/// - 可用分：仍在准入/观察期给 20 分，冻结或拉黑给 0（钱再便宜也不能选）。
+#[must_use]
+pub fn supplier_score(avg_price: f64, base_price: f64, orders: i64, selectable: bool) -> f64 {
+    // 不可下单的供应商价格再低也不该排前面：只留一点供货经验分，封顶 10
+    if !selectable {
+        return ((orders.clamp(0, 5) as f64 * 4.0) * 0.5).round();
+    }
+    let price_score = if base_price <= 0.0 || avg_price <= 0.0 {
+        30.0
+    } else {
+        let ratio = avg_price / base_price;
+        (60.0 - (ratio - 1.0) * 100.0 * 0.8).clamp(0.0, 60.0)
+    };
+    let exp_score = orders.clamp(0, 5) as f64 * 4.0;
+    ((price_score + exp_score + 20.0) * 10.0).round() / 10.0
+}
+
+/// 供应商状态是否还能下单：冻结/拉黑/停用都不行。
+#[must_use]
+pub fn selectable(status: Option<&str>) -> bool {
+    match status
+        .unwrap_or("active")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "active" | "caution" | "pending" | "approved" => true,
+        _ => false,
+    }
+}
+
+/// 一句话说明为什么挑它 / 为什么不挑。
+#[must_use]
+pub fn pick_reason(
+    is_best: bool,
+    selectable: bool,
+    avg_price: f64,
+    base_price: f64,
+    orders: i64,
+) -> String {
+    if !selectable {
+        return "当前不可下单（冻结或拉黑），价格再低也不能选".to_string();
+    }
+    if is_best {
+        return if avg_price <= base_price + 0.001 {
+            format!(
+                "本料报价最低（均价 ¥{}），供过 {orders} 单",
+                money_cn(avg_price)
+            )
+        } else {
+            format!(
+                "综合得分最高：均价 ¥{}，供过 {orders} 单",
+                money_cn(avg_price)
+            )
+        };
+    }
+    if base_price > 0.0 && avg_price > base_price {
+        let pct = ((avg_price / base_price - 1.0) * 100.0 * 10.0).round() / 10.0;
+        return format!(
+            "比最低均价贵 {pct}%，可作备选（均价 ¥{}）",
+            money_cn(avg_price)
+        );
+    }
+    format!("备选：均价 ¥{}，供过 {orders} 单", money_cn(avg_price))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialSupplierRow {
+    pub supplier_id: String,
+    pub supplier_name: String,
+    pub supplier_status: Option<String>,
+    pub selectable: bool,
+    pub orders: i64,
+    pub qty: f64,
+    pub avg_price: f64,
+    pub min_price: f64,
+    pub last_price: f64,
+    pub last_date: Option<String>,
+    pub lead_time_days: Option<i64>,
+    pub score: f64,
+    pub best: bool,
+    pub reason: String,
+}
+
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MaterialSupplierBoard {
+    pub product_code: String,
+    pub product_name: String,
+    pub suppliers: i64,
+    pub selectable_suppliers: i64,
+    pub base_price: f64,
+    pub items: Vec<MaterialSupplierRow>,
+}
+
+async fn material_suppliers(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    axum::extract::Path(code): axum::extract::Path<String>,
+) -> ApiResponse<MaterialSupplierBoard> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await
+    {
+        return e.0;
+    }
+    let tenant = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+
+    let rows = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT po.supplier_id::text AS supplier_id,
+               COALESCE(s.name, po.supplier_id::text) AS supplier_name,
+               s.status AS supplier_status,
+               COUNT(DISTINCT po.id)::bigint AS orders,
+               COALESCE(SUM(poi.quantity), 0)::float8 AS qty,
+               COALESCE(AVG(poi.unit_price), 0)::float8 AS avg_price,
+               COALESCE(MIN(poi.unit_price), 0)::float8 AS min_price,
+               COALESCE((array_agg(poi.unit_price ORDER BY poi.created_at DESC)
+                         FILTER (WHERE poi.unit_price IS NOT NULL))[1], 0)::float8 AS last_price,
+               to_char(MAX(poi.created_at) AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD') AS last_date,
+               (SELECT MAX(sp.lead_time_days) FROM scm.supplier_products sp
+                WHERE sp.supplier_id = po.supplier_id
+                  AND sp.material_code = poi.product_code
+                  AND sp.deleted_at IS NULL)::bigint AS lead_time_days,
+               COALESCE(MAX(poi.product_name), poi.product_code) AS product_name
+        FROM scm.purchase_items poi
+        JOIN scm.purchase_orders po ON po.id = poi.order_id AND po.deleted_at IS NULL
+        LEFT JOIN scm.suppliers s ON s.id = po.supplier_id
+        WHERE poi.tenant_id = $1::uuid AND poi.deleted_at IS NULL
+          AND poi.product_code = $2
+        GROUP BY po.supplier_id, s.name, s.status, poi.product_code
+        ORDER BY avg_price
+        "#
+    ))
+    .bind(tenant)
+    .bind(&code)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("读取物料供应商对照失败: {}", e);
+            return ApiResponse::server_error("读取物料供应商对照失败");
+        }
+    };
+
+    let mut board = MaterialSupplierBoard {
+        product_code: code.clone(),
+        ..Default::default()
+    };
+    for row in rows {
+        let supplier_id: String = row.try_get("supplier_id").unwrap_or_default();
+        let supplier_name: String = row.try_get("supplier_name").unwrap_or_default();
+        let supplier_status: Option<String> = row.try_get("supplier_status").ok().flatten();
+        let orders: i64 = row.try_get("orders").unwrap_or(0);
+        let qty: f64 = row.try_get("qty").unwrap_or(0.0);
+        let avg_price: f64 = row.try_get("avg_price").unwrap_or(0.0);
+        let min_price: f64 = row.try_get("min_price").unwrap_or(0.0);
+        let last_price: f64 = row.try_get("last_price").unwrap_or(0.0);
+        let last_date: Option<String> = row.try_get("last_date").ok().flatten();
+        let lead_time_days: Option<i64> = row.try_get("lead_time_days").ok().flatten();
+        if board.product_name.is_empty() {
+            board.product_name = row
+                .try_get::<String, _>("product_name")
+                .unwrap_or_else(|_| code.clone());
+        }
+        let can = selectable(supplier_status.as_deref());
+        board.suppliers += 1;
+        if can {
+            board.selectable_suppliers += 1;
+        }
+
+        board.items.push(MaterialSupplierRow {
+            supplier_id,
+            supplier_name,
+            supplier_status,
+            selectable: can,
+            orders,
+            qty,
+            avg_price,
+            min_price,
+            last_price,
+            last_date,
+            lead_time_days,
+            score: 0.0,
+            best: false,
+            reason: String::new(),
+        });
+    }
+
+    // 基准价：可用供应商里的最低均价，没有可用供应商时才退回全场最低
+    let base_price = board
+        .items
+        .iter()
+        .filter(|i| i.selectable && i.avg_price > 0.0)
+        .map(|i| i.avg_price)
+        .fold(f64::INFINITY, f64::min);
+    let base_price = if base_price.is_finite() {
+        base_price
+    } else {
+        board
+            .items
+            .iter()
+            .map(|i| i.avg_price)
+            .filter(|v| *v > 0.0)
+            .fold(f64::INFINITY, f64::min)
+    };
+    let base_price = if base_price.is_finite() {
+        base_price
+    } else {
+        0.0
+    };
+    board.base_price = base_price;
+
+    let mut best_idx: Option<usize> = None;
+    let mut best_score = -1.0;
+    for (idx, item) in board.items.iter_mut().enumerate() {
+        item.score = supplier_score(item.avg_price, base_price, item.orders, item.selectable);
+        if item.selectable && item.avg_price > 0.0 && item.score > best_score {
+            best_score = item.score;
+            best_idx = Some(idx);
+        }
+    }
+    for (idx, item) in board.items.iter_mut().enumerate() {
+        item.best = Some(idx) == best_idx;
+        item.reason = pick_reason(
+            item.best,
+            item.selectable,
+            item.avg_price,
+            base_price,
+            item.orders,
+        );
+    }
+    board.items.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    ApiResponse::success(board, "ok")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -358,6 +620,37 @@ mod tests {
         let h = catalog_hint(4, 10.0, 100.0, 10.0, 10.0, 0.0, 1, 0.0);
         assert!(h.contains("单价一直没变"), "{h}");
         assert!(h.contains("只有一家在供"), "{h}");
+    }
+
+    #[test]
+    fn cheapest_selectable_wins() {
+        let s_cheap = supplier_score(9.5, 9.5, 4, true);
+        let s_pricey = supplier_score(14.0, 9.5, 2, true);
+        assert!(s_cheap > s_pricey, "{s_cheap} vs {s_pricey}");
+        assert_eq!(s_cheap, 96.0);
+    }
+
+    #[test]
+    fn frozen_is_pushed_to_the_floor() {
+        let frozen = supplier_score(9.5, 9.5, 5, false);
+        let active_pricey = supplier_score(13.0, 9.5, 3, true);
+        assert!(active_pricey > frozen, "{active_pricey} vs {frozen}");
+    }
+
+    #[test]
+    fn selectable_reads_status() {
+        assert!(selectable(Some("active")));
+        assert!(selectable(Some("caution")));
+        assert!(selectable(None));
+        assert!(!selectable(Some("inactive")));
+        assert!(!selectable(Some("blacklist")));
+    }
+
+    #[test]
+    fn reason_explains_the_pick() {
+        assert!(pick_reason(true, true, 9.5, 9.5, 4).contains("本料报价最低"));
+        assert!(pick_reason(false, false, 9.5, 9.5, 4).contains("不能选"));
+        assert!(pick_reason(false, true, 14.0, 9.5, 2).contains("贵 47.4%"));
     }
 
     #[test]

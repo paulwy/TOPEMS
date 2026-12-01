@@ -44,3 +44,38 @@ export const materialCatalogApi = {
     });
   },
 };
+
+/** T118：同一颗料由谁供过——价格、交期、可用性一次看清 */
+export interface MaterialSupplierRow {
+  supplierId: string;
+  supplierName: string;
+  supplierStatus?: string | null;
+  selectable: boolean;
+  orders: number;
+  qty: number;
+  avgPrice: number;
+  minPrice: number;
+  lastPrice: number;
+  lastDate?: string | null;
+  leadTimeDays?: number | null;
+  score: number;
+  best: boolean;
+  reason: string;
+}
+
+export interface MaterialSupplierBoard {
+  productCode: string;
+  productName: string;
+  suppliers: number;
+  selectableSuppliers: number;
+  basePrice: number;
+  items: MaterialSupplierRow[];
+}
+
+export const materialSupplierApi = {
+  board: async (code: string): Promise<ApiResponse<MaterialSupplierBoard>> => {
+    return apiClient.scm.get(
+      `/purchase-items/catalog/${encodeURIComponent(code)}/suppliers`,
+    );
+  },
+};

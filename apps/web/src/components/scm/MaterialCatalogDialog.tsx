@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import { RefreshCw, Search } from 'lucide-react';
 import { materialCatalogApi } from '@/api/scm/materialCatalog';
+import MaterialSupplierDialog from './MaterialSupplierDialog';
 import type { CatalogBoard, CatalogRow } from '@/api/scm/materialCatalog';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +59,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [keyword, setKeyword] = useState('');
+  const [supplierTarget, setSupplierTarget] = useState<CatalogRow | null>(null);
 
   const load = async (kw: string = keyword) => {
     setLoading(true);
@@ -89,7 +91,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
       open={open}
       onClose={onClose}
       maxWidth={false}
-      sx={{ '& .MuiDialog-paper': { width: 1320, maxWidth: 'calc(100vw - 60px)' } }}
+      sx={{ '& .MuiDialog-paper': { width: 1420, maxWidth: 'calc(100vw - 60px)' } }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Search size={20} />
@@ -224,7 +226,7 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                   <TableCell align='right' sx={{ width: 58 }}>
                     {t('scm.material_catalog.k7')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 104 }}>
+                  <TableCell align='right' sx={{ width: 118 }}>
                     {t('scm.material_catalog.k8')}
                   </TableCell>
                   <TableCell align='right' sx={{ width: 108 }}>
@@ -239,13 +241,16 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                   <TableCell align='right' sx={{ width: 82 }}>
                     {t('scm.material_catalog.k24')}
                   </TableCell>
-                  <TableCell align='right' sx={{ width: 62 }}>
+                  <TableCell align='right' sx={{ width: 70 }}>
                     {t('scm.material_catalog.k25')}
                   </TableCell>
                   <TableCell align='right' sx={{ width: 92 }}>
                     {t('scm.material_catalog.k26')}
                   </TableCell>
                   <TableCell>{t('scm.material_catalog.k27')}</TableCell>
+                  <TableCell align='center' sx={{ width: 82 }}>
+                    {t('scm.material_supplier.k19')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -353,6 +358,16 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
                         {row.hint}
                       </Typography>
                     </TableCell>
+                    <TableCell align='center'>
+                      <Button
+                        size='small'
+                        onClick={() => setSupplierTarget(row)}
+                        disabled={row.supplierCount === 0}
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                      >
+                        {t('scm.material_supplier.k19')}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -366,6 +381,12 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
       </DialogActions>
+      <MaterialSupplierDialog
+        open={Boolean(supplierTarget)}
+        productCode={supplierTarget?.productCode ?? ''}
+        productName={supplierTarget?.productName}
+        onClose={() => setSupplierTarget(null)}
+      />
     </Dialog>
   );
 }
