@@ -31,7 +31,7 @@ add_reason() { REASONS="${REASONS}REASON: $1
 MO_OUT="$(TOPEMS_AUDIT_DSN="$DSN" python3 scripts/ci/check-migration-order.py 2>&1)"
 MO_RC=$?
 if [ "$MO_RC" -ne 0 ]; then
-  HITS="$(printf '%s\n' "$MO_OUT" | grep -vE '^(说明|修法)：' | grep -v '^$' | head -6)"
+  HITS="$(printf '%s\n' "$MO_OUT" | grep -vE '^(说明|修法)(（[^）]*）)?：' | grep -v '^$' | head -6)"
   if [ -n "$HITS" ]; then
     while IFS= read -r line; do add_reason "MIG-ORDER $(printf '%s' "$line" | sed 's/^[[:space:]]*//')"; done <<< "$HITS"
   else

@@ -1,0 +1,41 @@
+{
+  "_note": "账本有、磁盘无 的迁移登记表。只有一次性治理脚本/演示数据可以登记，且必须写清去向；未登记的条目会让 check-migration-order.py 判红（R3）。新增登记前先确认：该版本确实已应用成功、文件是按 commit 有意移除（归档到 database/drills 或基线归零），而不是误删。",
+  "versions": {
+    "20261103170000": {
+      "reason": "DB-04 生产库剩余 naive timestamp→timestamptz（421 列）一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261103173000": {
+      "reason": "DB-04-prod 生产库 naive timestamp→timestamptz（174 列）一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261103180000": {
+      "reason": "DB-05 tenant_permissions.tenant_id varchar→uuid 一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261103190000": {
+      "reason": "DB-06 5433 库 jsonb↔text 11 列对齐（空表全 NULL）一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261103200000": {
+      "reason": "DB-07 test 基准库时间戳 7 列 + uuid 25 列对齐 prod 一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261104080000": {
+      "reason": "DB-19 索引二批——无二级索引非空表补 4 列一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261105190000": {
+      "reason": "DB-25 补回 CASCADE 删除的 14 条外键一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261105235000": {
+      "reason": "test 基线补齐 20 张反向保留表一次性治理；文件已归档 database/drills/",
+      "archived": "drills"
+    },
+    "20261202000002": {
+      "reason": "scm_inventory_demo_seed 演示种子（原版本号 20261201020000 撞车后改名）；基线归零时按 demo 数据移除（a13bd7a71）",
+      "archived": "removed"
+    }
+  }
+}

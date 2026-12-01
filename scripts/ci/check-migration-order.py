@@ -19,7 +19,8 @@
 R1 版本唯一（磁盘上同一版本号出现两次，含 `000_` 这类短版本与 14 位混写的冲突）
 R2 未应用集合 = 磁盘版本 − 账本版本；其中任何 `version < 账本 max` → FAIL
    （`version > 账本 max` 是正常前向待应用，允许）
-R3 账本有、磁盘无 → 只 WARN（历史改号/合并已应用过的版本，重建走 baseline 兜底，不阻断）
+R3 账本有、磁盘无 → 已登记（scripts/ci/migration-ledger-only-allow.json，须写去向）
+   只 WARN；未登记 → FAIL（已应用但文件消失，要么误删，要么忘了登记）
 
 口径注意
 --------
@@ -49,7 +50,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MIG_DIR = ROOT / "database" / "migrations"
+ALLOW_PATH = ROOT / "scripts" / "ci" / "migration-ledger-only-allow.json"
 VER_RE = re.compile(r"^(\d+)_")
+
+
+def load_allow() -> dict[int, str]:
+    """账本独有版本的登记表：版本 → 去向说明。缺 reason 直接抛错（防止空登记）。"""
+    if not ALLOW_PATH.exists():
+        return {}
+    data = json.loads(ALLOW_PATH.read_text(encoding="utf-8"))
+    out: dict[int, str] = {}
+    for k, v in (data.get("versions") or {}).items():
+        reason = v.get("reason", "") if isinstance(v, dict) else str(v)
+        if not str(reason).strip():
+            raise RuntimeError(f"{ALLOW_PATH.name} 中 {k} 缺 reason")
+        out[int(k)] = str(reason).strip()
+    return out
 
 
 def disk_versions() -> dict[int, list[str]]:
@@ -86,13 +102,17 @@ def ledger_versions(dsn: str) -> tuple[set[int], str]:
     return {int(r) for r in rows}, sql
 
 
-def evaluate(disk: dict[int, list[str]], ledger: set[int]) -> dict:
+def evaluate(
+    disk: dict[int, list[str]], ledger: set[int], allow: dict[int, str] | None = None
+) -> dict:
     dups = {v: fs for v, fs in disk.items() if len(fs) > 1}
     ledger_max = max(ledger) if ledger else 0
     pending = {v: fs for v, fs in disk.items() if v not in ledger}
     inserted = {v: fs for v, fs in pending.items() if v < ledger_max}
     ahead = {v: fs for v, fs in pending.items() if v > ledger_max}
     orphan = sorted(ledger - set(disk))
+    allow = allow or {}
+    orphan_unexplained = [v for v in orphan if v not in allow]
     return {
         "ledger_max": ledger_max,
         "disk_count": sum(len(fs) for fs in disk.values()),
@@ -102,6 +122,8 @@ def evaluate(disk: dict[int, list[str]], ledger: set[int]) -> dict:
         "inserted": inserted,
         "ahead": ahead,
         "ledger_only": orphan,
+        "ledger_only_unexplained": orphan_unexplained,
+        "ledger_only_registered": [v for v in orphan if v in allow],
     }
 
 
@@ -115,6 +137,12 @@ def report(r: dict, as_json: bool) -> int:
             f"apply-forward 正常模式永不扫描"
         )
 
+    for v in r["ledger_only_unexplained"]:
+        fails.append(
+            f"R3 账本有、磁盘无且未登记：{v}（已应用但文件消失了）。"
+            f"要么误删，要么在 scripts/ci/migration-ledger-only-allow.json 登记去向"
+        )
+
     if as_json:
         print(
             json.dumps(
@@ -124,6 +152,8 @@ def report(r: dict, as_json: bool) -> int:
                     "ledger_count": r["ledger_count"],
                     "fail": fails,
                     "warn_ledger_only": r["ledger_only"],
+                    "ledger_only_registered": r["ledger_only_registered"],
+                    "ledger_only_unexplained": r["ledger_only_unexplained"],
                     "pending_ahead": sorted(r["ahead"]),
                 },
                 ensure_ascii=False,
@@ -135,17 +165,25 @@ def report(r: dict, as_json: bool) -> int:
             print("❌ [Gate MIG-ORDER] 迁移版本顺序违规：")
             for f in fails:
                 print("   -", f)
+            if any(f.startswith("R3") for f in fails):
+                print(
+                    "\n修法（R3）：先 git 历史确认该文件是「有意移除（归档 drills / 基线归零）」"
+                    "还是「误删」。有意移除 → 在 scripts/ci/migration-ledger-only-allow.json "
+                    "写清版本、原因、去向；误删 → git checkout 恢复文件。禁止直接删账本行。"
+                )
+            if any(f.startswith(("R1", "R2")) for f in fails):
+                print(
+                    "\n修法（R1/R2）：把新迁移的版本号改到 > 账本 max"
+                    f"（当前 {r['ledger_max']}），内容不用改——幂等的补登记同样适用。"
+                    "\n说明：插在账本 max 之前的版本，apply-forward 正常模式（anchor=账本 max、"
+                    "只收 version > anchor）永远扫不到；manifest 不变量也禁止旧版本 in-place 重放。"
+                )
+        if r["ledger_only_registered"]:
             print(
-                "\n修法：把新迁移的版本号改到 > 账本 max"
-                f"（当前 {r['ledger_max']}），内容不用改——幂等的补登记同样适用。"
-                "\n说明：插在账本 max 之前的版本，apply-forward 正常模式（anchor=账本 max、"
-                "只收 version > anchor）永远扫不到；manifest 不变量也禁止旧版本 in-place 重放。"
-            )
-        if r["ledger_only"]:
-            print(
-                f"[Gate MIG-ORDER] WARN 账本有、磁盘无 {len(r['ledger_only'])} 条"
-                f"（{'、'.join(str(v) for v in r['ledger_only'][:8])}"
-                f"{' …' if len(r['ledger_only']) > 8 else ''}）：历史改号/合并，不阻断"
+                f"[Gate MIG-ORDER] WARN 账本有、磁盘无 {len(r['ledger_only_registered'])} 条"
+                f"（{'、'.join(str(v) for v in r['ledger_only_registered'][:8])}"
+                f"{' …' if len(r['ledger_only_registered']) > 8 else ''}）："
+                "已登记一次性治理/演示数据，见 scripts/ci/migration-ledger-only-allow.json"
             )
         if not fails:
             print(
@@ -156,20 +194,27 @@ def report(r: dict, as_json: bool) -> int:
 
 
 SELFTEST_CASES = [
-    # (说明, disk, ledger, 期望是否 FAIL)
-    ("全部已应用", {1: ["001_a.sql"], 2: ["002_b.sql"]}, {1, 2}, False),
-    ("前向待应用（> max）", {1: ["001_a.sql"], 2: ["002_b.sql"], 3: ["003_c.sql"]}, {1, 2}, False),
+    # (说明, disk, ledger, 期望是否 FAIL, allow)
+    ("全部已应用", {1: ["001_a.sql"], 2: ["002_b.sql"]}, {1, 2}, False, {}),
+    ("前向待应用（> max）", {1: ["001_a.sql"], 2: ["002_b.sql"], 3: ["003_c.sql"]}, {1, 2}, False, {}),
     # 5 在磁盘上、不在账本里（未应用），且账本 max=7 → 插队；注意 5 不能同时出现在 ledger
-    ("插队（< max）", {1: ["001_a.sql"], 5: ["005_e.sql"]}, {1, 7}, True),
-    ("版本重复", {1: ["001_a.sql", "001_a_copy.sql"]}, {1}, True),
+    ("插队（< max）", {1: ["001_a.sql"], 5: ["005_e.sql"]}, {1, 7}, True, {}),
+    ("版本重复", {1: ["001_a.sql", "001_a_copy.sql"]}, {1}, True, {}),
+    # 账本有磁盘无：登记了 → 绿；没登记 → 红
+    ("账本独有已登记", {1: ["001_a.sql"]}, {1, 9}, False, {9: "一次性治理，已归档 drills"}),
+    ("账本独有未登记", {1: ["001_a.sql"]}, {1, 9}, True, {}),
 ]
 
 
 def selftest() -> int:
     bad = 0
-    for desc, disk, ledger, expect_fail in SELFTEST_CASES:
-        r = evaluate(disk, ledger)
-        fails = bool(r["duplicates"]) or bool(r["inserted"])
+    for desc, disk, ledger, expect_fail, allow in SELFTEST_CASES:
+        r = evaluate(disk, ledger, allow)
+        fails = (
+            bool(r["duplicates"])
+            or bool(r["inserted"])
+            or bool(r["ledger_only_unexplained"])
+        )
         ok = fails == expect_fail
         print(f"[selftest] {'PASS' if ok else 'FAIL'} {desc}：期望{'红' if expect_fail else '绿'}，实际{'红' if fails else '绿'}")
         if not ok:
@@ -217,7 +262,13 @@ def main() -> int:
         print(f"❌ [Gate MIG-ORDER] 账本查询失败：{exc}", file=sys.stderr)
         return 2
 
-    return report(evaluate(disk, ledger), args.json)
+    try:
+        allow = load_allow()
+    except Exception as exc:  # noqa: BLE001
+        print(f"❌ [Gate MIG-ORDER] 登记表读取失败：{exc}", file=sys.stderr)
+        return 2
+
+    return report(evaluate(disk, ledger, allow), args.json)
 
 
 if __name__ == "__main__":
