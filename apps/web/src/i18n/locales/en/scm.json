@@ -3574,5 +3574,7 @@
   "scm.cert_escalation.k46": "Reason",
   "scm.cert_escalation.k47": "How many times you chased and what they said, at least 4 characters",
   "scm.cert_escalation.k48": "Confirm",
-  "scm.cert_escalation.k49": "Escalations"
+  "scm.cert_escalation.k49": "Escalations",
+  "scm.cert_escalation.k50": "From cert escalation",
+  "scm.cert_escalation.k51": "Handle {{n}} in-flight orders"
 }

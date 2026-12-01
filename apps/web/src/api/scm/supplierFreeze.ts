@@ -27,6 +27,9 @@ export interface FreezeRow {
   lastOrderDate?: string | null;
   riskLevel?: string | null;
   supplierStatus?: string | null;
+  /** T105：manual 人工 / cert_escalation 资质催办超期升级 */
+  source?: string | null;
+  sourceRef?: string | null;
 }
 
 export interface FreezeSummary {

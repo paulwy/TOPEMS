@@ -29,6 +29,8 @@ import { useTranslation } from 'react-i18next';
 interface SupplierCertEscalationDialogProps {
   open: boolean;
   onClose: () => void;
+  /** 冻结成功且在途不为 0 时，直接把人送到冻结台账去处置 */
+  onFroze?: (supplierName: string | null) => void;
 }
 
 type EscalateLevel = 'freeze' | 'exit_review';
@@ -56,12 +58,15 @@ const suggestedColor = (level: string) => {
 export default function SupplierCertEscalationDialog({
   open,
   onClose,
+  onFroze,
 }: SupplierCertEscalationDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<CertEscalationBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // T105：冻完还剩在途单，给一个直接去处置的入口
+  const [frozen, setFrozen] = useState<{ name: string; orders: number } | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
 
   const [remindTarget, setRemindTarget] = useState<CertEscalationRow | null>(null);
@@ -93,6 +98,7 @@ export default function SupplierCertEscalationDialog({
   useEffect(() => {
     if (open) {
       setMessage(null);
+      setFrozen(null);
       setErrorText(null);
       setRemindTarget(null);
       setEscalateTarget(null);
@@ -166,6 +172,11 @@ export default function SupplierCertEscalationDialog({
       });
       if (res.success && res.data) {
         setMessage(res.data.hint || res.message || t('scm.cert_escalation.k31'));
+        setFrozen(
+          res.data.level === 'freeze' && res.data.inflightOrders > 0
+            ? { name: escalateTarget.supplierName ?? '', orders: res.data.inflightOrders }
+            : null
+        );
         setEscalateTarget(null);
         await load();
       } else {
@@ -201,6 +212,21 @@ export default function SupplierCertEscalationDialog({
 
             {errorText ? <Alert severity='error'>{errorText}</Alert> : null}
             {message ? <Alert severity='success'>{message}</Alert> : null}
+            {frozen ? (
+              <Box>
+                <Button
+                  size='small'
+                  variant='outlined'
+                  color='warning'
+                  onClick={() => {
+                    setFrozen(null);
+                    onFroze?.(frozen.name || null);
+                  }}
+                >
+                  {t('scm.cert_escalation.k51', { n: frozen.orders })}
+                </Button>
+              </Box>
+            ) : null}
 
             {summary ? (
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>

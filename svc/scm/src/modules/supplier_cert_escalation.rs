@@ -145,6 +145,9 @@ pub struct EscalateResult {
     /// 冻结是否真的生效（exit_review 只留痕，不动供应商状态）
     pub supplier_status: String,
     pub blocks_order: bool,
+    /// T105：冻完马上要知道这家的在途订单怎么处理
+    pub inflight_orders: i64,
+    pub inflight_amount: f64,
     pub hint: String,
 }
 
@@ -400,6 +403,12 @@ pub async fn escalate(
 
     let mut supplier_status = String::from("active");
     let mut blocks_order = false;
+    // T105：不管升不升级，先把这家的在途单摆出来，让人知道冻完还要处置什么
+    let (inflight_orders, inflight_amount) =
+        match load_inflight(&mut **txn, &item.supplier_id).await {
+            Ok(v) => v,
+            Err(e) => return ApiResponse::from(TopemsError::internal("load inflight orders", e)),
+        };
     if level == "freeze" {
         // 冻结直接落记录，别让人再去冻结台账重填一遍
         let supplier = match sqlx::query(only_own_schema_query!(
@@ -430,9 +439,10 @@ pub async fn escalate(
                 r#"
                 INSERT INTO scm.supplier_freeze_records
                     (id, tenant_id, supplier_id, supplier_no, supplier_name, action, level,
-                     previous_status, reason, owner, status, created_by, created_at, updated_at)
+                     previous_status, reason, owner, status, created_by, source, source_ref,
+                     created_at, updated_at)
                 VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, 'freeze', 'suspended', $6, $7,
-                        $8, 'frozen', $9, now(), now())
+                        $8, 'frozen', $9, 'cert_escalation', $10::uuid, now(), now())
                 "#
             ))
             .bind(Uuid::new_v4())
@@ -448,6 +458,7 @@ pub async fn escalate(
             ))
             .bind(&item.owner)
             .bind(claims.sub.parse::<Uuid>().ok())
+            .bind(rid)
             .execute(&mut **txn)
             .await
             {
@@ -526,13 +537,9 @@ pub async fn escalate(
     }
 
     let hint = if level == "freeze" {
-        if blocks_order {
-            "已冻结：这家不能再下新单，在途订单去冻结台账处置"
-        } else {
-            "已升级为冻结"
-        }
+        freeze_hint(inflight_orders, inflight_amount)
     } else {
-        "已转退出评估：去供应商退出交接做 8 项体检，体检通过再执行退出"
+        "已转退出评估：去供应商退出交接做 8 项体检，体检通过再执行退出".to_string()
     };
     ApiResponse::success(
         EscalateResult {
@@ -540,13 +547,53 @@ pub async fn escalate(
             level: level.to_string(),
             supplier_status,
             blocks_order,
-            hint: hint.to_string(),
+            inflight_orders,
+            inflight_amount,
+            hint: hint.clone(),
         },
-        hint,
+        &hint,
     )
 }
 
 // ===================== 工具 =====================
+
+/// 冻完的提示要把在途代价说清楚：没人提醒就会一直躺到交货。
+#[must_use]
+pub fn freeze_hint(inflight_orders: i64, inflight_amount: f64) -> String {
+    if inflight_orders > 0 {
+        format!(
+            "已冻结：这家不能再下新单，还有 {} 单在途（约 ¥{:.0}）等你去冻结台账处置",
+            inflight_orders, inflight_amount
+        )
+    } else {
+        "已冻结：这家不能再下新单，当前没有在途订单".to_string()
+    }
+}
+
+/// 在途口径与冻结台账保持一致：已审批、已确认、待审批。
+async fn load_inflight(
+    txn: &mut sqlx::PgConnection,
+    supplier_id: &str,
+) -> Result<(i64, f64), sqlx::Error> {
+    let row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS cnt,
+               COALESCE(SUM(total_amount), 0)::float8 AS amount
+        FROM scm.purchase_orders
+        WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+          AND status = ANY($2::text[])
+        "#
+    ))
+    .bind(parse_uuid(supplier_id))
+    .bind(super::supplier_freeze::INFLIGHT_STATUSES.to_vec())
+    .fetch_one(&mut *txn)
+    .await?;
+    Ok((
+        row.try_get("cnt").unwrap_or(0),
+        row.try_get("amount").unwrap_or(0.0),
+    ))
+}
 
 async fn load_one(
     txn: &mut sqlx::PgConnection,
@@ -622,6 +669,16 @@ mod tests {
         assert_eq!(normalize_escalate_level(Some("remind")), None);
         assert_eq!(normalize_escalate_level(Some("")), None);
         assert_eq!(normalize_escalate_level(None), None);
+    }
+
+    #[test]
+    fn freeze_hint_counts_inflight_orders() {
+        let none = freeze_hint(0, 0.0);
+        assert!(none.contains("没有在途订单"));
+
+        let some = freeze_hint(3, 6909.0);
+        assert!(some.contains("3 单在途"));
+        assert!(some.contains("6909"));
     }
 
     #[test]

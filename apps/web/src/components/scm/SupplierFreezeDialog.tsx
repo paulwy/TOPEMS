@@ -40,6 +40,8 @@ interface SupplierFreezeDialogProps {
   onChanged?: () => void;
   /** 从 360 画像带过来的供应商名，打开即预选并进入冻结表单 */
   focusName?: string | null;
+  /** T105：从资质催办升级过来时只台账、按这家筛，别又弹一次冻结表单 */
+  boardOnly?: boolean;
 }
 
 const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info'> = {
@@ -66,6 +68,7 @@ export default function SupplierFreezeDialog({
   onClose,
   onChanged,
   focusName,
+  boardOnly,
 }: SupplierFreezeDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
@@ -88,7 +91,16 @@ export default function SupplierFreezeDialog({
   const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
 
   const summary = board?.summary;
-  const items = useMemo(() => board?.items ?? [], [board]);
+  const items = useMemo(() => {
+    const all = board?.items ?? [];
+    // T105：从资质升级过来只关心这一家，别让别的冻结记录淹掉在途提示
+    if (boardOnly && focusName?.trim()) {
+      const name = focusName.trim();
+      const hit = all.filter((i) => i.supplierName.includes(name));
+      if (hit.length > 0) return hit;
+    }
+    return all;
+  }, [board, boardOnly, focusName]);
 
   const load = async () => {
     setLoading(true);
@@ -116,7 +128,7 @@ export default function SupplierFreezeDialog({
         .then((opts) => {
           setOptions(opts);
           const name = focusName?.trim();
-          if (name) {
+          if (name && !boardOnly) {
             const hit = opts.find((o) => o.label.includes(name));
             if (hit) {
               setSupplier(hit);
@@ -365,6 +377,15 @@ export default function SupplierFreezeDialog({
                       <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
                         {row.supplierNo ?? '-'}
                       </Typography>
+                      {row.source === 'cert_escalation' ? (
+                        <Chip
+                          size='small'
+                          color='warning'
+                          variant='outlined'
+                          label={t('scm.cert_escalation.k50')}
+                          sx={{ mt: 0.5, width: 'fit-content' }}
+                        />
+                      ) : null}
                     </TableCell>
                     <TableCell>
                       <Chip

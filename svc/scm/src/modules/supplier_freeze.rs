@@ -115,6 +115,9 @@ pub struct FreezeRow {
     pub last_order_date: Option<String>,
     pub risk_level: Option<String>,
     pub supplier_status: Option<String>,
+    /// T105：manual 人工 / cert_escalation 资质催办超期升级
+    pub source: Option<String>,
+    pub source_ref: Option<String>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -167,10 +170,12 @@ pub async fn freeze_board(
                r.reason,
                r.owner,
                to_char(r.created_at, 'YYYY-MM-DD') AS frozen_at,
-               (CURRENT_DATE - r.created_at::date) AS frozen_days,
+               (CURRENT_DATE - r.created_at::date)::bigint AS frozen_days,
                to_char(r.expected_release_date, 'YYYY-MM-DD') AS expected_release,
                s.risk_level,
                s.status AS supplier_status,
+               COALESCE(r.source, 'manual') AS source,
+               r.source_ref::text AS source_ref,
                (SELECT COUNT(*) FROM scm.purchase_orders po
                 WHERE po.supplier_id = r.supplier_id AND po.deleted_at IS NULL
                   AND po.status = ANY($2::text[])) AS inflight_orders,
@@ -270,6 +275,8 @@ pub async fn freeze_board(
             last_order_date: row.try_get("last_order_date").ok().flatten(),
             risk_level: row.try_get("risk_level").ok().flatten(),
             supplier_status: row.try_get("supplier_status").ok().flatten(),
+            source: row.try_get("source").ok().flatten(),
+            source_ref: row.try_get("source_ref").ok().flatten(),
         });
     }
 

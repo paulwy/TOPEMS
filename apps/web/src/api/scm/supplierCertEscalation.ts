@@ -47,6 +47,9 @@ export interface EscalateResult {
   level: string;
   supplierStatus: string;
   blocksOrder: boolean;
+  /** T105：冻完还剩几单在途、多少钱 */
+  inflightOrders: number;
+  inflightAmount: number;
   hint: string;
 }
 

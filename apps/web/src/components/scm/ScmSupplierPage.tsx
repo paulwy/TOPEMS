@@ -26,6 +26,8 @@ export default function ScmSupplierPage() {
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
   const [freezeOpen, setFreezeOpen] = useState(false);
+  // T105：从催办升级过来只台账、按这家筛
+  const [freezeBoardOnly, setFreezeBoardOnly] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [certEscalateOpen, setCertEscalateOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
@@ -174,7 +176,10 @@ export default function ScmSupplierPage() {
           size='small'
           variant='outlined'
           startIcon={<Shield size={16} />}
-          onClick={() => setFreezeOpen(true)}
+          onClick={() => {
+            setFreezeBoardOnly(false);
+            setFreezeOpen(true);
+          }}
         >
           {t('scm.supplier_freeze.k0')}
         </Button>
@@ -213,8 +218,12 @@ export default function ScmSupplierPage() {
       {freezeOpen ? (
         <SupplierFreezeDialog
           open={freezeOpen}
-          onClose={() => setFreezeOpen(false)}
+          onClose={() => {
+            setFreezeOpen(false);
+            setFreezeBoardOnly(false);
+          }}
           focusName={focusName}
+          boardOnly={freezeBoardOnly}
         />
       ) : null}
       {certOpen ? (
@@ -232,6 +241,13 @@ export default function ScmSupplierPage() {
         <SupplierCertEscalationDialog
           open={certEscalateOpen}
           onClose={() => setCertEscalateOpen(false)}
+          onFroze={(name) => {
+            // 升级冻结后在途单还得处置：直接切到冻结台账并筛到这家
+            setCertEscalateOpen(false);
+            setFocusName(name);
+            setFreezeBoardOnly(true);
+            setFreezeOpen(true);
+          }}
         />
       ) : null}
       {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
