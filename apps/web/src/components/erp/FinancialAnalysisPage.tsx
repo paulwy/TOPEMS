@@ -440,7 +440,7 @@ const FinancialAnalysisPage: React.FC = () => {
           {
             id: 'budget-execution-rate',
             title: i18n.t('erp.financial_analysis_page.k36'),
-            value: `${((budgetAnalysisData.actual_amount / budgetAnalysisData.budget_amount) * 100).toFixed(1)}%`,
+            value: `${budgetAnalysisData.budget_amount > 0 ? ((budgetAnalysisData.actual_amount / budgetAnalysisData.budget_amount) * 100).toFixed(1) : '0.00'}%`,
             color: 'warning',
           },
         ];
