@@ -34,7 +34,7 @@ ledger_evidence:
     ledger_rows_14digit: 961
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000061"
+    anchor: "20261202000064"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -3875,3 +3875,24 @@ pending_forward_patches:
     effect: "scm.supplier_switch_executions 建表（T94 换供执行：在途订单批量转单 + 配额交接）+ 2 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
     note: "2026-12-01 登记：同事带入时版本号为 20261201280000（< 账本 max 20261202000059），改号至 61 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000062"
+    file: "database/migrations/20261202000062_scm_supplier_certificates.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_certificates 建表（T95 供应商资质到期预警：valid/expiring/expired/renewed/revoked）+ 4 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201290000（< 账本 max 20261202000061），改号至 62 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第七次同型缺陷）"
+  - version: "20261202000063"
+    file: "database/migrations/20261202000063_scm_supplier_exits.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_exits 建表（T96 供应商退出交接：action=archive/deactivate，blockers>0 不许执行）+ 2 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201300000（< 账本 max 20261202000061），改号至 63 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000064"
+    file: "database/migrations/20261202000064_scm_suppliers_status_archived.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.suppliers 状态约束 ck_suppliers_status_standard 由 active/inactive/pending 放宽为 +archived（T96 退出归档配套，只增不减）"
+    destructive_scan: "仅 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（CHECK 放宽）；无数据改写"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201300001（< 账本 max 20261202000061），改号至 64"

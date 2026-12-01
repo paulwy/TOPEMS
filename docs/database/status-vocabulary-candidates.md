@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-01T07:56:30.131Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-01T08:35:27.266Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、493 个不同值
-- 后端：28 个服务、451 个不同值
-- 代码用到但库内无任何约束覆盖的值：746 个（前端+后端合计）
+- 前端：41 个域、494 个不同值
+- 后端：28 个服务、452 个不同值
+- 代码用到但库内无任何约束覆盖的值：748 个（前端+后端合计）
 
 ## 前端词表
 
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 9（该 schema 无任何 status 约束） |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 19 | 89 | 16 |
+| scm | 20 | 90 | 17 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 14 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-**pending**(24)、draft(13)、approved(11)、**active**(7)、**verified**(4)、**completed**(4)、**waived**(4)、**confirmed**(3)、**done**(3)、cancelled(2)、**open**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**passed**(1)、**failed**(1)、**rejected**(1)、**shortlisted**(1)
+**pending**(24)、draft(13)、approved(11)、**active**(7)、**verified**(4)、**completed**(4)、**waived**(4)、**confirmed**(3)、**done**(3)、cancelled(2)、**open**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**passed**(1)、**failed**(1)、**rejected**(1)、**expired**(1)、**shortlisted**(1)
 
 ### shared
 
@@ -251,7 +251,7 @@ pending(9)、**completed**(7)、**confirmed**(5)、**received**(5)、**shipped**
 | portal | 12 | 38 | 12（该 schema 无任何 status 约束） |
 | qms | 18 | 48 | 5 |
 | rd | 14 | 49 | 14（该 schema 无任何 status 约束） |
-| scm | 33 | 217 | 26 |
+| scm | 34 | 221 | 27 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 13 | 67 | 9 |
 | ticket | 6 | 10 | 0 |
@@ -347,7 +347,7 @@ completed(13)、in_progress(10)、pending(5)、**resolved**(3)、**pending_audit
 
 ### scm
 
-**pending**(49)、draft(23)、**active**(19)、approved(15)、**completed**(13)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**done**(8)、**confirmed**(6)、**frozen**(6)、**rejected**(5)、**passed**(4)、**closed**(4)、**receiving**(2)、**shipped**(2)、**inactive**(2)、cancelled(2)、**waived**(2)、declined(2)、**released**(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**open**(1)、**converted**(1)、**shortlisted**(1)、**healthy**(1)、**degraded**(1)
+**pending**(49)、draft(23)、**active**(19)、approved(15)、**completed**(13)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**frozen**(8)、**done**(8)、**confirmed**(6)、**rejected**(5)、**passed**(4)、**closed**(4)、**receiving**(2)、**shipped**(2)、**inactive**(2)、cancelled(2)、**waived**(2)、declined(2)、**shortlisted**(2)、**released**(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**open**(1)、**renewed**(1)、**converted**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 
