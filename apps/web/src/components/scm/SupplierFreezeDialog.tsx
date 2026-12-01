@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
   Alert,
@@ -50,6 +50,8 @@ interface SupplierFreezeDialogProps {
   focusName?: string | null;
   /** T105：从资质催办升级过来时只台账、按这家筛，别又弹一次冻结表单 */
   boardOnly?: boolean;
+  /** T111：从 360 画像「被拦的下单要有着落」进来，打开就直接看这家的拦截明细 */
+  autoBlockAudit?: boolean;
 }
 
 const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info'> = {
@@ -77,6 +79,7 @@ export default function SupplierFreezeDialog({
   onChanged,
   focusName,
   boardOnly,
+  autoBlockAudit,
 }: SupplierFreezeDialogProps) {
   const { t } = useTranslation('scm');
   const { addNotification } = useNotificationStore();
@@ -120,6 +123,21 @@ export default function SupplierFreezeDialog({
     return all;
   }, [board, boardOnly, focusName]);
 
+  // T111：画像里点「被拦的下单要有着落」，打开就落到拦截明细并筛这家
+  const autoBlockDone = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      autoBlockDone.current = false;
+      return;
+    }
+    if (!autoBlockAudit || autoBlockDone.current || !board) return;
+    const name = focusName?.trim();
+    const hit = name ? board.items.find((i) => i.supplierName.includes(name)) : undefined;
+    setBlockTarget(hit ?? null);
+    setBlockOpen(true);
+    autoBlockDone.current = true;
+  }, [open, autoBlockAudit, board, focusName]);
+
   const visible = useMemo(
     () => (dueOnly ? items.filter((i) => i.dueState === 'overdue') : items),
     [items, dueOnly]
@@ -151,7 +169,8 @@ export default function SupplierFreezeDialog({
         .then((opts) => {
           setOptions(opts);
           const name = focusName?.trim();
-          if (name && !boardOnly) {
+          // T111：从画像看被拦明细时，别又盖一层冻结表单
+          if (name && !boardOnly && !autoBlockAudit) {
             const hit = opts.find((o) => o.label.includes(name));
             if (hit) {
               setSupplier(hit);

@@ -48,6 +48,8 @@ pub struct Facts {
     pub open_requests: i64,
     pub overdue_requests: i64,
     pub max_overdue_days: i64,
+    /// T111：近 30 天有人给这家下单被拦了几次——冻结不等于没人要
+    pub blocked_last30: i64,
 }
 
 /// 健康度：100 起扣，扣到 0 为止。
@@ -102,6 +104,8 @@ pub fn is_sparse(f: &Facts) -> bool {
         && f.pending_claim <= 0.0
         // 在催资质说明已经打过交道，不该再判"数据不足"
         && f.open_requests == 0
+        // 有人在给它下单被拦，同样是"有往来"
+        && f.blocked_last30 == 0
 }
 
 /// 结论：空壳不算数、冻结中不给"健康"，其余按分数三档。
@@ -234,6 +238,32 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "freeze",
         ));
     }
+    if f.blocked_last30 > 0 {
+        // 冻着还有人一直想下单：说明需求没走掉，要么解冻要么把需求导去备选
+        let why = format!(
+            "近 30 天有 {} 次下单被拦，业务还在往这家走：要么排期解冻，要么把需求正式转给备选",
+            f.blocked_last30
+        );
+        if f.frozen || f.blacklisted {
+            mid.push(act(
+                "blocked_demand",
+                "被拦的下单要有着落",
+                why,
+                "medium",
+                "供应商页 · 下单拦截记录",
+                "block_audit",
+            ));
+        } else {
+            low.push(act(
+                "blocked_demand",
+                "被拦的下单要有着落",
+                why,
+                "low",
+                "供应商页 · 下单拦截记录",
+                "block_audit",
+            ));
+        }
+    }
     if f.open_returns > 0 {
         mid.push(act(
             "open_returns",
@@ -344,6 +374,8 @@ pub struct RiskBlock {
     pub open_requests: i64,
     pub overdue_requests: i64,
     pub max_overdue_days: i64,
+    /// T111：冻结/拉黑期间被拦下的下单次数，说明需求还在
+    pub blocked_last30: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -717,6 +749,23 @@ pub async fn profile(
         }
     };
 
+    let blocked_last30 = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*)::bigint AS c
+        FROM scm.supplier_block_events
+        WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+          AND occurred_at >= now() - interval '30 days'
+        "#
+    ))
+    .bind(supplier)
+    .fetch_one(&mut **txn)
+    .await
+    {
+        Ok(r) => r.try_get::<i64, _>("c").unwrap_or(0),
+        Err(e) => return ApiResponse::from(TopemsError::internal("load block events", e)),
+    };
+
     let on_time_rate = if delivered > 0 {
         Some((ontime as f64) * 100.0 / (delivered as f64))
     } else {
@@ -743,6 +792,7 @@ pub async fn profile(
         open_requests,
         overdue_requests,
         max_overdue_days,
+        blocked_last30,
     };
     let score = score_of(&facts);
     let grade = grade_for(&facts, score).to_string();
@@ -798,6 +848,7 @@ pub async fn profile(
             open_requests,
             overdue_requests,
             max_overdue_days,
+            blocked_last30,
         },
         actions,
     };
@@ -824,6 +875,39 @@ mod tests {
             material_count: 4,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn blocked_traffic_counts_as_activity() {
+        // 从没合作过、也没有任何数据，但一直有人给它下单被拦：不算"数据不足"
+        let mut f = Facts::default();
+        assert!(is_sparse(&f));
+        f.blocked_last30 = 2;
+        assert!(!is_sparse(&f));
+    }
+
+    #[test]
+    fn blocked_demand_action_sits_in_middle() {
+        let mut f = clean();
+        f.frozen = true;
+        f.blocked_last30 = 4;
+        let acts = build_actions(&f);
+        let act = acts
+            .iter()
+            .find(|a| a.key == "blocked_demand")
+            .expect("should suggest handling blocked demand");
+        assert_eq!(act.severity, "medium");
+        assert_eq!(act.target, "block_audit");
+        assert!(act.why.contains("4 次"));
+
+        // 没冻结也没拉黑还在被拦，属于历史遗留，放低一档
+        let mut odd = clean();
+        odd.blocked_last30 = 1;
+        let low = build_actions(&odd)
+            .into_iter()
+            .find(|a| a.key == "blocked_demand")
+            .expect("still surfaces");
+        assert_eq!(low.severity, "low");
     }
 
     #[test]

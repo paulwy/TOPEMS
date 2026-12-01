@@ -494,6 +494,10 @@ export default function SupplierProfile360Dialog({
                     value: `${profile.risk.openRequests}`,
                   },
                   {
+                    label: t('scm.supplier_profile.k82'),
+                    value: `${profile.risk.blockedLast30 ?? 0}`,
+                  },
+                  {
                     label: t('scm.supplier_profile.k77'),
                     value: profile.risk.overdueRequests
                       ? t('scm.supplier_profile.k66', { n: profile.risk.maxOverdueDays })

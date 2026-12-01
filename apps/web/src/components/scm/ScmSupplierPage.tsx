@@ -26,6 +26,8 @@ export default function ScmSupplierPage() {
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
   const [freezeOpen, setFreezeOpen] = useState(false);
+  // T111：画像里点「被拦的下单要有着落」，冻结台账打开后直接落到拦截明细
+  const [blockAuditWanted, setBlockAuditWanted] = useState(false);
   // T105：从催办升级过来只台账、按这家筛
   const [freezeBoardOnly, setFreezeBoardOnly] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
@@ -88,6 +90,12 @@ export default function ScmSupplierPage() {
         return;
       case 'freeze':
         setFocusName(name);
+        setBlockAuditWanted(false);
+        setFreezeOpen(true);
+        return;
+      case 'block_audit':
+        setFocusName(name);
+        setBlockAuditWanted(true);
         setFreezeOpen(true);
         return;
       case 'blacklist':
@@ -221,9 +229,11 @@ export default function ScmSupplierPage() {
           onClose={() => {
             setFreezeOpen(false);
             setFreezeBoardOnly(false);
+            setBlockAuditWanted(false);
           }}
           focusName={focusName}
           boardOnly={freezeBoardOnly}
+          autoBlockAudit={blockAuditWanted}
         />
       ) : null}
       {certOpen ? (

@@ -2711,5 +2711,6 @@
   "scm.supplier_freeze.k64": "看全部",
   "scm.supplier_freeze.k66": "没有过期未解冻的供应商，预计解冻还在按计划走。",
   "scm.supplier_freeze.k65": "近 30 天被拦 {{n}} 次",
-  "scm.block_audit.k20": "只看 {{name}}"
+  "scm.block_audit.k20": "只看 {{name}}",
+  "scm.supplier_profile.k82": "近 30 天被拦"
 }

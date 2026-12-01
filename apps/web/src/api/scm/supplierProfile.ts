@@ -58,6 +58,8 @@ export interface RiskBlock {
   /** T103：其中已过期望回传日的 */
   overdueRequests: number;
   maxOverdueDays: number;
+  /** T111：近 30 天因冻结/拉黑被拦下的下单次数 */
+  blockedLast30: number;
 }
 
 export interface Profile360 {
