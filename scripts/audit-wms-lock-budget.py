@@ -113,6 +113,49 @@ def judge(res: dict) -> tuple[list[str], list[str]]:
     return fails, notes
 
 
+def selftest() -> int:
+    """反证 judge()：四个维度（p99 / 吞吐 / 等锁 / 失败事务）各造一条越线数据。
+
+    这条门禁历史上只靠 `--probe-degrade` 证明「加 sleep 会红」，但那只测了 p99 一维。
+    吞吐塌、等锁爆、事务失败这三条若不红，门禁就是半聋的。
+    """
+    def res(sp99, sps, lp99, lps, waiters=0, sfailed=0, lfailed=0):
+        return {
+            'short': {'latency_ms': {'p99': sp99}, 'tps': sps, 'failed': sfailed},
+            'long': {'latency_ms': {'p99': lp99}, 'tps': lps,
+                     'lock_wait': {'max_waiters': waiters}, 'failed': lfailed},
+        }
+
+    bad = []
+    healthy = res(10.0, 1000.0, 12.0, 900.0)
+    if judge(healthy)[0]:
+        bad.append(f"健康数据被误判：{judge(healthy)[0]}")
+
+    f, _ = judge(res(10.0, 1000.0, 10.0 * (P99_RATIO_MAX + 0.5), 900.0))
+    if not any('p99' in x for x in f):
+        bad.append('p99 超上限未命中')
+
+    f, _ = judge(res(10.0, 1000.0, 12.0, 1000.0 * (TPS_RATIO_MIN - 0.2)))
+    if not any('吞吐' in x for x in f):
+        bad.append('吞吐低于下限未命中')
+
+    f, _ = judge(res(10.0, 1000.0, 12.0, 900.0, waiters=THREADS))
+    if not any('等锁' in x for x in f):
+        bad.append('等锁会话超过线程数−1 未命中')
+
+    f, _ = judge(res(10.0, 1000.0, 12.0, 900.0, lfailed=2))
+    if not any('失败事务' in x for x in f):
+        bad.append('失败事务未命中')
+
+    if bad:
+        print('[Gate WMS-LOCK-BUDGET] SELFTEST FAIL', file=sys.stderr)
+        for b in bad:
+            print(f'  - {b}', file=sys.stderr)
+        return 1
+    print('[Gate WMS-LOCK-BUDGET] SELFTEST PASS：健康放行 / p99·吞吐·等锁·失败事务 四维各命中')
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--check', action='store_true', help='门禁模式：不通过返回 1')
@@ -150,4 +193,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())

@@ -96,6 +96,70 @@ def dockerignore_excluded(patch_path: str) -> bool:
     return False
 
 
+def selftest() -> int:
+    """反证三个解析点：patch 段抽取、COPY 源抽取、覆盖判定。
+
+    这条门禁的失败代价是「镜像构建必红但本地全绿」（Docker job 曾长期没真跑），
+    所以它的误判方向也必须钉住：把 COPY . 判成没覆盖，就会逼所有人加无意义的 COPY。
+    """
+    import tempfile
+
+    bad: list[str] = []
+    d = Path(tempfile.mkdtemp(prefix="docker-ctx-"))
+    try:
+        cargo = d / "Cargo.toml"
+        cargo.write_text(
+            "\n".join([
+                "[workspace]",
+                'members = ["lib/shared-core"]',
+                "# [patch.crates-io]",
+                '# rsa = { path = "vendor/old-rsa" }',
+                "[patch.crates-io]",
+                'rsa = { path = "vendor/rsa" }',
+                "",
+            ]),
+            encoding="utf-8",
+        )
+        got = patch_path_deps(cargo)
+        if got != ["vendor/rsa"]:
+            bad.append(f"patch path 抽取期望 ['vendor/rsa']，实际 {got}（注释掉的 patch 不该算）")
+
+        df_ok = d / "Dockerfile.ok"
+        df_ok.write_text(
+            "FROM rust:1 AS build\nCOPY Cargo.toml ./\nCOPY vendor/ ./vendor/\nCOPY --from=x /a /b\n",
+            encoding="utf-8",
+        )
+        srcs = copy_sources(df_ok)
+        if "vendor" not in srcs:
+            bad.append(f"COPY 源抽取漏了 vendor：{srcs}")
+        if any(s0.startswith("x") for s0 in srcs):
+            bad.append(f"--from 多阶段拷贝被当成构建上下文源：{srcs}")
+
+        if not covered("vendor/rsa", ["vendor"]):
+            bad.append("COPY vendor/ 未判为覆盖 vendor/rsa")
+        if not covered("vendor/rsa", ["."]):
+            bad.append("COPY . 未判为覆盖全部（会逼人加无意义 COPY）")
+        if covered("vendor/rsa", ["lib", "svc"]):
+            bad.append("只 COPY lib/svc 却判为覆盖 vendor/rsa")
+
+        df_bad = d / "Dockerfile.bad"
+        df_bad.write_text("FROM rust:1 AS build\nCOPY Cargo.toml ./\n", encoding="utf-8")
+        if covered("vendor/rsa", copy_sources(df_bad)):
+            bad.append("未 COPY vendor/ 却判为覆盖")
+    finally:
+        import shutil
+
+        shutil.rmtree(d, ignore_errors=True)
+
+    if bad:
+        print("[Gate DOCKER-CTX] SELFTEST FAIL", file=sys.stderr)
+        for b in bad:
+            print(f"  - {b}", file=sys.stderr)
+        return 1
+    print("[Gate DOCKER-CTX] SELFTEST PASS：patch 抽取忽略注释 / COPY . 覆盖全部 / 缺 COPY 命中 / --from 不计入")
+    return 0
+
+
 def main() -> int:
     cargo_toml = ROOT / "Cargo.toml"
     paths = patch_path_deps(cargo_toml)
@@ -130,4 +194,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())
