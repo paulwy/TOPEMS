@@ -67,6 +67,32 @@ pub fn price_premium(unit_price: f64, history_avg: Option<f64>) -> Option<f64> {
     }
 }
 
+/// 提交前的硬阻断：空壳、表头与明细不符、供应商不能下单。
+///
+/// 体检的红色项与提交门禁共用这一处判定，免得「这里说能提、提交又被拦」。
+#[must_use]
+pub fn blocking_reasons(
+    item_count: i64,
+    head_amount: f64,
+    item_amount: f64,
+    supplier_status: Option<&str>,
+) -> Vec<String> {
+    let mut reasons: Vec<String> = Vec::new();
+    if item_count == 0 {
+        reasons.push("一行明细都没有，提交了也是空壳单".to_string());
+    } else if amount_drift(head_amount, item_amount) > 0.0 {
+        reasons.push(format!(
+            "表头 ¥{} 和明细合计 ¥{} 对不上",
+            money_cn(head_amount),
+            money_cn(item_amount)
+        ));
+    }
+    if let Some(why) = block_reason(supplier_status) {
+        reasons.push(why);
+    }
+    reasons
+}
+
 /// 这一批草稿的整体话术。
 #[must_use]
 pub fn board_hint(drafts: i64, blocked: i64) -> String {

@@ -152,3 +152,34 @@ export const draftLineFillApi = {
     return apiClient.scm.post(`/purchase-orders/${orderId}/extend-expected`, {});
   },
 };
+
+/** T124：草稿提交审批（含批量）——体检红色项一条不剩才放行 */
+export interface DraftSubmitReceipt {
+  orderId: string;
+  orderNo: string;
+  status: string;
+  hint: string;
+}
+
+export interface DraftSubmitSkip {
+  orderId: string;
+  orderNo: string;
+  reasons: string[];
+}
+
+export interface DraftBatchSubmitReceipt {
+  submitted: number;
+  skipped: number;
+  submittedNos: string[];
+  skippedDetail: DraftSubmitSkip[];
+  hint: string;
+}
+
+export const draftSubmitApi = {
+  submit: async (orderId: string): Promise<ApiResponse<DraftSubmitReceipt>> => {
+    return apiClient.scm.post(`/purchase-orders/${orderId}/submit`, {});
+  },
+  submitBatch: async (orderIds?: string[]): Promise<ApiResponse<DraftBatchSubmitReceipt>> => {
+    return apiClient.scm.post('/purchase-orders/submit-batch', { orderIds });
+  },
+};

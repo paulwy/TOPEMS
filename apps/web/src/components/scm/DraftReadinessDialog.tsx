@@ -20,8 +20,18 @@ import {
   Typography,
 } from '@mui/material';
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
-import { draftFixApi, draftLineFillApi, draftReadinessApi } from '@/api/scm/draftReadiness';
-import type { DraftBoard, DraftFixReceipt, DraftRow } from '@/api/scm/draftReadiness';
+import {
+  draftFixApi,
+  draftLineFillApi,
+  draftReadinessApi,
+  draftSubmitApi,
+} from '@/api/scm/draftReadiness';
+import type {
+  DraftBatchSubmitReceipt,
+  DraftBoard,
+  DraftFixReceipt,
+  DraftRow,
+} from '@/api/scm/draftReadiness';
 import { formatMoney } from '@/utils/format';
 import DraftSwapSupplierDialog from './DraftSwapSupplierDialog';
 import DraftAddLineDialog from './DraftAddLineDialog';
@@ -51,6 +61,9 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const [swapMsg, setSwapMsg] = useState<string | null>(null);
   const [addLineFor, setAddLineFor] = useState<DraftRow | null>(null);
   const [extendingId, setExtendingId] = useState<string | null>(null);
+  const [submittingId, setSubmittingId] = useState<string | null>(null);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchResult, setBatchResult] = useState<DraftBatchSubmitReceipt | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,6 +84,7 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
     setOnlyBlocked(false);
     setFixResult(null);
     setSwapMsg(null);
+    setBatchResult(null);
     void load();
   }, [open, load]);
 
@@ -80,6 +94,37 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const canSwap = (row: DraftRow) => row.issues.some((i) => i.code === 'supplier_blocked');
   const canFill = (row: DraftRow) => row.issues.some((i) => i.code === 'no_items');
   const canExtend = (row: DraftRow) => row.issues.some((i) => i.code === 'lead_short');
+  const canSubmit = (row: DraftRow) => !row.issues.some((i) => i.level === 'block');
+
+  const submitOne = async (row: DraftRow) => {
+    setSubmittingId(row.orderId);
+    try {
+      const res = await draftSubmitApi.submit(row.orderId);
+      setSwapMsg(res.data?.hint ?? null);
+      setFixResult(null);
+      await load();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSubmittingId(null);
+    }
+  };
+
+  const submitAll = async () => {
+    setBatchBusy(true);
+    setErrorText(null);
+    try {
+      const res = await draftSubmitApi.submitBatch();
+      setBatchResult(res.data ?? null);
+      setSwapMsg(null);
+      setFixResult(null);
+      await load();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBatchBusy(false);
+    }
+  };
 
   const extendOne = async (row: DraftRow) => {
     setExtendingId(row.orderId);
@@ -186,6 +231,17 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           >
             {onlyBlocked ? t('scm.draft_readiness.k6') : t('scm.draft_readiness.k7')}
           </Button>
+          <Button
+            size='small'
+            variant='outlined'
+            color='success'
+            disabled={batchBusy || (board?.summary.ready ?? 0) === 0}
+            onClick={() => void submitAll()}
+          >
+            {batchBusy
+              ? t('scm.draft_readiness.k31')
+              : t('scm.draft_readiness.k30', { count: board?.summary.ready ?? 0 })}
+          </Button>
         </Stack>
 
         {fixResult ? (
@@ -215,6 +271,33 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                 sx={{ display: 'block', fontSize: 12 }}
               >
                 ✕ {t}
+              </Typography>
+            ))}
+          </Alert>
+        ) : null}
+
+        {batchResult ? (
+          <Alert
+            severity={batchResult.skipped === 0 ? 'success' : 'warning'}
+            sx={{ mb: 1.5, py: 0.5 }}
+            onClose={() => setBatchResult(null)}
+          >
+            <Typography variant='body2' sx={{ fontSize: 13 }}>
+              {batchResult.hint}
+            </Typography>
+            {batchResult.submittedNos.length > 0 ? (
+              <Typography variant='caption' color='success.main' sx={{ display: 'block', fontSize: 12 }}>
+                ✓ {batchResult.submittedNos.join('、')}
+              </Typography>
+            ) : null}
+            {batchResult.skippedDetail.map((d) => (
+              <Typography
+                key={`bs-${d.orderId}`}
+                variant='caption'
+                color='error.main'
+                sx={{ display: 'block', fontSize: 12 }}
+              >
+                ✕ {d.orderNo}：{d.reasons.join('；')}
               </Typography>
             ))}
           </Alert>
@@ -265,6 +348,9 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                   </TableCell>
                   <TableCell align='center' sx={{ width: 126 }}>
                     {t('scm.draft_readiness.k25')}
+                  </TableCell>
+                  <TableCell align='center' sx={{ width: 96 }}>
+                    {t('scm.draft_readiness.k29')}
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -396,6 +482,21 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                           —
                         </Typography>
                       )}
+                    </TableCell>
+                    <TableCell align='center'>
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        color='success'
+                        disabled={!canSubmit(row) || submittingId === row.orderId}
+                        onClick={() => void submitOne(row)}
+                        title={canSubmit(row) ? undefined : t('scm.draft_readiness.k32')}
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                      >
+                        {submittingId === row.orderId
+                          ? t('scm.draft_readiness.k33')
+                          : t('scm.draft_readiness.k29')}
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}

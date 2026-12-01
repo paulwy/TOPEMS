@@ -3804,5 +3804,10 @@
   "scm.draft_fill.k17": "Cancel",
   "scm.draft_fill.k18": "Adding…",
   "scm.draft_fill.k19": "Add to this order",
-  "scm.draft_fill.k20": "Quantity must be greater than 0"
+  "scm.draft_fill.k20": "Quantity must be greater than 0",
+  "scm.draft_readiness.k29": "Submit",
+  "scm.draft_readiness.k30": "Submit ready ({{count}})",
+  "scm.draft_readiness.k31": "Submitting…",
+  "scm.draft_readiness.k32": "Fix the red items first",
+  "scm.draft_readiness.k33": "Submitting…"
 }

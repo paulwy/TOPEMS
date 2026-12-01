@@ -2903,5 +2903,10 @@
   "scm.draft_fill.k17": "取消",
   "scm.draft_fill.k18": "补…",
   "scm.draft_fill.k19": "补进这张单",
-  "scm.draft_fill.k20": "数量要大于 0"
+  "scm.draft_fill.k20": "数量要大于 0",
+  "scm.draft_readiness.k29": "提交",
+  "scm.draft_readiness.k30": "提交可提交的（{{count}}）",
+  "scm.draft_readiness.k31": "提交中…",
+  "scm.draft_readiness.k32": "先按红色项改完再提交",
+  "scm.draft_readiness.k33": "提交…"
 }
