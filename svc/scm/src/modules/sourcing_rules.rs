@@ -182,7 +182,7 @@ pub struct SourcingOverview {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:quote:read"])),
+    security(("BearerAuth" = ["scm:read"])),
     path = "/api/scm/sourcing/rules/overview",
     responses(
         (status = 200, description = "寻源规则概况", body = serde_json::Value),

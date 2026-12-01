@@ -458,7 +458,7 @@ pub async fn receive_inbound_order(
             "#
         ))
         .bind(po_id)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         if let Ok(Some(row)) = detail {
@@ -482,7 +482,7 @@ pub async fn receive_inbound_order(
         ))
         .bind(&name)
         .bind(tenant_bind)
-        .fetch_optional(&mut **txn)
+        .fetch_optional(&mut scope)
         .await;
 
         if let Ok(Some(row)) = matched {

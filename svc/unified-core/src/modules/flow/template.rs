@@ -19,6 +19,9 @@ use uuid::Uuid;
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant_scope::TenantScope;
+use topems_shared_auth::permission::{
+    check_module_permission, ModuleCode, ModulePermission, PermissionAction,
+};
 use topems_shared_core::response::ApiResponse;
 
 const TABLE: &str = "flow.core_workflow_templates";
@@ -184,7 +187,7 @@ pub async fn list_templates(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["unified-core:flow:template:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/templates",
     tag = "Flow-Template",
     request_body = serde_json::Value,
@@ -197,6 +200,15 @@ pub async fn create_template(
     Extension(claims): Extension<Claims>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
+    if let Err(e) = check_module_permission::<Value>(
+        &state.pool,
+        &claims,
+        &ModulePermission::new(ModuleCode::Workflow, PermissionAction::Write),
+    )
+    .await
+    {
+        return e.0;
+    }
     let scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,
@@ -335,7 +347,7 @@ pub async fn get_template(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["unified-core:flow:template:write"])),
+    security(("BearerAuth" = ["workflow:write"])),
     path = "/api/core/flow/templates/{id}",
     tag = "Flow-Template",
     params(
@@ -352,6 +364,15 @@ pub async fn update_template(
     Path(id): Path<String>,
     Json(payload): Json<Value>,
 ) -> ApiResponse<Value> {
+    if let Err(e) = check_module_permission::<Value>(
+        &state.pool,
+        &claims,
+        &ModulePermission::new(ModuleCode::Workflow, PermissionAction::Write),
+    )
+    .await
+    {
+        return e.0;
+    }
     let scope = match scope_of(&claims) {
         Ok(s) => s,
         Err(resp) => return resp,

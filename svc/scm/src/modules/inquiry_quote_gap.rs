@@ -71,7 +71,7 @@ pub struct QuoteGap {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:quote:read"])),
+    security(("BearerAuth" = ["scm:read"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/gap",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     responses(

@@ -558,7 +558,7 @@ pub struct TerminateRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    security(("BearerAuth" = ["scm:approve"])),
     path = "/api/scm/purchase-orders/{id}/terminate",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     request_body = serde_json::Value,

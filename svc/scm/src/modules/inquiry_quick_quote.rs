@@ -95,7 +95,7 @@ pub struct QuickQuoteResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:quote:read"])),
+    security(("BearerAuth" = ["scm:read"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/lines",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     responses(
@@ -164,7 +164,7 @@ pub async fn list_quote_lines(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:quote:write"])),
+    security(("BearerAuth" = ["scm:write"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/quick-quote",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     request_body = serde_json::Value,

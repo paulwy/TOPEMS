@@ -103,7 +103,7 @@ pub fn is_revisable(inquiry_status: &str, awarded_quote_id: Option<Uuid>) -> boo
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:quote:read"])),
+    security(("BearerAuth" = ["scm:read"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     responses(
@@ -218,7 +218,7 @@ pub async fn get_quote_detail(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:quote:write"])),
+    security(("BearerAuth" = ["scm:write"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/replace",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     request_body = serde_json::Value,
@@ -419,7 +419,7 @@ pub async fn replace_quote(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:quote:write"])),
+    security(("BearerAuth" = ["scm:write"])),
     path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/withdraw",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     responses(
