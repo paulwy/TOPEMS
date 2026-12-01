@@ -15,6 +15,7 @@ import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
 import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialog';
 import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrityDialog';
 import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
+import OrderFulfillmentDialog from '@/components/scm/OrderFulfillmentDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -133,6 +134,7 @@ export default function ScmPurchaseOrderPage() {
   const [changeTarget, setChangeTarget] = useState<PurchaseOrder | null>(null);
   const [integrityOpen, setIntegrityOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
+  const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -283,9 +285,17 @@ export default function ScmPurchaseOrderPage() {
                 {i18n.t('scm.allocation_batch.k31', { count: batchAttention })}
               </Alert>
             ) : null}
-            <Stack direction='row' sx={{ justifyContent: 'flex-end', mb: 1 }}>
+            <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mb: 1 }}>
               <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
                 {i18n.t('scm.allocation_batch.k0')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<PackageCheck size={16} />}
+                onClick={() => setFulfillmentOpen(true)}
+              >
+                {i18n.t('scm.order_fulfillment.k39')}
               </Button>
             </Stack>
           </>
@@ -314,6 +324,16 @@ export default function ScmPurchaseOrderPage() {
           void queryClient.invalidateQueries();
         }}
       />
+
+      {fulfillmentOpen ? (
+        <OrderFulfillmentDialog
+          open={fulfillmentOpen}
+          onClose={() => setFulfillmentOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       {batchOpen ? (
         <AllocationBatchDialog open onClose={() => setBatchOpen(false)} />
