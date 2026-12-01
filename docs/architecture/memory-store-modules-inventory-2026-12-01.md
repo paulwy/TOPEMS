@@ -14,9 +14,13 @@
 因此 C2 的零消费 HTTP 入口总数是 **245 + 58 = 303**，不是 58；把范围扩到 portal 全量 365 条路由后，
 零消费的「内存态」端点是 **340 个**（见「全量口径」一节）。
 
-但**模块代码不能当死代码删**：13 个 REST 模块虽然 HTTP 路由无人调用，其函数仍被 GraphQL resolver
-通配导入复用（`use crate::modules::<x>::*;`，`cargo check -p topems-portal` 无 unused-import 警告，
-证明导入确实被使用）。正确的退役档位是「删 HTTP 路由注册、保留模块函数」，而不是整目录删除。
+但**模块代码不能当死代码删**（此结论已于 2026-12-01 被编译器推翻，见下方修正块）：13 个 REST 模块虽然 HTTP 路由无人调用，
+其函数被认为仍被 GraphQL resolver 通配导入复用。正确的退役档位是「删 HTTP 路由注册、保留模块函数」，而不是整目录删除。
+
+> **2026-12-01 修正（编译器定论）**：「被 GraphQL resolver 复用」是**错的**。原依据是 `cargo check` 无 unused-import 警告，
+> 但该判据不成立：这 16 个模块首行带 `#![allow(dead_code)]`，且 `use ...::*;` 这类 glob 导入不受 `unused_imports` 检查。
+> 用 `#[deprecated]` 探针 + 移除后编译两步验证，16 个模块（28,639 行）在 portal crate 内**零使用者**，写入链路全部断开。
+> 证据：`docs/architecture/portal-memory-store-writer-chains-2026-12-01.md`。
 
 ## 盘点表
 
@@ -60,16 +64,18 @@
 3. 全仓字面量命中（如 `portal/deployment-manager`）只有两类来源：模块自身文件里的注释/示例、
    `packages/shared-types/src/generated/openapi.d.ts`（类型投影，不是调用方）。
 
-**GraphQL 复用判定**：`use crate::modules::<m>::*;` 出现在 `graphql_mutation_impls.rs` /
-`graphql_mutation_admin.rs` / `graphql_subscription_impls.rs` / `graphql_query_impls.rs` 等文件。
-未使用通配导入会触发 `unused_imports` 警告，而 `cargo check -p topems-portal` 干净——说明至少有一个符号被真实引用。
+**GraphQL 复用判定（已推翻，勿再引用）**：`use crate::modules::<m>::*;` 确实出现在 `graphql_mutation_impls.rs` /
+`graphql_mutation_admin.rs` / `graphql_subscription_impls.rs` / `graphql_query_impls.rs`。
+但「未使用通配导入会报 unused_imports」是错的——glob 导入不参与该 lint；`cargo check` 干净的另一个原因是
+这 16 个模块首行写着 `#![allow(dead_code)]`。实测：把模块声明与 65 行 glob 导入一起注释掉，
+`cargo check -p topems-portal --all-targets` 仍是 rc=0、零 error、零 warning。
 
 ## 退役档位（修正 C2）
 
 | 层 | 结论 | 依据 |
 |---|---|---|
 | HTTP 路由层（303 端点） | 可退役 | 前端/其他服务引用 0；生产 nginx 全部指向 8099，8063 无入站 |
-| 模块函数（19 模块 / 30,807 行） | 保留 | 13 个被 GraphQL resolver 复用；6 个 `graphql_*` 本身就是 GraphQL 实现 |
+| 模块函数（19 模块 / 30,807 行） | **可删（16 个内存态模块）** | 16 个 Reserved 模块零使用者（编译器定论）；`graphql_*` 与 `schema_versioning` 有活引用，保留 |
 | portal 进程（8063） | 待确认后退役 | 唯一活端点 `/api/portal/graphql` 已由 server 嵌入态覆盖；前置仍是「部署环境无外部直连 8063」 |
 
 删路由的影响面是可评估的：`.route()` 共 311 条 + 对应 handler 包装，`cargo check` 与
@@ -298,9 +304,10 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 ## 未决
 
 1. ~~245 条 `.route()` 的实际删除未执行~~：已完成（见「第三阶段」），路由 401 → 156。
-2. ~~66 条补盘路由~~：已同批删除（见第三阶段）。写入路径已复核四模块（`gateway_monitoring`/`gateway_security`/`schema_versioning` 自循环，
-   `adaptive_execution` 的跨模块命中为 `as_str` 假阳性）；其余 16 个内存态模块的写入链路
-   需要编译器或运行时探针才能定论，文本启发式（`--writers`）已证明不可靠，见上节。
+2. ~~其余 16 个内存态模块的写入链路~~：**已定论（2026-12-01）**。`#[deprecated]` 探针 + 移除后编译双判据：
+   16 个模块零外部使用者，写入链路只剩已删的 311 条 REST 路由；此前「有跨模块调用」与「GraphQL 复用」两条结论
+   都是同名假阳性 + `allow(dead_code)` + glob 导入的组合误判。工具 `scripts/probe-portal-writer-callers.py`，
+   证据 `docs/architecture/portal-memory-store-writer-chains-2026-12-01.md`。处置选项 A（整目录删除）待拍板。
 3. GraphQL 复用边界：删路由后 `cargo check -p topems-portal --all-targets` 零告警，说明模块函数
    与 import 仍被引用；但 `topems-portal` 是 lib crate，`pub fn` 本身不触发 dead_code，
    所以「零告警」只否证了「导入整段失效」，不等于每个 handler 都被 GraphQL 调用。
