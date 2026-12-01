@@ -20,6 +20,7 @@ pub mod data_sync;
 pub mod delivery_appointment_status;
 pub mod delivery_overview;
 pub mod delivery_receipt;
+pub mod delivery_reliability;
 pub mod draft_fix;
 pub mod draft_line_fill;
 pub mod draft_readiness;
@@ -172,6 +173,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inbound_receipt::create_routes())
         .merge(inventory_ledger::create_routes())
         .merge(delivery_receipt::create_routes())
+        .merge(delivery_reliability::create_routes())
         .merge(purchase_order::create_routes())
         .merge(purchase_order_change::create_routes())
         .merge(purchase_order_integrity::create_routes())

@@ -26,6 +26,8 @@ import {
 } from '@mui/material';
 import { CheckCircle, Clock, RefreshCw, Send, Truck } from 'lucide-react';
 import { orderDelayApi } from '@/api/scm/orderDelay';
+import { deliveryReliabilityApi } from '@/api/scm/deliveryReliability';
+import type { ReliabilityBoard, ReliabilityLevel } from '@/api/scm/deliveryReliability';
 import { formatNumber } from '@/utils/format';
 import type { DelayFollowup, DelayLedger, DelayRow } from '@/api/scm/orderDelay';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -36,6 +38,13 @@ interface OrderDelayDialogProps {
   onClose: () => void;
   onChanged?: () => void;
 }
+
+const RELIABILITY_COLOR: Record<ReliabilityLevel, 'success' | 'warning' | 'error' | 'default'> = {
+  reliable: 'success',
+  watch: 'warning',
+  risky: 'error',
+  broken: 'error',
+};
 
 const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info' | 'default'> = {
   critical: 'error',
@@ -74,6 +83,18 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
   const [promiseDate, setPromiseDate] = useState(todayPlus(7));
   const [history, setHistory] = useState<DelayFollowup[]>([]);
   const [busy, setBusy] = useState(false);
+  const [reliability, setReliability] = useState<ReliabilityBoard | null>(null);
+  const [relOnlyRisk, setRelOnlyRisk] = useState(false);
+
+  const loadReliability = async (risk = relOnlyRisk) => {
+    try {
+      const res = await deliveryReliabilityApi.board(risk ? 'risk' : 'all');
+      setReliability(res.data ?? null);
+    } catch {
+      // 交期台账本身仍可用，可靠性区块失败不打断主流程
+      setReliability(null);
+    }
+  };
 
   const load = async (h = horizon) => {
     setLoading(true);
@@ -96,6 +117,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
     if (open) {
       setLastMessage(null);
       void load(horizon);
+      void loadReliability();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -144,6 +166,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
       );
       setTarget(null);
       await load();
+      await loadReliability();
       onChanged?.();
     } catch (err) {
       addNotification({
@@ -177,6 +200,7 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
       );
       setTarget(null);
       await load();
+      await loadReliability();
       onChanged?.();
     } catch (err) {
       addNotification({
@@ -405,6 +429,101 @@ export default function OrderDelayDialog({ open, onClose, onChanged }: OrderDela
             </Table>
           </TableContainer>
         )}
+
+        <Divider sx={{ my: 2 }} />
+        <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+          <Typography variant='subtitle1' sx={{ fontWeight: 600 }}>
+            {t('scm.delivery_reliability.k0')}
+          </Typography>
+          <Box sx={{ flex: 1 }} />
+          <Button
+            size='small'
+            variant={relOnlyRisk ? 'contained' : 'outlined'}
+            onClick={() => {
+              const next = !relOnlyRisk;
+              setRelOnlyRisk(next);
+              void loadReliability(next);
+            }}
+          >
+            {relOnlyRisk ? t('scm.delivery_reliability.k2') : t('scm.delivery_reliability.k1')}
+          </Button>
+        </Stack>
+        {reliability ? (
+          <Stack spacing={1}>
+            <Alert
+              severity={
+                reliability.brokenSuppliers > 0
+                  ? 'error'
+                  : reliability.riskySuppliers > 0
+                    ? 'warning'
+                    : 'success'
+              }
+            >
+              {reliability.hint}
+            </Alert>
+            {reliability.rows.length === 0 ? (
+              <Typography variant='caption' color='text.secondary'>
+                {t('scm.delivery_reliability.k3')}
+              </Typography>
+            ) : (
+              <TableContainer sx={{ overflowX: 'auto' }}>
+                <Table size='small' sx={{ minWidth: 960 }}>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell align='left' sx={{ whiteSpace: 'nowrap', width: 220 }}>{t('scm.delivery_reliability.k4')}</TableCell>
+                      <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 64 }}>{t('scm.delivery_reliability.k5')}</TableCell>
+                      <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 64 }}>{t('scm.delivery_reliability.k6')}</TableCell>
+                      <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 80 }}>{t('scm.delivery_reliability.k7')}</TableCell>
+                      <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 72 }}>{t('scm.delivery_reliability.k8')}</TableCell>
+                      <TableCell align='right' sx={{ whiteSpace: 'nowrap', width: 110 }}>{t('scm.delivery_reliability.k9')}</TableCell>
+                      <TableCell align='left' sx={{ whiteSpace: 'nowrap', width: 110 }}>{t('scm.delivery_reliability.k12')}</TableCell>
+                      <TableCell align='left' sx={{ whiteSpace: 'nowrap' }}>{t('scm.delivery_reliability.k13')}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {reliability.rows.map((r) => (
+                      <TableRow key={r.supplierId ?? r.supplierName} hover>
+                        <TableCell sx={{ whiteSpace: 'nowrap' }}>{r.supplierName}</TableCell>
+                        <TableCell align='right'>{r.trackedOrders}</TableCell>
+                        <TableCell align='right'>{r.overdueOrders}</TableCell>
+                        <TableCell align='right'>{r.overdueRate}%</TableCell>
+                        <TableCell align='right'>{r.maxOverdueDays}</TableCell>
+                        <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                          {r.urgeCount} / {r.promiseCount} / {r.brokenPromises}
+                        </TableCell>
+                        <TableCell>
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            color={RELIABILITY_COLOR[r.level] ?? 'default'}
+                            label={t(`scm.delivery_reliability.level_${r.level}`)}
+                            sx={{ width: 'fit-content' }}
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Stack spacing={0.3}>
+                            <Typography variant='caption'>{r.hint}</Typography>
+                            {r.worstPoNo && r.worstOverdueDays > 0 ? (
+                              <Typography variant='caption' color='text.secondary'>
+                                {t('scm.delivery_reliability.k14', {
+                                  no: r.worstPoNo,
+                                  days: r.worstOverdueDays,
+                                })}
+                              </Typography>
+                            ) : null}
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            )}
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.delivery_reliability.k15')}
+            </Typography>
+          </Stack>
+        ) : null}
       </DialogContent>
       <DialogActions>
         <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
