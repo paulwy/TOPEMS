@@ -18,6 +18,7 @@ pub mod delivery_appointment_status;
 pub mod delivery_overview;
 pub mod delivery_receipt;
 pub mod evaluation_logic;
+pub mod freeze_disposition;
 pub mod inbound_receipt;
 pub mod incoming_inspection;
 pub mod incoming_inspection_status;
@@ -163,6 +164,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(price_anomaly::create_routes())
         .merge(order_delay::create_routes())
         .merge(supplier_quality_alert::create_routes())
+        .merge(freeze_disposition::create_routes())
         .merge(supplier_freeze::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())

@@ -29,6 +29,7 @@ import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 import type { SelectOption } from '@/schemas/dynamicLoaders';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
+import FreezeDispositionDialog from './FreezeDispositionDialog';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -81,6 +82,7 @@ export default function SupplierFreezeDialog({
   const [expectedRelease, setExpectedRelease] = useState(todayPlus(30));
   const [history, setHistory] = useState<FreezeRecord[]>([]);
   const [busy, setBusy] = useState(false);
+  const [dispTarget, setDispTarget] = useState<FreezeRow | null>(null);
 
   const summary = board?.summary;
   const items = useMemo(() => board?.items ?? [], [board]);
@@ -415,6 +417,15 @@ export default function SupplierFreezeDialog({
                     <TableCell>{row.owner ?? '-'}</TableCell>
                     <TableCell align='right'>
                       <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                        {row.inflightOrders > 0 ? (
+                          <Button
+                            size='small'
+                            color='inherit'
+                            onClick={() => setDispTarget(row)}
+                          >
+                            {t('scm.supplier_freeze.k45')}
+                          </Button>
+                        ) : null}
                         <Button
                           size='small'
                           color='inherit'
@@ -600,6 +611,14 @@ export default function SupplierFreezeDialog({
           <Button onClick={() => setMode(null)}>{t('scm.supplier_freeze.k39')}</Button>
         </DialogActions>
       </Dialog>
+
+      <FreezeDispositionDialog
+        open={dispTarget !== null}
+        supplierId={dispTarget?.supplierId ?? ''}
+        supplierName={dispTarget?.supplierName ?? null}
+        onClose={() => setDispTarget(null)}
+        onChanged={() => void load()}
+      />
     </Dialog>
   );
 }
