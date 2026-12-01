@@ -26,6 +26,7 @@ import {
 } from '@mui/material';
 import { semanticSearchApi } from '@/api/master-data/semanticSearch';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -60,17 +61,17 @@ const MasterSemanticSearchPage: React.FC = () => {
       }
     | undefined;
 
-  const { data: searchResp } = useQuery({
+  const searchResultQuery = useQuery({
     queryKey: ['master-sem-search', searchQuery],
     queryFn: () => semanticSearchApi.searchSemantic({ query: searchQuery, limit: 20 }),
     enabled: Boolean(searchQuery),
   });
   const results = useMemo(
     () =>
-      Array.isArray(searchResp?.data)
-        ? (searchResp.data as unknown as Record<string, unknown>[])
+      Array.isArray(searchResultQuery.data)
+        ? (searchResultQuery.data as unknown as Record<string, unknown>[])
         : [],
-    [searchResp]
+    [searchResultQuery]
   );
 
   const { data: subgraphResp } = useQuery({
@@ -187,6 +188,9 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
+        {searchResultQuery.isError && searchResultQuery.isFetched ? (
+          <ErrorState onRetry={() => void searchResultQuery.refetch()} />
+        ) : (
         <TableContainer>
           <Table size='small'>
             <TableHead>
@@ -216,6 +220,7 @@ const MasterSemanticSearchPage: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+        )}
       </Card>
     </Stack>
   );

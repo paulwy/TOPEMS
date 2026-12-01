@@ -31,6 +31,7 @@ import {
 } from '@mui/material';
 import { versioningApi } from '@/api/master-data/versioning';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -77,7 +78,7 @@ const MasterVersioningPage: React.FC = () => {
     strategy: 'auto' as 'auto' | 'manual' | 'ours' | 'theirs',
   });
 
-  const { data: historyResp, isLoading: historyLoading } = useQuery({
+  const historyQuery = useQuery({
     queryKey: ['master-version-history', query, page, pageSize],
     queryFn: () =>
       versioningApi.listHistory(query.entity_type, query.entity_id, {
@@ -86,13 +87,14 @@ const MasterVersioningPage: React.FC = () => {
       }),
     enabled: Boolean(query.entity_type && query.entity_id),
   });
+  const historyLoading = historyQuery.isLoading;
   const history = useMemo(
-    () => ((historyResp?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
-    [historyResp]
+    () => ((historyQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+    [historyQuery]
   );
   const historyTotal = useMemo(
-    () => ((historyResp?.data as ListLike)?.total as number) ?? 0,
-    [historyResp]
+    () => ((historyQuery.data?.data as ListLike)?.total as number) ?? 0,
+    [historyQuery]
   );
 
   const { data: auditResp } = useQuery({
@@ -211,6 +213,10 @@ const MasterVersioningPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
+        {historyQuery.isError && historyQuery.isFetched ? (
+          <ErrorState onRetry={() => void historyQuery.refetch()} />
+        ) : (
+        <>
         <TableContainer>
           <Table size='small'>
             <TableHead>
@@ -276,6 +282,8 @@ const MasterVersioningPage: React.FC = () => {
           }}
           labelRowsPerPage={t('master.versioning.k19')}
         />
+        </>
+        )}
       </Card>
     </>
   );
