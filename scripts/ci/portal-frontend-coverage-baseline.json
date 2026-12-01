@@ -1,14 +1,10 @@
 {
-  "generated_at": "2026-12-01T06:14:05.001Z",
-  "portal_routes": 134,
+  "generated_at": "2026-12-01T06:24:17.655Z",
+  "portal_routes": 72,
   "frontend_refs": 8,
   "covered": 8,
-  "uncovered": 126,
+  "uncovered": 64,
   "groups": {
-    "adaptive-execution": {
-      "total": 13,
-      "covered": 0
-    },
     "announcements": {
       "total": 4,
       "covered": 0
@@ -19,14 +15,6 @@
     },
     "dashboard": {
       "total": 6,
-      "covered": 0
-    },
-    "gateway-monitoring": {
-      "total": 22,
-      "covered": 0
-    },
-    "gateway-security": {
-      "total": 18,
       "covered": 0
     },
     "graphiql": {
@@ -57,10 +45,6 @@
       "total": 4,
       "covered": 0
     },
-    "schema-versioning": {
-      "total": 9,
-      "covered": 0
-    },
     "search": {
       "total": 2,
       "covered": 0
@@ -83,19 +67,6 @@
     }
   },
   "uncovered_routes": [
-    "/api/portal/adaptive-execution/analyze",
-    "/api/portal/adaptive-execution/execute",
-    "/api/portal/adaptive-execution/execution/configure",
-    "/api/portal/adaptive-execution/execution/metrics",
-    "/api/portal/adaptive-execution/execution/profile/:p",
-    "/api/portal/adaptive-execution/optimization/batch",
-    "/api/portal/adaptive-execution/optimization/suggestions",
-    "/api/portal/adaptive-execution/optimize",
-    "/api/portal/adaptive-execution/streams",
-    "/api/portal/adaptive-execution/streams/:p",
-    "/api/portal/adaptive-execution/streams/:p/subscribe",
-    "/api/portal/adaptive-execution/streams/:p/unsubscribe",
-    "/api/portal/adaptive-execution/streams/metrics",
     "/api/portal/announcements",
     "/api/portal/announcements/:p",
     "/api/portal/announcements/:p/pin",
@@ -107,46 +78,6 @@
     "/api/portal/dashboard/quick-access/:p",
     "/api/portal/dashboard/stats",
     "/api/portal/dashboard/unified-todos",
-    "/api/portal/gateway-monitoring/anomalies",
-    "/api/portal/gateway-monitoring/anomaly/detect",
-    "/api/portal/gateway-monitoring/anomaly/model",
-    "/api/portal/gateway-monitoring/anomaly/model/:p",
-    "/api/portal/gateway-monitoring/anomaly/model/:p/train",
-    "/api/portal/gateway-monitoring/anomaly/models",
-    "/api/portal/gateway-monitoring/anomaly/summary",
-    "/api/portal/gateway-monitoring/dashboard",
-    "/api/portal/gateway-monitoring/health",
-    "/api/portal/gateway-monitoring/metric",
-    "/api/portal/gateway-monitoring/metric/:p/history",
-    "/api/portal/gateway-monitoring/metrics",
-    "/api/portal/gateway-monitoring/performance",
-    "/api/portal/gateway-monitoring/slow-queries",
-    "/api/portal/gateway-monitoring/threshold",
-    "/api/portal/gateway-monitoring/thresholds",
-    "/api/portal/gateway-monitoring/trace/:p",
-    "/api/portal/gateway-monitoring/trace/end",
-    "/api/portal/gateway-monitoring/trace/resolver",
-    "/api/portal/gateway-monitoring/trace/start",
-    "/api/portal/gateway-monitoring/traces",
-    "/api/portal/gateway-monitoring/traces/export",
-    "/api/portal/gateway-security/access/:p",
-    "/api/portal/gateway-security/access/evaluate",
-    "/api/portal/gateway-security/access/grant",
-    "/api/portal/gateway-security/access/policies",
-    "/api/portal/gateway-security/access/policy",
-    "/api/portal/gateway-security/access/simulate",
-    "/api/portal/gateway-security/audit/actor/:p",
-    "/api/portal/gateway-security/audit/export",
-    "/api/portal/gateway-security/audit/query",
-    "/api/portal/gateway-security/audit/resource/:p/:p",
-    "/api/portal/gateway-security/audit/summary",
-    "/api/portal/gateway-security/audit/write",
-    "/api/portal/gateway-security/authenticate",
-    "/api/portal/gateway-security/incidents",
-    "/api/portal/gateway-security/permissions/user/:p",
-    "/api/portal/gateway-security/policies",
-    "/api/portal/gateway-security/policies/:p",
-    "/api/portal/gateway-security/validate-token",
     "/api/portal/graphiql",
     "/api/portal/graphql/audit-logs",
     "/api/portal/graphql/cache-version",
@@ -190,15 +121,6 @@
     "/api/portal/quick-actions/:p/execute",
     "/api/portal/quick-actions/:p/favorite",
     "/api/portal/quick-actions/favorites",
-    "/api/portal/schema-versioning/negotiate",
-    "/api/portal/schema-versioning/schema/compare",
-    "/api/portal/schema-versioning/schema/current",
-    "/api/portal/schema-versioning/schema/detect-breaking",
-    "/api/portal/schema-versioning/schema/versions",
-    "/api/portal/schema-versioning/schema/versions/:p",
-    "/api/portal/schema-versioning/schema/versions/:p/rollback",
-    "/api/portal/schema-versioning/versions/:p/deprecate",
-    "/api/portal/schema-versioning/versions/supported",
     "/api/portal/search",
     "/api/portal/search/suggestions",
     "/api/portal/services",

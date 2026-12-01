@@ -1,6 +1,6 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
-//! C2 退役探针（2026-12-01）：`embedded.rs` 删掉 245 条零消费 REST 路由后，
-//! 13 个退役模块的路径必须同时从**路由表**和**对外 OpenAPI 契约**里消失。
+//! C2 退役探针（2026-12-01）：`embedded.rs` 删掉 245 + 66 条零消费 REST 路由后，
+//! 17 个退役模块（245 + 66 条路由）的路径必须同时从**路由表**和**对外 OpenAPI 契约**里消失。
 //!
 //! 两处判据都是运行时构造的，不是文本 grep：
 //! 1. `build_router` 能成功返回——axum 对同一路径重复注册 method 会 panic，
@@ -17,7 +17,7 @@ use topems_portal::shared::AppState;
 use topems_portal::ApiDoc;
 use utoipa::OpenApi;
 
-/// 13 个已退役模块的路径前缀。
+/// 17 个已退役模块的路径前缀（13 + 4 补盘模块）。
 const RETIRED_PREFIXES: &[&str] = &[
     "/api/portal/ai-ops",
     "/api/portal/deep-federation",
@@ -32,6 +32,11 @@ const RETIRED_PREFIXES: &[&str] = &[
     "/api/portal/streaming-processing",
     "/api/portal/subscription-manager",
     "/api/portal/version-control",
+    // 第三批（66 条，2026-12-01 同日）：
+    "/api/portal/adaptive-execution",
+    "/api/portal/gateway-monitoring",
+    "/api/portal/gateway-security",
+    "/api/portal/schema-versioning",
 ];
 
 #[tokio::test]
@@ -50,7 +55,7 @@ async fn router_builds_after_retirement() {
         .max_connections(1)
         .connect_lazy(&dsn)
         .expect("构造惰性连接池失败");
-    build_router(pool.clone(), pool, None, Router::<AppState>::new())
+    let _app = build_router(pool.clone(), pool, None, Router::<AppState>::new())
         .await
         .expect("build_router 失败：路由表自相矛盾（多半是删除后 method 冲突）");
 }
@@ -87,7 +92,7 @@ fn openapi_keeps_live_paths() {
 }
 
 /// 源码守恒：`embedded.rs` 里不得再出现退役前缀的字符串字面量，
-/// 且路由条目数不得超过退役后的 156（新增合法路由请同步上调此常量）。
+/// 且路由条目数不得超过退役后的 90（新增合法路由请同步上调此常量）。
 ///
 /// 这条不是「文本启发式判断调用方」，而是数量守恒——加回任何一条退役路由都会让它红。
 #[test]
@@ -102,7 +107,7 @@ fn embedded_source_has_no_retired_route_literals() {
     }
     let count = src.matches(".route(").count();
     assert!(
-        count <= 156,
-        "路由条目 {count} 条 > 156：退役后又加回了路由，请确认是否应恢复"
+        count <= 90,
+        "路由条目 {count} 条 > 90：退役后又加回了路由，请确认是否应恢复"
     );
 }

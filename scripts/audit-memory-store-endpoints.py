@@ -39,7 +39,7 @@ ROUTE_RE = re.compile(
     re.S,
 )
 
-# 2026-12-01 C2 第三阶段：这 13 个模块的 245 条 HTTP 路由已从 embedded.rs 删除
+# 2026-12-01 C2 第三阶段：这 17 个模块的 311 条 HTTP 路由已从 embedded.rs 删除
 # （模块代码保留，GraphQL 仍在用）。任何人把它们挂回去，--check 必须红——
 # 否则「零消费」断言在端点数为 0 时会退化成空断言。
 RETIRED_PREFIXES = (
@@ -56,6 +56,11 @@ RETIRED_PREFIXES = (
     "/api/portal/streaming-processing",
     "/api/portal/subscription-manager",
     "/api/portal/version-control",
+    # 第三批 66 条（同日）：4 个补盘模块
+    "/api/portal/adaptive-execution",
+    "/api/portal/gateway-monitoring",
+    "/api/portal/gateway-security",
+    "/api/portal/schema-versioning",
 )
 
 # 前端真源码；排除 node_modules 与生成物（openapi.d.ts 只是类型投影，不是消费）
@@ -496,7 +501,7 @@ def main() -> int:
         reused = sum(1 for r in rows if r["verdict"] == "REST·零消费（GraphQL 复用）")
         if dead == 0:
             print(
-                "[MEM-EP] PASS：13 个模块的 REST 路由已全量退役（0 条残留），"
+                "[MEM-EP] PASS：17 个模块的 REST 路由已全量退役（0 条残留），"
                 "模块代码按 GraphQL 复用保留；门禁同时守住「挂回即红」"
             )
         else:

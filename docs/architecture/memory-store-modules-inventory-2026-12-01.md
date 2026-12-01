@@ -72,7 +72,7 @@
 | 模块函数（19 模块 / 30,807 行） | 保留 | 13 个被 GraphQL resolver 复用；6 个 `graphql_*` 本身就是 GraphQL 实现 |
 | portal 进程（8063） | 待确认后退役 | 唯一活端点 `/api/portal/graphql` 已由 server 嵌入态覆盖；前置仍是「部署环境无外部直连 8063」 |
 
-删路由的影响面是可评估的：`.route()` 共 245 条 + 对应 handler 包装，`cargo check` 与
+删路由的影响面是可评估的：`.route()` 共 311 条 + 对应 handler 包装，`cargo check` 与
 `cargo test -p topems-portal` 可验证；`openapi.d.ts` 需要重新生成（当前类型里仍保留这些端点）。
 
 ## 复跑
@@ -89,7 +89,7 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 `--check` 的语义有两条，都是判红条件：
 
 1. 某个 REST 模块出现前端或其他服务调用方——这时该模块不能再按「HTTP 可退役」处置，必须重新评估；
-2. 13 个已退役前缀重新出现在 `embedded.rs`——端点数归 0 后，第一条会退化成空断言，第二条兜住回潮。
+2. 17 个已退役前缀重新出现在 `embedded.rs`——端点数归 0 后，第一条会退化成空断言，第二条兜住回潮。
 
 ## 全量口径（`--all`：portal 全部 365 条路由）
 
@@ -215,24 +215,25 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 365 条路由里，**前端引用 0 条**。唯一一处「其他服务引用」是
 `svc/unified-core/src/routes/mod.rs:14` 的注释（说明 help 已迁到 portal），不是调用。
 
-## 第三阶段：245 条 REST 路由已删除（2026-12-01）
+## 第三阶段：311 条 REST 路由已全部删除（2026-12-01）
 
 结论一节说「正确的退役档位是删 HTTP 路由注册」，本节是执行记录。
 
-**删除范围**：13 个模块、229 个路径、**245 条 `.route()`**（同路径多 method 分开注册，故端点数 245 > 路径数 229）。
+**删除范围**：两批共 **17 个模块、311 条 `.route()`**——第一批 13 个模块 / 229 个路径 / 245 条，
+第二批 4 个补盘模块（`gateway_monitoring` 22、`gateway_security` 19、`adaptive_execution` 15、
+`schema_versioning` 10）/ 66 条。同路径多 method 分开注册，故端点数大于路径数。
 
-- `svc/portal/src/embedded.rs`：`.route()` 从 **401 → 156**，行数 3,095 → 1,870；
+- `svc/portal/src/embedded.rs`：`.route()` 从 **401 → 90**，行数 3,095 → 1,540；
   删除时按 `.route(...)` 括号配对整块移除，连同紧邻上方的 `// METHOD /path — 说明` 注释。
-- `svc/portal/src/openapi.rs`：从 `paths(...)` 注册表移除 **225** 条 handler（317 → 92 条）；
-  另 20 个 handler 本来就没写 utoipa 注解、不在注册表里，无需处理。
+- `svc/portal/src/openapi.rs`：从 `paths(...)` 注册表移除 **265** 条 handler（317 → 52 条）；
+  另 46 个 handler 本来就没写 utoipa 注解、不在注册表里，无需处理。
   交叉核对过：这 245 个 handler **没有一个**同时被保留路由使用，删除不会误伤。
 
-**刻意没删的三类**：
+**刻意没删的两类**：
 
 1. **模块代码**（`svc/portal/src/modules/*.rs`）——13 个模块的函数仍被 `graphql_*.rs` 通配导入复用；
-2. **66 条补盘模块路由**——`gateway_monitoring`(22)、`gateway_security`(19)、`adaptive_execution`(15)、
-   `schema_versioning`(10) 仍在 `embedded.rs` 里，它们同属零消费，但不在本次 245 条范围内，等下一批；
-3. **`openapi.d.ts` 生成物**——仍含 245 条路径键，等下次 `scripts/openapi/generate.sh --extract --with-types`
+2. **66 条补盘模块路由**——已在第二批同批删除，见上方删除范围；
+2. **`openapi.d.ts` 生成物**——仍含这 311 条路径键，等下次 `scripts/openapi/generate.sh --extract --with-types`
    自然消失；当前零消费，不影响任何调用方，故不手改生成物。
 
 **探针**（`svc/portal/tests/retired_routes.rs`，4 项，0.2 秒，不需要数据库）：
@@ -242,13 +243,13 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 | `router_builds_after_retirement` | `build_router` 成功返回 | axum 同路径重复注册 method 会 panic，能构造即路由表自洽 |
 | `openapi_no_longer_advertises_retired_paths` | `ApiDoc::openapi()` 的 `paths` 无 13 前缀 | 这就是 `/api-docs/openapi.json` 的真实输出源 |
 | `openapi_keeps_live_paths` | `/todos`、`/services`、`/announcements` 仍在 | 防一刀切误删 |
-| `embedded_source_has_no_retired_route_literals` | 源码无退役前缀字面量、`.route(` ≤ 156 | 数量守恒：加回一条就红 |
+| `embedded_source_has_no_retired_route_literals` | 源码无 17 个退役前缀字面量、`.route(` ≤ 90 | 数量守恒：加回一条就红 |
 
-反向探针做过：往 `admin_ops_routes` 里插回一条 `/api/portal/ai-ops/cache/cleanup`，第 4 条立刻 FAILED；
-撤销后 4/4 通过。
+反向探针做过两次：插回 `/api/portal/ai-ops/cache/cleanup`（第一批）与
+`/api/portal/gateway-monitoring/dashboard`（第二批），第 4 条均立刻 FAILED；撤销后 4/4 通过。
 
 **门禁同步加固**：`scripts/audit-memory-store-endpoints.py --check` 原来只断言「零消费端点仍然零消费」，
-端点数归 0 后会退化成空断言。现增加退役前缀判定——只要 13 个前缀重新出现在 `embedded.rs`，
+端点数归 0 后会退化成空断言。现增加退役前缀判定——只要 17 个前缀重新出现在 `embedded.rs`，
 直接 `exit 1` 并列出路径。自证 5/5 → **7/7**（新增「挂回判红」「保留路由不误报」两例），
 反向探针实测：注入 → rc=1，撤销 → rc=0。
 
@@ -281,7 +282,7 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 ## 未决
 
 1. ~~245 条 `.route()` 的实际删除未执行~~：已完成（见「第三阶段」），路由 401 → 156。
-2. 写入路径已复核四模块（`gateway_monitoring`/`gateway_security`/`schema_versioning` 自循环，
+2. ~~66 条补盘路由~~：已同批删除（见第三阶段）。写入路径已复核四模块（`gateway_monitoring`/`gateway_security`/`schema_versioning` 自循环，
    `adaptive_execution` 的跨模块命中为 `as_str` 假阳性）；其余 16 个内存态模块的写入链路
    需要编译器或运行时探针才能定论，文本启发式（`--writers`）已证明不可靠，见上节。
 3. GraphQL 复用边界：删路由后 `cargo check -p topems-portal --all-targets` 零告警，说明模块函数
