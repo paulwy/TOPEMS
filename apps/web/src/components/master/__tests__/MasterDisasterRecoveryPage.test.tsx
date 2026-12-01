@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterDisasterRecoveryPage from '../MasterDisasterRecoveryPage';
+import { disasterRecoveryApi } from '@/api/master-data/disasterRecovery';
 
 vi.mock('@/api/master-data/disasterRecovery', () => ({
   disasterRecoveryApi: {
@@ -64,5 +65,16 @@ describe('MasterDisasterRecoveryPage', () => {
     await waitFor(() => {
       expect(screen.getByText('healthy')).toBeInTheDocument();
     });
+  });
+
+  it('shows local ErrorState with retry when recovery points query fails', async () => {
+    vi.mocked(disasterRecoveryApi.listRecoveryPoints).mockRejectedValue(new Error('boom'));
+    renderWithProviders(<MasterDisasterRecoveryPage />);
+    await waitFor(
+      () => {
+        expect(screen.getByText('重试')).toBeInTheDocument();
+      },
+      { timeout: 3000 }
+    );
   });
 });
