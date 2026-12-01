@@ -135,6 +135,8 @@ export class PluginManager {
   // N5: 后端尚未提供 /api/plugin/navigation-config 路由，首访 404 后禁用该请求，
   // 避免每个模块同步时重复发起恒 404 请求并刷控制台；走本地硬编码 fallback。
   private navConfigEndpointAvailable = true;
+  // inflight 去重：首个请求返回前复用同一 Promise，避免并发挂载 / 多菜单条目重复拉取
+  private navConfigFetchPromise: Promise<void> | null = null;
 
   private constructor() {
     this.emitter = new TypedEventEmitter();
@@ -638,47 +640,62 @@ export class PluginManager {
       return;
     }
 
-    try {
-      // 必须用带认证拦截器的 pluginAxios（fetch 无 Authorization 头会 401）
-      // P0/A2：pluginAxios 已是 apiClient.pluginRegistry（baseURL=/api/plugin），
-      // 因此这里写相对路径；共享客户端 returnData:true，返回的即响应体，不再取 .data
-      const result = await pluginAxios.get('/navigation-config');
-
-      if (result?.success && result?.data?.modules) {
-        const nextSignature = PluginManager.computeNavSignature(result.data.modules);
-        const configChanged =
-          !!this.navConfigSignature && this.navConfigSignature !== nextSignature;
-
-        this.navigationConfigCache.clear();
-
-        for (const module of result.data.modules) {
-          if (module.navigation && Array.isArray(module.navigation)) {
-            this.navigationConfigCache.set(module.code, module.navigation);
-          }
-        }
-
-        this.navConfigLastFetch = Date.now();
-        this.navConfigSignature = nextSignature;
-        this.persistNavConfigToStorage();
-        apiLogger.info(
-          '[PluginManager] Navigation config fetched from server:',
-          this.navigationConfigCache.size,
-          'modules',
-          configChanged ? `(signature changed -> ${nextSignature})` : `(signature ${nextSignature})`
-        );
-      }
-    } catch (error) {
-      const err = error as { response?: { status?: number } };
-      if (err?.response?.status === 404) {
-        // N5: 端点不存在，禁用后续请求并静默降级到本地硬编码导航，避免恒 404 控制台噪音
-        this.navConfigEndpointAvailable = false;
-        apiLogger.debug(
-          '[PluginManager] navigation-config endpoint unavailable (404), using local fallback'
-        );
-        return;
-      }
-      apiLogger.warn('[PluginManager] Failed to fetch navigation config, using fallback:', error);
+    // inflight 去重：首个请求返回前复用同一 Promise，避免并发挂载 / 多菜单条目重复发起 GET
+    if (!force && this.navConfigFetchPromise) {
+      return this.navConfigFetchPromise;
     }
+
+    const run = async (): Promise<void> => {
+      try {
+        // 必须用带认证拦截器的 pluginAxios（fetch 无 Authorization 头会 401）
+        // P0/A2：pluginAxios 已是 apiClient.pluginRegistry（baseURL=/api/plugin），
+        // 因此这里写相对路径；共享客户端 returnData:true，返回的即响应体，不再取 .data
+        const result = await pluginAxios.get('/navigation-config');
+
+        if (result?.success && result?.data?.modules) {
+          const nextSignature = PluginManager.computeNavSignature(result.data.modules);
+          const configChanged =
+            !!this.navConfigSignature && this.navConfigSignature !== nextSignature;
+
+          this.navigationConfigCache.clear();
+
+          for (const module of result.data.modules) {
+            if (module.navigation && Array.isArray(module.navigation)) {
+              this.navigationConfigCache.set(module.code, module.navigation);
+            }
+          }
+
+          this.navConfigLastFetch = Date.now();
+          this.navConfigSignature = nextSignature;
+          this.persistNavConfigToStorage();
+          apiLogger.info(
+            '[PluginManager] Navigation config fetched from server:',
+            this.navigationConfigCache.size,
+            'modules',
+            configChanged ? `(signature changed -> ${nextSignature})` : `(signature ${nextSignature})`
+          );
+        }
+      } catch (error) {
+        const err = error as { response?: { status?: number } };
+        if (err?.response?.status === 404) {
+          // N5: 端点不存在，禁用后续请求并静默降级到本地硬编码导航，避免恒 404 控制台噪音
+          this.navConfigEndpointAvailable = false;
+          apiLogger.debug(
+            '[PluginManager] navigation-config endpoint unavailable (404), using local fallback'
+          );
+          return;
+        }
+        apiLogger.warn('[PluginManager] Failed to fetch navigation config, using fallback:', error);
+      }
+    };
+
+    const promise = run().finally(() => {
+      this.navConfigFetchPromise = null;
+    });
+    if (!force) {
+      this.navConfigFetchPromise = promise;
+    }
+    return promise;
   }
 
   private async generateNavItems(pluginCode: string): Promise<NavItemConfig[]> {
