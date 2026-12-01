@@ -372,7 +372,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                 }}
               />
 
-              {!isRegister && (
+              {isRegister && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
                     <Box
@@ -380,7 +380,7 @@ const LoginPage: React.FC<LoginPageProps> = ({}) => {
                         width: 8,
                         height: 8,
                         borderRadius: '50%',
-                        bgcolor: form.watch('password')?.match(/[A-Z]/)
+                        bgcolor: form.watch('password')?.match(/[a-z]/)
                           ? 'success.dark'
                           : 'grey.200',
                       }}
