@@ -3924,3 +3924,10 @@ pending_forward_patches:
     effect: "scm.supplier_freeze_records 增列 source（manual/cert_escalation 冻结来源）/ source_ref（来源催办单 id）+ 1 部分索引（source_ref 非空）；T105 冻结来源追溯与在途提示"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、CREATE INDEX IF NOT EXISTS"
     note: "2026-12-01 补登记：T105 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000069"
+    file: "database/migrations/20261202000069_scm_supplier_block_events.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T108 前向补丁待 apply-forward"
+    effect: "新建 scm.supplier_block_events（冻结/拉黑期间下单拦截留痕：supplier/block_kind/block_level/requester/item_count/total_amount/source_page/occurred_at）+ 2 索引（tenant_id+occurred_at、supplier_id+occurred_at）+ RLS 租户隔离策略；T108 拦截事件事后复盘与解冻优先级评估"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T108 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
