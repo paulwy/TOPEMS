@@ -25,13 +25,23 @@
 只判「形态」不判「对错」——内存缓存本身是合法设计，这里的用途是**冻结现状、
 阻止继续新增**，不是要求存量改造。是否改造由 C2 的退役决策决定。
 
+2026-12-01 状态
+---------------
+16 个内存态模块（28,639 行）已按方案 A 整目录删除，编译器双判据证明零使用者
+（见 docs/architecture/portal-memory-store-writer-chains-2026-12-01.md）。基线因此
+拆成两段：`modules` = 现存 6 个 `graphql_*`（仍冻结行数），`deleted` = 已删 16 个
+（保留原行数/锁数，作为回流判据的指纹）。gate 的三条判据：
+  1. 现存模块出现未登记新增 → FAIL
+  2. `deleted` 里的模块文件重新出现 → FAIL（回流，需显式评估并改基线）
+  3. 现存模块行数/锁数超基线 → 由 --json 观察，不阻断
+
 用法
 ----
   python3 scripts/audit-portal-memory-store.py             # 打印摘要
   python3 scripts/audit-portal-memory-store.py --json      # 机读
   python3 scripts/audit-portal-memory-store.py --write-baseline
-  python3 scripts/audit-portal-memory-store.py --gate      # 新增模块即 FAIL
-  python3 scripts/audit-portal-memory-store.py --selftest  # 三态自证
+  python3 scripts/audit-portal-memory-store.py --gate      # 新增模块 / 已删模块回流即 FAIL
+  python3 scripts/audit-portal-memory-store.py --selftest  # 六态自证（含 gate 三态）
 """
 
 import argparse
@@ -113,13 +123,39 @@ def selftest():
         bad = [c for c in checks if not c[1]]
         for name, ok, detail in checks:
             print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"  实际={detail}"))
+        # gate 三态：正常 / 已删模块回流 / 新增未登记
+        base = {"modules": {"graphql_x": {"lines": 1, "locks": 1}}, "deleted": {"ghost": {"deleted_on": "2026-12-01"}}}
+        g_ok = gate_verdict({"graphql_x": {"lines": 1, "locks": 1}}, base)
+        g_back = gate_verdict({"graphql_x": {"lines": 1, "locks": 1}, "ghost": {"lines": 2, "locks": 2}}, base)
+        g_add = gate_verdict({"graphql_x": {"lines": 1, "locks": 1}, "newbie": {"lines": 2, "locks": 2}}, base)
+        checks += [
+            ("gate 放行已登记模块", g_ok[0] and g_ok[1] == "pass", g_ok),
+            ("gate 判出已删模块回流", (not g_back[0]) and g_back[1] == "backflow", g_back),
+            ("gate 判出新增未登记模块", (not g_add[0]) and g_add[1] == "added", g_add),
+        ]
+        bad = [c for c in checks if not c[1]]
+        for name, ok, detail in checks[len(checks) - 3:]:
+            print(("  ok   " if ok else "  FAIL ") + name + ("" if ok else f"  实际={detail}"))
         if bad:
             print("SELFTEST FAIL")
             return 1
-        print("SELFTEST PASS（3 态：内存态 / 有 SQL / 无锁）")
+        print("SELFTEST PASS（6 态：内存态 / 有 SQL / 无锁 / gate 放行 / 回流 / 新增）")
         return 0
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def gate_verdict(found, base):
+    """返回 (ok, kind, detail)。kind: pass / backflow / added。"""
+    known = set((base.get("modules") or {}).keys())
+    deleted = set((base.get("deleted") or {}).keys())
+    back = sorted(deleted & set(found))
+    added = sorted(set(found) - known - deleted)
+    if back:
+        return False, "backflow", back
+    if added:
+        return False, "added", added
+    return True, "pass", sorted(known - set(found))
 
 
 def main():
@@ -150,8 +186,16 @@ def main():
 
     if args.write_baseline:
         os.makedirs(os.path.dirname(BASELINE), exist_ok=True)
+        deleted = {}
+        if os.path.exists(BASELINE):
+            with open(BASELINE, encoding="utf-8") as f:
+                deleted = (json.load(f).get("deleted") or {})
+        payload = dict(summary)
+        if deleted:
+            payload["deleted"] = deleted
+            payload["deleted_count"] = len(deleted)
         with open(BASELINE, "w", encoding="utf-8") as f:
-            json.dump(summary, f, ensure_ascii=False, indent=2, sort_keys=True)
+            json.dump(payload, f, ensure_ascii=False, indent=2, sort_keys=True)
             f.write("\n")
         print(f"[C2] 基线已写入 {os.path.relpath(BASELINE, args.root)}")
 
@@ -162,15 +206,23 @@ def main():
         with open(BASELINE, encoding="utf-8") as f:
             base = json.load(f)
         known = set((base.get("modules") or {}).keys())
-        added = sorted(set(found) - known)
-        removed = sorted(known - set(found))
-        if added:
-            print(f"[C2][Gate] FAIL：新增 {len(added)} 个内存态模块")
-            for a in added:
+        ok, kind, detail = gate_verdict(found, base)
+        if kind == "backflow":
+            print(f"[C2][Gate] FAIL：{len(detail)} 个已删模块回流")
+            for name in detail:
+                v = found[name]
+                print(f"  + {name}  {v['lines']} 行 / {v['locks']} 处锁")
+            print("  这 16 个模块已于 2026-12-01 删除（编译器证明零使用者）。确要重新启用：")
+            print("  从 git 历史取回文件、恢复 pub mod 与 graphql 导入、把该模块从基线 deleted 段移回 modules 段，")
+            print("  并在 docs/architecture/portal-memory-store-writer-chains-2026-12-01.md 说明为什么它现在有调用方。")
+            return 1
+        if kind == "added":
+            print(f"[C2][Gate] FAIL：新增 {len(detail)} 个内存态模块")
+            for a in detail:
                 print(f"  + {a}  {found[a]['lines']} 行 / {found[a]['locks']} 处锁")
             print("  接数据库再接路由；确属缓存则改名并在此登记")
             return 1
-        note = f"，本次减少 {len(removed)} 个（{', '.join(removed[:5])}）" if removed else ""
+        note = f"，较基线减少 {len(detail)} 个" if detail else ""
         print(
             f"[C2][Gate] PASS：内存态模块 {summary['module_count']} 个"
             f"（基线 {len(known)}）{note}"

@@ -853,11 +853,12 @@ pre-push:
       glob: '{svc/portal/src/**,apps/web/src/api/**,scripts/audit-portal-frontend-coverage.mjs,scripts/ci/portal-frontend-coverage-baseline.json}'
       run: node scripts/audit-portal-frontend-coverage.mjs --gate
 
-    # [Gate PORTAL-MEMORY-STORE] portal 内存态模块（C2 补充）：19 个模块名义上承接持久化 /
+    # [Gate PORTAL-MEMORY-STORE] portal 内存态模块（C2 补充）：曾 19 个模块名义上承接持久化 /
     # 流式 / 实时订阅 / 联邦编排 / 版本控制，实现全是进程内 Mutex<HashMap>、0 处 SQL，
-    # 对应表已于 20261202000025 整体归档为 _deprecated_*。这不是风格问题——「persisted_query」
-    # 重启即丢、多实例不共享，C2 把它记成「未接前端待排期」会掩盖真实原因。门禁只冻结存量
-    # （19 个基线），新增同类模块即 FAIL；是否改造由 C2 退役决策定。
+    # 对应表已于 20261202000025 整体归档为 _deprecated_*。2026-12-01 其中 16 个（28,639 行）
+    # 已整目录删除（编译器双判据证明零使用者），现存 6 个 graphql_*。门禁三条：现存新增即 FAIL、
+    # 已删 16 个回流即 FAIL、现存行数超基线只观察。证据见
+    # docs/architecture/portal-memory-store-writer-chains-2026-12-01.md。
     portal-memory-store:
       tags: backend
       glob: '{svc/portal/src/modules/**,scripts/audit-portal-memory-store.py,scripts/ci/portal-memory-store-baseline.json}'
