@@ -29,8 +29,10 @@ use axum::{
 
 /// V69.4：从空壳 Router::new() 补全为 52 个 handler 全量注册
 /// 路由按资源域分组，每组统一套 auth + permission 中间件
-/// 路由前缀：BFF(:8099) 直接 merge 模块路由（不再 nest），需自带 `/api`；
-/// 独立进程由 `build_application` 做 `nest("/api", …)`，故传空串。
+/// 路由表一律写死 `/plugin/...` 字面量——静态可提取，契约门禁不再需要白名单。
+/// 前缀由本函数末尾统一 nest 一次：
+///   - BFF(:8099) 传 `"/api"`，得到 `/api/plugin/...`，直接 merge 不重复 nest；
+///   - 独立进程传空串，`build_application` 再 `nest("/api", …)`。
 pub fn create_routes() -> Router<AppState> {
     create_routes_with_prefix("/api")
 }
@@ -44,27 +46,27 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Marketplace (read-only) ---
     let marketplace_read = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/marketplace"),
+            "/plugin/marketplace",
             get(marketplace::get_marketplace_summary),
         )
         .route(
-            &(prefix.to_string() + "/plugin/marketplace/list"),
+            "/plugin/marketplace/list",
             get(marketplace::list_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugin/marketplace/categories"),
+            "/plugin/marketplace/categories",
             get(marketplace::list_categories),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{code}"),
+            "/plugin/plugins/{code}",
             get(marketplace::get_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_id}/versions"),
+            "/plugin/plugins/{plugin_id}/versions",
             get(marketplace::get_plugin_versions),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_id}/reviews"),
+            "/plugin/plugins/{plugin_id}/reviews",
             get(marketplace::get_plugin_reviews),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -74,27 +76,27 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Runtime (management) ---
     let runtime = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/runtime/list"),
+            "/plugin/runtime/list",
             get(runtime::list_plugins_with_status),
         )
         .route(
-            &(prefix.to_string() + "/plugin/runtime/{code}/status"),
+            "/plugin/runtime/{code}/status",
             get(runtime::get_plugin_status),
         )
         .route(
-            &(prefix.to_string() + "/plugin/runtime/{code}/register"),
+            "/plugin/runtime/{code}/register",
             post(runtime::register_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/runtime/{code}/unregister"),
+            "/plugin/runtime/{code}/unregister",
             post(runtime::unregister_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/runtime/{code}/status"),
+            "/plugin/runtime/{code}/status",
             post(runtime::update_plugin_status),
         )
         .route(
-            &(prefix.to_string() + "/plugin/navigation-config"),
+            "/plugin/navigation-config",
             get(runtime::get_navigation_config),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -104,19 +106,19 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Tenant plugins ---
     let tenant_read = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/plugins"),
+            "/plugin/tenant/{tenant_id}/plugins",
             get(tenant_plugins::list_tenant_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/my/plugins"),
+            "/plugin/tenant/my/plugins",
             get(tenant_plugins::list_my_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/available"),
+            "/plugin/tenant/{tenant_id}/available",
             get(tenant_plugins::get_available_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugins/my"),
+            "/plugins/my",
             get(tenant_plugins::list_my_plugins),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -125,35 +127,35 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
 
     let tenant_write = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/install"),
+            "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/install",
             post(tenant_plugins::install_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/uninstall"),
+            "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/uninstall",
             post(tenant_plugins::uninstall_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/activate"),
+            "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/activate",
             post(tenant_plugins::activate_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/deactivate"),
+            "/plugin/tenant/{tenant_id}/plugins/{plugin_code}/deactivate",
             post(tenant_plugins::deactivate_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/my/plugins/{plugin_code}/install"),
+            "/plugin/tenant/my/plugins/{plugin_code}/install",
             post(tenant_plugins::install_my_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/my/plugins/{plugin_code}/uninstall"),
+            "/plugin/tenant/my/plugins/{plugin_code}/uninstall",
             post(tenant_plugins::uninstall_my_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/my/plugins/{plugin_code}/activate"),
+            "/plugin/tenant/my/plugins/{plugin_code}/activate",
             post(tenant_plugins::activate_my_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/tenant/my/plugins/{plugin_code}/deactivate"),
+            "/plugin/tenant/my/plugins/{plugin_code}/deactivate",
             post(tenant_plugins::deactivate_my_plugin),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -163,27 +165,27 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Dev / plugin owner (publish, upload) ---
     let dev = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/dev/plugins"),
+            "/plugin/dev/plugins",
             post(tenant_plugins::upload_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/dev/plugins/{code}"),
+            "/plugin/dev/plugins/{code}",
             put(tenant_plugins::update_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/dev/plugins/{code}/publish"),
+            "/plugin/dev/plugins/{code}/publish",
             post(tenant_plugins::publish_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/dev/plugins/{code}/unpublish"),
+            "/plugin/dev/plugins/{code}/unpublish",
             post(tenant_plugins::unpublish_plugin),
         )
         .route(
-            &(prefix.to_string() + "/plugin/dev/plugins/{plugin_code}/versions"),
+            "/plugin/dev/plugins/{plugin_code}/versions",
             post(tenant_plugins::upload_plugin_version),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_id}/reviews"),
+            "/plugin/plugins/{plugin_id}/reviews",
             post(marketplace::create_review),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -193,20 +195,19 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Versioning ---
     let versioning_routes = Router::new()
         .route(
-            &(prefix.to_string()
-                + "/plugin/plugins/{plugin_code}/versions/compare/{from_version}/{to_version}"),
+            "/plugin/plugins/{plugin_code}/versions/compare/{from_version}/{to_version}",
             get(versioning::compare_plugin_versions),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/updates"),
+            "/plugin/plugins/{plugin_code}/updates",
             get(versioning::check_plugin_updates),
         )
         .route(
-            &(prefix.to_string() + "/plugin/updates/check-all"),
+            "/plugin/updates/check-all",
             get(versioning::check_all_updates),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/rollback/{target_version}"),
+            "/plugin/plugins/{plugin_code}/rollback/{target_version}",
             post(versioning::rollback_plugin_version),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -216,19 +217,19 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Upgrade workflow ---
     let upgrade_routes = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/upgrade"),
+            "/plugin/plugins/{plugin_code}/upgrade",
             post(upgrade_workflow::start_plugin_upgrade),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/verify/{version}"),
+            "/plugin/plugins/{plugin_code}/verify/{version}",
             post(upgrade_workflow::verify_plugin_version),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/tasks/{task_id}"),
+            "/plugin/upgrade/tasks/{task_id}",
             get(upgrade_workflow::get_upgrade_task_status),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/tasks"),
+            "/plugin/upgrade/tasks",
             get(upgrade_workflow::list_upgrade_tasks),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -238,31 +239,31 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Automated upgrade ---
     let auto_upgrade_routes = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/upgrade-schedule"),
+            "/plugin/plugins/{plugin_code}/upgrade-schedule",
             get(automated_upgrade::get_upgrade_schedule),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/upgrade-schedule"),
+            "/plugin/plugins/{plugin_code}/upgrade-schedule",
             put(automated_upgrade::configure_upgrade_schedule),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/queue"),
+            "/plugin/upgrade/queue",
             get(automated_upgrade::get_upgrade_queue),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/queue"),
+            "/plugin/upgrade/queue",
             post(automated_upgrade::add_to_upgrade_queue),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/queue/{item_id}"),
+            "/plugin/upgrade/queue/{item_id}",
             post(automated_upgrade::cancel_upgrade_queue_item),
         )
         .route(
-            &(prefix.to_string() + "/plugin/upgrade/batch"),
+            "/plugin/upgrade/batch",
             post(automated_upgrade::batch_upgrade),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/upgrade-history"),
+            "/plugin/plugins/{plugin_code}/upgrade-history",
             get(automated_upgrade::get_upgrade_history),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -272,19 +273,19 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // --- Reviews & stats ---
     let reviews_routes = Router::new()
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/reviews-by-code"),
+            "/plugin/plugins/{plugin_code}/reviews-by-code",
             get(reviews_stats::get_plugin_reviews_by_code),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/statistics"),
+            "/plugin/plugins/{plugin_code}/statistics",
             get(reviews_stats::get_plugin_statistics),
         )
         .route(
-            &(prefix.to_string() + "/plugin/reviews/statistics"),
+            "/plugin/reviews/statistics",
             get(reviews_stats::get_review_statistics),
         )
         .route(
-            &(prefix.to_string() + "/plugin/plugins/{plugin_code}/download-history"),
+            "/plugin/plugins/{plugin_code}/download-history",
             get(reviews_stats::get_download_history),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -295,15 +296,15 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // Batch40: split read/write and attach permission middleware (was bare auth-only)
     let simple_api_read = Router::new()
         .route(
-            &(prefix.to_string() + "/plugins/installed"),
+            "/plugins/installed",
             get(simple_api::list_installed_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugins/tenant-installed"),
+            "/plugins/tenant-installed",
             get(simple_api::list_tenant_installed_plugins),
         )
         .route(
-            &(prefix.to_string() + "/plugins/{plugin_code}/details"),
+            "/plugins/{plugin_code}/details",
             get(simple_api::get_plugin_details),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -312,19 +313,19 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
 
     let simple_api_write = Router::new()
         .route(
-            &(prefix.to_string() + "/plugins/{plugin_code}/install"),
+            "/plugin/plugins/{plugin_code}/install",
             post(simple_api::install_plugin_simple),
         )
         .route(
-            &(prefix.to_string() + "/plugins/{plugin_code}/uninstall"),
+            "/plugin/plugins/{plugin_code}/uninstall",
             post(simple_api::uninstall_plugin_simple),
         )
         .route(
-            &(prefix.to_string() + "/plugins/{plugin_code}/enable"),
+            "/plugin/plugins/{plugin_code}/enable",
             post(simple_api::enable_plugin_simple),
         )
         .route(
-            &(prefix.to_string() + "/plugins/{plugin_code}/disable"),
+            "/plugin/plugins/{plugin_code}/disable",
             post(simple_api::disable_plugin_simple),
         )
         .layer(axum::middleware::from_fn(require_permission(
@@ -337,14 +338,14 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
     // after B2 rename admin:plugin:*; never routed to in practice, scan-only) ---
     let plugin_prefix_marker = Router::new()
         .route(
-            &(prefix.to_string() + "/plugins/internal/marker"),
+            "/plugins/internal/marker",
             get(|| async { "ok" }),
         )
         .layer(axum::middleware::from_fn(require_permission(
             "plugin-registry:dashboard:read",
         )));
 
-    marketplace_read
+    let all = marketplace_read
         .merge(runtime)
         .merge(tenant_read)
         .merge(tenant_write)
@@ -354,5 +355,13 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
         .merge(auto_upgrade_routes)
         .merge(reviews_routes)
         .merge(simple_api_routes)
-        .merge(plugin_prefix_marker)
+        .merge(plugin_prefix_marker);
+
+    // 路由表全部写死为 `/plugin/...`（静态可分析，契约门禁能直接提取）；
+    // 前缀只在此处一次性拼上，不再逐条字符串拼接。
+    if prefix.is_empty() {
+        all
+    } else {
+        Router::new().nest(prefix, all)
+    }
 }
