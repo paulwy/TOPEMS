@@ -38,6 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_order_delay_followups_action
     ON scm.order_delay_followups (tenant_id, action, status) WHERE deleted_at IS NULL;
 
 ALTER TABLE scm.order_delay_followups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.order_delay_followups FORCE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS rls_tenant_isolation ON scm.order_delay_followups;
 CREATE POLICY rls_tenant_isolation ON scm.order_delay_followups
@@ -51,3 +52,6 @@ CREATE POLICY rls_tenant_isolation ON scm.order_delay_followups
     );
 
 COMMENT ON TABLE scm.order_delay_followups IS '采购订单交期催办与改期记录（T89）';
+
+-- 授权补齐（§8 标准四项：ENABLE + FORCE + policy + grant）
+GRANT SELECT, INSERT, UPDATE, DELETE ON scm.order_delay_followups TO topems_app;
