@@ -48,6 +48,7 @@ pub mod material_order;
 pub mod mrp;
 pub mod mrp_plan;
 pub mod mrp_suggestion_coverage;
+pub mod mrp_suggestion_order;
 pub mod mrp_suggestion_status;
 pub mod openapi;
 pub mod order_delay;
@@ -204,6 +205,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(draft_line_fill::create_routes())
         .merge(draft_submit::create_routes())
         .merge(supplier_consistency::create_routes())
+        .merge(mrp_suggestion_order::create_routes())
         .merge(supplier_profile::create_routes())
         .merge(supplier_workspace::create_routes())
         .merge(mrp::create_routes())

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, X, ShoppingCart, CheckCircle, ShieldAlert } from 'lucide-react';
+import { Check, X, ShoppingCart, CheckCircle, Layers, ShieldAlert } from 'lucide-react';
 import { Box, Button } from '@mui/material';
 
 import CrudPage from '@/components/templates/CrudPage';
@@ -11,6 +11,7 @@ import { ConfirmDialog } from '@topems/shared-components';
 
 import { mrpSuggestionSchema, mrpMaterialSummarySchema } from '@/schemas/scm';
 import MrpCoverageDialog from '@/components/scm/MrpCoverageDialog';
+import MrpSuggestionOrderDialog from '@/components/scm/MrpSuggestionOrderDialog';
 import { scmApi } from '@/api/scm';
 import type {
   MrpSuggestion,
@@ -87,6 +88,8 @@ const MrpSuggestionPage: React.FC = () => {
   const planId = searchParams.get('plan_id') || '';
   const { addNotification } = useNotificationStore();
   const [coverageOpen, setCoverageOpen] = useState(false);
+  // T126：建议不该只是列表——按物料聚成一料一单，直接落草稿采购单
+  const [orderOpen, setOrderOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const queryClient = useQueryClient();
 
@@ -303,7 +306,15 @@ const MrpSuggestionPage: React.FC = () => {
         extraQueryParams={planId ? { plan_id: planId } : undefined}
         tabs={tabs}
         headerContent={
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 1 }}>
+            <Button
+              size='small'
+              variant='contained'
+              startIcon={<Layers size={16} />}
+              onClick={() => setOrderOpen(true)}
+            >
+              {i18n.t('scm.mrp_suggestion_order.k0')}
+            </Button>
             <Button
               size='small'
               variant='outlined'
@@ -315,6 +326,16 @@ const MrpSuggestionPage: React.FC = () => {
           </Box>
         }
       />
+
+      {orderOpen ? (
+        <MrpSuggestionOrderDialog
+          open={orderOpen}
+          onClose={() => setOrderOpen(false)}
+          onDone={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       {coverageOpen ? (
         <MrpCoverageDialog
