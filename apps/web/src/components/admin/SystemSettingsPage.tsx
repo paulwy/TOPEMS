@@ -14,6 +14,7 @@ import {
   Toggle,
 } from '@/components/ui';
 import type { Toast } from '@/components/ui';
+import { ErrorState } from '@/components/ui/feedback';
 import { systemSettingApi } from '@/api/admin/systemSetting';
 import { useTranslation } from 'react-i18next';
 
@@ -476,7 +477,7 @@ const SystemSettingsPage: React.FC = () => {
           {isLoading ? (
             <div className={styles.il3}>{t('admin.system_settings_page.loading')}</div>
           ) : error ? (
-            <div className={styles.il4}>{t('admin.system_settings_page.load_failed_default')}</div>
+            <ErrorState onRetry={() => void refetch()} />
           ) : (
             renderTabContent()
           )}

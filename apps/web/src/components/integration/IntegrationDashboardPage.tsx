@@ -26,6 +26,7 @@ import {
   type RecentItem,
 } from '@/components/templates';
 import { INTEGRATION_PATHS } from '@/module-configs/integration/config';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { integrationApi } from '@/api/integration';
 import type { IntegrationSyncStats } from '@/api/integration';
@@ -250,6 +251,19 @@ export const IntegrationDashboardPage: React.FC = () => {
       })),
     [eventsQuery.data, navigate]
   );
+
+  if (statsQuery.isError) {
+    return (
+      <ErrorState
+        onRetry={() => {
+          void statsQuery.refetch();
+          void connectionsQuery.refetch();
+          void eventsQuery.refetch();
+          void historyQuery.refetch();
+        }}
+      />
+    );
+  }
 
   return (
     <DashboardTemplate
