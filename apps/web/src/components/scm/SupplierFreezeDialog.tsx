@@ -1,0 +1,605 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  MenuItem,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { CheckCircle, RefreshCw, ShieldOff, ShieldCheck } from 'lucide-react';
+import { supplierFreezeApi } from '@/api/scm/supplierFreeze';
+import type { FreezeBoard, FreezeRecord, FreezeRow } from '@/api/scm/supplierFreeze';
+import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
+import type { SelectOption } from '@/schemas/dynamicLoaders';
+import { useNotificationStore } from '@/store/notificationStore';
+import { useTranslation } from 'react-i18next';
+
+interface SupplierFreezeDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onChanged?: () => void;
+}
+
+const LEVEL_COLOR: Record<string, 'error' | 'warning' | 'info'> = {
+  blacklist: 'error',
+  suspended: 'warning',
+  caution: 'info',
+};
+
+const money = (v?: number | null) =>
+  v === null || v === undefined
+    ? '-'
+    : `¥${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+const todayPlus = (days: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+/**
+ * 供应商冻结与解冻管控（T90）
+ *
+ * 评估分与质量预警给出的结论，到这里才能落地成动作：冻结一家供应商后，
+ * 期间新建采购订单会被后端直接拦下（观察级只提示不拦），解冻后恢复原状态。
+ * 台账同时给出在途订单数与在途金额，冻结前先看清代价。
+ */
+export default function SupplierFreezeDialog({
+  open,
+  onClose,
+  onChanged,
+}: SupplierFreezeDialogProps) {
+  const { t } = useTranslation('scm');
+  const { addNotification } = useNotificationStore();
+  const [board, setBoard] = useState<FreezeBoard | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [lastMessage, setLastMessage] = useState<string | null>(null);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [mode, setMode] = useState<'freeze' | 'unfreeze' | 'history' | null>(null);
+  const [target, setTarget] = useState<FreezeRow | null>(null);
+  const [options, setOptions] = useState<SelectOption[]>([]);
+  const [supplier, setSupplier] = useState<SelectOption | null>(null);
+  const [level, setLevel] = useState('suspended');
+  const [reason, setReason] = useState('');
+  const [owner, setOwner] = useState('李采购');
+  const [expectedRelease, setExpectedRelease] = useState(todayPlus(30));
+  const [history, setHistory] = useState<FreezeRecord[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  const summary = board?.summary;
+  const items = useMemo(() => board?.items ?? [], [board]);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const res = await supplierFreezeApi.board();
+      setBoard(res.data ?? null);
+    } catch (err) {
+      addNotification({
+        type: 'error',
+        message: t('scm.supplier_freeze.k2', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open) {
+      setLastMessage(null);
+      setErrorText(null);
+      void load();
+      void loadScmSupplierOptions()
+        .then(setOptions)
+        .catch(() => setOptions([]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const levelLabel = (v?: string | null) => {
+    switch (v) {
+      case 'caution':
+        return t('scm.supplier_freeze.k20');
+      case 'blacklist':
+        return t('scm.supplier_freeze.k22');
+      case 'suspended':
+        return t('scm.supplier_freeze.k21');
+      default:
+        return v ?? '-';
+    }
+  };
+
+  const openFreeze = () => {
+    setTarget(null);
+    setSupplier(null);
+    setLevel('suspended');
+    setReason('');
+    setOwner('李采购');
+    setExpectedRelease(todayPlus(30));
+    setErrorText(null);
+    setMode('freeze');
+  };
+
+  const openUnfreeze = (row: FreezeRow) => {
+    setTarget(row);
+    setReason('');
+    setOwner(row.owner ?? '李采购');
+    setErrorText(null);
+    setMode('unfreeze');
+  };
+
+  const openHistory = async (row: FreezeRow) => {
+    setTarget(row);
+    setMode('history');
+    setHistory([]);
+    try {
+      const res = await supplierFreezeApi.history(row.supplierId);
+      setHistory(res.data?.items ?? []);
+    } catch {
+      setHistory([]);
+    }
+  };
+
+  const submitFreeze = async () => {
+    if (!supplier) {
+      setErrorText(t('scm.supplier_freeze.k30'));
+      return;
+    }
+    if (!reason.trim()) {
+      setErrorText(t('scm.supplier_freeze.k31'));
+      return;
+    }
+    setBusy(true);
+    setErrorText(null);
+    try {
+      const res = await supplierFreezeApi.freeze(supplier.value, {
+        level,
+        reason: reason.trim(),
+        owner: owner.trim() || undefined,
+        expectedRelease: expectedRelease || null,
+      });
+      const data = res.data;
+      setMode(null);
+      setLastMessage(
+        t('scm.supplier_freeze.k32', {
+          name: supplier.label,
+          level: levelLabel(data?.record.level ?? level),
+          orders: data?.inflightOrders ?? 0,
+          amount: money(data?.inflightAmount),
+        })
+      );
+      await load();
+      onChanged?.();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitUnfreeze = async () => {
+    if (!target) return;
+    setBusy(true);
+    setErrorText(null);
+    try {
+      const res = await supplierFreezeApi.unfreeze(target.supplierId, {
+        reason: reason.trim() || undefined,
+        owner: owner.trim() || undefined,
+      });
+      setMode(null);
+      setLastMessage(
+        t('scm.supplier_freeze.k33', {
+          name: target.supplierName,
+          days: res.data?.frozenDays ?? 0,
+          status: res.data?.supplierStatus ?? 'active',
+        })
+      );
+      await load();
+      onChanged?.();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+      <DialogTitle sx={{ pb: 1 }}>
+        <Stack direction='row' spacing={1} alignItems='center'>
+          <ShieldOff size={20} />
+          <Box sx={{ flex: 1 }}>
+            <Typography variant='h6'>{t('scm.supplier_freeze.k0')}</Typography>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k1')}
+            </Typography>
+          </Box>
+        </Stack>
+      </DialogTitle>
+      <DialogContent dividers>
+        <Stack direction='row' spacing={1} sx={{ mb: 2 }} alignItems='center'>
+          <Button
+            size='small'
+            variant='contained'
+            startIcon={<ShieldOff size={16} />}
+            onClick={openFreeze}
+          >
+            {t('scm.supplier_freeze.k3')}
+          </Button>
+          <Box sx={{ flex: 1 }} />
+          <Button
+            size='small'
+            startIcon={<RefreshCw size={16} />}
+            disabled={loading}
+            onClick={() => void load()}
+          >
+            {t('scm.supplier_freeze.k4')}
+          </Button>
+        </Stack>
+
+        <Stack direction='row' spacing={1.5} sx={{ mb: 2 }}>
+          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k5')}
+            </Typography>
+            <Typography variant='h6'>{summary?.frozen ?? 0}</Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k6')}
+            </Typography>
+            <Typography variant='h6' color='warning.main'>
+              {summary?.suspended ?? 0}
+            </Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k7')}
+            </Typography>
+            <Typography variant='h6' color='error.main'>
+              {summary?.blacklist ?? 0}
+            </Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k8')}
+            </Typography>
+            <Typography variant='h6'>{summary?.inflightOrders ?? 0}</Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 2, py: 1.5, flex: 1 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_freeze.k9')}
+            </Typography>
+            <Typography variant='h6'>{money(summary?.inflightAmount)}</Typography>
+          </Paper>
+        </Stack>
+
+        {lastMessage ? (
+          <Alert severity='success' icon={<CheckCircle size={18} />} sx={{ mb: 2 }}>
+            {lastMessage}
+          </Alert>
+        ) : null}
+
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : items.length === 0 ? (
+          <Alert severity='info'>{t('scm.supplier_freeze.k10')}</Alert>
+        ) : (
+          <TableContainer sx={{ maxHeight: 460 }}>
+            <Table
+              size='small'
+              stickyHeader
+              sx={{ tableLayout: 'fixed', '& td, & th': { verticalAlign: 'middle', px: 1.2 } }}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ width: 208 }}>{t('scm.supplier_freeze.k11')}</TableCell>
+                  <TableCell sx={{ width: 96 }}>{t('scm.supplier_freeze.k12')}</TableCell>
+                  <TableCell sx={{ width: 210 }}>{t('scm.supplier_freeze.k13')}</TableCell>
+                  <TableCell sx={{ width: 96 }}>{t('scm.supplier_freeze.k14')}</TableCell>
+                  <TableCell sx={{ width: 132 }}>{t('scm.supplier_freeze.k15')}</TableCell>
+                  <TableCell align='right' sx={{ width: 84 }}>
+                    {t('scm.supplier_freeze.k16')}
+                  </TableCell>
+                  <TableCell align='right' sx={{ width: 120 }}>
+                    {t('scm.supplier_freeze.k17')}
+                  </TableCell>
+                  <TableCell sx={{ width: 96 }}>{t('scm.supplier_freeze.k18')}</TableCell>
+                  <TableCell align='right' sx={{ width: 152 }}>
+                    {t('scm.supplier_freeze.k19')}
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {items.map((row) => (
+                  <TableRow key={row.recordId} hover>
+                    <TableCell>
+                      <Typography
+                        variant='body2'
+                        sx={{
+                          fontSize: 12,
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                        title={row.supplierName}
+                      >
+                        {row.supplierName}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        {row.supplierNo ?? '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size='small'
+                        variant='outlined'
+                        label={levelLabel(row.level)}
+                        color={LEVEL_COLOR[row.level] ?? 'info'}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Typography
+                        variant='body2'
+                        sx={{
+                          fontSize: 12,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                        }}
+                        title={row.reason ?? ''}
+                      >
+                        {row.reason ?? '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      <Typography variant='body2' sx={{ fontSize: 12 }}>
+                        {row.frozenAt}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        {t('scm.supplier_freeze.k23', { days: row.frozenDays })}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                      {row.expectedRelease ? (
+                        <>
+                          <Typography variant='body2' sx={{ fontSize: 12 }}>
+                            {row.expectedRelease}
+                          </Typography>
+                          <Typography
+                            variant='caption'
+                            sx={{ fontSize: 11 }}
+                            color={
+                              (row.daysToRelease ?? 0) < 0 ? 'error.main' : 'text.secondary'
+                            }
+                          >
+                            {(row.daysToRelease ?? 0) < 0
+                              ? t('scm.supplier_freeze.k24', { days: -(row.daysToRelease ?? 0) })
+                              : t('scm.supplier_freeze.k25', { days: row.daysToRelease ?? 0 })}
+                          </Typography>
+                        </>
+                      ) : (
+                        <Typography variant='caption' color='text.secondary'>
+                          {t('scm.supplier_freeze.k26')}
+                        </Typography>
+                      )}
+                    </TableCell>
+                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      {row.inflightOrders}
+                    </TableCell>
+                    <TableCell align='right' sx={{ whiteSpace: 'nowrap' }}>
+                      {money(row.inflightAmount)}
+                    </TableCell>
+                    <TableCell>{row.owner ?? '-'}</TableCell>
+                    <TableCell align='right'>
+                      <Stack direction='row' spacing={0.5} sx={{ justifyContent: 'flex-end' }}>
+                        <Button
+                          size='small'
+                          color='inherit'
+                          startIcon={<ShieldCheck size={14} />}
+                          onClick={() => openUnfreeze(row)}
+                        >
+                          {t('scm.supplier_freeze.k27')}
+                        </Button>
+                        <Button size='small' color='inherit' onClick={() => void openHistory(row)}>
+                          {t('scm.supplier_freeze.k28')}
+                        </Button>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+          {t('scm.supplier_freeze.k29')}
+        </Typography>
+        <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
+      </DialogActions>
+
+      {/* 冻结 / 解冻 表单 */}
+      <Dialog
+        open={mode === 'freeze' || mode === 'unfreeze'}
+        onClose={() => setMode(null)}
+        maxWidth='xs'
+        fullWidth
+      >
+        <DialogTitle>
+          {mode === 'freeze'
+            ? t('scm.supplier_freeze.k3')
+            : t('scm.supplier_freeze.k27', { name: target?.supplierName ?? '' })}
+        </DialogTitle>
+        <DialogContent dividers>
+          {errorText ? (
+            <Alert severity='error' sx={{ mb: 2 }}>
+              {errorText}
+            </Alert>
+          ) : null}
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            {mode === 'freeze' ? (
+              <>
+                <Autocomplete
+                  size='small'
+                  options={options}
+                  value={supplier}
+                  onChange={(_, v) => setSupplier(v)}
+                  getOptionLabel={(o) => o.label}
+                  isOptionEqualToValue={(a, b) => a.value === b.value}
+                  renderInput={(params) => (
+                    <TextField {...params} label={t('scm.supplier_freeze.k35')} size='small' />
+                  )}
+                />
+                <TextField
+                  select
+                  size='small'
+                  label={t('scm.supplier_freeze.k12')}
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                  helperText={t(`scm.supplier_freeze.hint_${level}`)}
+                >
+                  <MenuItem value='caution'>{t('scm.supplier_freeze.k20')}</MenuItem>
+                  <MenuItem value='suspended'>{t('scm.supplier_freeze.k21')}</MenuItem>
+                  <MenuItem value='blacklist'>{t('scm.supplier_freeze.k22')}</MenuItem>
+                </TextField>
+                <TextField
+                  size='small'
+                  label={t('scm.supplier_freeze.k36')}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  multiline
+                  minRows={2}
+                  required
+                />
+                <TextField
+                  size='small'
+                  label={t('scm.supplier_freeze.k15')}
+                  type='date'
+                  value={expectedRelease}
+                  onChange={(e) => setExpectedRelease(e.target.value)}
+                  InputLabelProps={{ shrink: true }}
+                />
+                <TextField
+                  size='small'
+                  label={t('scm.supplier_freeze.k18')}
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
+                />
+              </>
+            ) : (
+              <>
+                <Alert severity='info'>
+                  {t('scm.supplier_freeze.k37', {
+                    name: target?.supplierName ?? '',
+                    level: levelLabel(target?.level),
+                    orders: target?.inflightOrders ?? 0,
+                  })}
+                </Alert>
+                <TextField
+                  size='small'
+                  label={t('scm.supplier_freeze.k38')}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  multiline
+                  minRows={2}
+                />
+                <TextField
+                  size='small'
+                  label={t('scm.supplier_freeze.k18')}
+                  value={owner}
+                  onChange={(e) => setOwner(e.target.value)}
+                />
+              </>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMode(null)}>{t('scm.supplier_freeze.k39')}</Button>
+          <Button
+            variant='contained'
+            disabled={busy}
+            onClick={() => void (mode === 'freeze' ? submitFreeze() : submitUnfreeze())}
+          >
+            {mode === 'freeze' ? t('scm.supplier_freeze.k3') : t('scm.supplier_freeze.k27')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 冻结历史 */}
+      <Dialog open={mode === 'history'} onClose={() => setMode(null)} maxWidth='sm' fullWidth>
+        <DialogTitle>
+          {t('scm.supplier_freeze.k40', { name: target?.supplierName ?? '' })}
+        </DialogTitle>
+        <DialogContent dividers>
+          {history.length === 0 ? (
+            <Typography variant='body2' color='text.secondary'>
+              {t('scm.supplier_freeze.k41')}
+            </Typography>
+          ) : (
+            <Stack spacing={1.5}>
+              {history.map((h) => (
+                <Paper key={h.id} variant='outlined' sx={{ p: 1.5 }}>
+                  <Stack direction='row' spacing={1} alignItems='center' sx={{ mb: 0.5 }}>
+                    <Chip
+                      size='small'
+                      label={
+                        h.action === 'freeze'
+                          ? t('scm.supplier_freeze.k42')
+                          : t('scm.supplier_freeze.k43')
+                      }
+                      color={h.action === 'freeze' ? 'warning' : 'success'}
+                      variant='outlined'
+                    />
+                    <Typography variant='caption' color='text.secondary'>
+                      {h.createdAt ?? '-'}
+                      {h.owner ? ` · ${h.owner}` : ''}
+                    </Typography>
+                    <Box sx={{ flex: 1 }} />
+                    {h.action === 'freeze' ? (
+                      <Chip size='small' variant='outlined' label={levelLabel(h.level)} />
+                    ) : null}
+                  </Stack>
+                  <Typography variant='body2' sx={{ fontSize: 13 }}>
+                    {h.action === 'freeze' ? h.reason : h.releaseReason ?? h.reason}
+                  </Typography>
+                  {h.action === 'freeze' && h.expectedRelease ? (
+                    <Typography variant='caption' color='text.secondary'>
+                      {t('scm.supplier_freeze.k44', { date: h.expectedRelease })}
+                    </Typography>
+                  ) : null}
+                </Paper>
+              ))}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMode(null)}>{t('scm.supplier_freeze.k39')}</Button>
+        </DialogActions>
+      </Dialog>
+    </Dialog>
+  );
+}
