@@ -106,6 +106,12 @@ describe('formatNumber', () => {
     expect(formatNumber('')).toBe('-');
   });
 
+  it('should placeholder for non-numeric unknown input', () => {
+    expect(formatNumber({} as unknown)).toBe('-');
+    expect(formatNumber(true as unknown)).toBe('-');
+    expect(formatNumber([] as unknown)).toBe('-');
+  });
+
   it('should handle zero', () => {
     expect(formatNumber(0)).toBe('0.00');
   });

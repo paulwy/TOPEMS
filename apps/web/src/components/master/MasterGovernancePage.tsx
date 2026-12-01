@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import styles from './MasterGovernancePage.module.css';
 import { formatDateTime } from '@/utils/date';
+import { formatNumber } from '@/utils/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Gauge, ListChecks, Workflow, Boxes } from 'lucide-react';
@@ -224,8 +225,8 @@ const MasterGovernancePage: React.FC = () => {
                 {dims.map((d, i) => (
                   <TableRow key={i}>
                     <TableCell>{String(d.name ?? d.dimension ?? d.key ?? '-')}</TableCell>
-                    <TableCell>{String(d.score ?? 0)}</TableCell>
-                    <TableCell>{String(d.weight ?? 0)}</TableCell>
+                    <TableCell>{formatNumber(d.score, 0)}</TableCell>
+                    <TableCell>{formatNumber(d.weight, 0)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -287,7 +288,7 @@ const MasterGovernancePage: React.FC = () => {
               <>
                 <Typography variant='body2'>
                   {t('master.governance.k14')}: {p.current_score ?? '-'} / {p.target_score ?? '-'}（
-                  {p.progress_percentage ?? 0}%）
+                  {formatNumber(p.progress_percentage)}%）
                 </Typography>
                 {Array.isArray(p.milestones) && p.milestones.length > 0 && (
                   <Box>

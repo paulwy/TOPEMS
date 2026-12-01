@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import styles from './MasterSemanticSearchPage.module.css';
+import { formatNumber } from '@/utils/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Search, Share2, Tag } from 'lucide-react';
@@ -213,7 +214,7 @@ const MasterSemanticSearchPage: React.FC = () => {
                   <TableCell>
                     <Chip
                       size='small'
-                      label={String(r.score ?? 0)}
+                      label={formatNumber(r.score, 0)}
                       color='info'
                     />
                   </TableCell>

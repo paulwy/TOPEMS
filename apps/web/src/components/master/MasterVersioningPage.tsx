@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import styles from './MasterVersioningPage.module.css';
 import { formatDateTime } from '@/utils/date';
+import { formatNumber } from '@/utils/format';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { GitBranch, History, ShieldCheck, ClipboardList, KeyRound } from 'lucide-react';
@@ -465,7 +466,7 @@ const MasterVersioningPage: React.FC = () => {
                   variant='body2'
                   color='text.secondary'
                 >
-                  {t('master.versioning.k32')}: {c.retained_days ?? 0}
+                  {t('master.versioning.k32')}: {formatNumber(c.retained_days, 0)}
                 </Typography>
                 <Chip
                   size='small'

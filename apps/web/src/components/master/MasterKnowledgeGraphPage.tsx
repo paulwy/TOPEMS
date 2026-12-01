@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import styles from './MasterKnowledgeGraphPage.module.css';
 import { formatDateTime } from '@/utils/date';
+import { formatNumber } from '@/utils/format';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Network, Search, GitBranch, ThumbsUp } from 'lucide-react';
@@ -359,7 +360,7 @@ const MasterKnowledgeGraphPage: React.FC = () => {
                   <TableCell>
                     <Chip
                       size='small'
-                      label={`${String(r.confidence ?? 0)}%`}
+                      label={`${formatNumber(r.confidence, 0)}%`}
                       color='info'
                     />
                   </TableCell>

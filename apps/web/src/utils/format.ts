@@ -18,7 +18,7 @@ export { debounce, throttle, generateId, sharedTruncateText as truncateText };
  */
 export const EMPTY_DISPLAY = '-';
 
-type NumericInput = number | string | null | undefined;
+type NumericInput = unknown;
 
 /**
  * 把入参规整为有限数值；显式空或非有限返回 null。
@@ -26,7 +26,8 @@ type NumericInput = number | string | null | undefined;
  */
 const toFiniteNumber = (input: NumericInput): number | null => {
   if (input === null || input === undefined || input === '') return null;
-  const number = typeof input === 'string' ? parseFloat(input) : input;
+  const number =
+    typeof input === 'string' ? parseFloat(input) : typeof input === 'number' ? input : NaN;
   return Number.isFinite(number) ? number : null;
 };
 
