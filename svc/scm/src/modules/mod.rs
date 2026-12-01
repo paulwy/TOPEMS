@@ -32,6 +32,7 @@ pub mod incoming_notice_closure;
 pub mod incoming_notice_status;
 pub mod incoming_return_followup;
 pub mod incoming_return_order;
+pub mod incoming_return_settlement;
 pub mod inquiry_award;
 pub mod inquiry_order;
 pub mod inquiry_quick_quote;
@@ -174,6 +175,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inspection_disposition::create_routes())
         .merge(inspection_consistency::create_routes())
         .merge(incoming_return_order::create_routes())
+        .merge(incoming_return_settlement::create_routes())
         .merge(incoming_return_followup::create_routes())
         .merge(return_followup_closure::create_routes())
         .merge(quality_loss_ledger::create_routes())

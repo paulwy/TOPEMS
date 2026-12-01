@@ -16,7 +16,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { CheckCircle, PackageCheck, Truck } from 'lucide-react';
+import { CheckCircle, PackageCheck, Truck, Wallet } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -27,6 +27,7 @@ import type { RowAction } from '@/components/templates/list/types';
 
 import { incomingReturnSchema } from '@/schemas/scm';
 import { scmApi } from '@/api/scm';
+import ReturnSettlementDialog from './ReturnSettlementDialog';
 import type {
   ReturnOrder,
   ReturnOrderSummary,
@@ -191,6 +192,8 @@ const ScmIncomingReturnPage: React.FC = () => {
     return map;
   }, [closure]);
 
+  // T127：退货单出去了，钱怎么回来得有账——退款/换货/折让/核销
+  const [settleOpen, setSettleOpen] = useState(false);
   const [closingReady, setClosingReady] = useState(false);
   // T101：从画像/工作台跳进来时带着单号或供应商名，落地即筛到那一笔
   const [searchParams] = useSearchParams();
@@ -449,10 +452,24 @@ const ScmIncomingReturnPage: React.FC = () => {
                 />
               </Stack>
             ) : null}
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<Wallet size={16} />}
+                onClick={() => setSettleOpen(true)}
+              >
+                {t('scm.return_settlement.k0')}
+              </Button>
+            </Box>
           </>
         }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.incoming_return.k0') }]}
       />
+
+      {settleOpen ? (
+        <ReturnSettlementDialog open={settleOpen} onClose={() => setSettleOpen(false)} />
+      ) : null}
 
       <Dialog
         open={Boolean(actionTarget)}
