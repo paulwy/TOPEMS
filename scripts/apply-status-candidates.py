@@ -309,6 +309,60 @@ def applied() -> set[str]:
     return {l.strip() for l in r.stdout.splitlines() if l.strip()}
 
 
+def selftest() -> int:
+    """反证约束名生成与迁移渲染。
+
+    `--check` 的语义是「磁盘上的迁移 == 按当前候选重算的结果」，所以渲染器一旦
+    漏掉非空断言或丢掉 VALIDATE，比对会一直通过，而生成出来的迁移是半成品：
+    在非空表上加约束会失败，NOT VALID 不 VALIDATE 则等于没生效。
+    """
+    bad: list[str] = []
+
+    name = cname('mes.quality_inspections', 'status')
+    if name != 'ck_quality_inspections_status_sc':
+        bad.append(f'约束名期望 ck_quality_inspections_status_sc，实际 {name}')
+
+    long_name = cname('wms.' + 'x' * 80, 'status')
+    if len(long_name) > 63:
+        bad.append(f'超长表名的约束名 {len(long_name)} 字符，超过 PG 的 63 上限')
+
+    col = {
+        'key': 'mes.demo_orders.status',
+        'table': 'mes.demo_orders',
+        'cname': cname('mes.demo_orders', 'status'),
+        'expr': "status IN ('pending', 'done')",
+        'src': 'status-flow-closure（生产写读闭合，mes）',
+    }
+    sql = render_migration([col], 'A')
+    checks = [
+        ('开启事务', 'BEGIN;' in sql),
+        ('提交事务', 'COMMIT;' in sql),
+        ('非空断言', 'IF EXISTS (SELECT 1 FROM mes.demo_orders)' in sql and 'RAISE EXCEPTION' in sql),
+        ('NOT VALID', 'NOT VALID' in sql),
+        ('真正生效的 VALIDATE', 'VALIDATE CONSTRAINT ' + col['cname'] in sql),
+        ('候选来源写在注释里', '-- mes.demo_orders.status' in sql and 'status-flow-closure' in sql),
+        ('列定义入 SQL', "CHECK (status IN ('pending', 'done'))" in sql),
+    ]
+    for label, ok in checks:
+        if not ok:
+            bad.append(f'渲染缺少：{label}')
+
+    with_default = dict(col, default_fix='pending')
+    sql2 = render_migration([with_default], 'F')
+    if "SET DEFAULT 'pending'" not in sql2:
+        bad.append('带 default_fix 的列没有先改默认值（约束一加就违约）')
+    if sql2.index('SET DEFAULT') > sql2.index('ADD CONSTRAINT'):
+        bad.append('SET DEFAULT 排在加约束之后（顺序反了就必然违约）')
+
+    if bad:
+        print('[Gate STATUS-APPLY] SELFTEST FAIL', file=sys.stderr)
+        for b in bad:
+            print(f'  - {b}', file=sys.stderr)
+        return 1
+    print('[Gate STATUS-APPLY] SELFTEST PASS：约束名与截断 / 非空断言 / NOT VALID+VALIDATE / 默认值先改')
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--batch', default='A', choices=sorted(BATCHES))
@@ -394,4 +448,6 @@ def main() -> int:
 
 
 if __name__ == '__main__':
+    if '--selftest' in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())
