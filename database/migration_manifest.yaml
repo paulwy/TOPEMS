@@ -34,7 +34,7 @@ ledger_evidence:
     ledger_rows_14digit: 961
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000056"
+    anchor: "20261202000059"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -3840,3 +3840,24 @@ pending_forward_patches:
     effect: "scm.order_delay_followups 建表（T89 采购订单交期延误预警与催办）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；含 DROP POLICY IF EXISTS（幂等重建策略）+ CREATE POLICY、CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、GRANT"
     note: "2026-12-01 登记：同事 5f02037c2 带入时版本号为 20261201200000（< 账本 max 20261202000055），改号至 56 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000057"
+    file: "database/migrations/20261202000057_scm_supplier_freeze_records.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_records 建表（T90 供应商冻结/解冻留痕，冻结期禁止新建采购订单）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201210000（< 账本 max 20261202000056），改号至 57 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy）"
+  - version: "20261202000058"
+    file: "database/migrations/20261202000058_scm_supplier_freeze_dispositions.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_dispositions 建表（T91 冻结后在途订单处置：保留/转单/取消 + 决策留痕）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201230000（< 账本 max 20261202000056），改号至 58 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000059"
+    file: "database/migrations/20261202000059_scm_supplier_freeze_reviews.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_reviews 建表（T92 冻结供应商历史订单复盘结论）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201250000（< 账本 max 20261202000056），改号至 59 并补 FORCE RLS + topems_app 授权"
