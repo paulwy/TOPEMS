@@ -8,8 +8,10 @@ import type {
   TenantPlugin,
 } from './types';
 
-// V64: /api/v1/ 前缀已废弃，统一使用 /api/core/plugin（与 moduleMapping 对齐）
-const API_BASE = '/api/plugin';
+// 走 apiClient.pluginRegistry（baseURL = /api/plugin，见 runtime.ts `'plugin-registry'` 键），
+// 路径一律写相对片段。此前这里写死 `/api/plugin/...` 绝对路径，会被 baseURL 再拼一次，
+// 得到 `/api/plugin/api/plugin/...` 双拼 404（F-2026-12-02）。
+const API_BASE = '';
 
 export const pluginApi = {
   listMarketplace: async (): Promise<ApiResponse<Plugin[]>> => {
@@ -120,22 +122,22 @@ export const pluginApi = {
   },
 
   installPlugin: async (pluginCode: string): Promise<ApiResponse<TenantPlugin>> => {
-    const response = await pluginAxios.post(`/api/plugins/${pluginCode}/install`);
+    const response = await pluginAxios.post(`/plugins/${pluginCode}/install`);
     return response.data;
   },
 
   uninstallPlugin: async (pluginCode: string): Promise<ApiResponse<TenantPlugin>> => {
-    const response = await pluginAxios.post(`/api/plugins/${pluginCode}/uninstall`);
+    const response = await pluginAxios.post(`/plugins/${pluginCode}/uninstall`);
     return response.data;
   },
 
   enablePlugin: async (pluginCode: string): Promise<ApiResponse<TenantPlugin>> => {
-    const response = await pluginAxios.post(`/api/plugins/${pluginCode}/enable`);
+    const response = await pluginAxios.post(`/plugins/${pluginCode}/enable`);
     return response.data;
   },
 
   disablePlugin: async (pluginCode: string): Promise<ApiResponse<TenantPlugin>> => {
-    const response = await pluginAxios.post(`/api/plugins/${pluginCode}/disable`);
+    const response = await pluginAxios.post(`/plugins/${pluginCode}/disable`);
     return response.data;
   },
 
@@ -186,7 +188,7 @@ export const pluginApi = {
 
   // ── v74 to_bind 补绑（2026-10-29，P2）──
   getNavigationConfig: async (): Promise<ApiResponse<Record<string, unknown>>> => {
-    const response = await pluginAxios.get('/api/plugin/navigation-config');
+    const response = await pluginAxios.get('/navigation-config');
     return response.data;
   },
 };
