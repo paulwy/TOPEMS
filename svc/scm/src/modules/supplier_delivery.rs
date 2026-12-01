@@ -36,6 +36,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{count_i64, limit_usize, ratio_i64, ratio_usize};
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 /// 未生效或已作废的订单不参与交付绩效。
@@ -109,15 +110,15 @@ pub fn grade(on_time: i64, late: Vec<i64>, overdue: Vec<i64>, delivered: i64) ->
     }
     let mut score = 100.0_f64;
     for d in &late {
-        score -= (5.0 + 4.0 * (*d as f64)).min(30.0);
+        score -= (5.0 + 4.0 * ratio_i64(*d)).min(30.0);
     }
     for days in &overdue {
         // 逾期越久扣得越狠，但单张最多扣 25
-        score -= (15.0 + 1.5 * (*days as f64)).min(25.0);
+        score -= (15.0 + 1.5 * ratio_i64(*days)).min(25.0);
     }
     // 准时率兜底：迟交过半时，凭次数再压一档，避免「偶尔极长延迟」被平均掉
     if delivered > 0 {
-        let rate = on_time as f64 / delivered as f64;
+        let rate = ratio_i64(on_time) / ratio_i64(delivered);
         score = score.min(60.0 + 40.0 * rate);
     }
     Some(round1(score.clamp(0.0, 100.0)))
@@ -351,11 +352,12 @@ pub async fn delivery_performance(
             .max_delay_days
             .max(overdue_days.iter().copied().max().unwrap_or(0));
         if row.late_orders > 0 {
-            row.avg_delay_days = round1(delay_sum as f64 / row.late_orders as f64);
+            row.avg_delay_days = round1(ratio_i64(delay_sum) / ratio_i64(row.late_orders));
         }
         if row.delivered_orders > 0 {
             row.otd_rate =
-                round1(row.on_time_orders as f64 / row.delivered_orders as f64 * 1000.0) / 10.0;
+                round1(ratio_i64(row.on_time_orders) / ratio_i64(row.delivered_orders) * 1000.0)
+                    / 10.0;
         }
         row.delivery_score = grade(
             row.on_time_orders,
@@ -384,7 +386,7 @@ pub async fn delivery_performance(
     });
 
     let mut summary = DeliverySummary::default();
-    summary.suppliers = items.len() as i64;
+    summary.suppliers = count_i64(items.len());
     let mut otd_sum = 0.0;
     let mut otd_count = 0_i64;
     let mut delay_sum = 0.0;
@@ -414,13 +416,13 @@ pub async fn delivery_performance(
         }
     }
     if otd_count > 0 {
-        summary.avg_otd_rate = round1(otd_sum / otd_count as f64);
+        summary.avg_otd_rate = round1(otd_sum / ratio_i64(otd_count));
     }
     if delay_count > 0 {
-        summary.avg_delay_days = round1(delay_sum / delay_count as f64);
+        summary.avg_delay_days = round1(delay_sum / ratio_i64(delay_count));
     }
 
-    items.truncate(limit as usize);
+    items.truncate(limit_usize(limit));
     ApiResponse::success(
         DeliveryPerformance {
             window_days: days,
@@ -609,7 +611,7 @@ async fn write_one(
         let price: Option<f64> = rec.get("price_score");
         let mut parts = vec![score];
         parts.extend([quality, service, price].into_iter().flatten());
-        let overall = round1(parts.iter().sum::<f64>() / parts.len() as f64);
+        let overall = round1(parts.iter().sum::<f64>() / ratio_usize(parts.len()));
 
         sqlx::query(only_own_schema_query!(
             "scm",

@@ -33,6 +33,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{count_i64, limit_usize, ratio_usize};
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 /// 未生效订单不算成交价。
@@ -83,7 +84,7 @@ pub fn weighted_average(deals: &[Deal]) -> Option<f64> {
     let qty: f64 = deals.iter().map(|d| d.quantity).sum();
     if qty.abs() < 1e-9 {
         let sum: f64 = deals.iter().map(|d| d.price).sum();
-        return Some(sum / deals.len() as f64);
+        return Some(sum / ratio_usize(deals.len()));
     }
     let amount: f64 = deals.iter().map(Deal::amount).sum();
     Some(amount / qty)
@@ -299,7 +300,7 @@ async fn compute_anomalies(
             supplier_name: bucket.last_supplier_name,
             last_order_no: bucket.last_order_no,
             last_deal_date: bucket.last_date,
-            deal_count: bucket.deals.len() as i64,
+            deal_count: count_i64(bucket.deals.len()),
             level: severity(anomaly.deviation_pct, threshold).to_string(),
             ..Default::default()
         };
@@ -318,7 +319,7 @@ async fn compute_anomalies(
     });
 
     let mut summary = AnomalySummary::default();
-    summary.materials = items.len() as i64;
+    summary.materials = count_i64(items.len());
     let mut dev_sum = 0.0;
     for it in &items {
         summary.impact_amount += it.impact_amount;
@@ -339,10 +340,10 @@ async fn compute_anomalies(
     }
     summary.impact_amount = round2(summary.impact_amount);
     if !items.is_empty() {
-        summary.avg_deviation_pct = round2(dev_sum / items.len() as f64);
+        summary.avg_deviation_pct = round2(dev_sum / ratio_usize(items.len()));
     }
 
-    items.truncate(limit as usize);
+    items.truncate(limit_usize(limit));
     Ok(AnomalyLedger {
         window_days: days,
         threshold_pct: threshold,
@@ -531,7 +532,7 @@ pub struct TaskLedger {
 
 fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
     let mut s = TaskSummary::default();
-    s.total = tasks.len() as i64;
+    s.total = count_i64(tasks.len());
     for t in tasks {
         match t.status.as_str() {
             "resolved" => {

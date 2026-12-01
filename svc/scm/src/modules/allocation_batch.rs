@@ -27,6 +27,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{count_i64, count_usize};
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 /// 数量容差：numeric(15,3) 下 0.0005 以内算相等。
@@ -321,7 +322,7 @@ async fn load_batch(
             .try_get::<DateTime<Utc>, _>("created_at")
             .unwrap_or_else(|_| Utc::now()),
         verified_at: head.try_get("verified_at").ok().flatten(),
-        line_count: lines.len() as i64,
+        line_count: count_i64(lines.len()),
         planned_quantity: round3(planned_total),
         actual_quantity: round3(actual_total),
         mismatch_count,
@@ -388,7 +389,7 @@ pub async fn verify_batch(
         Err(e) => return ApiResponse::from(e),
     };
 
-    let verdict = batch_verdict(detail.batch.mismatch_count as usize);
+    let verdict = batch_verdict(count_usize(detail.batch.mismatch_count));
     let updated = sqlx::query(only_own_schema_query!(
         "scm",
         r#"
