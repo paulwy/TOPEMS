@@ -20,17 +20,52 @@ use topems_shared_auth::service::is_service_claims;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
+use crate::modules::communication::im_access::{
+    CachedImAccessChecker, HttpImAccessChecker, ImAccessChecker,
+};
+
 /// 客户端可订阅的频道白名单（裸名；服务端存储时统一加租户前缀）。
 /// 新增频道必须显式加白，禁止透传客户端任意频道名。
 pub(crate) const WS_CHANNEL_WHITELIST: &[&str] =
     &["alerts", "notifications", "events", "permissions"];
 
-/// 校验并规范化客户端频道名；非法（空、超长、含分隔符、不在白名单）返回 None。
-pub(crate) fn normalize_channel(raw: &str) -> Option<&'static str> {
-    if raw.is_empty() || raw.len() > 32 || raw.contains(':') {
+/// 解析后的可订阅频道：固定裸名频道，或 IM 房间频道 `im:room:{uuid}`。
+#[derive(Debug)]
+pub(crate) enum ResolvedChannel {
+    Static(&'static str),
+    ImRoom(Uuid),
+}
+
+impl ResolvedChannel {
+    /// 频道名（不含租户前缀；前缀由 `tenant_channel_key` 拼接）。
+    fn name(&self) -> String {
+        match self {
+            ResolvedChannel::Static(c) => c.to_string(),
+            ResolvedChannel::ImRoom(id) => format!("im:room:{id}"),
+        }
+    }
+}
+
+/// 校验并规范化客户端频道名；非法（空、超长、非法分隔符、不在白名单、房间 ID 非法）返回 None。
+fn resolve_channel(raw: &str) -> Option<ResolvedChannel> {
+    if raw.is_empty() || raw.len() > 64 {
         return None;
     }
-    WS_CHANNEL_WHITELIST.iter().copied().find(|c| *c == raw)
+    if let Some(rest) = raw.strip_prefix("im:room:") {
+        if rest.contains(':') {
+            return None;
+        }
+        let id = Uuid::parse_str(rest).ok()?;
+        if id.is_nil() {
+            return None;
+        }
+        return Some(ResolvedChannel::ImRoom(id));
+    }
+    if raw.contains(':') {
+        return None;
+    }
+    let c = WS_CHANNEL_WHITELIST.iter().copied().find(|c| *c == raw)?;
+    Some(ResolvedChannel::Static(c))
 }
 
 fn tenant_channel_key(tenant: Uuid, channel: &str) -> String {
@@ -170,21 +205,47 @@ pub struct WsState {
     connections: ConnectionMap,
     channels: ChannelMap,
     auth_state: Arc<AuthState>,
+    /// IM 房间频道订阅鉴权（路径 A 内部回调 + 短 TTL 缓存）。
+    im_checker: Arc<dyn ImAccessChecker>,
 }
 
 impl WsState {
     pub fn new(auth_state: Arc<AuthState>) -> Self {
-        let connections = Arc::new(RwLock::new(HashMap::new()));
-        let channels = Arc::new(RwLock::new(HashMap::new()));
+        let http = Arc::new(HttpImAccessChecker::from_env());
+        let im_checker: Arc<dyn ImAccessChecker> = CachedImAccessChecker::default_cached(http);
         Self {
-            connections,
-            channels,
+            connections: Arc::new(RwLock::new(HashMap::new())),
+            channels: Arc::new(RwLock::new(HashMap::new())),
             auth_state,
+            im_checker,
+        }
+    }
+
+    /// 注入自定义鉴权器（单测 / 特殊部署用）。
+    pub fn with_im_checker(
+        auth_state: Arc<AuthState>,
+        im_checker: Arc<dyn ImAccessChecker>,
+    ) -> Self {
+        Self {
+            connections: Arc::new(RwLock::new(HashMap::new())),
+            channels: Arc::new(RwLock::new(HashMap::new())),
+            auth_state,
+            im_checker,
         }
     }
 
     pub fn auth_state(&self) -> &Arc<AuthState> {
         &self.auth_state
+    }
+
+    /// IM 房间频道订阅鉴权（路径 A）：返回是否允许该用户订阅房间；故障保守拒绝。
+    pub(crate) async fn authorize_im_room(
+        &self,
+        tenant: Uuid,
+        room_id: Uuid,
+        user_id: &str,
+    ) -> bool {
+        self.im_checker.check(tenant, room_id, user_id).await
     }
 
     /// 添加连接（契约 §6：每 token 最多 6 并发连接，超限拒绝返回 false）
@@ -269,17 +330,9 @@ impl WsState {
         );
     }
 
-    /// 用户订阅频道（作用于指定连接）。频道名先经白名单校验，存储时统一加租户前缀。
+    /// 用户订阅频道（作用于指定连接）。`channel` 必须是已通过 `resolve_channel`
+    /// 校验的规范频道名；存储时统一加租户前缀。
     pub(crate) async fn subscribe_to_channel(&self, conn: &Arc<WsConnection>, channel: &str) {
-        let Some(channel) = normalize_channel(channel) else {
-            warn!(
-                tenant = %conn.tenant,
-                user = %conn.user_id,
-                raw_channel = %channel,
-                "ws subscribe rejected: channel not allowed"
-            );
-            return;
-        };
         let channel_key = tenant_channel_key(conn.tenant, channel);
         conn.subscribe_channel(channel_key.clone()).await;
         let mut channels = self.channels.write().await;
@@ -294,10 +347,11 @@ impl WsState {
 
     /// 用户取消订阅频道（作用于指定连接）
     pub(crate) async fn unsubscribe_from_channel(&self, conn: &Arc<WsConnection>, channel: &str) {
-        let Some(channel) = normalize_channel(channel) else {
+        let Some(resolved) = resolve_channel(channel) else {
             return;
         };
-        let channel_key = tenant_channel_key(conn.tenant, channel);
+        let channel = resolved.name();
+        let channel_key = tenant_channel_key(conn.tenant, &channel);
         conn.unsubscribe_channel(&channel_key).await;
         let mut channels = self.channels.write().await;
         if let Some(users) = channels.get_mut(&channel_key) {
@@ -748,8 +802,8 @@ async fn handle_socket(
                             match (&user_id, channel) {
                                 (Some(id), Some(ch)) => {
                                     {
-                                        // 频道白名单：客户端只能订阅固定频道，租户前缀由服务端拼接
-                                        let Some(channel) = normalize_channel(ch) else {
+                                        // 频道白名单：固定裸名 + im:room:{uuid}；租户前缀由服务端拼接
+                                        let Some(resolved) = resolve_channel(ch) else {
                                             warn!(
                                                 tenant = %conn.tenant,
                                                 user = %id,
@@ -780,16 +834,49 @@ async fn handle_socket(
                                                 .await;
                                             continue;
                                         }
-                                        state.subscribe_to_channel(&conn, channel).await;
+                                        // IM 房间频道：订阅前回调校验成员身份（路径 A）；
+                                        // 非成员 / 回调故障一律保守拒订（4003）。
+                                        if let ResolvedChannel::ImRoom(room_id) = resolved {
+                                            let allowed = state
+                                                .authorize_im_room(
+                                                    conn.tenant,
+                                                    room_id,
+                                                    id.as_str(),
+                                                )
+                                                .await;
+                                            if !allowed {
+                                                warn!(
+                                                    tenant = %conn.tenant,
+                                                    user = %id,
+                                                    room = %room_id,
+                                                    "subscribe rejected: not a room member or access check failed"
+                                                );
+                                                let err = json!({
+                                                    "jsonrpc": "2.0",
+                                                    "id": rpc_id,
+                                                    "error": { "code": 4003, "message": "not a room member" }
+                                                });
+                                                let mut tx = tx_shared.write().await;
+                                                let _ = tx
+                                                    .send(Message::Text(err.to_string().into()))
+                                                    .await;
+                                                continue;
+                                            }
+                                        }
+                                        let channel_name = resolved.name();
+                                        state.subscribe_to_channel(&conn, &channel_name).await;
                                         let resp = json!({
                                             "jsonrpc": "2.0",
                                             "id": rpc_id,
-                                            "result": { "status": "subscribed", "channel": channel }
+                                            "result": { "status": "subscribed", "channel": channel_name }
                                         });
                                         let mut tx = tx_shared.write().await;
                                         let _ =
                                             tx.send(Message::Text(resp.to_string().into())).await;
-                                        info!("User {} subscribed to channel: {}", id, channel);
+                                        info!(
+                                            "User {} subscribed to channel: {}",
+                                            id, channel_name
+                                        );
                                     }
                                 }
                                 _ => {
@@ -1218,6 +1305,27 @@ mod tests {
         WsState::new(auth_state).into()
     }
 
+    /// 脚本化鉴权 stub：按预置结果放行/拒绝，用于订阅鉴权用例。
+    struct StubChecker {
+        allowed: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl ImAccessChecker for StubChecker {
+        async fn check(&self, _tenant: Uuid, _room_id: Uuid, _user_id: &str) -> bool {
+            self.allowed
+        }
+    }
+
+    fn test_state_with_checker(checker: Arc<dyn ImAccessChecker>) -> Arc<WsState> {
+        let auth_state = Arc::new(AuthState::new(
+            "test-secret-0123456789abcdef0123456789abcdef".into(),
+            "test-refresh-0123456789abcdef0123456789abcdef".into(),
+            1,
+        ));
+        WsState::with_im_checker(auth_state, checker).into()
+    }
+
     fn claims(sub: &str, tenant: Option<&str>, is_superuser: bool) -> Claims {
         Claims {
             sub: sub.to_string(),
@@ -1243,13 +1351,29 @@ mod tests {
 
     #[test]
     fn channel_whitelist_rejects_unknown_and_injected_names() {
-        assert_eq!(normalize_channel("alerts"), Some("alerts"));
-        assert_eq!(normalize_channel("notifications"), Some("notifications"));
-        assert!(normalize_channel("global").is_none());
-        assert!(normalize_channel(&format!("{TENANT_A}:alerts")).is_none());
-        assert!(normalize_channel("user:abc").is_none());
-        assert!(normalize_channel(&"x".repeat(33)).is_none());
-        assert!(normalize_channel("").is_none());
+        assert!(matches!(
+            resolve_channel("alerts"),
+            Some(ResolvedChannel::Static("alerts"))
+        ));
+        assert!(matches!(
+            resolve_channel("notifications"),
+            Some(ResolvedChannel::Static("notifications"))
+        ));
+        assert!(resolve_channel("global").is_none());
+        assert!(resolve_channel(&format!("{TENANT_A}:alerts")).is_none());
+        assert!(resolve_channel("user:abc").is_none());
+        assert!(resolve_channel(&"x".repeat(33)).is_none());
+        assert!(resolve_channel("").is_none());
+
+        // IM 房间频道：合法 UUID 放行；非法格式 / nil / 额外分隔符拒绝。
+        let room = Uuid::new_v4();
+        match resolve_channel(&format!("im:room:{room}")) {
+            Some(ResolvedChannel::ImRoom(id)) => assert_eq!(id, room),
+            other => panic!("expected im room channel, got {:?}", other),
+        }
+        assert!(resolve_channel("im:room:not-a-uuid").is_none());
+        assert!(resolve_channel("im:room:00000000-0000-0000-0000-000000000000").is_none());
+        assert!(resolve_channel("im:room:abc:def").is_none());
     }
 
     #[test]
@@ -1309,5 +1433,27 @@ mod tests {
             .get_channel_subscribers(Uuid::nil(), "alerts")
             .await
             .is_empty());
+    }
+
+    #[tokio::test]
+    async fn im_room_authorize_allows_member_and_rejects_non_member() {
+        let member = test_state_with_checker(Arc::new(StubChecker { allowed: true }));
+        let outsider = test_state_with_checker(Arc::new(StubChecker { allowed: false }));
+        let Ok(tenant) = Uuid::parse_str(TENANT_A) else {
+            panic!("invalid test tenant");
+        };
+        let room = Uuid::new_v4();
+        assert!(member.authorize_im_room(tenant, room, "u1").await);
+        // 非成员与回调故障（stub 返回 false，保守等价）均拒订。
+        assert!(!outsider.authorize_im_room(tenant, room, "u1").await);
+    }
+
+    #[test]
+    fn im_room_channel_name_roundtrips() {
+        let room = Uuid::new_v4();
+        let Some(resolved) = resolve_channel(&format!("im:room:{room}")) else {
+            panic!("expected im room channel");
+        };
+        assert_eq!(resolved.name(), format!("im:room:{room}"));
     }
 }
