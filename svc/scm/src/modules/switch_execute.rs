@@ -118,6 +118,18 @@ pub struct ExecuteResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-plan/{target}",
+    params(("id" = String, Path, description = "供应商 id"), ("target" = String, Path, description = "目标供应商 id")),
+    responses(
+        (status = 200, description = "换供执行计划预览"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn plan(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -129,6 +141,15 @@ pub async fn plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 switch_execute 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -146,7 +167,7 @@ pub async fn plan(
         }
     };
 
-    let board = match build_plan(txn, source, dest).await {
+    let board = match build_plan(&mut *scope, source, dest).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -313,6 +334,19 @@ async fn load_quota_pairs(
         .collect())
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/switch-executions",
+    params(("id" = String, Path, description = "供应商 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "执行换供（在途单迁移）"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn execute(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -325,6 +359,15 @@ pub async fn execute(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 switch_execute 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -343,7 +386,7 @@ pub async fn execute(
         }
     };
 
-    let board = match build_plan(txn, source, dest).await {
+    let board = match build_plan(&mut *scope, source, dest).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -384,7 +427,7 @@ pub async fn execute(
         ))
         .bind(id)
         .bind(dest)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await
         {
             return ApiResponse::from(TopemsError::internal("transfer order failed", e));
@@ -405,7 +448,7 @@ pub async fn execute(
             .bind(source)
             .bind(&q.material_code)
             .bind(q.after_from)
-            .execute(&mut **txn)
+            .execute(&mut *scope)
             .await
             {
                 return ApiResponse::from(TopemsError::internal("handover source quota", e));
@@ -420,7 +463,7 @@ pub async fn execute(
             .bind(dest)
             .bind(&q.material_code)
             .bind(q.after_to)
-            .execute(&mut **txn)
+            .execute(&mut *scope)
             .await
             {
                 Ok(r) => r,
@@ -465,9 +508,9 @@ pub async fn execute(
     .bind(&board.supplier_name)
     .bind(dest)
     .bind(&board.target_supplier_name)
-    .bind(targets.len() as i32)
+    .bind(crate::shared::cast::days_i32(crate::shared::cast::count_i64(targets.len())))
     .bind(transferred_amount)
-    .bind(quota_done as i32)
+    .bind(crate::shared::cast::days_i32(quota_done))
     .bind(req.handover_quota)
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(
@@ -478,7 +521,7 @@ pub async fn execute(
     )
     .bind(detail)
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert execution", e));
@@ -493,11 +536,13 @@ pub async fn execute(
     ))
     .bind(source)
     .bind(dest)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("mark shortlist converted", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -509,7 +554,7 @@ pub async fn execute(
     ApiResponse::success(
         ExecuteResult {
             execution_id: execution_id.to_string(),
-            transferred_orders: targets.len() as i64,
+            transferred_orders: crate::shared::cast::count_i64(targets.len()),
             transferred_amount,
             quota_materials: quota_done,
             skipped_orders: skipped,

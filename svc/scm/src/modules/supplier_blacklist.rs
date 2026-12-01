@@ -461,7 +461,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "inflight_orders".into(),
         label: "在途采购订单".into(),
-        value: inflight.0 as f64,
+        value: crate::shared::cast::ratio_i64(inflight.0),
         available: true,
         unit: "张".into(),
         level: if inflight.0 > 0 { "warn" } else { "ok" }.into(),
@@ -477,7 +477,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "open_returns".into(),
         label: "未闭环退货".into(),
-        value: returns.0 as f64,
+        value: crate::shared::cast::ratio_i64(returns.0),
         available: true,
         unit: "单".into(),
         level: if returns.0 > 0 { "bad" } else { "ok" }.into(),
@@ -490,7 +490,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "open_followups".into(),
         label: "未结扣款/补发".into(),
-        value: followups.0 as f64,
+        value: crate::shared::cast::ratio_i64(followups.0),
         available: true,
         unit: "笔".into(),
         level: if followups.0 > 0 { "bad" } else { "ok" }.into(),
@@ -503,7 +503,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "expired_certs".into(),
         label: "已过期资质".into(),
-        value: expired_certs.0 as f64,
+        value: crate::shared::cast::ratio_i64(expired_certs.0),
         available: true,
         unit: "项".into(),
         level: if expired_certs.0 > 0 { "warn" } else { "ok" }.into(),
@@ -516,7 +516,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "frozen".into(),
         label: "冻结记录".into(),
-        value: frozen.0 as f64,
+        value: crate::shared::cast::ratio_i64(frozen.0),
         available: true,
         unit: "条".into(),
         level: if frozen.0 > 0 { "warn" } else { "ok" }.into(),
@@ -564,6 +564,17 @@ fn suggest(evidence: &[EvidenceItem]) -> (String, String) {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/blacklist-board",
+    responses(
+        (status = 200, description = "黑名单台账"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -575,6 +586,15 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_blacklist 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -621,7 +641,7 @@ pub async fn board(
     ))
     .bind(&keyword)
     .bind(&status_filter)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(v) => v,
@@ -643,7 +663,7 @@ pub async fn board(
         WHERE deleted_at IS NULL
         "#
     ))
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     {
         Ok(r) => BlacklistSummary {
@@ -659,6 +679,18 @@ pub async fn board(
     ApiResponse::success(BlacklistBoard { items, summary }, "ok")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/blacklist-precheck",
+    params(("id" = String, Path, description = "供应商 id")),
+    responses(
+        (status = 200, description = "拉黑前置校验"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn precheck(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -670,13 +702,22 @@ pub async fn precheck(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_blacklist 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
         return e.0;
     }
-    let supplier = match resolve_supplier(txn, &id).await {
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -686,7 +727,7 @@ pub async fn precheck(
         "SELECT supplier_no, name, status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -697,11 +738,11 @@ pub async fn precheck(
     };
 
     let today = Utc::now().date_naive();
-    let entry = match load_entry(txn, supplier, today).await {
+    let entry = match load_entry(&mut *scope, supplier, today).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let evidence = match build_evidence(txn, supplier).await {
+    let evidence = match build_evidence(&mut *scope, supplier).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -723,6 +764,19 @@ pub async fn precheck(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/blacklist",
+    params(("id" = String, Path, description = "供应商 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "拉黑供应商"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn create_entry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -735,6 +789,15 @@ pub async fn create_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_blacklist 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -742,7 +805,7 @@ pub async fn create_entry(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let supplier = match resolve_supplier(txn, &id).await {
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -767,7 +830,7 @@ pub async fn create_entry(
     }
 
     let today = Utc::now().date_naive();
-    if let Ok(Some(existing)) = load_entry(txn, supplier, today).await {
+    if let Ok(Some(existing)) = load_entry(&mut *scope, supplier, today).await {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(
             "这家已在黑名单中（{}，{}）：{}",
             if existing.severity == "hard" {
@@ -815,7 +878,7 @@ pub async fn create_entry(
         "SELECT supplier_no, name, status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -825,7 +888,7 @@ pub async fn create_entry(
         Err(e) => return ApiResponse::from(TopemsError::internal("load supplier", e)),
     };
 
-    let evidence = build_evidence(txn, supplier)
+    let evidence = build_evidence(&mut *scope, supplier)
         .await
         .unwrap_or_else(|_| Vec::new());
     let snapshot = serde_json::json!({
@@ -857,7 +920,7 @@ pub async fn create_entry(
     .bind(effective_to)
     .bind(snapshot)
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert blacklist", e));
@@ -870,11 +933,13 @@ pub async fn create_entry(
          WHERE id = $1::uuid AND COALESCE(status, '') <> 'inactive'"
     ))
     .bind(supplier)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
@@ -894,6 +959,19 @@ pub async fn create_entry(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/blacklist/{record_id}/release",
+    params(("id" = String, Path, description = "供应商 id"), ("record_id" = String, Path, description = "黑名单记录 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "解除黑名单"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn release_entry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -906,13 +984,22 @@ pub async fn release_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_blacklist 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
         return e.0;
     }
-    let supplier = match resolve_supplier(txn, &id).await {
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -944,7 +1031,7 @@ pub async fn release_entry(
     ))
     .bind(record)
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -978,7 +1065,7 @@ pub async fn release_entry(
             .map(str::trim)
             .filter(|v| !v.is_empty()),
     )
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("release blacklist", e));
@@ -990,7 +1077,7 @@ pub async fn release_entry(
          WHERE supplier_id = $1::uuid AND deleted_at IS NULL AND status = 'active'"
     ))
     .bind(supplier)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut *scope)
     .await
     {
         Ok(r) => r.try_get::<i64, _>("c").unwrap_or(0),
@@ -998,7 +1085,7 @@ pub async fn release_entry(
     };
 
     let frozen = count_one(
-        txn,
+        &mut *scope,
         r#"
         SELECT COUNT(*)::bigint AS c, 0::float8 AS amount
         FROM scm.supplier_freeze_records
@@ -1016,11 +1103,13 @@ pub async fn release_entry(
     ))
     .bind(supplier)
     .bind(target)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("restore supplier status", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

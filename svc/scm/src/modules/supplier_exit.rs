@@ -380,8 +380,8 @@ async fn build_review(
         Some("资质还在有效期，归档后证照失效记录会一并冻结".into()),
     );
 
-    let blocker_count = items.iter().filter(|i| i.severity == "blocker").count() as i64;
-    let warning_count = items.iter().filter(|i| i.severity == "warning").count() as i64;
+    let blocker_count = crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "blocker").count());
+    let warning_count = crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "warning").count());
 
     let exit_rows = sqlx::query(only_own_schema_query!(
         "scm",
@@ -429,6 +429,18 @@ async fn build_review(
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/exit-review",
+    params(("id" = String, Path, description = "供应商 id")),
+    responses(
+        (status = 200, description = "供应商退出交接预检"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn review(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -440,22 +452,44 @@ pub async fn review(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_exit 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
         return e.0;
     }
-    let supplier = match resolve_supplier(txn, &id).await {
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    match build_review(txn, supplier).await {
+    match build_review(&mut *scope, supplier).await {
         Ok(v) => ApiResponse::success(v, "ok"),
         Err(e) => ApiResponse::from(e),
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/exit",
+    params(("id" = String, Path, description = "供应商 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "执行供应商退出交接"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn execute_exit(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -468,6 +502,15 @@ pub async fn execute_exit(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_exit 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -475,7 +518,7 @@ pub async fn execute_exit(
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let supplier = match resolve_supplier(txn, &id).await {
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -485,7 +528,7 @@ pub async fn execute_exit(
         owner: None,
     });
 
-    let rv = match build_review(txn, supplier).await {
+    let rv = match build_review(&mut *scope, supplier).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -519,7 +562,7 @@ pub async fn execute_exit(
     ))
     .bind(supplier)
     .bind(to_status)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
@@ -549,8 +592,8 @@ pub async fn execute_exit(
     .bind(action)
     .bind(&from_status)
     .bind(to_status)
-    .bind(rv.blocker_count as i32)
-    .bind(rv.warning_count as i32)
+    .bind(crate::shared::cast::days_i32(rv.blocker_count))
+    .bind(crate::shared::cast::days_i32(rv.warning_count))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(
         req.owner
@@ -560,11 +603,13 @@ pub async fn execute_exit(
     )
     .bind(snapshot)
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert exit record", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

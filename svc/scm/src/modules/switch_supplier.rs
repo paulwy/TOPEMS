@@ -45,7 +45,7 @@ pub fn coverage_ratio(shared: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
-    (shared as f64 / total as f64).clamp(0.0, 1.0)
+    (crate::shared::cast::ratio_i64(shared) / crate::shared::cast::ratio_i64(total)).clamp(0.0, 1.0)
 }
 
 /// 价差百分比：正数表示候选更便宜，负数表示更贵。以原供应商均价为基准。
@@ -171,6 +171,18 @@ pub struct ShortlistResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/switch-candidates",
+    params(("id" = String, Path, description = "供应商 id")),
+    responses(
+        (status = 200, description = "换供候选推荐（按配额/交付/质量打分）"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn candidates(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -182,6 +194,15 @@ pub async fn candidates(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 switch_supplier 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -198,7 +219,7 @@ pub async fn candidates(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -219,7 +240,7 @@ pub async fn candidates(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -237,16 +258,17 @@ pub async fn candidates(
         })
         .collect();
     let codes: Vec<String> = materials.iter().map(|m| m.material_code.clone()).collect();
-    let target_total = materials.len() as i64;
+    let target_total = crate::shared::cast::count_i64(materials.len());
     let target_price = if target_total == 0 {
         0.0
     } else {
         materials.iter().filter_map(|m| m.unit_price).sum::<f64>()
-            / materials
-                .iter()
-                .filter(|m| m.unit_price.is_some())
-                .count()
-                .max(1) as f64
+            / crate::shared::cast::ratio_i64(
+                crate::shared::cast::count_i64(
+                    materials.iter().filter(|m| m.unit_price.is_some()).count(),
+                )
+                .max(1),
+            )
     };
     let target_lead = {
         let leads: Vec<f64> = materials
@@ -257,11 +279,11 @@ pub async fn candidates(
         if leads.is_empty() {
             0.0
         } else {
-            leads.iter().sum::<f64>() / leads.len() as f64
+            leads.iter().sum::<f64>() / crate::shared::cast::ratio_usize(leads.len())
         }
     };
 
-    let frozen_map = load_frozen_map(txn).await.unwrap_or_default();
+    let frozen_map = load_frozen_map(&mut *scope).await.unwrap_or_default();
 
     let rows = if codes.is_empty() {
         Vec::new()
@@ -285,7 +307,7 @@ pub async fn candidates(
         ))
         .bind(supplier_uuid)
         .bind(codes.clone())
-        .fetch_all(&mut **txn)
+        .fetch_all(&mut *scope)
         .await
         {
             Ok(rows) => rows,
@@ -359,7 +381,7 @@ pub async fn candidates(
         "#
     ))
     .bind(supplier_uuid)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -420,6 +442,19 @@ async fn load_frozen_map(
     Ok(map)
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/switch-candidates/{target}/shortlist",
+    params(("id" = String, Path, description = "供应商 id"), ("target" = String, Path, description = "目标供应商 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "候选进短名单"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn shortlist(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -432,6 +467,15 @@ pub async fn shortlist(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 switch_supplier 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -459,7 +503,7 @@ pub async fn shortlist(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -471,7 +515,7 @@ pub async fn shortlist(
         "SELECT name, status FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(target_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -482,7 +526,7 @@ pub async fn shortlist(
     };
     let target_status: Option<String> = target_row.try_get("status").ok();
     let target_name: Option<String> = target_row.try_get("name").ok();
-    let frozen_map = load_frozen_map(txn).await.unwrap_or_default();
+    let frozen_map = load_frozen_map(&mut *scope).await.unwrap_or_default();
     let level = frozen_map.get(&target_uuid.to_string()).cloned();
     if !eligible(target_status.as_deref(), level.as_deref()) {
         return ApiResponse::from(TopemsError::ValidationFailed(
@@ -500,7 +544,7 @@ pub async fn shortlist(
     ))
     .bind(supplier_uuid)
     .bind(target_uuid)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(v) => v.and_then(|r| r.try_get::<String, _>("id").ok()),
@@ -531,7 +575,7 @@ pub async fn shortlist(
     .bind(source.try_get::<Option<String>, _>("name").ok().flatten())
     .bind(target_uuid)
     .bind(&target_name)
-    .bind(req.shared_materials.unwrap_or(0) as i32)
+    .bind(crate::shared::cast::days_i32(req.shared_materials.unwrap_or(0)))
     .bind(req.coverage_pct.unwrap_or(0.0))
     .bind(req.score.unwrap_or(0.0))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
@@ -542,11 +586,13 @@ pub async fn shortlist(
             .filter(|v| !v.is_empty()),
     )
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert shortlist", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

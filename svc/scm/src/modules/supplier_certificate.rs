@@ -183,6 +183,17 @@ fn normalize_type(raw: Option<&str>) -> &'static str {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/certificate-board",
+    responses(
+        (status = 200, description = "资质到期预警台账"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -193,6 +204,15 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -215,14 +235,14 @@ pub async fn board(
         ORDER BY c.valid_to ASC
         "#
     ))
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
         Err(e) => return ApiResponse::from(TopemsError::internal("load certificates", e)),
     };
 
-    let frozen = load_frozen_levels(&mut **txn).await.unwrap_or_default();
+    let frozen = load_frozen_levels(&mut *scope).await.unwrap_or_default();
 
     let mut valid_count = 0i64;
     let mut expiring_count = 0i64;
@@ -237,7 +257,7 @@ pub async fn board(
             "expiring" => expiring_count += 1,
             _ => valid_count += 1,
         }
-        if days_left >= 0 && days_left <= URGENT_DAYS {
+        if (0..=URGENT_DAYS).contains(&days_left) {
             urgent_count += 1;
         }
         let sid: String = r.try_get("supplier_id").unwrap_or_default();
@@ -290,7 +310,7 @@ pub async fn board(
         LIMIT 30
         "#
     ))
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -344,6 +364,18 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/certificates",
+    params(("id" = String, Path, description = "供应商 id")),
+    responses(
+        (status = 200, description = "供应商资质清单"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn list_by_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -355,6 +387,15 @@ pub async fn list_by_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
         return e.0;
     }
@@ -379,7 +420,7 @@ pub async fn list_by_supplier(
         "#
     ))
     .bind(supplier)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await
     {
         Ok(rows) => rows,
@@ -411,13 +452,15 @@ pub async fn list_by_supplier(
     }
     ApiResponse::success(
         CertBoard {
-            valid_count: out.iter().filter(|r| r.status == "valid").count() as i64,
-            expiring_count: out.iter().filter(|r| r.status == "expiring").count() as i64,
-            expired_count: out.iter().filter(|r| r.status == "expired").count() as i64,
-            urgent_count: out
-                .iter()
-                .filter(|r| r.days_left >= 0 && r.days_left <= URGENT_DAYS)
-                .count() as i64,
+            valid_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "valid").count()),
+            expiring_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "expiring").count()),
+            expired_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "expired").count()),
+            urgent_count: crate::shared::cast::count_i64(
+                out.iter()
+                    .filter(|r| (0..=URGENT_DAYS).contains(&r.days_left))
+                    .count(),
+            ),
+
             days_window: EXPIRING_DAYS,
             rows: out,
             missing: Vec::new(),
@@ -428,6 +471,19 @@ pub async fn list_by_supplier(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/suppliers/{id}/certificates",
+    params(("id" = String, Path, description = "供应商 id")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "登记供应商资质"),
+        (status = 400, description = "参数校验失败"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-lifecycle"
+)]
 pub async fn register(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -440,6 +496,15 @@ pub async fn register(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_certificate 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
     if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
         return e.0;
     }
@@ -478,7 +543,7 @@ pub async fn register(
         "SELECT name FROM scm.suppliers WHERE id = $1::uuid AND deleted_at IS NULL"
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -513,7 +578,7 @@ pub async fn register(
         ))
         .bind(prev)
         .bind(supplier)
-        .execute(&mut **txn)
+        .execute(&mut *scope)
         .await
         {
             return ApiResponse::from(TopemsError::internal("mark previous renewed", e));
@@ -546,11 +611,13 @@ pub async fn register(
     .bind(req.owner.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(created_by)
-    .execute(&mut **txn)
+    .execute(&mut *scope)
     .await
     {
         return ApiResponse::from(TopemsError::internal("insert certificate", e));
     }
+
+    drop(scope);
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {
