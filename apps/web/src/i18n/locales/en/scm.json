@@ -3754,5 +3754,8 @@
   "scm.draft_readiness.k17": "Ready",
   "scm.draft_readiness.k18": "Blocked",
   "scm.draft_readiness.k19": "No issues found",
-  "scm.draft_readiness.k20": "● submission blocked　○ submittable but worth knowing"
+  "scm.draft_readiness.k20": "● submission blocked　○ submittable but worth knowing",
+  "scm.draft_readiness.k21": "Auto-fix",
+  "scm.draft_readiness.k22": "Nothing on this order can be fixed automatically — add line items or change supplier manually",
+  "scm.draft_readiness.k23": "Fixing…"
 }

@@ -2853,5 +2853,8 @@
   "scm.draft_readiness.k17": "可提交",
   "scm.draft_readiness.k18": "会被拦",
   "scm.draft_readiness.k19": "没有发现问题",
-  "scm.draft_readiness.k20": "● 提交必被拦　○ 能提交但需要有人知道"
+  "scm.draft_readiness.k20": "● 提交必被拦　○ 能提交但需要有人知道",
+  "scm.draft_readiness.k21": "一键修",
+  "scm.draft_readiness.k22": "这张单没有能自动修的项，得手动补明细或换供应商",
+  "scm.draft_readiness.k23": "修…"
 }

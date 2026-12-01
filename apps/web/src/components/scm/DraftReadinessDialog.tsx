@@ -20,8 +20,8 @@ import {
   Typography,
 } from '@mui/material';
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
-import { draftReadinessApi } from '@/api/scm/draftReadiness';
-import type { DraftBoard, DraftRow } from '@/api/scm/draftReadiness';
+import { draftFixApi, draftReadinessApi } from '@/api/scm/draftReadiness';
+import type { DraftBoard, DraftFixReceipt, DraftRow } from '@/api/scm/draftReadiness';
 import { formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 
@@ -43,6 +43,8 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [onlyBlocked, setOnlyBlocked] = useState(false);
+  const [fixingId, setFixingId] = useState<string | null>(null);
+  const [fixResult, setFixResult] = useState<DraftFixReceipt | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -61,8 +63,26 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
     if (!open) return;
     setBoard(null);
     setOnlyBlocked(false);
+    setFixResult(null);
     void load();
   }, [open, load]);
+
+  // 能自动修的只有两类：金额对不上、缺到货日；空壳和冻结供应商得人来
+  const canAutoFix = (row: DraftRow) =>
+    row.issues.some((i) => i.code === 'amount_mismatch' || i.code === 'no_expected_date');
+
+  const fixOne = async (row: DraftRow) => {
+    setFixingId(row.orderId);
+    try {
+      const res = await draftFixApi.fix(row.orderId);
+      setFixResult(res.data ?? null);
+      await load();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setFixingId(null);
+    }
+  };
 
   const summary = board?.summary;
   const items: DraftRow[] = board?.items ?? [];
@@ -145,6 +165,38 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
           </Button>
         </Stack>
 
+        {fixResult ? (
+          <Alert
+            severity={fixResult.remaining.length === 0 ? 'success' : 'info'}
+            sx={{ mb: 1.5, py: 0.5 }}
+            onClose={() => setFixResult(null)}
+          >
+            <Typography variant='body2' sx={{ fontSize: 13 }}>
+              {fixResult.hint}
+            </Typography>
+            {fixResult.fixed.map((t) => (
+              <Typography
+                key={`fx-${t}`}
+                variant='caption'
+                color='success.main'
+                sx={{ display: 'block', fontSize: 12 }}
+              >
+                ✓ {t}
+              </Typography>
+            ))}
+            {fixResult.remaining.map((t) => (
+              <Typography
+                key={`rm-${t}`}
+                variant='caption'
+                color='error.main'
+                sx={{ display: 'block', fontSize: 12 }}
+              >
+                ✕ {t}
+              </Typography>
+            ))}
+          </Alert>
+        ) : null}
+
         {errorText ? (
           <Alert severity='error' sx={{ mb: 2 }}>
             {errorText}
@@ -177,6 +229,9 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                   <TableCell sx={{ width: 96 }}>{t('scm.draft_readiness.k13')}</TableCell>
                   <TableCell sx={{ width: 84 }}>{t('scm.draft_readiness.k14')}</TableCell>
                   <TableCell>{t('scm.draft_readiness.k15')}</TableCell>
+                  <TableCell align='center' sx={{ width: 96 }}>
+                    {t('scm.draft_readiness.k21')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -250,6 +305,20 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                           ))}
                         </Stack>
                       )}
+                    </TableCell>
+                    <TableCell align='center'>
+                      <Button
+                        size='small'
+                        variant='outlined'
+                        disabled={!canAutoFix(row) || fixingId === row.orderId}
+                        onClick={() => void fixOne(row)}
+                        title={canAutoFix(row) ? undefined : t('scm.draft_readiness.k22')}
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                      >
+                        {fixingId === row.orderId
+                          ? t('scm.draft_readiness.k23')
+                          : t('scm.draft_readiness.k21')}
+                      </Button>
                     </TableCell>
                   </TableRow>
                 ))}

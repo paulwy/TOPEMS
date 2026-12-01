@@ -17,6 +17,7 @@ pub mod data_sync;
 pub mod delivery_appointment_status;
 pub mod delivery_overview;
 pub mod delivery_receipt;
+pub mod draft_fix;
 pub mod draft_readiness;
 pub mod evaluation_logic;
 pub mod freeze_disposition;
@@ -194,6 +195,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(purchase_item_catalog::create_routes())
         .merge(material_order::create_routes())
         .merge(draft_readiness::create_routes())
+        .merge(draft_fix::create_routes())
         .merge(supplier_profile::create_routes())
         .merge(supplier_workspace::create_routes())
         .merge(mrp::create_routes())

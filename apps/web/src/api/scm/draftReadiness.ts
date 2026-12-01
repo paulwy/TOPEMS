@@ -41,3 +41,21 @@ export const draftReadinessApi = {
     return apiClient.scm.get('/purchase-orders/draft-readiness');
   },
 };
+
+/** T121：一键修——表头金额对齐明细合计、缺到货日按约定交期补上 */
+export interface DraftFixReceipt {
+  orderId: string;
+  orderNo: string;
+  fixed: string[];
+  remaining: string[];
+  headAmount: number;
+  itemAmount: number;
+  expectedDate?: string | null;
+  hint: string;
+}
+
+export const draftFixApi = {
+  fix: async (orderId: string): Promise<ApiResponse<DraftFixReceipt>> => {
+    return apiClient.scm.post(`/purchase-orders/${orderId}/fix-draft`);
+  },
+};
