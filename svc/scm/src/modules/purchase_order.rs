@@ -19,7 +19,7 @@ use crate::models::purchase_order::{
     CreatePurchaseOrderRequest, PurchaseOrder, UpdatePurchaseOrderRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
 use topems_shared_core::TopemsError;
@@ -67,7 +67,7 @@ pub async fn list_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -326,7 +326,7 @@ async fn ensure_contract_available(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/purchase-orders",
     request_body = CreatePurchaseOrderRequest,
     responses(
@@ -346,7 +346,11 @@ pub async fn create_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -469,7 +473,7 @@ struct OrderItemRow {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/scm/purchase-orders/{id}/items",
     params(("id" = Uuid, Path, description = "id")),
     responses(
@@ -488,7 +492,11 @@ pub async fn list_order_items(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -790,7 +798,7 @@ async fn recalc_order_total(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/purchase-orders/{id}/items",
     request_body = OrderItemWriteRequest,
     params(("id" = Uuid, Path, description = "id")),
@@ -813,9 +821,11 @@ pub async fn create_order_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -911,7 +921,7 @@ pub async fn create_order_item(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/purchase-orders/{id}/items/{item_id}",
     request_body = OrderItemWriteRequest,
     params(
@@ -937,9 +947,11 @@ pub async fn update_order_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -1043,7 +1055,7 @@ pub async fn update_order_item(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/purchase-orders/{id}/items/{item_id}",
     params(
         ("id" = Uuid, Path, description = "采购订单 id"),
@@ -1067,9 +1079,11 @@ pub async fn delete_order_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -1156,7 +1170,7 @@ pub async fn delete_order_item(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
     path = "/scm/purchase-orders/{id}",
     params(
         ("id" = Uuid, Path, description = "id")
@@ -1168,7 +1182,7 @@ pub async fn delete_order_item(
     tag = "SCM/purchase-order"
 )]
 pub async fn get_order(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1178,7 +1192,11 @@ pub async fn get_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1215,7 +1233,7 @@ pub async fn get_order(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["scm:purchase:write"])),
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
     path = "/scm/purchase-orders/{id}",
     request_body = UpdatePurchaseOrderRequest,
     params(
@@ -1240,7 +1258,11 @@ pub async fn update_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1382,7 +1404,7 @@ pub async fn update_order(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["scm:purchase:admin"])),
+    security(("BearerAuth" = ["scm:purchase-order:admin"])),
     path = "/scm/purchase-orders/{id}",
     params(
         ("id" = Uuid, Path, description = "id")
@@ -1405,7 +1427,7 @@ pub async fn delete_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:purchase-order:admin", &ModulePermission::All) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1485,7 +1507,7 @@ pub struct ApprovalRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:admin"])),
+    security(("BearerAuth" = ["scm:purchase-order:admin"])),
     path = "/scm/purchase-orders/{id}/approve",
     request_body = ApprovalRequest,
     params(
@@ -1510,7 +1532,11 @@ pub async fn approve_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:admin",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1694,7 +1720,7 @@ pub async fn approve_order(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:admin"])),
+    security(("BearerAuth" = ["scm:purchase-order:admin"])),
     path = "/scm/purchase-orders/{id}/reject",
     request_body = ApprovalRequest,
     params(
@@ -1719,7 +1745,11 @@ pub async fn reject_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:admin",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1869,10 +1899,7 @@ async fn transition_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -2008,6 +2035,14 @@ pub async fn confirm_order(
     txn_arc: Extension<RlsTxnCell>,
     Json(req): Json<ApprovalRequest>,
 ) -> ApiResponse<PurchaseOrder> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
+        return e.0;
+    }
+
     // T62：金额达到「需审批阈值」的待审批订单不允许直接确认。
     if let Some(reason) =
         super::settings_policy::confirm_block_reason(&txn_arc.0, &claims, id).await
@@ -2047,6 +2082,13 @@ pub async fn cancel_order(
     txn_arc: Extension<RlsTxnCell>,
     Json(req): Json<ApprovalRequest>,
 ) -> ApiResponse<PurchaseOrder> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
+        return e.0;
+    }
     transition_order(
         state,
         claims,
@@ -2079,6 +2121,13 @@ pub async fn close_order(
     txn_arc: Extension<RlsTxnCell>,
     Json(req): Json<ApprovalRequest>,
 ) -> ApiResponse<PurchaseOrder> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
+        return e.0;
+    }
     transition_order(
         state,
         claims,

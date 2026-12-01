@@ -18,9 +18,7 @@
 --   DROP TABLE IF EXISTS flow.core_flow_settings;
 --   DROP TABLE IF EXISTS flow.core_workflow_templates;
 --   COMMIT;
---
--- 事务：本文件不自带 BEGIN/COMMIT，由 apply-forward.sh 的 --single-transaction 包裹，
--- 保证「DDL + _sqlx_migrations 账本」原子（见 legacy-transaction-block-allowlist.txt）。
+
 
 -- 1) 模板表
 CREATE TABLE IF NOT EXISTS flow.core_workflow_templates (
@@ -126,3 +124,4 @@ $$;
 -- 4) 授权
 GRANT SELECT, INSERT, UPDATE, DELETE ON flow.core_workflow_templates TO topems_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON flow.core_flow_settings TO topems_app;
+

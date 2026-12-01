@@ -3683,8 +3683,8 @@ pending_forward_patches:
     effect: "配额演示数据（T63）：给 MAT-TEST-001 补两家供应商报价（单价/优先级不同），使配额校验与自动平衡有可操作对象"
     destructive_scan: "仅 INSERT 演示数据（同物料同供应商判重，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
     note: "B407 登记：base（T63 配额演示）带入，未入 manifest/checksums"
-  - version: "20261201120000"
-    file: "database/migrations/20261201120000_flow_templates_settings_real.sql"
+  - version: "20261201121500"
+    file: "database/migrations/20261201121500_flow_templates_settings_real.sql"
     status: to_apply
     effect: "流程模板与设置接真：新建 flow.core_workflow_templates / flow.core_flow_settings（tenant_id + RLS ENABLE/FORCE、(tenant_id, code)/(tenant_id, setting_key) 唯一、definition/value 用 jsonb）"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE（rollback 段仅为注释内的示例）"
@@ -3755,3 +3755,21 @@ pending_forward_patches:
     effect: "T82 配额分单：给 scm.purchase_orders 增 allocation_group / allocation_material_code 两列 + 按批次索引，同一次按供应商配额拆分生成的多张订单可回查应下/实下"
     destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / COMMENT ON COLUMN / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B419 登记：base（供应商配额落地为按配额分单）带入，未入 manifest/checksums"
+  - version: "20261201110500"
+    file: "database/migrations/20261201110500_scm_declared_permission_codes.sql"
+    status: to_apply
+    effect: "B392：51 个 SCM 细码入 core_permissions 并授 admin/superadmin/scm_manager（双幂等）"
+    destructive_scan: "见文件内 destructive-gate 标记"
+    note: "B392 登记"
+  - version: "20261201233000"
+    file: "database/migrations/20261201233000_scm_quota_allocation_batches.sql"
+    status: to_apply
+    effect: "并行批次带入：供应商配额分配批次表"
+    destructive_scan: "见文件内 destructive-gate 标记"
+    note: "B392 登记"
+  - version: "20261201120000"
+    file: "database/migrations/20261201120000_scm_requisition_pricing_backfill.sql"
+    status: to_apply
+    effect: "并行批次带入：采购申请三级回退补价回填"
+    destructive_scan: "见文件内 destructive-gate 标记"
+    note: "B392 登记（main 侧并行提交带入）"

@@ -41,7 +41,9 @@ use uuid::Uuid;
 
 use super::inbound_receipt::movement_number;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -196,7 +198,7 @@ pub struct ReceivePreview {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/delivery/board",
+    path = "/delivery/board",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -208,6 +210,9 @@ pub async fn delivery_board(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DeliveryBoard> {
+    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -352,7 +357,7 @@ pub async fn delivery_board(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/delivery-appointments/{id}/receive-preview",
+    path = "/delivery-appointments/{id}/receive-preview",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
     ),
@@ -368,6 +373,9 @@ pub async fn receive_preview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<ReceivePreview> {
+    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+        return e.0;
+    }
     let apt_id = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("预约 ID 格式不合法"),
@@ -595,7 +603,7 @@ pub struct LinkOrderResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:write"])),
-    path = "/api/scm/delivery-appointments/{id}/link-order",
+    path = "/delivery-appointments/{id}/link-order",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
     ),
@@ -612,6 +620,9 @@ pub async fn link_order(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<LinkOrderRequest>,
 ) -> ApiResponse<LinkOrderResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:write", &ModulePermission::PurchaseOrderWrite) {
+        return e.0;
+    }
     let apt_id = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("预约 ID 格式不合法"),
@@ -781,7 +792,7 @@ pub struct ReceiveResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:write"])),
-    path = "/api/scm/delivery-appointments/{id}/receive",
+    path = "/delivery-appointments/{id}/receive",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
     ),
@@ -798,6 +809,9 @@ pub async fn receive_by_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<ReceiveRequest>,
 ) -> ApiResponse<ReceiveResult> {
+    if let Err(e) = check_scm_code(&claims, "scm:write", &ModulePermission::PurchaseOrderWrite) {
+        return e.0;
+    }
     let apt_id = match Uuid::parse_str(&id) {
         Ok(v) => v,
         Err(_) => return ApiResponse::bad_request("预约 ID 格式不合法"),

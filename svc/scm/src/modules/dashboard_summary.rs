@@ -29,7 +29,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/dashboard/supply-summary", get(supply_summary))
@@ -113,7 +114,7 @@ pub fn is_pending_approval_status(status: &str) -> bool {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:dashboard:read"])),
-    path = "/api/scm/dashboard/supply-summary",
+    path = "/dashboard/supply-summary",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -130,7 +131,19 @@ pub async fn supply_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:dashboard:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -154,7 +167,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = totals {
@@ -180,7 +193,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = by_category {
@@ -212,7 +225,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     if let Ok(rows) = by_warehouse {
@@ -242,7 +255,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = supplier_stats {
@@ -260,7 +273,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     suppliers.with_material_relations = relation_count.unwrap_or(0);
@@ -288,7 +301,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = delivery_stats {
@@ -311,7 +324,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = evaluation_stats {
@@ -335,7 +348,7 @@ pub async fn supply_summary(
         "#
     ))
     .bind(tenant_bind)
-    .fetch_one(&mut **txn)
+    .fetch_one(&mut scope)
     .await;
 
     if let Ok(row) = purchase_stats {

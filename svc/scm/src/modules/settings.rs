@@ -13,7 +13,7 @@ use topems_shared_boundary::only_own_schema_query;
 
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -44,7 +44,7 @@ pub struct UpdateSettingsRequest {
     tag = "SCM/settings"
 )]
 pub async fn get_settings(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(category): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -54,7 +54,11 @@ pub async fn get_settings(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:settings:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -119,8 +123,8 @@ pub async fn get_settings(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/settings/{category}",
+    security(("BearerAuth" = ["scm:settings:write"])),
+    path = "/settings/{category}",
     params(
         ("category" = String, Path, description = "category")
     ),
@@ -144,7 +148,11 @@ pub async fn update_settings(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:settings:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

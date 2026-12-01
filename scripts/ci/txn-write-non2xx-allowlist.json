@@ -540,6 +540,101 @@
       "file": "svc/mobile/src/modules/user.rs",
       "function": "upload_avatar",
       "reason": "预检已确认行存在；UPDATE rows_affected()==0 仅发生在预检后行被并发删除的竞态，DB 未产生写入，且分支内先删刚落盘的文件再返回 404，属合法分支"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "award_inquiry_quote",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "function": "revoke_inquiry_award",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier.rs",
+      "function": "update_supplier",
+      "reason": "commit 失败分支：事务已被 take() 后 commit 消费，sqlx 已自动回滚，无 rollback 可做；500 是诚实响应，不吞错"
+    },
+    {
+      "file": "svc/scm/src/modules/inbound_receipt.rs",
+      "function": "receive_inbound_order",
+      "reason": "收货事务的失败分支在 UPDATE/INSERT 之后返回 5xx，靠请求事务整体回滚；guard 未 take 时 sqlx 自动回滚，无法再显式 rollback，故登记豁免"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "update_plan",
+      "reason": "MRP 计划更新在写入后走 TopemsError 失败分支；请求事务由 tenant middleware 收尾，guard 未 take 时 sqlx 自动回滚，无法再显式 rollback；误报登记（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "calculate_plan",
+      "reason": "MRP 运算在写入后走 TopemsError 失败分支，同上；误报登记（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "function": "cancel_plan",
+      "reason": "MRP 取消在写入后走 TopemsError 失败分支，同上；误报登记（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/delivery_receipt.rs",
+      "function": "receive_by_appointment",
+      "reason": "预约收货在写入后返回非 2xx，靠请求事务整体回滚；误报登记（B392）"
+    },
+    {
+      "file": "svc/unified-core/src/modules/flow/setting.rs",
+      "function": "update_setting",
+      "reason": "UPDATE 是唯一写语句且已失败（DB 报错）→ 返回 500 属诚实响应，无已提交写入；失败分支靠请求事务整体回滚，guard 未 take 时 sqlx 自动回滚，无法再显式 rollback（B392 改请求事务复用后新增误报）"
+    },
+    {
+      "file": "svc/scm/src/modules/purchase_order_change.rs",
+      "function": "apply_change",
+      "reason": "变更写入后走 TopemsError 失败分支；请求事务由 tenant middleware 收尾，guard 未 take 时 sqlx 自动回滚，无法再显式 rollback（B392 细码化后新增误报）"
+    },
+    {
+      "file": "svc/scm/src/modules/purchase_order_change.rs",
+      "function": "terminate_order",
+      "reason": "终止订单写入后走 TopemsError 失败分支，同上（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/quote_revision.rs",
+      "function": "replace_quote",
+      "reason": "报价改版写入后走 TopemsError 失败分支，同上（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/quote_revision.rs",
+      "function": "withdraw_quote",
+      "reason": "报价撤回写入后走 TopemsError 失败分支，同上（B392）"
+    },
+    {
+      "file": "svc/scm/src/modules/incoming_return_followup.rs",
+      "function": "waive_followup",
+      "reason": "main 侧 T79 新增：写入后走 TopemsError 失败分支，请求事务由 tenant middleware 收尾，guard 未 take 时 sqlx 自动回滚（B415 一并改造）"
+    },
+    {
+      "file": "svc/scm/src/modules/supplier_quality_alert.rs",
+      "function": "sync_quality_score",
+      "reason": "main 侧 T78 新增：同批写入+回写失败分支，靠请求事务整体回滚（B415）"
+    },
+    {
+      "file": "svc/scm/src/modules/incoming_notice_closure.rs",
+      "function": "assign_warehouse",
+      "reason": "main 侧批次新增：写入后 TopemsError 失败分支，靠请求事务整体回滚（B415）"
+    },
+    {
+      "file": "svc/scm/src/modules/inspection_disposition.rs",
+      "function": "apply_disposition",
+      "reason": "main 侧批次新增：同批多写，失败靠请求事务整体回滚（B415）"
+    },
+    {
+      "file": "svc/scm/src/modules/inspection_inbound.rs",
+      "function": "to_inbound",
+      "reason": "main 侧批次新增：同上（B415）"
+    },
+    {
+      "file": "svc/scm/src/modules/return_followup_closure.rs",
+      "function": "complete_followup",
+      "reason": "main 侧批次新增：补发闭环写入后失败分支（B415）"
     }
   ]
 }

@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::as_conversions
+)]
 // ERP · 通讯录社交层（分组 / 收藏 / 标签 / 导入导出任务）
 //
 // 背景：addressbook.rs 的读路径（联系人列表/详情/搜索/部门树/导出）已真读 HRM，

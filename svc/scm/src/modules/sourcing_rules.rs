@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/sourcing/rules/overview", get(rules_overview))
@@ -183,7 +183,7 @@ pub struct SourcingOverview {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:quote:read"])),
-    path = "/api/scm/sourcing/rules/overview",
+    path = "/sourcing/rules/overview",
     responses(
         (status = 200, description = "寻源规则概况", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -191,18 +191,27 @@ pub struct SourcingOverview {
     tag = "SCM/sourcing"
 )]
 pub async fn rules_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SourcingOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

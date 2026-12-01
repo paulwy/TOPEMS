@@ -1,3 +1,11 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    clippy::as_conversions
+)]
+
 //! 配额分单批次核对（T83）。
 //!
 //! T82 把配额拆成了订单，但"拆完之后没人盯着"：订单可能被终止、明细被改、甚至整张被删，

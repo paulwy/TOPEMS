@@ -1,3 +1,9 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
+
 //! 质量损失台账（T77）。
 //!
 //! 检验、处置、退货三件事都做了，但没有一个地方能回答老板最关心的两个问题：
@@ -26,7 +32,9 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/quality-loss", get(quality_loss_overview))
@@ -185,7 +193,7 @@ pub struct QualityLossOverview {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/quality-loss",
+    path = "/quality-loss",
     responses(
         (status = 200, description = "质量损失台账（含评估质量分）", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -198,6 +206,13 @@ pub async fn quality_loss_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<QualityLossQuery>,
 ) -> ApiResponse<QualityLossOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,

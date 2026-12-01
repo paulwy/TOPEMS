@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
 //! 供应商准入 → 供应商档案建档闭环（T61）。
 //!
 //! 准入页早就有「提交 → 审批 → 激活」三个动作，但 `activate-supplier` 只做了一件事：
@@ -33,7 +40,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -283,7 +290,7 @@ async fn next_code(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String,
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:supplier:read"])),
-    path = "/api/scm/supplier-onboarding/overview",
+    path = "/supplier-onboarding/overview",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -291,16 +298,27 @@ async fn next_code(txn: &mut sqlx::PgConnection, tenant: Uuid) -> Result<String,
     tag = "SCM/supplier-onboarding"
 )]
 pub async fn overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<OnboardingOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -442,7 +460,7 @@ pub async fn overview(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:supplier:read"])),
-    path = "/api/scm/supplier-onboarding/{id}/profile",
+    path = "/supplier-onboarding/{id}/profile",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
     ),
@@ -453,17 +471,28 @@ pub async fn overview(
     tag = "SCM/supplier-onboarding"
 )]
 pub async fn profile(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<OnboardingProfile> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -626,7 +655,7 @@ pub async fn profile(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:supplier:write"])),
-    path = "/api/scm/supplier-onboarding/{id}/materialize",
+    path = "/supplier-onboarding/{id}/materialize",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
     ),
@@ -637,18 +666,29 @@ pub async fn profile(
     tag = "SCM/supplier-onboarding"
 )]
 pub async fn materialize(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     body: Option<axum::Json<MaterializeRequest>>,
 ) -> ApiResponse<MaterializeResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-onboarding:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

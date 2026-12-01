@@ -32,7 +32,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -111,16 +111,12 @@ pub struct ReceiveResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inbound-orders",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inbound-orders"
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders",
+    tag = "scm"
 )]
 pub async fn list_inbound_orders(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<InboundListQuery>,
@@ -130,8 +126,11 @@ pub async fn list_inbound_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -241,16 +240,12 @@ pub async fn list_inbound_orders(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inbound-orders/receipt-summary",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inbound-orders"
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
+    path = "/inbound-orders/receipt-summary",
+    tag = "scm"
 )]
 pub async fn receipt_summary(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -259,8 +254,11 @@ pub async fn receipt_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -318,19 +316,12 @@ pub async fn receipt_summary(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase:write"])),
-    path = "/api/scm/inbound-orders/{id}/receive",
-    params(
-        ("id" = uuid::Uuid, Path, description = "入库单 id"),
-    ),
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/inbound-orders"
+    security(("BearerAuth" = ["scm:inbound-receipt:write"])),
+    path = "/inbound-orders/{id}/receive",
+    tag = "scm"
 )]
 pub async fn receive_inbound_order(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -345,9 +336,11 @@ pub async fn receive_inbound_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inbound-receipt:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {

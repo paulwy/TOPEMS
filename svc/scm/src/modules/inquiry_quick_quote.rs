@@ -20,7 +20,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -96,7 +96,7 @@ pub struct QuickQuoteResult {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:quote:read"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/lines",
+    path = "/sourcing/inquiry-quotes/{id}/lines",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     responses(
         (status = 200, description = "报价明细行", body = serde_json::Value),
@@ -105,19 +105,28 @@ pub struct QuickQuoteResult {
     tag = "SCM/sourcing"
 )]
 pub async fn list_quote_lines(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<QuoteLine>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -165,7 +174,7 @@ pub async fn list_quote_lines(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:quote:write"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/quick-quote",
+    path = "/sourcing/inquiry-quotes/{id}/quick-quote",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -181,14 +190,23 @@ pub async fn create_quick_quote(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<QuickQuoteRequest>,
 ) -> ApiResponse<QuickQuoteResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

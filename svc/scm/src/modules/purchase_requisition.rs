@@ -18,7 +18,7 @@ use crate::models::purchase_requisition::{
     CreatePurchaseRequisitionRequest, PurchaseRequisition, PurchaseRequisitionQueryParams,
     UpdatePurchaseRequisitionRequest,
 };
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -86,7 +86,11 @@ pub async fn list_requisitions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -172,8 +176,8 @@ pub async fn list_requisitions(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions",
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -182,7 +186,7 @@ pub async fn list_requisitions(
 )]
 
 pub async fn create_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<CreatePurchaseRequisitionRequest>,
@@ -192,7 +196,11 @@ pub async fn create_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -287,7 +295,7 @@ pub async fn create_requisition(
     tag = "SCM/purchase-requisition"
 )]
 pub async fn get_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -297,7 +305,11 @@ pub async fn get_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -343,8 +355,8 @@ pub async fn get_requisition(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions/{id}",
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -356,7 +368,7 @@ pub async fn get_requisition(
 )]
 
 pub async fn update_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -367,7 +379,11 @@ pub async fn update_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -456,8 +472,8 @@ pub async fn update_requisition(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions/{id}",
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -469,7 +485,7 @@ pub async fn update_requisition(
 )]
 
 pub async fn delete_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -479,7 +495,11 @@ pub async fn delete_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -537,7 +557,7 @@ pub async fn delete_requisition(
     tag = "SCM/purchase-requisition"
 )]
 pub async fn submit_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -548,7 +568,11 @@ pub async fn submit_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -603,7 +627,7 @@ pub async fn submit_requisition(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    security(("BearerAuth" = ["scm:purchase-requisition:approve"])),
     path = "/purchase-requisitions/{id}/approve",
     params(
 ("id" = String, Path, description = "id")
@@ -626,7 +650,11 @@ pub async fn approve_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -762,7 +790,7 @@ pub async fn approve_requisition(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    security(("BearerAuth" = ["scm:purchase-requisition:approve"])),
     path = "/purchase-requisitions/{id}/reject",
     params(
 ("id" = String, Path, description = "id")
@@ -774,7 +802,7 @@ pub async fn approve_requisition(
     tag = "SCM/purchase-requisition"
 )]
 pub async fn reject_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -785,7 +813,11 @@ pub async fn reject_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -861,7 +893,7 @@ pub async fn reject_requisition(
     tag = "SCM/purchase-requisition"
 )]
 pub async fn cancel_requisition(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -872,7 +904,11 @@ pub async fn cancel_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1130,7 +1166,11 @@ pub async fn convert_to_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1406,7 +1446,11 @@ pub async fn list_requisition_items(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1479,7 +1523,11 @@ pub async fn create_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1603,7 +1651,7 @@ async fn load_requisition_item_for_update(
     tag = "SCM/purchase-requisition"
 )]
 pub async fn update_requisition_item(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path((id, item_id)): Path<(Uuid, Uuid)>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1614,7 +1662,11 @@ pub async fn update_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1724,7 +1776,11 @@ pub async fn delete_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

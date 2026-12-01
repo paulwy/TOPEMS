@@ -28,7 +28,9 @@ use uuid::Uuid;
 use super::incoming_return_order::{create_return_order, ReturnOrderDraft};
 use super::inspection_inbound::write_inbound_stock;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 /// 不合格处置方式：退货 / 报废 / 让步接收。
 pub const DISPOSITION_TYPES: [&str; 3] = ["return", "scrap", "accept"];
@@ -186,7 +188,7 @@ async fn load_notice_context(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-inspections/{id}/disposition-preview",
+    path = "/incoming-inspections/{id}/disposition-preview",
     params(("id" = uuid::Uuid, Path, description = "检验单 ID")),
     responses(
         (status = 200, description = "不合格品处置预检", body = serde_json::Value),
@@ -200,6 +202,13 @@ pub async fn disposition_preview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<DispositionPreview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -276,7 +285,7 @@ pub async fn disposition_preview(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-inspections/{id}/disposition",
+    path = "/incoming-inspections/{id}/disposition",
     params(("id" = uuid::Uuid, Path, description = "检验单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -292,6 +301,13 @@ pub async fn apply_disposition(
     Path(id): Path<Uuid>,
     Json(req): Json<DispositionRequest>,
 ) -> ApiResponse<DispositionResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let action = req.action.trim().to_string();
     if !DISPOSITION_TYPES.contains(&action.as_str()) {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(

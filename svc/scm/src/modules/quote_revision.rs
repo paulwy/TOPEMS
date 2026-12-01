@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use super::inquiry_quick_quote::line_total;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -104,7 +104,7 @@ pub fn is_revisable(inquiry_status: &str, awarded_quote_id: Option<Uuid>) -> boo
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:quote:read"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}",
+    path = "/sourcing/inquiry-quotes/{id}/quotes/{quote_id}",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     responses(
         (status = 200, description = "报价详情", body = serde_json::Value),
@@ -118,14 +118,23 @@ pub async fn get_quote_detail(
     Path((id, quote_id)): Path<(Uuid, Uuid)>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<QuoteDetail> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -219,7 +228,7 @@ pub async fn get_quote_detail(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:quote:write"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/replace",
+    path = "/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/replace",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     request_body = serde_json::Value,
     responses(
@@ -235,14 +244,23 @@ pub async fn replace_quote(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ReplaceQuoteRequest>,
 ) -> ApiResponse<QuoteRevisionResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -420,7 +438,7 @@ pub async fn replace_quote(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:quote:write"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/withdraw",
+    path = "/sourcing/inquiry-quotes/{id}/quotes/{quote_id}/withdraw",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID"), ("quote_id" = uuid::Uuid, Path, description = "报价 ID")),
     responses(
         (status = 200, description = "报价撤回", body = serde_json::Value),
@@ -434,14 +452,23 @@ pub async fn withdraw_quote(
     Path((id, quote_id)): Path<(Uuid, Uuid)>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<QuoteRevisionResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

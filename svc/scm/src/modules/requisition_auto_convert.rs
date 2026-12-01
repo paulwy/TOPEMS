@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
 //! 审批后自动转单预检（T66）。
 //!
 //! 寻源策略的 `autoConvertRequisition` 现在会在审批通过时直接落采购订单。
@@ -18,7 +25,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::sourcing_rules::load_auto_convert_requisition;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route(
@@ -61,7 +68,7 @@ pub struct ConvertPreview {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/sourcing/requisition-convert/preview",
+    path = "/sourcing/requisition-convert/preview",
     responses(
         (status = 200, description = "自动转单预检（可转/缺供应商/已转）", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -69,17 +76,27 @@ pub struct ConvertPreview {
     tag = "SCM/sourcing"
 )]
 pub async fn convert_preview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ConvertPreview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

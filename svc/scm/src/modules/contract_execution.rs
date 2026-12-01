@@ -29,7 +29,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -103,20 +103,12 @@ pub struct ExecutionSummary {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/purchase-contracts/{id}/execution",
-    params(
-        ("id" = uuid::Uuid, Path, description = "采购合同 id"),
-    ),
-
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/purchase-contracts"
+    security(("BearerAuth" = ["scm:purchase-contract:read"])),
+    path = "/purchase-contracts/{id}/execution",
+    tag = "scm"
 )]
 pub async fn contract_execution(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<uuid::Uuid>,
@@ -126,7 +118,11 @@ pub async fn contract_execution(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -214,17 +210,12 @@ pub async fn contract_execution(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/purchase-contracts/execution-summary",
-
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "SCM/purchase-contracts"
+    security(("BearerAuth" = ["scm:purchase-contract:read"])),
+    path = "/purchase-contracts/execution-summary",
+    tag = "scm"
 )]
 pub async fn execution_summary(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -233,7 +224,11 @@ pub async fn execution_summary(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:purchase-contract:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

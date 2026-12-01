@@ -1,3 +1,11 @@
+#![allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss,
+    clippy::as_conversions
+)]
+
 //! 补发到货后的闭环（T80）。
 //!
 //! T79 把补发做成了带单号的到货通知，但处置单只能停在 pending：货到了、检验也

@@ -16,7 +16,7 @@ use super::incoming_inspection_status::IncomingInspectionStatus;
 use super::incoming_notice_status::IncomingNoticeStatus;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -268,7 +268,7 @@ fn inspection_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     tag = "SCM/incoming-notice"
 )]
 pub async fn list_notices(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -278,7 +278,11 @@ pub async fn list_notices(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-notice:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -386,8 +390,8 @@ pub struct CreateIncomingNoticeRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-notices",
+    security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    path = "/incoming-notices",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -407,7 +411,11 @@ pub async fn create_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-notice:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -599,7 +607,7 @@ pub async fn create_notice(
     tag = "SCM/incoming-notice"
 )]
 pub async fn get_notice(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -609,7 +617,11 @@ pub async fn get_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-notice:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -654,8 +666,8 @@ pub struct UpdateIncomingNoticeRequest {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-notices/{id}",
+    security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    path = "/incoming-notices/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -679,7 +691,11 @@ pub async fn update_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-notice:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -799,8 +815,8 @@ pub async fn update_notice(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-notices/{id}",
+    security(("BearerAuth" = ["scm:incoming-notice:write"])),
+    path = "/incoming-notices/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -822,7 +838,11 @@ pub async fn delete_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-notice:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -948,7 +968,7 @@ pub async fn delete_notice(
     tag = "SCM/incoming-inspection"
 )]
 pub async fn list_inspections(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -958,7 +978,11 @@ pub async fn list_inspections(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1063,8 +1087,8 @@ pub struct CreateInspectionRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-inspections",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/incoming-inspections",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1084,7 +1108,11 @@ pub async fn create_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1206,7 +1234,7 @@ pub async fn create_inspection(
     tag = "SCM/incoming-inspection"
 )]
 pub async fn get_inspection(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1216,7 +1244,11 @@ pub async fn get_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1255,8 +1287,8 @@ pub async fn get_inspection(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-inspections/{id}",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/incoming-inspections/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1278,7 +1310,11 @@ pub async fn delete_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1404,8 +1440,8 @@ pub struct UpdateInspectionRequest {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-inspections/{id}",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/incoming-inspections/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1429,7 +1465,11 @@ pub async fn update_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1611,7 +1651,11 @@ pub async fn inspection_pass(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1777,7 +1821,11 @@ pub async fn inspection_fail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1956,7 +2004,7 @@ pub struct CreateInspectionRecordRequest {
     tag = "SCM/incoming-inspection"
 )]
 pub async fn list_inspection_records(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1966,7 +2014,11 @@ pub async fn list_inspection_records(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2014,8 +2066,8 @@ pub async fn list_inspection_records(
 /// POST /incoming-inspections/{id}/records — 创建检验记录明细
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-inspections/{id}/records",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/incoming-inspections/{id}/records",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -2026,7 +2078,7 @@ pub async fn list_inspection_records(
     tag = "SCM"
 )]
 pub async fn create_inspection_record(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2037,7 +2089,11 @@ pub async fn create_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2115,8 +2171,8 @@ pub struct UpdateInspectionRecordRequest {
 /// 单条检验记录明细查询（契约 inspectionRecord.ts: GET /inspection-records/{id}）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/inspection-records/{id}",
+    security(("BearerAuth" = ["scm:incoming-inspection:read"])),
+    path = "/inspection-records/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -2127,7 +2183,7 @@ pub struct UpdateInspectionRecordRequest {
     tag = "SCM"
 )]
 pub async fn get_inspection_record(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2137,7 +2193,11 @@ pub async fn get_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2178,8 +2238,8 @@ pub async fn get_inspection_record(
 /// 检验记录明细更新（契约 inspectionRecord.ts: PUT /inspection-records/{id}）
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/inspection-records/{id}",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/inspection-records/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -2190,7 +2250,7 @@ pub async fn get_inspection_record(
     tag = "SCM"
 )]
 pub async fn update_inspection_record(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2201,7 +2261,11 @@ pub async fn update_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2273,8 +2337,8 @@ pub async fn update_inspection_record(
 /// 检验记录明细删除（契约 inspectionRecord.ts: DELETE /inspection-records/{id}）
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/inspection-records/{id}",
+    security(("BearerAuth" = ["scm:incoming-inspection:write"])),
+    path = "/inspection-records/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -2285,7 +2349,7 @@ pub async fn update_inspection_record(
     tag = "SCM"
 )]
 pub async fn delete_inspection_record(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2295,7 +2359,11 @@ pub async fn delete_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:incoming-inspection:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

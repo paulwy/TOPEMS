@@ -16,6 +16,7 @@ use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 
 fn service(state: &AppState) -> DocGovernanceService {
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     DocGovernanceService::new(state.pool.clone())
 }
 

@@ -26,7 +26,9 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -269,7 +271,7 @@ async fn load_inspection(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-inspections/{id}/inbound-preview",
+    path = "/incoming-inspections/{id}/inbound-preview",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
     responses(
         (status = 200, description = "质检转入库预检", body = serde_json::Value),
@@ -283,6 +285,13 @@ pub async fn inbound_preview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<InboundPreview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -370,7 +379,7 @@ pub async fn inbound_preview(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-inspections/{id}/to-inbound",
+    path = "/incoming-inspections/{id}/to-inbound",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
     request_body = serde_json::Value,
     responses(
@@ -386,6 +395,13 @@ pub async fn to_inbound(
     Path(id): Path<Uuid>,
     Json(_body): Json<serde_json::Value>,
 ) -> ApiResponse<ToInboundResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,

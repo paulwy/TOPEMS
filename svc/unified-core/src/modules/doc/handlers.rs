@@ -106,6 +106,7 @@ pub async fn list_documents(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service.list_documents(&mut scope).await {
         Ok(documents) => ApiResponse::success(documents, "查询成功"),
@@ -144,6 +145,7 @@ pub async fn get_document(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service.get_document(&mut scope, document_id).await {
         Ok(document) => ApiResponse::success(document, "查询成功"),
@@ -168,6 +170,7 @@ pub async fn create_document(
     Json(req): Json<CreateDocumentRequest>,
 ) -> ApiResponse<Document> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     let created_by = claims.username.clone();
     match service.create_document(tenant_id, req, &created_by).await {
@@ -197,6 +200,7 @@ pub async fn update_document(
     Json(req): Json<UpdateDocumentRequest>,
 ) -> ApiResponse<Option<Document>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     let updated_by = claims.username.clone();
     match service
@@ -228,6 +232,7 @@ pub async fn delete_document(
     Path(document_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service.delete_document(tenant_id, document_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
@@ -262,6 +267,7 @@ pub async fn list_templates(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     match service.list_templates(&mut scope).await {
         Ok(templates) => ApiResponse::success(templates, "查询成功"),
@@ -296,6 +302,7 @@ pub async fn list_template_categories(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     match service.list_categories(&mut scope).await {
         Ok(categories) => ApiResponse::success(categories, "查询成功"),
@@ -334,6 +341,7 @@ pub async fn get_template(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     match service.get_template(&mut scope, template_id).await {
         Ok(template) => ApiResponse::success(template, "查询成功"),
@@ -358,6 +366,7 @@ pub async fn create_template(
     Json(req): Json<CreateTemplateRequest>,
 ) -> ApiResponse<Template> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     let created_by = claims.username.clone();
     match service.create_template(tenant_id, req, &created_by).await {
@@ -387,6 +396,7 @@ pub async fn update_template(
     Json(req): Json<UpdateTemplateRequest>,
 ) -> ApiResponse<Option<Template>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     match service.update_template(tenant_id, template_id, req).await {
         Ok(Some(template)) => ApiResponse::success(Some(template), "更新成功"),
@@ -414,6 +424,7 @@ pub async fn delete_template(
     Path(template_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = TemplateService::new(state.pool.clone());
     match service.delete_template(tenant_id, template_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
@@ -448,6 +459,7 @@ pub async fn list_folders(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = FolderService::new(state.pool.clone());
     match service.list_folders(&mut scope).await {
         Ok(folders) => ApiResponse::success(folders, "查询成功"),
@@ -486,6 +498,7 @@ pub async fn get_folder(
             ));
         }
     };
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = FolderService::new(state.pool.clone());
     match service.get_folder(&mut scope, folder_id).await {
         Ok(folder) => ApiResponse::success(folder, "查询成功"),
@@ -510,6 +523,7 @@ pub async fn create_folder(
     Json(req): Json<CreateFolderRequest>,
 ) -> ApiResponse<Folder> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = FolderService::new(state.pool.clone());
     let created_by = claims.username.clone();
     match service.create_folder(tenant_id, req, &created_by).await {
@@ -539,6 +553,7 @@ pub async fn update_folder(
     Json(req): Json<UpdateFolderRequest>,
 ) -> ApiResponse<Option<Folder>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = FolderService::new(state.pool.clone());
     match service.update_folder(tenant_id, folder_id, req).await {
         Ok(Some(folder)) => ApiResponse::success(Some(folder), "更新成功"),
@@ -566,6 +581,7 @@ pub async fn delete_folder(
     Path(folder_id): Path<Uuid>,
 ) -> ApiResponse<bool> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = FolderService::new(state.pool.clone());
     match service.delete_folder(tenant_id, folder_id).await {
         Ok(deleted) => ApiResponse::success(deleted, "删除成功"),
@@ -1081,6 +1097,7 @@ pub async fn list_document_versions(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service.list_versions(&scope, document_id).await {
         Ok(versions) => ApiResponse::success(versions, "查询成功"),
@@ -1120,6 +1137,7 @@ pub async fn get_document_version(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service.get_version(&scope, document_id, version).await {
         Ok(Some(v)) => ApiResponse::success(v, "查询成功"),
@@ -1164,6 +1182,7 @@ pub async fn restore_document_version(
         Err((_, message)) => return ApiResponse::from(TopemsError::ValidationFailed(message)),
     };
 
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .restore_version(
@@ -1271,6 +1290,7 @@ pub async fn update_collaborator(
         .or_else(|| body.get("username"))
         .and_then(|v| v.as_str())
         .map(|v| v.to_string());
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .upsert_collaborator(tenant_id, document_id, user_id, user_name, &role)
@@ -1349,6 +1369,7 @@ pub async fn create_comment(
         .and_then(|v| v.as_str())
         .unwrap_or(&claims.username)
         .to_string();
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .create_comment(
@@ -1396,6 +1417,7 @@ pub async fn update_comment(
         .and_then(|v| v.as_str())
         .map(|v| v.to_string());
     let resolved = body.get("resolved").and_then(|v| v.as_bool());
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .update_comment(tenant_id, document_id, comment_id, content, resolved)
@@ -1476,6 +1498,7 @@ pub async fn create_share(
         .and_then(|v| v.as_i64())
         .map(|days| chrono::Utc::now() + chrono::Duration::days(days.clamp(1, 365)));
     let token = Uuid::new_v4().simple().to_string();
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .create_share(
@@ -1544,6 +1567,7 @@ pub async fn publish_version(
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .publish_version(tenant_id, document_id, version, &claims.username)
@@ -1577,6 +1601,7 @@ pub async fn unpublish_version(
     Path((document_id, version)): Path<(Uuid, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .unpublish_version(tenant_id, document_id, version)
@@ -1611,6 +1636,7 @@ pub async fn diff_versions(
     Path((document_id, version_a, version_b)): Path<(Uuid, i32, i32)>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .diff_versions(tenant_id, document_id, version_a, version_b)
@@ -1660,6 +1686,7 @@ pub async fn acquire_lock(
         .get("ttl_minutes")
         .and_then(|v| v.as_i64())
         .unwrap_or(15);
+    // tenant-system: doc 服务类构造函数只接受 &PgPool（service 层签名未改），本批范围外；专项改造挂 B397
     let service = DocumentService::new(state.pool.clone());
     match service
         .acquire_lock(tenant_id, document_id, &claims.username, ttl_minutes)

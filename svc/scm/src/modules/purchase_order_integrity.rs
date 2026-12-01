@@ -26,7 +26,9 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -118,7 +120,7 @@ fn advice_for(issue: &str, status: &str, received: i64) -> String {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/purchase-orders/integrity/overview",
+    path = "/purchase-orders/integrity/overview",
     responses(
         (status = 200, description = "空壳单与明细金额不一致体检", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -130,6 +132,13 @@ pub async fn integrity_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<IntegrityOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -262,7 +271,7 @@ pub struct RecalcResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/purchase-orders/{id}/recalc-total",
+    path = "/purchase-orders/{id}/recalc-total",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     responses(
         (status = 200, description = "按明细重算表头金额", body = serde_json::Value),
@@ -276,6 +285,13 @@ pub async fn recalc_total(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<RecalcResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -410,7 +426,7 @@ pub struct PlaceholderLineResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/purchase-orders/{id}/placeholder-line",
+    path = "/purchase-orders/{id}/placeholder-line",
     params(("id" = uuid::Uuid, Path, description = "采购订单 ID")),
     responses(
         (status = 200, description = "生成待补全占位明细", body = serde_json::Value),
@@ -424,6 +440,13 @@ pub async fn placeholder_line(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<PlaceholderLineResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -590,7 +613,7 @@ const BATCH_PLACEHOLDER_LIMIT: usize = 500;
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/purchase-orders/integrity/placeholder-lines",
+    path = "/purchase-orders/integrity/placeholder-lines",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "批量生成待补全占位明细（支持 dryRun）", body = serde_json::Value),
@@ -604,6 +627,13 @@ pub async fn placeholder_lines_batch(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<BatchPlaceholderRequest>,
 ) -> ApiResponse<BatchPlaceholderResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -769,7 +799,7 @@ pub struct PurgeShellResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/purchase-orders/integrity/purge-shell-drafts",
+    path = "/purchase-orders/integrity/purge-shell-drafts",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "批量软删空草稿单（支持 dryRun）", body = serde_json::Value),
@@ -783,6 +813,13 @@ pub async fn purge_shell_drafts(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(body): Json<PurgeShellRequest>,
 ) -> ApiResponse<PurgeShellResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
