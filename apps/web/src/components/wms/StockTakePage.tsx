@@ -33,6 +33,7 @@ import { apiLogger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 // P3 批7：盘点写/管理操作权限约束（BE-only 码补前端落点）
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
+import { formatNumber } from '@/utils/format';
 
 const StockTakePage: React.FC = () => {
   const theme = useTheme();
@@ -421,9 +422,7 @@ const StockTakePage: React.FC = () => {
                   variant='body1'
                   sx={{ fontWeight: 500 }}
                 >
-                  {selectedStockTake.accuracy_rate
-                    ? `${selectedStockTake.accuracy_rate.toFixed(1)}%`
-                    : '-'}
+                  {formatNumber(selectedStockTake.accuracy_rate, 1) + '%'}
                 </Typography>
               </Box>
               <Box sx={{ p: 2, bgcolor: 'grey.100', borderRadius: 1 }}>

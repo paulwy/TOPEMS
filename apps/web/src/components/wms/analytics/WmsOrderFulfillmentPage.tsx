@@ -19,6 +19,7 @@ import { useAnalyticsData, getDefaultDateRange } from '@/hooks/useAnalyticsData'
 import { wmsAnalyticsApi } from '@/api/wms/analytics';
 import type { WmsOrderFulfillmentData } from '@/api/wms/analytics';
 import { useTheme } from '@mui/material';
+import { formatNumber } from '@/utils/format';
 
 export default function WmsOrderFulfillmentPage() {
   const theme = useTheme();
@@ -67,21 +68,21 @@ export default function WmsOrderFulfillmentPage() {
       {
         id: 'fulfillment-rate',
         title: t('wms.order_fulfillment.stat_fulfillment_rate'),
-        value: summary.fulfillmentRate.toFixed(1),
+        value: formatNumber(summary.fulfillmentRate, 1),
         suffix: '%',
         color: 'success' as const,
       },
       {
         id: 'avg-days',
         title: t('wms.order_fulfillment.stat_avg_days'),
-        value: summary.avgDays.toFixed(1),
+        value: formatNumber(summary.avgDays, 1),
         suffix: t('wms.order_fulfillment.unit_day'),
         color: 'info' as const,
       },
       {
         id: 'on-time-rate',
         title: t('wms.order_fulfillment.stat_on_time_rate'),
-        value: summary.onTimeRate.toFixed(1),
+        value: formatNumber(summary.onTimeRate, 1),
         suffix: '%',
         color: 'secondary' as const,
       },
