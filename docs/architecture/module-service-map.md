@@ -31,7 +31,7 @@
 | notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | 接口资源 `/notification` `/notification-templates` `/notifications` `/push-config` 无同名表 |
 | oa | `/oa` | `/api/erp` `/api/mobile` | erp, mobile | crm, erp, finance, hrm, iam, master_data, mobile, public | `crm.audit_logs`<br>`crm.customers`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`erp.customers`<br>`hrm.audit_logs`<br>`mobile.devices`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices` |
 | pdm | `/pdm` | `/api/pdm` | pdm | pdm, public | 接口资源 `/bom-compare` `/bom-items` `/bom-versions` `/change-notices` `/configurations` `/documents` 无同名表 |
-| plugin | `/plugin` | — | — | — | 接口资源 `/marketplace` `/plugins` 无同名表 |
+| plugin | `/plugin` | — | — | — | 接口资源 `/marketplace` `/navigation-config` `/plugins` 无同名表 |
 | pm | `/pm` | `/api/pm` | pm | pm, public, shared | `pm.acceptance_plans`<br>`pm.budgets`<br>`pm.contracts`<br>`pm.documents`<br>`pm.projects`<br>`pm.quality_checks`<br>`pm.risks`<br>`pm.settlements`<br>`public.report_templates`<br>`public.reports` |
 | qms | `/qms` | `/api/qms` | qms | public, qms | 接口资源 `/actions` `/alert-messages` `/alert-rules` `/apqp` `/audit-findings` `/audit-plans` 无同名表 |
 | rd | `/rd` | `/api/erp` `/api/rd` | erp, rd | crm, erp, finance, hrm, master_data, public, rs | `crm.audit_logs`<br>`erp.audit_logs`<br>`erp.materials`<br>`hrm.audit_logs`<br>`master_data.materials`<br>`rs.audit_logs`<br>`rs.change_orders`<br>`rs.change_requests`<br>`rs.experiments`<br>`rs.formulas` |
