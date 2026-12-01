@@ -2584,7 +2584,7 @@
   "scm.supplier_profile.k72": "待审批",
   "scm.supplier_profile.k73": "已审批",
   "scm.supplier_profile.k74": "已确认",
-  "scm.supplier_profile.k75": "点任意一行直达那张单据；证照行点开就是这张证的续证表单",
+  "scm.supplier_profile.k75": "点任意一行直达那张单据；证照行点开是这张证的续证表单，催办行点开是这家在催的清单",
   "scm.supplier_cert_request.k2": "未登记资质的供应商，一次催清楚：谁在催、等到哪天、超期几天",
   "scm.supplier_cert_request.k3": "供应商",
   "scm.supplier_cert_request.k4": "供应商状态",
@@ -2617,5 +2617,11 @@
   "scm.supplier_cert_request.k31": "发起催办失败",
   "scm.supplier_cert_request.k32": "不催了要写清原因（至少 2 个字）",
   "scm.supplier_cert_request.k33": "已停止催办",
-  "scm.supplier_cert_request.k34": "停止催办失败"
+  "scm.supplier_cert_request.k34": "停止催办失败",
+  "scm.supplier_profile.k76": "催办中",
+  "scm.supplier_profile.k77": "催办超期",
+  "scm.supplier_profile.k78": "无",
+  "scm.supplier_profile.k79": "资质催办",
+  "scm.supplier_profile.k80": "期望回传",
+  "scm.supplier_profile.k81": "责任人"
 }

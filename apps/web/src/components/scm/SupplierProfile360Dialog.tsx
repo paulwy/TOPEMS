@@ -42,7 +42,7 @@ interface SupplierProfile360DialogProps {
   ) => void;
   /** 明细行点击：订单/退货跳到那一笔，证照就地打开续证 */
   onOpenDoc?: (
-    kind: 'order' | 'return' | 'cert',
+    kind: 'order' | 'return' | 'cert' | 'cert_request',
     doc: { no?: string | null; name?: string | null },
     supplier: { no?: string | null; name?: string | null } | null
   ) => void;
@@ -489,6 +489,16 @@ export default function SupplierProfile360Dialog({
                     label: t('scm.supplier_profile.k35'),
                     value: `${profile.risk.shortlistedSwitch}`,
                   },
+                  {
+                    label: t('scm.supplier_profile.k76'),
+                    value: `${profile.risk.openRequests}`,
+                  },
+                  {
+                    label: t('scm.supplier_profile.k77'),
+                    value: profile.risk.overdueRequests
+                      ? t('scm.supplier_profile.k66', { n: profile.risk.maxOverdueDays })
+                      : t('scm.supplier_profile.k78'),
+                  },
                 ])}
               </Box>
 
@@ -634,6 +644,38 @@ export default function SupplierProfile360Dialog({
                                 name: supplier?.name ?? null,
                               }
                             );
+                        }
+                      : undefined
+                  )}
+                  {detailCard(
+                    t('scm.supplier_profile.k79'),
+                    workspace.certRequests.length,
+                    [
+                      t('scm.supplier_profile.k68'),
+                      t('scm.supplier_profile.k80'),
+                      t('scm.supplier_profile.k81'),
+                    ],
+                    workspace.certRequests.slice(0, 6).map((r) => [
+                      r.certName ?? '-',
+                      `${r.dueDate ?? '-'}${
+                        r.overdueDays > 0
+                          ? ` ${t('scm.supplier_profile.k66', { n: r.overdueDays })}`
+                          : r.daysLeft === null || r.daysLeft === undefined
+                            ? ''
+                            : ` ${t('scm.supplier_profile.k67', { n: r.daysLeft })}`
+                      }`,
+                      r.owner ?? '-',
+                    ]),
+                    onOpenDoc
+                      ? () => {
+                          onOpenDoc(
+                            'cert_request',
+                            { name: null },
+                            {
+                              no: supplier?.supplier_no ?? null,
+                              name: supplier?.name ?? null,
+                            }
+                          );
                         }
                       : undefined
                   )}

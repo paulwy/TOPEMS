@@ -43,6 +43,16 @@ export interface WorkspaceClaimLine {
   created_at?: string | null;
 }
 
+export interface WorkspaceCertRequestLine {
+  requestId: string;
+  certType?: string | null;
+  certName?: string | null;
+  owner?: string | null;
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  overdueDays: number;
+}
+
 export interface SupplierWorkspace {
   supplierId: string;
   supplierNo?: string | null;
@@ -52,6 +62,7 @@ export interface SupplierWorkspace {
   openReturns: WorkspaceReturnLine[];
   certificates: WorkspaceCertLine[];
   claims: WorkspaceClaimLine[];
+  certRequests: WorkspaceCertRequestLine[];
 }
 
 export const supplierWorkspaceApi = {

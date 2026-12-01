@@ -44,6 +44,10 @@ pub struct Facts {
     pub delivered_orders: i64,
     pub inflight_count: i64,
     pub material_count: i64,
+    /// T103：资质催办。证照总数为 0 只说明"没登记"，催了多久没回音才说明"催不动"
+    pub open_requests: i64,
+    pub overdue_requests: i64,
+    pub max_overdue_days: i64,
 }
 
 /// 健康度：100 起扣，扣到 0 为止。
@@ -80,6 +84,10 @@ pub fn score_of(f: &Facts) -> i32 {
     if f.material_count == 0 {
         score -= 5;
     }
+    if f.overdue_requests > 0 {
+        // 催了还交不上，说明对方配合度有问题，比单纯"没登记"更值得警惕
+        score -= 10;
+    }
     score.clamp(0, 100)
 }
 
@@ -92,6 +100,8 @@ pub fn is_sparse(f: &Facts) -> bool {
         && f.inflight_count == 0
         && f.open_returns == 0
         && f.pending_claim <= 0.0
+        // 在催资质说明已经打过交道，不该再判"数据不足"
+        && f.open_requests == 0
 }
 
 /// 结论：空壳不算数、冻结中不给"健康"，其余按分数三档。
@@ -101,6 +111,9 @@ pub fn grade_for(f: &Facts, score: i32) -> &'static str {
         "unknown"
     } else if f.frozen && score >= 80 {
         // 冻结说明已经出过事，别再用高分说它"健康"
+        "watch"
+    } else if f.overdue_requests > 0 && score >= 80 {
+        // 催了 10 天没回音，分数还高也不能叫健康
         "watch"
     } else {
         grade_of(score)
@@ -186,6 +199,28 @@ pub fn build_actions(f: &Facts) -> Vec<Action> {
             "一家资质都没登记，后续无法做证照体检".into(),
             "medium",
             "供应商页 · 资质到期预警",
+            "certificate",
+        ));
+    }
+    if f.overdue_requests > 0 {
+        mid.push(act(
+            "cert_request_overdue",
+            "催不动的资质要升级",
+            format!(
+                "{} 条资质催办已超期，最长拖了 {} 天，光在系统里催不够",
+                f.overdue_requests, f.max_overdue_days
+            ),
+            "medium",
+            "供应商页 · 资质催办台账",
+            "certificate",
+        ));
+    } else if f.open_requests > 0 {
+        low.push(act(
+            "cert_request_open",
+            "跟进资质催办",
+            format!("{} 条资质催办在等对方回传，到期会转超期", f.open_requests),
+            "low",
+            "供应商页 · 资质催办台账",
             "certificate",
         ));
     }
@@ -305,6 +340,10 @@ pub struct RiskBlock {
     pub certs_expired: i64,
     pub shortlisted_switch: i64,
     pub exit_records: i64,
+    /// T103：资质催办口径，超期是"催不动"的直接证据
+    pub open_requests: i64,
+    pub overdue_requests: i64,
+    pub max_overdue_days: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -653,6 +692,31 @@ pub async fn profile(
         Err(e) => return ApiResponse::from(TopemsError::internal("load exits", e)),
     };
 
+    let req_row = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COUNT(*) FILTER (WHERE status = 'open')::bigint AS open_cnt,
+               COUNT(*) FILTER (WHERE status = 'open' AND due_date < CURRENT_DATE)::bigint AS overdue_cnt,
+               COALESCE(MAX(CASE WHEN status = 'open'
+                                 THEN GREATEST(CURRENT_DATE - due_date, 0) END), 0)::bigint AS max_overdue
+        FROM scm.supplier_certificate_requests
+        WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+        "#
+    ))
+    .bind(supplier)
+    .fetch_one(&mut **txn)
+    .await;
+    let (open_requests, overdue_requests, max_overdue_days) = match req_row {
+        Ok(r) => (
+            r.try_get::<i64, _>("open_cnt").unwrap_or(0),
+            r.try_get::<i64, _>("overdue_cnt").unwrap_or(0),
+            r.try_get::<i64, _>("max_overdue").unwrap_or(0),
+        ),
+        Err(e) => {
+            return ApiResponse::from(TopemsError::internal("load certificate requests", e));
+        }
+    };
+
     let on_time_rate = if delivered > 0 {
         Some((ontime as f64) * 100.0 / (delivered as f64))
     } else {
@@ -676,6 +740,9 @@ pub async fn profile(
         delivered_orders: delivered,
         inflight_count,
         material_count,
+        open_requests,
+        overdue_requests,
+        max_overdue_days,
     };
     let score = score_of(&facts);
     let grade = grade_for(&facts, score).to_string();
@@ -728,6 +795,9 @@ pub async fn profile(
             certs_expired,
             shortlisted_switch,
             exit_records,
+            open_requests,
+            overdue_requests,
+            max_overdue_days,
         },
         actions,
     };
@@ -752,6 +822,7 @@ mod tests {
             delivered_orders: 10,
             inflight_count: 2,
             material_count: 4,
+            ..Default::default()
         }
     }
 
@@ -855,6 +926,48 @@ mod tests {
 
         let empty = Facts::default();
         assert!(is_sparse(&empty));
+    }
+
+    #[test]
+    fn overdue_cert_request_costs_ten_points() {
+        let f = clean();
+        assert_eq!(score_of(&f), 100);
+
+        let mut waiting = clean();
+        waiting.open_requests = 1;
+        assert_eq!(score_of(&waiting), 100, "只是还在等，不扣分");
+
+        let mut stuck = clean();
+        stuck.open_requests = 2;
+        stuck.overdue_requests = 1;
+        stuck.max_overdue_days = 11;
+        assert_eq!(score_of(&stuck), 90, "催了没回音才扣");
+        assert_eq!(grade_for(&stuck, 90), "watch", "还有分也不能说它健康");
+    }
+
+    #[test]
+    fn overdue_request_outranks_waiting_one() {
+        let mut stuck = clean();
+        stuck.overdue_requests = 1;
+        stuck.max_overdue_days = 11;
+        let acts = build_actions(&stuck);
+        let a = acts
+            .iter()
+            .find(|a| a.key == "cert_request_overdue")
+            .expect("超期要出现在建议里");
+        assert_eq!(a.severity, "medium");
+        assert!(a.why.contains("11"));
+
+        let mut waiting = clean();
+        waiting.open_requests = 1;
+        let acts2 = build_actions(&waiting);
+        let b = acts2
+            .iter()
+            .find(|a| a.key == "cert_request_open")
+            .expect("在等回传也要提醒");
+        assert_eq!(b.severity, "low");
+        // 超期的不能再冒出一条"在等"的
+        assert!(!acts.iter().any(|x| x.key == "cert_request_open"));
     }
 
     #[test]

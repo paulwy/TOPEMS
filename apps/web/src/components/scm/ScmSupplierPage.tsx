@@ -109,7 +109,7 @@ export default function ScmSupplierPage() {
 
   // 明细行点击：单号级别的落到那一笔（列表首屏即筛），证照就地开续证
   const handleOpenDoc = (
-    kind: 'order' | 'return' | 'cert',
+    kind: 'order' | 'return' | 'cert' | 'cert_request',
     doc: { no?: string | null; name?: string | null },
     supplier?: { no?: string | null; name?: string | null } | null
   ) => {
@@ -130,6 +130,12 @@ export default function ScmSupplierPage() {
     setProfileOpen(false);
     // 360 里选的是哪家，就按哪家去定位这张证，别落到同名证照的别家身上
     setFocusName(supplier?.name ?? profileTarget?.name ?? null);
+    if (kind === 'cert_request') {
+      // 催办行不等于某张证：落到资质台账按这家的名单看，别错开到续证表单
+      setFocusCert(null);
+      setCertOpen(true);
+      return;
+    }
     setFocusCert(doc);
     setCertOpen(true);
   };

@@ -41,6 +41,8 @@ pub struct Workspace {
     pub open_returns: Vec<ReturnLine>,
     pub certificates: Vec<CertLine>,
     pub claims: Vec<ClaimLine>,
+    /// T103：资质催办（在催的）——画像说"催不动"时，这里是具体哪几条
+    pub cert_requests: Vec<CertRequestLine>,
 }
 
 #[derive(Serialize)]
@@ -78,6 +80,19 @@ pub struct CertLine {
     pub valid_to: Option<String>,
     pub days_left: Option<i32>,
     pub status: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CertRequestLine {
+    pub request_id: String,
+    pub cert_type: String,
+    pub cert_name: String,
+    pub owner: Option<String>,
+    pub due_date: Option<String>,
+    /// 正数=已超期天数，负数=还有几天
+    pub days_left: Option<i64>,
+    pub overdue_days: i64,
 }
 
 #[derive(Serialize)]
@@ -298,6 +313,40 @@ pub async fn workspace(
         Err(e) => return ApiResponse::from(TopemsError::internal("load claims", e)),
     };
 
+    let cert_requests = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id::text AS request_id, cert_type, cert_name, owner,
+               to_char(due_date, 'YYYY-MM-DD') AS due_date,
+               CASE WHEN due_date IS NOT NULL THEN (due_date - CURRENT_DATE)::bigint ELSE NULL END AS days_left,
+               CASE WHEN due_date IS NOT NULL THEN GREATEST(CURRENT_DATE - due_date, 0) ELSE 0 END::bigint AS overdue_days
+        FROM scm.supplier_certificate_requests
+        WHERE supplier_id = $1::uuid AND status = 'open' AND deleted_at IS NULL
+        ORDER BY due_date NULLS LAST
+        LIMIT 20
+        "#
+    ))
+    .bind(supplier)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(rows) => rows
+            .iter()
+            .map(|r| CertRequestLine {
+                request_id: r.try_get("request_id").unwrap_or_default(),
+                cert_type: r
+                    .try_get("cert_type")
+                    .unwrap_or_else(|_| "business_license".to_string()),
+                cert_name: r.try_get("cert_name").unwrap_or_default(),
+                owner: r.try_get("owner").ok(),
+                due_date: r.try_get("due_date").ok(),
+                days_left: r.try_get("days_left").ok(),
+                overdue_days: r.try_get("overdue_days").unwrap_or(0),
+            })
+            .collect(),
+        Err(e) => return ApiResponse::from(TopemsError::internal("load cert requests", e)),
+    };
+
     ApiResponse::success(
         Workspace {
             supplier_id: supplier.to_string(),
@@ -308,6 +357,7 @@ pub async fn workspace(
             open_returns,
             certificates,
             claims,
+            cert_requests,
         },
         "ok",
     )

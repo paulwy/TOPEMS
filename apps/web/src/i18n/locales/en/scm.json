@@ -3485,7 +3485,7 @@
   "scm.supplier_profile.k72": "pending",
   "scm.supplier_profile.k73": "approved",
   "scm.supplier_profile.k74": "confirmed",
-  "scm.supplier_profile.k75": "Click any row to jump to that document; a certificate row opens its renewal form.",
+  "scm.supplier_profile.k75": "Click any row to jump to that document; a certificate row opens its renewal form, a request row opens this supplier's pending list",
   "scm.supplier_cert_request.k2": "Nobody has chased these suppliers for certificates yet: track who owns it, when it is due, how late it is",
   "scm.supplier_cert_request.k3": "Supplier",
   "scm.supplier_cert_request.k4": "Supplier status",
@@ -3518,5 +3518,11 @@
   "scm.supplier_cert_request.k31": "Failed to create request",
   "scm.supplier_cert_request.k32": "Say why you stop chasing (at least 2 characters)",
   "scm.supplier_cert_request.k33": "Request closed",
-  "scm.supplier_cert_request.k34": "Failed to close request"
+  "scm.supplier_cert_request.k34": "Failed to close request",
+  "scm.supplier_profile.k76": "Pending requests",
+  "scm.supplier_profile.k77": "Overdue request",
+  "scm.supplier_profile.k78": "None",
+  "scm.supplier_profile.k79": "Certificate requests",
+  "scm.supplier_profile.k80": "Due back",
+  "scm.supplier_profile.k81": "Owner"
 }

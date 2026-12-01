@@ -53,6 +53,11 @@ export interface RiskBlock {
   certsExpired: number;
   shortlistedSwitch: number;
   exitRecords: number;
+  /** T103：在催的资质条数 */
+  openRequests: number;
+  /** T103：其中已过期望回传日的 */
+  overdueRequests: number;
+  maxOverdueDays: number;
 }
 
 export interface Profile360 {
