@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-01T08:39:51.796Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-01T19:58:21.780Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,9 +8,9 @@
 
 ## 汇总
 
-- 前端：41 个域、495 个不同值
+- 前端：41 个域、497 个不同值
 - 后端：28 个服务、453 个不同值
-- 代码用到但库内无任何约束覆盖的值：750 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：752 个（前端+后端合计）
 
 ## 前端词表
 
@@ -46,7 +46,7 @@
 | qms | 28 | 110 | 13 |
 | rd | 9 | 14 | 9（该 schema 无任何 status 约束） |
 | report | 1 | 1 | 1（该 schema 无任何 status 约束） |
-| scm | 21 | 94 | 18 |
+| scm | 22 | 101 | 19 |
 | shared | 5 | 12 | 5（该 schema 无任何 status 约束） |
 | srm | 21 | 66 | 14 |
 | system | 6 | 9 | 6（该 schema 无任何 status 约束） |
@@ -54,7 +54,7 @@
 | ticket | 3 | 4 | 0 |
 | tms | 14 | 35 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
-| web-shared | 63 | 419 | 63（该 schema 无任何 status 约束） |
+| web-shared | 64 | 420 | 64（该 schema 无任何 status 约束） |
 | wms | 15 | 53 | 14 |
 | workflow | 8 | 33 | 8（该 schema 无任何 status 约束） |
 
@@ -182,7 +182,7 @@ in_progress(16)、cancelled(16)、completed(15)、closed(13)、open(7)、verifie
 
 ### scm
 
-**pending**(24)、draft(13)、approved(11)、**active**(10)、**verified**(4)、**completed**(4)、**waived**(4)、**confirmed**(3)、**done**(3)、cancelled(2)、**open**(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**passed**(1)、**failed**(1)、**rejected**(1)、**released**(1)、**expired**(1)、**shortlisted**(1)
+**pending**(24)、draft(13)、**active**(11)、approved(11)、**waived**(5)、**done**(5)、**verified**(4)、**completed**(4)、**open**(4)、**confirmed**(3)、cancelled(2)、**negotiating**(2)、**resolved**(2)、**arrived**(2)、**shipped**(2)、**caution**(1)、**passed**(1)、**failed**(1)、**rejected**(1)、**released**(1)、**expired**(1)、**shortlisted**(1)
 
 ### shared
 
@@ -214,7 +214,7 @@ active(8)、**cancelled**(5)、**in_transit**(4)、inactive(3)、**pending**(3)�
 
 ### web-shared
 
-**online**(71)、**pending**(59)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**healthy**(10)、**failed**(10)、**normal**(9)、**completed**(9)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**open**(3)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
+**online**(71)、**pending**(59)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**healthy**(10)、**failed**(10)、**normal**(9)、**completed**(9)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**open**(3)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
 
 ### wms
 
@@ -251,7 +251,7 @@ pending(9)、**completed**(7)、**confirmed**(5)、**received**(5)、**shipped**
 | portal | 12 | 38 | 12（该 schema 无任何 status 约束） |
 | qms | 18 | 48 | 5 |
 | rd | 14 | 49 | 14（该 schema 无任何 status 约束） |
-| scm | 35 | 235 | 28 |
+| scm | 35 | 261 | 28 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 13 | 67 | 9 |
 | ticket | 6 | 10 | 0 |
@@ -347,7 +347,7 @@ completed(13)、in_progress(10)、pending(5)、**resolved**(3)、**pending_audit
 
 ### scm
 
-**pending**(49)、**active**(27)、draft(23)、approved(15)、**completed**(13)、**received**(11)、**failed**(10)、**arrived**(10)、**frozen**(10)、**submitted**(9)、**done**(8)、**confirmed**(6)、**rejected**(5)、**passed**(4)、**closed**(4)、**released**(4)、**inactive**(3)、**receiving**(2)、**shipped**(2)、cancelled(2)、**waived**(2)、declined(2)、**shortlisted**(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**open**(1)、**expired**(1)、**renewed**(1)、**converted**(1)、**healthy**(1)、**degraded**(1)
+**pending**(49)、**active**(27)、draft(23)、**open**(17)、approved(15)、**completed**(13)、**frozen**(13)、**done**(12)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**confirmed**(6)、**inactive**(5)、**rejected**(5)、**passed**(4)、**closed**(4)、**released**(4)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、cancelled(2)、**waived**(2)、declined(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**expired**(1)、**renewed**(1)、**converted**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 
