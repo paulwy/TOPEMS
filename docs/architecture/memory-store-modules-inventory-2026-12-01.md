@@ -233,8 +233,8 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 
 1. **模块代码**（`svc/portal/src/modules/*.rs`）——13 个模块的函数仍被 `graphql_*.rs` 通配导入复用；
 2. **66 条补盘模块路由**——已在第二批同批删除，见上方删除范围；
-2. **`openapi.d.ts` 生成物**——仍含这 311 条路径键，等下次 `scripts/openapi/generate.sh --extract --with-types`
-   自然消失；当前零消费，不影响任何调用方，故不手改生成物。
+2. ~~`openapi.d.ts` 生成物~~：已于同日 `generate.sh --extract --with-types` 全量重生成，
+   17 个退役前缀在 d.ts 里全部归零。见下方「生成物重生成」一节。
 
 **探针**（`svc/portal/tests/retired_routes.rs`，4 项，0.2 秒，不需要数据库）：
 
@@ -252,6 +252,22 @@ python3 scripts/audit-memory-store-endpoints.py --writers     # 写入路径（�
 端点数归 0 后会退化成空断言。现增加退役前缀判定——只要 17 个前缀重新出现在 `embedded.rs`，
 直接 `exit 1` 并列出路径。自证 5/5 → **7/7**（新增「挂回判红」「保留路由不误报」两例），
 反向探针实测：注入 → rc=1，撤销 → rc=0。
+
+**生成物重生成（同日）**：`scripts/openapi/generate.sh --extract --with-types` 跑通 27/27 服务，
+`openapi.d.ts` 从 135,718 行重生成到 205,819 行（+111,547 / -41,446）。diff 之所以远大于「删 311 条路径」，
+是因为这份 d.ts 已经落后很久——多数服务的 API 在这期间增长，这次一并拉齐。
+
+顺手修了脚本四个缺陷（都会让结果不可信）：
+
+1. 先 `--bin` 后 `--test` → 每个服务白跑一次（实测 rc=0、0 个测试、不产 spec），改为先 `--test`；
+2. 列表里有 `feedback`/`billing`，两个包已不存在（`cargo metadata` 42 个包校验 MISSING），移除；
+3. 部分失败不阻断（只有 `ok==0` 才 exit）→ 改为 `fail>0` 即终止，逃生阀 `TOPEMS_ALLOW_PARTIAL_EXTRACT=1`；
+4. `--with-types` 调 gen-types 时没传 `--input`/`--output`，`--aggregated` 固定读 `docs/api/openapi-aggregated.json`，
+   用 `--output-dir` 时会读不到 → 改为显式传两个参数。
+
+连带修复：`packages/shared-types/src/openapi.gen.ts` 的 `_PrefixedAliases` 里，wms/srm 共 10 条别名
+（原本是「权威契约未收录，降级 unknown」）。全量 extract 后 wms operationId 自带 `wms_` 前缀、srm 也被收录，
+同名不同类型触发 TS2320，已删除这 10 条。`pnpm typecheck` 通过。
 
 **没做**：portal 进程（8063）整体下线，前置条件是目标部署环境确认无外部直连，只能在目标环境验证。
 

@@ -51,21 +51,13 @@ export type $defs = _Defs;
  *       已被权威契约收录，对应别名已删除。
  */
 type _PrefixedAliases = {
-  // === A 类：前缀差异，做真实类型映射 ===
-  wms_list_inventory: _Operations['list_inventory'];
-  wms_get_inventory: _Operations['get_inventory'];
-  wms_create_inventory: _Operations['create_inventory'];
-  wms_update_inventory: _Operations['update_inventory'];
-  wms_delete_inventory: _Operations['delete_inventory'];
+  // === A 类：前缀差异映射——2026-12-01 全量 extract 后 wms 的 operationId 本身已带 wms_ 前缀，
+  //     与 _Operations 同名同类型，这 5 条别名会触发 TS2320，已删除 ===
 
   // === B 类：权威契约仍未收录，降级为 unknown ===
 
-  // -- SRM suppliers service spec 未 extract（openapi-aggregated.json srm paths=0） --
-  srm_list_suppliers: unknown;
-  srm_get_supplier: unknown;
-  srm_create_supplier: unknown;
-  srm_update_supplier: unknown;
-  srm_delete_supplier: unknown;
+  // -- SRM suppliers：2026-12-01 全量 extract 后 srm 已收录 201 paths，_Operations 里有真实类型，
+  //    这 5 条 unknown 别名必须删掉，否则 interface 同时 extends 两个同名不同类型会 TS2320 --
 
   // -- unified-core virtual endpoints（openapi-aggregated.json 未收录）--
   // （qa history + doc CRUD，下划线前缀私有 operation）
