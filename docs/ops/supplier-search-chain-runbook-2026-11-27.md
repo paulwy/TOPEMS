@@ -173,3 +173,31 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 缺标记或源码比产物新时**直接中止**并提示重建，不再允许「悄悄起一个错源的二进制」。
 排障可 `BIN_GUARD_SKIP=1` 跳过。
 
+
+### 收尾（二批）：12-01 清完剩余 worktree 与演练泄漏
+
+12-01 早间复查发现又长出 7 个 worktree（`b392w`、`b392x`、`topems-t71`、`tp-r69`，
+外加 3 个 `topems-drill-head.*` 临时演练目录），合计约 80G。逐个核查后确认它们不是「僵尸」，
+而是**在跑的服务**：`topems-t71` 起了 vite(3000)/unified-core(8000)/scm，`b392w` 跑着
+`./target/debug/topems-server`，主仓 8099 的进程 cwd 落在 `tp-r69`。这也解释了 11-30 的
+二进制错源：运行栈的代码来自哪个 worktree，取决于「谁最后在哪个目录 build + 谁重启」。
+
+处置顺序（本次采用，后续复用）：归档 → 停服务 → 删目录 → 从主仓重建 → 起栈 → 校验。
+
+| worktree | 处置 | 结果 |
+|---|---|---|
+| `~/b392w` | 80 脏 → salvage | `salvage/b392w-20261201`（79 文件） |
+| `~/b392x` | 89 脏 → salvage | `salvage/b392x-20261201`（88 文件） |
+| `~/topems-t71` | 4 脏 → salvage | `salvage/topems-t71-20261201`（6 文件） |
+| `~/tp-r69` | `main-r71` 分支 + 2 脏 → salvage | `salvage/tp-r69-20261201`（2 文件） |
+| 3 × `topems-drill-head.*` | 演练强杀残留 | 清理 517M |
+
+四条 salvage 分支均已推送 origin。`git worktree list` 现只剩主工作区。
+
+演练泄漏根因与修复：`scripts/dev/run-migration-drill.sh` 原本只有 `trap ... EXIT`，
+被 SIGKILL / 会话中断时不清工作区。现在补了 `INT TERM HUP`，并在开跑前清扫「3 小时前的陈旧
+`topems-drill-head.*` 且当前无演练进程」，同时每次清理后 `git worktree prune`。
+
+门禁判据修正：`verify-binaries.sh --static` 的「分支独有标记」在源码里已不存在时（例如网关把
+供应商检索整体交给 search 服务、`svc/server` 不再有 `supplier-management`）会退化为
+「产物必须含本仓绝对路径 + 源码未比产物新」，避免门禁自身变成永久红灯。

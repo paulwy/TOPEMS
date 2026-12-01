@@ -69,8 +69,18 @@ for spec in "${SPECS[@]}"; do
       continue
     fi
     if ! has_marker "$bin" "$marker"; then
-      echo "FAIL  $svc 缺标记「${marker}」→ $bin 不是从本分支构建的（换源码树或旧提交），需重建后再启动"
-      (( VERBOSE )) && echo "      bin=$bin ($(date -r "$bin" '+%m-%d %H:%M:%S'))"
+      # 标记是「分支独有字面量」：若源码里已经没有它（被重构/迁走），标记判据失效，
+      # 不能拿它永远卡住启动——退化为「产物必须在本仓构建」+「源码未比产物新」。
+      if grep -rqF "$marker" "$srcdir" --include='*.rs' 2>/dev/null; then
+        echo "FAIL  $svc 缺标记「${marker}」→ $bin 不是从本分支构建的（换源码树或旧提交），需重建后再启动"
+        (( VERBOSE )) && echo "      bin=$bin ($(date -r "$bin" '+%m-%d %H:%M:%S'))"
+        FAIL=$((FAIL + 1))
+        continue
+      fi
+      echo "INFO  $svc 源码已无标记「${marker}」（该判据失效），改按「本仓构建 + 未落后于源码」校验"
+    fi
+    if ! has_marker "$bin" "$ROOT"; then
+      echo "FAIL  $svc 产物里不含本仓路径 $ROOT → 不是在本仓构建的（别的 checkout 拷来的产物）"
       FAIL=$((FAIL + 1))
       continue
     fi
