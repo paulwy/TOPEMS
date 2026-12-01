@@ -575,7 +575,9 @@ pub async fn shortlist(
     .bind(source.try_get::<Option<String>, _>("name").ok().flatten())
     .bind(target_uuid)
     .bind(&target_name)
-    .bind(crate::shared::cast::days_i32(req.shared_materials.unwrap_or(0)))
+    .bind(crate::shared::cast::days_i32(
+        req.shared_materials.unwrap_or(0),
+    ))
     .bind(req.coverage_pct.unwrap_or(0.0))
     .bind(req.score.unwrap_or(0.0))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))

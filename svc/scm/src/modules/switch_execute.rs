@@ -508,7 +508,9 @@ pub async fn execute(
     .bind(&board.supplier_name)
     .bind(dest)
     .bind(&board.target_supplier_name)
-    .bind(crate::shared::cast::days_i32(crate::shared::cast::count_i64(targets.len())))
+    .bind(crate::shared::cast::days_i32(
+        crate::shared::cast::count_i64(targets.len()),
+    ))
     .bind(transferred_amount)
     .bind(crate::shared::cast::days_i32(quota_done))
     .bind(req.handover_quota)

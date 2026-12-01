@@ -452,9 +452,15 @@ pub async fn list_by_supplier(
     }
     ApiResponse::success(
         CertBoard {
-            valid_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "valid").count()),
-            expiring_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "expiring").count()),
-            expired_count: crate::shared::cast::count_i64(out.iter().filter(|r| r.status == "expired").count()),
+            valid_count: crate::shared::cast::count_i64(
+                out.iter().filter(|r| r.status == "valid").count(),
+            ),
+            expiring_count: crate::shared::cast::count_i64(
+                out.iter().filter(|r| r.status == "expiring").count(),
+            ),
+            expired_count: crate::shared::cast::count_i64(
+                out.iter().filter(|r| r.status == "expired").count(),
+            ),
             urgent_count: crate::shared::cast::count_i64(
                 out.iter()
                     .filter(|r| (0..=URGENT_DAYS).contains(&r.days_left))

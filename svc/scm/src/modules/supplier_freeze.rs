@@ -653,7 +653,8 @@ pub async fn freeze(
         return ApiResponse::from(TopemsError::internal("update supplier status", e));
     }
 
-    let (inflight_orders, inflight_amount) = match inflight_stats(&mut *scope, supplier_uuid).await {
+    let (inflight_orders, inflight_amount) = match inflight_stats(&mut *scope, supplier_uuid).await
+    {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(TopemsError::internal("inflight stats", e)),
     };

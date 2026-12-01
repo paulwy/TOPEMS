@@ -380,8 +380,10 @@ async fn build_review(
         Some("资质还在有效期，归档后证照失效记录会一并冻结".into()),
     );
 
-    let blocker_count = crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "blocker").count());
-    let warning_count = crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "warning").count());
+    let blocker_count =
+        crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "blocker").count());
+    let warning_count =
+        crate::shared::cast::count_i64(items.iter().filter(|i| i.severity == "warning").count());
 
     let exit_rows = sqlx::query(only_own_schema_query!(
         "scm",
