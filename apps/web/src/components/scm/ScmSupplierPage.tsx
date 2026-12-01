@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
-import { Ban, BarChart3, FileCheck, LogOut, Shield } from 'lucide-react';
+import { Ban, BarChart3, FileCheck, LogOut, Shield, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -12,6 +12,7 @@ import type { ProfileAction } from '@/api/scm/supplierProfile';
 import { useTranslation } from 'react-i18next';
 import SupplierFreezeDialog from './SupplierFreezeDialog';
 import SupplierCertificateDialog from './SupplierCertificateDialog';
+import SupplierCertEscalationDialog from './SupplierCertEscalationDialog';
 import SupplierExitDialog from './SupplierExitDialog';
 import SupplierBlacklistDialog from './SupplierBlacklistDialog';
 import SupplierProfile360Dialog from './SupplierProfile360Dialog';
@@ -26,6 +27,7 @@ export default function ScmSupplierPage() {
   const navigate = useNavigate();
   const [freezeOpen, setFreezeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [certEscalateOpen, setCertEscalateOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
   const [blacklistOpen, setBlacklistOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -163,6 +165,14 @@ export default function ScmSupplierPage() {
         <Button
           size='small'
           variant='outlined'
+          startIcon={<ShieldAlert size={16} />}
+          onClick={() => setCertEscalateOpen(true)}
+        >
+          {t('scm.cert_escalation.k49')}
+        </Button>
+        <Button
+          size='small'
+          variant='outlined'
           startIcon={<Shield size={16} />}
           onClick={() => setFreezeOpen(true)}
         >
@@ -216,6 +226,12 @@ export default function ScmSupplierPage() {
           }}
           focusName={focusName}
           focusCert={focusCert}
+        />
+      ) : null}
+      {certEscalateOpen ? (
+        <SupplierCertEscalationDialog
+          open={certEscalateOpen}
+          onClose={() => setCertEscalateOpen(false)}
         />
       ) : null}
       {exitOpen ? <SupplierExitDialog open={exitOpen} onClose={() => setExitOpen(false)} /> : null}
