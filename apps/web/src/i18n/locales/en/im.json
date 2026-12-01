@@ -531,5 +531,7 @@
   "im.chat_page.k8": "Type a message — Enter to send, Shift+Enter for a new line",
   "im.chat_page.k9": "Failed to load rooms",
   "im.chat_page.k10": "{{count}} messages",
-  "im.chat_page.k11": "Failed to send, please retry"
+  "im.chat_page.k11": "Failed to send, please retry",
+  "im.chat_page.k12": "Search rooms",
+  "im.chat_page.k13": "No matching rooms"
 }

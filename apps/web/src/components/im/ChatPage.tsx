@@ -11,6 +11,7 @@ import {
   ListItemButton,
   ListItemText,
   Paper,
+  TextField,
   Typography,
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
@@ -71,11 +72,24 @@ export const ChatPage: React.FC = () => {
   const queryClient = useQueryClient();
   const currentUserId = useMemo(readCurrentUserId, []);
   const [activeRoomId, setActiveRoomId] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
 
+  // 300ms 防抖：输入过程不逐字打后端，后端 /im/rooms/search 是 ILIKE 全表扫。
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedKeyword(keyword.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [keyword]);
+
   const roomsQuery = useQuery<ChatRoom[]>({
-    queryKey: ['im-rooms'],
-    queryFn: async () => pickRooms((await imApi.listChatRooms()).data),
+    queryKey: ['im-rooms', debouncedKeyword],
+    queryFn: async () => {
+      const res = debouncedKeyword
+        ? await imApi.searchChatRooms(debouncedKeyword)
+        : await imApi.listChatRooms();
+      return pickRooms(res.data);
+    },
   });
 
   const rooms = roomsQuery.data ?? [];
@@ -88,6 +102,8 @@ export const ChatPage: React.FC = () => {
   const messagesQuery = useQuery<ChatMessage[]>({
     queryKey: ['im-messages', activeRoomId],
     enabled: Boolean(activeRoomId),
+    // 15s 轮询：他人发来的消息目前没有推送通道，靠轮询保持可用；发消息后另有 invalidate。
+    refetchInterval: 15000,
     queryFn: async () => pickMessages((await imApi.listChatMessages(activeRoomId)).data),
   });
 
@@ -139,10 +155,19 @@ export const ChatPage: React.FC = () => {
           variant='outlined'
           sx={{ width: 300, flexShrink: 0, display: 'flex', flexDirection: 'column', minHeight: 0 }}
         >
-          <Box sx={{ px: 2, py: 1.5 }}>
+          <Box sx={{ px: 2, pt: 1.5 }}>
             <Typography variant='subtitle1'>{t('im.chat_page.k2')}</Typography>
+            <TextField
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder={t('im.chat_page.k12')}
+              size='small'
+              fullWidth
+              sx={{ mt: 1 }}
+              slotProps={{ htmlInput: { 'aria-label': t('im.chat_page.k12') } }}
+            />
           </Box>
-          <Divider />
+          <Divider sx={{ mt: 1.5 }} />
           {roomsQuery.isLoading ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
               <CircularProgress size={20} />
@@ -157,7 +182,7 @@ export const ChatPage: React.FC = () => {
                 variant='body2'
                 color='text.secondary'
               >
-                {t('im.chat_page.k3')}
+                {debouncedKeyword ? t('im.chat_page.k13') : t('im.chat_page.k3')}
               </Typography>
             </Box>
           ) : (

@@ -5,12 +5,14 @@ import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/tes
 import ChatPage from '../ChatPage';
 
 const listChatRooms = vi.fn();
+const searchChatRooms = vi.fn();
 const listChatMessages = vi.fn();
 const createChatMessage = vi.fn();
 
 vi.mock('@/api/im', () => ({
   imApi: {
     listChatRooms: (...args: unknown[]) => listChatRooms(...args),
+    searchChatRooms: (...args: unknown[]) => searchChatRooms(...args),
     listChatMessages: (...args: unknown[]) => listChatMessages(...args),
     createChatMessage: (...args: unknown[]) => createChatMessage(...args),
   },
@@ -65,6 +67,13 @@ describe('im ChatPage', () => {
     vi.clearAllMocks();
     localStorage.clear();
     listChatRooms.mockResolvedValue(roomsPayload);
+    searchChatRooms.mockResolvedValue({
+      success: true,
+      data: {
+        items: [{ id: 'room-a', name: '研发讨论组', room_type: 'group' }],
+        total: 1,
+      },
+    });
     listChatMessages.mockImplementation((roomId: string) => Promise.resolve(messagesOf(roomId)));
     createChatMessage.mockResolvedValue({ success: true, data: {} });
   });
@@ -100,12 +109,27 @@ describe('im ChatPage', () => {
     });
   });
 
+  it('queries /rooms/search after debounce and narrows the room list', async () => {
+    renderWithProviders(<ChatPage />);
+
+    await waitFor(() => expect(screen.getByTestId('im-chat-room-room-b')).toBeInTheDocument());
+
+    fireEvent.change(screen.getByPlaceholderText('搜索会话'), { target: { value: '研发' } });
+
+    await waitFor(() => expect(searchChatRooms).toHaveBeenCalledWith('研发'), { timeout: 2000 });
+    await waitFor(() =>
+      expect(screen.queryByTestId('im-chat-room-room-b')).not.toBeInTheDocument()
+    );
+    expect(screen.getByTestId('im-chat-room-room-a')).toBeInTheDocument();
+  });
+
   it('sends the typed content to the active room', async () => {
     renderWithProviders(<ChatPage />);
 
     await waitFor(() => expect(listChatMessages).toHaveBeenCalledWith('room-a'));
 
-    const input = screen.getByRole('textbox');
+    // 页面此时有两个 textbox（搜索框 + 消息输入框），按 placeholder 精确定位消息框
+    const input = screen.getByPlaceholderText('输入消息，Enter 发送，Shift+Enter 换行');
     fireEvent.change(input, { target: { value: ' 你好 ' } });
     fireEvent.keyDown(input, { key: 'Enter', shiftKey: false });
 

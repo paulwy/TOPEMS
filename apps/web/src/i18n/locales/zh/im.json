@@ -279,5 +279,7 @@
   "im.chat_page.k8": "输入消息，Enter 发送，Shift+Enter 换行",
   "im.chat_page.k9": "会话加载失败",
   "im.chat_page.k10": "{{count}} 条消息",
-  "im.chat_page.k11": "发送失败，请重试"
+  "im.chat_page.k11": "发送失败，请重试",
+  "im.chat_page.k12": "搜索会话",
+  "im.chat_page.k13": "没有匹配的会话"
 }

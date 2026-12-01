@@ -75,6 +75,11 @@ export const imApi = {
   listChatRooms: async (): Promise<ApiResponse<unknown>> => {
     return apiClient.im.get<unknown>('/rooms');
   },
+  // 后端 GET /im/rooms/search?keyword=&limit=（svc/communication/src/im.rs search_rooms），
+  // 响应结构与列表同形：{ items, rooms, total }。
+  searchChatRooms: async (keyword: string, limit = 20): Promise<ApiResponse<unknown>> => {
+    return apiClient.im.get<unknown>('/rooms/search', { params: { keyword, limit } });
+  },
   createChatRoom: async (data: CreateChatRoomRequest): Promise<ApiResponse<ChatRoom>> => {
     return apiClient.im.post<ChatRoom>('/rooms', data);
   },
