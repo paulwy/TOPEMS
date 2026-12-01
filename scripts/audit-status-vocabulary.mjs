@@ -28,10 +28,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CATALOG = path.join(ROOT, 'docs/database/status-check-catalog.json');
-const OUT_MD = path.join(ROOT, 'docs/database/status-vocabulary-candidates.md');
-const OUT_JSON = path.join(ROOT, 'scripts/ci/status-vocabulary-baseline.json');
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const __args = process.argv.slice(2);
+const __rootIdx = __args.indexOf('--root');
+/** 扫描根：默认仓库根；--root 仅用于 --selftest 造临时 fixture，生成物始终写回仓库 */
+let ROOT = __rootIdx >= 0 && __args[__rootIdx + 1] ? path.resolve(__args[__rootIdx + 1]) : REPO;
+const CATALOG = path.join(REPO, 'docs/database/status-check-catalog.json');
+const OUT_MD = path.join(REPO, 'docs/database/status-vocabulary-candidates.md');
+const OUT_JSON = path.join(REPO, 'scripts/ci/status-vocabulary-baseline.json');
 
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write-report');
@@ -79,69 +83,127 @@ function domainOf(file, root) {
   return rel[0] || 'unknown';
 }
 
-const fe = new Map(); // domain -> Map<value, count>
-const be = new Map();
-const samples = new Map(); // `domain|value|side` -> [file:line]
+let fe = new Map(); // domain -> Map<value, count>
+let be = new Map();
+let samples = new Map(); // `domain|value|side` -> [file:line]
 
-function record(bucket, domain, value, where) {
-  if (!VALUE_RE.test(value)) return;
-  if (!bucket.has(domain)) bucket.set(domain, new Map());
-  const m = bucket.get(domain);
-  m.set(value, (m.get(value) || 0) + 1);
-  const key = `${domain}|${value}`;
-  if (!samples.has(key)) samples.set(key, []);
-  const arr = samples.get(key);
-  if (arr.length < 3) arr.push(where);
-}
+function runScan() {
+  fe.clear();
+  be.clear();
+  samples.clear();
 
-function scan(files, patterns, bucket, side) {
-  for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
-    const domain = domainOf(file, ROOT);
-    const lines = text.split('\n');
-    for (const re of patterns) {
-      re.lastIndex = 0;
-      let m;
-      while ((m = re.exec(text)) !== null) {
-        const upto = text.slice(0, m.index);
-        const line = upto.split('\n').length;
-        const src = lines[line - 1] || '';
-        // 排除注释行
-        if (/^\s*(\/\/|\*|#)/.test(src)) continue;
-        record(bucket, domain, m[1], `${path.relative(ROOT, file)}:${line}`);
+  function record(bucket, domain, value, where) {
+    if (!VALUE_RE.test(value)) return;
+    if (!bucket.has(domain)) bucket.set(domain, new Map());
+    const m = bucket.get(domain);
+    m.set(value, (m.get(value) || 0) + 1);
+    const key = `${domain}|${value}`;
+    if (!samples.has(key)) samples.set(key, []);
+    const arr = samples.get(key);
+    if (arr.length < 3) arr.push(where);
+  }
+
+  function scan(files, patterns, bucket, side) {
+    for (const file of files) {
+      const text = fs.readFileSync(file, 'utf8');
+      const domain = domainOf(file, ROOT);
+      const lines = text.split('\n');
+      for (const re of patterns) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const upto = text.slice(0, m.index);
+          const line = upto.split('\n').length;
+          const src = lines[line - 1] || '';
+          // 排除注释行
+          if (/^\s*(\/\/|\*|#)/.test(src)) continue;
+          record(bucket, domain, m[1], `${path.relative(ROOT, file)}:${line}`);
+        }
+      }
+    }
+  }
+
+  const webFiles = walk(path.join(ROOT, 'apps/web/src'), []);
+  scan(webFiles, FE_PATTERNS, fe, 'fe');
+
+  const svcRoot = path.join(ROOT, 'svc');
+  if (fs.existsSync(svcRoot)) {
+    const rsFiles = [];
+    (function walkRs(dir) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (SKIP_DIRS.has(entry.name)) continue;
+          walkRs(p);
+        } else if (entry.name.endsWith('.rs')) rsFiles.push(p);
+      }
+    })(svcRoot);
+    for (const file of rsFiles) {
+      const rel = path.relative(svcRoot, file).split(path.sep);
+      const svc = rel[0];
+      const text = fs.readFileSync(file, 'utf8');
+      for (const re of BE_PATTERNS) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const line = text.slice(0, m.index).split('\n').length;
+          record(be, svc, m[1], `${path.relative(ROOT, file)}:${line}`);
+        }
       }
     }
   }
 }
 
-const webFiles = walk(path.join(ROOT, 'apps/web/src'), []);
-scan(webFiles, FE_PATTERNS, fe, 'fe');
+runScan();
 
-const svcRoot = path.join(ROOT, 'svc');
-if (fs.existsSync(svcRoot)) {
-  const rsFiles = [];
-  (function walkRs(dir) {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const p = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (SKIP_DIRS.has(entry.name)) continue;
-        walkRs(p);
-      } else if (entry.name.endsWith('.rs')) rsFiles.push(p);
+// ---------------------------------------------------------------- selftest
+// 判据：前端只认 status 语境的小写字面量；注释、测试文件、非 status 字段不得入词表。
+if (args.includes('--selftest')) {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'status-vocab-selftest-'));
+  const bad = [];
+  const write = (rel, body) => {
+    const abs = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, body, 'utf8');
+  };
+  try {
+    write(
+      'apps/web/src/components/orders/List.tsx',
+      [
+        "if (r.status === 'picking') {}",
+        "const s = { status: 'pending' };",
+        "// status === 'commented_out'",
+        "const kind = type === 'not_a_status';",
+      ].join('\n') + '\n'
+    );
+    write('apps/web/src/components/orders/List.test.tsx', "if (x.status === 'test_only') {}\n");
+    write('svc/wms/src/lib.rs', 'let status = "receiving";\n');
+
+    ROOT = tmp;
+    fe.clear();
+    be.clear();
+    samples.clear();
+    runScan();
+
+    const feVals = [...(fe.get('orders') || new Map()).keys()].sort().join(',');
+    const beVals = [...(be.get('wms') || new Map()).keys()].sort().join(',');
+    if (feVals !== 'pending,picking') bad.push(`前端值集期望 pending,picking，实际 ${feVals || '(空)'}`);
+    if (beVals !== 'receiving') bad.push(`后端值集期望 receiving，实际 ${beVals || '(空)'}`);
+    for (const banned of ['commented_out', 'not_a_status', 'test_only']) {
+      const hit = [...fe.values()].some((m) => m.has(banned)) || [...be.values()].some((m) => m.has(banned));
+      if (hit) bad.push(`不该入词表的值被收录：${banned}`);
     }
-  })(svcRoot);
-  for (const file of rsFiles) {
-    const rel = path.relative(svcRoot, file).split(path.sep);
-    const svc = rel[0];
-    const text = fs.readFileSync(file, 'utf8');
-    for (const re of BE_PATTERNS) {
-      re.lastIndex = 0;
-      let m;
-      while ((m = re.exec(text)) !== null) {
-        const line = text.slice(0, m.index).split('\n').length;
-        record(be, svc, m[1], `${path.relative(ROOT, file)}:${line}`);
-      }
-    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
+  if (bad.length) {
+    console.error('[status-vocab] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[status-vocab] SELFTEST PASS：status 语境取值入表 / 注释·测试·非 status 字段被排除');
+  process.exit(0);
 }
 
 // ---- 与库内约束对账 ----
