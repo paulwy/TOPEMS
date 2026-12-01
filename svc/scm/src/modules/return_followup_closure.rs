@@ -647,7 +647,7 @@ pub async fn close_ready(
         }
     }
 
-    let closed = numbers.len() as i64;
+    let closed = i64::try_from(numbers.len()).unwrap_or(i64::MAX);
     ApiResponse::success(
         CloseReadyResult {
             closed,
