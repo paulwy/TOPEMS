@@ -7,6 +7,15 @@
 //! 这里把八块数据聚成一张画像，并按"先止血、再补账、后优化"的顺序给出动作建议。
 //! 分数只做粗排，真正的判断在建议里：每条都说清为什么、去哪做。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -453,6 +462,16 @@ fn verdict_of(grade: &str, score: i32, actions: &[Action]) -> String {
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/profile-360",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/scm/suppliers/{id}/profile-360"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn profile(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

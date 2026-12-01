@@ -72,7 +72,17 @@ pub struct DraftFixReceipt {
     pub hint: String,
 }
 
-async fn fix_draft(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/fix-draft",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/fix-draft"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn fix_draft(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

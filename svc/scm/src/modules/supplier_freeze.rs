@@ -176,6 +176,13 @@ pub struct FreezeBoard {
     pub items: Vec<FreezeRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/freeze-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /suppliers/freeze-board"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn freeze_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -558,6 +565,16 @@ async fn inflight_stats(
     ))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/freeze"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn freeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -805,6 +822,16 @@ async fn load_open_cert_requests(
     ))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/unfreeze-check",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/unfreeze-check"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn unfreeze_check(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -883,6 +910,16 @@ pub async fn unfreeze_check(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/unfreeze",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/unfreeze"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn unfreeze(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -1086,6 +1123,16 @@ pub struct FreezeHistory {
     pub items: Vec<FreezeRecord>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze-history",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/freeze-history"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn freeze_history(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

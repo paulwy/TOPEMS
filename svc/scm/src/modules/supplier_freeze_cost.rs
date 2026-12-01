@@ -193,7 +193,14 @@ pub struct CostBoard {
 
 // ===================== handler =====================
 
-async fn freeze_cost(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/freeze-cost",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/freeze-cost"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn freeze_cost(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -8,6 +8,15 @@
 //! - warning：冻结记录未解除、换供候选还锁着、配额还占着、资质仍在有效期 —— 允许带说明退出；
 //! - 体检结果和当时的数量/金额一起快照进 scm.supplier_exits，事后能复盘到底清没清干净。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -429,6 +438,16 @@ async fn build_review(
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/exit-review",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/scm/suppliers/{id}/exit-review"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn review(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -456,6 +475,16 @@ pub async fn review(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/exit",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/exit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn execute_exit(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

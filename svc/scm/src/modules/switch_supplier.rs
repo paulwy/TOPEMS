@@ -10,6 +10,15 @@
 //!
 //! 选中候选后可以锁定（shortlist），后续真正转单按锁定结果走。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -107,7 +116,7 @@ pub fn money_cn(v: f64) -> String {
     let chars: Vec<char> = int_part.chars().collect();
     let mut out = String::new();
     for (i, c) in chars.iter().enumerate() {
-        if i > 0 && (chars.len() - i) % 3 == 0 {
+        if i > 0 && (chars.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(*c);
@@ -259,6 +268,16 @@ pub struct ShortlistResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-candidates",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/switch-candidates"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn candidates(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -582,6 +601,17 @@ async fn load_frozen_map(
     Ok(map)
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-candidates/{target}/shortlist",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+        ("target" = String, Path, description = "target"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/switch-candidates/{target}/shortlist"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn shortlist(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -136,7 +136,14 @@ pub struct SettleBoard {
     pub hint: String,
 }
 
-async fn settlement_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-returns/settlement-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/incoming-returns/settlement-board"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn settlement_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -295,7 +302,17 @@ pub struct SettleReceipt {
     pub hint: String,
 }
 
-async fn settle(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-returns/{id}/settle",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/incoming-returns/{id}/settle"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn settle(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

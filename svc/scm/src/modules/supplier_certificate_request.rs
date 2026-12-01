@@ -9,6 +9,15 @@
 //! - 催办台账：已超期多少天一眼可见，便于每周例会直接过；
 //! - 补齐或放弃都留痕：done 时把新证照挂上去，waived 要写清为什么不催了。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post},
@@ -228,6 +237,13 @@ async fn load_items(
         .collect())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/certificate-requests",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/certificate-requests"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -283,6 +299,16 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/certificate-requests",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/certificate-requests"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_request(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -441,6 +467,16 @@ pub async fn create_request(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/certificate-requests/{id}/close",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/certificate-requests/{id}/close"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_request(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -503,7 +539,7 @@ pub async fn close_request(
         .map(str::trim)
         .filter(|v| !v.is_empty())
         .map(str::to_string);
-    if status == "waived" && note.as_deref().map_or(true, |v| v.chars().count() < 2) {
+    if status == "waived" && note.as_deref().is_none_or(|v| v.chars().count() < 2) {
         return ApiResponse::from(TopemsError::ValidationFailed(
             "不催了要写清原因（至少 2 个字）".into(),
         ));
@@ -557,8 +593,10 @@ pub async fn close_request(
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let closed = items.into_iter().find(|i| i.id == rid.to_string()).map_or(
-        CertRequest {
+    let closed = items
+        .into_iter()
+        .find(|i| i.id == rid.to_string())
+        .unwrap_or(CertRequest {
             id: rid.to_string(),
             supplier_id: row.try_get("supplier_id").unwrap_or_default(),
             supplier_no: None,
@@ -575,9 +613,7 @@ pub async fn close_request(
             closed_at: None,
             close_note: note.clone(),
             certificate_id: cert_id.map(|v| v.to_string()),
-        },
-        |v| v,
-    );
+        });
 
     if let Some(t) = guard.take() {
         if let Err(e) = t.commit().await {

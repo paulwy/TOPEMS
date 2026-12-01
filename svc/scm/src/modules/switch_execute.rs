@@ -8,6 +8,15 @@
 //!
 //! 转单和配额交接在同一个事务里，任一失败整体回滚，不会出现「订单转了配额没转」。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -238,6 +247,16 @@ pub struct ExecuteResult {
 // ===================== 端点 =====================
 
 /// 换供执行记录：冻结台账和复盘都要看到「单转给谁了」。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-executions",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/switch-executions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -329,6 +348,17 @@ pub async fn list(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-check/{target}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+        ("target" = String, Path, description = "target"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/switch-check/{target}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn check(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -462,6 +492,17 @@ async fn build_check(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-plan/{target}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+        ("target" = String, Path, description = "target"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/switch-plan/{target}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn plan(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -657,6 +698,16 @@ async fn load_quota_pairs(
         .collect())
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/switch-executions",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/switch-executions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn execute(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

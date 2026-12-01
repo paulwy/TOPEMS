@@ -94,7 +94,17 @@ pub struct AddLineReceipt {
     pub hint: String,
 }
 
-async fn add_line(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/add-line",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/add-line"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn add_line(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -278,7 +288,17 @@ pub struct ExtendReceipt {
 }
 
 /// 按明细里最长的约定交期，把到货日顺延到「下单日 + 交期」。
-async fn extend_expected(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/extend-expected",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/extend-expected"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn extend_expected(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

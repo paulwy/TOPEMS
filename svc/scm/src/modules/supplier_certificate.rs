@@ -7,6 +7,15 @@
 //! - 已过期的直接建议进冻结（不自动冻，避免误伤在途单）；
 //! - 续证登记一条新记录，旧记录置 renewed，历史留痕。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -183,6 +192,13 @@ fn normalize_type(raw: Option<&str>) -> &'static str {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/certificate-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/certificate-board"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -237,7 +253,7 @@ pub async fn board(
             "expiring" => expiring_count += 1,
             _ => valid_count += 1,
         }
-        if days_left >= 0 && days_left <= URGENT_DAYS {
+        if (0..=URGENT_DAYS).contains(&days_left) {
             urgent_count += 1;
         }
         let sid: String = r.try_get("supplier_id").unwrap_or_default();
@@ -344,6 +360,16 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/certificates",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/certificates"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_by_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -428,6 +454,16 @@ pub async fn list_by_supplier(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/certificates",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/certificates"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn register(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

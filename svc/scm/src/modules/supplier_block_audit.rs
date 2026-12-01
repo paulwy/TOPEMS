@@ -133,6 +133,13 @@ pub struct BlockQuery {
     pub supplier_id: Option<Uuid>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/block-events",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/block-events"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

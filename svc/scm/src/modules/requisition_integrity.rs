@@ -161,6 +161,13 @@ pub struct RequisitionIntegrityOverview {
     pub items: Vec<RequisitionIntegrityItem>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-requisitions/integrity",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /purchase-requisitions/integrity"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn integrity_scan(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -601,6 +608,16 @@ async fn backfill_inner(
     ))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-requisitions/{id}/backfill",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /purchase-requisitions/{id}/backfill"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn backfill_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -695,6 +712,13 @@ pub struct BackfillBatchResult {
     pub failures: Vec<String>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-requisitions/backfill-batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /purchase-requisitions/backfill-batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn backfill_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

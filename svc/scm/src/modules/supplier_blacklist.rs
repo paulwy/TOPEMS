@@ -11,6 +11,15 @@
 //!   让"为什么拉黑"有据可查，而不是填个理由了事；
 //! - 解除时可恢复供应商状态，但只在没有其它生效记录、没有冻结时才恢复。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post},
@@ -564,6 +573,13 @@ fn suggest(evidence: &[EvidenceItem]) -> (String, String) {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/blacklist-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/blacklist-board"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -659,6 +675,16 @@ pub async fn board(
     ApiResponse::success(BlacklistBoard { items, summary }, "ok")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/blacklist-precheck",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/blacklist-precheck"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn precheck(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -723,6 +749,16 @@ pub async fn precheck(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/blacklist",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/blacklist"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_entry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -894,6 +930,17 @@ pub async fn create_entry(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/blacklist/{record_id}/release",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+        ("record_id" = String, Path, description = "record_id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/blacklist/{record_id}/release"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn release_entry(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

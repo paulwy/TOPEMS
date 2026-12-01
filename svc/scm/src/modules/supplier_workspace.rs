@@ -107,6 +107,16 @@ pub struct ClaimLine {
     pub created_at: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/workspace",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/workspace"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn workspace(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

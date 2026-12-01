@@ -5,6 +5,15 @@
 //! 草稿攒再多也进不了审批流。这里补上提交端点，并且把体检的红色项做成硬门禁 ——
 //! 从体检里点提交，和从别处提交，拦的是同一套规则，不会一边说能提、一边又被拦。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::post,
@@ -57,7 +66,17 @@ pub struct BatchSubmitReceipt {
     pub hint: String,
 }
 
-async fn submit_order(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/submit",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/submit"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn submit_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -116,7 +135,14 @@ pub struct BatchSubmitRequest {
     pub order_ids: Option<Vec<Uuid>>,
 }
 
-async fn submit_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/submit-batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/scm/purchase-orders/submit-batch"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn submit_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

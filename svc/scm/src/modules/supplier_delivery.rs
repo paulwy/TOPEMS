@@ -197,6 +197,13 @@ fn parse_date(v: Option<String>) -> Option<NaiveDate> {
     v.and_then(|s| NaiveDate::parse_from_str(&s, "%Y-%m-%d").ok())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/delivery-performance",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /suppliers/delivery-performance"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delivery_performance(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -691,6 +698,16 @@ async fn write_one(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/delivery-performance/writeback",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/delivery-performance/writeback"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn writeback(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -749,6 +766,13 @@ pub async fn writeback(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/delivery-performance/writeback-batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /suppliers/delivery-performance/writeback-batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn writeback_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

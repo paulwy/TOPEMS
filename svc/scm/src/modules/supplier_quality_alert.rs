@@ -190,6 +190,13 @@ pub struct SyncResult {
 // 查询
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/supplier-quality-alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /supplier-quality-alerts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn alert_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -511,6 +518,16 @@ impl TierPolicyDefault {
 // 回写
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/supplier-quality-alerts/{supplier_id}/sync-quality-score",
+    tag = "Auto-Backfill",
+    params(
+        ("supplier_id" = String, Path, description = "supplier_id"),
+    ),
+    responses((status = 200, description = "post /supplier-quality-alerts/{supplier_id}/sync-quality-score"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn sync_quality_score(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

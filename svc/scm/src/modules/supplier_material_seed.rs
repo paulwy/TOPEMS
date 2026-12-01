@@ -12,6 +12,15 @@
 //! 口径：候选来自 `scm.purchase_items` 的历史成交（真实在采的料），
 //! 已经挂过的排在后面并标 `linked`；一律 `deleted_at IS NULL`。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -147,7 +156,17 @@ async fn resolve_supplier(
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
-async fn seed_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/material-seed",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/scm/suppliers/{id}/material-seed"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn seed_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -307,7 +326,17 @@ pub struct SeedApplyReceipt {
     pub hint: String,
 }
 
-async fn seed_apply(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/material-seed",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/suppliers/{id}/material-seed"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn seed_apply(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

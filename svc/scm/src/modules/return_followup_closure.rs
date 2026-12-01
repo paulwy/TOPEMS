@@ -232,6 +232,13 @@ pub struct ClosureOverview {
     pub items: Vec<ClosureRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/return-followups/closure-overview",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/return-followups/closure-overview"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -397,6 +404,16 @@ pub struct CompleteResult {
     pub variance_quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/return-followups/{id}/complete",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /return-followups/{id}/complete"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn complete_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -559,6 +576,13 @@ pub struct CloseReadyResult {
     pub skipped: i64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/return-followups/close-ready",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /return-followups/close-ready"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_ready(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

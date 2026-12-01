@@ -171,6 +171,13 @@ pub struct DelayLedger {
     pub items: Vec<DelayRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/delay-watch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /purchase-orders/delay-watch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delay_ledger(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -503,6 +510,16 @@ async fn load_order_facts(
     }))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/delay/urge",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /purchase-orders/{id}/delay/urge"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn urge(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -631,6 +648,16 @@ pub async fn urge(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/delay/promise",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /purchase-orders/{id}/delay/promise"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn promise(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -759,6 +786,16 @@ pub async fn promise(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/delay/followups",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /purchase-orders/{id}/delay/followups"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

@@ -9,6 +9,15 @@
 //! 一条建议对不齐（没供应商、供应商冻结、同料挂了不同供应商）就先拦下来并说清为什么，
 //! 不硬凑一张单出去。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use std::collections::BTreeMap;
 
 use axum::{
@@ -111,7 +120,14 @@ pub struct OrderBoard {
     pub hint: String,
 }
 
-async fn order_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp-suggestions/order-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/mrp-suggestions/order-board"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn order_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -277,7 +293,14 @@ pub struct ToOrdersReceipt {
     pub hint: String,
 }
 
-async fn to_orders(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp-suggestions/to-orders",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/scm/mrp-suggestions/to-orders"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn to_orders(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

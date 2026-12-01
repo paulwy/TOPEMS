@@ -13,6 +13,15 @@
 //! - 价区间与价差只看有单价的采购行，没收价的草稿行不参与；
 //! - 在途 = 订单状态为 approved / confirmed / pending 的行数量合计。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Query, State},
     routing::get,
@@ -185,7 +194,14 @@ pub struct CatalogBoard {
 
 // ===================== handler =====================
 
-async fn catalog(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-items/catalog",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/purchase-items/catalog"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn catalog(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -426,7 +442,17 @@ pub struct MaterialSupplierBoard {
     pub items: Vec<MaterialSupplierRow>,
 }
 
-async fn material_suppliers(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-items/catalog/{code}/suppliers",
+    tag = "Auto-Backfill",
+    params(
+        ("code" = String, Path, description = "code"),
+    ),
+    responses((status = 200, description = "get /api/scm/purchase-items/catalog/{code}/suppliers"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn material_suppliers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

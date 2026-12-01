@@ -102,6 +102,13 @@ pub struct BatchRow {
     pub mismatch_count: i64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/allocation-batches",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /allocation-batches"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_batches(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -330,6 +337,16 @@ async fn load_batch(
     Ok(Some(BatchDetail { batch, lines }))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/allocation-batches/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /allocation-batches/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_detail(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -358,6 +375,16 @@ pub async fn batch_detail(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/allocation-batches/{id}/verify",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /allocation-batches/{id}/verify"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn verify_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

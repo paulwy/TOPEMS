@@ -152,7 +152,14 @@ fn money_cn(v: f64) -> String {
     format!("{v:.2}")
 }
 
-async fn draft_readiness(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/draft-readiness",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/purchase-orders/draft-readiness"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn draft_readiness(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

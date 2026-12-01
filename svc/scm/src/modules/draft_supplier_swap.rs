@@ -5,6 +5,15 @@
 //! 去找一家能下单的、再回订单页改供应商。
 //! 这里就地给出候选（只列当前能下单的），选中即改，并把这笔变更写进备注留痕。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -93,7 +102,17 @@ pub struct SwapReceipt {
     pub hint: String,
 }
 
-async fn supplier_options(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/supplier-options",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/scm/purchase-orders/{id}/supplier-options"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn supplier_options(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -257,7 +276,17 @@ async fn supplier_options(
     )
 }
 
-async fn swap_supplier(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/swap-supplier",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/swap-supplier"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn swap_supplier(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -186,6 +186,16 @@ pub struct CreateFollowupResult {
 // 列表
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-returns/{id}/followups",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /incoming-returns/{id}/followups"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -244,6 +254,13 @@ pub async fn list_followups(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/return-followups",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /return-followups"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_all_followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -458,6 +475,16 @@ fn map_row(row: sqlx::postgres::PgRow) -> FollowupRow {
 // 创建处置
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/incoming-returns/{id}/followups",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /incoming-returns/{id}/followups"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -775,6 +802,16 @@ async fn finish_replacement(
 // 放弃
 // ---------------------------------------------------------------------------
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/return-followups/{id}/waive",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /return-followups/{id}/waive"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn waive_followup(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

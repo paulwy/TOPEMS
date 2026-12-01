@@ -11,6 +11,15 @@
 //! 汇总直接给出一个判定（insufficient / no_activity / release_suggested / worsened /
 //! stable），业务可以在此基础上落一条正式结论（解冻 / 继续冻结 / 考虑换供）并留痕。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -175,6 +184,16 @@ pub struct ConcludeResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze-review",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/scm/suppliers/{id}/freeze-review"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn review(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -462,6 +481,16 @@ async fn segment(
     })
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze-review/conclude",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/freeze-review/conclude"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn conclude(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

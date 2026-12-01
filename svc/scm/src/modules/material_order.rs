@@ -95,7 +95,14 @@ pub struct QuickOrderReceipt {
     pub hint: String,
 }
 
-async fn quick_order(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-items/quick-order",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/scm/purchase-items/quick-order"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn quick_order(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -182,6 +182,13 @@ pub struct FulfillmentLedger {
     pub items: Vec<FulfillmentRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/fulfillment",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /purchase-orders/fulfillment"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn fulfillment_ledger(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -327,6 +334,16 @@ pub struct CloseShortResult {
     pub short_closed_quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/fulfillment/close-short",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /purchase-orders/{id}/fulfillment/close-short"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_short(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -482,6 +499,16 @@ pub struct AdoptArrivalResult {
     pub quantity: f64,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/purchase-orders/{id}/fulfillment/adopt-arrival",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /purchase-orders/{id}/fulfillment/adopt-arrival"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn adopt_arrival(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

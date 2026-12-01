@@ -322,6 +322,13 @@ async fn compute_coverage(
     Ok(CoverageOverview { summary, items })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp-suggestions/coverage",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /mrp-suggestions/coverage"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn coverage_overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -353,6 +360,13 @@ pub async fn coverage_overview(
 }
 
 /// 现算一遍并把结论写回建议行（列表可直接展示，不必每次现算）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp-suggestions/coverage/refresh",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /mrp-suggestions/coverage/refresh"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn coverage_refresh(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -435,6 +449,16 @@ pub struct WriteOffResult {
 /// 核销完全被覆盖的建议：置 rejected 并在备注留痕。
 ///
 /// 只允许「完全覆盖」的单子核销 —— 部分覆盖说明缺口还在，核销了就会少买。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/mrp-suggestions/{id}/write-off",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /mrp-suggestions/{id}/write-off"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn write_off_suggestion(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

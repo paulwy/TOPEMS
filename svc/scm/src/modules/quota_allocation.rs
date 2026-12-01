@@ -117,6 +117,13 @@ pub struct CandidateRow {
 }
 
 /// 可分单物料：至少一家 active 供应商配额 > 0。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/quota-allocation/candidates",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /quota-allocation/candidates"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_candidates(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -388,6 +395,13 @@ fn build_preview(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/quota-allocation/preview",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /quota-allocation/preview"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn preview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -470,6 +484,13 @@ fn allocation_no(prefix: &str, at: &chrono::DateTime<Utc>, seq: usize) -> String
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/quota-allocation/commit",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /quota-allocation/commit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn commit(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

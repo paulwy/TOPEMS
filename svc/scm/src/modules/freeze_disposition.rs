@@ -13,6 +13,15 @@
 //!
 //! 处置完留在台账里，谁在什么时候做的决定都能查。
 
+// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
+// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -77,7 +86,6 @@ pub fn can_abort_order(status: Option<&str>) -> bool {
 }
 
 /// 转单前置校验。返回 Err 时给的是可以直接展示给业务的原话。
-#[must_use]
 pub fn transfer_allowed(
     current_supplier: Uuid,
     target_supplier: Uuid,
@@ -189,6 +197,16 @@ pub struct PlanResult {
 
 // ===================== 端点 =====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze-dispositions",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /suppliers/{id}/freeze-dispositions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_dispositions(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -351,6 +369,16 @@ pub async fn list_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{id}/freeze-dispositions/plan",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /suppliers/{id}/freeze-dispositions/plan"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn plan_dispositions(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -481,6 +509,16 @@ pub async fn plan_dispositions(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/freeze-dispositions/{id}/resolve",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /freeze-dispositions/{id}/resolve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn resolve_disposition(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

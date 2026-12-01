@@ -352,6 +352,13 @@ async fn compute_anomalies(
     })
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/price-anomalies",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /price-anomalies"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn price_anomalies(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -553,6 +560,13 @@ fn summarize_tasks(tasks: &[PriceTask]) -> TaskSummary {
     s
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/price-anomalies/tasks",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /price-anomalies/tasks"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_tasks(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -587,6 +601,13 @@ pub async fn list_tasks(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/price-anomalies/tasks",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /price-anomalies/tasks"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_tasks(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -764,6 +785,16 @@ async fn load_task(
     Ok(row.as_ref().map(parse_price_task))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/price-anomalies/tasks/{id}/resolve",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /price-anomalies/tasks/{id}/resolve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn resolve_task(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -894,6 +925,16 @@ pub async fn resolve_task(
     ApiResponse::success(final_task, "price negotiation resolved")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/price-anomalies/tasks/{id}/waive",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /price-anomalies/tasks/{id}/waive"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn waive_task(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
