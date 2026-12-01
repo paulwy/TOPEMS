@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-01T08:35:27.266Z",
+  "generated_at": "2026-12-01T08:39:51.796Z",
   "frontend": {
     "admin": {
       "value_count": 15,
@@ -3215,8 +3215,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 20,
-      "occurrences": 90,
+      "value_count": 21,
+      "occurrences": 94,
       "values": [
         {
           "value": "pending",
@@ -3250,7 +3250,7 @@
         },
         {
           "value": "active",
-          "count": 7,
+          "count": 10,
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
@@ -3398,11 +3398,22 @@
           ]
         },
         {
+          "value": "released",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:393",
+            "svc/scm/src/modules/supplier_blacklist.rs:639",
+            "svc/scm/src/modules/supplier_blacklist.rs:968"
+          ]
+        },
+        {
           "value": "expired",
           "count": 1,
           "covered": false,
           "samples": [
-            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:135"
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:135",
+            "svc/scm/src/modules/supplier_blacklist.rs:427"
           ]
         },
         {
@@ -3416,7 +3427,7 @@
           ]
         }
       ],
-      "uncovered_count": 17,
+      "uncovered_count": 18,
       "note": ""
     },
     "shared": {
@@ -8141,8 +8152,8 @@
       "note": "该 schema 无任何 status 约束"
     },
     "scm": {
-      "value_count": 34,
-      "occurrences": 221,
+      "value_count": 35,
+      "occurrences": 235,
       "values": [
         {
           "value": "pending",
@@ -8155,6 +8166,16 @@
           ]
         },
         {
+          "value": "active",
+          "count": 27,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
+            "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:101",
+            "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:113"
+          ]
+        },
+        {
           "value": "draft",
           "count": 23,
           "covered": true,
@@ -8162,16 +8183,6 @@
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:429",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:266",
             "apps/web/src/components/scm/MrpSuggestionPage.tsx:274"
-          ]
-        },
-        {
-          "value": "active",
-          "count": 19,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:254",
-            "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:101",
-            "apps/web/src/components/scm/ScmPurchaseInquiryPage.tsx:113"
           ]
         },
         {
@@ -8225,6 +8236,16 @@
           ]
         },
         {
+          "value": "frozen",
+          "count": 10,
+          "covered": false,
+          "samples": [
+            "svc/scm/src/modules/freeze_review.rs:221",
+            "svc/scm/src/modules/freeze_review.rs:525",
+            "svc/scm/src/modules/supplier_blacklist.rs:438"
+          ]
+        },
+        {
           "value": "submitted",
           "count": 9,
           "covered": false,
@@ -8232,16 +8253,6 @@
             "svc/scm/src/models/price_comparison.rs:159",
             "svc/scm/src/modules/inquiry_quick_quote.rs:265",
             "svc/scm/src/modules/inquiry_quote_gap.rs:143"
-          ]
-        },
-        {
-          "value": "frozen",
-          "count": 8,
-          "covered": false,
-          "samples": [
-            "svc/scm/src/modules/freeze_review.rs:221",
-            "svc/scm/src/modules/freeze_review.rs:525",
-            "svc/scm/src/modules/supplier_certificate.rs:147"
           ]
         },
         {
@@ -8295,6 +8306,26 @@
           ]
         },
         {
+          "value": "released",
+          "count": 4,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:393",
+            "svc/scm/src/modules/supplier_blacklist.rs:639",
+            "svc/scm/src/modules/supplier_blacklist.rs:968"
+          ]
+        },
+        {
+          "value": "inactive",
+          "count": 3,
+          "covered": false,
+          "samples": [
+            "svc/scm/src/models/supplier.rs:115",
+            "svc/scm/src/modules/supplier_blacklist.rs:869",
+            "svc/scm/src/modules/supplier_freeze.rs:598"
+          ]
+        },
+        {
           "value": "receiving",
           "count": 2,
           "covered": false,
@@ -8311,15 +8342,6 @@
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:364",
             "apps/web/src/components/scm/ScmIncomingReturnPage.tsx:377",
             "svc/scm/src/event_handlers/mod.rs:921"
-          ]
-        },
-        {
-          "value": "inactive",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/scm/src/models/supplier.rs:115",
-            "svc/scm/src/modules/supplier_freeze.rs:598"
           ]
         },
         {
@@ -8359,15 +8381,6 @@
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:343",
             "svc/scm/src/modules/supplier_exit.rs:278",
             "svc/scm/src/modules/switch_supplier.rs:569"
-          ]
-        },
-        {
-          "value": "released",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "svc/scm/src/modules/supplier_freeze.rs:553",
-            "svc/scm/src/modules/supplier_freeze.rs:721"
           ]
         },
         {
@@ -8431,6 +8444,15 @@
           ]
         },
         {
+          "value": "expired",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/scm/SupplierCertificateDialog.tsx:135",
+            "svc/scm/src/modules/supplier_blacklist.rs:427"
+          ]
+        },
+        {
           "value": "renewed",
           "count": 1,
           "covered": false,
@@ -8463,7 +8485,7 @@
           ]
         }
       ],
-      "uncovered_count": 27,
+      "uncovered_count": 28,
       "note": ""
     },
     "server": {
@@ -9229,9 +9251,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 494,
-    "backend_values": 452,
-    "uncovered_values": 748,
+    "frontend_values": 495,
+    "backend_values": 453,
+    "uncovered_values": 750,
     "db_constrained_columns": 103
   }
 }

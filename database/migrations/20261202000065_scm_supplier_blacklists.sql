@@ -46,3 +46,8 @@ CREATE POLICY rls_tenant_isolation ON scm.supplier_blacklists
            OR current_setting('app.rls_system', true) = 'on')
     WITH CHECK (tenant_id = current_setting('app.tenant_id', true)::uuid
            OR current_setting('app.rls_system', true) = 'on');
+
+-- 补齐 owner/授权收口（与 60–64 同型）：只 ENABLE 不 FORCE 时表 owner 绕过策略；
+-- 应用角色 topems_app 无 GRANT 时策略再严也读不到本租户数据。
+ALTER TABLE scm.supplier_blacklists FORCE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, UPDATE, DELETE ON scm.supplier_blacklists TO topems_app;
