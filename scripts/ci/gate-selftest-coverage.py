@@ -75,6 +75,8 @@ PROBE_RE = re.compile(r"""["']--(?:selftest|probe)["']""")
 # bash 没有 argv，判参数就是 `[ "$1" = "--selftest" ]` / `case "$1" in`。
 # 不认这种形态，wrapper 类门禁（如 check-migration-insert-shape.sh）补了自测也永远算未覆盖。
 SHELL_PROBE_RE = re.compile(r"""\[\[?\s[^\]]*--(?:selftest|probe)[^\]]*\]\]?""")
+# bash 另一种常见写法是 case 分支：`--selftest) MODE=... ;;`（无引号，SHELL_PROBE_RE 不认）
+CASE_PROBE_RE = re.compile(r"^\s*--(?:selftest|probe)\)", re.M)
 
 
 def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
@@ -88,7 +90,9 @@ def has_probe(script: str, proxy_src: str) -> tuple[bool, str]:
     #   bash        —— `[ "$1" = "--selftest" ]` 之类的开关比较
     parses = any(k in code for k in ("argv", "add_argument", "parse_args"))
     shell_parses = bool(SHELL_PROBE_RE.search(code))
-    if PROBE_RE.search(code) and (parses or shell_parses):
+    case_branch = bool(CASE_PROBE_RE.search(code))
+    # 开关字面量：Python/Node 用引号（"--selftest"），bash case 分支无引号（--selftest)）
+    if (PROBE_RE.search(code) and (parses or shell_parses)) or case_branch:
         return True, "--selftest/--probe"
     if proxy_src and script in proxy_src:
         return True, "由 selftest-status-generators.py 反证"
@@ -151,6 +155,9 @@ def selftest() -> int:
         hit_sh = os.path.join(d, "hit.sh")
         with open(hit_sh, "w", encoding="utf-8") as fh:
             fh.write('if [ "${1:-}" = "--selftest" ]; then exit 0; fi\n')
+        hit_case = os.path.join(d, "hit-case.sh")
+        with open(hit_case, "w", encoding="utf-8") as fh:
+            fh.write('while [[ $# -gt 0 ]]; do case "$1" in\n  --selftest) exit 0 ;;\nesac; done\n')
         miss_sh = os.path.join(d, "miss.sh")
         with open(miss_sh, "w", encoding="utf-8") as fh:
             fh.write('# 待接：以后用 [ "$1" = "--selftest" ] 判参数\necho ok\n')
@@ -165,6 +172,8 @@ def selftest() -> int:
             bad.append("既无开关又不在代理清单里的脚本被误判")
         if not has_probe(hit_sh, "")[0]:
             bad.append("bash 形态的参数开关（[ \"$1\" = \"--selftest\" ]）未被识别")
+        if not has_probe(hit_case, "")[0]:
+            bad.append("bash case 分支形态（--selftest)）未被识别")
         if has_probe(miss_sh, "")[0]:
             bad.append("bash 注释里提 --selftest 被误判为有自证")
     finally:
