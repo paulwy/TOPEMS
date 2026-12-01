@@ -34,7 +34,7 @@ ledger_evidence:
     ledger_rows_14digit: 960
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000054"
+    anchor: "20261202000055"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -3822,3 +3822,10 @@ pending_forward_patches:
     effect: "scm.po_change_logs 补 ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ... ENABLE/FORCE、CREATE POLICY、GRANT"
     note: "2026-12-01 登记：rls-coverage 门禁报该表有 tenant_id 却无策略（000039 建表时漏）"
+  - version: "20261202000055"
+    file: "database/migrations/20261202000055_scm_price_negotiation_tasks.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：max 20261202000054，failed 0）"
+    effect: "scm.price_negotiation_tasks 建表（T88 物料价格异常监控与议价任务）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 094b1467e 带入时版本号为 20261201180000（< 账本 max 20261202000054，apply-forward 正常模式永不扫描），改号至 55 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy）"

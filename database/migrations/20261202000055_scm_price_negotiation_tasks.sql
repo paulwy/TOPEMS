@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_scm_price_task_tenant
     WHERE deleted_at IS NULL;
 
 ALTER TABLE scm.price_negotiation_tasks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE scm.price_negotiation_tasks FORCE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
@@ -58,3 +59,6 @@ BEGIN
             );
     END IF;
 END $$;
+
+-- 授权补齐（§8 标准四项：ENABLE + FORCE + policy + grant，缺一项 rls-coverage 即红）
+GRANT SELECT, INSERT, UPDATE, DELETE ON scm.price_negotiation_tasks TO topems_app;
