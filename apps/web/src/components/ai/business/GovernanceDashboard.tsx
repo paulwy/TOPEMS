@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { Grid } from '@/components/common';
+import { formatNumber, EMPTY_DISPLAY } from '@/utils/format';
 import {
   AlertTriangle,
   CheckCircle,
@@ -78,10 +79,12 @@ interface GovernanceDashboardProps {
   compact?: boolean;
 }
 
-const formatNumber = (num: number): string => {
-  if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
-  if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
-  return num.toString();
+const formatCompactCount = (num: unknown): string => {
+  const n = typeof num === 'string' ? parseFloat(num) : typeof num === 'number' ? num : NaN;
+  if (!Number.isFinite(n)) return EMPTY_DISPLAY;
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
+  return n.toString();
 };
 
 export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
@@ -210,7 +213,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                 variant='h3'
                 sx={{ fontWeight: 800, color: getScoreColor(data.overall_score) }}
               >
-                {data.overall_score.toFixed(1)}
+                {formatNumber(data.overall_score, 1)}
               </Typography>
               <Typography
                 variant='caption'
@@ -248,7 +251,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_total_requests')}
-            value={formatNumber(data.key_metrics.total_requests)}
+            value={formatCompactCount(data.key_metrics.total_requests)}
             icon={<Gauge size={18} />}
             color='primary'
           />
@@ -260,7 +263,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_success_rate')}
-            value={`${data.key_metrics.success_rate.toFixed(1)}%`}
+            value={`${formatNumber(data.key_metrics.success_rate, 1)}%`}
             icon={<CheckCircle size={18} />}
             color='success.700'
             progress={data.key_metrics.success_rate}
@@ -273,8 +276,8 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_avg_response')}
-            value={`${data.key_metrics.average_response_ms.toFixed(0)}ms`}
-            subtitle={`P95: ${data.key_metrics.p95_response_ms.toFixed(0)}ms`}
+            value={`${formatNumber(data.key_metrics.average_response_ms, 0)}ms`}
+            subtitle={`P95: ${formatNumber(data.key_metrics.p95_response_ms, 0)}ms`}
             icon={<Clock size={18} />}
             color={theme.palette.warning.main}
           />
@@ -286,7 +289,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_token_usage')}
-            value={formatNumber(data.key_metrics.total_tokens)}
+            value={formatCompactCount(data.key_metrics.total_tokens)}
             icon={<TrendingUp size={18} />}
             color={theme.palette.secondary.dark}
           />
@@ -298,7 +301,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_active_users')}
-            value={formatNumber(data.key_metrics.active_users)}
+            value={formatCompactCount(data.key_metrics.active_users)}
             icon={<Users size={18} />}
             color={theme.palette.info.main}
           />
@@ -310,7 +313,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
         >
           <MetricCard
             title={t('ai.governance_dashboard.stat_cache_hit')}
-            value={`${data.key_metrics.cache_hit_rate.toFixed(1)}%`}
+            value={`${formatNumber(data.key_metrics.cache_hit_rate, 1)}%`}
             icon={<Shield size={18} />}
             color='success.main'
             progress={data.key_metrics.cache_hit_rate}
@@ -369,7 +372,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                       variant='caption'
                       sx={{ fontWeight: 600 }}
                     >
-                      {data.risk_assessment.risk_score.toFixed(1)}/100
+                      {`${formatNumber(data.risk_assessment.risk_score, 1)}/100`}
                     </Typography>
                   </Box>
                   <LinearProgress
@@ -474,7 +477,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                           variant='caption'
                           sx={{ fontWeight: 600 }}
                         >
-                          {data.compliance_status.overall_compliance_rate.toFixed(1)}%
+                          {`${formatNumber(data.compliance_status.overall_compliance_rate, 1)}%`}
                         </Typography>
                       </Box>
                       <LinearProgress
@@ -586,7 +589,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                       variant='h4'
                       sx={{ fontWeight: 700 }}
                     >
-                      {data.cost_analysis.total_cost.toLocaleString()}
+                      {formatNumber(data.cost_analysis.total_cost, 2)}
                     </Typography>
                     <Typography
                       variant='body1'
@@ -612,7 +615,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         variant='body2'
                         sx={{ fontWeight: 600 }}
                       >
-                        {data.cost_analysis.llm_cost.toLocaleString()} {data.cost_analysis.currency}
+                        {formatNumber(data.cost_analysis.llm_cost, 2)} {data.cost_analysis.currency}
                       </Typography>
                     </Grid>
                     <Grid xs={6}>
@@ -626,7 +629,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         variant='body2'
                         sx={{ fontWeight: 600 }}
                       >
-                        {data.cost_analysis.tool_cost.toLocaleString()}{' '}
+                        {formatNumber(data.cost_analysis.tool_cost, 2)}{' '}
                         {data.cost_analysis.currency}
                       </Typography>
                     </Grid>
@@ -641,8 +644,8 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         color='text.secondary'
                       >
                         {t('ai.governance_dashboard.cost_budget', {
-                          used: data.cost_analysis.budget_usage.used_amount.toLocaleString(),
-                          total: data.cost_analysis.budget_usage.total_budget.toLocaleString(),
+                          used: formatNumber(data.cost_analysis.budget_usage.used_amount, 2),
+                          total: formatNumber(data.cost_analysis.budget_usage.total_budget, 2),
                         })}
                       </Typography>
                       <Typography
@@ -650,7 +653,7 @@ export const GovernanceDashboard: React.FC<GovernanceDashboardProps> = ({
                         sx={{ fontWeight: 600 }}
                         color={data.cost_analysis.budget_usage.is_over_budget ? 'error' : 'primary'}
                       >
-                        {data.cost_analysis.budget_usage.usage_percent.toFixed(1)}%
+                        {`${formatNumber(data.cost_analysis.budget_usage.usage_percent, 1)}%`}
                       </Typography>
                     </Box>
                     <LinearProgress
