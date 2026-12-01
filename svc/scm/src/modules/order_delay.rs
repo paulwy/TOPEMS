@@ -171,6 +171,16 @@ pub struct DelayLedger {
     pub items: Vec<DelayRow>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-orders/delay-watch",
+    responses(
+        (status = 200, description = "采购订单交期延迟监控台账", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn delay_ledger(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -503,6 +513,18 @@ async fn load_order_facts(
     }))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/delay/urge",
+    params(("id" = String, Path, description = "采购订单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "交期延迟催办", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn urge(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -631,6 +653,18 @@ pub async fn urge(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/api/scm/purchase-orders/{id}/delay/promise",
+    params(("id" = String, Path, description = "采购订单 ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "供应商承诺交期更新", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn promise(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -759,6 +793,17 @@ pub async fn promise(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/api/scm/purchase-orders/{id}/delay/followups",
+    params(("id" = String, Path, description = "采购订单 ID")),
+    responses(
+        (status = 200, description = "订单延迟跟进记录", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/sourcing"
+)]
 pub async fn followups(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
