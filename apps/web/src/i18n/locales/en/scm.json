@@ -3809,5 +3809,18 @@
   "scm.draft_readiness.k30": "Submit ready ({{count}})",
   "scm.draft_readiness.k31": "Submitting…",
   "scm.draft_readiness.k32": "Fix the red items first",
-  "scm.draft_readiness.k33": "Submitting…"
+  "scm.draft_readiness.k33": "Submitting…",
+  "scm.supplier_consistency.k0": "Supplier consistency check",
+  "scm.supplier_consistency.k1": "Re-check",
+  "scm.supplier_consistency.k2": "Suppliers",
+  "scm.supplier_consistency.k3": "With conflicts",
+  "scm.supplier_consistency.k4": "No conflicts found, data is consistent",
+  "scm.supplier_consistency.k5": "Issue",
+  "scm.supplier_consistency.k6": "Supplier No.",
+  "scm.supplier_consistency.k7": "Supplier",
+  "scm.supplier_consistency.k8": "What conflicts",
+  "scm.supplier_consistency.k9": "Close",
+  "scm.supplier_consistency.label_blocked_with_inflight": "Blocked but has in-flight orders",
+  "scm.supplier_consistency.label_frozen_but_active": "Open freeze record but active master",
+  "scm.supplier_consistency.label_active_with_expired_cert": "All certs expired but active"
 }

@@ -2908,5 +2908,18 @@
   "scm.draft_readiness.k30": "提交可提交的（{{count}}）",
   "scm.draft_readiness.k31": "提交中…",
   "scm.draft_readiness.k32": "先按红色项改完再提交",
-  "scm.draft_readiness.k33": "提交…"
+  "scm.draft_readiness.k33": "提交…",
+  "scm.supplier_consistency.k0": "供应商一致性体检",
+  "scm.supplier_consistency.k1": "重新体检",
+  "scm.supplier_consistency.k2": "供应商总数",
+  "scm.supplier_consistency.k3": "有矛盾的",
+  "scm.supplier_consistency.k4": "没有发现矛盾，数据是一致的",
+  "scm.supplier_consistency.k5": "问题",
+  "scm.supplier_consistency.k6": "供应商编码",
+  "scm.supplier_consistency.k7": "供应商",
+  "scm.supplier_consistency.k8": "矛盾在哪",
+  "scm.supplier_consistency.k9": "关闭",
+  "scm.supplier_consistency.label_blocked_with_inflight": "已冻结但有在途单",
+  "scm.supplier_consistency.label_frozen_but_active": "有冻结记录但主档活跃",
+  "scm.supplier_consistency.label_active_with_expired_cert": "资质全过期但主档活跃"
 }

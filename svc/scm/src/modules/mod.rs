@@ -88,6 +88,7 @@ pub mod supplier_block_audit;
 pub mod supplier_cert_escalation;
 pub mod supplier_certificate;
 pub mod supplier_certificate_request;
+pub mod supplier_consistency;
 pub mod supplier_delivery;
 pub mod supplier_delivery_appointment;
 pub mod supplier_evaluation;
@@ -202,6 +203,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(draft_supplier_swap::create_routes())
         .merge(draft_line_fill::create_routes())
         .merge(draft_submit::create_routes())
+        .merge(supplier_consistency::create_routes())
         .merge(supplier_profile::create_routes())
         .merge(supplier_workspace::create_routes())
         .merge(mrp::create_routes())

@@ -1,6 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Button, Stack } from '@mui/material';
-import { Ban, BarChart3, FileCheck, LogOut, Shield, ShieldAlert } from 'lucide-react';
+import {
+  Ban,
+  BarChart3,
+  FileCheck,
+  LogOut,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates';
@@ -16,6 +24,7 @@ import SupplierCertEscalationDialog from './SupplierCertEscalationDialog';
 import SupplierExitDialog from './SupplierExitDialog';
 import SupplierBlacklistDialog from './SupplierBlacklistDialog';
 import SupplierProfile360Dialog from './SupplierProfile360Dialog';
+import SupplierConsistencyDialog from './SupplierConsistencyDialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -35,6 +44,8 @@ export default function ScmSupplierPage() {
   const [exitOpen, setExitOpen] = useState(false);
   const [blacklistOpen, setBlacklistOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  // T125：主档 / 冻结台账 / 资质 / 订单四张表摆在一起对，找互相矛盾的供应商
+  const [consistencyOpen, setConsistencyOpen] = useState(false);
   // T99：画像动作直达——带着"这家是谁"进下一个面板，而不是让人自己再搜一遍
   const [profileTarget, setProfileTarget] = useState<{
     no?: string | null;
@@ -158,6 +169,14 @@ export default function ScmSupplierPage() {
       <Stack direction='row' spacing={1}>
         <Button
           size='small'
+          variant='outlined'
+          startIcon={<ShieldCheck size={16} />}
+          onClick={() => setConsistencyOpen(true)}
+        >
+          {t('scm.supplier_consistency.k0')}
+        </Button>
+        <Button
+          size='small'
           variant='contained'
           startIcon={<BarChart3 size={16} />}
           onClick={() => openProfile()}
@@ -234,6 +253,12 @@ export default function ScmSupplierPage() {
           focusName={focusName}
           boardOnly={freezeBoardOnly}
           autoBlockAudit={blockAuditWanted}
+        />
+      ) : null}
+      {consistencyOpen ? (
+        <SupplierConsistencyDialog
+          open={consistencyOpen}
+          onClose={() => setConsistencyOpen(false)}
         />
       ) : null}
       {certOpen ? (
