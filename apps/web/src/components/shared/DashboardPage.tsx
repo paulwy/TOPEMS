@@ -54,6 +54,10 @@ import { PageContainer } from '@/components/common';
 
 const QUERY_KEY = ['dashboard', 'overview'];
 
+/** 仅保留有限数值；非有限/缺失返回 undefined，交由 StatTile 空态占位，不兜底成 0 冒充度量。 */
+const finiteOrUndefined = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+
 interface ModuleItem {
   id: string;
   name: string;
@@ -258,14 +262,17 @@ const DashboardPage: React.FC = () => {
   }, [data]);
 
   const kpis = useMemo(() => {
-    const avgOee = oeeQuery.data?.avg_oee ?? 0;
-    const mesTotal = data?.stats?.mes ? ((data.stats.mes as { total?: number }).total ?? 0) : 0;
+    const avgOee = finiteOrUndefined(oeeQuery.data?.avg_oee);
+    const mesTotal = finiteOrUndefined(
+      data?.stats?.mes ? (data.stats.mes as { total?: number }).total : undefined
+    );
+    const onTime = finiteOrUndefined(deliveryQuery.data?.on_time_rate);
+    const passRate = finiteOrUndefined(qualityQuery.data?.pass_rate);
     return {
-      // OEE：mes OEE 仪表盘真实均值；产量：mes 生产订单总量（真实业务计数，优先直查）
-      oee: Math.round(avgOee * 10) / 10,
-      production: ordersQuery.data?.total ?? mesTotal,
-      deliveryRate: Math.round((deliveryQuery.data?.on_time_rate ?? 0) * 10) / 10,
-      qualityRate: Math.round((qualityQuery.data?.pass_rate ?? 0) * 10) / 10,
+      oee: avgOee === undefined ? undefined : Math.round(avgOee * 10) / 10,
+      production: finiteOrUndefined(ordersQuery.data?.total) ?? mesTotal,
+      deliveryRate: onTime === undefined ? undefined : Math.round(onTime * 10) / 10,
+      qualityRate: passRate === undefined ? undefined : Math.round(passRate * 10) / 10,
     };
   }, [data, oeeQuery.data, ordersQuery.data, deliveryQuery.data, qualityQuery.data]);
 
@@ -286,28 +293,32 @@ const DashboardPage: React.FC = () => {
       >
         <StatTile
           label={i18n.t('dashboard.dash_kpi_oee')}
-          value={kpis.oee?.toString() || '--'}
+          loading={oeeQuery.isLoading}
+          value={kpis.oee === undefined ? undefined : kpis.oee.toString()}
           unit='%'
           icon={Activity}
           accent='amber'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_production')}
-          value={kpis.production?.toLocaleString() || '--'}
+          loading={ordersQuery.isLoading}
+          value={kpis.production === undefined ? undefined : kpis.production.toLocaleString()}
           unit={i18n.t('dashboard.dash_unit_pcs')}
           icon={Factory}
           accent='cyan'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_delivery')}
-          value={kpis.deliveryRate?.toString() || '--'}
+          loading={deliveryQuery.isLoading}
+          value={kpis.deliveryRate === undefined ? undefined : kpis.deliveryRate.toString()}
           unit='%'
           icon={Truck}
           accent='success'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_quality')}
-          value={kpis.qualityRate?.toString() || '--'}
+          loading={qualityQuery.isLoading}
+          value={kpis.qualityRate === undefined ? undefined : kpis.qualityRate.toString()}
           unit='%'
           icon={CheckCircle2}
           accent='warning'

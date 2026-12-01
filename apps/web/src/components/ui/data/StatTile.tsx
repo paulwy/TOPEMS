@@ -3,16 +3,19 @@ import styles from './StatTile.module.css';
 import { clsx as cx, clsx } from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownRight, ArrowUpRight, Minus, type LucideIcon } from 'lucide-react';
+import { EMPTY_DISPLAY } from '@/utils/format';
 
 export interface StatTileProps extends React.HTMLAttributes<HTMLDivElement> {
   label: string;
-  value: string | number;
+  value: string | number | null | undefined;
   unit?: string;
   trend?: 'up' | 'down' | 'neutral';
   trendValue?: string;
   icon?: LucideIcon;
   accent?: 'amber' | 'cyan' | 'success' | 'warning' | 'error';
   loading?: boolean;
+  /** 显式空态：无数据时数值区显示占位 '-'；不传则按 value 空值自动判定 */
+  empty?: boolean;
   /** 操作区（不传递给 DOM 元素） */
   action?: React.ReactNode;
 }
@@ -28,6 +31,7 @@ export const StatTile = React.forwardRef<HTMLDivElement, StatTileProps>(
       icon: Icon,
       accent = 'amber',
       loading = false,
+      empty = false,
       className,
       style,
       action: _action, // 显式排除 action，避免传递给非 form 元素
@@ -36,6 +40,8 @@ export const StatTile = React.forwardRef<HTMLDivElement, StatTileProps>(
     ref
   ) => {
     const { t } = useTranslation();
+    // 空值（null/undefined/''）或显式 empty：数值区占位 '-'，不把无度量渲染成 0
+    const isEmpty = empty === true || value === null || value === undefined || value === '';
     // 强调色当装饰条可以饱和，但当图标/文字时必须用文字档（--*-text），
     // 否则亮色下琥珀/青绿压白底只有 2.1~2.3:1。
     const accentColors: Record<string, string> = {
@@ -114,8 +120,8 @@ export const StatTile = React.forwardRef<HTMLDivElement, StatTileProps>(
         ) : (
           <>
             <div className={styles.il5}>
-              <span className={styles.il6}>{value}</span>
-              {unit && <span className={styles.il7}>{unit}</span>}
+              <span className={styles.il6}>{isEmpty ? EMPTY_DISPLAY : value}</span>
+              {unit && !isEmpty && <span className={styles.il7}>{unit}</span>}
             </div>
 
             {trend && (
