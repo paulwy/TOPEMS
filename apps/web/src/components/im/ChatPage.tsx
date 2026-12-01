@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -17,6 +17,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { PageContainer } from '@/components/common';
 import { imApi, type ChatMessage, type ChatRoom } from '@/api/im';
+import { useImWebSocket, type ImWsMessage } from '@/hooks/useImWebSocket';
 import { ChatInput } from './ChatInput';
 
 interface RoomListPayload {
@@ -48,6 +49,19 @@ export const pickMessages = (data: unknown): ChatMessage[] => {
       : [];
   return [...list].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 };
+
+// WS 出站帧（契约 §4.3）归一化为 ChatMessage：复用与列表一致的字段口径，
+// room_id → chat_id；未读状态一期无后端字段，默认 false。
+const frameToChatMessage = (frame: ImWsMessage): ChatMessage => ({
+  id: frame.id,
+  chat_id: frame.room_id,
+  sender_id: frame.sender_id ?? '',
+  sender_name: frame.sender_name ?? '',
+  message_type: frame.message_type,
+  content: frame.content,
+  created_at: frame.created_at,
+  is_read: false,
+});
 
 const readCurrentUserId = (): string => {
   try {
@@ -99,11 +113,59 @@ export const ChatPage: React.FC = () => {
     if (!activeRoomId && rooms.length > 0) setActiveRoomId(rooms[0].id);
   }, [activeRoomId, rooms]);
 
+  // 最新活跃房间 id 供 WS 回调读取，避免闭包持有旧值。
+  const activeRoomRef = useRef(activeRoomId);
+  activeRoomRef.current = activeRoomId;
+
+  // 按消息 id 幂等合并进当前房间列表缓存；重复帧（含自己发出消息的回环帧）不重复插入。
+  const mergeIntoMessages = useCallback(
+    (roomId: string, msg: ChatMessage) => {
+      queryClient.setQueryData<ChatMessage[]>(['im-messages', roomId], (prev) => {
+        const list = prev ?? [];
+        if (list.some((x) => x.id === msg.id)) return list;
+        return [...list, msg].sort((a, b) =>
+          String(a.created_at).localeCompare(String(b.created_at))
+        );
+      });
+    },
+    [queryClient]
+  );
+
+  const handleImMessage = useCallback(
+    (frame: ImWsMessage) => {
+      const roomId = frame.room_id;
+      if (roomId !== activeRoomRef.current) {
+        // 非当前房间：刷新房间列表最新消息/排序；未读数增量留二期。
+        void queryClient.invalidateQueries({ queryKey: ['im-rooms'] });
+        return;
+      }
+      mergeIntoMessages(roomId, frameToChatMessage(frame));
+    },
+    [queryClient, mergeIntoMessages]
+  );
+
+  const { isConnected, subscribeRoom, leaveRoom } = useImWebSocket({
+    onMessage: handleImMessage,
+    onOpen: () => {
+      // 连接/重连恢复后补偿拉取当前房间基线，补齐断连窗口漏掉的消息。
+      if (activeRoomRef.current) {
+        void queryClient.invalidateQueries({ queryKey: ['im-messages', activeRoomRef.current] });
+      }
+    },
+  });
+
+  // 进入/切换活跃房间：订阅对应房间频道；切房退订旧房间，卸载时退订当前房间。
+  useEffect(() => {
+    if (!activeRoomId) return;
+    subscribeRoom(activeRoomId);
+    return () => leaveRoom();
+  }, [activeRoomId, subscribeRoom, leaveRoom]);
+
   const messagesQuery = useQuery<ChatMessage[]>({
     queryKey: ['im-messages', activeRoomId],
     enabled: Boolean(activeRoomId),
-    // 15s 轮询：他人发来的消息目前没有推送通道，靠轮询保持可用；发消息后另有 invalidate。
-    refetchInterval: 15000,
+    // WS 在线时不靠轮询（增量由 im_message 帧合并）；断连期间回退 15s 低频拉取兜底。
+    refetchInterval: isConnected ? false : 15000,
     queryFn: async () => pickMessages((await imApi.listChatMessages(activeRoomId)).data),
   });
 

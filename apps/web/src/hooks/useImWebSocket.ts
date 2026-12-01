@@ -1,150 +1,132 @@
-import { useCallback, useMemo } from 'react';
-import { useWebSocket, type WsConnectionStatus, type UseWebSocketOptions } from './useWebSocket';
-import { useAuthStore } from '@/store';
-import config from '@/config/runtime';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { webSocketService, type WebSocketMessage } from './useWebSocket';
 import { logger } from '@/utils/logger';
 
-const WS_PATH = '/ws/core/im';
-
+/**
+ * 后端出站帧 payload（契约 §4.3，字段白名单；不透传 tenant_id / reader_id）。
+ * `room_id` 在页面合并时归一化为 `ChatMessage.chat_id`。
+ */
 export interface ImWsMessage {
-  msg_type: string;
-  chat_id?: string;
-  sender_id: string;
-  sender_name: string;
+  /** sent | updated | deleted | read */
+  op: string;
+  /** 服务端消息 id（前端按此幂等去重） */
+  id: string;
+  room_id: string;
+  sender_id?: string | null;
+  sender_name?: string | null;
   content: string;
-  timestamp: string;
+  message_type: string;
+  created_at: string;
+  is_pinned: boolean;
 }
-
-type ImConnectionStatus = WsConnectionStatus;
 
 interface UseImWebSocketOptions {
-  onMessage?: (message: string | ImWsMessage) => void;
-  onOpen?: () => void;
-  onClose?: (event: CloseEvent) => void;
-  onError?: (error: Event) => void;
-  reconnectAttempts?: number;
-  reconnectInterval?: number;
-  maxReconnectDelay?: number;
-  minReconnectDelay?: number;
-  connectionTimeout?: number;
-  authMessage?: string | (() => string);
-  shouldReconnect?: (code: number) => boolean;
-  sendAuthOnOpen?: boolean;
+  /** 是否建立单例连接（默认 true） */
   enabled?: boolean;
+  /** 收到 `im_message` 帧（已按白名单解析） */
+  onMessage?: (message: ImWsMessage) => void;
+  onOpen?: () => void;
+  onClose?: () => void;
 }
 
+const IM_CHANNEL_PREFIX = 'im:room:';
+
+const imChannel = (roomId: string): string => `${IM_CHANNEL_PREFIX}${roomId}`;
+
+/**
+ * IM 实时通道：复用 `webSocketService` 单例（与通知/看板同一条 WS），不再独立建连。
+ * 对外暴露房间频道订阅生命周期 + 帧分发；断线重连由单例内部退避，
+ * 已订频道在 `resubscribeAll` 中自动补发。
+ */
 export function useImWebSocket(options: UseImWebSocketOptions = {}) {
-  const {
-    onMessage,
-    onOpen,
-    onClose,
-    onError,
-    reconnectAttempts = config.ws.maxReconnectAttempts,
-    reconnectInterval = config.ws.reconnectInterval,
-    maxReconnectDelay = 30000,
-    minReconnectDelay = 1000,
-    connectionTimeout = 10000,
-    authMessage,
-    shouldReconnect = (code) => code !== 1000 && code !== 1001,
-    sendAuthOnOpen = true,
-    enabled = false, // IM WS未部署，默认关闭
-  } = options;
+  const { enabled = true, onMessage, onOpen, onClose } = options;
 
-  const token = useAuthStore((state) => state.token);
-  const user = useAuthStore((state) => state.user);
+  const [isConnected, setIsConnected] = useState(false);
+  const handlersRef = useRef({ onMessage, onOpen, onClose });
+  handlersRef.current = { onMessage, onOpen, onClose };
 
-  const wsPath = WS_PATH;
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const subscribedRoomRef = useRef<string>('');
+  const prevConnectedRef = useRef(false);
 
-  const queryParams = useMemo(() => {
-    const params: Record<string, string> = {};
-    if (token) params.token = token;
-    if (user?.id) params.user_id = user.id;
-    return Object.keys(params).length > 0 ? params : undefined;
-  }, [token, user?.id]);
+  // 单例连接：仅触发 connect；重连/心跳/退避由 service 内部负责。
+  useEffect(() => {
+    if (!enabled) return;
+    let disposed = false;
 
-  const buildAuthMessage = useCallback((): string | undefined => {
-    if (!sendAuthOnOpen) return undefined;
-    if (typeof authMessage === 'function') return authMessage();
-    if (typeof authMessage === 'string') return authMessage;
-    return JSON.stringify({
-      type: 'auth',
-      token,
-      user_id: user?.id,
-    });
-  }, [sendAuthOnOpen, authMessage, token, user?.id]);
-
-  const handleMessage = useCallback(
-    (message: string | unknown) => {
-      if (!onMessage) return;
-      if (typeof message === 'string') {
-        try {
-          const parsed = JSON.parse(message) as ImWsMessage;
-          onMessage(parsed);
-        } catch (_) {
-          onMessage(message);
-        }
-      } else {
-        onMessage(message as ImWsMessage);
-      }
-    },
-    [onMessage]
-  );
-
-  const { isConnected, connectionStatus, reconnectCount, error, connect, disconnect, send } =
-    useWebSocket({
-      wsPath,
-      queryParams,
-      authMessage: buildAuthMessage,
-      onMessage: handleMessage,
-      onOpen: () => {
-        logger.info('[useImWebSocket] connected');
-        onOpen?.();
-      },
-      onClose: (event) => {
-        logger.info(`[useImWebSocket] disconnected code=${event.code} reason="${event.reason}"`);
-        onClose?.(event);
-      },
-      onError: (event) => {
-        logger.warn('[useImWebSocket] error occurred');
-        onError?.(event);
-      },
-      reconnectAttempts,
-      maxReconnectDelay,
-      minReconnectDelay: Math.min(minReconnectDelay, reconnectInterval),
-      connectionTimeout,
-      shouldReconnect,
-      enabled,
-      autoAuthToken: false,
-    } as UseWebSocketOptions);
-
-  const sendSafe = useCallback(
-    (data: string | object): boolean => {
-      if (!isConnected) {
-        logger.warn('[useImWebSocket] send failed: not connected');
-        return false;
-      }
+    const connect = async () => {
       try {
-        const payload = typeof data === 'string' ? data : JSON.stringify(data);
-        send(payload as string | Record<string, unknown>);
-        return true;
+        await webSocketService.connect();
+        if (!disposed) {
+          setIsConnected(true);
+          handlersRef.current.onOpen?.();
+        }
       } catch (err) {
-        logger.warn('[useImWebSocket] send error:', err);
-        return false;
+        logger.warn('[useImWebSocket] connect failed:', err);
+        if (!disposed) {
+          setIsConnected(false);
+          handlersRef.current.onClose?.();
+        }
       }
-    },
-    [isConnected, send]
-  );
+    };
+    void connect();
 
-  return {
-    isConnected,
-    connectionStatus,
-    reconnectCount,
-    error,
-    connect,
-    disconnect,
-    send: sendSafe,
-  };
+    // 本地按帧 type 分发（频道退订不影响其他模块的 type 订阅）。
+    unsubscribeRef.current = webSocketService.subscribe(
+      'im_message',
+      (message: WebSocketMessage) => {
+        const payload = message.payload as unknown as ImWsMessage;
+        if (!payload?.id) return;
+        handlersRef.current.onMessage?.(payload);
+      }
+    );
+
+    return () => {
+      disposed = true;
+      unsubscribeRef.current?.();
+      unsubscribeRef.current = null;
+    };
+  }, [enabled]);
+
+  // 单例断连无事件回调：周期同步真实连接态，断连时回写 false，
+  // 由页面据此回退低频轮询兜底；检测到断连→连接边沿时触发补偿拉取。
+  useEffect(() => {
+    if (!enabled) return;
+    const sync = window.setInterval(() => {
+      const connected = webSocketService.isConnected();
+      setIsConnected(connected);
+      if (connected && !prevConnectedRef.current) {
+        handlersRef.current.onOpen?.();
+      }
+      prevConnectedRef.current = connected;
+    }, 3000);
+    return () => window.clearInterval(sync);
+  }, [enabled]);
+
+  /** 订阅当前活跃房间频道；切房时退订旧房间、订阅新房间。 */
+  const subscribeRoom = useCallback((roomId: string) => {
+    if (!roomId) return;
+    if (subscribedRoomRef.current === roomId) return;
+    if (subscribedRoomRef.current) {
+      webSocketService.unsubscribeChannel(imChannel(subscribedRoomRef.current));
+    }
+    subscribedRoomRef.current = roomId;
+    webSocketService.subscribeChannel(imChannel(roomId));
+  }, []);
+
+  /** 离开 IM 页 / 卸载时退订当前房间频道。 */
+  const leaveRoom = useCallback(() => {
+    if (subscribedRoomRef.current) {
+      webSocketService.unsubscribeChannel(imChannel(subscribedRoomRef.current));
+      subscribedRoomRef.current = '';
+    }
+  }, []);
+
+  const reconnect = useCallback(() => {
+    void webSocketService.connect();
+  }, []);
+
+  return { isConnected, subscribeRoom, leaveRoom, reconnect };
 }
 
-export type { ImConnectionStatus };
 export default useImWebSocket;
