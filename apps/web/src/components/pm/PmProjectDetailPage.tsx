@@ -27,6 +27,7 @@ import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatNumber } from '@/utils/format';
 
 const getStatusLabels = (): Record<string, string> => ({
   active: i18n.t('pm.pm_project_detail_page.k0'),
@@ -748,7 +749,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.budget_utilization_rate')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {project.budget_utilization_rate?.toFixed(1) || '0'}%
+                {formatNumber(project.budget_utilization_rate, 1) + '%'}
               </Typography>
             </Box>
           </CardContent>
@@ -846,7 +847,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.gross_margin')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {project.gross_margin?.toFixed(1) || '0'}%
+                {formatNumber(project.gross_margin, 1) + '%'}
               </Typography>
             </Box>
           </CardContent>
