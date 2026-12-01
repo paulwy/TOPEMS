@@ -42,6 +42,7 @@ import FreezeReviewDialog from './FreezeReviewDialog';
 import SwitchSupplierDialog from './SwitchSupplierDialog';
 import SupplierBlockAuditDialog from './SupplierBlockAuditDialog';
 import SwitchExecutionDialog from './SwitchExecutionDialog';
+import SupplierFreezeCostDialog from './SupplierFreezeCostDialog';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -106,6 +107,8 @@ export default function SupplierFreezeDialog({
   const [blockTarget, setBlockTarget] = useState<FreezeRow | null>(null);
   // T114：换供回执——这家的单转给谁了
   const [execTarget, setExecTarget] = useState<FreezeRow | null>(null);
+  // T115：冻结代价账——这家冻着到底卡了多少钱
+  const [costOpen, setCostOpen] = useState(false);
   // T109：只看过了预计解冻日还没解冻的
   const [dueOnly, setDueOnly] = useState(false);
   // T106：解冻前体检——还有没收口的资质催办就先拦一下
@@ -331,6 +334,9 @@ export default function SupplierFreezeDialog({
             {t('scm.supplier_freeze.k3')}
           </Button>
           <Box sx={{ flex: 1 }} />
+          <Button size='small' color='inherit' onClick={() => setCostOpen(true)}>
+            {t('scm.freeze_cost.k0')}
+          </Button>
           <Button
             size='small'
             color='inherit'
@@ -823,6 +829,8 @@ export default function SupplierFreezeDialog({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SupplierFreezeCostDialog open={costOpen} onClose={() => setCostOpen(false)} />
 
       <SwitchExecutionDialog
         open={execTarget !== null}
