@@ -79,6 +79,19 @@ pub fn release_countdown(expected: Option<NaiveDate>, today: NaiveDate) -> Optio
     expected.map(|d| (d - today).num_days())
 }
 
+/// T109：预计解冻日的关系。没设日期就 unset，过了是 overdue，当天是 today，
+/// 一周内 soon，其余 later——台账上一眼能分出"该放还没放的"。
+#[must_use]
+pub fn due_state(days_to_release: Option<i64>) -> &'static str {
+    match days_to_release {
+        None => "unset",
+        Some(d) if d < 0 => "overdue",
+        Some(0) => "today",
+        Some(d) if d <= 7 => "soon",
+        Some(_) => "later",
+    }
+}
+
 /// 冻结是否可以覆盖：不允许用低等级去覆盖高等级（拉黑不能偷偷降成观察）。
 #[must_use]
 pub fn can_override(current: Option<&str>, next: &str) -> bool {
@@ -123,6 +136,8 @@ pub struct FreezeRow {
     pub open_cert_requests: i64,
     pub overdue_cert_requests: i64,
     pub release_state: String,
+    /// T109：预计解冻日关系 unset/overdue/today/soon/later
+    pub due_state: String,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -140,6 +155,12 @@ pub struct FreezeSummary {
     pub ready_to_release: i64,
     /// T107：被资质催办卡住、解冻要写豁免理由的户数
     pub blocked_by_cert: i64,
+    /// T109：过了预计解冻日还没解冻的户数
+    pub due_overdue: i64,
+    /// T109：今天就到预计解冻日的户数
+    pub due_today: i64,
+    /// T109：过期未解里最长超了几天
+    pub longest_overdue_days: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -278,6 +299,15 @@ pub async fn freeze_board(
             "ready" => out.summary.ready_to_release += 1,
             _ => out.summary.blocked_by_cert += 1,
         }
+        match due_state(days_to_release) {
+            "overdue" => {
+                out.summary.due_overdue += 1;
+                let late = -(days_to_release.unwrap_or(0));
+                out.summary.longest_overdue_days = out.summary.longest_overdue_days.max(late);
+            }
+            "today" => out.summary.due_today += 1,
+            _ => {}
+        }
 
         out.items.push(FreezeRow {
             record_id: row.try_get("record_id").unwrap_or_default(),
@@ -302,6 +332,7 @@ pub async fn freeze_board(
             open_cert_requests,
             overdue_cert_requests,
             release_state: state,
+            due_state: due_state(days_to_release).to_string(),
         });
     }
 
@@ -1146,6 +1177,16 @@ mod tests {
         assert_eq!(release_countdown(Some(future), today), Some(10));
         assert_eq!(release_countdown(Some(past), today), Some(-10));
         assert_eq!(release_countdown(None, today), None);
+    }
+
+    #[test]
+    fn due_state_splits_overdue_today_soon() {
+        assert_eq!(due_state(None), "unset");
+        assert_eq!(due_state(Some(-3)), "overdue");
+        assert_eq!(due_state(Some(0)), "today");
+        assert_eq!(due_state(Some(1)), "soon");
+        assert_eq!(due_state(Some(7)), "soon");
+        assert_eq!(due_state(Some(8)), "later");
     }
 
     #[test]

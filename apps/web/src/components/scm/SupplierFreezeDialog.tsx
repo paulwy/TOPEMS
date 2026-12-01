@@ -25,7 +25,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { CheckCircle, RefreshCw, Shield, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle, RefreshCw, Shield, ShieldCheck } from 'lucide-react';
 import { supplierFreezeApi } from '@/api/scm/supplierFreeze';
 import type {
   FreezeBoard,
@@ -99,6 +99,8 @@ export default function SupplierFreezeDialog({
   const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
   // T108：冻结/拉黑期间被拦下来的下单记录
   const [blockOpen, setBlockOpen] = useState(false);
+  // T109：只看过了预计解冻日还没解冻的
+  const [dueOnly, setDueOnly] = useState(false);
   // T106：解冻前体检——还有没收口的资质催办就先拦一下
   const [check, setCheck] = useState<UnfreezeCheck | null>(null);
   const [checkLoading, setCheckLoading] = useState(false);
@@ -116,6 +118,11 @@ export default function SupplierFreezeDialog({
     }
     return all;
   }, [board, boardOnly, focusName]);
+
+  const visible = useMemo(
+    () => (dueOnly ? items.filter((i) => i.dueState === 'overdue') : items),
+    [items, dueOnly]
+  );
 
   const load = async () => {
     setLoading(true);
@@ -304,7 +311,6 @@ export default function SupplierFreezeDialog({
           <Button
             size='small'
             color='inherit'
-            startIcon={<Shield size={16} />}
             onClick={() => setBlockOpen(true)}
           >
             {t('scm.block_audit.k0')}
@@ -383,12 +389,39 @@ export default function SupplierFreezeDialog({
           </Alert>
         ) : null}
 
+        {(summary?.dueOverdue ?? 0) > 0 ? (
+          <Alert
+            severity='error'
+            icon={<AlertTriangle size={18} />}
+            sx={{ mb: 2, alignItems: 'center' }}
+            action={
+              <Button
+                size='small'
+                color='inherit'
+                onClick={() => setDueOnly((v) => !v)}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {dueOnly
+                  ? t('scm.supplier_freeze.k64')
+                  : t('scm.supplier_freeze.k63', { n: summary?.dueOverdue ?? 0 })}
+              </Button>
+            }
+          >
+            {t('scm.supplier_freeze.k62', {
+              n: summary?.dueOverdue ?? 0,
+              days: summary?.longestOverdueDays ?? 0,
+            })}
+          </Alert>
+        ) : null}
+
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
             <CircularProgress size={24} />
           </Box>
-        ) : items.length === 0 ? (
-          <Alert severity='info'>{t('scm.supplier_freeze.k10')}</Alert>
+        ) : visible.length === 0 ? (
+          <Alert severity='info'>
+            {dueOnly ? t('scm.supplier_freeze.k66') : t('scm.supplier_freeze.k10')}
+          </Alert>
         ) : (
           <TableContainer sx={{ maxHeight: 460 }}>
             <Table
@@ -416,7 +449,7 @@ export default function SupplierFreezeDialog({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {items.map((row) => (
+                {visible.map((row) => (
                   <TableRow key={row.recordId} hover>
                     <TableCell>
                       <Typography

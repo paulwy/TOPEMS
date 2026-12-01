@@ -3606,5 +3606,9 @@
   "scm.block_audit.k16": "Close",
   "scm.block_audit.k17": "Hard blacklist",
   "scm.block_audit.k18": "Soft blacklist",
-  "scm.block_audit.k19": "{{n}} in total, showing the latest 50"
+  "scm.block_audit.k19": "{{n}} in total, showing the latest 50",
+  "scm.supplier_freeze.k62": "{{n}} supplier(s) passed their expected release date but are still frozen, the longest by {{days}} day(s): settle these first — release them or switch supply.",
+  "scm.supplier_freeze.k63": "Only these ({{n}})",
+  "scm.supplier_freeze.k64": "Show all",
+  "scm.supplier_freeze.k66": "Nothing overdue: every expected release date is still on schedule."
 }

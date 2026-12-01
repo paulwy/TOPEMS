@@ -34,6 +34,8 @@ export interface FreezeRow {
   openCertRequests: number;
   overdueCertRequests: number;
   releaseState: 'ready' | 'waiting' | 'overdue';
+  /** T109：预计解冻日关系 */
+  dueState: 'unset' | 'overdue' | 'today' | 'soon' | 'later';
 }
 
 /** T106：解冻前置体检 */
@@ -58,6 +60,9 @@ export interface FreezeSummary {
   releasedThisMonth: number;
   readyToRelease: number;
   blockedByCert: number;
+  dueOverdue: number;
+  dueToday: number;
+  longestOverdueDays: number;
 }
 
 export interface FreezeBoard {
