@@ -302,19 +302,64 @@ def build() -> tuple[list[dict], str]:
     return rows, '\n'.join(L)
 
 
+def selftest() -> int:
+    """双分支反证：真报告应同步（绿），报告被改一个字节应判红。
+
+    只改临时副本（`--json-path`），真实生成物一个字节都不动——
+    反证不能变成对受保护产物的写操作。
+    """
+    import tempfile
+
+    if not (OUT_JSON.exists() and OUT_MD.exists()):
+        print('[selftest] 缺生成物，先 --write', file=sys.stderr)
+        return 1
+
+    def run(json_path: str | None = None) -> subprocess.CompletedProcess:
+        cmd = [sys.executable, __file__, '--check']
+        if json_path:
+            cmd += ['--json-path', json_path]
+        return subprocess.run(cmd, capture_output=True, text=True)
+
+    green = run()
+    green_ok = green.returncode == 0
+
+    raw = OUT_JSON.read_text(encoding='utf-8')
+    tampered = raw.replace('"leak": 0', '"leak": 99', 1)
+    if tampered == raw:  # 全闭合时没有 "leak": 0，换个稳定的字段改
+        tampered = raw.replace('"closed": ', '"closed": 0, "probe_extra": ', 1)
+    with tempfile.TemporaryDirectory() as tmp:
+        bad = Path(tmp) / 'bad.json'
+        bad.write_text(tampered, encoding='utf-8')
+        red = run(str(bad))
+    red_ok = red.returncode == 1 and '不同步' in (red.stdout + red.stderr)
+
+    ok = green_ok and red_ok
+    print(f'[selftest] 同步 rc={green.returncode}（期望 0）/ 篡改副本后 rc={red.returncode}'
+          f'（期望 1）：{"双分支正确" if ok else "判据失灵"}')
+    return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument('--write', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--selftest', action='store_true', help='双分支反证（只改临时副本）')
+    ap.add_argument('--json-path', help='--check 比对的 json 路径（自测用）')
     a = ap.parse_args()
+
+    if a.selftest:
+        return selftest()
+
+    json_path = Path(a.json_path) if a.json_path else OUT_JSON
+
     rows, md = build()
     payload = json.dumps({'rows': rows,
                           'closed': sum(1 for r in rows if r['closed']),
                           'leak': sum(1 for r in rows if not r['closed'])},
                          ensure_ascii=False, indent=1) + '\n'
     if a.check:
-        ok = OUT_JSON.exists() and OUT_MD.exists()
-        if ok and OUT_JSON.read_text(encoding='utf-8') != payload:
+        ok = json_path.exists() and OUT_MD.exists()
+        if ok and json_path.read_text(encoding='utf-8') != payload:
             ok = False
         if ok and OUT_MD.read_text(encoding='utf-8') != md:
             ok = False

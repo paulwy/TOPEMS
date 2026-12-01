@@ -737,8 +737,56 @@ def fmt_md(a):
     return '\n'.join(L)
 
 
+PROBE_CODE = 'probe_legacy_tenant'
+# 旧系统租户 ID，与 LEGACY_TENANTS 同源。插这行只为让 legacy_tenant 非 0。
+PROBE_TENANT = '00000000-0000-0000-0000-000000000001'
+PROBE_DSN = os.environ.get('TOPEMS_AUDIT_DSN') or 'dbname=topems_prod'
+
+
+def _run_verify_gate(dsn):
+    return subprocess.run([sys.executable, __file__, '--verify-db', '--gate', '--dsn', dsn],
+                          capture_output=True, text=True)
+
+
+def probe(dsn=None):
+    """双分支反证：干净库 PASS；插一行「旧系统租户」菜单应 FAIL，跑完必删。
+
+    为什么不造 orphan_group：`core_menus.group_id` 是 NOT NULL 且外键到
+    `core_menu_groups(id)`（convalidated=true），**孤儿组在结构上不可能存在**——
+    那条检查恒为 0。要验 gate 真会红，只能走 legacy_tenant。
+    """
+    target = dsn or PROBE_DSN
+    base = _run_verify_gate(target)
+    green = base.returncode == 0
+    groups, gerr = _psql(target, 'SELECT id FROM public.core_menu_groups LIMIT 1')
+    if gerr or not groups:
+        raise SystemExit('probe 准备失败：取不到 core_menu_groups')
+    gid = groups[0].strip()
+    setup = (f"DELETE FROM public.core_menus WHERE code='{PROBE_CODE}';"
+             f"INSERT INTO public.core_menus(tenant_id, group_id, name, code, status) "
+             f"VALUES ('{PROBE_TENANT}','{gid}','探针-旧租户','{PROBE_CODE}','active');")
+    out, err = _psql(target, setup)
+    if err:
+        raise SystemExit(f'probe 注入失败：{err}')
+    try:
+        injected = _run_verify_gate(target)
+        text = injected.stdout + injected.stderr
+        hit = 'legacy_tenant=1' in text or PROBE_CODE in text
+        red = injected.returncode == 1 and hit
+    finally:
+        _psql(target, f"DELETE FROM public.core_menus WHERE code='{PROBE_CODE}';")
+    ok = green and red
+    print(f'[probe] 干净库 rc={base.returncode}（期望 0）/ 注入旧租户菜单后 '
+          f'rc={injected.returncode} 命中={hit}（期望 1/True）：'
+          f'{"双分支正确" if ok else "判据失灵"}')
+    return 0 if ok else 1
+
+
 def main():
     args = sys.argv[1:]
+    if '--probe' in args:
+        i = args.index('--dsn') if '--dsn' in args else -1
+        sys.exit(probe(args[i + 1] if i >= 0 else None))
     skip = []
     if '--skip' in args:
         i = args.index('--skip')
@@ -816,8 +864,13 @@ def main():
     if fail:
         print('\n[GATE] FAIL: ' + ' | '.join(fail), file=sys.stderr)
         sys.exit(1)
-    print('\n[GATE] PASS: 菜单前端↔DB 基线%s一致'
-          % ('与运行时' if vr is not None else ''), file=sys.stderr)
+    detail = ''
+    if vr is not None:
+        detail = '（FE %d / DB active %d / 全局 %d / 孤儿组 %d）' % (
+            vr.get('fe_count', 0), vr.get('live_active', 0),
+            vr.get('live_global', 0), vr.get('orphan_group', 0))
+    print('\n[GATE] PASS: 菜单前端↔DB 基线%s一致%s'
+          % ('与运行时' if vr is not None else '', detail), file=sys.stderr)
 
 
 if __name__ == '__main__':
