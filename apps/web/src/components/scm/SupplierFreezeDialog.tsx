@@ -31,6 +31,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 import FreezeDispositionDialog from './FreezeDispositionDialog';
 import FreezeReviewDialog from './FreezeReviewDialog';
+import SwitchSupplierDialog from './SwitchSupplierDialog';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -85,6 +86,7 @@ export default function SupplierFreezeDialog({
   const [busy, setBusy] = useState(false);
   const [dispTarget, setDispTarget] = useState<FreezeRow | null>(null);
   const [reviewTarget, setReviewTarget] = useState<FreezeRow | null>(null);
+  const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
 
   const summary = board?.summary;
   const items = useMemo(() => board?.items ?? [], [board]);
@@ -426,6 +428,13 @@ export default function SupplierFreezeDialog({
                         >
                           {t('scm.supplier_freeze.k46')}
                         </Button>
+                        <Button
+                          size='small'
+                          color='inherit'
+                          onClick={() => setSwitchTarget(row)}
+                        >
+                          {t('scm.supplier_freeze.k47')}
+                        </Button>
                         {row.inflightOrders > 0 ? (
                           <Button
                             size='small'
@@ -621,6 +630,12 @@ export default function SupplierFreezeDialog({
         </DialogActions>
       </Dialog>
 
+      <SwitchSupplierDialog
+        open={switchTarget !== null}
+        supplierId={switchTarget?.supplierId ?? ''}
+        supplierName={switchTarget?.supplierName ?? null}
+        onClose={() => setSwitchTarget(null)}
+      />
       <FreezeReviewDialog
         open={reviewTarget !== null}
         supplierId={reviewTarget?.supplierId ?? ''}
