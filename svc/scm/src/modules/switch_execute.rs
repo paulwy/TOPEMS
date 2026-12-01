@@ -10,7 +10,7 @@
 
 use axum::{
     extract::{Extension, Path, State},
-    routing::{get, post},
+    routing::get,
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
@@ -29,7 +29,7 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/suppliers/{id}/switch-plan/{target}", get(plan))
         .route("/suppliers/{id}/switch-check/{target}", get(check))
-        .route("/suppliers/{id}/switch-executions", post(execute))
+        .route("/suppliers/{id}/switch-executions", get(list).post(execute))
 }
 
 // ===================== 纯判定 =====================
@@ -106,6 +106,26 @@ pub fn check_hint(ready: bool, blockers: &[String], warnings: &[String]) -> Stri
     }
 }
 
+/// 回执一句话：转了几单、多少钱、配额动没动、给了谁。
+#[must_use]
+pub fn receipt_hint(orders: i64, amount: f64, quota: i64, target: Option<&str>) -> String {
+    let who = target.unwrap_or("接管方");
+    if orders <= 0 && quota <= 0 {
+        return format!("这次只给 {who} 留了记录，没有转单也没有交接配额");
+    }
+    let mut parts: Vec<String> = Vec::new();
+    if orders > 0 {
+        parts.push(format!(
+            "转出 {orders} 单（¥{}）给 {who}",
+            super::switch_supplier::money_cn(amount)
+        ));
+    }
+    if quota > 0 {
+        parts.push(format!("交接 {quota} 个物料的配额"));
+    }
+    parts.join("，")
+}
+
 /// 一次执行至少要转一张单或交接一个物料，否则没有意义。
 #[must_use]
 pub fn execution_meaningful(order_count: usize, handover: bool, material_count: usize) -> bool {
@@ -152,6 +172,38 @@ pub struct SwitchPlan {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ExecutionRow {
+    pub id: String,
+    pub supplier_id: String,
+    pub supplier_name: Option<String>,
+    pub target_supplier_id: String,
+    pub target_supplier_name: Option<String>,
+    pub transferred_orders: i64,
+    pub transferred_amount: f64,
+    pub quota_materials: i64,
+    pub handover_quota: bool,
+    pub note: Option<String>,
+    pub owner: Option<String>,
+    pub status: String,
+    pub created_at: Option<String>,
+    /// detail 里记下的采购单号，复盘时能直接对上是哪几张
+    pub order_nos: Vec<String>,
+    /// 回执说明
+    pub receipt: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExecutionBoard {
+    pub supplier_id: String,
+    pub items: Vec<ExecutionRow>,
+    pub total_orders: i64,
+    pub total_amount: f64,
+    pub last_at: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SwitchCheck {
     pub supplier_id: String,
     pub target_supplier_id: String,
@@ -184,6 +236,98 @@ pub struct ExecuteResult {
 }
 
 // ===================== 端点 =====================
+
+/// 换供执行记录：冻结台账和复盘都要看到「单转给谁了」。
+pub async fn list(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
+) -> ApiResponse<ExecutionBoard> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+        return e.0;
+    }
+    if let Err(e) = require_tenant_bind(&claims) {
+        return e.0;
+    }
+    let source = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::from(TopemsError::ValidationFailed("供应商 id 非法".into())),
+    };
+
+    let rows = match sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id::text AS id, supplier_id::text AS supplier_id, supplier_name,
+               target_supplier_id::text AS target_supplier_id, target_supplier_name,
+               transferred_orders::bigint AS transferred_orders,
+               transferred_amount::float8 AS transferred_amount,
+               quota_materials::bigint AS quota_materials,
+               handover_quota, note, owner, status,
+               to_char(created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS created_at,
+               COALESCE((SELECT array_agg(o->>'poNo')
+                         FROM jsonb_array_elements(COALESCE(detail->'orders', '[]'::jsonb)) o), '{}')
+                 AS order_nos
+        FROM scm.supplier_switch_executions
+        WHERE supplier_id = $1::uuid AND deleted_at IS NULL
+        ORDER BY created_at DESC
+        LIMIT 20
+        "#
+    ))
+    .bind(source)
+    .fetch_all(&mut **txn)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => return ApiResponse::from(TopemsError::internal("load executions", e)),
+    };
+
+    let items: Vec<ExecutionRow> = rows
+        .iter()
+        .map(|r| {
+            let orders: i64 = r.try_get("transferred_orders").unwrap_or(0);
+            let amount: f64 = r.try_get("transferred_amount").unwrap_or(0.0);
+            let quota: i64 = r.try_get("quota_materials").unwrap_or(0);
+            let target: Option<String> = r.try_get("target_supplier_name").ok().flatten();
+            ExecutionRow {
+                id: r.try_get("id").unwrap_or_default(),
+                supplier_id: r.try_get("supplier_id").unwrap_or_default(),
+                supplier_name: r.try_get("supplier_name").ok().flatten(),
+                target_supplier_id: r.try_get("target_supplier_id").unwrap_or_default(),
+                target_supplier_name: target.clone(),
+                transferred_orders: orders,
+                transferred_amount: amount,
+                quota_materials: quota,
+                handover_quota: r.try_get("handover_quota").unwrap_or(false),
+                note: r.try_get("note").ok().flatten(),
+                owner: r.try_get("owner").ok().flatten(),
+                status: r.try_get("status").unwrap_or_else(|_| "done".to_string()),
+                created_at: r.try_get("created_at").ok(),
+                order_nos: r.try_get("order_nos").ok().unwrap_or_default(),
+                receipt: receipt_hint(orders, amount, quota, target.as_deref()),
+            }
+        })
+        .collect();
+
+    let total_orders = items.iter().map(|i| i.transferred_orders).sum();
+    let total_amount = items.iter().map(|i| i.transferred_amount).sum();
+    let last_at = items.first().and_then(|i| i.created_at.clone());
+    ApiResponse::success(
+        ExecutionBoard {
+            supplier_id: source.to_string(),
+            items,
+            total_orders,
+            total_amount,
+            last_at,
+        },
+        "ok",
+    )
+}
 
 pub async fn check(
     State(state): State<ApiState>,
@@ -774,6 +918,22 @@ mod tests {
             "可以执行，但有提醒：有提醒"
         );
         assert!(check_hint(true, &[], &[]).contains("体检通过"));
+    }
+
+    #[test]
+    fn receipt_reads_like_a_handover() {
+        let r = receipt_hint(3, 11871.6, 1, Some("T113体检验证供应商"));
+        assert!(r.contains("转出 3 单"));
+        assert!(r.contains("11,871.60"));
+        assert!(r.contains("T113体检验证供应商"));
+        assert!(r.contains("交接 1 个物料"));
+        // 只交接配额、没转单
+        let q = receipt_hint(0, 0.0, 2, Some("甲"));
+        assert!(q.contains("交接 2 个物料"));
+        assert!(!q.contains("转出"));
+        // 什么都没动
+        let empty = receipt_hint(0, 0.0, 0, None);
+        assert!(empty.contains("没有转单"));
     }
 
     #[test]

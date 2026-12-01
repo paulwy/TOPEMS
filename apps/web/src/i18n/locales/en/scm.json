@@ -3617,5 +3617,19 @@
   "scm.switch_supplier.k38": "Blocked {{n}}× · 30d",
   "scm.switch_execute.k25": "Pre-checks failed",
   "scm.switch_execute.k26": "Can proceed, but review these warnings",
-  "scm.switch_execute.k27": "Pre-checks passed: candidate available, all open orders transferable"
+  "scm.switch_execute.k27": "Pre-checks passed: candidate available, all open orders transferable",
+  "scm.switch_execute.k28": "Switch execution log",
+  "scm.switch_execute.k29": "Orders moved",
+  "scm.switch_execute.k30": "Total amount",
+  "scm.switch_execute.k31": "Last run",
+  "scm.switch_execute.k32": "Time",
+  "scm.switch_execute.k33": "New supplier / orders",
+  "scm.switch_execute.k34": "Orders",
+  "scm.switch_execute.k35": "Amount",
+  "scm.switch_execute.k36": "Quota",
+  "scm.switch_execute.k37": "Owner",
+  "scm.switch_execute.k38": "Note",
+  "scm.switch_execute.k39": "No switch execution yet: orders were never moved, the freeze cost stays with this supplier",
+  "scm.switch_execute.k40": "Orders and quota handover share one transaction; nothing partial is left behind",
+  "scm.supplier_freeze.k67": "{{n}} orders moved"
 }

@@ -41,6 +41,7 @@ import FreezeDispositionDialog from './FreezeDispositionDialog';
 import FreezeReviewDialog from './FreezeReviewDialog';
 import SwitchSupplierDialog from './SwitchSupplierDialog';
 import SupplierBlockAuditDialog from './SupplierBlockAuditDialog';
+import SwitchExecutionDialog from './SwitchExecutionDialog';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -103,6 +104,8 @@ export default function SupplierFreezeDialog({
   // T108：冻结/拉黑期间被拦下来的下单记录；T110 从行上点进来只筛这一家
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockTarget, setBlockTarget] = useState<FreezeRow | null>(null);
+  // T114：换供回执——这家的单转给谁了
+  const [execTarget, setExecTarget] = useState<FreezeRow | null>(null);
   // T109：只看过了预计解冻日还没解冻的
   const [dueOnly, setDueOnly] = useState(false);
   // T106：解冻前体检——还有没收口的资质催办就先拦一下
@@ -527,6 +530,17 @@ export default function SupplierFreezeDialog({
                           onClick={() => openUnfreeze(row)}
                           sx={{ width: 'fit-content', cursor: 'pointer' }}
                         />
+                        {/* T114：单已经转走了，行上留一句，复盘时不用去翻执行记录 */}
+                        {row.switchedOrders > 0 ? (
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            color='success'
+                            label={t('scm.supplier_freeze.k67', { n: row.switchedOrders })}
+                            onClick={() => setExecTarget(row)}
+                            sx={{ width: 'fit-content', cursor: 'pointer' }}
+                          />
+                        ) : null}
                         {/* T110：这家一直有人想下单被拦，点开看是谁、要下多少 */}
                         {row.blockedLast30 > 0 ? (
                           <Chip
@@ -809,6 +823,13 @@ export default function SupplierFreezeDialog({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SwitchExecutionDialog
+        open={execTarget !== null}
+        onClose={() => setExecTarget(null)}
+        supplierId={execTarget?.supplierId ?? null}
+        supplierName={execTarget?.supplierName ?? null}
+      />
 
       <SupplierBlockAuditDialog
         open={blockOpen}

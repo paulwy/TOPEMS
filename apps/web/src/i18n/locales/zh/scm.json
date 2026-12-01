@@ -2716,5 +2716,19 @@
   "scm.switch_supplier.k38": "近 30 天被拦 {{n}} 次",
   "scm.switch_execute.k25": "执行前体检没通过",
   "scm.switch_execute.k26": "可以执行，但先看这几条提醒",
-  "scm.switch_execute.k27": "体检通过：候选可用、在途单都在可转状态"
+  "scm.switch_execute.k27": "体检通过：候选可用、在途单都在可转状态",
+  "scm.switch_execute.k28": "换供执行记录",
+  "scm.switch_execute.k29": "累计转单",
+  "scm.switch_execute.k30": "累计金额",
+  "scm.switch_execute.k31": "最近一次",
+  "scm.switch_execute.k32": "时间",
+  "scm.switch_execute.k33": "接管方 / 转出的单",
+  "scm.switch_execute.k34": "转单",
+  "scm.switch_execute.k35": "金额",
+  "scm.switch_execute.k36": "配额",
+  "scm.switch_execute.k37": "负责人",
+  "scm.switch_execute.k38": "说明",
+  "scm.switch_execute.k39": "这家还没有换供执行记录：单没转出去，冻结代价还挂在它自己身上",
+  "scm.switch_execute.k40": "同一事务内转单与配额交接，失败的不会留下半截记录",
+  "scm.supplier_freeze.k67": "已换供 {{n}} 单"
 }

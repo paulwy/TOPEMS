@@ -55,6 +55,33 @@ export interface SwitchCheck {
   hint: string;
 }
 
+/** T114：换供执行回执 */
+export interface ExecutionRow {
+  id: string;
+  supplierId: string;
+  supplierName?: string | null;
+  targetSupplierId: string;
+  targetSupplierName?: string | null;
+  transferredOrders: number;
+  transferredAmount: number;
+  quotaMaterials: number;
+  handoverQuota: boolean;
+  note?: string | null;
+  owner?: string | null;
+  status: string;
+  createdAt?: string | null;
+  orderNos: string[];
+  receipt: string;
+}
+
+export interface ExecutionBoard {
+  supplierId: string;
+  items: ExecutionRow[];
+  totalOrders: number;
+  totalAmount: number;
+  lastAt?: string | null;
+}
+
 export const switchExecuteApi = {
   plan: async (supplierId: string, targetId: string): Promise<ApiResponse<SwitchPlan>> => {
     return apiClient.scm.get(`/suppliers/${supplierId}/switch-plan/${targetId}`);
@@ -62,6 +89,10 @@ export const switchExecuteApi = {
 
   check: async (supplierId: string, targetId: string): Promise<ApiResponse<SwitchCheck>> => {
     return apiClient.scm.get(`/suppliers/${supplierId}/switch-check/${targetId}`);
+  },
+
+  executions: async (supplierId: string): Promise<ApiResponse<ExecutionBoard>> => {
+    return apiClient.scm.get(`/suppliers/${supplierId}/switch-executions`);
   },
 
   execute: async (

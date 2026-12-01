@@ -38,6 +38,10 @@ export interface FreezeRow {
   dueState: 'unset' | 'overdue' | 'today' | 'soon' | 'later';
   /** T110：近 30 天这家被拦下的下单次数 */
   blockedLast30: number;
+  /** T114：换供回执——最近一次把单转给了谁、转了几单 */
+  switchedTo?: string | null;
+  switchedOrders: number;
+  switchedAt?: string | null;
 }
 
 /** T106：解冻前置体检 */

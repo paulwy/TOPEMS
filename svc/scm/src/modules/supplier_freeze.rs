@@ -140,6 +140,10 @@ pub struct FreezeRow {
     pub due_state: String,
     /// T110：近 30 天这家被拦下的下单次数
     pub blocked_last30: i64,
+    /// T114：换供回执——最近一次执行把单转给了谁、转了几单
+    pub switched_to: Option<String>,
+    pub switched_orders: i64,
+    pub switched_at: Option<String>,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -224,9 +228,21 @@ pub async fn freeze_board(
                   AND cr.status = 'open' AND cr.due_date < CURRENT_DATE) AS overdue_cert_requests,
                (SELECT COUNT(*)::bigint FROM scm.supplier_block_events be
                 WHERE be.supplier_id = r.supplier_id AND be.deleted_at IS NULL
-                  AND be.occurred_at >= now() - interval '30 days') AS blocked_last30
+                  AND be.occurred_at >= now() - interval '30 days') AS blocked_last30,
+               sw.target_supplier_name AS switched_to,
+               COALESCE(sw.transferred_orders, 0) AS switched_orders,
+               sw.at AS switched_at
         FROM scm.supplier_freeze_records r
         LEFT JOIN scm.suppliers s ON s.id = r.supplier_id
+        LEFT JOIN LATERAL (
+            SELECT e.target_supplier_name, e.transferred_orders::bigint AS transferred_orders,
+                   to_char(e.created_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD HH24:MI') AS at
+            FROM scm.supplier_switch_executions e
+            WHERE e.supplier_id = r.supplier_id AND e.deleted_at IS NULL
+              AND e.status = 'done'
+            ORDER BY e.created_at DESC
+            LIMIT 1
+        ) sw ON TRUE
         WHERE r.tenant_id = $1::uuid AND r.deleted_at IS NULL AND r.status = 'frozen'
         ORDER BY r.supplier_id, r.created_at DESC
         "#
@@ -340,6 +356,9 @@ pub async fn freeze_board(
             release_state: state,
             due_state: due_state(days_to_release).to_string(),
             blocked_last30,
+            switched_to: row.try_get("switched_to").ok().flatten(),
+            switched_orders: row.try_get("switched_orders").unwrap_or(0),
+            switched_at: row.try_get("switched_at").ok().flatten(),
         });
     }
 
