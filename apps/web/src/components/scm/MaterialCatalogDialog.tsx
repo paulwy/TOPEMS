@@ -385,6 +385,8 @@ export default function MaterialCatalogDialog({ open, onClose }: MaterialCatalog
         open={Boolean(supplierTarget)}
         productCode={supplierTarget?.productCode ?? ''}
         productName={supplierTarget?.productName}
+        specification={supplierTarget?.specification}
+        unit={supplierTarget?.unit}
         onClose={() => setSupplierTarget(null)}
       />
     </Dialog>

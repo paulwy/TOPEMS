@@ -21,7 +21,8 @@ import {
 } from '@mui/material';
 import { Users } from 'lucide-react';
 import { materialSupplierApi } from '@/api/scm/materialCatalog';
-import type { MaterialSupplierBoard } from '@/api/scm/materialCatalog';
+import type { MaterialSupplierBoard, MaterialSupplierRow } from '@/api/scm/materialCatalog';
+import QuickOrderDialog from './QuickOrderDialog';
 import { formatMoney, formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 
@@ -29,6 +30,8 @@ interface MaterialSupplierDialogProps {
   open: boolean;
   productCode: string;
   productName?: string;
+  specification?: string | null;
+  unit?: string | null;
   onClose: () => void;
 }
 
@@ -48,12 +51,17 @@ export default function MaterialSupplierDialog({
   open,
   productCode,
   productName,
+  specification,
+  unit,
   onClose,
 }: MaterialSupplierDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<MaterialSupplierBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [orderTarget, setOrderTarget] = useState<MaterialSupplierRow | null>(null);
+  // 建完单对照表要自己刷新：供过单 +1、最近价与最近日期都变了
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!open || !productCode) return;
@@ -75,7 +83,7 @@ export default function MaterialSupplierDialog({
     return () => {
       alive = false;
     };
-  }, [open, productCode]);
+  }, [open, productCode, reloadKey]);
 
   const items = board?.items ?? [];
   const best = items.find((i) => i.best);
@@ -200,6 +208,9 @@ export default function MaterialSupplierDialog({
                     {t('scm.material_supplier.k11')}
                   </TableCell>
                   <TableCell>{t('scm.material_supplier.k12')}</TableCell>
+                  <TableCell align='center' sx={{ width: 86 }}>
+                    {t('scm.quick_order.k17')}
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -287,6 +298,18 @@ export default function MaterialSupplierDialog({
                         {row.reason}
                       </Typography>
                     </TableCell>
+                    <TableCell align='center'>
+                      <Button
+                        size='small'
+                        variant={row.selectable ? 'outlined' : 'text'}
+                        disabled={!row.selectable}
+                        onClick={() => setOrderTarget(row)}
+                        title={row.selectable ? undefined : t('scm.quick_order.k18')}
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
+                      >
+                        {t('scm.quick_order.k17')}
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -300,6 +323,16 @@ export default function MaterialSupplierDialog({
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
       </DialogActions>
+      <QuickOrderDialog
+        open={Boolean(orderTarget)}
+        productCode={board?.productCode ?? productCode}
+        productName={board?.productName ?? productName}
+        specification={specification}
+        unit={unit}
+        row={orderTarget}
+        onClose={() => setOrderTarget(null)}
+        onCreated={() => setReloadKey((k) => k + 1)}
+      />
     </Dialog>
   );
 }

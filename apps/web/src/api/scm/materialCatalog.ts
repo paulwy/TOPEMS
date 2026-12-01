@@ -79,3 +79,37 @@ export const materialSupplierApi = {
     );
   },
 };
+
+/** T119：一颗料、一张单——算出该找谁之后直接落草稿单 */
+export interface QuickOrderRequest {
+  supplierId: string;
+  productCode: string;
+  productName?: string;
+  specification?: string;
+  unit?: string;
+  quantity: number;
+  unitPrice?: number;
+  leadDays?: number;
+  remarks?: string;
+}
+
+export interface QuickOrderReceipt {
+  orderId: string;
+  orderNo: string;
+  supplierId: string;
+  supplierName: string;
+  productCode: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  totalAmount: number;
+  expectedDate: string;
+  status: string;
+  hint: string;
+}
+
+export const quickOrderApi = {
+  submit: async (req: QuickOrderRequest): Promise<ApiResponse<QuickOrderReceipt>> => {
+    return apiClient.scm.post('/purchase-items/quick-order', req);
+  },
+};

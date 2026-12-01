@@ -39,6 +39,7 @@ pub mod inventory_alert;
 pub mod inventory_ledger;
 pub mod inventory_turnover;
 pub mod master_data_ref_status;
+pub mod material_order;
 pub mod mrp;
 pub mod mrp_plan;
 pub mod mrp_suggestion_coverage;
@@ -190,6 +191,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_freeze::create_routes())
         .merge(supplier_freeze_cost::create_routes())
         .merge(purchase_item_catalog::create_routes())
+        .merge(material_order::create_routes())
         .merge(supplier_profile::create_routes())
         .merge(supplier_workspace::create_routes())
         .merge(mrp::create_routes())
