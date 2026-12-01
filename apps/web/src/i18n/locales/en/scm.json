@@ -3654,5 +3654,9 @@
   "scm.freeze_cost.k19": "{{n}} times",
   "scm.freeze_cost.k20": "{{n}} orders",
   "scm.freeze_cost.k21": "incl. {{n}} in flight {{amount}}",
-  "scm.freeze_cost.k22": "Exposure = blocked + moved + in flight; frozen records only, reset on release"
+  "scm.freeze_cost.k22": "Exposure = blocked + moved + in flight; frozen records only, reset on release",
+  "scm.freeze_cost.k23": "Release",
+  "scm.freeze_cost.k24": "Switch",
+  "scm.freeze_cost.k25": "Hold",
+  "scm.freeze_cost.k26": "Next"
 }

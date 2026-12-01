@@ -57,6 +57,35 @@ pub fn exposure(blocked: f64, switched: f64, inflight: f64) -> f64 {
     (sum * 100.0).round() / 100.0
 }
 
+/// 这一行该干什么：解冻、换供，还是先冻着。
+///
+/// 判断顺序就是动手的紧迫度：敞口大的先把在途转走；需求被反复挡住却一次没转出去，
+/// 说明换供这件事一直没做；挡了生意但手上没货，解冻就能解决；什么代价都没有只是在白冻。
+#[must_use]
+pub fn recommend(
+    cost_level: &str,
+    blocked_events: i64,
+    switched_orders: i64,
+    inflight_orders: i64,
+) -> &'static str {
+    if cost_level == "high" && inflight_orders > 0 {
+        return "switch";
+    }
+    if blocked_events >= 3 && switched_orders == 0 {
+        return "switch";
+    }
+    if blocked_events > 0 && inflight_orders == 0 {
+        return "release";
+    }
+    if blocked_events > 1 {
+        return "switch";
+    }
+    if inflight_orders == 0 && switched_orders == 0 {
+        return "release";
+    }
+    "hold"
+}
+
 /// 一行一句人话：这几天冻着，钱到底卡在哪。
 #[must_use]
 #[allow(clippy::too_many_arguments)]
@@ -151,6 +180,8 @@ pub struct CostRow {
     pub exposure: f64,
     pub cost_level: String,
     pub hint: String,
+    /// release / switch / hold
+    pub action: String,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -265,6 +296,7 @@ async fn freeze_cost(
             board.summary.worst_supplier = Some(supplier_name.clone());
         }
 
+        let action = recommend(&level_tag, blocked_events, switched_orders, inflight_orders);
         board.items.push(CostRow {
             supplier_id,
             supplier_name,
@@ -279,6 +311,7 @@ async fn freeze_cost(
             inflight_amount,
             exposure: total,
             cost_level: level_tag,
+            action: action.to_string(),
             hint: cost_hint(
                 frozen_days,
                 blocked_events,
@@ -355,6 +388,32 @@ mod tests {
         let h = cost_hint(9, 0, 0.0, 0, 0.0, 1, 1_000.0);
         assert!(h.contains("没挡住下单也没转单"), "{h}");
         assert!(h.contains("收干净再谈解冻"), "{h}");
+    }
+
+    #[test]
+    fn big_exposure_with_inflight_goes_switch() {
+        assert_eq!(recommend("high", 4, 2, 1), "switch");
+        assert_eq!(recommend("high", 0, 0, 1), "switch");
+    }
+
+    #[test]
+    fn repeated_blocks_without_switch_go_switch() {
+        assert_eq!(recommend("watch", 3, 0, 2), "switch");
+        assert_eq!(recommend("watch", 5, 0, 0), "switch");
+        assert_eq!(recommend("low", 2, 0, 1), "switch");
+        assert_eq!(recommend("low", 1, 0, 1), "hold");
+    }
+
+    #[test]
+    fn blocked_without_inflight_can_release() {
+        assert_eq!(recommend("low", 1, 0, 0), "release");
+    }
+
+    #[test]
+    fn no_cost_at_all_is_pure_waiting() {
+        assert_eq!(recommend("low", 0, 0, 0), "release");
+        assert_eq!(recommend("low", 0, 4, 0), "hold");
+        assert_eq!(recommend("low", 0, 0, 3), "hold");
     }
 
     #[test]

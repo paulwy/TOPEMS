@@ -830,7 +830,20 @@ export default function SupplierFreezeDialog({
         </DialogActions>
       </Dialog>
 
-      <SupplierFreezeCostDialog open={costOpen} onClose={() => setCostOpen(false)} />
+      <SupplierFreezeCostDialog
+        open={costOpen}
+        onClose={() => setCostOpen(false)}
+        onAct={(supplierId, action) => {
+          const row = (board?.items ?? []).find((r) => r.supplierId === supplierId);
+          setCostOpen(false);
+          if (!row) return;
+          if (action === 'release') {
+            openUnfreeze(row);
+          } else {
+            setSwitchTarget(row);
+          }
+        }}
+      />
 
       <SwitchExecutionDialog
         open={execTarget !== null}

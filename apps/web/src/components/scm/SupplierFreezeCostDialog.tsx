@@ -28,6 +28,8 @@ import { useTranslation } from 'react-i18next';
 interface SupplierFreezeCostDialogProps {
   open: boolean;
   onClose: () => void;
+  /** T116：行上的建议动作，交给台账去开解冻/换供流程 */
+  onAct?: (supplierId: string, action: 'release' | 'switch') => void;
 }
 
 /** 分级配色：钱多到要拍板的一眼红，要盯的挂黄，其余素着 */
@@ -53,6 +55,7 @@ function levelKey(level: string): string {
 export default function SupplierFreezeCostDialog({
   open,
   onClose,
+  onAct,
 }: SupplierFreezeCostDialogProps) {
   const { t } = useTranslation('scm');
   const [board, setBoard] = useState<CostBoard | null>(null);
@@ -88,7 +91,7 @@ export default function SupplierFreezeCostDialog({
       open={open}
       onClose={onClose}
       maxWidth={false}
-      sx={{ '& .MuiDialog-paper': { width: 1180, maxWidth: 'calc(100vw - 80px)' } }}
+      sx={{ '& .MuiDialog-paper': { width: 1260, maxWidth: 'calc(100vw - 80px)' } }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Calculator size={20} />
@@ -185,7 +188,7 @@ export default function SupplierFreezeCostDialog({
         ) : items.length === 0 ? (
           <Alert severity='success'>{t('scm.freeze_cost.k13')}</Alert>
         ) : (
-          <TableContainer sx={{ maxHeight: 440 }}>
+          <TableContainer sx={{ maxHeight: 460 }}>
             <Table
               size='small'
               stickyHeader
@@ -197,6 +200,7 @@ export default function SupplierFreezeCostDialog({
               <TableHead>
                 <TableRow>
                   <TableCell sx={{ width: 252 }}>{t('scm.freeze_cost.k6')}</TableCell>
+                  <TableCell sx={{ width: 86 }}>{t('scm.freeze_cost.k26')}</TableCell>
                   <TableCell align='right' sx={{ width: 72, whiteSpace: 'nowrap' }}>
                     {t('scm.freeze_cost.k7')}
                   </TableCell>
@@ -239,6 +243,30 @@ export default function SupplierFreezeCostDialog({
                           {row.supplierName}
                         </Typography>
                       </Stack>
+                    </TableCell>
+                    <TableCell>
+                      {row.action === 'release' ? (
+                        <Button
+                          size='small'
+                          sx={{ fontSize: 12, minWidth: 0, px: 0.6 }}
+                          onClick={() => onAct?.(row.supplierId, 'release')}
+                        >
+                          {t('scm.freeze_cost.k23')}
+                        </Button>
+                      ) : row.action === 'switch' ? (
+                        <Button
+                          size='small'
+                          color='warning'
+                          sx={{ fontSize: 12, minWidth: 0, px: 0.6 }}
+                          onClick={() => onAct?.(row.supplierId, 'switch')}
+                        >
+                          {t('scm.freeze_cost.k24')}
+                        </Button>
+                      ) : (
+                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                          {t('scm.freeze_cost.k25')}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell align='right'>
                       <Typography variant='body2' sx={{ fontSize: 12 }}>

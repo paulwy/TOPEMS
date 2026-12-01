@@ -33,6 +33,8 @@ export interface CostRow {
   exposure: number;
   costLevel: 'high' | 'watch' | 'low' | string;
   hint: string;
+  /** T116：建议动作 release / switch / hold */
+  action: 'release' | 'switch' | 'hold' | string;
 }
 
 export interface CostBoard {

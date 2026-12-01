@@ -2753,5 +2753,9 @@
   "scm.freeze_cost.k19": "{{n}} 次",
   "scm.freeze_cost.k20": "{{n}} 单",
   "scm.freeze_cost.k21": "含在途 {{n}} 单 {{amount}}",
-  "scm.freeze_cost.k22": "敞口 = 被拦 + 转走 + 在途；只算当前仍冻结的记录，解冻后归零"
+  "scm.freeze_cost.k22": "敞口 = 被拦 + 转走 + 在途；只算当前仍冻结的记录，解冻后归零",
+  "scm.freeze_cost.k23": "谈解冻",
+  "scm.freeze_cost.k24": "去换供",
+  "scm.freeze_cost.k25": "先冻着",
+  "scm.freeze_cost.k26": "怎么办"
 }
