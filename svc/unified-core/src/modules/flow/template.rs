@@ -31,7 +31,8 @@ const READ_PREDICATE: &str = "deleted_at IS NULL AND (COALESCE(current_setting('
 const SOURCE: &str = "unified-core.flow.template";
 
 fn scope_of(claims: &Claims) -> Result<TenantScope, ApiResponse<Value>> {
-    TenantScope::from_claims(claims, SOURCE, TABLE).map_err(|(code, message)| ApiResponse::error(code, &message))
+    TenantScope::from_claims(claims, SOURCE, TABLE)
+        .map_err(|(code, message)| ApiResponse::error(code, &message))
 }
 
 async fn begin(
@@ -211,7 +212,11 @@ pub async fn create_template(
     let code = str_field(&payload, "code").unwrap_or_else(|| {
         format!(
             "tpl-{}",
-            Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+            Uuid::new_v4()
+                .to_string()
+                .split('-')
+                .next()
+                .unwrap_or("0000")
         )
     });
     let description = str_field(&payload, "description");
@@ -514,7 +519,11 @@ pub async fn copy_template(
     let new_code = format!(
         "{}-copy-{}",
         src_code,
-        Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+        Uuid::new_v4()
+            .to_string()
+            .split('-')
+            .next()
+            .unwrap_or("0000")
     );
 
     let insert_sql = format!(
@@ -602,7 +611,11 @@ pub async fn import_template(
         let code = str_field(item, "code").unwrap_or_else(|| {
             format!(
                 "tpl-{}",
-                Uuid::new_v4().to_string().split('-').next().unwrap_or("0000")
+                Uuid::new_v4()
+                    .to_string()
+                    .split('-')
+                    .next()
+                    .unwrap_or("0000")
             )
         });
         let description = str_field(item, "description");

@@ -17,13 +17,15 @@ use topems_shared_auth::middleware::tenant_scope::TenantScope;
 use topems_shared_core::response::ApiResponse;
 
 const TABLE: &str = "flow.core_flow_settings";
-const COLS: &str = "id, setting_key, setting_value, description, updated_by, created_at, updated_at";
+const COLS: &str =
+    "id, setting_key, setting_value, description, updated_by, created_at, updated_at";
 const READ_PREDICATE: &str = "(COALESCE(current_setting('app.rls_system', true), 'off') = 'on' OR tenant_id = (NULLIF(current_setting('app.tenant_id', true), ''))::uuid)";
 
 const SOURCE: &str = "unified-core.flow.setting";
 
 fn scope_of(claims: &Claims) -> Result<TenantScope, ApiResponse<Value>> {
-    TenantScope::from_claims(claims, SOURCE, TABLE).map_err(|(code, message)| ApiResponse::error(code, &message))
+    TenantScope::from_claims(claims, SOURCE, TABLE)
+        .map_err(|(code, message)| ApiResponse::error(code, &message))
 }
 
 async fn begin(
@@ -88,7 +90,10 @@ pub async fn list_settings(
         }
     };
     let sql = format!("SELECT {COLS} FROM {TABLE} WHERE {READ_PREDICATE} ORDER BY setting_key");
-    match sqlx::query(sqlx::AssertSqlSafe(sql)).fetch_all(&mut *tx).await {
+    match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .fetch_all(&mut *tx)
+        .await
+    {
         Ok(rows) => {
             let _ = tx.commit().await;
             let items: Vec<Value> = rows.iter().map(row_to_json).collect();
@@ -347,9 +352,7 @@ pub async fn batch_update_settings(
         Err(resp) => return resp,
     };
     // 入参两种形态都接受：{"settings": {key: value}} 或 {"items": [{key, value}]}
-    let entries: Vec<(String, Value)> = if let Some(Value::Object(map)) =
-        payload.get("settings")
-    {
+    let entries: Vec<(String, Value)> = if let Some(Value::Object(map)) = payload.get("settings") {
         map.iter()
             .map(|(k, v)| (k.trim().to_string(), v.clone()))
             .filter(|(k, _)| !k.is_empty())

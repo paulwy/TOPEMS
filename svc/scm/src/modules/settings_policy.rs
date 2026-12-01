@@ -383,7 +383,11 @@ fn get_f64(values: &HashMap<String, String>, key: &str, default: f64) -> f64 {
         .unwrap_or(default)
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation, clippy::as_conversions)]
+#[allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::as_conversions
+)]
 // 策略阈值是「天数 / 小时数 / 百分位」量级的整数，f64 往返无损
 fn get_i64(values: &HashMap<String, String>, key: &str, default: i64) -> i64 {
     get_f64(values, key, default as f64).round() as i64

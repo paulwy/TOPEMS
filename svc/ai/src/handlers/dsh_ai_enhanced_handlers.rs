@@ -102,15 +102,24 @@ impl<T: Serialize> ApiResponse<T> {
     }
 
     pub fn bad_request(message: &str) -> Self {
-        Self { code: 400, ..Self::error(message) }
+        Self {
+            code: 400,
+            ..Self::error(message)
+        }
     }
 
     pub fn not_found(message: &str) -> Self {
-        Self { code: 404, ..Self::error(message) }
+        Self {
+            code: 404,
+            ..Self::error(message)
+        }
     }
 
     pub fn server_error(message: &str) -> Self {
-        Self { code: 500, ..Self::error(message) }
+        Self {
+            code: 500,
+            ..Self::error(message)
+        }
     }
 }
 

@@ -55,7 +55,10 @@ fn conflict(msg: &str) -> TopemsError {
 fn not_implemented(reason: &str) -> ApiResponse<Value> {
     ApiResponse::error(
         501,
-        &format!("{}（ERP 通讯录社交层：该项依赖外部写能力，已停止返回空信封）", reason),
+        &format!(
+            "{}（ERP 通讯录社交层：该项依赖外部写能力，已停止返回空信封）",
+            reason
+        ),
     )
 }
 
@@ -130,7 +133,10 @@ macro_rules! in_scope {
 
 /// HRM 联系人速查表：contact_id -> (name, phone/email)，用于给本地关联补显示名。
 /// HRM 不可用时返回空表，关联仍可用（只是名字为空），不让读路径被上游拖死。
-async fn hrm_lookup(state: &ApiState, headers: &HeaderMap) -> std::collections::HashMap<String, (String, String)> {
+async fn hrm_lookup(
+    state: &ApiState,
+    headers: &HeaderMap,
+) -> std::collections::HashMap<String, (String, String)> {
     let mut map = std::collections::HashMap::new();
     let mut hrm = (*state.hrm_client).clone();
     if let Some(tid) = headers
@@ -202,10 +208,8 @@ pub async fn create_group(
         None => None,
     };
     let description = field_str(&body, "description");
-    let sort_order = i32::try_from(
-        body.get("sort_order").and_then(Value::as_i64).unwrap_or(0),
-    )
-    .unwrap_or(i32::MAX);
+    let sort_order = i32::try_from(body.get("sort_order").and_then(Value::as_i64).unwrap_or(0))
+        .unwrap_or(i32::MAX);
 
     in_scope!(state, txn_arc, scope, {
         if let Some(pid) = parent_id {
@@ -334,11 +338,18 @@ pub async fn group_tree(
             nodes.push((r.try_get::<Option<Uuid>, _>("parent_id").ok().flatten(), v));
         }
         // 自底向上挂载：按「能被挂上的层数」迭代，直到不再变化（深度通常 < 10）。
-        let mut children_of: std::collections::HashMap<Uuid, Vec<Value>> = std::collections::HashMap::new();
+        let mut children_of: std::collections::HashMap<Uuid, Vec<Value>> =
+            std::collections::HashMap::new();
         let mut roots: Vec<Value> = Vec::new();
-        let ids: std::collections::HashSet<Uuid> = rows.iter().filter_map(|r| r.try_get::<Uuid, _>("id").ok()).collect();
+        let ids: std::collections::HashSet<Uuid> = rows
+            .iter()
+            .filter_map(|r| r.try_get::<Uuid, _>("id").ok())
+            .collect();
         for (parent, v) in nodes {
-            let self_id = v.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
+            let self_id = v
+                .get("id")
+                .and_then(Value::as_str)
+                .and_then(|s| Uuid::parse_str(s).ok());
             match (parent, self_id) {
                 (Some(pid), Some(sid)) if ids.contains(&pid) && pid != sid => {
                     children_of.entry(pid).or_default().push(v);
@@ -347,7 +358,11 @@ pub async fn group_tree(
             }
         }
         fn attach(v: &mut Value, children: &mut std::collections::HashMap<Uuid, Vec<Value>>) {
-            let Some(id) = v.get("id").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok()) else {
+            let Some(id) = v
+                .get("id")
+                .and_then(Value::as_str)
+                .and_then(|s| Uuid::parse_str(s).ok())
+            else {
                 return;
             };
             if let Some(mut kids) = children.remove(&id) {
@@ -362,7 +377,10 @@ pub async fn group_tree(
         for r in roots.iter_mut() {
             attach(r, &mut children_of);
         }
-        Ok(ok(json!({ "items": roots, "total": roots.len() }), "查询分组树成功"))
+        Ok(ok(
+            json!({ "items": roots, "total": roots.len() }),
+            "查询分组树成功",
+        ))
     })
 }
 
@@ -388,7 +406,10 @@ pub async fn update_group(
         Err(e) => return ApiResponse::from(e),
     };
     let name = field_str(&body, "name");
-    let description = body.get("description").and_then(Value::as_str).map(str::to_string);
+    let description = body
+        .get("description")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     let sort_order = body
         .get("sort_order")
         .and_then(Value::as_i64)
@@ -488,7 +509,10 @@ pub async fn delete_group(
         if done.rows_affected() == 0 {
             return Err(not_found("分组不存在"));
         }
-        Ok(ok(json!({ "id": gid.to_string(), "deleted": true }), "删除分组成功"))
+        Ok(ok(
+            json!({ "id": gid.to_string(), "deleted": true }),
+            "删除分组成功",
+        ))
     })
 }
 
@@ -518,7 +542,8 @@ pub async fn move_groups(
     }
     let parent_id = match body.get("parent_id") {
         Some(Value::Null) => None,
-        Some(Value::String(s)) if !s.trim().is_empty() => match parse_uuid(s, "目标父分组 ID") {
+        Some(Value::String(s)) if !s.trim().is_empty() => match parse_uuid(s, "目标父分组 ID")
+        {
             Ok(v) => Some(v),
             Err(e) => return ApiResponse::from(e),
         },
@@ -598,7 +623,8 @@ pub async fn copy_group(
         let src_name: String = src.try_get("name").unwrap_or_default();
         let name = new_name.unwrap_or_else(|| format!("{} - 副本", src_name));
         let desc: Option<String> = src.try_get("description").ok().flatten();
-        let new_parent: Option<Uuid> = parent_id.or_else(|| src.try_get::<Option<Uuid>, _>("parent_id").ok().flatten());
+        let new_parent: Option<Uuid> =
+            parent_id.or_else(|| src.try_get::<Option<Uuid>, _>("parent_id").ok().flatten());
 
         let new_id: Uuid = sqlx::query_scalar(
             r#"INSERT INTO erp.addressbook_groups (tenant_id, parent_id, name, description, created_by)
@@ -706,7 +732,10 @@ pub async fn sort_groups_batch(
     let mut pairs: Vec<(Uuid, i32)> = Vec::new();
     if let Some(items) = body.get("items").and_then(Value::as_array) {
         for item in items {
-            if let (Some(id), Some(ord)) = (field_uuid(item, "id"), item.get("sort_order").and_then(Value::as_i64)) {
+            if let (Some(id), Some(ord)) = (
+                field_uuid(item, "id"),
+                item.get("sort_order").and_then(Value::as_i64),
+            ) {
                 pairs.push((id, i32::try_from(ord).unwrap_or(i32::MAX)));
             }
         }
@@ -786,7 +815,10 @@ pub async fn list_group_contacts(
                 })
             })
             .collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询分组成员成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询分组成员成功",
+        ))
     })
 }
 
@@ -863,7 +895,10 @@ pub async fn add_group_contacts(
             .map_err(|e| internal("加入分组成员失败", e))?
             .rows_affected();
         }
-        Ok(ok(json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }), "加入分组成员成功"))
+        Ok(ok(
+            json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }),
+            "加入分组成员成功",
+        ))
     })
 }
 
@@ -890,7 +925,13 @@ pub async fn remove_group_contacts(
     let cids: Vec<String> = q
         .contact_ids
         .as_deref()
-        .map(|s| s.split(',').map(str::trim).filter(|v| !v.is_empty()).map(str::to_string).collect())
+        .map(|s| {
+            s.split(',')
+                .map(str::trim)
+                .filter(|v| !v.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
         .unwrap_or_default();
     let Some(one) = q.contact_id.clone().or_else(|| cids.first().cloned()) else {
         return ApiResponse::from(bad_request("需要 contact_id 或 contact_ids=id1,id2"));
@@ -935,7 +976,14 @@ pub async fn batch_add_group_contacts(
     Path(id): Path<String>,
     Json(body): Json<Value>,
 ) -> ApiResponse<Value> {
-    add_group_contacts(State(state), Extension(claims), Extension(txn_arc), Path(id), Json(body)).await
+    add_group_contacts(
+        State(state),
+        Extension(claims),
+        Extension(txn_arc),
+        Path(id),
+        Json(body),
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -1001,10 +1049,8 @@ pub async fn add_favorite(
         None => return ApiResponse::from(bad_request("contact_id 不能为空")),
     };
     let ctype = contact_type_of(&body);
-    let sort_order = i32::try_from(
-        body.get("sort_order").and_then(Value::as_i64).unwrap_or(0),
-    )
-    .unwrap_or(i32::MAX);
+    let sort_order = i32::try_from(body.get("sort_order").and_then(Value::as_i64).unwrap_or(0))
+        .unwrap_or(i32::MAX);
 
     in_scope!(state, txn_arc, scope, {
         let row = sqlx::query(
@@ -1075,7 +1121,10 @@ pub async fn list_favorites(
                 })
             })
             .collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询收藏成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询收藏成功",
+        ))
     })
 }
 
@@ -1242,7 +1291,10 @@ pub async fn list_tags(
         .await
         .map_err(|e| internal("查询标签失败", e))?;
         let items: Vec<Value> = rows.iter().map(tag_row_json).collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询标签成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询标签成功",
+        ))
     })
 }
 
@@ -1306,8 +1358,14 @@ pub async fn update_tag(
         Err(e) => return ApiResponse::from(e),
     };
     let name = field_str(&body, "name");
-    let color = body.get("color").and_then(Value::as_str).map(str::to_string);
-    let description = body.get("description").and_then(Value::as_str).map(str::to_string);
+    let color = body
+        .get("color")
+        .and_then(Value::as_str)
+        .map(str::to_string);
+    let description = body
+        .get("description")
+        .and_then(Value::as_str)
+        .map(str::to_string);
     in_scope!(state, txn_arc, scope, {
         let row = sqlx::query(
             r#"UPDATE erp.addressbook_tags
@@ -1367,13 +1425,18 @@ pub async fn delete_tag(
             return Err(not_found("标签不存在"));
         }
         // 软删标签即解除其全部关联，避免标签复活时带出旧关系。
-        sqlx::query("DELETE FROM erp.addressbook_contact_tags WHERE tag_id = $1 AND tenant_id = $2")
-            .bind(tid)
-            .bind(tenant_id)
-            .execute(&mut scope)
-            .await
-            .map_err(|e| internal("清理标签关联失败", e))?;
-        Ok(ok(json!({ "id": tid.to_string(), "deleted": true }), "删除标签成功"))
+        sqlx::query(
+            "DELETE FROM erp.addressbook_contact_tags WHERE tag_id = $1 AND tenant_id = $2",
+        )
+        .bind(tid)
+        .bind(tenant_id)
+        .execute(&mut scope)
+        .await
+        .map_err(|e| internal("清理标签关联失败", e))?;
+        Ok(ok(
+            json!({ "id": tid.to_string(), "deleted": true }),
+            "删除标签成功",
+        ))
     })
 }
 
@@ -1421,7 +1484,10 @@ pub async fn list_tag_contacts(
                 })
             })
             .collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询标签联系人成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询标签联系人成功",
+        ))
     })
 }
 
@@ -1484,7 +1550,10 @@ pub async fn add_tag_contacts(
             .map_err(|e| internal("打标签失败", e))?
             .rows_affected();
         }
-        Ok(ok(json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }), "打标签成功"))
+        Ok(ok(
+            json!({ "added": added, "skipped": u64::try_from(contact_ids.len()).unwrap_or(u64::MAX).saturating_sub(added) }),
+            "打标签成功",
+        ))
     })
 }
 
@@ -1554,7 +1623,10 @@ pub async fn list_contact_tags(
         .await
         .map_err(|e| internal("查询联系人标签失败", e))?;
         let items: Vec<Value> = rows.iter().map(tag_row_json).collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询联系人标签成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询联系人标签成功",
+        ))
     })
 }
 
@@ -1646,13 +1718,15 @@ pub async fn clear_contact_tags(
                     .map_err(|e| internal("移除标签关联失败", e))?
                     .rows_affected()
             }
-            None => sqlx::query("DELETE FROM erp.addressbook_contact_tags WHERE tenant_id = $1 AND contact_id = $2")
-                .bind(tenant_id)
-                .bind(&id)
-                .execute(&mut scope)
-                .await
-                .map_err(|e| internal("清空标签失败", e))?
-                .rows_affected(),
+            None => sqlx::query(
+                "DELETE FROM erp.addressbook_contact_tags WHERE tenant_id = $1 AND contact_id = $2",
+            )
+            .bind(tenant_id)
+            .bind(&id)
+            .execute(&mut scope)
+            .await
+            .map_err(|e| internal("清空标签失败", e))?
+            .rows_affected(),
         };
         Ok(ok(json!({ "removed": removed }), "移除标签关联成功"))
     })
@@ -1754,7 +1828,10 @@ pub async fn batch_tags(
                 .rows_affected();
             }
         }
-        Ok(ok(json!({ "affected": affected, "action": if remove { "remove" } else { "add" } }), "批量标签操作成功"))
+        Ok(ok(
+            json!({ "affected": affected, "action": if remove { "remove" } else { "add" } }),
+            "批量标签操作成功",
+        ))
     })
 }
 
@@ -1812,7 +1889,10 @@ pub async fn batch_groups(
                 .rows_affected();
             }
         }
-        Ok(ok(json!({ "affected": affected, "action": if remove { "remove" } else { "add" } }), "批量分组操作成功"))
+        Ok(ok(
+            json!({ "affected": affected, "action": if remove { "remove" } else { "add" } }),
+            "批量分组操作成功",
+        ))
     })
 }
 
@@ -1879,7 +1959,8 @@ pub async fn validate_import(
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> ApiResponse<Value> {
-    let content = field_str(&body, "content").or_else(|| body.get("csv").and_then(Value::as_str).map(str::to_string));
+    let content = field_str(&body, "content")
+        .or_else(|| body.get("csv").and_then(Value::as_str).map(str::to_string));
     let rows_in = body.get("rows").and_then(Value::as_array).cloned();
     if content.is_none() && rows_in.is_none() {
         return ApiResponse::from(bad_request("需要 content（CSV 文本）或 rows（行数组）"));
@@ -2002,7 +2083,10 @@ async fn list_tasks_of(
         .await
         .map_err(|e| internal("查询任务列表失败", e))?;
         let items: Vec<Value> = rows.iter().map(task_row_json).collect();
-        Ok(ok(json!({ "items": items, "total": items.len() }), "查询任务列表成功"))
+        Ok(ok(
+            json!({ "items": items, "total": items.len() }),
+            "查询任务列表成功",
+        ))
     })
 }
 
@@ -2084,8 +2168,17 @@ async fn get_task_of(
             Some(r) => {
                 let mut v = task_row_json(&r);
                 if let Value::Object(ref mut m) = v {
-                    m.insert("params".into(), r.try_get::<Value, _>("params").unwrap_or(Value::Null));
-                    m.insert("result".into(), r.try_get::<Option<Value>, _>("result").ok().flatten().unwrap_or(Value::Null));
+                    m.insert(
+                        "params".into(),
+                        r.try_get::<Value, _>("params").unwrap_or(Value::Null),
+                    );
+                    m.insert(
+                        "result".into(),
+                        r.try_get::<Option<Value>, _>("result")
+                            .ok()
+                            .flatten()
+                            .unwrap_or(Value::Null),
+                    );
                 }
                 Ok(ok(v, "查询任务成功"))
             }
@@ -2126,7 +2219,10 @@ pub async fn delete_import_task(
         if removed == 0 {
             return Err(not_found("任务不存在"));
         }
-        Ok(ok(json!({ "id": tid.to_string(), "deleted": true }), "删除任务成功"))
+        Ok(ok(
+            json!({ "id": tid.to_string(), "deleted": true }),
+            "删除任务成功",
+        ))
     })
 }
 
@@ -2151,7 +2247,8 @@ pub async fn export_contacts_task(
     let format = field_str(&body, "format").unwrap_or_else(|| "csv".to_string());
 
     // 真数据：复用 addressbook.rs 的 HRM 聚合（员工/部门/公司），不编造行。
-    let entries = super::addressbook::fetch_entries_by_type(&state, contact_type.as_deref(), &headers).await;
+    let entries =
+        super::addressbook::fetch_entries_by_type(&state, contact_type.as_deref(), &headers).await;
     let mut csv = String::from("name,code,type,email,phone,department,position,status\n");
     for e in &entries {
         csv.push_str(&format!(
@@ -2167,7 +2264,11 @@ pub async fn export_contacts_task(
         ));
     }
     let total = i32::try_from(entries.len()).unwrap_or(i32::MAX);
-    let filename = format!("addressbook-{}-{}.csv", format, chrono::Utc::now().format("%Y%m%d%H%M%S"));
+    let filename = format!(
+        "addressbook-{}-{}.csv",
+        format,
+        chrono::Utc::now().format("%Y%m%d%H%M%S")
+    );
     let result = json!({
         "filename": filename,
         "format": format,
@@ -2214,7 +2315,8 @@ pub async fn find_duplicates(
 ) -> ApiResponse<Value> {
     let entries = super::addressbook::fetch_entries_by_type(&state, None, &headers).await;
     // 判重键：手机号优先，其次邮箱；都没有则跳过（不按姓名猜，避免误报）。
-    let mut buckets: std::collections::HashMap<String, Vec<Value>> = std::collections::HashMap::new();
+    let mut buckets: std::collections::HashMap<String, Vec<Value>> =
+        std::collections::HashMap::new();
     for e in &entries {
         let key = e
             .phone

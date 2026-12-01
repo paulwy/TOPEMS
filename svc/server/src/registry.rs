@@ -321,11 +321,15 @@ async fn normalize_error_status(req: Request, next: Next) -> Response {
         // body 已被消费，无法原样恢复：给出明确 500 而不是伪造成功。
         Err(_) => {
             parts.status = StatusCode::INTERNAL_SERVER_ERROR;
-            return Response::from_parts(parts, Body::from(r#"{"success":false,"code":500,"message":"响应读取失败"}"#));
+            return Response::from_parts(
+                parts,
+                Body::from(r#"{"success":false,"code":500,"message":"响应读取失败"}"#),
+            );
         }
     };
 
-    if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&bytes) {
+    if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&bytes)
+    {
         let failed = map.get("success").and_then(|v| v.as_bool()) == Some(false);
         if failed {
             if let Some(code) = map.get("code").and_then(|v| v.as_u64()) {

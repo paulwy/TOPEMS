@@ -588,12 +588,21 @@ fn social_routes() -> Router<ApiState> {
     use axum::routing::{delete, get, post, put};
     Router::new()
         // 收藏
-        .route("/addressbook/favorites", get(g::list_favorites).post(g::add_favorite))
+        .route(
+            "/addressbook/favorites",
+            get(g::list_favorites).post(g::add_favorite),
+        )
         .route("/addressbook/favorites/sort", post(g::sort_favorites))
         .route("/addressbook/favorites/{id}", delete(g::delete_favorite))
         // 共享（501：无授权模型）
-        .route("/addressbook/shared/{id}", get(g::list_shared).delete(g::revoke_shared))
-        .route("/addressbook/contacts/{id}/shared-with", get(g::shared_with))
+        .route(
+            "/addressbook/shared/{id}",
+            get(g::list_shared).delete(g::revoke_shared),
+        )
+        .route(
+            "/addressbook/contacts/{id}/shared-with",
+            get(g::shared_with),
+        )
         // 分组
         .route("/addressbook/groups", post(g::create_group))
         .route("/addressbook/groups/tree", get(g::group_tree))
@@ -601,7 +610,9 @@ fn social_routes() -> Router<ApiState> {
         .route("/addressbook/groups/move", post(g::move_groups))
         .route(
             "/addressbook/groups/{id}",
-            get(g::get_group).put(g::update_group).delete(g::delete_group),
+            get(g::get_group)
+                .put(g::update_group)
+                .delete(g::delete_group),
         )
         .route(
             "/addressbook/groups/{id}/contacts",
@@ -609,12 +620,21 @@ fn social_routes() -> Router<ApiState> {
                 .post(g::add_group_contacts)
                 .delete(g::remove_group_contacts),
         )
-        .route("/addressbook/groups/{id}/contacts/batch", post(g::batch_add_group_contacts))
-        .route("/addressbook/groups/{id}/contacts/{cid}", delete(g::remove_group_contact))
+        .route(
+            "/addressbook/groups/{id}/contacts/batch",
+            post(g::batch_add_group_contacts),
+        )
+        .route(
+            "/addressbook/groups/{id}/contacts/{cid}",
+            delete(g::remove_group_contact),
+        )
         .route("/addressbook/groups/{id}/sort", put(g::sort_group_contacts))
         .route("/addressbook/groups/{id}/sharees", get(g::group_sharees))
         .route("/addressbook/groups/{id}/share", post(g::share_group))
-        .route("/addressbook/groups/{id}/share/{sid}", delete(g::unshare_group))
+        .route(
+            "/addressbook/groups/{id}/share/{sid}",
+            delete(g::unshare_group),
+        )
         .route("/addressbook/groups/{id}/copy", post(g::copy_group))
         // 导入 / 导出任务
         .route("/addressbook/import/template", get(g::import_template))
@@ -625,7 +645,10 @@ fn social_routes() -> Router<ApiState> {
             "/addressbook/import/tasks/{id}",
             get(g::get_import_task).delete(g::delete_import_task),
         )
-        .route("/addressbook/export/contacts", post(g::export_contacts_task))
+        .route(
+            "/addressbook/export/contacts",
+            post(g::export_contacts_task),
+        )
         .route("/addressbook/export/tasks", get(g::list_export_tasks))
         .route("/addressbook/export/tasks/{id}", get(g::get_export_task))
         // 批量
@@ -646,14 +669,20 @@ fn social_routes() -> Router<ApiState> {
             "/addressbook/tags/{id}/contacts",
             get(g::list_tag_contacts).post(g::add_tag_contacts),
         )
-        .route("/addressbook/tags/{id}/contacts/{cid}", delete(g::remove_tag_contact))
+        .route(
+            "/addressbook/tags/{id}/contacts/{cid}",
+            delete(g::remove_tag_contact),
+        )
         .route(
             "/addressbook/contacts/{id}/tags",
             get(g::list_contact_tags)
                 .post(g::add_contact_tags)
                 .delete(g::clear_contact_tags),
         )
-        .route("/addressbook/contacts/{id}/tags/{tid}", delete(g::remove_contact_tag))
+        .route(
+            "/addressbook/contacts/{id}/tags/{tid}",
+            delete(g::remove_contact_tag),
+        )
 }
 
 pub fn create_routes() -> Router<ApiState> {

@@ -92,7 +92,8 @@ impl IntegrationRealModule {
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .is_ok()
         {
-            if let Err(e) = topems_integration::event_handlers::start_event_subscribers(db.clone()).await
+            if let Err(e) =
+                topems_integration::event_handlers::start_event_subscribers(db.clone()).await
             {
                 INTEGRATION_SUBSCRIBERS_STARTED.store(false, Ordering::SeqCst);
                 tracing::error!("⚠️ integration 事件订阅者启动失败: {}", e);

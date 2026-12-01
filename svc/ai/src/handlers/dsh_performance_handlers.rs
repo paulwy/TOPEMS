@@ -2,17 +2,13 @@
 //!
 //! 提供性能指标查询、Prometheus 指标导出等 REST API 端点。
 
-use axum::{
-    extract::State,
-    http::StatusCode,
-    response::IntoResponse,
-};
+use axum::{extract::State, http::StatusCode, response::IntoResponse};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use crate::dsh::agent::performance::{ExecutionMetrics, ToolMetrics};
-use topems_shared_core::response::ApiResponse;
 use crate::shared::AppState;
+use topems_shared_core::response::ApiResponse;
 
 // ============================================================================
 // 响应类型
@@ -49,7 +45,9 @@ pub struct PerformanceMetricsResponse {
     tag = "Filled",
     responses((status = 200, description = "ok")),
 )]
-pub async fn get_performance_metrics(State(state): State<AppState>) -> ApiResponse<PerformanceMetricsResponse> {
+pub async fn get_performance_metrics(
+    State(state): State<AppState>,
+) -> ApiResponse<PerformanceMetricsResponse> {
     info!("获取 DSH Agent 性能指标");
 
     // 检查性能监控器是否可用
@@ -127,7 +125,9 @@ pub async fn export_prometheus_metrics(State(state): State<AppState>) -> impl In
     ),
     tag = "ai"
 )]
-pub async fn reset_performance_metrics(State(state): State<AppState>) -> ApiResponse<serde_json::Value> {
+pub async fn reset_performance_metrics(
+    State(state): State<AppState>,
+) -> ApiResponse<serde_json::Value> {
     info!("重置 DSH Agent 性能指标");
 
     // 检查性能监控器是否可用
