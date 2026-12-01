@@ -76,6 +76,7 @@ pub mod supplier_admission;
 pub mod supplier_admission_approval_status;
 pub mod supplier_admission_status;
 pub mod supplier_auto_eval;
+pub mod supplier_blacklist;
 pub mod supplier_certificate;
 pub mod supplier_delivery;
 pub mod supplier_delivery_appointment;
@@ -173,6 +174,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(freeze_review::create_routes())
         .merge(switch_supplier::create_routes())
         .merge(switch_execute::create_routes())
+        .merge(supplier_blacklist::create_routes())
         .merge(supplier_certificate::create_routes())
         .merge(supplier_exit::create_routes())
         .merge(supplier_freeze::create_routes())

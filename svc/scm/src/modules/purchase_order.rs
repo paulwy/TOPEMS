@@ -382,6 +382,32 @@ pub async fn create_order(
         }
     }
 
+    // T97：黑名单里还在生效的，一样不许下单——冻结是临时的，拉黑是明确禁止
+    match super::supplier_blacklist::active_block(&mut *txn, supplier_id).await {
+        Ok(Some(block)) => {
+            let level = if block.severity == "hard" {
+                "硬拉黑"
+            } else {
+                "软拉黑"
+            };
+            let tail = block
+                .effective_to
+                .map(|d| format!("，到期日 {}", d))
+                .unwrap_or_default();
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "供应商在{}名单中（{}）{}：{}，如需继续采购请先在黑名单台账解除",
+                level,
+                block.category,
+                tail,
+                block.reason.as_deref().unwrap_or("未填写原因")
+            )));
+        }
+        Ok(None) => {}
+        Err(e) => {
+            tracing::error!("校验供应商黑名单失败: {}", e);
+        }
+    }
+
     if let Some(contract_id) = req.contract_id {
         match ensure_contract_available(&mut *txn, tenant_bind, contract_id).await {
             Ok((_, contract_supplier)) => {
