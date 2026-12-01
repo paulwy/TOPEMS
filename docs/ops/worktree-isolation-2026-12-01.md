@@ -55,6 +55,16 @@ git push origin gov/audit:main        # 直接进 main；推送前必须再 fetc
 - push 带钩子（50 条门禁），失败先读日志；`--no-verify` 仍只允许 `sqlx-cache-freshness` 场景。
 - 若 `gov/audit:main` 被拒（`non-fast-forward`），说明业务线刚推进了 main —— 重新 `fetch + rebase`，不要 force。
 
+### 4.1 `stale-base` 对 feature 分支放行（2026-12-01，`44984d688`）
+
+原先 `check-stale-base.sh` 无条件要求 `origin/main` 是 `HEAD` 的祖先。主树并行会话高频推 main、单次 push 门禁又可能跑 8 分钟（drill 488 s），`fetch+rebase` 完到 push 结束必然过期，`gov/audit` 会被永久误拦。
+
+现在两路判定：① git pre-push 的 stdin 给了目标 ref 时，全非 `refs/heads/main` 就放行；② lefthook 会消费 stdin，拿不到时回落看 upstream，为 `origin/main` 或无 upstream 才严格。两处都用 `read -t 1` 限时（否则「不会 EOF 的管道」会把门禁挂死，这是实测踩到的）。
+
+对治理线的直接后果：**推 `gov/audit` 不再需要和并行会话抢时间窗口**；推 `gov/audit:main` 时仍按 upstream 严格判定，且远端 non-fast-forward 兜底。
+
+rebase 改写已推送的 `gov/audit` 后，用 `--force-with-lease` 覆盖自己的分支是允许的（不得用于 main）。
+
 ## 5. 校验口径
 
 ```bash
