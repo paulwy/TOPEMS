@@ -59,7 +59,10 @@
 3. **要防的是静默增长**：已把当前 355 个未接端点冻结进基线，后端再加端点而前端未接会 FAIL，
    迫使每次新增都显式回答"这个能力有没有入口"。
 4. **候选退役面**：`graphql` 组 26 个非主入口端点、`persisted-query` / `realtime-processing` / `streaming-processing`
-   若确认无外部消费方可下线；下架前需确认无第三方调用 portal BFF（该服务 8063 对外）。
+   若确认无外部消费方可下线。后三组（58 端点）的证据已收口：
+   仓库内 58/58 零消费、nginx 无任何路由指向 8063、8063 当前无监听、访问日志三组 0 次——
+   详见 `docs/architecture/portal-retire-candidates-evidence-2026-12-01.md`。
+   仍未闭合的只有「外部第三方是否直连 8063」，这条只能在目标部署环境确认。
 
 ## 复跑
 
@@ -70,4 +73,6 @@ node scripts/audit-portal-frontend-coverage.mjs
 node scripts/audit-portal-frontend-coverage.mjs --gate
 # 接了新端点后刷新基线
 node scripts/audit-portal-frontend-coverage.mjs --write-baseline
+# 候选退役三组当前的未接数量（2026-12-01 = 58）
+node scripts/audit-portal-frontend-coverage.mjs --json | python3 -c "import json,sys;d=json.load(sys.stdin);g=('persisted-query','realtime-processing','streaming-processing');print(sum(1 for p in d['uncovered_routes'] if any('/api/portal/'+x+'/' in p for x in g)))"
 ```
