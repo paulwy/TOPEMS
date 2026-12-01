@@ -1437,3 +1437,12 @@ pre-push:
         fi
         python3 scripts/audit-status-code-vs-check.py --dsn "${TOPEMS_AUDIT_DSN:-dbname=topems_prod}"
 
+    # [Gate SELFTEST-COVERAGE] 门禁自证覆盖率不得倒退。
+    # 第五十四到五十六条都是「门禁自己会静默失效」查出来的；补 --selftest 是解法，
+    # 但覆盖率靠人工数必漂移。这条把覆盖率本身变成判据：掉下来就红。
+    # 环境型（cargo / clippy / gitleaks / shellcheck / drill / domain-probe）不靠
+    # --selftest 证明，反证成本等于跑全集，单独在报告里列明，不计入覆盖分母之外。
+    selftest-coverage:
+      tags: ci gates
+      glob: '{lefthook.yml,scripts/ci/gate-selftest-coverage.py,scripts/ci/gate-selftest-coverage-baseline.json}'
+      run: python3 scripts/ci/gate-selftest-coverage.py --check
