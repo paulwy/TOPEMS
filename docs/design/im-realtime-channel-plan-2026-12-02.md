@@ -69,12 +69,14 @@
   - *一步到位*：终态必然是多房间 + 房间级隔离推送 + 已读/未读上行；一期若只做逐条定向，二期切频道要动网关订阅模型、前端订阅生命周期、桥接路由，属返工。
   - *通用*：`{module}:{resource_type}:{resource_id}` 是通用原语，工单/审批单/订单/库存预警后续直接复用同一订阅模型。
   - *性能*：频道广播 O(在线订阅者)，避免每条消息后端查成员名单随事件下发、桥接逐条 fan-out；大群/多关注者场景成本随房间数而非成员数增长。
-- **订阅鉴权（关键落地设计点，批次 2 定稿）**：当前 `subscribe` 只做固定频道白名单 + 32 频道配额，无资源归属校验；且 unified-core `search_path=public`、不直连 communication schema。房间频道必须在网关侧闭环鉴权（非成员拒订，4003），三条候选路径：
-  - **A · 内部授权回调**：subscribe 时 unified-core 经内部 HTTP 调 communication 校验成员身份（鉴权收口在网关，多一次同步往返）。
-  - **B · 成员只读投影**：仿 B1/F-37 投影模式，把房间成员投影到 unified-core 可读 schema，网关本地校验（无同步往返，多一份投影一致性维护）。
-  - **C · 事件成员名单 + 频道传输**：鉴权留在生产端事件名单，频道仅作传输优化（最省事，但网关不闭环鉴权，与纵深防御原则相悖，**不推荐**）。
-  - 建议优先 A（一期落地快、不引入投影同步），成员量/延迟敏感时二期转 B。
-- **订阅纪律**：前端只订阅当前活跃房间（切房退旧订新）；频道数控制在 32 配额内；断线重连后按当前房间重建订阅。
+- **订阅鉴权（已定稿 · 路径 A：内部授权回调）**：当前 `subscribe` 只做固定频道白名单 + 32 频道配额，无资源归属校验；且 unified-core `search_path=public`、不直连 communication schema。房间频道在网关侧闭环鉴权（非成员拒订，4003）：
+  - **回调方式**：subscribe 命中 `im:room:{id}` 时，unified-core 经既有内部 `ServiceClient`（reqwest，支持 bearer/api-key 与多端点负载均衡）调 communication 校验成员身份；鉴权收口在网关。
+  - **回调端点**：communication 新增内部只读端点 `GET /internal/im/rooms/{room_id}/access?user_id=<uuid>`，响应 `{ "member": bool, "role": Option<String> }`；以 `im_room_members` 为准，不把成员列表透传给网关。
+  - **内部鉴权**：回调走 service bearer/api-key（既有 `with_bearer_token/with_api_key`）+ `X-Tenant-ID` 头，不复用终端用户 JWT。
+  - **缓存**：成员身份短 TTL 缓存（建议 30–60s，键 `(tenant, room_id, user_id)`）；成员 add/remove 后短 TTL 自然过期，必要时主动失效。
+  - **失败降级**：回调超时 / 5xx / 解析失败 → **拒绝订阅**（保守，不收消息），记 `warn!`；不默认放行。
+  - **B · 成员只读投影**（二期优化，不在一期）：仿 B1/F-37 投影把成员表落到 core 可读 schema，去掉同步往返；成员量/延迟敏感时再迁。C（事件成员名单 + 频道传输，网关不闭环鉴权）**不采用**。
+- **订阅纪律**：前端只订阅当前活跃房间（切房退旧订新）；频道数控制在 32 配额内；断线重连后按当前房间重建订阅（重建时重新走鉴权回调）。
 
 ### 3.3 前端连接：复用 `webSocketService` 单例，取消独立连接
 
@@ -166,15 +168,16 @@ pub struct ImMessageEventPayload {
 2. main.rs：`enable_events: true`；State 增加 `event_publisher: Option<Arc<EventPublisher>>`（仿 wms `event_publisher: ctx.event_publisher.clone()`）。
 3. shared-event：新增 `EventType::ImMessageEvent` 变体 + `ImMessageEventPayload`（含 `op`）+ serde roundtrip 单测（对齐既有 payload 测试风格）。
 4. `im_service::send_message`：消息与 `last_message_at` 提交后，经 `defer_post_commit` 发布 `op=sent` 事件（只带房间/消息标识，不带成员名单）；发布失败 `tracing::warn!` 并入重试队列，不回滚写库。
-5. 验收：本地起 communication + core，发一条消息，Redis Stream 出现 `ImMessageEvent(op=sent)`，房间/消息字段齐全；写库主路径不受事件失败影响。
+5. 内部访问校验端点：新增 `GET /internal/im/rooms/{room_id}/access?user_id=<uuid>`，响应 `{ "member": bool, "role": Option<String> }`，以 `im_room_members` 为准；挂内部路由前缀、走 service token/api-key 鉴权（不复用终端用户 JWT），不向终端用户暴露。
+6. 验收：本地起 communication + core，发一条消息，Redis Stream 出现 `ImMessageEvent(op=sent)`，房间/消息字段齐全；访问端点对成员返回 `member=true`、非成员 `false`；写库主路径不受事件失败影响。
 
 ### 批次 2 · 网关订阅态 + 桥接（unified-core）
 
 1. 参数化频道白名单：`normalize_channel` 放开 `im:room:{uuid}` 前缀（UUID 格式校验、长度上限、拒绝额外分隔符）；保留固定裸名频道不变。
-2. 订阅鉴权钩子：`subscribe` 命中 `im:room:` 时按 3.2 选定路径（一期 A · 内部授权回调 communication 校验成员）校验身份，非成员拒订（4003）；鉴权结果可短 TTL 缓存。
+2. 订阅鉴权钩子（路径 A）：`subscribe` 命中 `im:room:` 时，经既有内部 `ServiceClient` 调 communication 访问校验端点，按 `(tenant, room_id, user_id)` 短 TTL 缓存成员身份；非成员/回调失败均拒订（4003，保守不放行）。
 3. `ws_event_bridge.rs`：`BRIDGE_STREAM_EVENT_TYPES` 登记 `ImMessageEvent`；`handle_event` 新增 IM 分支——取租户（缺失拒收），按 `room_id` `broadcast_to_tenant_channel` 到 `im:room:{room_id}`，帧 `type: im_message`，字段经白名单 `pick`。
-4. 单测：成员可订、非成员拒订、缺租户丢弃、广播仅到订阅该房间的连接、字段白名单不透传内部字段、断线订阅自动清理。
-5. 验收：两个成员在线订阅同一房间，其一发消息，两者都收到；非成员连接订阅被拒、收不到帧；离线成员不占用推送。
+4. 单测：成员可订、非成员拒订、回调超时/5xx 拒订、缺租户丢弃、广播仅到订阅该房间的连接、字段白名单不透传内部字段、断线订阅自动清理、缓存命中与过期。
+5. 验收：两个成员在线订阅同一房间，其一发消息，两者都收到；非成员连接订阅被拒、收不到帧；回调故障时新订被拒；离线成员不占用推送。
 
 ### 批次 3 · 前端接线（web）
 
@@ -199,7 +202,7 @@ pub struct ImMessageEventPayload {
 ## 六、鉴权与安全边界
 
 - 握手鉴权沿用既有 JWT + 租户锚定 + Origin 白名单 + HMAC 签名，不新增安全面。
-- 房间频道订阅在网关侧闭环鉴权：仅房间成员可订 `im:room:{id}`；非成员拒订且收不到该房间帧；鉴权路径见 3.2（一期 A 回调，二期可转成员投影 B）。
+- 房间频道订阅在网关侧闭环鉴权（**路径 A 内部回调，已定稿**）：core 经 service token/api-key 调 communication 访问端点校验成员；仅房间成员可订 `im:room:{id}`，非成员拒订且收不到帧；回调超时/故障按保守策略拒订；二期成员量/延迟敏感时可转成员投影 B。
 - 租户隔离：事件缺 `tenant_id` 拒收；频道键带租户前缀 `{tenant}:im:room:{id}`，跨租户不可见。
 - 帧大小受既有 64KB 上限约束；长文本/文件走 HTTP REST，WS 只通知「有新消息」。
 
