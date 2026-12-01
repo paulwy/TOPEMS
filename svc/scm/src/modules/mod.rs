@@ -81,6 +81,7 @@ pub mod supplier_delivery;
 pub mod supplier_delivery_appointment;
 pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
+pub mod supplier_exit;
 pub mod supplier_freeze;
 pub mod supplier_onboarding;
 pub mod supplier_product;
@@ -173,6 +174,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(switch_supplier::create_routes())
         .merge(switch_execute::create_routes())
         .merge(supplier_certificate::create_routes())
+        .merge(supplier_exit::create_routes())
         .merge(supplier_freeze::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
