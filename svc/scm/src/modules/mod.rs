@@ -59,6 +59,7 @@ pub mod quality_loss_ledger;
 pub mod quota_allocation;
 pub mod quote_revision;
 pub mod requisition_auto_convert;
+pub mod requisition_integrity;
 pub mod return_followup_closure;
 pub mod scm_plugin;
 pub mod settings;
@@ -171,6 +172,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_auto_eval::create_routes())
         .merge(sourcing_rules::create_routes())
         .merge(requisition_auto_convert::create_routes())
+        .merge(requisition_integrity::create_routes())
         .merge(inquiry_quote_gap::create_routes())
         .merge(inquiry_quick_quote::create_routes())
         .merge(quote_revision::create_routes())
