@@ -12,6 +12,9 @@ pre-push 有 52 条门禁，但 lefthook 在第一条红处就会中止，平时
   python3 scripts/ci/run-gate-board.py --skip-heavy    # 跳过 cargo/clippy/gitleaks/迁移演练等重项
   python3 scripts/ci/run-gate-board.py --only status-  # 只跑名字含该子串的条目
   python3 scripts/ci/run-gate-board.py --json /tmp/gate-board.json --md docs/audit/gate-board.md
+  python3 scripts/ci/run-gate-board.py --fail-on-skip   # 连 SKIP 都算不通过（可信度自证）
+
+退出码：0 全绿（SKIP 默认不算红）；1 有红或（--fail-on-skip 时）有跳过；--exit-zero 强制 0。
 
 判定
 ----
@@ -135,6 +138,16 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--json", default="")
     ap.add_argument("--md", default="")
+    ap.add_argument(
+        "--fail-on-skip",
+        action="store_true",
+        help="SKIP 也判非 0（用于「全链路无静默跳过」的可信度验证）",
+    )
+    ap.add_argument(
+        "--exit-zero",
+        action="store_true",
+        help="即使有红也退出 0（仅在需要「看完再决定」的人工巡检里用）",
+    )
     args = ap.parse_args()
 
     commands = load_commands()
@@ -156,10 +169,14 @@ def main() -> int:
                 print(f"      {ln}")
 
     red = [r for r in results if r["status"] in ("FAIL", "TIMEOUT")]
+    skipped = [r for r in results if r["status"] == "SKIP"]
     print()
-    print(f"合计 {len(results)} 条：红 {len(red)} 条")
+    print(f"合计 {len(results)} 条：红 {len(red)} 条 / 跳过（SKIP）{len(skipped)} 条")
     for r in red:
         print(f"  ✗ {r['name']}: {r['status']}")
+    # SKIP 必须显式列出来：静默跳过会让「全绿」变成伪证（无 DSN、缺工具时的典型形态）
+    for r in skipped:
+        print(f"  - {r['name']}: SKIP（该门禁自报跳过，未真正执行）")
 
     if args.json:
         Path(args.json).write_text(
@@ -170,6 +187,13 @@ def main() -> int:
         Path(args.md).write_text(render_md(results), encoding="utf-8")
         print(f"Markdown → {args.md}")
 
+    if args.exit_zero:
+        return 0
+    if red:
+        return 1
+    if args.fail_on_skip and skipped:
+        print(f"\n--fail-on-skip：{len(skipped)} 条门禁被跳过，判非 0")
+        return 1
     return 0
 
 
