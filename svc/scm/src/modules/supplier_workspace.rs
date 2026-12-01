@@ -107,6 +107,18 @@ pub struct ClaimLine {
     pub created_at: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/suppliers/{id}/workspace",
+    params(("id" = String, Path, description = "供应商 ID 或业务编号")),
+    responses(
+        (status = 200, description = "供应商工作台（在途单、退货、扣款等待办明细）"),
+        (status = 404, description = "供应商不存在"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM/supplier-profile"
+)]
 pub async fn workspace(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -124,7 +136,16 @@ pub async fn workspace(
     if let Err(e) = require_tenant_bind(&claims) {
         return e.0;
     }
-    let supplier = match resolve_supplier(txn, &id).await {
+    let db = state.db.clone();
+    let mut scope = match db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 supplier_workspace 作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("租户作用域创建失败", e));
+        }
+    };
+
+    let supplier = match resolve_supplier(&mut *scope, &id).await {
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
@@ -138,7 +159,7 @@ pub async fn workspace(
         "#
     ))
     .bind(supplier)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut *scope)
     .await
     {
         Ok(Some(r)) => r,
@@ -170,7 +191,7 @@ pub async fn workspace(
     ))
     .bind(supplier)
     .bind(LINE_LIMIT)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await;
 
     let inflight_orders = match order_rows {
@@ -210,7 +231,7 @@ pub async fn workspace(
     ))
     .bind(supplier)
     .bind(LINE_LIMIT)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await;
 
     let open_returns = match return_rows {
@@ -251,7 +272,7 @@ pub async fn workspace(
     ))
     .bind(supplier)
     .bind(LINE_LIMIT)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await;
 
     let certificates = match cert_rows {
@@ -290,7 +311,7 @@ pub async fn workspace(
     ))
     .bind(supplier)
     .bind(LINE_LIMIT)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut *scope)
     .await;
 
     let claims = match claim_rows {
