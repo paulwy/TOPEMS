@@ -106,3 +106,49 @@ export const draftSupplierSwapApi = {
     });
   },
 };
+
+/** T123：空壳草稿就地补一行明细（价格默认带最近成交价） */
+export interface DraftAddLineRequest {
+  productCode: string;
+  productName?: string;
+  specification?: string;
+  unit?: string;
+  quantity: number;
+  unitPrice?: number;
+}
+
+export interface DraftAddLineReceipt {
+  orderId: string;
+  orderNo: string;
+  itemId: string;
+  productCode: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  itemAmount: number;
+  headAmount: number;
+  lineCount: number;
+  hint: string;
+}
+
+export interface DraftExtendReceipt {
+  orderId: string;
+  orderNo: string;
+  fromDate?: string | null;
+  toDate?: string | null;
+  leadDays: number;
+  changed: boolean;
+  hint: string;
+}
+
+export const draftLineFillApi = {
+  addLine: async (
+    orderId: string,
+    body: DraftAddLineRequest,
+  ): Promise<ApiResponse<DraftAddLineReceipt>> => {
+    return apiClient.scm.post(`/purchase-orders/${orderId}/add-line`, body);
+  },
+  extendExpected: async (orderId: string): Promise<ApiResponse<DraftExtendReceipt>> => {
+    return apiClient.scm.post(`/purchase-orders/${orderId}/extend-expected`, {});
+  },
+};

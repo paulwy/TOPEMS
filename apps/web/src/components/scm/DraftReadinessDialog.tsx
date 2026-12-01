@@ -20,10 +20,11 @@ import {
   Typography,
 } from '@mui/material';
 import { ClipboardCheck, RefreshCw } from 'lucide-react';
-import { draftFixApi, draftReadinessApi } from '@/api/scm/draftReadiness';
+import { draftFixApi, draftLineFillApi, draftReadinessApi } from '@/api/scm/draftReadiness';
 import type { DraftBoard, DraftFixReceipt, DraftRow } from '@/api/scm/draftReadiness';
 import { formatMoney } from '@/utils/format';
 import DraftSwapSupplierDialog from './DraftSwapSupplierDialog';
+import DraftAddLineDialog from './DraftAddLineDialog';
 import { useTranslation } from 'react-i18next';
 
 interface DraftReadinessDialogProps {
@@ -48,6 +49,8 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const [fixResult, setFixResult] = useState<DraftFixReceipt | null>(null);
   const [swapFor, setSwapFor] = useState<DraftRow | null>(null);
   const [swapMsg, setSwapMsg] = useState<string | null>(null);
+  const [addLineFor, setAddLineFor] = useState<DraftRow | null>(null);
+  const [extendingId, setExtendingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -75,6 +78,21 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
   const canAutoFix = (row: DraftRow) =>
     row.issues.some((i) => i.code === 'amount_mismatch' || i.code === 'no_expected_date');
   const canSwap = (row: DraftRow) => row.issues.some((i) => i.code === 'supplier_blocked');
+  const canFill = (row: DraftRow) => row.issues.some((i) => i.code === 'no_items');
+  const canExtend = (row: DraftRow) => row.issues.some((i) => i.code === 'lead_short');
+
+  const extendOne = async (row: DraftRow) => {
+    setExtendingId(row.orderId);
+    try {
+      const res = await draftLineFillApi.extendExpected(row.orderId);
+      setSwapMsg(res.data?.hint ?? null);
+      await load();
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExtendingId(null);
+    }
+  };
 
   const fixOne = async (row: DraftRow) => {
     setFixingId(row.orderId);
@@ -245,8 +263,8 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                   <TableCell align='center' sx={{ width: 96 }}>
                     {t('scm.draft_readiness.k21')}
                   </TableCell>
-                  <TableCell align='center' sx={{ width: 104 }}>
-                    {t('scm.draft_readiness.k24')}
+                  <TableCell align='center' sx={{ width: 126 }}>
+                    {t('scm.draft_readiness.k25')}
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -337,15 +355,47 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
                       </Button>
                     </TableCell>
                     <TableCell align='center'>
-                      <Button
-                        size='small'
-                        variant='text'
-                        disabled={!canSwap(row)}
-                        onClick={() => setSwapFor(row)}
-                        sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0 }}
-                      >
-                        {t('scm.draft_readiness.k24')}
-                      </Button>
+                      {canFill(row) || canExtend(row) || canSwap(row) ? (
+                        <Stack spacing={0.25} sx={{ alignItems: 'center' }}>
+                          {canFill(row) ? (
+                            <Button
+                              size='small'
+                              variant='text'
+                              onClick={() => setAddLineFor(row)}
+                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                            >
+                              {t('scm.draft_readiness.k26')}
+                            </Button>
+                          ) : null}
+                          {canExtend(row) ? (
+                            <Button
+                              size='small'
+                              variant='text'
+                              disabled={extendingId === row.orderId}
+                              onClick={() => void extendOne(row)}
+                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                            >
+                              {extendingId === row.orderId
+                                ? t('scm.draft_readiness.k28')
+                                : t('scm.draft_readiness.k27')}
+                            </Button>
+                          ) : null}
+                          {canSwap(row) ? (
+                            <Button
+                              size='small'
+                              variant='text'
+                              onClick={() => setSwapFor(row)}
+                              sx={{ fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, py: 0 }}
+                            >
+                              {t('scm.draft_readiness.k24')}
+                            </Button>
+                          ) : null}
+                        </Stack>
+                      ) : (
+                        <Typography variant='caption' color='text.disabled'>
+                          —
+                        </Typography>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -360,6 +410,18 @@ export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDi
         </Typography>
         <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
       </DialogActions>
+
+      <DraftAddLineDialog
+        open={!!addLineFor}
+        orderId={addLineFor?.orderId ?? null}
+        orderNo={addLineFor?.orderNo}
+        onClose={() => setAddLineFor(null)}
+        onDone={(receipt) => {
+          setSwapMsg(receipt.hint);
+          setFixResult(null);
+          void load();
+        }}
+      />
 
       <DraftSwapSupplierDialog
         open={!!swapFor}
