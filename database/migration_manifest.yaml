@@ -3938,3 +3938,10 @@ pending_forward_patches:
     effect: "scm.incoming_return_orders 增列 settlement_mode（refund/replace/deduct/writeoff）/ settlement_amount / settlement_note / settled_at / settled_by（退货结算结论留痕）+ 1 部分索引（tenant_id+status，未结算且未删除）；T127 退货敞口可查可汇总"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
     note: "2026-12-02 补登记：T127 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000071"
+    file: "database/migrations/20261202000071_scm_supplier_mdm_link.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T130 前向补丁待 apply-forward"
+    effect: "scm.suppliers 增列 mdm_supplier_id（MDM 供应商 id，NULL 表示未推成）/ mdm_pushed_at（最近补推成功时间）+ 1 部分索引（tenant_id，mdm_supplier_id IS NULL 且未删除）；T130 SCM→MDM 供应商补推链路可判断推没推过、推的是哪一条"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
+    note: "2026-12-02 补登记：T130 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
