@@ -330,7 +330,10 @@ pub struct Profile360 {
     pub actions: Vec<Action>,
 }
 
-async fn resolve_supplier(txn: &mut sqlx::PgConnection, raw: &str) -> Result<Uuid, TopemsError> {
+pub(crate) async fn resolve_supplier(
+    txn: &mut sqlx::PgConnection,
+    raw: &str,
+) -> Result<Uuid, TopemsError> {
     let key = raw.trim();
     if let Ok(uuid) = Uuid::parse_str(key) {
         let found = sqlx::query(only_own_schema_query!(

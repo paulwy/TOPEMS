@@ -12,12 +12,19 @@ import {
   DialogTitle,
   Divider,
   Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
   TextField,
   Typography,
 } from '@mui/material';
 import { BarChart3 } from 'lucide-react';
 import { supplierProfileApi } from '@/api/scm/supplierProfile';
 import type { Profile360, ProfileAction } from '@/api/scm/supplierProfile';
+import { supplierWorkspaceApi } from '@/api/scm/supplierWorkspace';
+import type { SupplierWorkspace } from '@/api/scm/supplierWorkspace';
 import { masterDataSuppliersApi } from '@/api/master-data/suppliers';
 import type { MasterDataSupplier } from '@/api/master-data/suppliers';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +74,7 @@ export default function SupplierProfile360Dialog({
   const [options, setOptions] = useState<MasterDataSupplier[]>([]);
   const [supplier, setSupplier] = useState<MasterDataSupplier | null>(null);
   const [profile, setProfile] = useState<Profile360 | null>(null);
+  const [workspace, setWorkspace] = useState<SupplierWorkspace | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
@@ -85,9 +93,20 @@ export default function SupplierProfile360Dialog({
     }
   };
 
+  const loadWorkspace = async (id: string) => {
+    try {
+      const res = await supplierWorkspaceApi.get(id);
+      if (res.success && res.data) setWorkspace(res.data);
+    } catch {
+      // 明细拉不到不影响画像本身，界面上会显示"没有待处理"
+    }
+  };
+
   const load = async (id: string) => {
     setLoading(true);
     setErrorText(null);
+    setWorkspace(null);
+    void loadWorkspace(id);
     try {
       const res = await supplierProfileApi.profile360(id);
       if (res.success && res.data) {
@@ -186,6 +205,74 @@ export default function SupplierProfile360Dialog({
           </Button>
         ) : null}
       </Stack>
+    </Box>
+  );
+
+  // 状态原文是后端枚举，中文界面里直接显示 draft 很突兀
+  const orderStatusText = (v?: string | null) => {
+    if (!v) return '-';
+    if (v === 'draft') return t('scm.supplier_profile.k71');
+    if (v === 'pending') return t('scm.supplier_profile.k72');
+    if (v === 'approved') return t('scm.supplier_profile.k73');
+    if (v === 'confirmed') return t('scm.supplier_profile.k74');
+    return v;
+  };
+
+  const certStatusText = (v?: string | null) => {
+    if (!v) return '-';
+    if (v === 'valid') return t('scm.supplier_profile.k69');
+    if (v === 'expired') return t('scm.supplier_profile.k70');
+    return v;
+  };
+
+  const detailCard = (
+    title: string,
+    count: number,
+    head: string[],
+    rows: (string | number)[][]
+  ) => (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, p: 1.5 }}>
+      <Stack direction='row' spacing={1} sx={{ alignItems: 'center', mb: 0.5 }}>
+        <Typography variant='subtitle2'>{title}</Typography>
+        <Chip size='small' variant='outlined' label={count} />
+      </Stack>
+      {count === 0 ? (
+        <Typography variant='caption' color='text.secondary'>
+          {t('scm.supplier_profile.k65')}
+        </Typography>
+      ) : (
+        <>
+          <Table size='small'>
+            <TableHead>
+              <TableRow>
+                {head.map((h) => (
+                  <TableCell key={h} sx={{ py: 0.25, px: 0.5 }}>
+                    <Typography variant='caption' color='text.secondary'>
+                      {h}
+                    </Typography>
+                  </TableCell>
+                ))}
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {rows.map((cells, idx) => (
+                <TableRow key={`${title}-${idx}`}>
+                  {cells.map((c, i) => (
+                    <TableCell key={`${title}-${idx}-${i}`} sx={{ py: 0.25, px: 0.5 }}>
+                      <Typography variant='caption'>{c}</Typography>
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {count > 6 ? (
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.supplier_profile.k64', { n: count - 6 })}
+            </Typography>
+          ) : null}
+        </>
+      )}
     </Box>
   );
 
@@ -405,6 +492,85 @@ export default function SupplierProfile360Dialog({
               ) : (
                 <Stack spacing={0.5}>{profile.actions.map(actionRow)}</Stack>
               )}
+
+              <Divider />
+              <Typography variant='subtitle2'>{t('scm.supplier_profile.k52')}</Typography>
+              {workspace ? (
+                <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+                  {detailCard(
+                    t('scm.supplier_profile.k53'),
+                    workspace.inflightOrders.length,
+                    [
+                      t('scm.supplier_profile.k57'),
+                      t('scm.supplier_profile.k58'),
+                      t('scm.supplier_profile.k59'),
+                      t('scm.supplier_profile.k60'),
+                    ],
+                    workspace.inflightOrders.slice(0, 6).map((o) => [
+                      o.poNo ?? '-',
+                      o.expectedDate
+                        ? `${o.expectedDate}${
+                            o.daysLeft === null || o.daysLeft === undefined
+                              ? ''
+                              : o.daysLeft < 0
+                                ? ` ${t('scm.supplier_profile.k66', { n: -o.daysLeft })}`
+                                : ` ${t('scm.supplier_profile.k67', { n: o.daysLeft })}`
+                          }`
+                        : '-',
+                      money(o.totalAmount),
+                      orderStatusText(o.status),
+                    ])
+                  )}
+                  {detailCard(
+                    t('scm.supplier_profile.k54'),
+                    workspace.openReturns.length,
+                    [
+                      t('scm.supplier_profile.k57'),
+                      t('scm.supplier_profile.k61'),
+                      t('scm.supplier_profile.k62'),
+                    ],
+                    workspace.openReturns.slice(0, 6).map((r) => [
+                      r.returnNumber ?? '-',
+                      r.materialCode ?? '-',
+                      String(r.returnQuantity),
+                    ])
+                  )}
+                  {detailCard(
+                    t('scm.supplier_profile.k55'),
+                    workspace.certificates.length,
+                    [
+                      t('scm.supplier_profile.k68'),
+                      t('scm.supplier_profile.k63'),
+                      t('scm.supplier_profile.k60'),
+                    ],
+                    workspace.certificates.slice(0, 6).map((c) => [
+                      c.certName ?? '-',
+                      `${c.validTo ?? '-'}${
+                        c.daysLeft === null || c.daysLeft === undefined
+                          ? ''
+                          : c.daysLeft < 0
+                            ? ` ${t('scm.supplier_profile.k66', { n: -c.daysLeft })}`
+                            : ` ${t('scm.supplier_profile.k67', { n: c.daysLeft })}`
+                      }`,
+                      certStatusText(c.status),
+                    ])
+                  )}
+                  {detailCard(
+                    t('scm.supplier_profile.k56'),
+                    workspace.claims.length,
+                    [
+                      t('scm.supplier_profile.k57'),
+                      t('scm.supplier_profile.k59'),
+                      t('scm.supplier_profile.k60'),
+                    ],
+                    workspace.claims.slice(0, 6).map((c) => [
+                      c.followupNumber ?? c.returnNumber ?? '-',
+                      money(c.amount),
+                      c.status ?? '-',
+                    ])
+                  )}
+                </Box>
+              ) : null}
             </>
           ) : null}
         </Stack>
