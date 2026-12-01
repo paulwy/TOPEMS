@@ -18,6 +18,7 @@ import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrit
 import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
 import OrderFulfillmentDialog from '@/components/scm/OrderFulfillmentDialog';
 import OrderDelayDialog from '@/components/scm/OrderDelayDialog';
+import DraftReadinessDialog from '@/components/scm/DraftReadinessDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -142,6 +143,7 @@ export default function ScmPurchaseOrderPage() {
   const [delayOpen, setDelayOpen] = useState(false);
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
+  const [draftReadyOpen, setDraftReadyOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
@@ -293,6 +295,13 @@ export default function ScmPurchaseOrderPage() {
               </Alert>
             ) : null}
             <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mb: 1 }}>
+              <Button
+                size='small'
+                variant='outlined'
+                onClick={() => setDraftReadyOpen(true)}
+              >
+                {i18n.t('scm.draft_readiness.k0')}
+              </Button>
               <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
                 {i18n.t('scm.allocation_batch.k0')}
               </Button>
@@ -316,6 +325,11 @@ export default function ScmPurchaseOrderPage() {
           </>
         }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
+      />
+
+      <DraftReadinessDialog
+        open={draftReadyOpen}
+        onClose={() => setDraftReadyOpen(false)}
       />
 
       <PurchaseOrderItemsDialog

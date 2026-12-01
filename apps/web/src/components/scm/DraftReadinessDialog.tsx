@@ -1,0 +1,269 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@mui/material';
+import { ClipboardCheck, RefreshCw } from 'lucide-react';
+import { draftReadinessApi } from '@/api/scm/draftReadiness';
+import type { DraftBoard, DraftRow } from '@/api/scm/draftReadiness';
+import { formatMoney } from '@/utils/format';
+import { useTranslation } from 'react-i18next';
+
+interface DraftReadinessDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * 草稿单提交就绪体检（T120）
+ *
+ * T119 之后草稿单开始攒（一颗料一张单），但草稿不等于能提交审批：
+ * 空壳、表头金额与明细对不上、供应商刚被冻结、单价明显高于历史均价、交期比约定还短。
+ * 这里在提交前逐张摆出来，红色是按下去必被拦的，黄色是能过但得有人知道。
+ */
+export default function DraftReadinessDialog({ open, onClose }: DraftReadinessDialogProps) {
+  const { t } = useTranslation('scm');
+  const [board, setBoard] = useState<DraftBoard | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [errorText, setErrorText] = useState<string | null>(null);
+  const [onlyBlocked, setOnlyBlocked] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setErrorText(null);
+    try {
+      const res = await draftReadinessApi.board();
+      setBoard(res.data ?? null);
+    } catch (err) {
+      setErrorText(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setBoard(null);
+    setOnlyBlocked(false);
+    void load();
+  }, [open, load]);
+
+  const summary = board?.summary;
+  const items: DraftRow[] = board?.items ?? [];
+  const shown = onlyBlocked ? items.filter((r) => !r.ready) : items;
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={false}
+      sx={{ '& .MuiDialog-paper': { width: 1320, maxWidth: 'calc(100vw - 60px)' } }}
+    >
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <ClipboardCheck size={20} />
+        {t('scm.draft_readiness.k0')}
+        <Box sx={{ flex: 1 }} />
+        <Button
+          size='small'
+          startIcon={<RefreshCw size={16} />}
+          disabled={loading}
+          onClick={() => void load()}
+        >
+          {t('scm.supplier_freeze.k4')}
+        </Button>
+      </DialogTitle>
+      <DialogContent dividers>
+        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 1.5 }}>
+          {t('scm.draft_readiness.k1')}
+        </Typography>
+
+        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.draft_readiness.k2')}
+            </Typography>
+            <Typography variant='h6'>{summary?.drafts ?? 0}</Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.draft_readiness.k3')}
+            </Typography>
+            <Typography variant='h6' color='success.main' sx={{ fontSize: 16 }}>
+              {summary?.ready ?? 0}
+            </Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.draft_readiness.k4')}
+            </Typography>
+            <Typography variant='h6' color='error.main' sx={{ fontSize: 16 }}>
+              {summary?.blocked ?? 0}
+            </Typography>
+          </Paper>
+          <Paper variant='outlined' sx={{ px: 1.2, py: 1.1, flex: '1 1 0', minWidth: 0 }}>
+            <Typography variant='caption' color='text.secondary'>
+              {t('scm.draft_readiness.k5')}
+            </Typography>
+            <Typography variant='h6' color='warning.main' sx={{ fontSize: 16 }}>
+              {summary?.warnOnly ?? 0}
+            </Typography>
+          </Paper>
+        </Stack>
+
+        {board ? (
+          <Alert
+            severity={(summary?.blocked ?? 0) > 0 ? 'warning' : 'success'}
+            sx={{ mb: 1.5, py: 0.5 }}
+          >
+            {board.hint}
+          </Alert>
+        ) : null}
+
+        <Stack direction='row' spacing={1} sx={{ mb: 1.5 }}>
+          <Button
+            size='small'
+            variant={onlyBlocked ? 'contained' : 'outlined'}
+            onClick={() => setOnlyBlocked((v) => !v)}
+          >
+            {onlyBlocked ? t('scm.draft_readiness.k6') : t('scm.draft_readiness.k7')}
+          </Button>
+        </Stack>
+
+        {errorText ? (
+          <Alert severity='error' sx={{ mb: 2 }}>
+            {errorText}
+          </Alert>
+        ) : null}
+
+        {loading ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress size={24} />
+          </Box>
+        ) : shown.length === 0 ? (
+          <Alert severity='success'>{t('scm.draft_readiness.k8')}</Alert>
+        ) : (
+          <TableContainer sx={{ maxHeight: 440 }}>
+            <Table
+              size='small'
+              stickyHeader
+              sx={{ tableLayout: 'fixed', '& td, & th': { verticalAlign: 'middle', px: 1 } }}
+            >
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ width: 186 }}>{t('scm.draft_readiness.k9')}</TableCell>
+                  <TableCell sx={{ width: 200 }}>{t('scm.draft_readiness.k10')}</TableCell>
+                  <TableCell align='right' sx={{ width: 108 }}>
+                    {t('scm.draft_readiness.k11')}
+                  </TableCell>
+                  <TableCell align='right' sx={{ width: 132 }}>
+                    {t('scm.draft_readiness.k12')}
+                  </TableCell>
+                  <TableCell sx={{ width: 96 }}>{t('scm.draft_readiness.k13')}</TableCell>
+                  <TableCell sx={{ width: 84 }}>{t('scm.draft_readiness.k14')}</TableCell>
+                  <TableCell>{t('scm.draft_readiness.k15')}</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {shown.map((row) => (
+                  <TableRow key={row.orderId} hover>
+                    <TableCell>
+                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap title={row.orderNo}>
+                        {row.orderNo}
+                      </Typography>
+                      {row.firstCode ? (
+                        <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                          {row.firstCode}
+                        </Typography>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
+                        title={row.supplierName}
+                      >
+                        {row.supplierName || '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell align='right'>
+                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                        {formatMoney(row.headAmount)}
+                      </Typography>
+                    </TableCell>
+                    <TableCell align='right'>
+                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                        {formatMoney(row.itemAmount)}
+                      </Typography>
+                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                        {t('scm.draft_readiness.k16', { n: row.itemCount })}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant='body2' sx={{ fontSize: 12 }} noWrap>
+                        {row.expectedDate || '-'}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        size='small'
+                        color={row.ready ? 'success' : 'error'}
+                        variant={row.ready ? 'filled' : 'outlined'}
+                        label={
+                          row.ready ? t('scm.draft_readiness.k17') : t('scm.draft_readiness.k18')
+                        }
+                        sx={{ width: 'fit-content', height: 20, fontSize: 11 }}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {row.issues.length === 0 ? (
+                        <Typography variant='caption' color='success.main'>
+                          {t('scm.draft_readiness.k19')}
+                        </Typography>
+                      ) : (
+                        <Stack spacing={0.4}>
+                          {row.issues.map((issue) => (
+                            <Typography
+                              key={`${row.orderId}-${issue.code}`}
+                              variant='caption'
+                              color={issue.level === 'block' ? 'error.main' : 'warning.main'}
+                              sx={{ display: 'block', lineHeight: 1.35 }}
+                            >
+                              {issue.level === 'block' ? '● ' : '○ '}
+                              {issue.text}
+                            </Typography>
+                          ))}
+                        </Stack>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </DialogContent>
+      <DialogActions>
+        <Typography variant='caption' color='text.secondary' sx={{ flex: 1, ml: 1 }}>
+          {t('scm.draft_readiness.k20')}
+        </Typography>
+        <Button onClick={onClose}>{t('scm.supplier_freeze.k34')}</Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
