@@ -1459,6 +1459,15 @@
       "schema": "bi",
       "table": "analytics_comparison_analyses",
       "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/analytics/src/modules/bi/comparison_analysis.rs:406"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
       "value": "failed",
       "sites": [
         "svc/analytics/src/modules/bi/comparison_analysis.rs:838"
@@ -1504,9 +1513,19 @@
       "schema": "bi",
       "table": "reports",
       "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/analytics/tests/integration_tests.rs:101"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "reports",
+      "column": "status",
       "value": "published",
       "sites": [
-        "svc/analytics/tests/integration_tests.rs:115"
+        "svc/analytics/tests/integration_tests.rs:115",
+        "svc/analytics/tests/integration_tests.rs:137"
       ]
     },
     {
@@ -1538,12 +1557,30 @@
       ]
     },
     {
+      "schema": "core",
+      "table": "knowledge_bases",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/ai/src/modules/ai_knowledge/service.rs:136"
+      ]
+    },
+    {
       "schema": "crm",
       "table": "customers",
       "column": "status",
       "value": "inactive",
       "sites": [
         "svc/crm/tests/integration_tests.rs:261"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "elimination_candidates",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/erp/src/modules/consolidation/elimination_flow.rs:424"
       ]
     },
     {
@@ -1604,6 +1641,24 @@
     },
     {
       "schema": "finance",
+      "table": "erp_payment_records",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/services/finance/payment_record.rs:220"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_u8_import_records",
+      "column": "status",
+      "value": "processing",
+      "sites": [
+        "svc/finance/src/services/finance/u8_import.rs:93"
+      ]
+    },
+    {
+      "schema": "finance",
       "table": "finance_u8_import_records",
       "column": "status",
       "value": "rolled_back",
@@ -1618,6 +1673,15 @@
       "value": "acknowledged",
       "sites": [
         "svc/finance/src/modules/decision_v60.rs:1095"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_v60_alerts",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/modules/decision_v60.rs:992"
       ]
     },
     {
@@ -1645,6 +1709,7 @@
       "column": "status",
       "value": "draft",
       "sites": [
+        "svc/finance/src/modules/financial_reports.rs:1966",
         "svc/finance/src/modules/financial_reports.rs:1970"
       ]
     },
@@ -1682,7 +1747,8 @@
       "value": "cancelled",
       "sites": [
         "svc/finance/src/modules/sales_invoice.rs:805",
-        "svc/finance/src/modules/sales_invoice.rs:885"
+        "svc/finance/src/modules/sales_invoice.rs:885",
+        "svc/finance/src/modules/sales_invoice.rs:907"
       ]
     },
     {
@@ -1696,6 +1762,39 @@
     },
     {
       "schema": "hrm",
+      "table": "companies",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/event_handlers/mod.rs:1426",
+        "svc/finance/src/event_handlers/mod.rs:1556",
+        "svc/hrm/src/modules/company.rs:175",
+        "svc/hrm/src/modules/setup.rs:506",
+        "svc/unified-core/src/modules/tenant/handlers.rs:482"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "departments",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/department.rs:310",
+        "svc/hrm/src/modules/setup.rs:821"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "employees",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/setup.rs:1449",
+        "svc/hrm/src/services/employee_service.rs:237"
+      ]
+    },
+    {
+      "schema": "hrm",
       "table": "initialization_status",
       "column": "status",
       "value": "completed",
@@ -1704,12 +1803,28 @@
       ]
     },
     {
+      "schema": "hrm",
+      "table": "positions",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/position.rs:240",
+        "svc/hrm/src/modules/setup.rs:1076"
+      ]
+    },
+    {
       "schema": "iam",
       "table": "users",
       "column": "status",
       "value": "active",
       "sites": [
-        "svc/unified-core/src/modules/iam/user/status.rs:232"
+        "svc/unified-core/src/modules/iam/user/crud.rs:468",
+        "svc/unified-core/src/modules/iam/user/status.rs:232",
+        "svc/unified-core/src/modules/tenant/handlers.rs:399",
+        "svc/unified-core/tests/p1_company_scopes_migration_tests.rs:108",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:167",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:222",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:252"
       ]
     },
     {
@@ -1722,12 +1837,39 @@
       ]
     },
     {
+      "schema": "iam",
+      "table": "users",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/unified-core/src/modules/iam/auth.rs:780"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lab_reagents",
+      "column": "status",
+      "value": "normal",
+      "sites": [
+        "svc/lims/src/modules/reagent.rs:384"
+      ]
+    },
+    {
       "schema": "lims",
       "table": "qa_lims_pt_plans",
       "column": "status",
       "value": "evaluated",
       "sites": [
         "svc/lims/src/modules/proficiency_testing.rs:1420"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "value": "planning",
+      "sites": [
+        "svc/lims/src/modules/proficiency_testing.rs:496"
       ]
     },
     {
@@ -1763,6 +1905,7 @@
       "column": "status",
       "value": "unused",
       "sites": [
+        "svc/lims/src/modules/sample_barcode.rs:1158",
         "svc/lims/src/modules/sample_barcode.rs:1339"
       ]
     },
@@ -1773,6 +1916,17 @@
       "value": "active",
       "sites": [
         "svc/master-data/src/modules/commercial_v55.rs:999"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_orders",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/src/event_handlers.rs:124",
+        "svc/mes/src/modules/production_order.rs:557",
+        "svc/mes/src/modules/production_order.rs:746"
       ]
     },
     {
@@ -1788,9 +1942,27 @@
       "schema": "mes",
       "table": "production_schedules",
       "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/src/modules/production_scheduling.rs:594"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
       "value": "released",
       "sites": [
         "svc/mes/tests/integration_tests.rs:1354"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "value": "scheduled",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1339"
       ]
     },
     {
@@ -1804,11 +1976,30 @@
     },
     {
       "schema": "mes",
+      "table": "quality_inspections",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1381"
+      ]
+    },
+    {
+      "schema": "mes",
       "table": "wips",
       "column": "status",
       "value": "completed",
       "sites": [
         "svc/mes/tests/integration_tests.rs:1272"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "wips",
+      "column": "status",
+      "value": "in_progress",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1252",
+        "svc/mes/tests/integration_tests.rs:1824"
       ]
     },
     {
@@ -1851,6 +2042,16 @@
       ]
     },
     {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:829",
+        "svc/mes/tests/integration_tests.rs:924"
+      ]
+    },
+    {
       "schema": "mobile",
       "table": "approval_delegations",
       "column": "status",
@@ -1888,6 +2089,56 @@
     },
     {
       "schema": "public",
+      "table": "core_dict_items",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/master-data/src/modules/dict/handlers.rs:787",
+        "svc/master-data/src/modules/dict/handlers.rs:988"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_dict_types",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/master-data/src/modules/dict/handlers.rs:349"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menu_groups",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/menu/handlers.rs:221"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menus",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/menu/handlers.rs:678"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenant_users",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/iam/user/crud.rs:485",
+        "svc/unified-core/src/modules/tenant/handlers.rs:415",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:190",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:236",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:266"
+      ]
+    },
+    {
+      "schema": "public",
       "table": "core_tenants",
       "column": "status",
       "value": "active",
@@ -1915,6 +2166,43 @@
     },
     {
       "schema": "qms",
+      "table": "qa_alert_messages",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/qms/src/modules/quality_dashboard.rs:817"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_phases",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:220",
+        "svc/qms/src/modules/apqp.rs:667"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_projects",
+      "column": "status",
+      "value": "planning",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:163"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_tasks",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:1098"
+      ]
+    },
+    {
+      "schema": "qms",
       "table": "qa_audit_tasks",
       "column": "status",
       "value": "completed",
@@ -1929,6 +2217,15 @@
       "value": "completed",
       "sites": [
         "svc/qms/src/modules/corrective_action.rs:532"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_corrective_actions",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/corrective_action.rs:212"
       ]
     },
     {
@@ -1956,6 +2253,15 @@
       "value": "in_progress",
       "sites": [
         "svc/qms/src/modules/eight_d.rs:553"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "initiated",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:256"
       ]
     },
     {
@@ -2042,6 +2348,15 @@
     },
     {
       "schema": "srm",
+      "table": "inquiries",
+      "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/srm/src/event_handlers/mod.rs:107"
+      ]
+    },
+    {
+      "schema": "srm",
       "table": "suppliers",
       "column": "status",
       "value": "approved",
@@ -2073,6 +2388,7 @@
       "column": "status",
       "value": "active",
       "sites": [
+        "svc/tms/src/modules/carrier.rs:252",
         "svc/tms/src/modules/carrier.rs:664"
       ]
     },
@@ -2091,6 +2407,7 @@
       "column": "status",
       "value": "active",
       "sites": [
+        "svc/tms/src/modules/driver.rs:248",
         "svc/tms/src/modules/driver.rs:629"
       ]
     },
@@ -2118,6 +2435,7 @@
       "column": "status",
       "value": "active",
       "sites": [
+        "svc/tms/src/modules/vehicle.rs:245",
         "svc/tms/src/modules/vehicle.rs:779"
       ]
     },

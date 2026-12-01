@@ -113,6 +113,74 @@ def load_sources():
     return files
 
 
+INS = re.compile(r"INSERT\s+INTO\s+([a-z_]+\.[a-z_0-9]+)\s*\(([^)]*)\)\s*VALUES\s*\(", re.I)
+
+
+def split_top(text: str):
+    """按顶层逗号切 VALUES 元组，括号嵌套与单引号内的逗号不切。"""
+    parts, cur, depth, in_q = [], "", 0, False
+    for ch in text:
+        if ch == "'":
+            in_q = not in_q
+        if not in_q:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == "," and depth == 0:
+                parts.append(cur.strip())
+                cur = ""
+                continue
+        cur += ch
+    parts.append(cur.strip())
+    return parts
+
+
+def find_inserts(sources, constraints):
+    """INSERT INTO t (cols) VALUES ('v', …) 的字面量 status 值。
+
+    与 SET 形态互补：`SET col = 'v'` 是更新，INSERT 是建行时的初值，两条路径
+    都能踩 CHECK。只取首组元组（多行 VALUES 的第二组起不扫），参数（$1）跳过。
+    """
+    by_table = {}
+    for c in constraints:
+        if c["column"] in ("status", "state"):
+            by_table.setdefault(f"{c['schema']}.{c['table']}", []).append(c)
+
+    hits = {}
+    for rel, src in sources:
+        if "INSERT INTO" not in src:
+            continue
+        for m in INS.finditer(src):
+            tbl = m.group(1).lower()
+            targets = by_table.get(tbl)
+            if not targets:
+                continue
+            cols = [c.strip().strip('"') for c in m.group(2).split(",")]
+            i, depth, j = m.end(), 1, m.end()
+            while j < len(src) and depth > 0:
+                if src[j] == "(":
+                    depth += 1
+                elif src[j] == ")":
+                    depth -= 1
+                j += 1
+            if depth != 0:
+                continue
+            vals = split_top(src[i:j - 1])
+            if len(vals) != len(cols):
+                continue
+            for col, val in zip(cols, vals):
+                if not re.fullmatch(r"'[a-z][a-z0-9_]*'", val):
+                    continue
+                for c in targets:
+                    if c["column"] != col:
+                        continue
+                    key = (c["schema"], c["table"], col, val.strip("'"))
+                    line = src[:m.start()].count("\n") + 1
+                    hits.setdefault(key, []).append(f"{rel}:{line}")
+    return hits
+
+
 def find_writes(closure, sources, constraints):
     """返回 {(schema,table,column,value): [位置...]}。"""
     by_col = {}
@@ -146,10 +214,25 @@ def find_writes(closure, sources, constraints):
     return hits
 
 
+PARAM_SET = re.compile(r"\bSET\s+(status|state)\s*=\s*\$\d+", re.I)
+
+
+def count_param_writes(sources):
+    """`SET status = $n` 的处数——运行期才定值，本判据看不到，只报出来不让它静默。"""
+    n = 0
+    for _rel, src in sources:
+        if "SET " not in src.upper():
+            continue
+        n += len(PARAM_SET.findall(src))
+    return n
+
+
 def judge(closure, constraints, sources=None):
     if sources is None:
         sources = load_sources()
     hits = find_writes(closure, sources, constraints)
+    for key, locs in find_inserts(sources, constraints).items():
+        hits.setdefault(key, []).extend(locs)
     allowed = {(c["schema"], c["table"], c["column"]): set(c["values"]) for c in constraints}
     violations, ok = [], []
     for (sch, tbl, col, val), locs in sorted(hits.items()):
@@ -177,25 +260,44 @@ async fn f() {
     sqlx::query("UPDATE mes.probe_inspections SET status = 'passed' WHERE id = $1");
 }
 """
+PROBE_INSERT_BAD = """
+async fn f() {
+    sqlx::query("INSERT INTO mes.probe_inspections (id, status) VALUES ($1, 'bogus')");
+}
+"""
+PROBE_INSERT_GOOD = """
+async fn f() {
+    sqlx::query("INSERT INTO mes.probe_inspections (id, status) VALUES ($1, 'pending')");
+}
+"""
 
 
 def probe():
     closure = load_closure()
     bad, _ = judge(closure, PROBE_CONSTRAINTS, [("probe_bad.rs", PROBE_BAD)])
     good_v, good_ok = judge(closure, PROBE_CONSTRAINTS, [("probe_good.rs", PROBE_GOOD)])
+    ins_bad, _ = judge(closure, PROBE_CONSTRAINTS, [("probe_ins_bad.rs", PROBE_INSERT_BAD)])
+    ins_good_v, ins_good_ok = judge(
+        closure, PROBE_CONSTRAINTS, [("probe_ins_good.rs", PROBE_INSERT_GOOD)])
     failures = []
     if len(bad) != 1 or bad[0]["value"] != "scrapped":
-        failures.append(f"反证失败：越界写入未被检出（{bad}）")
+        failures.append(f"反证失败：SET 越界写入未被检出（{bad}）")
     if good_v:
-        failures.append(f"正证失败：合规写入被判违规（{good_v}）")
+        failures.append(f"正证失败：SET 合规写入被判违规（{good_v}）")
     if not good_ok or good_ok[0]["value"] != "passed":
-        failures.append("正证失败：合规写入未被计入 ok")
+        failures.append("正证失败：SET 合规写入未被计入 ok")
+    if len(ins_bad) != 1 or ins_bad[0]["value"] != "bogus":
+        failures.append(f"反证失败：INSERT 越界值未被检出（{ins_bad}）")
+    if ins_good_v:
+        failures.append(f"正证失败：INSERT 合规值被判违规（{ins_good_v}）")
+    if not ins_good_ok or ins_good_ok[0]["value"] != "pending":
+        failures.append("正证失败：INSERT 合规值未被计入 ok")
     if failures:
         print("PROBE FAIL")
         for f in failures:
             print("  -", f)
         return 1
-    print("PROBE PASS  越界写 'scrapped' 命中 1 条；合规写 'passed' 计入 ok 且不报违规")
+    print("PROBE PASS  SET 与 INSERT 两形态各证双向：越界命中、合规放行")
     return 0
 
 
@@ -213,8 +315,10 @@ def main() -> int:
     constraints, unparsed = load_constraints(args.dsn)
     violations, ok = judge(closure, constraints)
 
+    param = count_param_writes(load_sources())
     print(f"约束 {len(constraints)} 条；解析失败 {len(unparsed)} 条；"
           f"代码写入值 {len(ok) + len(violations)} 组，越界 {len(violations)} 组")
+    print(f"  盲区：`SET status = $n` 参数化写入 {param} 处未判定（运行期定值，静态扫不到）")
     for v in violations:
         print(f"  ✗ {v['schema']}.{v['table']}.{v['column']} 写入 {v['value']!r} 不在 CHECK 内"
               f"  ← {v['sites'][0]}（共 {len(v['sites'])} 处）")

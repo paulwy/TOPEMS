@@ -18,15 +18,17 @@
 ## 判据
 
 - DB 侧：取 `status` / `state` 列上 `convalidated` 的全部 CHECK，解析允许值集（支持 `ARRAY[...]` 与 `'{a,b}'` 两种形态）。
-- 代码侧：扫 `svc/**/*.rs` 的 `` SET col = 'v' `` 形态，读写判定与语句归属**直接复用** `audit-status-flow-closure.py` 的 `LIT` / `_lit_kind` / `_stmt_ctx`（importlib 按路径加载），避免两处口径漂移。
+- 代码侧两种写入形态：
+  - `SET col = 'v'`（更新）：读写判定与语句归属**直接复用** `audit-status-flow-closure.py` 的 `LIT` / `_lit_kind` / `_stmt_ctx`（importlib 按路径加载），避免两处口径漂移；
+  - `INSERT INTO t (cols) VALUES ('v', …)`（建行初值）：按列清单与值位置配对取字面量，参数 `$1` 跳过，多行元组只取首组。
 - 归属必须带 schema：`erp.suppliers` 与 `srm.suppliers` 同名不同表，只匹配表名会把 srm 的写入算到 erp 头上——探索阶段就这么误报了一条。
 - 写入值 ∉ 允许集 → 违规（该语句执行即被 DB 拒绝）。
 
-`--probe` 双分支自证：越界写 `scrapped` 必须命中 1 条；合规写 `passed` 必须计入 ok 且不报违规。
+`--probe` 四分支自证：SET 与 INSERT 两形态各证双向——越界值必须命中，合规值必须放行。
 
 ## 检出与处置
 
-108 条约束、75 组代码写入值，越界 **4 组**，全部为真：
+108 条约束、107 组代码写入值（SET 75 + INSERT 32），越界 **4 组**，全部为真：
 
 | 列 | 代码写入 | 原 CHECK | 权威值集来源 | 处置 |
 | --- | --- | --- | --- | --- |
@@ -50,5 +52,5 @@
 ## 残余
 
 1. `finance.budgets.status` 的 `ck_budgets_exhausted_requires_depleted_budget` 是复合 CHECK（判断两列联动，不是值集枚举），解析失败属预期；该列不参与本判据。
-2. 本判据只识别**字面量写入**（`SET status = 'x'`）。参数化写入（`SET status = $2`）与 `INSERT ... VALUES ('x')` 不在扫描内——后者与 `status-flow-closure` 的口径一致（INSERT 值集由迁移文件单独抽），前者需要 AST 级分析，暂不覆盖。四张表已确认无 `SET status = $` 形态。
+2. 参数化写入（`SET status = $n`、`VALUES ($1, …)`）不在扫描内——运行期才定值，静态扫不到，需要 AST 级分析或运行时断言。当前盲区 **310 处 `SET status = $n`**，脚本每次运行都会把数字打出来，不让它静默。所以「越界 0」的准确含义是**字面量写入越界 0**，不等于整体安全。四张修过的表已确认无参数化写 status。INSERT 的多行元组只取首组，全库这种形态个位数。
 3. 收窄是对 20261202000007「21 值通用集」的修正。若后续再按列名自动铺通用集，同类问题会重演——第 56 条门禁就是为了在 push 前拦住它。

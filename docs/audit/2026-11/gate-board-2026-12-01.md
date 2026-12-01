@@ -112,4 +112,4 @@ python3 scripts/ci/run-gate-board.py --only status-
 - 判据：`scripts/audit-status-code-vs-check.py`，复用 `audit-status-flow-closure.py` 的读写判定与语句归属，归属必须带 schema（`erp.suppliers` 与 `srm.suppliers` 同名不同表）。
 - 自证：`--probe` 双分支——越界写必须命中，合规写必须放行，0.1s。
 - glob 限定 `svc/**/*.rs`、`database/migrations/**sc**`、脚本自身；无 DSN 时 SKIP（与 `resource-read-gaps` 同口径）。
-- 当前实测：108 约束 / 75 组写入值 / 越界 0，PASS 0.6s。
+- 当前实测：108 约束 / 107 组写入值（SET 75 + INSERT 32）/ 越界 0，PASS 0.7s。
