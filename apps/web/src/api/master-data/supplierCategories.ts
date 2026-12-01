@@ -1,7 +1,7 @@
 /**
  * MDM · 供应商类别字典（master_data.mdm_supplier_categories）
  *
- * 路由：GET /api/master-data/supplier-categories（只读列表）
+ * 路由：GET /api/master-data/master-data/supplier-categories（只读列表，注意双层前缀）
  *
  * 用途：前端下拉/级联选用，与 mdm_suppliers.category_code 形成弱引用。
  * 字典项示例：
@@ -29,9 +29,9 @@ export interface MasterDataSupplierCategory {
 }
 
 export const masterDataSupplierCategoriesApi = {
-  /** GET /api/master-data/supplier-categories —— 只读列表 */
+  /** GET /api/master-data/master-data/supplier-categories —— 只读列表 */
   list: async (): Promise<ApiResponse<MasterDataSupplierCategory[]>> => {
-    return apiClient.masterData.get<MasterDataSupplierCategory[]>('/supplier-categories');
+    return apiClient.masterData.get<MasterDataSupplierCategory[]>('/master-data/supplier-categories');
   },
 };
 
