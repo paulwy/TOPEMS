@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
-import { Ban, BarChart3, CheckCircle2, FileCheck, Gauge, List, RotateCcw, Send, XCircle } from 'lucide-react';
+import { Ban, BarChart3, CheckCircle2, FileCheck, FileSignature, Gauge, List, RotateCcw, Send, XCircle } from 'lucide-react';
 import {
   Alert,
   Box,
@@ -25,6 +25,7 @@ import PurchaseContractItemsDialog from '@/components/scm/PurchaseContractItemsD
 import ContractExecutionDialog from '@/components/scm/ContractExecutionDialog';
 import ContractCoverageDialog from '@/components/scm/ContractCoverageDialog';
 import ContractQuotaDialog from '@/components/scm/ContractQuotaDialog';
+import ContractActivationDialog from '@/components/scm/ContractActivationDialog';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -37,6 +38,7 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseContracts);
 const ContractHeader: React.FC = () => {
   const [coverageOpen, setCoverageOpen] = useState(false);
   const [quotaOpen, setQuotaOpen] = useState(false);
+  const [activationOpen, setActivationOpen] = useState(false);
   const queryClient = useQueryClient();
   const refreshStats = () =>
     void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_CONTRACTS });
@@ -60,6 +62,14 @@ const ContractHeader: React.FC = () => {
         >
           {i18n.t('scm.contract_quota.k0')}
         </Button>
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<FileSignature size={16} />}
+          onClick={() => setActivationOpen(true)}
+        >
+          {i18n.t('scm.contract_activation.k0')}
+        </Button>
       </Stack>
       {quotaOpen ? (
         <ContractQuotaDialog
@@ -68,6 +78,16 @@ const ContractHeader: React.FC = () => {
             setQuotaOpen(false);
             refreshStats();
           }}
+        />
+      ) : null}
+      {activationOpen ? (
+        <ContractActivationDialog
+          open
+          onClose={() => {
+            setActivationOpen(false);
+            refreshStats();
+          }}
+          onChanged={refreshStats}
         />
       ) : null}
       {coverageOpen ? (
