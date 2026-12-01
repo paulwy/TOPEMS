@@ -19,6 +19,7 @@ import apiClient from '@/api/client';
 import { useTranslation } from 'react-i18next';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatMoney } from '@/utils/format';
 import i18n from '@/i18n';
 import { useTheme } from '@mui/material';
 
@@ -87,10 +88,6 @@ const HrmReportsPage: React.FC = () => {
 
   const formatNumber = (num: number) => {
     return num.toLocaleString('zh-CN');
-  };
-
-  const formatCurrency = (num: number) => {
-    return `¥${num.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
   };
 
   const tabs = [
@@ -230,28 +227,28 @@ const HrmReportsPage: React.FC = () => {
           {
             id: 'total-payroll',
             title: t('hrm.hrm_reports_page.total_salary'),
-            value: formatCurrency(payrollSummary?.total_payroll || 0),
+            value: formatMoney(payrollSummary?.total_payroll || 0),
             icon: <DollarSign size={24} />,
             color: 'primary' as const,
           },
           {
             id: 'avg-salary',
             title: t('hrm.hrm_reports_page.avg_salary'),
-            value: formatCurrency(payrollSummary?.avg_salary || 0),
+            value: formatMoney(payrollSummary?.avg_salary || 0),
             icon: <Briefcase size={24} />,
             color: 'success' as const,
           },
           {
             id: 'max-salary',
             title: t('hrm.hrm_reports_page.max_salary_val'),
-            value: formatCurrency(payrollSummary?.max_salary || 0),
+            value: formatMoney(payrollSummary?.max_salary || 0),
             icon: <TrendingUp size={24} />,
             color: 'warning' as const,
           },
           {
             id: 'min-salary',
             title: t('hrm.hrm_reports_page.min_salary_val'),
-            value: formatCurrency(payrollSummary?.min_salary || 0),
+            value: formatMoney(payrollSummary?.min_salary || 0),
             icon: <Clock size={24} />,
             color: 'info' as const,
           },
@@ -656,17 +653,17 @@ const HrmReportsPage: React.FC = () => {
             data: [
               {
                 item: t('hrm.hrm_reports_page.total_salary'),
-                amount: formatCurrency(payrollSummary?.total_payroll || 0),
+                amount: formatMoney(payrollSummary?.total_payroll || 0),
                 count: payrollSummary?.employee_count || 0,
               },
               {
                 item: t('hrm.hrm_reports_page.avg_salary'),
-                amount: formatCurrency(payrollSummary?.avg_salary || 0),
+                amount: formatMoney(payrollSummary?.avg_salary || 0),
                 count: '-',
               },
               {
                 item: t('hrm.hrm_reports_page.total_bonus'),
-                amount: formatCurrency(payrollSummary?.bonus_total || 0),
+                amount: formatMoney(payrollSummary?.bonus_total || 0),
                 count: '-',
               },
             ],
