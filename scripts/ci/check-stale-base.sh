@@ -39,8 +39,12 @@ EOS
   chmod +x "$tmp/bin/git"
 
   check_case() {
-    local desc="$1" want="$2" got
-    FAKE_GIT_MODE="$mode" PATH="$tmp/bin:$PATH" "$BASH" "$0" >/dev/null 2>&1
+    local desc="$1" want="$2" input="${3:-}" got
+    if [ -n "$input" ]; then
+      printf '%s\n' "$input" | FAKE_GIT_MODE="$mode" PATH="$tmp/bin:$PATH" "$BASH" "$0" >/dev/null 2>&1
+    else
+      FAKE_GIT_MODE="$mode" PATH="$tmp/bin:$PATH" "$BASH" "$0" >/dev/null 2>&1
+    fi
     got=$?
     if [ "$got" -eq "$want" ]; then
       printf '  ok   %s（rc=%s）\n' "$desc" "$got"
@@ -53,14 +57,16 @@ EOS
   mode="fetch-fail"; check_case "fetch 失败 → 放行" 0
   mode="no-origin";  check_case "origin/main 缺失 → 放行" 0
   mode="ok";         check_case "origin/main 是祖先 → 放行" 0
-  mode="behind";     check_case "落后 base → 拦截" 1
+  mode="behind";     check_case "落后 base 且推 main → 拦截" 1
+  mode="behind";     check_case "落后 base 但推 feature 分支 → 放行" 0 \
+    "refs/heads/gov/audit 1111111111111111111111111111111111111111 refs/heads/gov/audit 2222222222222222222222222222222222222222"
 
   rm -rf "$tmp"
   if [ "$fails" -ne 0 ]; then
     printf 'SELFTEST FAIL（%s 项）\n' "$fails"
     return 1
   fi
-  printf 'SELFTEST PASS（四态：fetch 失败 / 无 origin / 祖先 / 落后）\n'
+  printf 'SELFTEST PASS（五态：fetch 失败 / 无 origin / 祖先 / 落后推 main 拦 / 落后但推 feature 放行）\n'
   return 0
 }
 
@@ -69,6 +75,41 @@ if [ "${1:-}" = "--selftest" ]; then
   selftest
   exit $?
 fi
+
+# 0) 推送目标判定：stale-base 的伤害只在「往 main 推」时成立。
+#    git pre-push 通过 stdin 逐行给出 <local ref> <local sha> <remote ref> <remote sha>。
+#    若本次推送的目标 ref 全部不是 refs/heads/main，落后 base 不会把 main 历史叉开
+#    （feature 分支 rebase 后 force-with-lease 是正常协作方式），此时放行。
+#    stdin 拿不到目标（非 git 调用、或被上游消费）→ 保持原严格行为，不放松。
+#    [2026-12-01] 起因：并行会话高频推 main，门禁单次耗时可达 8 分钟（drill-anchor），
+#    rebase 完到 push 结束必然过期，导致「推自己的 gov/audit 分支」被永久误拦。
+PUSH_TARGETS=""
+if [ ! -t 0 ]; then
+  # -t 1：非 git 调用时 stdin 可能是不会 EOF 的管道，必须限时，不能把门禁挂死。
+  while IFS=' ' read -r -t 1 _lref _lsha rref _rsha; do
+    [ -n "${rref:-}" ] && PUSH_TARGETS="$PUSH_TARGETS $rref"
+  done || true
+fi
+case " $PUSH_TARGETS " in
+  *" refs/heads/main "*|"  ")
+    # 拿不到目标 ref（lefthook 会消费 stdin）→ 回落用 upstream 判定
+    if [ -z "$PUSH_TARGETS" ]; then
+      UPSTREAM="$("$GIT" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+      case "$UPSTREAM" in
+        ""|"origin/main"|*":refs/heads/main")
+          ;;  # 无 upstream / 跟踪 main → 严格检查（可能是往 main 推）
+        *)
+          echo "[stale-base] upstream=${UPSTREAM} 非 main，跳过（feature 分支不会叉开 main 历史）"
+          exit 0
+          ;;
+      esac
+    fi
+    ;;
+  *)
+    echo "[stale-base] 推送目标${PUSH_TARGETS} 不含 refs/heads/main，跳过（feature 分支不会叉开 main 历史）"
+    exit 0
+    ;;
+esac
 
 # 1) 刷新远端 refs（只读，不影响工作区）；失败不阻断（离线场景放行）
 if ! "$GIT" fetch origin --quiet 2>/dev/null; then
