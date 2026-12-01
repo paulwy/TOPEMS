@@ -1,13 +1,18 @@
 //! IM 子模块 - 即时消息处理器（桩实现，待实时通信接入后完善）
 
+use std::sync::Arc;
+
 use axum::{
     extract::{Extension, Path, Query, State},
+    http::HeaderMap,
     Json,
 };
 use serde::Deserialize;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_auth::verify_internal_token;
 use topems_shared_db::scope::Db;
+use topems_shared_event::event::{EventPublisher, ImMessageEventPayload};
 use uuid::Uuid;
 
 use crate::im_service as svc;
@@ -337,6 +342,7 @@ pub async fn send_message(
     State(_db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
+    Extension(publisher): Extension<Option<Arc<EventPublisher>>>,
     Path(id): Path<String>,
     Json(payload): Json<serde_json::Value>,
 ) -> Json<serde_json::Value> {
@@ -383,7 +389,89 @@ pub async fn send_message(
     )
     .await
     {
-        Ok(v) => ok(v, "发送成功"),
+        Ok(msg) => {
+            // 提交后发布 ImMessageEvent(op=sent)；事件失败入重试队列，不回滚写库主路径。
+            let event_payload = ImMessageEventPayload {
+                tenant_id: Some(c.tenant_id),
+                op: "sent".to_string(),
+                room_id: msg.room_id,
+                message_id: msg.message_id,
+                sender_id: msg.sender_id,
+                sender_name: msg.sender_name,
+                content: msg.content,
+                message_type: msg.message_type,
+                created_at: msg.created_at,
+                reader_id: None,
+            };
+            crate::im_event::publish_im_message(&publisher, event_payload);
+            ok(msg.json, "发送成功")
+        }
+        Err(e) => fail(e),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct InternalAccessQuery {
+    pub user_id: String,
+}
+
+/// 内部端点：校验某用户是否为房间成员（D3/W4-IM 路径 A，供 unified-core WS 订阅鉴权回调）。
+///
+/// 挂在 public 路由（不经 JWT / 租户中间件），由本 handler 自包含校验：
+/// - `X-Internal-Token` 共享密钥（fail-closed，未配置即拒）；
+/// - `X-Tenant-ID` 显式租户；
+/// 只读 `im_room_members`，响应 `{ member, role }`，不透传成员名单。
+pub async fn internal_room_access(
+    State(db): State<Db>,
+    headers: HeaderMap,
+    Path(room_id_raw): Path<String>,
+    Query(q): Query<InternalAccessQuery>,
+) -> Json<serde_json::Value> {
+    if !verify_internal_token(&headers) {
+        tracing::warn!("[communication] 内部访问校验拒绝：缺少或错误的 X-Internal-Token");
+        return fail((401, "内部接口要求有效的 X-Internal-Token".to_string()));
+    }
+    let tenant_id = headers
+        .get("x-tenant-id")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|t| Uuid::parse_str(t.trim()).ok());
+    let Some(tenant_id) = tenant_id else {
+        return fail((400, "缺少合法租户标识 X-Tenant-ID".to_string()));
+    };
+    let room_id = match svc::parse_uuid("聊天室 ID", &room_id_raw) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+    let user_id = match svc::parse_uuid("user_id", &q.user_id) {
+        Ok(v) => v,
+        Err(e) => return fail(e),
+    };
+
+    let mut scope = match db.scope_read_for_tenant(tenant_id).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("[communication] 内部访问校验打开租户读作用域失败: {}", e);
+            return fail((500, "数据库操作失败".to_string()));
+        }
+    };
+
+    let role: Result<Option<String>, (u16, String)> = sqlx::query_scalar(
+        "SELECT role FROM communication.im_room_members WHERE room_id = $1 AND user_id = $2",
+    )
+    .bind(room_id)
+    .bind(user_id)
+    .fetch_optional(&mut scope)
+    .await
+    .map_err(|e| {
+        tracing::error!("[communication] 内部成员校验查询失败: {}", e);
+        (500, "数据库操作失败".to_string())
+    });
+
+    match role {
+        Ok(role) => ok(
+            serde_json::json!({ "member": role.is_some(), "role": role }),
+            "查询成功",
+        ),
         Err(e) => fail(e),
     }
 }

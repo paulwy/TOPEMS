@@ -399,6 +399,18 @@ pub async fn list_messages(
     Ok(json!({ "items": items, "messages": items, "total": total }))
 }
 
+/// 发送消息的结构化结果：既有下发 JSON + 构造 IM 事件所需的强类型字段。
+pub struct SentMessage {
+    pub json: Value,
+    pub message_id: Uuid,
+    pub room_id: Uuid,
+    pub sender_id: Option<Uuid>,
+    pub sender_name: Option<String>,
+    pub content: String,
+    pub message_type: String,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+}
+
 pub async fn send_message(
     conn: &mut PgConnection,
     tenant_id: Uuid,
@@ -407,7 +419,7 @@ pub async fn send_message(
     sender_name: Option<&str>,
     content: &str,
     message_type: &str,
-) -> ImResult<Value> {
+) -> ImResult<SentMessage> {
     let row = sqlx::query(
         "INSERT INTO communication.im_messages
              (tenant_id, room_id, sender_id, sender_name, content, message_type)
@@ -428,7 +440,27 @@ pub async fn send_message(
         .execute(&mut *conn)
         .await
         .map_err(db_err)?;
-    Ok(message_json(&row))
+
+    let message_id: Uuid = row.try_get("id").map_err(db_err)?;
+    let room_id: Uuid = row.try_get("room_id").map_err(db_err)?;
+    let sender_id: Option<Uuid> = row.try_get("sender_id").ok().flatten();
+    let sender_name: Option<String> = row.try_get("sender_name").ok().flatten();
+    let content: String = row.try_get("content").map_err(db_err)?;
+    let message_type: String = row
+        .try_get("message_type")
+        .unwrap_or_else(|_| "text".to_string());
+    let created_at: chrono::DateTime<chrono::Utc> = row.try_get("created_at").map_err(db_err)?;
+
+    Ok(SentMessage {
+        json: message_json(&row),
+        message_id,
+        room_id,
+        sender_id,
+        sender_name,
+        content,
+        message_type,
+        created_at,
+    })
 }
 
 pub async fn update_message(

@@ -1,7 +1,7 @@
 use axum::{
     body::Body,
     extract::State,
-    http::{header, Request},
+    http::{header, HeaderMap, Request},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -689,12 +689,18 @@ pub fn verify_message_signature(message: &str, signature: &str, secret: &str) ->
 /// 服务间内部端点共享密钥校验：`INTERNAL_API_TOKEN` 与请求头 `X-Internal-Token` 常量时间比较。
 /// 环境变量缺失 / 空串一律视为未配置 → 拒绝。
 fn internal_token_matches(req: &Request<Body>) -> bool {
+    verify_internal_token(req.headers())
+}
+
+/// 公开复用：校验请求头携带的 `X-Internal-Token` 是否匹配 `INTERNAL_API_TOKEN`。
+/// 供挂在 auth_middleware 之外（public 路由）、需自包含校验的内部端点使用；
+/// 环境变量缺失 / 空串一律 fail-closed 拒绝。
+pub fn verify_internal_token(headers: &HeaderMap) -> bool {
     let expected = std::env::var("INTERNAL_API_TOKEN").unwrap_or_default();
     if expected.is_empty() {
         return false;
     }
-    let got = req
-        .headers()
+    let got = headers
         .get("x-internal-token")
         .and_then(|v| v.to_str().ok())
         .unwrap_or_default();

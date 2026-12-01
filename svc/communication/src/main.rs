@@ -16,6 +16,7 @@ where
 }
 
 mod im;
+mod im_event;
 mod im_location;
 mod im_service;
 mod mail;
@@ -30,7 +31,7 @@ async fn main() -> anyhow::Result<()> {
         port: 8084,
         port_env_var: Some("COMMUNICATION_PORT"),
         max_db_connections: 20,
-        enable_events: false,
+        enable_events: true,
         enable_rls: true,
         enable_request_context: true,
         api_prefix: "/api/communication",
@@ -330,12 +331,46 @@ async fn main() -> anyhow::Result<()> {
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
         ))
+        // 事件发布器经 Extension 下发给业务 handler（State 仍为 Db，最小侵入）；
+        // 事件总线未启用 / 初始化失败时为 None，handler 静默跳过发布。
+        .layer(axum::Extension(ctx.event_publisher.clone()))
         // 个人类路由仅需认证；管理类路由在各自的 MethodRouter 上挂 admin_only。
         .with_state(db.clone());
 
-    let public_routes = Router::new().route("/health", get(health_handler));
+    // 内部访问校验端点（D3 路径 A）：不经 JWT / 租户中间件，handler 自校验
+    // X-Internal-Token + X-Tenant-ID；挂 public 路由根路径，不套 api_prefix。
+    let internal_routes = Router::new()
+        .route(
+            "/api/internal/im/rooms/{id}/access",
+            get(im::internal_room_access),
+        )
+        .with_state(db.clone());
+
+    let public_routes = Router::new()
+        .route("/health", get(health_handler))
+        .merge(internal_routes);
 
     let app = build_application(&ctx, &config, public_routes, protected_routes, None);
+
+    // D6：事件发布重试后台任务——周期扫描 Redis ZSET 到期项重发，成功 ZREM。
+    // IM 事件为 typed 通道（存完整 payload 直重发），无 searchable 重建需求，闭包返回 None。
+    {
+        let publisher = ctx.event_publisher.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(15));
+            loop {
+                tick.tick().await;
+                if let Some(ref publisher) = publisher {
+                    topems_shared_event::event::commit_retry::run_relay(
+                        "communication",
+                        publisher,
+                        |_et: &str, _eid: uuid::Uuid| async move { None },
+                    )
+                    .await;
+                }
+            }
+        });
+    }
 
     run(app).await?;
     Ok(())
