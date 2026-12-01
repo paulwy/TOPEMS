@@ -220,10 +220,11 @@
         "svc/unified-core/src/modules/engagement/handlers.rs": ["flow.core_comments", "flow.core_favorites"],
         "svc/unified-core/src/modules/flow/task.rs": ["iam.users"],
         "svc/unified-core/src/modules/flow/instance.rs": ["iam.users"],
+        "svc/unified-core/src/modules/flow/template.rs": ["flow.core_workflow_templates"],
         "svc/unified-core/src/routes/business_tools/database_permission_store.rs": ["iam.tenant_permissions", "iam.tool_permissions"]
       },
       "allow_notes": {
-        "flow": "通用评论/收藏权威表在 flow schema（P4 已删除 public.core_comments / public.core_favorites 影子表，见 20261105210000_p4a3_drop_15_remaining_shadows.sql）；仅 engagement/handlers.rs 逐表放行，调用点均包 only_own_schema_query!(\"unified-core\", ..., \"flow\")。",
+        "flow": "通用评论/收藏权威表在 flow schema（P4 已删除 public.core_comments / public.core_favorites 影子表，见 20261105210000_p4a3_drop_15_remaining_shadows.sql）；仅 engagement/handlers.rs 逐表放行，调用点均包 only_own_schema_query!(\"unified-core\", ..., \"flow\")。流程模板 flow.core_workflow_templates 自 2026-11-30 由 stub 接真（真实读写 + 租户 RLS），按文件逐表放行到 flow/template.rs。",
         "iam": "IAM 模块宿主（svc/unified-core/src/modules/iam/**）：iam.users 是身份权威表，iam.positions/user_positions/position_*/resource_permissions 由 database/init/06_iam_schema.sql 定义；business_tools 权限存储显式读写 iam.tenant_permissions / iam.tool_permissions（public 无 tool_permissions，tenant_permissions 仅为影子表）。按文件逐表放行，不再整服务 allow iam。Node 门禁 EXTRA_OWNED_SCHEMAS 已把 iam 视为 unified-core 自有 schema。"
       }
     },

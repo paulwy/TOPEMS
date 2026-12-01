@@ -34,6 +34,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 WEB_API_DIR = REPO_ROOT / "apps" / "web" / "src" / "api"
 WEB_SRC_DIR = REPO_ROOT / "apps" / "web" / "src"
 RUNTIME = REPO_ROOT / "apps" / "web" / "src" / "config" / "runtime.ts"
+# 与 scripts/ci/api-contract.mjs 共用的缺口豁免表（一份真相源，避免两个门禁一绿一红）
+SHARED_ALLOWLIST = REPO_ROOT / "scripts" / "ci" / "api-contract-missing-allowlist.json"
 
 # ─── nest 挂载白名单（实测锚点 2026-10-21：BFF 200/308 确认已挂载） ────────
 # 这些 svc 的路由经 .nest() 挂载（extract-live-routes 的 .route() 正则盲区），
@@ -108,6 +110,25 @@ KNOWN_UNMOUNTED_ENDPOINTS = {
     # 协作机开发中，2026-10-29 登记，实现后移除）
     ("erp", "/api/erp/consolidation/reports/submit-report"),
 }
+
+
+def load_shared_allowlist() -> dict[tuple[str, str], str]:
+    """读取与 api-contract.mjs 共用的豁免表：{(METHOD, 归一化路径): reason}。
+
+    归一化口径与 api-contract.mjs 的 stubKey 一致：`{xxx}` 折叠为 `*`，
+    method 大写。这样同一份 JSON 在两个门禁里命中同一批端点。
+    """
+    try:
+        doc = json.loads(SHARED_ALLOWLIST.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    out: dict[tuple[str, str], str] = {}
+    for item in doc.get("knownGaps", []):
+        method = str(item.get("method", "")).upper()
+        path = norm(str(item.get("path", "")))
+        if method and path:
+            out[(method, path)] = str(item.get("reason", ""))
+    return out
 
 
 def load_frontend_base_map() -> dict[str, str]:
@@ -250,6 +271,8 @@ def run(fail_on_gap: bool = True, as_json: bool = False, strict: bool = False) -
     eps, dead = filter_dead_wrappers(eps_all)
 
     gaps: list[dict] = []
+    allowlisted = 0
+    allow = load_shared_allowlist()
     checked = 0
     for e in eps:
         svc, base, method, path, file, line, kind = e[:7]
@@ -269,15 +292,18 @@ def run(fail_on_gap: bool = True, as_json: bool = False, strict: bool = False) -
         if not strict and (svc, full) in KNOWN_UNMOUNTED_ENDPOINTS:
             continue  # 已知开发缺口登记（后端实现后须移除）
         if not (cands & back):
+            if (method.upper(), full) in allow:
+                allowlisted += 1
+                continue  # 共用豁免表已登记（实现后从 JSON 删除，门禁自动恢复守护）
             gaps.append({
                 "svc": svc, "method": method, "path": real_base + path,
                 "full": full, "file": file, "line": line, "kind": kind,
             })
 
     if as_json:
-        print(json.dumps({"checked": checked, "filtered_dead": dead, "gaps": gaps}, ensure_ascii=False, indent=1))
+        print(json.dumps({"checked": checked, "filtered_dead": dead, "allowlisted": allowlisted, "gaps": gaps}, ensure_ascii=False, indent=1))
     else:
-        print(f"[contract-gate] 前端端点 {checked} 条 / 后端路由 {len(back)} 条 / 缺口 {len(gaps)} 条（调用面过滤豁免 {dead} 条死封装）")
+        print(f"[contract-gate] 前端端点 {checked} 条 / 后端路由 {len(back)} 条 / 缺口 {len(gaps)} 条（调用面过滤豁免 {dead} 条死封装，共用白名单豁免 {allowlisted} 条）")
         for g in gaps[:40]:
             print(f"  GAP  {g['svc']:12} {g['method']:6} {g['full'][:70]:70} | {g['file']}:{g['line']}")
         if gaps:

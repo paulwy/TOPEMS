@@ -95,6 +95,1561 @@
       "method": "POST",
       "path": "/api/monitor/alerts/test",
       "reason": "“发送测试告警”需要通知渠道（邮件/IM）打桩与回调验证，未实现"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/governance/analyze",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/governance/suggestions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/governance/entity/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/governance/apply/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/governance/dismiss/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/governance/models",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/governance/train/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/matching/rule",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/matching/rules",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/matching/entities",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/matching/results",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/matching/review/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/matching/confirm/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/matching/reject/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/matching/stats",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/classifier",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/classifiers",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/classify/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/classification/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/classification/categories/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/classification/review/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v59/classification/stats",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v59/classifier/rules/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/products",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/products",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/products/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/subscribe",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/subscriptions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/subscriptions/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v55/subscriptions/{}/cancel",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v55/subscriptions/{}/upgrade",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/usage/record",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/usage/summary",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/bill/generate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/billing",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/rate-cards",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/rate-cards",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v55/billing/{}/mark-paid",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/sla/configure",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/sla/measure",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/sla/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/sla/history",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/sla/penalty",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v55/sla/incident",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/sla/incidents",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v55/sla/report",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/metadata",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/metadata/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/metadata",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v60/metadata/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v60/metadata/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/assets/{}/columns",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v66/assets/{}/columns",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PATCH",
+      "path": "/mdm-v66/assets/bulk",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/assets/bulk-delete",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/assets/import",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/assets/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/lineage",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/{}/upstream",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/{}/downstream",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/lineage/column",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/lineage/refresh",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v66/tags/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v66/tags/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/assets/{}/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v66/assets/{}/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/categories",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/categories/tree",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/categories",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v66/categories/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v66/categories/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v66/maps",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/maps/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/maps",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v66/maps/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v66/maps/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/maps/{}/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/metadata/search",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/search/suggestions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/metadata/stats",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/dashboard/recent",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v66/dashboard/orphans",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lineage/graph",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/graph/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lineage/path",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/{}/impact",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/dashboard",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lineage/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lifecycle/{}/stage",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lifecycle/{}/transition",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lifecycle/{}/history",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lifecycle/policy",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lifecycle/policies",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lifecycle/auto-transition",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v60/lifecycle/dashboard",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/lifecycle/bulk",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/metadata/{}/attribute",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v60/metadata/tag",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/recovery/point",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/recovery/points",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/recovery/restore",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/recovery/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/recovery/plan",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/recovery/plan/execute",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/recovery/plan/{}/progress",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/recovery/test",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/continuity/plan",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/continuity/plans",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/continuity/plan/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v56/continuity/plan/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/continuity/plan/{}/test",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/continuity/impact",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/continuity/score",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/replication",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/replication/start",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/replication/stop",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/dr/replication/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/failover",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/failover/{}/complete",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/dr/failover/history",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v56/dr/switch",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v56/dr/region-health",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/maturity/assess",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/maturity/assessment",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/maturity/scores",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/maturity/improvement-plan",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/maturity/progress",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/maturity/history",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/maturity/benchmark",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/workflow",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/workflow/{}/start",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/workflow/{}/advance",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/workflow/{}/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/workflows",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/workflow/templates",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/workflow/step/{}/approve",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/workflow/step/{}/reject",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/data-product",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/data-product/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/data-products",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/mdm-v58/data-product/{}/contract",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/data-product/{}/contract/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v58/data-product/{}/expose",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/data-product/{}/consumers",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v58/data-product/{}/lineage",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/kg-v53/nodes",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/kg-v53/edges",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/subgraph/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/path",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/similar/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/recommendations/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/kg-v53/interactions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/kg-v53/assets",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/assets",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/assets/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/kg-v53/assets/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/kg-v53/categories",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/register",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/graph",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/upstream/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/downstream/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/delete",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/impact/analyze",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/impact/report/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/impact/simulate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/impact/scope",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/propagate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/propagation/rules",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/propagation/rules",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/lineage-v52/propagation/log",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/lineage-v52/propagation/rollback",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/materials",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/materials/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/master-data/materials",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/master-data/materials/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/master-data/materials/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/uoms",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/uoms/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/master-data/uoms",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/master-data/uoms/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/master-data/uoms/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/samples",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/master-data/samples/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/master-data/samples",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/master-data/samples/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/master-data/samples/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/dashboard",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/checks",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/checks/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/checks",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/rules",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/rules",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/rules/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/quality-v51/rules/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/quality-v51/rules/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/score",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/auto-fix/run",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/auto-fix/actions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/auto-fix/actions/{}/revert",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/auto-fix/history",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/auto-fix/workflow",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/ai/suggest",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/ai/suggestions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/ai/suggestions/{}/approve",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/ai/suggestions/{}/reject",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/quality-v51/ai/insights",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/quality-v51/ai/predict",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/schema-registry/schemas",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/schema-registry/schemas/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/schema-registry/schemas",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/schema-registry/schemas/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/schema-registry/schemas/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/schema-registry/schemas/{}/data",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/schema-registry/schemas/{}/data/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/schema-registry/schemas/{}/data",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/schema-registry/schemas/{}/data/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/schema-registry/schemas/{}/data/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/graph/node",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/graph/edge",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/graph/neighbors/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/graph/community/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/graph/path",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/graph/subgraph",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/graph/embeddings",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/graph/communities",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/search/index",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/search/semantic",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/search/hybrid",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/search/reindex",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/search/stats",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v57/search/index/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v57/tag/apply",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/tags/entity/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v57/tag/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/tags",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v57/tags/suggest",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/supplier-categories",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/suppliers",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/suppliers/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/suppliers",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PATCH",
+      "path": "/suppliers/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/suppliers/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/version/snapshot",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/version/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/version/diff",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/version/restore",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/version/history/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/version/branch",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/version/merge",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/audit/log",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/audit/user/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/audit/entity/{}/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/audit/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/audit/compliance",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/permissions/grant",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v54/permissions/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/permissions/check",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/permissions/user/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/mdm-v54/permissions/resource",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/roles",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/mdm-v54/roles/assign",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/mdm-v54/roles/revoke",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/categories",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/marketplace/list",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/plugins/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/plugins/{}/versions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/plugins/{}/reviews",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/plugins/{}/reviews",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/marketplace/list",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/plugins/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/my/plugins/{}/install",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/my/plugins/{}/uninstall",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/my/plugins/{}/activate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/my/plugins/{}/deactivate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/plugins/{}/versions",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/runtime/{}/register",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/plugin/runtime/{}/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/runtime/{}/status",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/runtime/{}/unregister",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/plugins/{}/updates",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/plugins/{}/rollback/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/updates/check-all",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/{}/install",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/{}/uninstall",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/{}/enable",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/{}/disable",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/{}/plugins/{}/uninstall",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/tenant/{}/plugins/{}/activate",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/dev/plugins",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/dev/plugins/{}/publish",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugin/dev/plugins/{}/unpublish",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/api/plugin/dev/plugins/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugin/navigation-config",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/dict/dict-types",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/dict/dict-types/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/dict/dict-types",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/dict/dict-types/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/dict/dict-types/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/dict/dict-types/{}/items",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/dict/dict-items/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/dict/dict-items",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "PUT",
+      "path": "/dict/dict-items/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "DELETE",
+      "path": "/dict/dict-items/{}",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "POST",
+      "path": "/dict/dict-items/batch",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
+    },
+    {
+      "method": "GET",
+      "path": "/dict/dict-types/{}/items/export",
+      "reason": "mdm-v59/v55/v66 治理与资产目录模块：前端页面已挂模块配置入口（module-configs/master/config.ts），后端端点未实现；逐条补齐或下线页面二选一，见遗留问题总清单 §8.67"
     }
   ]
 }
