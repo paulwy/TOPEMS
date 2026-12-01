@@ -87,9 +87,17 @@ async fn main() -> anyhow::Result<()> {
     //   3. `POST /api/plugin/plugins/{code}/reviews` 依赖 `Extension<Claims>`，在无鉴权层
     //      永远不会被注入 → 必然 500，是坏路由而非可用能力。
     //
-    // 独立进程的其余 52 条业务路由经 build_application 的 `nest("/api", …)` 后实际落在
-    // `/api/api/plugin/*`（create_routes 内已自带 `/api/plugin` 前缀），前端与网关都打不到，
-    // 该形态已被 BFF 接管，此处不自欺地保留。详见遗留清单 §8「plugin-registry 双形态残留」。
+    // 独立进程的 58 条业务路由：2026-12-01 已把 create_routes() 内的路径改成相对形式
+    // （`/plugin/...`），经 build_application 的 `nest("/api", …)` 后落在 `/api/plugin/*`，
+    // 与 BFF(:8099) 同一对外路径。此前 create_routes 自带 `/api/plugin` 前缀，nest 后变成
+    // `/api/api/plugin/*`，前端与网关都打不到。
+    //
+    // 实测（本进程 127.0.0.1:8096）：
+    //   GET /api/plugin/marketplace      → 401（路由存在，需 JWT）
+    //   GET /api/api/plugin/marketplace  → 404（双前缀已消失）
+    //   GET /api/plugin/health           → 200
+    // 注意：改的是「路由注册」，handler 上 `#[utoipa::path(path = "/api/plugin/...")]`
+    // 是 OpenAPI 里的对外路径，保持不变。
     let stateful_public = Router::new()
         .route("/health", get(health))
         .route("/api/plugin/health", get(health))
