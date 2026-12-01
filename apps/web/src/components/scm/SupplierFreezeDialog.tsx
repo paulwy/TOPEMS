@@ -40,6 +40,7 @@ import { useTranslation } from 'react-i18next';
 import FreezeDispositionDialog from './FreezeDispositionDialog';
 import FreezeReviewDialog from './FreezeReviewDialog';
 import SwitchSupplierDialog from './SwitchSupplierDialog';
+import SupplierBlockAuditDialog from './SupplierBlockAuditDialog';
 
 interface SupplierFreezeDialogProps {
   open: boolean;
@@ -96,6 +97,8 @@ export default function SupplierFreezeDialog({
   const [dispTarget, setDispTarget] = useState<FreezeRow | null>(null);
   const [reviewTarget, setReviewTarget] = useState<FreezeRow | null>(null);
   const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
+  // T108：冻结/拉黑期间被拦下来的下单记录
+  const [blockOpen, setBlockOpen] = useState(false);
   // T106：解冻前体检——还有没收口的资质催办就先拦一下
   const [check, setCheck] = useState<UnfreezeCheck | null>(null);
   const [checkLoading, setCheckLoading] = useState(false);
@@ -298,6 +301,14 @@ export default function SupplierFreezeDialog({
             {t('scm.supplier_freeze.k3')}
           </Button>
           <Box sx={{ flex: 1 }} />
+          <Button
+            size='small'
+            color='inherit'
+            startIcon={<Shield size={16} />}
+            onClick={() => setBlockOpen(true)}
+          >
+            {t('scm.block_audit.k0')}
+          </Button>
           <Button
             size='small'
             startIcon={<RefreshCw size={16} />}
@@ -728,6 +739,8 @@ export default function SupplierFreezeDialog({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <SupplierBlockAuditDialog open={blockOpen} onClose={() => setBlockOpen(false)} />
 
       {/* 冻结历史 */}
       <Dialog open={mode === 'history'} onClose={() => setMode(null)} maxWidth='sm' fullWidth>

@@ -365,16 +365,37 @@ pub async fn create_order(
         ));
     };
 
+    // T108：拦下来这件事本身也要留痕，谁想给冻着的供应商下单、本来要下多少钱
+    let requester_id = claims.sub.parse::<Uuid>().ok();
+    let requester_name = claims.username.clone();
+    let want_amount = req
+        .total_amount
+        .and_then(|v| v.to_string().parse::<f64>().ok());
+    let mut blocked_message: Option<String> = None;
+
     // T90：供应商处于暂停下单/拉黑状态时，先把单拦下来，别等对完账才发现不该下
     match super::supplier_freeze::active_block(&mut *txn, supplier_id).await {
         Ok(Some(block)) => {
             let reason = block.reason.as_deref().unwrap_or("未填写原因");
-            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            let message = format!(
                 "供应商已被冻结（{}，自 {} 起）：{}，如需继续采购请先在供应商冻结台账解冻",
                 block.level,
                 block.frozen_on.format("%Y-%m-%d"),
                 reason
-            )));
+            );
+            let _ = super::supplier_block_audit::record(
+                &mut *txn,
+                tenant_bind,
+                supplier_id,
+                "freeze",
+                Some(&block.level),
+                &message,
+                requester_id,
+                &requester_name,
+                want_amount,
+            )
+            .await;
+            blocked_message = Some(message);
         }
         Ok(None) => {}
         Err(e) => {
@@ -383,29 +404,54 @@ pub async fn create_order(
     }
 
     // T97：黑名单里还在生效的，一样不许下单——冻结是临时的，拉黑是明确禁止
-    match super::supplier_blacklist::active_block(&mut *txn, supplier_id).await {
-        Ok(Some(block)) => {
-            let level = if block.severity == "hard" {
-                "硬拉黑"
-            } else {
-                "软拉黑"
-            };
-            let tail = block
-                .effective_to
-                .map(|d| format!("，到期日 {}", d))
-                .unwrap_or_default();
-            return ApiResponse::from(TopemsError::ValidationFailed(format!(
-                "供应商在{}名单中（{}）{}：{}，如需继续采购请先在黑名单台账解除",
-                level,
-                block.category,
-                tail,
-                block.reason.as_deref().unwrap_or("未填写原因")
-            )));
+    if blocked_message.is_none() {
+        match super::supplier_blacklist::active_block(&mut *txn, supplier_id).await {
+            Ok(Some(block)) => {
+                let level = if block.severity == "hard" {
+                    "硬拉黑"
+                } else {
+                    "软拉黑"
+                };
+                let tail = block
+                    .effective_to
+                    .map(|d| format!("，到期日 {}", d))
+                    .unwrap_or_default();
+                let message = format!(
+                    "供应商在{}名单中（{}）{}：{}，如需继续采购请先在黑名单台账解除",
+                    level,
+                    block.category,
+                    tail,
+                    block.reason.as_deref().unwrap_or("未填写原因")
+                );
+                let _ = super::supplier_block_audit::record(
+                    &mut *txn,
+                    tenant_bind,
+                    supplier_id,
+                    "blacklist",
+                    Some(block.severity.as_str()),
+                    &message,
+                    requester_id,
+                    &requester_name,
+                    want_amount,
+                )
+                .await;
+                blocked_message = Some(message);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                tracing::error!("校验供应商黑名单失败: {}", e);
+            }
         }
-        Ok(None) => {}
-        Err(e) => {
-            tracing::error!("校验供应商黑名单失败: {}", e);
+    }
+
+    if let Some(message) = blocked_message {
+        // 拦截事件要留下来：先提交，再抛错，否则整笔事务回滚把记录也带走了
+        if let Some(t) = guard.take() {
+            if let Err(e) = t.commit().await {
+                tracing::error!("提交拦截留痕失败: {}", e);
+            }
         }
+        return ApiResponse::from(TopemsError::ValidationFailed(message));
     }
 
     if let Some(contract_id) = req.contract_id {
