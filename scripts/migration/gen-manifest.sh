@@ -172,8 +172,32 @@ open(p, 'w', encoding='utf-8').write(s)
 PYEOF
   st_case "重复登记" "$st_root/dup" 1 "duplicate="
 
+  # 7) 已退役：登记文件被移入 retired/（有意归档，仍可审计），不计缺失
+  st_setup "$st_root/retired" "20260101000009"
+  mkdir -p "$st_root/retired/mig/retired"
+  mv "$st_root/retired/mig/20260101000001_a.sql" "$st_root/retired/mig/retired/"
+  st_case "退役归档放行" "$st_root/retired" 0 "retired_archived=1"
+
+  # 8) disposition: excluded（定向迁移，从不进 prod）且磁盘无文件，不计缺失
+  st_setup "$st_root/excluded" "20260101000009"
+  rm -f "$st_root/excluded/mig/20260101000001_a.sql"
+  python3 - "$st_root/excluded/manifest.yaml" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read().replace("disposition: applied", "disposition: excluded")
+open(p, 'w', encoding='utf-8').write(s)
+PYEOF
+  st_case "定向排除放行" "$st_root/excluded" 0 "excluded_absent=1"
+
+  # 9) 反证：retired/ 里存在文件但版本对不上 —— 豁免只能按版本命中，不得按目录整体放行
+  st_setup "$st_root/retired_mis" "20260101000009"
+  mkdir -p "$st_root/retired_mis/mig/retired"
+  rm -f "$st_root/retired_mis/mig/20260101000001_a.sql"
+  printf -- '-- z\n' > "$st_root/retired_mis/mig/retired/20260101000099_z.sql"
+  st_case "退役目录不误放行" "$st_root/retired_mis" 1 "missing_on_disk=1"
+
   if [[ "$st_fail" -ne 0 ]]; then exit 1; fi
-  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 未登记待应用 / 重复登记 六态"
+  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 未登记待应用 / 重复登记 / 退役归档 / 定向排除 / 退役不误放行 九态"
   exit 0
 fi
 
@@ -187,6 +211,19 @@ done < <(find "$MIG_DIR" -maxdepth 1 -type f -name '*.sql' \
            ! -name '*.backup' ! -name '*.sql.backup' ! -name '*.down.sql' -print0 \
          | LC_ALL=C sort -z) \
   | LC_ALL=C sort -t$'\t' -k1,1n -k2,2 > "$DISK_TSV"
+
+# --- 1b) retired/ 归档集合（有意移出主目录的历史迁移：文件仍可审计，但不参与部署） --
+ARCH_TSV="$TMP_DIR/archived.tsv"
+if [[ -d "$MIG_DIR/retired" ]]; then
+  find "$MIG_DIR/retired" -maxdepth 1 -type f -name '*.sql' -print0 \
+    | LC_ALL=C sort -z \
+    | while IFS= read -r -d '' f; do
+        b="$(basename "$f" .sql)"
+        printf '%s\tretired/%s\n' "${b%%_*}" "$b"
+      done > "$ARCH_TSV"
+else
+  : > "$ARCH_TSV"
+fi
 
 # --- 2) 现有 manifest 登记事实（只读解析，不做 YAML 语义推断） ----------------
 if [[ -f "$MANIFEST" ]]; then
@@ -289,11 +326,17 @@ awk -F'\t' -v anchor="$ANCHOR" '
     chk[$1] = $2; chkcount[$1]++
     next
   }
+  FILENAME == ARGV[4] {
+    # retired/ 归档集合：version -> retired 相对文件名
+    av[$1] = $2
+    next
+  }
   {
     dv[++dn] = $1; dfile[$1] = $2; dhash[$1] = $3
   }
   END {
     missing = 0; mism = 0; sumbad = 0; summiss = 0; dups = 0; sumdup = 0
+    archived = 0; excluded = 0
     unp = 0; unapplied = 0
     # checksums.txt 同一路径出现多行 = 被外部重复追加；生成器本身为截断重写，不会产生
     for (i = 1; i <= sn; i++) {
@@ -306,7 +349,13 @@ awk -F'\t' -v anchor="$ANCHOR" '
       # status=superseded：文件应用后撤回、由后续版本承接的溯源登记，本就无磁盘文件，
       # 豁免磁盘文件 / checksum 比对（仍参与 duplicate 防重登记）。
       if (rst[v] == "superseded") continue
-      if (!(v in dfile)) { printf "missing_on_disk\t%s\t%s\n", v, rfile[v]; missing++ ; continue }
+      if (!(v in dfile)) {
+        # 退役豁免：文件在 retired/ 归档（有意移出，仍可审计）；或 disposition=excluded（定向迁移，从不进 prod）
+        if (v in av) { archived++; continue }
+        if (rst[v] == "excluded") { excluded++; continue }
+        printf "missing_on_disk\t%s\t%s\n", v, rfile[v]; missing++
+        continue
+      }
       if (rfile[v] != "database/migrations/" dfile[v]) {
         printf "file_mismatch\t%s\tmanifest=%s disk=%s\n", v, rfile[v], dfile[v]; mism++
       }
@@ -321,10 +370,10 @@ awk -F'\t' -v anchor="$ANCHOR" '
       if ((v + 0) > (anchor + 0)) { printf "unregistered_pending\t%s\tdatabase/migrations/%s\n", v, dfile[v]; unp++ }
       else { unapplied++ }
     }
-    printf "#SUMMARY\tregistered=%d\tdisk=%d\tanchor=%s\tmissing_on_disk=%d\tfile_mismatch=%d\tchecksum_mismatch=%d\tchecksum_missing=%d\tchecksum_duplicate=%d\tduplicate=%d\tunregistered_pending=%d\timplicit_applied=%d\n", \
-      rn, dn, anchor, missing, mism, sumbad, summiss, sumdup, dups, unp, unapplied
+    printf "#SUMMARY\tregistered=%d\tdisk=%d\tanchor=%s\tmissing_on_disk=%d\tretired_archived=%d\texcluded_absent=%d\tfile_mismatch=%d\tchecksum_mismatch=%d\tchecksum_missing=%d\tchecksum_duplicate=%d\tduplicate=%d\tunregistered_pending=%d\timplicit_applied=%d\n", \
+      rn, dn, anchor, missing, archived, excluded, mism, sumbad, summiss, sumdup, dups, unp, unapplied
   }
-' "$REG_TSV" "$SUM_TSV" "$DISK_TSV" > "$TMP_DIR/drift.tsv"
+' "$REG_TSV" "$SUM_TSV" "$DISK_TSV" "$ARCH_TSV" > "$TMP_DIR/drift.tsv"
 
 DRIFT_ITEMS="$(grep -v '^#SUMMARY' "$TMP_DIR/drift.tsv" | grep -c . || true)"
 SUMMARY="$(grep '^#SUMMARY' "$TMP_DIR/drift.tsv" | sed 's/^#SUMMARY\t//')"
