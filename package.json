@@ -116,7 +116,7 @@
       "@topems/shared-types>react": "19.2.3",
       "ip-address": "10.7.4",
       "node-forge": "1.4.3",
-      "@sentry/node>minimatch": "11.0.3",
+      "@sentry/node>minimatch": "11.0.10",
       "glob": "14.0.6",
       "vitest": "4.1.11",
       "@vitest/mocker": "4.1.12",
@@ -145,7 +145,7 @@
       "zod": "4.6.6",
       "cross-spawn": "7.1.2",
       "glob@>=13 <14": "14.0.6",
-      "minimatch@>=10 <11": "11.0.3"
+      "minimatch@>=10 <11": "11.0.10"
     }
   },
   "type": "module"
