@@ -12,6 +12,7 @@ pre-push 有 52 条门禁，但 lefthook 在第一条红处就会中止，平时
   python3 scripts/ci/run-gate-board.py --skip-heavy    # 跳过 cargo/clippy/gitleaks/迁移演练等重项
   python3 scripts/ci/run-gate-board.py --only status-  # 只跑名字含该子串的条目
   python3 scripts/ci/run-gate-board.py --json /tmp/gate-board.json --md docs/audit/gate-board.md
+  python3 scripts/ci/run-gate-board.py --selftest       # 自检 PASS/SKIP/FAIL 判定（不跑真门禁）
   python3 scripts/ci/run-gate-board.py --fail-on-skip   # 连 SKIP 都算不通过（可信度自证）
 
 退出码：0 全绿（SKIP 默认不算红）；1 有红或（--fail-on-skip 时）有跳过；--exit-zero 强制 0。
@@ -133,6 +134,30 @@ def run_one(name: str, command: str, timeout: int, force: bool = True) -> dict:
     }
 
 
+SELFTEST_CASES = [
+    # (说明, 命令, 期望状态)
+    ("门禁级 SKIP（[Gate X] 前缀）", "printf '[Gate DRIFT] SKIP 本次推送未涉及迁移\\n'", "SKIP"),
+    ("门禁级 SKIP（行首）", "printf 'SKIP 无 DSN\\n'", "SKIP"),
+    ("带 ANSI 色码的 SKIP", "printf '\\033[33m[Gate STATUS-CODE] SKIP\\033[0m 无 DSN\\n'", "SKIP"),
+    # 关键反例：子检查的 → SKIP 不能把整条判成跳过
+    ("子检查 SKIP 不算跳过", "printf 'TABLE_DEFS 契约表数: 0 → SKIP（无输入）\\nPASS 7 张表\\n'", "PASS"),
+    ("正常通过", "printf 'PASS 7 张表\\n'", "PASS"),
+    ("失败退出", "exit 1", "FAIL"),
+]
+
+
+def selftest() -> int:
+    bad = 0
+    for desc, script, expect in SELFTEST_CASES:
+        r = run_one(desc, script, 30)
+        ok = r["status"] == expect
+        print(f"[selftest] {'PASS' if ok else 'FAIL'} {desc}：期望 {expect}，实际 {r['status']}")
+        if not ok:
+            bad += 1
+    print(f"[selftest] {len(SELFTEST_CASES) - bad}/{len(SELFTEST_CASES)} 组通过")
+    return 0 if bad == 0 else 1
+
+
 def render_md(results: list[dict]) -> str:
     counts: dict[str, int] = {}
     for r in results:
@@ -156,6 +181,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-heavy", action="store_true")
     ap.add_argument("--only", default="")
+    ap.add_argument("--selftest", action="store_true", help="自检判定逻辑（不跑真门禁）")
     ap.add_argument(
         "--no-force",
         action="store_true",
@@ -175,6 +201,9 @@ def main() -> int:
         help="即使有红也退出 0（仅在需要「看完再决定」的人工巡检里用）",
     )
     args = ap.parse_args()
+
+    if args.selftest:
+        return selftest()
 
     commands = load_commands()
     if args.only:
