@@ -107,6 +107,25 @@ schema_versioning::init_schema_versioning  ←  modules/graphql_schema_builder.r
 **业务含义**：V52–V60 那批「Reserved 待业务接入」的网关/联邦/优化模块，从今天起需要重新开发才能启用；
 如果哪天要启用，从 git 历史取回对应文件 + 恢复 `pub mod` 与导入即可。
 
+## 删除后收尾（2026-12-01）
+
+删除动作本身没留下守卫：模块文件不在了，`audit-memory-store-endpoints.py --check` 只守路由层，
+`audit-portal-memory-store.py --gate` 把「减少」当 PASS——等于**谁把 `ai_ops.rs` 加回来也不会红**。这一轮补齐：
+
+| 项 | 处置 | 结果 |
+|---|---|---|
+| `scripts/ci/portal-memory-store-baseline.json` | 拆两段：`modules` = 现存 6 个 `graphql_*`；`deleted` = 已删 16 个（留原行数/锁数作指纹） | `module_count=6`、`deleted_count=16` |
+| `scripts/audit-portal-memory-store.py --gate` | 新增 `gate_verdict()`：`deleted` 里的模块文件重新出现 → FAIL（backflow） | 反向探针放回 `ai_ops.rs` → rc=1 + 恢复指引；删掉后 rc=0 |
+| 同脚本 `--selftest` | 3 态 → 6 态（+ gate 放行 / 回流 / 新增） | 6 态全 ok |
+| `scripts/ci/runtime-ddl-baseline.json` | `--update-baseline` 核销 `gateway_security.rs` 条目 | 重跑 OK，无下降项 |
+| `scripts/ci/openapi-annotation-baseline.json` | 删掉 16 模块的 32 条 `portal:<mod>:read/write` 豁免码（删前全仓校验 0 引用） | portal 条目 59→27、total 462→430；`audit_permission_consistency.py --gate` PASS（427 条已知漂移） |
+| `svc/portal/tests/{ai_ops,deployment}_v60_integration.rs` | 删除（共 901 行）——纯打 `/api/portal/aiops-v60/*`、`/api/portal/deploy-v60/*`，端点已全删 | `cargo test -p topems-portal --all-targets` rc=0 |
+| `lefthook.yml` 注释 + `scripts/dev/install-deps.sh` | 19 模块 → 6 现存 + 16 已删；`RUST_LOG` 去掉 `portal::intelligent_gateway=debug` | 注释/日志，行为不变 |
+
+**为什么不把 v60 测试改成「已删端点必须 401」**：auth 中间件先于 routing，未知路径本来就返回 401，
+这种断言对任意随机路径都成立，属于空断言。`retired_routes.rs` 之所以有效，是因为它直接对 `Router`
+断言 `has_routes`，不经过中间件，能真正区分路由是否存在。
+
 ## 复跑
 
 ```bash
