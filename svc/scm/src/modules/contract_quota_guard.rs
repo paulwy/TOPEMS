@@ -246,7 +246,7 @@ async fn quota_board(
     let mut contracts: Vec<QuotaRow> = Vec::new();
     let (mut over_count, mut watch_count, mut expired_count) = (0_i64, 0_i64, 0_i64);
     let (mut total_amount, mut used_amount) = (0.0_f64, 0.0_f64);
-    let total_contracts = rows.len() as i64;
+    let total_contracts = i64::try_from(rows.len()).unwrap_or(i64::MAX);
 
     for r in rows {
         let total: f64 = r.try_get("total_amount").unwrap_or(0.0);
@@ -526,7 +526,7 @@ async fn detach_contract(
         Ok(rows) => rows,
         Err(e) => return ApiResponse::from(TopemsError::internal("解挂失败", e)),
     };
-    let detached = updated.len() as i64;
+    let detached = i64::try_from(updated.len()).unwrap_or(i64::MAX);
     let amount: f64 = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
         "scm",
         "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM scm.purchase_orders WHERE id = ANY($1)"
