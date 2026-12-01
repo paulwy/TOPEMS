@@ -15,12 +15,12 @@ const i18nMap = vi.hoisted(
       'pages.alarm_list.k0': '实时报警',
       'pages.alarm_list.k1': '当前无报警，运行平稳',
       'pages.alarm_list.k2': '最近 {{count}} 条',
-      'pages.equipment_status_panel.k0': '运行 ',
-      'pages.equipment_status_panel.k1': '维护 ',
-      'pages.equipment_status_panel.k2': '故障 ',
-      'pages.equipment_status_panel.k3': '设备运行状态',
-      'pages.equipment_status_panel.k4': '合计',
-      'pages.equipment_status_panel.k5': '台',
+      'mes.equipment_status.title': '设备状态',
+      'mes.equipment_status.total_prefix': '共',
+      'mes.equipment_status.total_suffix': '台设备',
+      'mes.equipment_status.running': '运行 ',
+      'mes.equipment_status.maintenance': '维护 ',
+      'mes.equipment_status.fault': '故障 ',
       'pages.work_station_utilization_card.k0': '工站利用率',
       'pages.work_station_utilization_card.k1': '暂无工站数据',
       'pages.work_station_utilization_card.k2': '活跃工单',
@@ -256,7 +256,7 @@ describe('ProductionDashboard components', () => {
         />
       );
 
-      expect(screen.getByText('设备运行状态')).toBeInTheDocument();
+      expect(screen.getByText('设备状态')).toBeInTheDocument();
       expect(screen.getByRole('progressbar')).toBeInTheDocument();
     });
 
@@ -268,7 +268,7 @@ describe('ProductionDashboard components', () => {
         />
       );
 
-      expect(screen.getByText('合计 11 台')).toBeInTheDocument();
+      expect(screen.getByText('共 11 台设备')).toBeInTheDocument();
       expect(screen.getByText('运行 5')).toBeInTheDocument();
       expect(screen.getByText('维护 2')).toBeInTheDocument();
       expect(screen.getByText('故障 1')).toBeInTheDocument();
