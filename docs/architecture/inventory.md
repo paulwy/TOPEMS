@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-11-30（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-01（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
@@ -12,10 +12,10 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1058 / 456 |
-| 数据库迁移 active / drills / retired | 951 / 15 / 18 |
-| 后端 Rust 源文件 | 1631 |
-| docs Markdown / 一级目录 | 1217 / 24 |
+| 前端路由 / 导航项 | 1068 / 461 |
+| 数据库迁移 active / drills / retired | 967 / 23 / 18 |
+| 后端 Rust 源文件 | 1663 |
+| docs Markdown / 一级目录 | 1225 / 24 |
 
 ---
 
@@ -44,16 +44,16 @@
 | 19 | portal | topems-portal | 8063 | 84 |
 | 20 | qms | topems-qms | 8050 | 45 |
 | 21 | rd | topems-rd | 8053 | 45 |
-| 22 | scm | topems-scm | 8040 | 76 |
+| 22 | scm | topems-scm | 8040 | 107 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 47 |
 | 26 | ticket | topems-ticket | 8086 | 9 |
 | 27 | tms | topems-tms | 8073 | 20 |
 | 28 | unified-core | topems-unified-core | 8000 | 158 |
-| 29 | wms | topems-wms | 8041 | 79 |
+| 29 | wms | topems-wms | 8041 | 80 |
 
-**Totals**: 29 services · 951 active migrations（全库集中，见 `database/migrations`；另有 15 个 drill、18 个 retired 于独立目录） · 1631 Rust source files
+**Totals**: 29 services · 967 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1663 Rust source files
 
 ---
 
@@ -75,7 +75,7 @@
 | 12 | gis | gis | 12 | 5 | 1 |
 | 13 | hrm | hrm | 48 | 21 | 1 |
 | 14 | iam | iam | 14 | 6 | 1 |
-| 15 | im | im | 6 | 2 | 1 |
+| 15 | im | im | 8 | 3 | 1 |
 | 16 | integration | integration | 20 | 9 | 1 |
 | 17 | lims | lims | 38 | 16 | 1 |
 | 18 | master | master | 28 | 13 | 1 |
@@ -90,14 +90,14 @@
 | 27 | qms | qms | 49 | 19 | 1 |
 | 28 | rd | rd | 42 | 17 | 1 |
 | 29 | report | report | 20 | 9 | 1 |
-| 30 | scm | scm | 48 | 23 | 1 |
+| 30 | scm | scm | 56 | 27 | 1 |
 | 31 | srm | srm | 32 | 14 | 1 |
 | 32 | ticket | ticket | 6 | 2 | 1 |
 | 33 | tms | tms | 32 | 12 | 1 |
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1058 routes · 456 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1068 routes · 461 navItems · 36 TS/TSX files
 
 ---
 
