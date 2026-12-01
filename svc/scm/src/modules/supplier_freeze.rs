@@ -138,6 +138,8 @@ pub struct FreezeRow {
     pub release_state: String,
     /// T109：预计解冻日关系 unset/overdue/today/soon/later
     pub due_state: String,
+    /// T110：近 30 天这家被拦下的下单次数
+    pub blocked_last30: i64,
 }
 
 #[derive(Debug, Serialize, Default)]
@@ -219,7 +221,10 @@ pub async fn freeze_board(
                   AND cr.status = 'open') AS open_cert_requests,
                (SELECT COUNT(*)::bigint FROM scm.supplier_certificate_requests cr
                 WHERE cr.supplier_id = r.supplier_id AND cr.deleted_at IS NULL
-                  AND cr.status = 'open' AND cr.due_date < CURRENT_DATE) AS overdue_cert_requests
+                  AND cr.status = 'open' AND cr.due_date < CURRENT_DATE) AS overdue_cert_requests,
+               (SELECT COUNT(*)::bigint FROM scm.supplier_block_events be
+                WHERE be.supplier_id = r.supplier_id AND be.deleted_at IS NULL
+                  AND be.occurred_at >= now() - interval '30 days') AS blocked_last30
         FROM scm.supplier_freeze_records r
         LEFT JOIN scm.suppliers s ON s.id = r.supplier_id
         WHERE r.tenant_id = $1::uuid AND r.deleted_at IS NULL AND r.status = 'frozen'
@@ -280,6 +285,7 @@ pub async fn freeze_board(
         let long = frozen_date.map(|d| long_frozen(d, today)).unwrap_or(false);
         let inflight_orders: i64 = row.try_get("inflight_orders").unwrap_or(0);
         let inflight_amount: f64 = row.try_get("inflight_amount").unwrap_or(0.0);
+        let blocked_last30: i64 = row.try_get("blocked_last30").unwrap_or(0);
         let open_cert_requests: i64 = row.try_get("open_cert_requests").unwrap_or(0);
         let overdue_cert_requests: i64 = row.try_get("overdue_cert_requests").unwrap_or(0);
         let state = release_state(open_cert_requests, overdue_cert_requests).to_string();
@@ -333,6 +339,7 @@ pub async fn freeze_board(
             overdue_cert_requests,
             release_state: state,
             due_state: due_state(days_to_release).to_string(),
+            blocked_last30,
         });
     }
 

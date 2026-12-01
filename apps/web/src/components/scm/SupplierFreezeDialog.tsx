@@ -97,8 +97,9 @@ export default function SupplierFreezeDialog({
   const [dispTarget, setDispTarget] = useState<FreezeRow | null>(null);
   const [reviewTarget, setReviewTarget] = useState<FreezeRow | null>(null);
   const [switchTarget, setSwitchTarget] = useState<FreezeRow | null>(null);
-  // T108：冻结/拉黑期间被拦下来的下单记录
+  // T108：冻结/拉黑期间被拦下来的下单记录；T110 从行上点进来只筛这一家
   const [blockOpen, setBlockOpen] = useState(false);
+  const [blockTarget, setBlockTarget] = useState<FreezeRow | null>(null);
   // T109：只看过了预计解冻日还没解冻的
   const [dueOnly, setDueOnly] = useState(false);
   // T106：解冻前体检——还有没收口的资质催办就先拦一下
@@ -311,7 +312,10 @@ export default function SupplierFreezeDialog({
           <Button
             size='small'
             color='inherit'
-            onClick={() => setBlockOpen(true)}
+            onClick={() => {
+              setBlockTarget(null);
+              setBlockOpen(true);
+            }}
           >
             {t('scm.block_audit.k0')}
           </Button>
@@ -504,6 +508,20 @@ export default function SupplierFreezeDialog({
                           onClick={() => openUnfreeze(row)}
                           sx={{ width: 'fit-content', cursor: 'pointer' }}
                         />
+                        {/* T110：这家一直有人想下单被拦，点开看是谁、要下多少 */}
+                        {row.blockedLast30 > 0 ? (
+                          <Chip
+                            size='small'
+                            variant='outlined'
+                            color='error'
+                            label={t('scm.supplier_freeze.k65', { n: row.blockedLast30 })}
+                            onClick={() => {
+                              setBlockTarget(row);
+                              setBlockOpen(true);
+                            }}
+                            sx={{ width: 'fit-content', cursor: 'pointer' }}
+                          />
+                        ) : null}
                       </Stack>
                     </TableCell>
                     <TableCell>
@@ -773,7 +791,15 @@ export default function SupplierFreezeDialog({
         </DialogActions>
       </Dialog>
 
-      <SupplierBlockAuditDialog open={blockOpen} onClose={() => setBlockOpen(false)} />
+      <SupplierBlockAuditDialog
+        open={blockOpen}
+        onClose={() => {
+          setBlockOpen(false);
+          setBlockTarget(null);
+        }}
+        supplierId={blockTarget?.supplierId ?? null}
+        supplierName={blockTarget?.supplierName ?? null}
+      />
 
       {/* 冻结历史 */}
       <Dialog open={mode === 'history'} onClose={() => setMode(null)} maxWidth='sm' fullWidth>

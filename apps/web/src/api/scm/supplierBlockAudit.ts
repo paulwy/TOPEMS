@@ -32,7 +32,8 @@ export interface SupplierBlockBoard {
 }
 
 export const supplierBlockAuditApi = {
-  board: async (): Promise<ApiResponse<SupplierBlockBoard>> => {
-    return apiClient.scm.get('/suppliers/block-events');
+  board: async (supplierId?: string | null): Promise<ApiResponse<SupplierBlockBoard>> => {
+    const qs = supplierId ? `?supplierId=${encodeURIComponent(supplierId)}` : '';
+    return apiClient.scm.get(`/suppliers/block-events${qs}`);
   },
 };

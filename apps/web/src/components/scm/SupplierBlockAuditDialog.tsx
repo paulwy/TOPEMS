@@ -28,6 +28,9 @@ import { useTranslation } from 'react-i18next';
 interface SupplierBlockAuditDialogProps {
   open: boolean;
   onClose: () => void;
+  /** T110：从冻结台账某一行点进来时只看这家 */
+  supplierId?: string | null;
+  supplierName?: string | null;
 }
 
 /**
@@ -37,20 +40,27 @@ interface SupplierBlockAuditDialogProps {
  * 拦了几回，没人记得。这个弹窗把拦截事件摆出来，顺带告诉业务"冻结这家的代价
  * 已经多大了"，好决定优先解冻还是干脆换供。
  */
-export default function SupplierBlockAuditDialog({ open, onClose }: SupplierBlockAuditDialogProps) {
+export default function SupplierBlockAuditDialog({
+  open,
+  onClose,
+  supplierId,
+  supplierName,
+}: SupplierBlockAuditDialogProps) {
   const { t } = useTranslation();
   const [board, setBoard] = useState<SupplierBlockBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  // 进来时默认只看带过来的这家，弹窗里可以放开
+  const [onlyId, setOnlyId] = useState<string | null>(supplierId ?? null);
 
   const summary = board?.summary;
   const items = useMemo(() => board?.items ?? [], [board]);
 
-  const load = async () => {
+  const load = async (target: string | null = onlyId) => {
     setLoading(true);
     setErrorText(null);
     try {
-      const res = await supplierBlockAuditApi.board();
+      const res = await supplierBlockAuditApi.board(target);
       setBoard(res.data ?? null);
     } catch (err) {
       setErrorText(err instanceof Error ? err.message : String(err));
@@ -61,11 +71,18 @@ export default function SupplierBlockAuditDialog({ open, onClose }: SupplierBloc
 
   useEffect(() => {
     if (open) {
+      const start = supplierId ?? null;
+      setOnlyId(start);
       setBoard(null);
-      void load();
+      void load(start);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, supplierId]);
+
+  const switchScope = (next: string | null) => {
+    setOnlyId(next);
+    void load(next);
+  };
 
   const kindLabel = (v: string) => (v === 'blacklist' ? t('scm.block_audit.k13') : t('scm.block_audit.k12'));
   const levelLabel = (v?: string | null) => {
@@ -88,8 +105,23 @@ export default function SupplierBlockAuditDialog({ open, onClose }: SupplierBloc
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Shield size={20} />
         {t('scm.block_audit.k0')}
+        {onlyId ? (
+          <Chip
+            size='small'
+            color='info'
+            variant='outlined'
+            label={t('scm.block_audit.k20', { name: supplierName ?? '' })}
+            onDelete={() => switchScope(null)}
+            sx={{ ml: 1, width: 'fit-content' }}
+          />
+        ) : null}
         <Box sx={{ flex: 1 }} />
-        <Button size='small' startIcon={<RefreshCw size={16} />} disabled={loading} onClick={() => void load()}>
+        <Button
+          size='small'
+          startIcon={<RefreshCw size={16} />}
+          disabled={loading}
+          onClick={() => void load(onlyId)}
+        >
           {t('scm.supplier_freeze.k4')}
         </Button>
       </DialogTitle>

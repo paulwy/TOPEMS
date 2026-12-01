@@ -36,6 +36,8 @@ export interface FreezeRow {
   releaseState: 'ready' | 'waiting' | 'overdue';
   /** T109：预计解冻日关系 */
   dueState: 'unset' | 'overdue' | 'today' | 'soon' | 'later';
+  /** T110：近 30 天这家被拦下的下单次数 */
+  blockedLast30: number;
 }
 
 /** T106：解冻前置体检 */

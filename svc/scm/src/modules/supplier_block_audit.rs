@@ -9,11 +9,11 @@
 //! 2. `board()` 把事件按最近 50 条列出来，并给出总量、近 30 天、涉及户数与金额汇总。
 
 use axum::{
-    extract::{Extension, State},
+    extract::{Extension, Query, State},
     routing::get,
     Router,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -126,10 +126,18 @@ pub struct BlockBoard {
     pub items: Vec<BlockEvent>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlockQuery {
+    /// T110：从冻结台账某一行点进来时只看这家
+    pub supplier_id: Option<Uuid>,
+}
+
 pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(query): Query<BlockQuery>,
 ) -> ApiResponse<BlockBoard> {
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -157,9 +165,11 @@ pub async fn board(
                COALESCE(SUM(total_amount), 0)::float8 AS amount
         FROM scm.supplier_block_events
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+          AND ($2::uuid IS NULL OR supplier_id = $2::uuid)
         "#
     ))
     .bind(tenant)
+    .bind(query.supplier_id)
     .fetch_one(&mut **txn)
     .await
     {
@@ -199,11 +209,13 @@ pub async fn board(
                to_char(occurred_at, 'YYYY-MM-DD HH24:MI') AS occurred_at
         FROM scm.supplier_block_events
         WHERE tenant_id = $1::uuid AND deleted_at IS NULL
+          AND ($2::uuid IS NULL OR supplier_id = $2::uuid)
         ORDER BY occurred_at DESC
         LIMIT 50
         "#
     ))
     .bind(tenant)
+    .bind(query.supplier_id)
     .fetch_all(&mut **txn)
     .await
     {
