@@ -536,24 +536,28 @@ const MesWorkOrderPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order_page.stat_total')}
               value={stats.total}
               icon={Factory}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k26')}
               value={stats.inProgress}
               icon={Play}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k25')}
               value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k28')}
               value={stats.completed}
               icon={CheckCircle}

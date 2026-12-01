@@ -310,24 +310,28 @@ const TenantManagementPage: React.FC = () => {
         footer={
           <div className={styles.il11}>
             <StatTile
+              loading={isLoading}
               label={t('admin.tenant_management_page.stat_total')}
               value={stats.total}
               icon={Building2}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('admin.tenant_management_page.stat_active')}
               value={stats.active}
               icon={CheckCircle}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('admin.tenant_management_page.stat_trial')}
               value={stats.trial}
               icon={Clock}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('admin.tenant_management_page.stat_expired')}
               value={stats.expired}
               icon={XCircle}

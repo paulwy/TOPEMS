@@ -522,24 +522,28 @@ const HrmEmployeeRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k10')}
               value={stats.total}
               icon={Users}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k11')}
               value={stats.active}
               icon={UserCheck}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k12')}
               value={stats.probation}
               icon={UserMinus}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k13')}
               value={formatSalary(stats.totalSalary)}
               icon={DollarSign}

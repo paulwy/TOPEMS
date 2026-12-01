@@ -510,24 +510,28 @@ const ErpSalesOrderRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.total')}
               value={stats.total}
               icon={FileText}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.confirmed')}
               value={stats.confirmed}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.shipped')}
               value={stats.shipped}
               icon={Truck}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_sales_order_redesign.stat.total_amount')}
               value={formatAmount(stats.totalAmount)}
               icon={DollarSign}

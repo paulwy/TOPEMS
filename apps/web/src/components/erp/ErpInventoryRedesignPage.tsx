@@ -501,24 +501,28 @@ const ErpInventoryRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.total_sku')}
               value={stats.totalSKU}
               icon={Package}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.low_stock')}
               value={stats.lowStock}
               icon={AlertTriangle}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.out_of_stock')}
               value={stats.outOfStock}
               icon={TrendingDown}
               accent='error'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.total_value')}
               value={formatAmount(stats.totalValue)}
               icon={Boxes}

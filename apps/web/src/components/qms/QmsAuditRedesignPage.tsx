@@ -503,24 +503,28 @@ const QmsAuditRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('qms.audit_redesign.stat_total')}
               value={stats.total}
               icon={ClipboardCheck}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.audit_redesign.tab_planned')}
               value={stats.planned}
               icon={Calendar}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.audit_redesign.tab_in_progress')}
               value={stats.inProgress}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.audit_redesign.stat_findings')}
               value={stats.totalFindings}
               icon={AlertTriangle}

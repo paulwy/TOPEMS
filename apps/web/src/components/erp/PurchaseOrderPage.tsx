@@ -473,24 +473,28 @@ const PurchaseOrderPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.total')}
               value={stats.total}
               icon={FileText}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.pending_approval')}
               value={stats.pendingApproval}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.total_amount')}
               value={formatAmount(stats.totalAmount, 'CNY')}
               icon={DollarSign}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.received')}
               value={stats.received}
               icon={Truck}

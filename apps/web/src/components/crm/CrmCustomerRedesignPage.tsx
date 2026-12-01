@@ -579,24 +579,28 @@ const CrmCustomerRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_total_customers')}
               value={stats.total}
               icon={Building2}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_active_customers')}
               value={stats.active}
               icon={Users}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_a_level_customers')}
               value={stats.aLevel}
               icon={Star}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_total_order_amount')}
               value={formatAmount(stats.totalAmount, t)}
               icon={DollarSign}

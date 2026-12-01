@@ -512,24 +512,28 @@ const CrmOpportunityRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('crm.opportunity_redesign.stat_total')}
               value={stats.total}
               icon={Target}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.opportunity_redesign.stat_pipeline')}
               value={stats.pipeline}
               icon={TrendingUp}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.opportunity_redesign.stat_pipeline_amount')}
               value={formatAmount(stats.pipelineAmount)}
               icon={DollarSign}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.opportunity_redesign.stat_won_amount')}
               value={formatAmount(stats.wonAmount)}
               icon={CheckCircle}

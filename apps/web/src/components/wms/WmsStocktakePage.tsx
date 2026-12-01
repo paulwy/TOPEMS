@@ -552,24 +552,28 @@ const WmsStocktakePage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('wms.stocktake_page.stat_total')}
               value={stats.total}
               icon={ClipboardList}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('wms.stocktake_page.status_in_progress')}
               value={stats.inProgress}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('wms.stocktake_page.status_completed')}
               value={stats.completed}
               icon={CheckCircle}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('wms.stocktake_page.stat_discrepancy')}
               value={stats.discrepancy}
               icon={AlertTriangle}

@@ -478,24 +478,28 @@ const HrmAttendanceRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('hrm.attendance_redesign_page.k10')}
               value={stats.total}
               icon={Calendar}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.attendance_redesign_page.k11')}
               value={stats.normal}
               icon={CheckCircle}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.attendance_redesign_page.k12')}
               value={stats.abnormal}
               icon={AlertTriangle}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.attendance_redesign_page.k13')}
               value={`${stats.totalOvertime}h`}
               icon={Clock}

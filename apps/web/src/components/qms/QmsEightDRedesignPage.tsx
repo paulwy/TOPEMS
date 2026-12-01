@@ -552,24 +552,28 @@ const QmsEightDRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('qms.eight_d_redesign.stat_total')}
               value={stats.total}
               icon={FileText}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.eight_d_redesign.tab_in_progress')}
               value={stats.inProgress}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.eight_d_redesign.tab_closed')}
               value={stats.closed}
               icon={CheckCircle}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.eight_d_redesign.stat_critical_open')}
               value={stats.critical}
               icon={AlertTriangle}

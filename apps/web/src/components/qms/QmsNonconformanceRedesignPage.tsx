@@ -573,24 +573,28 @@ const QmsNonconformancePage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('qms.nonconformance_redesign.stat_total')}
               value={stats.total}
               icon={AlertTriangle}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.nonconformance_redesign.stat_open')}
               value={stats.open}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.nonconformance_redesign.stat_critical')}
               value={stats.critical}
               icon={XCircle}
               accent='error'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.nonconformance_redesign.stat_resolved')}
               value={stats.resolved}
               icon={CheckCircle}

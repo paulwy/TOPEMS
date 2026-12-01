@@ -535,24 +535,28 @@ const QmsInspectionPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.stat_total')}
               value={stats.total}
               icon={ClipboardCheck}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_pending')}
               value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_in_progress')}
               value={stats.inProgress}
               icon={AlertTriangle}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_completed')}
               value={stats.completed}
               icon={CheckCircle}
