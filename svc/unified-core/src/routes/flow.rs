@@ -141,7 +141,11 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::monitor::get_logs_by_workflow),
         )
         .route(
-            "/monitor/logs/node/{id}",
+            // handler 取 `Path<(Uuid, String)>`，路由必须给两段。此前只注册一段
+            // `/node/{id}`，axum 匹配后参数个数不符直接 500「Wrong number of
+            // path arguments」，而前端调用的是两段路径（monitor.ts:122）→ 404。
+            // 两侧都拿不到数据，属接口全程不可用。
+            "/monitor/logs/node/{workflow_id}/{node_id}",
             get(modules::flow::monitor::get_logs_by_node),
         )
         .route(

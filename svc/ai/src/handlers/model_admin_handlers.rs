@@ -475,7 +475,7 @@ pub async fn get_model_config(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
     Path(model_id): Path<Uuid>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
 ) -> Json<ApiResponse<ModelConfig>> {
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -496,12 +496,16 @@ pub async fn get_model_config(
         "SELECT id, temperature::float8, max_tokens, top_p::float8, frequency_penalty::float8,
                 presence_penalty::float8, system_prompt
          FROM ai.ai_models WHERE id = $1 AND tenant_id = $2";
+    // ai.ai_models.tenant_id 是 uuid；Claims.tenant_id 是 Option<String>，直接
+    // bind 会触发 `operator does not exist: uuid = text`，整个接口 500。
+    // 与同文件 list 路径一致，统一走 get_tenant_id_from_claims 拿到 Uuid。
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let tenant_row = match sqlx::query_as::<
         _,
         (Uuid, f64, Option<i32>, f64, f64, f64, Option<String>),
     >(config_sql)
     .bind(model_id)
-    .bind(_claims.tenant_id)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await
     {

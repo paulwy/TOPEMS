@@ -1245,12 +1245,13 @@ pub async fn get_logs_by_workflow(
 #[utoipa::path(
     get,
     security(("BearerAuth" = [])),
-    path = "/api/core/flow/monitor/logs/node/{id}",
+    path = "/api/core/flow/monitor/logs/node/{workflow_id}/{node_id}",
     tag = "Auto-Backfill",
     params(
-        ("id" = String, Path, description = "id"),
+        ("workflow_id" = Uuid, Path, description = "工作流 ID"),
+        ("node_id" = String, Path, description = "节点 ID"),
     ),
-    responses((status = 200, description = "get /api/core/flow/monitor/logs/node/{id}"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "get /api/core/flow/monitor/logs/node/{workflow_id}/{node_id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_logs_by_node(
     State(state): State<AppState>,
