@@ -136,6 +136,89 @@ def check_registry_sync(failures: list[str]) -> None:
         failures.append(f"[registry-sync] audit.toml 已无对应 ignore（登记表需清理）：{', '.join(missing_in_toml)}")
 
 
+def selftest() -> int:
+    """反证四组不变量：先造一个「全部成立」的假仓库，再逐项打破。
+
+    这些断言的形态都是「全仓搜不到某个东西」——搜不到永远为真，所以必须有
+    「故意放进去一件就必须红」的证据，否则无法区分「真的零暴露」与「扫描根写错」。
+    """
+    import tempfile
+
+    global ROOT
+
+    bad: list[str] = []
+    tmp = Path(tempfile.mkdtemp(prefix="rust-inv-"))
+    old_root = ROOT
+    try:
+        (tmp / "lib").mkdir(parents=True)
+        (tmp / "vendor" / "rsa").mkdir(parents=True)
+        (tmp / ".cargo").mkdir(parents=True)
+        (tmp / "docs" / "security").mkdir(parents=True)
+        (tmp / "Cargo.toml").write_text(
+            '[workspace]\nmembers = []\n\n[patch.crates-io]\nrsa = { path = "vendor/rsa" }\n',
+            encoding="utf-8",
+        )
+        (tmp / "Cargo.lock").write_text(
+            '[[package]]\nname = "rsa"\nversion = "0.9.6"\n\n[[package]]\nname = "sqlx"\nversion = "0.8.0"\n',
+            encoding="utf-8",
+        )
+        (tmp / "lib" / "a.rs").write_text("pub fn ping() -> &'static str { \"pong\" }\n", encoding="utf-8")
+        (tmp / ".cargo" / "audit.toml").write_text('[advisories]\nignore = ["RUSTSEC-2023-0071"]\n', encoding="utf-8")
+        (tmp / "docs" / "security" / "audit-ignore-registry.md").write_text(
+            "| RUSTSEC-2023-0071 | rsa | 本地补丁 |\n", encoding="utf-8"
+        )
+
+        ROOT = tmp
+
+        def run() -> list[str]:
+            fs: list[str] = []
+            check_sqlite_off(fs)
+            check_no_ecdsa(fs)
+            check_rsa_vendored(fs)
+            check_registry_sync(fs)
+            return fs
+
+        if fs := run():
+            bad.append(f"干净假仓库被误判：{fs[:2]}")
+
+        (tmp / "lib" / "b.rs").write_text("fn f() { let _ = SqlitePool::connect(\"x\"); }\n", encoding="utf-8")
+        if not any("sqlite-off" in x for x in run()):
+            bad.append("源码出现 SqlitePool 未命中 sqlite-off")
+        (tmp / "lib" / "b.rs").unlink()
+
+        (tmp / "lib" / "c.rs").write_text("fn f() { use p256::SecretKey; }\n", encoding="utf-8")
+        if not any("no-ecdsa" in x for x in run()):
+            bad.append("直接引用 p256:: 未命中 no-ecdsa")
+        (tmp / "lib" / "c.rs").unlink()
+
+        (tmp / "Cargo.lock").write_text(
+            '[[package]]\nname = "rsa"\nversion = "0.9.6"\nsource = "registry+https://x"\n',
+            encoding="utf-8",
+        )
+        if not any("rsa-vendored" in x for x in run()):
+            bad.append("rsa 仍来自 registry 未命中 rsa-vendored")
+        (tmp / "Cargo.lock").write_text(
+            '[[package]]\nname = "rsa"\nversion = "0.9.6"\n', encoding="utf-8"
+        )
+
+        (tmp / "docs" / "security" / "audit-ignore-registry.md").write_text("| 无 | - | - |\n", encoding="utf-8")
+        if not any("registry-sync" in x for x in run()):
+            bad.append("登记表缺 ID 未命中 registry-sync")
+    finally:
+        ROOT = old_root
+        import shutil
+
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if bad:
+        print("[Gate RUST-AUDIT-INV] SELFTEST FAIL", file=sys.stderr)
+        for b in bad:
+            print(f"  - {b}", file=sys.stderr)
+        return 1
+    print("[Gate RUST-AUDIT-INV] SELFTEST PASS：干净放行 / sqlite·ecdsa·registry 版本·登记表同步 四处各命中")
+    return 0
+
+
 def main() -> int:
     failures: list[str] = []
     check_sqlite_off(failures)
@@ -155,4 +238,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())
