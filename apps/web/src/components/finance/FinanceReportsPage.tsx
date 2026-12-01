@@ -28,6 +28,7 @@ import {
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
 import type { ChartConfig, DataTable, TableColumn } from '@/components/templates/StatsPageTemplate';
 import { PageContainer } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 
 import { useTranslation } from 'react-i18next';
 
@@ -79,11 +80,6 @@ const FinanceReportsPage: React.FC = () => {
   const loading = reportsQuery.isLoading;
   const error = reportsQuery.error ? t('finance.finance_reports_page.fail') : null;
 
-  const formatCurrency = (amount?: number) => {
-    const val = amount || 0;
-    return `¥${val.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-  };
-
   const statCards = useMemo(() => {
     if (!businessOverview) return [];
 
@@ -91,28 +87,28 @@ const FinanceReportsPage: React.FC = () => {
       {
         id: 'total-assets',
         title: t('finance.finance_reports_page.stat_total_assets'),
-        value: formatCurrency(businessOverview.total_assets),
+        value: formatMoney(businessOverview.total_assets),
         icon: <DollarSign sx={{ width: 24, height: 24 }} />,
         gradient: [theme.palette.primary.dark, theme.palette.primary[800]] as [string, string],
       },
       {
         id: 'total-liabilities',
         title: t('finance.finance_reports_page.stat_total_liabilities'),
-        value: formatCurrency(businessOverview.total_liabilities),
+        value: formatMoney(businessOverview.total_liabilities),
         icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
         gradient: [theme.palette.warning.main, theme.palette.warning.dark] as [string, string],
       },
       {
         id: 'total-revenue',
         title: t('finance.finance_reports_page.stat_total_revenue'),
-        value: formatCurrency(businessOverview.total_revenue),
+        value: formatMoney(businessOverview.total_revenue),
         icon: <TrendingUp sx={{ width: 24, height: 24 }} />,
         gradient: [theme.palette.success.main, theme.palette.success.dark] as [string, string],
       },
       {
         id: 'net-profit',
         title: t('finance.finance_reports_page.stat_net_profit'),
-        value: formatCurrency(businessOverview.net_profit),
+        value: formatMoney(businessOverview.net_profit),
         icon: <Wallet sx={{ width: 24, height: 24 }} />,
         gradient:
           businessOverview.net_profit >= 0
@@ -205,11 +201,11 @@ const FinanceReportsPage: React.FC = () => {
           columns,
           data: (projectSummaries || []).map((p) => ({
             project_name: p.project_name || '-',
-            contract_amount: formatCurrency(p.contract_amount),
-            received_amount: formatCurrency(p.received_amount),
-            payable_amount: formatCurrency(p.payable_amount),
-            paid_amount: formatCurrency(p.paid_amount),
-            profit: formatCurrency(p.profit),
+            contract_amount: formatMoney(p.contract_amount),
+            received_amount: formatMoney(p.received_amount),
+            payable_amount: formatMoney(p.payable_amount),
+            paid_amount: formatMoney(p.paid_amount),
+            profit: formatMoney(p.profit),
             margin: (p.margin || 0).toFixed(2),
             status: p.status,
           })),
@@ -258,8 +254,8 @@ const FinanceReportsPage: React.FC = () => {
           columns,
           data: departmentSummaries.map((d) => ({
             department_name: d.department_name,
-            total_expenses: formatCurrency(d.total_expenses),
-            budget_amount: formatCurrency(d.budget_amount),
+            total_expenses: formatMoney(d.total_expenses),
+            budget_amount: formatMoney(d.budget_amount),
             expense_count: d.expense_count,
             budget_usage: d.budget_usage.toFixed(2),
           })),

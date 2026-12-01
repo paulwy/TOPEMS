@@ -22,6 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import CrudPage, { type CrudTab } from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { PageContainer, StatCardGroup, ActionButton, StatusBadge } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import { voucherApi } from '@/api/finance/voucher';
 import { accountingSubjectApi } from '@/api/finance/accountingSubject';
 import type { FinancialVoucher, VoucherItemRequest } from '@/api/finance';
@@ -139,8 +140,6 @@ const FinanceVoucherPage: React.FC = () => {
 
   // ── CrudPage 适配器 ──
   const voucherAdapter = useMemo(() => createCrudPageAdapter(voucherApi), []);
-  const formatCurrency = (amount: number) =>
-    `¥${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
 
   const refreshVouchers = useCallback(() => {
     queryClient.invalidateQueries({
@@ -519,7 +518,7 @@ const FinanceVoucherPage: React.FC = () => {
       },
       {
         title: i18n.t('finance.finance_voucher_page_index.amount'),
-        value: formatCurrency(allVouchers.reduce((sum, v) => sum + v.total_debit, 0)),
+        value: formatMoney(allVouchers.reduce((sum, v) => sum + v.total_debit, 0)),
         icon: <DollarSign size={24} />,
         color: 'secondary' as const,
       },
@@ -771,7 +770,7 @@ const FinanceVoucherPage: React.FC = () => {
         updateVoucherItem={updateVoucherItem}
         removeVoucherItem={removeVoucherItem}
         subjects={subjects}
-        formatCurrency={formatCurrency}
+        formatCurrency={formatMoney}
       />
 
       <VoucherImportModal
@@ -786,7 +785,7 @@ const FinanceVoucherPage: React.FC = () => {
         currentVoucher={currentVoucher}
         voucherItems={voucherItems}
         getStatusBadge={getStatusBadge}
-        formatCurrency={formatCurrency}
+        formatCurrency={formatMoney}
       />
 
       <ConfirmDialogs

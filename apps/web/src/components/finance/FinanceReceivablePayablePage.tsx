@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { PageContainer, StatCardGroup } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import { Tabs, Tab, Box, Typography, Chip } from '@mui/material';
 import { ArrowUpRight, ArrowDownRight, CreditCard } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
@@ -99,9 +100,6 @@ export default function FinanceReceivablePayablePage() {
   const receivables = receivablesQuery.data || [];
   const payables = payablesQuery.data || [];
 
-  const formatCurrency = (amount: number) =>
-    `¥${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-
   const isOverdue = (dueDate?: string) => {
     if (!dueDate) return false;
     return new Date(dueDate) < new Date();
@@ -129,25 +127,25 @@ export default function FinanceReceivablePayablePage() {
     () => [
       {
         title: i18n.t('finance.finance_receivable_payable_page.stat_total_receivable'),
-        value: formatCurrency(totalReceivable),
+        value: formatMoney(totalReceivable),
         icon: <ArrowUpRight size={24} />,
         color: 'primary' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.stat_total_payable'),
-        value: formatCurrency(totalPayable),
+        value: formatMoney(totalPayable),
         icon: <ArrowDownRight size={24} />,
         color: 'success' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.amount'),
-        value: formatCurrency(pendingReceivable),
+        value: formatMoney(pendingReceivable),
         icon: <CreditCard size={24} />,
         color: 'warning' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.amount_1'),
-        value: formatCurrency(pendingPayable),
+        value: formatMoney(pendingPayable),
         icon: <CreditCard size={24} />,
         color: 'secondary' as const,
       },
@@ -209,7 +207,7 @@ export default function FinanceReceivablePayablePage() {
                     size='small'
                     color='error'
                     label={t('finance.finance_receivable_payable_page.e3', {
-                      v1: formatCurrency(overdueReceivable),
+                      v1: formatMoney(overdueReceivable),
                     })}
                   />
                 )}
@@ -227,7 +225,7 @@ export default function FinanceReceivablePayablePage() {
                     size='small'
                     color='error'
                     label={t('finance.finance_receivable_payable_page.e3', {
-                      v1: formatCurrency(overduePayable),
+                      v1: formatMoney(overduePayable),
                     })}
                   />
                 )}

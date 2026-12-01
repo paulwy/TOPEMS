@@ -23,6 +23,7 @@ import { budgetApi } from '@/api/finance';
 import { useNotification } from '@/hooks/useNotification';
 import { DetailPageTemplate, type TabConfig } from '@/components/templates';
 import { PageContainer } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
@@ -117,9 +118,6 @@ const FinanceBudgetDetailPage: React.FC = () => {
     [t]
   );
 
-  const formatCurrency = (amount: number) =>
-    `¥${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-
   const getStatusConfig = useCallback(
     (status: string) => {
       const config: Record<
@@ -159,7 +157,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               variant='h4'
               sx={{ fontWeight: 'bold', color: 'primary.main' }}
             >
-              {formatCurrency(budget.totalBudget)}
+              {formatMoney(budget.totalBudget)}
             </Typography>
             <Typography
               variant='body2'
@@ -174,7 +172,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               variant='h4'
               sx={{ fontWeight: 'bold', color: 'warning.700' }}
             >
-              {formatCurrency(budget.usedAmount)}
+              {formatMoney(budget.usedAmount)}
             </Typography>
             <Typography
               variant='body2'
@@ -189,7 +187,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               variant='h4'
               sx={{ fontWeight: 'bold', color: 'success.700' }}
             >
-              {formatCurrency(budget.remainingAmount)}
+              {formatMoney(budget.remainingAmount)}
             </Typography>
             <Typography
               variant='body2'
@@ -353,7 +351,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
               variant='body2'
               sx={{ fontWeight: 'medium', color: 'success.700' }}
             >
-              {formatCurrency(Math.max(0, budget.remainingAmount - budget.usedAmount * 0.1))}
+              {formatMoney(Math.max(0, budget.remainingAmount - budget.usedAmount * 0.1))}
             </Typography>
           </Box>
           <LinearProgress
@@ -402,11 +400,11 @@ const FinanceBudgetDetailPage: React.FC = () => {
       stats: [
         {
           label: i18n.t('finance.finance_budget_detail_page.stat_label_total_budget'),
-          value: budget ? formatCurrency(budget.totalBudget) : '-',
+          value: budget ? formatMoney(budget.totalBudget) : '-',
         },
         {
           label: i18n.t('finance.finance_budget_detail_page.stat_label_used_amount'),
-          value: budget ? formatCurrency(budget.usedAmount) : '-',
+          value: budget ? formatMoney(budget.usedAmount) : '-',
         },
         {
           label: i18n.t('finance.finance_budget_detail_page.stat_label_usage_rate'),

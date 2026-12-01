@@ -26,6 +26,7 @@ import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { Plus, Trash2, Calculator, AlertCircle } from 'lucide-react';
 import { FormPageTemplate } from '@/components/templates';
 import { PageContainer } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import { voucherApi } from '@/api/finance/voucher';
 import { accountingSubjectApi } from '@/api/finance/accountingSubject';
 import { auxAccountApi } from '@/api/finance/auxAccount';
@@ -279,13 +280,6 @@ const VoucherCreatePage: React.FC = () => {
 
   const handleCancel = () => {
     navigate(FINANCE_PATHS.vouchers);
-  };
-
-  const formatCurrency = (amount: number) => {
-    return `¥${amount.toLocaleString('zh-CN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
   };
 
   const totalDebit = voucherItems.reduce((sum, item) => sum + (item.debit_amount || 0), 0);
@@ -623,7 +617,7 @@ const VoucherCreatePage: React.FC = () => {
                 color: isBalanced ? 'error.main' : 'error.main',
               }}
             >
-              {formatCurrency(totalDebit)}
+              {formatMoney(totalDebit)}
             </Typography>
           </Box>
           <Box sx={{ textAlign: 'right' }}>
@@ -640,7 +634,7 @@ const VoucherCreatePage: React.FC = () => {
                 color: isBalanced ? 'success.main' : 'error.main',
               }}
             >
-              {formatCurrency(totalCredit)}
+              {formatMoney(totalCredit)}
             </Typography>
           </Box>
         </Box>
@@ -654,9 +648,9 @@ const VoucherCreatePage: React.FC = () => {
             <Typography variant='body2'>
               {t('finance.voucher_create_page.balance_alert', {
                 v1: t('finance.voucher_create_page.m1'),
-                v2: formatCurrency(totalDebit),
-                v3: formatCurrency(totalCredit),
-                v4: formatCurrency(Math.abs(totalDebit - totalCredit)),
+                v2: formatMoney(totalDebit),
+                v3: formatMoney(totalCredit),
+                v4: formatMoney(Math.abs(totalDebit - totalCredit)),
               })}
             </Typography>
           </Alert>
@@ -672,7 +666,7 @@ const VoucherCreatePage: React.FC = () => {
               {t('finance.voucher_create_page.balance_ok', {
                 v1: t('finance.voucher_create_page.k5'),
               })}
-              {formatCurrency(totalDebit)}
+              {formatMoney(totalDebit)}
             </Typography>
           </Alert>
         )}
