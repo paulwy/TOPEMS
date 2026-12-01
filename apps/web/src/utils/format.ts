@@ -11,6 +11,25 @@ import i18n from '@/i18n';
 // 重新导出共享工具
 export { debounce, throttle, generateId, sharedTruncateText as truncateText };
 
+/**
+ * 空值 / 无效度量统一占位（与 formatMoney / formatRef 既有口径一致）。
+ * 口径：显式空（null/undefined/''）或非有限（NaN/Infinity/坏串）→ '-'；真实 0 保留 0 口径，
+ * 避免"没数据"和"度量为 0"在卡片 / 表格里显示成同一个样子。
+ */
+export const EMPTY_DISPLAY = '-';
+
+type NumericInput = number | string | null | undefined;
+
+/**
+ * 把入参规整为有限数值；显式空或非有限返回 null。
+ * 用于区分"无度量"（占位 '-'）与"真实 0"（走原格式化 0 口径）。
+ */
+const toFiniteNumber = (input: NumericInput): number | null => {
+  if (input === null || input === undefined || input === '') return null;
+  const number = typeof input === 'string' ? parseFloat(input) : input;
+  return Number.isFinite(number) ? number : null;
+};
+
 const FORMAT_CACHE_SIZE = 100;
 
 interface FormatCacheEntry {
@@ -82,9 +101,9 @@ export const formatDate = (dateString: string, format: string = 'YYYY-MM-DD HH:m
 };
 
 // 基于 shared-utils 的 formatNumber
-export const formatNumber = (num: number | string, decimals: number = 2): string => {
-  const number = typeof num === 'string' ? parseFloat(num) : num;
-  if (isNaN(number)) return '0';
+export const formatNumber = (num: NumericInput, decimals: number = 2): string => {
+  const number = toFiniteNumber(num);
+  if (number === null) return EMPTY_DISPLAY;
   return sharedFormatNumber(number, decimals);
 };
 
@@ -94,9 +113,9 @@ export const formatNumber = (num: number | string, decimals: number = 2): string
  * 此前各页各写一套 `¥${(amount || 0)...}`，导致"没填"和"填了 0"显示成同一个样子。
  */
 export const formatMoney = (amount?: number | string | null): string => {
-  if (amount === null || amount === undefined || amount === '') return '-';
+  if (amount === null || amount === undefined || amount === '') return EMPTY_DISPLAY;
   const value = typeof amount === 'string' ? Number(amount) : amount;
-  if (!Number.isFinite(value)) return '-';
+  if (!Number.isFinite(value)) return EMPTY_DISPLAY;
   return `¥${sharedFormatNumber(value, 2)}`;
 };
 
@@ -104,15 +123,15 @@ export const formatMoney = (amount?: number | string | null): string => {
  * F-33：空关联（客户/订单/负责人等外键）统一显示 '-'，避免表格里出现 null/undefined 字样。
  */
 export const formatRef = (value?: unknown): string => {
-  if (value === null || value === undefined) return '-';
+  if (value === null || value === undefined) return EMPTY_DISPLAY;
   const text = String(value).trim();
-  return text === '' || text === 'null' || text === 'undefined' ? '-' : text;
+  return text === '' || text === 'null' || text === 'undefined' ? EMPTY_DISPLAY : text;
 };
 
 // 扩展货币符号支持
-export const formatCurrency = (amount: number | string, currency: string = 'CNY'): string => {
-  const number = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (isNaN(number)) return '¥0.00';
+export const formatCurrency = (amount: NumericInput, currency: string = 'CNY'): string => {
+  const number = toFiniteNumber(amount);
+  if (number === null) return EMPTY_DISPLAY;
 
   const symbols: Record<string, string> = {
     CNY: '¥',
@@ -129,19 +148,22 @@ export const formatCurrency = (amount: number | string, currency: string = 'CNY'
  * 紧凑金额：≥100 万折成「万」，避免卡片/窄容器里的长数字折行。
  * 与 CRM 漏斗页同一口径，改口径请只改这里。
  */
-export const formatCompactMoney = (amount: number | string): string => {
-  const value = typeof amount === 'string' ? parseFloat(amount) : amount;
-  if (!Number.isFinite(value)) return '¥0';
-  if (Math.abs(value) >= 1_000_000) {
-    return `¥${(value / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 1 })}${i18n.t('common.unit_wan')}`;
+export const formatCompactMoney = (amount: NumericInput): string => {
+  const number = toFiniteNumber(amount);
+  if (number === null) return EMPTY_DISPLAY;
+  if (Math.abs(number) >= 1_000_000) {
+    return `¥${(number / 10000).toLocaleString('zh-CN', { maximumFractionDigits: 1 })}${i18n.t('common.unit_wan')}`;
   }
-  return `¥${Math.round(value).toLocaleString('zh-CN')}`;
+  return `¥${Math.round(number).toLocaleString('zh-CN')}`;
 };
 
-export const formatDuration = (seconds: number): string => {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
+export const formatDuration = (seconds: number | null | undefined): string => {
+  const total = toFiniteNumber(seconds);
+  if (total === null) return EMPTY_DISPLAY;
+  const safe = Math.max(0, Math.floor(total));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const secs = Math.floor(safe % 60);
 
   if (hours > 0) {
     return `${hours}${i18n.t('shared.format.duration.hour')}${minutes}${i18n.t('shared.format.duration.minute')}${secs}${i18n.t('shared.format.duration.second')}`;
@@ -182,15 +204,16 @@ export const formatRelativeTime = (dateString: string): string => {
   }
 };
 
-export const formatPercent = (value: number | string, decimals: number = 1): string => {
-  const number = typeof value === 'string' ? parseFloat(value) : value;
-  if (isNaN(number)) return '0%';
+export const formatPercent = (value: NumericInput, decimals: number = 1): string => {
+  const number = toFiniteNumber(value);
+  if (number === null) return EMPTY_DISPLAY;
   return `${sharedFormatNumber(number * 100, decimals)}%`;
 };
 
-export const formatFileSize = (bytes: number | string): string => {
-  const number = typeof bytes === 'string' ? parseFloat(bytes) : bytes;
-  if (isNaN(number) || number <= 0) return '0 B';
+export const formatFileSize = (bytes: NumericInput): string => {
+  const number = toFiniteNumber(bytes);
+  if (number === null || number < 0) return EMPTY_DISPLAY;
+  if (number === 0) return '0 B';
 
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
