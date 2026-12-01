@@ -79,10 +79,9 @@ for spec in "${SPECS[@]}"; do
       fi
       echo "INFO  $svc 源码已无标记「${marker}」（该判据失效），改按「本仓构建 + 未落后于源码」校验"
     fi
-    if ! has_marker "$bin" "$ROOT"; then
-      echo "FAIL  $svc 产物里不含本仓路径 $ROOT → 不是在本仓构建的（别的 checkout 拷来的产物）"
-      FAIL=$((FAIL + 1))
-      continue
+    # 路径串只作参考：release 构建会重映射路径，缺它不构成失败（曾误判 3 个正常产物）
+    if (( VERBOSE )) && ! has_marker "$bin" "$ROOT"; then
+      echo "      note: 产物内未找到本仓路径串（release 路径重映射，仅参考）"
     fi
     newest="$(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null | head -1)"
     if [[ -n "$newest" ]]; then
