@@ -373,5 +373,64 @@ def main():
     env_note = f" ↔ env 凭据口径 {env_files} 份文件" if env_files else " ↔ env 凭据口径（无本地 env，跳过）"
     print(f"✅ 配置一致性校验通过：services.yaml {len(services)} 服务 ↔ ports.env {len(ports)} 项 ↔ nginx upstream 8099 {len(NGINX_FILES)} 份 conf ↔ 监听地址默认回环（nginx 直代 {len(NGINX_DIRECT_FILES)} 份 conf）{env_note}")
 
+def selftest() -> int:
+    """反证三类最容易沉默的判定：DSN 解析、回环归一、同文件凭据自洽。
+
+    这些判据的输入都是本地不入库的 env 文件（缺失即跳过），所以「永远 PASS」
+    和「文件不存在」在输出上看不出区别。自测直接把值喂进纯函数。
+    """
+    bad: list[str] = []
+
+    d = parse_pg_dsn("postgres://topems:pw123@localhost:5432/topems_prod")
+    if not d or d["user"] != "topems" or d["password"] != "pw123" \
+            or d["host"] != "localhost" or d["port"] != "5432" or d["db"] != "topems_prod":
+        bad.append(f"DSN 解析错误：{d}")
+
+    if parse_pg_dsn("mysql://x/y") is not None:
+        bad.append("非 postgres DSN 被解析成功（应返回 None）")
+
+    ipv6 = parse_pg_dsn("postgres://u:p@[::1]:5432/db")
+    if not ipv6 or ipv6["host"] != "[::1]" or ipv6["port"] != "5432":
+        bad.append(f"IPv6 字面量主机解析错误：{ipv6}")
+
+    for h in ("localhost", "127.0.0.1", "::1", "[::1]"):
+        if _norm_host(h) != "127.0.0.1":
+            bad.append(f"{h} 未归一为回环")
+    if _norm_host("0.0.0.0") == "127.0.0.1":
+        bad.append("0.0.0.0 被误判为回环（对外裸奔）")
+
+    clean = {
+        "DATABASE_URL": "postgres://topems:pw@localhost:5432/topems_prod",
+        "POSTGRES_USER": "topems",
+        "POSTGRES_PASSWORD": "pw",
+        "POSTGRES_DB": "topems_prod",
+        "POSTGRES_HOST": "127.0.0.1",
+    }
+    errs = _check_intra("clean.env", clean)
+    if errs:
+        bad.append(f"自洽文件被误判：{errs}")
+
+    mismatched = dict(clean, POSTGRES_PASSWORD="topems_app")
+    if not any("口令" in e for e in _check_intra("bad.env", mismatched)):
+        bad.append("口令与 DSN 不一致未命中")
+
+    wrong_host = dict(clean, POSTGRES_HOST="db.internal")
+    if not any("POSTGRES_HOST" in e for e in _check_intra("host.env", wrong_host)):
+        bad.append("主机与 DSN 不一致未命中")
+
+    if not any("无法解析" in e for e in _check_intra("bad2.env", {"DATABASE_URL": "not-a-dsn"})):
+        bad.append("不可解析的 DATABASE_URL 未命中")
+
+    if bad:
+        print("[Gate CONFIG-CONSISTENCY] SELFTEST FAIL", file=sys.stderr)
+        for b in bad:
+            print(f"  - {b}", file=sys.stderr)
+        return 1
+    print("[Gate CONFIG-CONSISTENCY] SELFTEST PASS：DSN/IPv6 解析 / 回环归一 / 口令·主机·非法 DSN 均命中")
+    return 0
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     main()
