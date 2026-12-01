@@ -43,6 +43,30 @@ const val = (f, d) => {
 
 const watch = JSON.parse(fs.readFileSync(WATCH, 'utf8'));
 
+if (has('--selftest')) {
+  // 判据只认「权威在、副本不在」。三态各造一份，全内存，不连库。
+  const W = {
+    watched: [{ table: 'qa_probe', authority: 'ehs', forbidden: ['public', 'qms'] }],
+  };
+  const cases = [
+    ['权威在、副本不在', new Set(['ehs.qa_probe']), 0],
+    ['副本复活', new Set(['ehs.qa_probe', 'public.qa_probe']), 1],
+    ['权威表缺失', new Set(['public.qa_probe']), 2],
+  ];
+  const bad = [];
+  for (const [label, set, want] of cases) {
+    const got = judge(W, set).fails.length;
+    if (got !== want) bad.push(`${label}：期望 ${want} 条 FAIL，实际 ${got} 条`);
+  }
+  if (bad.length) {
+    console.error('[Gate SHADOW] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate SHADOW] SELFTEST PASS：干净放行 / 副本复活命中 / 权威缺失命中');
+  process.exit(0);
+}
+
 if (has('--list')) {
   for (const w of watch.watched) {
     console.log(`${w.table}: 权威 ${w.authority}，禁止出现于 ${w.forbidden.join(', ') || '(无)'}`);
@@ -78,22 +102,29 @@ try {
 }
 
 const existing = new Set(rows.map(([s, t]) => `${s}.${t}`));
-const fails = [];
-const report = [];
 
-for (const w of watch.watched) {
-  const auth = `${w.authority}.${w.table}`;
-  const authExists = existing.has(auth);
-  const hits = w.forbidden.filter((s) => existing.has(`${s}.${w.table}`));
-  report.push({ table: w.table, authority: auth, authorityExists: authExists, hits });
-  if (!authExists) {
-    // 权威表本身不见了，比副本更严重：说明有人改了权威 schema 或迁移跑错库
-    fails.push(`权威表 ${auth} 不存在（${w.note || w.table}）`);
+/** 纯判定：watch 清单 × 现存表集合 → {fails, report}
+ *  用函数声明而不是 const，方便 --selftest 在连库之前调用。 */
+export function judge(watchDef, existingSet) {
+  const fails = [];
+  const report = [];
+  for (const w of watchDef.watched) {
+    const auth = `${w.authority}.${w.table}`;
+    const authExists = existingSet.has(auth);
+    const hits = w.forbidden.filter((s) => existingSet.has(`${s}.${w.table}`));
+    report.push({ table: w.table, authority: auth, authorityExists: authExists, hits });
+    if (!authExists) {
+      // 权威表本身不见了，比副本更严重：说明有人改了权威 schema 或迁移跑错库
+      fails.push(`权威表 ${auth} 不存在（${w.note || w.table}）`);
+    }
+    for (const s of hits) {
+      fails.push(`${s}.${w.table} 重新出现——权威在 ${auth}，search_path 一旦排序不对就会写到这里`);
+    }
   }
-  for (const s of hits) {
-    fails.push(`${s}.${w.table} 重新出现——权威在 ${auth}，search_path 一旦排序不对就会写到这里`);
-  }
+  return { fails, report };
 }
+
+const { fails, report } = judge(watch, existing);
 
 if (has('--json')) {
   console.log(JSON.stringify({ dsn, report, fails }, null, 2));
