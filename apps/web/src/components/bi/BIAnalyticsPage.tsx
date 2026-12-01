@@ -33,6 +33,7 @@ import {
   type ChartCard as ChartCardType,
 } from '@/components/templates';
 import { PageContainer } from '@/components/common';
+import { formatNumber } from '@/utils/format';
 import { designTokens } from '@/theme/tokens';
 
 import { useTranslation } from 'react-i18next';
@@ -459,7 +460,7 @@ const BIAnalyticsPage = () => {
     {
       id: 'pass-rate',
       title: t('bi.bi_analytics_page.pass_rate'),
-      value: (overview?.pass_rate as string | number) ?? 0,
+      value: overview?.pass_rate != null ? formatNumber(overview.pass_rate, 1) : '-',
       unit: '%',
       icon: <CheckCircle size={24} />,
       color: 'success',

@@ -28,6 +28,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { StatsPageTemplate } from '@/components/templates';
+import { formatNumber } from '@/utils/format';
 import type { StatCard } from '@/components/templates/StatsPageTemplate';
 import { AICopilotRecommendations } from '@/components/ai/copilot';
 import { AI_PATHS } from '@/module-configs/ai/config';
@@ -436,7 +437,8 @@ export const AiDashboardPage: React.FC = () => {
       {
         id: 'satisfaction',
         title: t('ai.dashboard.stat.satisfaction'),
-        value: `${Number(stats?.satisfaction_rate ?? 0).toFixed(1)}%`,
+        value:
+          stats?.satisfaction_rate != null ? `${formatNumber(stats.satisfaction_rate, 1)}%` : '-',
         icon: <Sparkles size={22} />,
         color: 'success',
       },

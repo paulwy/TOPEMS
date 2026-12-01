@@ -27,6 +27,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
 import { PageContainer } from '@/components/common';
+import { formatNumber } from '@/utils/format';
 import {
   DashboardTemplate,
   type StatCard,
@@ -126,7 +127,7 @@ export const WorkflowStatisticsPage: React.FC = () => {
       {
         id: 'avg-duration',
         title: i18n.t('pages.workflow_statistics_page.k47'),
-        value: Number(data.avg_approval_time ?? 0).toFixed(1),
+        value: formatNumber(data.avg_approval_time, 1),
         unit: i18n.t('pages.workflow_statistics_page.k48'),
         icon: <Timer size={20} />,
         color: 'info',
@@ -134,7 +135,7 @@ export const WorkflowStatisticsPage: React.FC = () => {
       {
         id: 'pass-rate',
         title: i18n.t('pages.workflow_statistics_page.k50'),
-        value: Number(data.approval_rate ?? 0).toFixed(1),
+        value: data.approval_rate != null ? formatNumber(data.approval_rate, 1) : '-',
         unit: '%',
         icon: <ThumbsUp size={20} />,
         color: 'success',
@@ -144,7 +145,7 @@ export const WorkflowStatisticsPage: React.FC = () => {
       {
         id: 'reject-rate',
         title: i18n.t('pages.workflow_statistics_page.k53'),
-        value: Number(data.rejection_rate ?? 0).toFixed(1),
+        value: data.rejection_rate != null ? formatNumber(data.rejection_rate, 1) : '-',
         unit: '%',
         icon: <ThumbsDown size={20} />,
         color: 'error',
