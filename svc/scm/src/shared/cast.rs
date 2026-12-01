@@ -23,6 +23,11 @@ pub fn count_usize(n: i64) -> usize {
     usize::try_from(n).unwrap_or(0)
 }
 
+/// 天数类 `i64` → `i32`（库字段是 `integer`）。超出 `i32` 值域时饱和。
+pub fn days_i32(n: i64) -> i32 {
+    i32::try_from(n).unwrap_or(if n < 0 { i32::MIN } else { i32::MAX })
+}
+
 /// 分页参数 `i64` → `usize`（`truncate` / `take` 的上限）。
 ///
 /// 与 [`count_usize`] 同义但语义更窄，单独命名便于审阅分页路径。

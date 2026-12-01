@@ -32,6 +32,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
+use crate::shared::cast::{days_i32, ratio_i64};
 use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
 
 const QTY_EPSILON: f64 = 0.0005;
@@ -347,7 +348,7 @@ pub async fn delay_ledger(
         .sum();
     if out.summary.overdue_orders > 0 {
         out.summary.avg_overdue_days =
-            (overdue_sum as f64 / out.summary.overdue_orders as f64).round();
+            (ratio_i64(overdue_sum) / ratio_i64(out.summary.overdue_orders)).round();
     }
     out.summary.overdue_quantity = round3(out.summary.overdue_quantity);
 
@@ -575,7 +576,7 @@ pub async fn urge(
     .bind(facts.supplier_id)
     .bind(&facts.supplier_name)
     .bind(delay_level(days))
-    .bind(days as i32)
+    .bind(days_i32(days))
     .bind(remaining)
     .bind(&channel)
     .bind(&req.owner)
@@ -718,7 +719,7 @@ pub async fn promise(
     .bind(facts.supplier_id)
     .bind(&facts.supplier_name)
     .bind(delay_level(new_days))
-    .bind(new_days as i32)
+    .bind(days_i32(new_days))
     .bind(remaining)
     .bind(new_date)
     .bind(&req.owner)
