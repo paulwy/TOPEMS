@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { Gauge, Activity, TrendingUp, CheckCircle2 } from 'lucide-react';
 import i18n from '@/i18n';
+import { formatNumber } from '@/utils/format';
 
 const apiAdapter = createCrudPageAdapter(mesApi.equipmentOee, {
   itemsField: 'records',
@@ -26,10 +27,6 @@ const getOEEColorHex = (value: number | undefined | null) => {
   if (value >= 85) return 'var(--success-text)';
   if (value >= 70) return 'var(--warning-text)';
   return 'var(--error-text)';
-};
-const formatPercent = (value: number | undefined | null) => {
-  if (value == null || isNaN(value)) return '-';
-  return `${value.toFixed(1)}%`;
 };
 const EquipmentOEEPage: React.FC = () => {
   const theme = useTheme();
@@ -107,7 +104,7 @@ const EquipmentOEEPage: React.FC = () => {
                 color: getOEEColorHex(record.oee),
               }}
             >
-              {formatPercent(record.oee)}
+              {formatNumber(record.oee, 1) + '%'}
             </Typography>
           </Box>
           <Box
@@ -123,7 +120,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--success-text)' }}
             >
-              {formatPercent(record.availability)}
+              {formatNumber(record.availability, 1) + '%'}
             </Typography>
           </Box>
           <Box sx={{ p: 2, bgcolor: 'warning.100', borderRadius: 3, textAlign: 'center' }}>
@@ -137,7 +134,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--warning-text)' }}
             >
-              {formatPercent(record.performance)}
+              {formatNumber(record.performance, 1) + '%'}
             </Typography>
           </Box>
           <Box
@@ -158,7 +155,7 @@ const EquipmentOEEPage: React.FC = () => {
               variant='h5'
               sx={{ fontWeight: 700, color: 'var(--accent-secondary-text)' }}
             >
-              {formatPercent(record.quality)}
+              {formatNumber(record.quality, 1) + '%'}
             </Typography>
           </Box>
         </Box>
@@ -274,7 +271,7 @@ const EquipmentOEEPage: React.FC = () => {
             color: statistics ? getOEEColorHex(statistics.avg_oee) : 'text.primary',
           }}
         >
-          {statistics ? formatPercent(statistics.avg_oee) : '-'}
+          {statistics ? formatNumber(statistics.avg_oee, 1) + '%' : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -300,7 +297,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--success-text)' }}
         >
-          {statistics ? formatPercent(statistics.avg_availability) : '-'}
+          {statistics ? formatNumber(statistics.avg_availability, 1) + '%' : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -326,7 +323,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--warning-text)' }}
         >
-          {statistics ? formatPercent(statistics.avg_performance) : '-'}
+          {statistics ? formatNumber(statistics.avg_performance, 1) + '%' : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
@@ -352,7 +349,7 @@ const EquipmentOEEPage: React.FC = () => {
           variant='h5'
           sx={{ fontWeight: 700, color: 'var(--accent-secondary-text)' }}
         >
-          {statistics ? formatPercent(statistics.avg_quality) : '-'}
+          {statistics ? formatNumber(statistics.avg_quality, 1) + '%' : '-'}
         </Typography>
         <LinearProgress
           variant='determinate'
