@@ -216,7 +216,7 @@ pub async fn contract_execution(
     get,
     security(("BearerAuth" = ["scm:purchase:read"])),
     path = "/api/scm/purchase-contracts/execution-summary",
-    
+
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
