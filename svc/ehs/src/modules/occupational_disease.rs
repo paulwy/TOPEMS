@@ -672,14 +672,17 @@ pub async fn update_hazard_factor(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
+    // sources / affected_positions 在 ehs.qa_ehs_hazard_factors 上是 text 列（存 JSON 文本），
+    // 之前按 jsonb 绑定 + "COALESCE($9::jsonb, sources)" 会直接报
+    // "COALESCE types jsonb and text cannot be matched" → 500。改为写文本。
     let sources = req
         .sources
         .as_ref()
-        .map(|v| serde_json::to_value(v).unwrap_or(serde_json::Value::Null));
+        .map(|v| serde_json::to_string(v).unwrap_or_else(|_| "[]".to_string()));
     let positions = req
         .affected_positions
         .as_ref()
-        .map(|v| serde_json::to_value(v).unwrap_or(serde_json::Value::Null));
+        .map(|v| serde_json::to_string(v).unwrap_or_else(|_| "[]".to_string()));
     let sql = format!(
         r#"
         UPDATE ehs.qa_ehs_hazard_factors
@@ -690,8 +693,8 @@ pub async fn update_hazard_factor(
             hazard_level = COALESCE($6, hazard_level),
             exposure_limit = COALESCE($7, exposure_limit),
             unit = COALESCE($8, unit),
-            sources = COALESCE($9::jsonb, sources),
-            affected_positions = COALESCE($10::jsonb, affected_positions),
+            sources = COALESCE($9, sources),
+            affected_positions = COALESCE($10, affected_positions),
             affected_count = COALESCE($11, affected_count),
             status = COALESCE($12, status),
             remarks = COALESCE($13, remarks),

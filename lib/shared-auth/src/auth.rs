@@ -686,6 +686,32 @@ pub fn verify_message_signature(message: &str, signature: &str, secret: &str) ->
     expected_signature == signature
 }
 
+/// 服务间内部端点共享密钥校验：`INTERNAL_API_TOKEN` 与请求头 `X-Internal-Token` 常量时间比较。
+/// 环境变量缺失 / 空串一律视为未配置 → 拒绝。
+fn internal_token_matches(req: &Request<Body>) -> bool {
+    let expected = std::env::var("INTERNAL_API_TOKEN").unwrap_or_default();
+    if expected.is_empty() {
+        return false;
+    }
+    let got = req
+        .headers()
+        .get("x-internal-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    constant_time_eq(got.as_bytes(), expected.as_bytes())
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 pub(crate) fn is_public_path(path: &str) -> bool {
     let public_paths = [
         "/",
@@ -719,8 +745,9 @@ pub(crate) fn is_public_path(path: &str) -> bool {
         || path.starts_with("/api/v1/integration/webhooks")
         // 各服务/模块挂载后的健康检查端点（如 /api/finance/health），无敏感信息
         || path.ends_with("/health")
-        // 服务间内部集成端点（仅内网可达；供 integration 等服务编排调用，须与网关/反代配合限制公网暴露）
-        || path.starts_with("/api/internal/")
+    // 注：/api/internal/* 不再免认证。改为 auth_middleware 顶部的 X-Internal-Token
+    // 共享密钥校验（未配置即 fail-closed 拒绝），避免"仅靠网关挡公网"这一单点假设：
+    // 2026-11-30 生产实测该假设并未被 nginx 落实，公网可匿名写库。
 }
 
 fn is_websocket_path(path: &str) -> bool {
@@ -774,6 +801,20 @@ pub async fn auth_middleware(
 ) -> Response {
     let path = req.uri().path().to_string();
     let method = req.method().as_str().to_string();
+
+    // 服务间内部集成端点（/api/internal/*）：用共享密钥 X-Internal-Token 认证。
+    // 未设置 INTERNAL_API_TOKEN 时一律拒绝（fail-closed），避免漏配即全开。
+    if path.starts_with("/api/internal/") || path.starts_with("/internal/") {
+        if !internal_token_matches(&req) {
+            tracing::warn!(
+                path = %path,
+                method = %method,
+                "内部接口拒绝：缺少或错误的 X-Internal-Token"
+            );
+            return api_error::<()>(401, "内部接口要求有效的 X-Internal-Token").into_response();
+        }
+        return next.run(req).await;
+    }
 
     if is_public_path(&path) {
         return next.run(req).await;

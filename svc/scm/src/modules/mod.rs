@@ -7,6 +7,7 @@ use topems_shared_db::scope::Db;
 use topems_shared_event::event::EventPublisher;
 use topems_shared_event::redis::RedisCacheService;
 
+pub mod allocation_batch;
 pub mod analytics;
 pub mod audit;
 pub mod contract_execution;
@@ -15,21 +16,33 @@ pub mod dashboard_summary;
 pub mod data_sync;
 pub mod delivery_appointment_status;
 pub mod delivery_overview;
+pub mod delivery_receipt;
 pub mod evaluation_logic;
 pub mod inbound_receipt;
 pub mod incoming_inspection;
 pub mod incoming_inspection_status;
+pub mod incoming_notice_closure;
 pub mod incoming_notice_status;
+pub mod incoming_return_followup;
+pub mod incoming_return_order;
 pub mod inquiry_award;
 pub mod inquiry_order;
+pub mod inquiry_quick_quote;
+pub mod inquiry_quote_gap;
 pub mod inquiry_supplier;
+pub mod inspection_consistency;
+pub mod inspection_disposition;
+pub mod inspection_inbound;
 pub mod inventory_alert;
+pub mod inventory_ledger;
 pub mod inventory_turnover;
 pub mod master_data_ref_status;
 pub mod mrp;
 pub mod mrp_plan;
+pub mod mrp_suggestion_coverage;
 pub mod mrp_suggestion_status;
 pub mod openapi;
+pub mod order_fulfillment;
 pub mod po_inbound;
 pub mod price_comparison;
 pub mod purchase_contract;
@@ -38,20 +51,35 @@ pub mod purchase_contract_status;
 pub mod purchase_inquiry;
 pub mod purchase_item;
 pub mod purchase_order;
+pub mod purchase_order_change;
+pub mod purchase_order_integrity;
 pub mod purchase_order_status;
 pub mod purchase_requisition;
 pub mod purchase_requisition_approval_status;
 pub mod purchase_requisition_status;
+pub mod quality_loss_ledger;
+pub mod quota_allocation;
+pub mod quote_revision;
+pub mod requisition_auto_convert;
+pub mod requisition_integrity;
+pub mod return_followup_closure;
 pub mod scm_plugin;
 pub mod settings;
+pub mod settings_policy;
+pub mod sourcing_rules;
 pub mod supplier;
 pub mod supplier_admission;
 pub mod supplier_admission_approval_status;
 pub mod supplier_admission_status;
+pub mod supplier_auto_eval;
+pub mod supplier_delivery;
 pub mod supplier_delivery_appointment;
 pub mod supplier_evaluation;
 pub mod supplier_evaluation_status;
+pub mod supplier_onboarding;
 pub mod supplier_product;
+pub mod supplier_quality_alert;
+pub mod supplier_quota;
 pub mod supplier_quote_status;
 pub mod supplier_status;
 pub mod supply_chain_dashboard;
@@ -97,11 +125,16 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .merge(supplier::create_routes())
         .merge(supplier_admission::create_routes())
+        .merge(supplier_onboarding::create_routes())
         .merge(purchase_contract::create_routes())
         .merge(contract_execution::create_routes())
         .merge(po_inbound::create_routes())
         .merge(inbound_receipt::create_routes())
+        .merge(inventory_ledger::create_routes())
+        .merge(delivery_receipt::create_routes())
         .merge(purchase_order::create_routes())
+        .merge(purchase_order_change::create_routes())
+        .merge(purchase_order_integrity::create_routes())
         .merge(purchase_item::create_routes())
         .merge(purchase_inquiry::create_routes())
         .merge(inquiry_supplier::create_routes())
@@ -112,9 +145,23 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(supplier_product::create_routes())
         .merge(supplier_delivery_appointment::create_routes())
         .merge(price_comparison::create_routes())
+        .merge(inspection_inbound::create_routes())
+        .merge(inspection_disposition::create_routes())
+        .merge(inspection_consistency::create_routes())
+        .merge(incoming_return_order::create_routes())
+        .merge(incoming_return_followup::create_routes())
+        .merge(return_followup_closure::create_routes())
+        .merge(quality_loss_ledger::create_routes())
+        .merge(quota_allocation::create_routes())
+        .merge(allocation_batch::create_routes())
+        .merge(mrp_suggestion_coverage::create_routes())
+        .merge(order_fulfillment::create_routes())
+        .merge(supplier_delivery::create_routes())
+        .merge(supplier_quality_alert::create_routes())
         .merge(mrp::create_routes())
         .merge(mrp_plan::create_routes())
         .merge(incoming_inspection::create_routes())
+        .merge(incoming_notice_closure::create_routes())
         .merge(inventory_turnover::create_routes())
         .merge(inventory_alert::create_routes())
         .merge(supply_chain_dashboard::create_routes())
@@ -126,4 +173,13 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(data_sync::create_routes())
         .merge(sync_records::create_routes())
         .merge(settings::create_routes())
+        .merge(settings_policy::create_routes())
+        .merge(supplier_quota::create_routes())
+        .merge(supplier_auto_eval::create_routes())
+        .merge(sourcing_rules::create_routes())
+        .merge(requisition_auto_convert::create_routes())
+        .merge(requisition_integrity::create_routes())
+        .merge(inquiry_quote_gap::create_routes())
+        .merge(inquiry_quick_quote::create_routes())
+        .merge(quote_revision::create_routes())
 }

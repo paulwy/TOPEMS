@@ -2008,6 +2008,13 @@ pub async fn confirm_order(
     txn_arc: Extension<RlsTxnCell>,
     Json(req): Json<ApprovalRequest>,
 ) -> ApiResponse<PurchaseOrder> {
+    // T62：金额达到「需审批阈值」的待审批订单不允许直接确认。
+    if let Some(reason) =
+        super::settings_policy::confirm_block_reason(&txn_arc.0, &claims, id).await
+    {
+        return ApiResponse::from(TopemsError::ValidationFailed(reason));
+    }
+
     transition_order(
         state,
         claims,

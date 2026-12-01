@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { CheckCircle2, List, Send, ShoppingCart, XCircle } from 'lucide-react';
+import { Box, Button } from '@mui/material';
+import { CheckCircle2, List, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -10,6 +11,7 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseRequisition } from '@/api/scm';
 import PurchaseRequisitionConvertDialog from '@/components/scm/PurchaseRequisitionConvertDialog';
 import PurchaseRequisitionItemsDialog from '@/components/scm/PurchaseRequisitionItemsDialog';
+import RequisitionIntegrityDialog from '@/components/scm/RequisitionIntegrityDialog';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -24,12 +26,15 @@ const apiAdapter = createCrudPageAdapter(scmApi.purchaseRequisitions);
  * converted、不落任何订单；现在会真实生成草稿采购订单，页面为已审批的申请提供入口。
  * T36：补「明细」行操作 —— 申请此前只有表头，写不出买什么、买多少；现在可维护明细，
  * 金额随明细自动重算，转单时整套明细复制到订单。
+ * T84：补「转单体检」入口 —— MRP 转出来的申请常常有明细、没单价、没供应商，
+ * 金额 0 也能转成 0 元订单；现在能一键体检并补价、补供应商。
  */
 export default function PurchaseRequisitionPage() {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
   const [convertTarget, setConvertTarget] = useState<PurchaseRequisition | null>(null);
   const [itemsTarget, setItemsTarget] = useState<PurchaseRequisition | null>(null);
+  const [integrityOpen, setIntegrityOpen] = useState(false);
 
   // T46：草稿提不出、审批没入口 —— 之前页面上只有「编辑」能改 status，等于绕过审批流程，
   // 这里把 提交 / 通过 / 驳回 三个真实动作接到后端状态机。
@@ -48,7 +53,12 @@ export default function PurchaseRequisitionPage() {
         if (res && res.success === false) {
           throw new Error(res.message || successText);
         }
-        addNotification({ type: 'success', title: successText, message: '' });
+        // T66：后端在自动转单后会返回「审批通过并自动生成采购订单」，优先展示它
+        addNotification({
+          type: 'success',
+          title: successText,
+          message: res?.message && res.message !== successText ? res.message : '',
+        });
         void queryClient.invalidateQueries();
       } catch (error) {
         addNotification({
@@ -135,6 +145,18 @@ export default function PurchaseRequisitionPage() {
         schema={purchaseRequisitionSchema as EntitySchema & SchemaExtensions}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
+        headerContent={
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<ShieldAlert size={16} />}
+              onClick={() => setIntegrityOpen(true)}
+            >
+              {i18n.t('scm.requisition_integrity.k32')}
+            </Button>
+          </Box>
+        }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_requisition_page.k0') }]}
       />
 
@@ -150,6 +172,16 @@ export default function PurchaseRequisitionPage() {
           void queryClient.invalidateQueries();
         }}
       />
+
+      {integrityOpen ? (
+        <RequisitionIntegrityDialog
+          open={integrityOpen}
+          onClose={() => setIntegrityOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       <PurchaseRequisitionItemsDialog
         open={Boolean(itemsTarget)}

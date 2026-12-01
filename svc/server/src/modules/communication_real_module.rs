@@ -505,13 +505,20 @@ impl CommunicationRealModule {
             let mut r = Router::new()
                 .route("/rooms", get(im::list_rooms))
                 .route("/rooms", post(im::create_room))
+                // 静态段必须在 {id} 之前可命中：axum 静态优先，但需显式注册
+                .route("/rooms/search", get(im::search_rooms))
                 .route("/rooms/{id}", get(im::get_room))
+                .route("/rooms/{id}", put(im::update_room))
+                .route("/rooms/{id}", delete(im::delete_room))
                 .route("/rooms/{id}/messages", get(im::get_messages))
                 .route("/rooms/{id}/messages", post(im::send_message))
                 .route("/rooms/{id}/messages/search", get(im::search_messages))
                 .route("/rooms/{id}/members", get(im::list_members))
                 .route("/rooms/{id}/members", post(im::add_member))
+                .route("/rooms/{id}/members", delete(im::remove_member))
+                .route("/rooms/{id}/mute", post(im::mute_room))
                 .route("/rooms/{id}/mute", put(im::mute_room))
+                .route("/rooms/{id}/pin", post(im::pin_message))
                 .route("/rooms/{id}/pin", put(im::pin_message))
                 .route("/messages/{id}", put(im::update_message))
                 .route("/messages/{id}", delete(im::delete_message))
@@ -550,9 +557,14 @@ impl CommunicationRealModule {
         // ===== 邮件子路由（前端 base /api/communication/mail） =====
         let mail_router = {
             let mut r = Router::new()
-                .route("/emails", get(mail::list_emails))
-                .route("/emails", post(mail::send_email))
-                .route("/emails/{id}", get(mail::get_email))
+                .route("/emails", get(mail::list_emails).post(mail::send_email))
+                // 前端 api/mail 调 DELETE /emails/{id} 与 POST /emails/resend，
+                // handler 早已实现（delete_email / resend_emails），此前只是没挂路由 → 405
+                .route(
+                    "/emails/{id}",
+                    get(mail::get_email).delete(mail::delete_email),
+                )
+                .route("/emails/resend", post(mail::resend_emails))
                 .route("/emails/{id}/read", post(mail::mark_as_read))
                 .route("/emails/stats", get(mail::get_stats));
             for p in MAIL_STUB_GET {

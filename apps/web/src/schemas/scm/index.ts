@@ -13,3 +13,4 @@ export * from './purchaseItem';
 export * from './inventoryTurnover';
 export * from './incomingNotice';
 export * from './incomingInspection';
+export * from './incomingReturn';

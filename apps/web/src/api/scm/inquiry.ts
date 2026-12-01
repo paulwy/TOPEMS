@@ -86,11 +86,15 @@ export const purchaseInquiryApi = {
   /** 定标：把某张已提交报价设为中标，询价单转 completed */
   awardQuote: async (
     id: string,
-    quoteId: string
+    quoteId: string,
+    overrideReason?: string
   ): Promise<
     ApiResponse<{ inquiryId: string; status: string; award: InquiryAwardInfo | null }>
   > => {
-    return apiClient.scm.post(`/inquiries/${id}/award`, { quoteId });
+    return apiClient.scm.post(`/inquiries/${id}/award`, {
+      quoteId,
+      ...(overrideReason ? { overrideReason } : {}),
+    });
   },
 
   /** 撤销定标：询价单回 active，名单按有无报价恢复 */

@@ -17,7 +17,7 @@
 use axum::{
     extract::{Extension, Path, Query, State},
     http::HeaderMap,
-    routing::{get, put},
+    routing::get,
     Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -44,7 +44,10 @@ pub fn create_routes() -> Router<ApiState> {
     Router::new()
         // 平台参数（系统通道，只操作 tenant_id/company_id 同时为 NULL 的行）
         .route("/system/settings", get(list_settings).post(create_setting))
-        .route("/system/settings/batch", put(batch_update_settings))
+        .route(
+            "/system/settings/batch",
+            get(list_tenant_settings).put(batch_update_settings),
+        )
         .route(
             "/system/settings/{key}",
             get(get_setting).put(update_setting).delete(delete_setting),
@@ -297,6 +300,78 @@ async fn reject_if_platform_locked(
         )));
     }
     Ok(policy.is_some())
+}
+
+/// 当前租户可见的全部设置（本租户行 + 平台默认行）。
+///
+/// openapi 契约一直声明 `GET /erp/system/settings/batch` = 「获取当前租户所有设置」，
+/// 但路由只挂了 PUT，线上是 405。这里补上读路径：按「本租户行覆盖平台默认行」的口径
+/// 返回合并结果，key 重复时本租户行优先。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/erp/system/settings/batch",
+    params(
+        ("category" = Option<String>, Query, description = "按分类过滤"),
+        ("search" = Option<String>, Query, description = "按 key/value 模糊搜索")
+    ),
+    responses(
+        (status = 200, description = "设置列表"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "ERP/settings"
+)]
+pub async fn list_tenant_settings(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<ListSettingsQuery>,
+) -> ApiResponse<Vec<SystemSetting>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(txn_missing_error());
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询租户设置失败", e)),
+    };
+
+    let rows: Result<Vec<SystemSetting>, sqlx::Error> = sqlx::query_as(
+        r#"SELECT id, tenant_id, company_id, key, value, description, category, override_policy,
+                  created_at, updated_at
+           FROM public.system_settings
+           WHERE deleted_at IS NULL
+             AND (tenant_id = $1 OR tenant_id IS NULL)
+             AND ($2::text IS NULL OR category = $2)
+             AND ($3 = '' OR key ILIKE '%' || $3 || '%' OR COALESCE(value,'') ILIKE '%' || $3 || '%')
+           ORDER BY key,
+                    CASE WHEN tenant_id = $1 THEN 0 ELSE 1 END"#,
+    )
+    .bind(tenant_id)
+    .bind(params.category.clone())
+    .bind(params.search.clone().unwrap_or_default())
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询租户设置失败", e));
+    }
+
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询租户设置失败", e)),
+    };
+
+    // 同 key 本租户行覆盖平台默认行（SQL 已按优先级排序，保留首次出现）
+    let mut seen = std::collections::HashSet::new();
+    let merged: Vec<SystemSetting> = rows
+        .into_iter()
+        .filter(|r| seen.insert(r.key.clone()))
+        .collect();
+
+    ApiResponse::success(merged, "查询成功")
 }
 
 // ─── 平台参数 handlers（系统通道；仅 tenant_id/company_id 均为 NULL 的行） ─────

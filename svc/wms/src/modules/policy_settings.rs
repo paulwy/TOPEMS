@@ -433,6 +433,20 @@ pub async fn put_cycle_count_policy(
             return ApiResponse::server_error("查询循环盘点配置失败");
         }
     };
+    // 配置表 warehouse_id 可空，但 null 行会让列表解码（CycleCountConfig.warehouse_id: Uuid）
+    // 直接 500 —— 2026-11-30 生产实测：PUT 空 JSON 落下一行 null 仓库配置后，
+    // GET /api/wms/cycle-counts 稳定 500。与上架规则一致：落行时必须绑定该租户第一个仓库。
+    let default_warehouse: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+        "wms",
+        "SELECT id FROM wms.warehouses WHERE tenant_id = $1::uuid AND deleted_at IS NULL ORDER BY created_at LIMIT 1"
+    ))
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(_) => None,
+    };
     let result = match existing {
         Some(id) => sqlx::query(only_own_schema_query!(
             "wms",
@@ -455,23 +469,29 @@ pub async fn put_cycle_count_policy(
         .execute(&mut scope)
         .await
         .map(|_| ()),
-        None => sqlx::query(only_own_schema_query!(
-            "wms",
-            r#"
-            INSERT INTO wms.cycle_count_configs
-                (id, tenant_id, organization_id, org_id, count_frequency, priority_level, material_category, is_active, created_at, updated_at)
-            VALUES ($1, $2::uuid, $2::uuid, $2::uuid, $3, $4, $5, $6, NOW(), NOW())
-            "#
-        ))
-        .bind(Uuid::new_v4())
-        .bind(tenant)
-        .bind(payload.count_frequency.unwrap_or_else(|| "monthly".into()))
-        .bind(payload.priority_level.unwrap_or_else(|| "normal".into()))
-        .bind(payload.material_category)
-        .bind(payload.is_active.unwrap_or(true))
-        .execute(&mut scope)
-        .await
-        .map(|_| ()),
+        None => match default_warehouse {
+            Some(warehouse_id) => sqlx::query(only_own_schema_query!(
+                "wms",
+                r#"
+                INSERT INTO wms.cycle_count_configs
+                    (id, tenant_id, organization_id, org_id, warehouse_id, count_frequency, priority_level, material_category, is_active, created_at, updated_at)
+                VALUES ($1, $2::uuid, $2::uuid, $2::uuid, $3, $4, $5, $6, $7, NOW(), NOW())
+                "#
+            ))
+            .bind(Uuid::new_v4())
+            .bind(tenant)
+            .bind(warehouse_id)
+            .bind(payload.count_frequency.unwrap_or_else(|| "monthly".into()))
+            .bind(payload.priority_level.unwrap_or_else(|| "normal".into()))
+            .bind(payload.material_category)
+            .bind(payload.is_active.unwrap_or(true))
+            .execute(&mut scope)
+            .await
+            .map(|_| ()),
+            None => {
+                return ApiResponse::bad_request("当前租户还没有仓库，无法建立循环盘点配置")
+            }
+        },
     };
     match result {
         Ok(_) => match read_cycle_policy(&mut scope, tenant).await {

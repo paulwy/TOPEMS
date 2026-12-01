@@ -1,18 +1,20 @@
 import React from 'react';
 import { Box, Stack, Paper } from '@mui/material';
-import { Check, XCircle, CalendarCheck, PackageCheck, Ban } from 'lucide-react';
+import { Check, XCircle, CalendarCheck, PackageCheck, Ban, Link } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { scmApi } from '@/api/scm';
-import type { SupplierDeliveryAppointment, DeliveryOverview } from '@/api/scm';
+import type { SupplierDeliveryAppointment, DeliveryOverview, DeliveryBoard } from '@/api/scm';
 import { deliveryAppointmentSchema } from '@/schemas/scm';
 import { useNotificationStore } from '@/store';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { apiLogger } from '@/utils/logger';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import DeliveryReceiveDialog from './DeliveryReceiveDialog';
+import DeliveryLinkOrderDialog from './DeliveryLinkOrderDialog';
 
 const apiAdapter = createCrudPageAdapter(scmApi.deliveryAppointments);
 
@@ -35,34 +37,54 @@ const StatsCards: React.FC = () => {
     staleTime: 60 * 1000,
   });
 
-  if (!overview) return null;
+  // T60：到货看板 —— 今日实际到货、逾期未报到、本月准点率这些
+  // overview 里没有（它按「距预约日」分桶，不分「已到货/未到货」）。
+  const { data: board } = useQuery<DeliveryBoard | null>({
+    queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'board'],
+    queryFn: async () => {
+      const response = await scmApi.deliveryReceipt.board();
+      return response.success && response.data ? response.data : null;
+    },
+    staleTime: 60 * 1000,
+  });
 
-  const completion = `${overview.completed}`;
-  const completionSub = `${i18nInst.t('scm.scm_delivery_appointment_page.rate_label')} ${overview.completion_rate}%`;
+  if (!overview && !board) return null;
 
   const cards = [
     {
-      label: t('scm.scm_delivery_appointment_page.k0'),
-      value: overview.total,
-      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.pending_approval')} ${overview.pending_approval}`,
+      label: t('scm.delivery_receipt.k40'),
+      value: board?.today_arrivals ?? 0,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.pending_approval')} ${
+        board?.pending_approval ?? overview?.pending_approval ?? 0
+      } · ${i18nInst.t('scm.delivery_receipt.k45')} ${board?.awaiting_arrival ?? 0}`,
       color: 'primary.main',
     },
     {
-      label: t('scm.scm_delivery_appointment_page.k1'),
-      value: overview.schedule.next_7_days + overview.schedule.today,
-      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.today')} ${overview.schedule.today} · ${i18nInst.t('scm.scm_delivery_appointment_page.later')} ${overview.schedule.later}`,
+      label: t('scm.delivery_receipt.k43'),
+      value: overview ? overview.schedule.next_7_days + overview.schedule.today : 0,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.today')} ${
+        overview?.schedule.today ?? 0
+      } · ${i18nInst.t('scm.scm_delivery_appointment_page.later')} ${
+        overview?.schedule.later ?? 0
+      }`,
       color: 'success.700',
     },
     {
-      label: t('scm.scm_delivery_appointment_page.k2'),
-      value: overview.schedule.overdue,
-      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.awaiting_arrival')} ${overview.awaiting_arrival}`,
+      label: t('scm.delivery_receipt.k41'),
+      value: board?.overdue ?? overview?.schedule.overdue ?? 0,
+      sub: `${i18nInst.t('scm.delivery_receipt.k45')} ${
+        board?.awaiting_arrival ?? 0
+      } · ${i18nInst.t('scm.scm_delivery_appointment_page.k0')} ${board?.total ?? 0}`,
       color: 'error.main',
     },
     {
-      label: t('scm.scm_delivery_appointment_page.completed'),
-      value: completion,
-      sub: `${completionSub} · ${i18nInst.t('scm.scm_delivery_appointment_page.on_time_rate')} ${overview.on_time_rate}%`,
+      label: t('scm.delivery_receipt.k42'),
+      value: `${board?.on_time_rate ?? overview?.on_time_rate ?? 0}%`,
+      sub: `${i18nInst.t('scm.scm_delivery_appointment_page.completed')} ${
+        board?.completed_this_month ?? 0
+      } · ${i18nInst.t('scm.scm_delivery_appointment_page.rate_label')} ${
+        overview?.completion_rate ?? 0
+      }%`,
       color: 'info.main',
     },
   ];
@@ -98,6 +120,26 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
   const { t } = useTranslation('scm');
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
+  const [receiveTarget, setReceiveTarget] = React.useState<string | null>(null);
+  const [linkTarget, setLinkTarget] = React.useState<SupplierDeliveryAppointment | null>(null);
+
+  const refreshAll = React.useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: ENTITY_QUERY_KEY,
+      exact: false,
+      refetchType: 'active',
+    });
+    queryClient.invalidateQueries({
+      queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'overview'],
+      exact: false,
+      refetchType: 'active',
+    });
+    queryClient.invalidateQueries({
+      queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'board'],
+      exact: false,
+      refetchType: 'active',
+    });
+  }, [queryClient]);
 
   const runStatusAction = React.useCallback(
     async (
@@ -108,17 +150,7 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
     ) => {
       try {
         await fn(appointment.id);
-        queryClient.invalidateQueries({
-          queryKey: ENTITY_QUERY_KEY,
-          exact: false,
-          refetchType: 'active',
-        });
-        queryClient.invalidateQueries({
-          queryKey: [...QUERY_KEYS.SCM.DELIVERY_APPOINTMENTS, 'overview'],
-
-          exact: false,
-          refetchType: 'active',
-        });
+        refreshAll();
         addNotification({
           type: 'success',
           title: t('scm.scm_delivery_appointment_page.k3'),
@@ -134,7 +166,7 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
         });
       }
     },
-    [queryClient, addNotification, t]
+    [refreshAll, addNotification, t]
   );
 
   const customRowActions = React.useMemo<RowAction[]>(
@@ -188,6 +220,18 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
         },
       },
       {
+        // T60：预约还没挂采购订单时，先把它绑到一张已确认的订单上。
+        label: t('scm.delivery_receipt.k30'),
+        icon: <Link size={14} />,
+        color: 'info',
+        show: (row) =>
+          (row.status === 'pending' || row.status === 'approved') &&
+          !(row as unknown as SupplierDeliveryAppointment).purchase_order_no,
+        onClick: (row) => {
+          setLinkTarget(row as unknown as SupplierDeliveryAppointment);
+        },
+      },
+      {
         label: t('scm.scm_delivery_appointment_page.k12'),
         icon: <CalendarCheck size={14} />,
         color: 'primary',
@@ -212,27 +256,14 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
         },
       },
       {
-        label: t('scm.scm_delivery_appointment_page.k16'),
+        // T60：到货入库。原来的「完成」只改状态、不生成入库单也不动库存，
+        // 走完之后货等于没到，已由这个动作替代。
+        label: t('scm.delivery_receipt.k46'),
         icon: <PackageCheck size={14} />,
         color: 'success',
-        show: (row) => row.status === 'arrived',
+        show: (row) => row.status === 'approved' || row.status === 'arrived',
         onClick: (row) => {
-          const apt = row as unknown as SupplierDeliveryAppointment;
-          if (
-            window.confirm(
-              i18n.t('scm.scm_delivery_appointment_page.e7', { v1: apt.appointment_no })
-            )
-          ) {
-            void runStatusAction(
-              t('scm.scm_delivery_appointment_page.k17'),
-              apt,
-              (id) =>
-                scmApi.deliveryAppointments.complete(id, {
-                  remarks: t('scm.scm_delivery_appointment_page.k18'),
-                }),
-              t('scm.scm_delivery_appointment_page.k19')
-            );
-          }
+          setReceiveTarget((row as unknown as SupplierDeliveryAppointment).id);
         },
       },
       {
@@ -264,13 +295,35 @@ const ScmDeliveryAppointmentPage: React.FC = () => {
   );
 
   return (
-    <CrudPage
-      schema={deliveryAppointmentSchema}
-      apiAdapter={apiAdapter}
-      customRowActions={customRowActions}
-      headerContent={<StatsCards />}
-      breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_delivery_appointment_page.k24') }]}
-    />
+    <>
+      <CrudPage
+        schema={deliveryAppointmentSchema}
+        apiAdapter={apiAdapter}
+        customRowActions={customRowActions}
+        headerContent={<StatsCards />}
+        breadcrumbs={[{ label: 'SCM' }, { label: t('scm.scm_delivery_appointment_page.k24') }]}
+      />
+      <DeliveryReceiveDialog
+        open={!!receiveTarget}
+        appointmentId={receiveTarget}
+        onClose={() => setReceiveTarget(null)}
+        onChanged={refreshAll}
+      />
+      <DeliveryLinkOrderDialog
+        open={!!linkTarget}
+        appointment={
+          linkTarget
+            ? {
+                id: linkTarget.id,
+                appointment_no: linkTarget.appointment_no,
+                status: linkTarget.status,
+              }
+            : null
+        }
+        onClose={() => setLinkTarget(null)}
+        onChanged={refreshAll}
+      />
+    </>
   );
 };
 

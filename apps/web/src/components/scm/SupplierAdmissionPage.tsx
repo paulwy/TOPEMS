@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Send, Check, XCircle, UserCheck } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Send, Check, XCircle, Building2 } from 'lucide-react';
+import { Alert, Box, Paper, Stack } from '@mui/material';
 
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
@@ -20,6 +21,7 @@ import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import SupplierOnboardingDialog from './SupplierOnboardingDialog';
 import { useTranslation } from 'react-i18next';
 
 const apiAdapter = createCrudPageAdapter<
@@ -27,6 +29,74 @@ const apiAdapter = createCrudPageAdapter<
   CreateSupplierAdmissionRequest,
   UpdateSupplierAdmissionRequest
 >(scmApi.supplierAdmissions);
+
+const OnboardingHeader: React.FC = () => {
+  const tr = (k: string) => i18n.t(`scm.supplier_admission_page.${k}`) as string;
+  const overviewQuery = useQuery({
+    queryKey: ['scm', 'supplier-admissions', 'onboarding-overview'],
+    queryFn: async () => {
+      const res = await scmApi.supplierOnboarding.overview();
+      return res.success ? res.data : null;
+    },
+    refetchOnWindowFocus: false,
+  });
+  const o = overviewQuery.data;
+  const num = (v?: number) => (typeof v === 'number' ? v.toLocaleString('zh-CN') : '-');
+  const rate = typeof o?.materializationRate === 'number' ? o.materializationRate : 0;
+  const awaiting = typeof o?.awaitingProfile === 'number' ? o.awaitingProfile : 0;
+
+  const cards = [
+    {
+      label: tr('k30'),
+      value: num(o?.total),
+      sub: `${tr('k31')} ${num(o?.draft)} · ${tr('k32')} ${num(o?.pending)} · ${tr('k33')} ${num(
+        o?.rejected
+      )}`,
+      color: 'text.primary',
+    },
+    {
+      label: tr('k34'),
+      value: num(awaiting),
+      sub: tr('k35'),
+      color: awaiting > 0 ? 'warning.main' : 'success.main',
+    },
+    {
+      label: tr('k36'),
+      value: num(o?.materialized),
+      sub: tr('k37'),
+      color: 'success.main',
+    },
+    {
+      label: tr('k38'),
+      value: `${rate}%`,
+      sub: tr('k39'),
+      color: 'info.main',
+    },
+  ];
+
+  return (
+    <Box sx={{ mb: 2 }}>
+      <Stack direction='row' spacing={2} sx={{ mb: awaiting > 0 ? 1.5 : 0 }}>
+        {cards.map((c) => (
+          <Paper
+            key={c.label}
+            elevation={0}
+            sx={{ p: 2, flex: 1, border: '1px solid', borderColor: 'divider', borderRadius: 3 }}
+          >
+            <Box sx={{ color: 'text.secondary', fontSize: 14, mb: 0.5 }}>{c.label}</Box>
+            <Box sx={{ fontSize: 28, fontWeight: 600, color: c.color }}>{c.value}</Box>
+            <Box sx={{ color: 'text.secondary', fontSize: 12, mt: 0.5 }}>{c.sub}</Box>
+          </Paper>
+        ))}
+      </Stack>
+      {awaiting > 0 ? (
+        <Alert severity='warning' sx={{ borderRadius: 2 }}>
+          {i18n.t('scm.supplier_admission_page.e5', { v1: awaiting })}
+        </Alert>
+      ) : null}
+    </Box>
+  );
+};
 
 interface PendingAction {
   title: string;
@@ -40,6 +110,7 @@ const SupplierAdmissionPage: React.FC = () => {
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [onboardTarget, setOnboardTarget] = useState<string | null>(null);
 
   const invalidateAdmissions = () =>
     queryClient.invalidateQueries({
@@ -123,31 +194,6 @@ const SupplierAdmissionPage: React.FC = () => {
     },
   });
 
-  const activateMutation = useMutation({
-    mutationFn: (id: string) => scmApi.supplierAdmissions.activateSupplier(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: QUERY_KEYS.SCM.OVERVIEW,
-        exact: false,
-        refetchType: 'active',
-      });
-      invalidateAdmissions();
-      addNotification({
-        type: 'success',
-        title: t('scm.supplier_admission_page.k12'),
-        message: t('scm.supplier_admission_page.k13'),
-      });
-    },
-    onError: (err: unknown) => {
-      apiLogger.error(i18n.t('scm.supplier_admission_page.m4'), err);
-      addNotification({
-        type: 'error',
-        title: t('scm.supplier_admission_page.k14'),
-        message: t('scm.supplier_admission_page.k15'),
-      });
-    },
-  });
-
   const customRowActions: RowAction<SupplierAdmission>[] = [
     {
       key: 'submit',
@@ -193,18 +239,12 @@ const SupplierAdmissionPage: React.FC = () => {
       },
     },
     {
-      key: 'activate',
+      key: 'materialize',
       label: t('scm.supplier_admission_page.k22'),
-      icon: <UserCheck size={14} />,
+      icon: <Building2 size={14} />,
       color: 'success',
-      show: (row) => row.status === 'approved',
-      onClick: (row) => {
-        setPendingAction({
-          title: t('scm.supplier_admission_page.k23'),
-          message: i18n.t('scm.supplier_admission_page.e4', { v1: row.supplier_name }),
-          onConfirm: () => activateMutation.mutate(row.id),
-        });
-      },
+      show: (row) => row.status === 'approved' || row.status === 'active',
+      onClick: (row) => setOnboardTarget(row.id),
     },
   ];
 
@@ -214,7 +254,15 @@ const SupplierAdmissionPage: React.FC = () => {
         schema={supplierAdmissionSchema}
         apiAdapter={apiAdapter as CrudApiAdapter}
         customRowActions={customRowActions as unknown as RowAction<Record<string, unknown>>[]}
+        headerContent={<OnboardingHeader />}
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.supplier_admission_page.k24') }]}
+      />
+
+      <SupplierOnboardingDialog
+        open={!!onboardTarget}
+        admissionId={onboardTarget}
+        onClose={() => setOnboardTarget(null)}
+        onChanged={invalidateAdmissions}
       />
 
       <ConfirmDialog

@@ -146,7 +146,7 @@ pub async fn get_conversation(
             Some(ConversationDto::from(&row)),
             "会话详情",
         )),
-        Ok(None) => Json(ApiResponse::success(None, "会话不存在")),
+        Ok(None) => Json(ApiResponse::not_found("会话不存在")),
         Err(e) => {
             tracing::error!("get_conversation failed: {e}");
             Json(ApiResponse::server_error("查询会话失败"))

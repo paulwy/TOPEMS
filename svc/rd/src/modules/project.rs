@@ -1206,6 +1206,11 @@ pub async fn import_projects(
     if bytes.is_empty() {
         return ApiResponse::bad_request("CSV 内容为空，请先选择文件");
     }
+    // 与 lims 同理：JSON 体会被 csv::Reader 当成「只有表头」的文件，返回 total=0 的
+    // 成功结果。这里按首字节拒绝，避免前端把 JSON 误发到 CSV 入口时静默成功。
+    if matches!(bytes.first(), Some(b'{') | Some(b'[')) {
+        return ApiResponse::bad_request("请以 CSV 文件上传，请求体不能是 JSON");
+    }
     let mut rdr = csv::Reader::from_reader(&bytes[..]);
     let _ = match rdr.headers() {
         Ok(h) => h.clone(),

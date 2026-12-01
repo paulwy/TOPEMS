@@ -461,6 +461,9 @@ export interface IncomingInspection {
   inspector_name?: string;
   inbound_order_id?: string;
   inbound_order_number?: string;
+  disposition_type?: string | null;
+  disposition_reason?: string | null;
+  disposition_at?: string | null;
   status: string;
   inspection_items?: unknown;
   remarks?: string;
@@ -1749,4 +1752,58 @@ export interface ReceiveInboundResult {
   received_at: string;
   movement_no: string;
   purchase_order_completed: boolean;
+}
+
+/** 库存台账（T59）：快照、流水与账实差异 */
+export interface InventoryOverview {
+  sku_count: number;
+  total_quantity: number;
+  total_value: number;
+  zero_stock_count: number;
+  below_min_count: number;
+  below_min_value: number;
+  month_movement_count: number;
+  month_inbound_quantity: number;
+  month_outbound_quantity: number;
+  unlinked_count: number;
+  variance_count: number;
+}
+
+export interface InventoryStockLine {
+  item_code?: string | null;
+  item_name?: string | null;
+  warehouse_name?: string | null;
+  quantity: number;
+  available_quantity: number;
+  min_quantity: number;
+  total_value: number;
+  unit?: string | null;
+  snapshot_date?: string | null;
+  flow_net: number;
+  variance: number;
+  below_min: boolean;
+}
+
+export interface InventoryStockResult {
+  items: InventoryStockLine[];
+  total: number;
+}
+
+export interface InventoryMovementLine {
+  movement_no: string;
+  movement_type: string;
+  quantity: number;
+  unit?: string | null;
+  item_code?: string | null;
+  item_name?: string | null;
+  reference_type?: string | null;
+  total_value: number;
+  movement_at?: string | null;
+}
+
+export interface InventoryMovementResult {
+  items: InventoryMovementLine[];
+  total: number;
+  page: number;
+  page_size: number;
 }

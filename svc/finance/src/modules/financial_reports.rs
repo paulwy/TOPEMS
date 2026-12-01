@@ -693,18 +693,15 @@ pub async fn generate_consolidated_report(
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    // 合并数据源不在 finance schema：合并范围/抵消规则/合并报表均归 ERP 合并模块
-    // （erp.consolidation_scopes / consolidation_scope_companies / elimination_rules /
-    // consolidation_reports）。原实现返回硬编码 1000 万资产等虚构数字，属数值撒谎，
-    // 现改为显式声明未接入，由调用方转 /api/erp/consolidation/* 取真值。
-    ApiResponse::success(
-        serde_json::json!({
-            "consolidation_id": consolidation_id,
-            "success": false,
-            "error": "合并报表尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
-        }),
-        "合并报表尚未接入",
-    )
+    // 合并计算（取数 → 抵消 → 汇总）已由 ERP 合并模块真实实现：
+    // POST /api/erp/consolidation/reports/generate（含 scope 校验、抵消规则执行、
+    // 报表行落 erp.consolidation_reports / consolidation_report_lines）。
+    // finance 侧不重复实现一份算法，也不返回虚构金额；调用方应转到 ERP 端点，
+    // 生成后用 GET /api/finance/reports/consolidated/{report_id} 读取真数据。
+    ApiResponse::not_implemented(&format!(
+        "合并报表生成归属 ERP 合并模块，请调用 POST /api/erp/consolidation/reports/generate（scope_id={}）；生成后可用本服务 GET /api/finance/reports/consolidated/{{report_id}} 读取",
+        consolidation_id
+    ))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -725,21 +722,131 @@ pub struct ConsolidatedReportQuery {
     responses((status = 200, description = "get /api/finance/reports/consolidated/{consolidation_id}"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn get_consolidated_report(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(consolidation_id): Path<String>,
     Query(_params): Query<ConsolidatedReportQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    // 同 generate_consolidated_report：无真实数据源，不再返回虚构实体/抵消/合计金额
+    // 真读 erp.consolidation_reports / consolidation_report_lines（只读跨 schema，
+    // 行级可见性由 ERP 侧 RLS 策略按 app.tenant_id + 公司读权限裁剪，超管走 rls_system）。
+    let Ok(report_id) = Uuid::parse_str(&consolidation_id) else {
+        return ApiResponse::bad_request("report_id 不是合法 UUID");
+    };
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let header = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, report_no, report_type, scope_id, scope_name, period, year, month, quarter,
+                period_version, status, approval_status, total_assets, total_liabilities,
+                total_equity, total_revenue, total_profit, net_profit, parent_net_profit,
+                minority_interest, company_count, eliminated_company_count,
+                generated_at, approved_at, published_at, created_at, updated_at
+         FROM erp.consolidation_reports
+         WHERE id = $1 AND deleted_at IS NULL",
+        "erp"
+    ))
+    .bind(report_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let header = match header {
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            let _ = scope.commit().await;
+            return ApiResponse::not_found("合并报表不存在");
+        }
+        Err(e) => {
+            tracing::error!("读合并报表头失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let lines = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, line_no, item_code, item_name, item_level, current_period, prior_period,
+                company_breakdown, elimination_breakdown, formula, notes
+         FROM erp.consolidation_report_lines
+         WHERE report_id = $1 AND deleted_at IS NULL
+         ORDER BY line_no",
+        "erp"
+    ))
+    .bind(report_id)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    let lines = match lines {
+        Ok(rs) => rs,
+        Err(e) => {
+            tracing::error!("读合并报表明细失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let line_json: Vec<serde_json::Value> = lines
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.try_get::<Uuid, _>("id").ok(),
+                "line_no": r.try_get::<Option<i32>, _>("line_no").ok().flatten(),
+                "item_code": r.try_get::<Option<String>, _>("item_code").ok().flatten(),
+                "item_name": r.try_get::<Option<String>, _>("item_name").ok().flatten(),
+                "item_level": r.try_get::<Option<i32>, _>("item_level").ok().flatten(),
+                "current_period": r.try_get::<Option<Decimal>, _>("current_period").ok().flatten(),
+                "prior_period": r.try_get::<Option<Decimal>, _>("prior_period").ok().flatten(),
+                "company_breakdown": r.try_get::<Option<serde_json::Value>, _>("company_breakdown").ok().flatten(),
+                "elimination_breakdown": r.try_get::<Option<serde_json::Value>, _>("elimination_breakdown").ok().flatten(),
+                "formula": r.try_get::<Option<String>, _>("formula").ok().flatten(),
+                "notes": r.try_get::<Option<String>, _>("notes").ok().flatten(),
+            })
+        })
+        .collect();
+
     ApiResponse::success(
         serde_json::json!({
             "consolidation_id": consolidation_id,
+            "report": {
+                "id": header.try_get::<Uuid, _>("id").ok(),
+                "report_no": header.try_get::<Option<String>, _>("report_no").ok().flatten(),
+                "report_type": header.try_get::<Option<String>, _>("report_type").ok().flatten(),
+                "scope_id": header.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                "scope_name": header.try_get::<Option<String>, _>("scope_name").ok().flatten(),
+                "period": header.try_get::<Option<String>, _>("period").ok().flatten(),
+                "year": header.try_get::<Option<i32>, _>("year").ok().flatten(),
+                "month": header.try_get::<Option<i32>, _>("month").ok().flatten(),
+                "quarter": header.try_get::<Option<i32>, _>("quarter").ok().flatten(),
+                "period_version": header.try_get::<Option<i32>, _>("period_version").ok().flatten(),
+                "status": header.try_get::<Option<String>, _>("status").ok().flatten(),
+                "approval_status": header.try_get::<Option<String>, _>("approval_status").ok().flatten(),
+                "total_assets": header.try_get::<Option<Decimal>, _>("total_assets").ok().flatten(),
+                "total_liabilities": header.try_get::<Option<Decimal>, _>("total_liabilities").ok().flatten(),
+                "total_equity": header.try_get::<Option<Decimal>, _>("total_equity").ok().flatten(),
+                "total_revenue": header.try_get::<Option<Decimal>, _>("total_revenue").ok().flatten(),
+                "total_profit": header.try_get::<Option<Decimal>, _>("total_profit").ok().flatten(),
+                "net_profit": header.try_get::<Option<Decimal>, _>("net_profit").ok().flatten(),
+                "parent_net_profit": header.try_get::<Option<Decimal>, _>("parent_net_profit").ok().flatten(),
+                "minority_interest": header.try_get::<Option<Decimal>, _>("minority_interest").ok().flatten(),
+                "company_count": header.try_get::<Option<i32>, _>("company_count").ok().flatten(),
+                "eliminated_company_count": header.try_get::<Option<i32>, _>("eliminated_company_count").ok().flatten(),
+                "generated_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("generated_at").ok().flatten(),
+                "approved_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("approved_at").ok().flatten(),
+                "published_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("published_at").ok().flatten(),
+                "created_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                "updated_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
+            },
             "entities": [],
             "eliminations": [],
-            "success": false,
-            "error": "合并报表尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
+            "lines": line_json,
         }),
-        "合并报表尚未接入",
+        "查询成功",
     )
 }
 
@@ -764,27 +871,111 @@ pub struct EntityListQuery {
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_consolidation_entities(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<EntityListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    // 合并实体真值在 erp.consolidation_scope_companies（当前 0 行），finance schema 无该表；
-    // 原实现虚构 5 家公司（集团母公司/子公司A/B/联营C/合营D），属数值撒谎，改为空集 + 声明。
-    let total: i64 = 0;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": [],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-            "success": false,
-            "error": "合并实体尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    let offset = (page - 1) * page_size;
+    // parent_id 语义：合并范围内公司挂在 scope 下，按传入值过滤 scope_id；
+    // include_disabled=false（默认）只看未软删的公司。
+    let scope_filter = params
+        .parent_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| Uuid::parse_str(s).map_err(|_| ()))
+        .transpose();
+    let scope_filter = match scope_filter {
+        Ok(v) => v,
+        Err(()) => return ApiResponse::bad_request("parent_id 不是合法 UUID"),
+    };
+    let include_disabled = params.include_disabled.unwrap_or(false);
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let total_row = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT COUNT(*) AS total FROM erp.consolidation_scope_companies
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND ($2::boolean OR deleted_at IS NULL)",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(include_disabled)
+    .fetch_one(&mut scope)
+    .await;
+    let total: i64 = match total_row {
+        Ok(r) => r.try_get::<i64, _>("total").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("统计合并实体失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, scope_id, company_id, company_code, company_name,
+                ownership_percentage, consolidation_percentage, control_type, is_parent,
+                effective_date, expiry_date, minority_interest, deleted_at, created_at
+         FROM erp.consolidation_scope_companies
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND ($2::boolean OR deleted_at IS NULL)
+         ORDER BY is_parent DESC, company_code NULLS LAST, created_at
+         LIMIT $3 OFFSET $4",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(include_disabled)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rs) => {
+            let items: Vec<serde_json::Value> = rs
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.try_get::<Uuid, _>("id").ok(),
+                        "scope_id": r.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                        "company_id": r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
+                        "code": r.try_get::<Option<String>, _>("company_code").ok().flatten(),
+                        "name": r.try_get::<Option<String>, _>("company_name").ok().flatten(),
+                        "ownership_percentage": r.try_get::<Option<Decimal>, _>("ownership_percentage").ok().flatten(),
+                        "consolidation_percentage": r.try_get::<Option<Decimal>, _>("consolidation_percentage").ok().flatten(),
+                        "control_type": r.try_get::<Option<String>, _>("control_type").ok().flatten(),
+                        "is_parent": r.try_get::<Option<bool>, _>("is_parent").ok().flatten(),
+                        "effective_date": r.try_get::<Option<chrono::NaiveDate>, _>("effective_date").ok().flatten(),
+                        "expiry_date": r.try_get::<Option<chrono::NaiveDate>, _>("expiry_date").ok().flatten(),
+                        "minority_interest": r.try_get::<Option<Decimal>, _>("minority_interest").ok().flatten(),
+                        "enabled": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("deleted_at").ok().flatten().is_none(),
+                        "created_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                    })
+                })
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => crate::shared::err_resp(e),
+    }
 }
 
 // admin-only: gate 显式标注（Perm-Gate R3）
@@ -804,13 +995,10 @@ pub async fn create_consolidation_entity(
     Extension(_claims): Extension<Claims>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现生成随机 UUID 并回显入参、声称「创建成功」，实际未落库（finance 无该表）
-    ApiResponse::success(
-        serde_json::json!({
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
+    // 合并范围的增删改由 ERP 合并模块实现并落 erp.consolidation_scope_companies，
+    // finance 视图只读；写入口统一指路，不再回显入参冒充成功。
+    ApiResponse::not_implemented(
+        "合并实体维护归属 ERP 合并模块：请调用 POST /api/erp/consolidation/scopes/{scope_id}/companies",
     )
 }
 
@@ -830,14 +1018,9 @@ pub async fn update_consolidation_entity(
     Path(entity_id): Path<String>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "id": entity_id,
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    ApiResponse::not_implemented(&format!(
+        "合并实体维护归属 ERP 合并模块：请调用 PUT /api/erp/consolidation/scopes/companies/{entity_id}"
+    ))
 }
 
 #[utoipa::path(
@@ -855,16 +1038,9 @@ pub async fn delete_consolidation_entity(
     Extension(_claims): Extension<Claims>,
     Path(entity_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现未删除任何数据却返回 deleted=true
-    ApiResponse::success(
-        serde_json::json!({
-            "id": entity_id,
-            "deleted": false,
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    ApiResponse::not_implemented(&format!(
+        "合并实体维护归属 ERP 合并模块：请调用 DELETE /api/erp/consolidation/scopes/companies/{entity_id}"
+    ))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -888,27 +1064,114 @@ pub struct ElimListQuery {
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_intercompany_elims(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<ElimListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    // 抵消分录真值在 erp.elimination_rules / erp.consolidation_report_lines（当前 0 行）；
-    // 原实现虚构两条分录（50 万/30 万），属数值撒谎，改为空集 + 声明。
-    let total: i64 = 0;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": [],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-            "success": false,
-            "error": "内部交易抵消尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/elimination-rules）",
-        }),
-        "内部交易抵消尚未接入",
-    )
+    let offset = (page - 1) * page_size;
+    // consolidation_id 对应抵消规则所属合并范围 scope_id
+    let scope_filter = params
+        .consolidation_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| Uuid::parse_str(s).map_err(|_| ()))
+        .transpose();
+    let scope_filter = match scope_filter {
+        Ok(v) => v,
+        Err(()) => return ApiResponse::bad_request("consolidation_id 不是合法 UUID"),
+    };
+    let period = params
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let total_row = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT COUNT(*) AS total FROM erp.elimination_rules
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND deleted_at IS NULL",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .fetch_one(&mut scope)
+    .await;
+    let total: i64 = match total_row {
+        Ok(r) => r.try_get::<i64, _>("total").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("统计抵消规则失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, code, name, type, direction, priority, status, scope_id,
+                company_pairs, debit_account_codes, credit_account_codes,
+                auto_elimination, description, created_at, updated_at
+         FROM erp.elimination_rules
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND deleted_at IS NULL
+         ORDER BY priority NULLS LAST, created_at
+         LIMIT $2 OFFSET $3",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rs) => {
+            let items: Vec<serde_json::Value> = rs
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.try_get::<Uuid, _>("id").ok(),
+                        "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                        "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                        "type": r.try_get::<Option<String>, _>("type").ok().flatten(),
+                        "direction": r.try_get::<Option<String>, _>("direction").ok().flatten(),
+                        "priority": r.try_get::<Option<i32>, _>("priority").ok().flatten(),
+                        "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
+                        "scope_id": r.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                        "company_pairs": r.try_get::<Option<serde_json::Value>, _>("company_pairs").ok().flatten(),
+                        "debit_account_codes": r.try_get::<Option<serde_json::Value>, _>("debit_account_codes").ok().flatten(),
+                        "credit_account_codes": r.try_get::<Option<serde_json::Value>, _>("credit_account_codes").ok().flatten(),
+                        "auto_elimination": r.try_get::<Option<bool>, _>("auto_elimination").ok().flatten(),
+                        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+                        "period": period,
+                        "created_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                        "updated_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
+                    })
+                })
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => crate::shared::err_resp(e),
+    }
 }
 
 #[utoipa::path(
@@ -923,13 +1186,8 @@ pub async fn add_intercompany_elimination(
     Extension(_claims): Extension<Claims>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现生成随机 UUID 回显入参并声称「创建成功」，实际未落库
-    ApiResponse::success(
-        serde_json::json!({
-            "success": false,
-            "error": "内部交易抵消尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/elimination-rules）",
-        }),
-        "内部交易抵消尚未接入",
+    ApiResponse::not_implemented(
+        "抵消规则维护归属 ERP 合并模块：请调用 POST /api/erp/consolidation/elimination-rules",
     )
 }
 
@@ -955,16 +1213,11 @@ pub async fn export_consolidated_report(
     Path(consolidation_id): Path<String>,
     Query(_params): Query<ConsolidatedExportQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现拼出一条并不存在的导出地址并声称「导出成功」（无文件、无存储），属虚构
-    ApiResponse::success(
-        serde_json::json!({
-            "consolidation_id": consolidation_id,
-            "url": "",
-            "success": false,
-            "error": "合并报表导出尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
-        }),
-        "合并报表导出尚未接入",
-    )
+    // 无真实文件生成与存储，不再拼假下载地址；数据可经 GET /api/finance/reports/consolidated/{id} 取全量后由调用方导出
+    ApiResponse::not_implemented(&format!(
+        "合并报表导出尚未实现文件生成与存储：请先 GET /api/finance/reports/consolidated/{} 获取全量数据后自行导出",
+        consolidation_id
+    ))
 }
 
 // ========== Phase 4: 批量导出 ==========

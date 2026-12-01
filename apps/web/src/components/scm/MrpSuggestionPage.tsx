@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, X, ShoppingCart, CheckCircle } from 'lucide-react';
+import { Check, X, ShoppingCart, CheckCircle, ShieldAlert } from 'lucide-react';
+import { Box, Button } from '@mui/material';
 
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter, CrudTab } from '@/components/templates/CrudPage';
@@ -9,6 +10,7 @@ import type { RowAction } from '@/components/templates/list/types';
 import { ConfirmDialog } from '@topems/shared-components';
 
 import { mrpSuggestionSchema, mrpMaterialSummarySchema } from '@/schemas/scm';
+import MrpCoverageDialog from '@/components/scm/MrpCoverageDialog';
 import { scmApi } from '@/api/scm';
 import type {
   MrpSuggestion,
@@ -84,6 +86,7 @@ const MrpSuggestionPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const planId = searchParams.get('plan_id') || '';
   const { addNotification } = useNotificationStore();
+  const [coverageOpen, setCoverageOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const queryClient = useQueryClient();
 
@@ -299,7 +302,29 @@ const MrpSuggestionPage: React.FC = () => {
         breadcrumbs={[{ label: 'SCM' }, { label: i18n.t('scm.mrp_suggestion_page.m4') }]}
         extraQueryParams={planId ? { plan_id: planId } : undefined}
         tabs={tabs}
+        headerContent={
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<ShieldAlert size={16} />}
+              onClick={() => setCoverageOpen(true)}
+            >
+              {i18n.t('scm.mrp_coverage.k32')}
+            </Button>
+          </Box>
+        }
       />
+
+      {coverageOpen ? (
+        <MrpCoverageDialog
+          open={coverageOpen}
+          onClose={() => setCoverageOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       <ConfirmDialog
         isOpen={!!pendingAction}

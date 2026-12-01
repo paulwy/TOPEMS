@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { List, PackageCheck } from 'lucide-react';
+import { Ban, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -12,6 +12,14 @@ import { scmApi } from '@/api/scm';
 import type { PurchaseOrder, PurchaseInboundOverview } from '@/api/scm';
 import PurchaseOrderItemsDialog from '@/components/scm/PurchaseOrderItemsDialog';
 import InboundReceiptDialog from '@/components/scm/InboundReceiptDialog';
+import PurchaseOrderChangeDialog from '@/components/scm/PurchaseOrderChangeDialog';
+import PurchaseOrderIntegrityDialog from '@/components/scm/PurchaseOrderIntegrityDialog';
+import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
+import OrderFulfillmentDialog from '@/components/scm/OrderFulfillmentDialog';
+import { allocationBatchApi } from '@/api/scm/allocationBatch';
+import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
+import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
+import PurchaseOrderTerminateDialog from '@/components/scm/PurchaseOrderTerminateDialog';
 import { useTranslation } from 'react-i18next';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -122,9 +130,38 @@ export default function ScmPurchaseOrderPage() {
   const { addNotification } = useNotificationStore();
   const [itemsDialog, setItemsDialog] = useState<PurchaseOrder | null>(null);
   const [inboundDialog, setInboundDialog] = useState<InboundDialogState | null>(null);
+  // T70：变更与终止剩余（仅执行中的订单）
+  const [changeTarget, setChangeTarget] = useState<PurchaseOrder | null>(null);
+  const [integrityOpen, setIntegrityOpen] = useState(false);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
+  const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
+  const { data: allocationBatches } = useQuery({
+    queryKey: ['scm', 'allocation-batches'],
+    queryFn: async () => {
+      const res = await allocationBatchApi.list(50);
+      return res.success ? (res.data ?? []) : [];
+    },
+  });
+  const batchAttention = useMemo(() => {
+    const rows = Array.isArray(allocationBatches) ? allocationBatches : [];
+    return rows.filter((b) => b.mismatchCount > 0 && b.status !== 'verified').length;
+  }, [allocationBatches]);
   const [dialogError, setDialogError] = useState<string | null>(null);
+
+  // T71：空壳订单/金额不一致的体检结果，用来在页头给出提示条
+  const { data: integrity } = useQuery<IntegrityOverview | null>({
+    queryKey: [...QUERY_KEYS.SCM.PURCHASE_ORDERS, 'integrity-overview'],
+    queryFn: async () => {
+      const res = await purchaseOrderIntegrity.overview();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 60 * 1000,
+  });
 
   // 列表"明细行数"列点击 → 打开同一明细弹窗（与行操作「明细」同一入口）
   useEffect(() => {
@@ -178,6 +215,29 @@ export default function ScmPurchaseOrderPage() {
         },
       },
       {
+        key: 'change',
+        label: '变更',
+        icon: <Pencil size={16} />,
+        color: 'primary',
+        // 与后端守卫一致：只有已审批/已确认的订单可变更（已收货会在弹窗里说明原因）
+        show: (row) => {
+          const r = row as { status?: string };
+          return r.status === 'approved' || r.status === 'confirmed';
+        },
+        onClick: (row) => setChangeTarget(row as unknown as PurchaseOrder),
+      },
+      {
+        key: 'terminate',
+        label: '终止剩余',
+        icon: <Ban size={16} />,
+        color: 'warning',
+        show: (row) => {
+          const r = row as { status?: string };
+          return r.status === 'approved' || r.status === 'confirmed';
+        },
+        onClick: (row) => setTerminateTarget(row as unknown as PurchaseOrder),
+      },
+      {
         key: 'toInbound',
         label: i18n.t('scm.purchase_order.k98'),
         icon: <PackageCheck size={16} />,
@@ -201,7 +261,45 @@ export default function ScmPurchaseOrderPage() {
         schema={purchaseOrderSchema}
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
-        headerContent={<InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />}
+        headerContent={
+          <>
+            {integrity && integrity.summary.shellOrders + integrity.summary.mismatchOrders > 0 ? (
+              <Alert
+                severity='warning'
+                icon={<ShieldAlert size={20} />}
+                onClick={() => setIntegrityOpen(true)}
+                sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
+              >
+                订单明细体检：{integrity.summary.shellOrders} 张没有明细行、
+                {integrity.summary.mismatchOrders} 张金额对不上。空壳订单转入库单会被拦下，点击查看并补齐。
+              </Alert>
+            ) : null}
+            <InboundStatsCards onOpenReceipt={() => setReceiptOpen(true)} />
+            {batchAttention > 0 ? (
+              <Alert
+                severity='error'
+                icon={<ShieldAlert size={20} />}
+                onClick={() => setBatchOpen(true)}
+                sx={{ mb: 2, cursor: 'pointer', alignItems: 'center' }}
+              >
+                {i18n.t('scm.allocation_batch.k31', { count: batchAttention })}
+              </Alert>
+            ) : null}
+            <Stack direction='row' spacing={1} sx={{ justifyContent: 'flex-end', mb: 1 }}>
+              <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
+                {i18n.t('scm.allocation_batch.k0')}
+              </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<PackageCheck size={16} />}
+                onClick={() => setFulfillmentOpen(true)}
+              >
+                {i18n.t('scm.order_fulfillment.k39')}
+              </Button>
+            </Stack>
+          </>
+        }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.purchase_order.k7') }]}
       />
 
@@ -212,6 +310,58 @@ export default function ScmPurchaseOrderPage() {
         orderStatus={itemsDialog?.status}
         onClose={() => setItemsDialog(null)}
         onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PurchaseOrderChangeDialog
+        open={Boolean(changeTarget)}
+        orderId={String(changeTarget?.id ?? '')}
+        orderNo={String(changeTarget?.order_number ?? '')}
+        onClose={() => setChangeTarget(null)}
+        onChanged={() => {
+          setChangeTarget(null);
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      {fulfillmentOpen ? (
+        <OrderFulfillmentDialog
+          open={fulfillmentOpen}
+          onClose={() => setFulfillmentOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
+
+      {batchOpen ? (
+        <AllocationBatchDialog open onClose={() => setBatchOpen(false)} />
+      ) : null}
+
+      <PurchaseOrderIntegrityDialog
+        open={integrityOpen}
+        onClose={() => setIntegrityOpen(false)}
+        onFixLines={(item) => {
+          setIntegrityOpen(false);
+          setItemsDialog({
+            id: item.id,
+            order_number: item.poNo,
+            status: item.status,
+          } as unknown as PurchaseOrder);
+        }}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PurchaseOrderTerminateDialog
+        open={Boolean(terminateTarget)}
+        orderId={String(terminateTarget?.id ?? '')}
+        orderNo={String(terminateTarget?.order_number ?? '')}
+        onClose={() => setTerminateTarget(null)}
+        onChanged={() => {
+          setTerminateTarget(null);
           void queryClient.invalidateQueries();
         }}
       />

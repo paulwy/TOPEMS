@@ -734,10 +734,31 @@ pub async fn create_new_version(
         }
     };
     let tenant_id = tenant;
+    // 预案必须是本租户真实存在的记录：之前空体打到随机 plan_id 直接撞外键 → 500。
+    let plan_exists = sqlx::query_scalar::<_, i64>(
+        "SELECT 1::int8 FROM ehs.qa_ehs_emergency_plans WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
+    )
+    .bind(&id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match plan_exists {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::not_found("应急预案不存在"),
+        Err(e) => {
+            tracing::error!("create_new_version 校验预案失败: {}", e);
+            return ApiResponse::server_error("创建预案版本失败");
+        }
+    }
+    // 版本必须有变更说明，空体不应产生一条空白版本。
     let change_description = req
         .get("change_description")
         .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+        .filter(|v| !v.trim().is_empty())
+        .map(|s| s.trim().to_string());
+    let Some(change_description) = change_description else {
+        return ApiResponse::bad_request("change_description（变更说明）不能为空");
+    };
     let content = req
         .get("content")
         .and_then(|v| v.as_str())

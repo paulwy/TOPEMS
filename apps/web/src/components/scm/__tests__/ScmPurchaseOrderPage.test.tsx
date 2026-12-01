@@ -28,6 +28,14 @@ vi.mock('@/components/templates/CrudPage', () => ({
   ),
 }));
 
+vi.mock('@/api/scm/allocationBatch', () => ({
+  allocationBatchApi: {
+    list: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    detail: vi.fn().mockResolvedValue({ success: true, data: null }),
+    verify: vi.fn().mockResolvedValue({ success: true, data: null }),
+  },
+}));
+
 vi.mock('@/schema-dsl/crudPageAdapter', () => ({
   createCrudPageAdapter: vi.fn(() => ({})),
 }));
@@ -66,8 +74,17 @@ vi.mock('@/lib/reactQuery', () => ({
   QUERY_KEYS: { SCM: { PURCHASE_ORDERS: ['scm', 'purchase-orders'] } },
 }));
 
+const { integrityFixture } = vi.hoisted(() => ({
+  integrityFixture: { summary: { shellOrders: 0, mismatchOrders: 0, checkedOrders: 0, emptyDrafts: 0 } },
+}));
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: overviewFixture, isPending: false, isLoading: false }),
+  // 页头有两个查询：转单概况与订单体检，按 queryKey 区分，否则体检读到转单字段会崩
+  useQuery: ({ queryKey }: { queryKey?: unknown[] }) => {
+    const key = Array.isArray(queryKey) ? queryKey.join(':') : '';
+    const data = key.includes('integrity-overview') ? integrityFixture : overviewFixture;
+    return { data, isPending: false, isLoading: false };
+  },
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }));
 

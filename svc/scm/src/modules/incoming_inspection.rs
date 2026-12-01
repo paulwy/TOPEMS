@@ -246,6 +246,9 @@ fn inspection_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
         "inspector_name": row.try_get::<Option<String>, _>("inspector_name").ok(),
         "inbound_order_id": row.try_get::<Option<Uuid>, _>("inbound_order_id").ok(),
         "inbound_order_number": row.try_get::<Option<String>, _>("inbound_order_number").ok(),
+        "disposition_type": row.try_get::<Option<String>, _>("disposition_type").ok(),
+        "disposition_reason": row.try_get::<Option<String>, _>("disposition_reason").ok(),
+        "disposition_at": row.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("disposition_at").ok().flatten().map(|t| t.to_string()),
         "status": row.try_get::<String, _>("status").ok(),
         "inspection_items": row.try_get::<Option<serde_json::Value>, _>("inspection_items").ok(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
@@ -986,7 +989,9 @@ pub async fn list_inspections(
                material_code, material_name, specification, unit,
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
-               status, inspection_items, remarks, created_at, updated_at
+               status, inspection_items, remarks, created_at, updated_at,
+               inbound_order_id, inbound_order_number, inbound_at,
+               disposition_type, disposition_reason, disposition_at
         FROM scm.incoming_inspections
         WHERE ($1::text IS NULL OR inspection_number ILIKE $1 OR material_name ILIKE $1 OR material_code ILIKE $1)
           AND ($2::text IS NULL OR status = $2)
@@ -1226,7 +1231,9 @@ pub async fn get_inspection(
                material_code, material_name, specification, unit,
                batch_number, inspected_quantity::float8, passed_quantity::float8, failed_quantity::float8,
                sampling_quantity::float8, inspection_result,
-               status, inspection_items, remarks, created_at, updated_at
+               status, inspection_items, remarks, created_at, updated_at,
+               inbound_order_id, inbound_order_number, inbound_at,
+               disposition_type, disposition_reason, disposition_at
         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid
           AND deleted_at IS NULL
         "#
@@ -1446,7 +1453,10 @@ pub async fn update_inspection(
 
     let existing = sqlx::query(only_own_schema_query!(
         "scm",
-        "SELECT id, status FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid"
+        "SELECT id, status, passed_quantity::float8 AS passed_quantity, \
+                failed_quantity::float8 AS failed_quantity, \
+                disposition_type, inbound_order_number \
+         FROM scm.incoming_inspections WHERE id = $1 AND tenant_id = $2::uuid"
     ))
     .bind(id)
     .bind(tenant_bind)
@@ -1457,8 +1467,38 @@ pub async fn update_inspection(
         Ok(e) => e,
         Err(_) => return ApiResponse::from(TopemsError::Internal("查询检验记录失败".to_string())),
     };
-    if existing.is_none() {
+    let Some(existing) = existing else {
         return ApiResponse::from(TopemsError::ResourceNotFound("检验记录不存在".to_string()));
+    };
+
+    // 已经入库/已经处置的单据，数量就是库存凭证：改数会让检验单和库存对不上
+    let locked_by_stock = existing
+        .try_get::<Option<String>, _>("inbound_order_number")
+        .ok()
+        .flatten()
+        .is_some()
+        || existing
+            .try_get::<Option<String>, _>("disposition_type")
+            .ok()
+            .flatten()
+            .is_some();
+    if locked_by_stock {
+        let old_passed: f64 = existing.try_get("passed_quantity").unwrap_or(0.0);
+        let old_failed: f64 = existing.try_get("failed_quantity").unwrap_or(0.0);
+        let passed_changed = req
+            .passed_quantity
+            .map(|v| (v - old_passed).abs() > 1e-6)
+            .unwrap_or(false);
+        let failed_changed = req
+            .failed_quantity
+            .map(|v| (v - old_failed).abs() > 1e-6)
+            .unwrap_or(false);
+        if passed_changed || failed_changed {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "该检验单已入库或已处置，数量已落账，不能直接改；请通过退货/让步流程调整"
+                    .to_string(),
+            ));
+        }
     }
 
     let result = sqlx::query(only_own_schema_query!(
@@ -1665,6 +1705,25 @@ pub async fn inspection_pass(
             )
         }
     };
+
+    // 补发单：检验合格即闭环，回填实收数量（与检验同一事务提交）
+    if let Ok(row) = &result {
+        let notice_id: Option<Uuid> = row.try_get("notice_id").ok().flatten();
+        let passed: f64 = row.try_get("passed_quantity").unwrap_or(0.0);
+        if let Some(notice_id) = notice_id {
+            if let Some(number) = crate::modules::return_followup_closure::close_by_notice_conn(
+                &mut **txn,
+                tenant_bind,
+                notice_id,
+                passed,
+                Utc::now(),
+            )
+            .await
+            {
+                tracing::info!("检验合格，补发处置已闭环: {} 实收 {}", number, passed);
+            }
+        }
+    }
 
     log_audit_event(
         &state.system_pool,

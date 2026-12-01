@@ -118,7 +118,9 @@ pub struct UpdateAlertStatusRequest {
 pub struct CycleCountConfig {
     pub id: Uuid,
     pub tenant_id: Uuid,
-    pub warehouse_id: Uuid,
+    /// 表上允许为空（历史数据/旧版本写入），读取时按 Option 解码，避免单个脏行
+    /// 让整个列表返回 500。新写入统一绑定仓库（见 policy_settings::put_cycle_count_policy）。
+    pub warehouse_id: Option<Uuid>,
     pub location_id: Option<Uuid>,
     pub material_category: Option<String>,
     pub count_frequency: String,
@@ -433,7 +435,7 @@ mod tests {
         let c = CycleCountConfig {
             id: Uuid::nil(),
             tenant_id: Uuid::nil(),
-            warehouse_id: Uuid::nil(),
+            warehouse_id: Some(Uuid::nil()),
             location_id: Some(Uuid::nil()),
             material_category: Some("category-A".into()),
             count_frequency: "weekly".into(),
@@ -456,7 +458,7 @@ mod tests {
         let c = CycleCountConfig {
             id: Uuid::nil(),
             tenant_id: Uuid::nil(),
-            warehouse_id: Uuid::nil(),
+            warehouse_id: Some(Uuid::nil()),
             location_id: None,
             material_category: None,
             count_frequency: "monthly".into(),

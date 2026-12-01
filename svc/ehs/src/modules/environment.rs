@@ -252,11 +252,11 @@ pub async fn create_record(
                 uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
             )
         });
-    let name = req
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("未命名监测点")
-        .to_string();
+    // name 必填：此前空体 {} 也会落一条「未命名监测点」脏记录（生产探测已产生多条）。
+    let name = match req.get("name").and_then(|v| v.as_str()) {
+        Some(n) if !n.trim().is_empty() => n.trim().to_string(),
+        _ => return ApiResponse::bad_request("监测点名称不能为空"),
+    };
     let monitor_type = req
         .get("monitor_type")
         .and_then(|v| v.as_str())

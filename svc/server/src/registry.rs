@@ -8,8 +8,10 @@
 
 use crate::module::{Module, ModuleContext, ModuleGroup};
 use crate::providers::{AccountBalanceProvider, InProcProvider};
+use axum::body::Body;
 use axum::extract::Request;
-use axum::http::StatusCode;
+use axum::http::{header::CONTENT_TYPE, StatusCode};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::Router;
 use std::any::{Any, TypeId};
@@ -236,6 +238,9 @@ impl ModuleRegistry {
             )
             .fallback(not_found_handler)
             .layer(CatchPanicLayer::custom(handle_panic))
+            // 注意顺序：越靠后 layer 越外层。归一放在最外层，保证任何模块的
+            // 「200 + body.code>=400」都能被纠正（含 fallback/panic 之外的正常响应）。
+            .layer(axum::middleware::from_fn(normalize_error_status))
     }
 
     /// 模块总数
@@ -273,6 +278,72 @@ impl Default for ModuleRegistry {
     }
 }
 /// 全局 404：未匹配任何模块路由时返回统一 ApiResponse JSON（而非 axum 默认裸文本）
+/// 失败响应状态行归一（全局兜底）。
+///
+/// 历史 handler 大量使用 `Json(error_value(500, ..))`，response body 里 `code=500`，
+/// 但 HTTP 状态行仍是 200。axios/undici 只在 `response.ok` 时走成功分支，前端凭
+/// body.code 判断极易漏判；监控侧也无法按状态码统计失败率。
+///
+/// 全仓 ~850 处这种写法逐个改签名成本高、易引入回归，这里统一在路由汇总层兜底：
+/// 仅当「HTTP 2xx + application/json + body.success === false + body.code ∈ 4xx/5xx」
+/// 时把状态行改成 body.code，body 原样透传。
+/// 大响应（>64MB）直接跳过，避免缓冲开销。
+async fn normalize_error_status(req: Request, next: Next) -> Response {
+    let resp = next.run(req).await;
+    if !resp.status().is_success() {
+        return resp;
+    }
+    let is_json = resp
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.starts_with("application/json"))
+        .unwrap_or(false);
+    if !is_json {
+        return resp;
+    }
+    let too_large = resp
+        .headers()
+        .get(axum::http::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<usize>().ok())
+        .map(|n| n > 64 * 1024 * 1024)
+        .unwrap_or(false);
+    if too_large {
+        return resp;
+    }
+
+    let (mut parts, body) = resp.into_parts();
+    // 上限 64MB：/api/openapi.json 已达 2.2MB（include_str! 静态体，无 content-length），
+    // 2MB 上限会把契约接口误伤成 500 —— 首版发布即踩到。JSON API 正常工作集远小于此。
+    let bytes = match axum::body::to_bytes(body, 64 * 1024 * 1024).await {
+        Ok(bytes) => bytes,
+        // body 已被消费，无法原样恢复：给出明确 500 而不是伪造成功。
+        Err(_) => {
+            parts.status = StatusCode::INTERNAL_SERVER_ERROR;
+            return Response::from_parts(
+                parts,
+                Body::from(r#"{"success":false,"code":500,"message":"响应读取失败"}"#),
+            );
+        }
+    };
+
+    if let Ok(serde_json::Value::Object(map)) = serde_json::from_slice::<serde_json::Value>(&bytes)
+    {
+        let failed = map.get("success").and_then(|v| v.as_bool()) == Some(false);
+        if failed {
+            if let Some(code) = map.get("code").and_then(|v| v.as_u64()) {
+                if (400..=599).contains(&code) {
+                    if let Ok(status) = StatusCode::from_u16(code as u16) {
+                        parts.status = status;
+                    }
+                }
+            }
+        }
+    }
+    Response::from_parts(parts, Body::from(bytes))
+}
+
 async fn not_found_handler(_req: Request) -> impl IntoResponse {
     (
         StatusCode::NOT_FOUND,

@@ -52,13 +52,15 @@ pub async fn get_user_profile(
         .get("user_id")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
+    // 空/非法 user_id 属入参错误：此前走 TopemsError::internal → 500「内部错误」，
+    // 探测时 POST {} 直接打出 500 并暴露内部错误文案。
+    if user_id_str.is_empty() {
+        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+    }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
-        Err(e) => {
-            return Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-                "无效的用户ID",
-                e,
-            )));
+        Err(_) => {
+            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
         }
     };
 
@@ -94,13 +96,13 @@ pub async fn update_user_profile(
         .get("user_id")
         .and_then(|v| v.as_str())
         .unwrap_or_default();
+    if user_id_str.is_empty() {
+        return Json(ApiResponse::<UserProfile>::bad_request("user_id 不能为空"));
+    }
     let user_id = match Uuid::parse_str(user_id_str) {
         Ok(id) => id,
-        Err(e) => {
-            return Json(ApiResponse::<UserProfile>::from(TopemsError::internal(
-                "无效的用户ID",
-                e,
-            )));
+        Err(_) => {
+            return Json(ApiResponse::<UserProfile>::bad_request("user_id 格式非法"));
         }
     };
 
@@ -148,9 +150,14 @@ pub async fn recommend_documents(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "文档推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("文档推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("文档推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 
@@ -185,9 +192,14 @@ pub async fn recommend_opportunities(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "商机推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("商机推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("商机推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 
@@ -222,9 +234,14 @@ pub async fn recommend_knowledge(
         .await
     {
         Ok(response) => Json(ApiResponse::success(response, "知识推荐成功")),
-        Err(e) => Json(ApiResponse::<RecommendationResponse>::from(
-            TopemsError::internal("知识推荐失败", e),
-        )),
+        Err(e) => {
+            // 上游 AI 服务未配置/不可达时，语义是「依赖不可用」而不是本服务内部错误：
+            // 之前一律 500，健康检查与前端都会误判为 TOPEMS 自身故障。
+            tracing::warn!("知识推荐失败: {}", e);
+            Json(ApiResponse::<RecommendationResponse>::unavailable(
+                "推荐服务暂不可用（上游 AI 依赖未就绪）",
+            ))
+        }
     }
 }
 

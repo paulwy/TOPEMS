@@ -16,12 +16,18 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  TextField,
   Typography,
   alpha,
   useTheme,
 } from '@mui/material';
 import { Award, CheckCircle2, RotateCcw, ShoppingCart } from 'lucide-react';
 import { scmApi } from '@/api/scm';
+import { sourcingRules } from '@/api/scm/sourcingRules';
+import { inquiryQuoteGap } from '@/api/scm/inquiryQuoteGap';
+import { inquiryQuickQuote } from '@/api/scm/inquiryQuickQuote';
+import type { GapInvited, QuoteGap } from '@/api/scm/inquiryQuoteGap';
+import QuickQuoteDialog from './QuickQuoteDialog';
 import type { InquiryOrderSummary, InquiryQuoteComparison, InquiryQuoteSummary } from '@/api/scm';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
@@ -32,6 +38,8 @@ interface InquiryQuoteComparisonDialogProps {
   inquiryNo: string;
   onClose: () => void;
   onChanged: () => void;
+  /** 报价不足时去补邀供应商（T67） */
+  onInviteMore?: () => void;
 }
 
 const fmt = (value?: number | null, digits = 2): string =>
@@ -50,6 +58,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   inquiryNo,
   onClose,
   onChanged,
+  onInviteMore,
 }) => {
   const theme = useTheme();
   const addNotification = useNotificationStore((state) => state.addNotification);
@@ -58,7 +67,17 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const [data, setData] = useState<InquiryQuoteComparison | null>(null);
   // 确认走弹窗内嵌条，不用 window.confirm（浏览器原生对话框在自动化与移动端都不可控）
   const [pendingAward, setPendingAward] = useState<InquiryQuoteSummary | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
+  // T65：寻源策略里的「询价最少供应商数」，用于在定标前提示会不会被拦
+  const [minSuppliers, setMinSuppliers] = useState<number | null>(null);
+  // T67：受邀名单里谁还没报价、可以补邀谁
+  const [gap, setGap] = useState<QuoteGap | null>(null);
   const [pendingRevoke, setPendingRevoke] = useState(false);
+  // T68：给未报价的受邀供应商就地录报价
+  const [quoteTarget, setQuoteTarget] = useState<GapInvited | null>(null);
+  // T69：已提交报价的改价与撤回（仅定标前）
+  const [revisionTarget, setRevisionTarget] = useState<InquiryQuoteSummary | null>(null);
+  const [withdrawTarget, setWithdrawTarget] = useState<InquiryQuoteSummary | null>(null);
   // T33：定标后一键落采购订单，同一询价只允许一张有效单
   const [orders, setOrders] = useState<InquiryOrderSummary[]>([]);
   const [pendingCreateOrder, setPendingCreateOrder] = useState(false);
@@ -92,10 +111,23 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   useEffect(() => {
     if (open) {
       void load();
+      sourcingRules
+        .overview()
+        .then((res) => {
+          if (res.success && res.data) setMinSuppliers(res.data.minSuppliersForRfq);
+        })
+        .catch(() => setMinSuppliers(null));
+      inquiryQuoteGap
+        .get(inquiryId)
+        .then((res) => {
+          if (res.success && res.data) setGap(res.data);
+        })
+        .catch(() => setGap(null));
     } else {
       setData(null);
+      setGap(null);
     }
-  }, [load, open]);
+  }, [load, open, inquiryId]);
 
   const submittedQuotes = useMemo(
     () => (data?.quotes ?? []).filter((quote) => quote.submitted),
@@ -105,7 +137,11 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
   const handleAward = async (quote: InquiryQuoteSummary) => {
     setSaving(true);
     try {
-      const res = await scmApi.purchaseInquiries.awardQuote(inquiryId, quote.quoteId);
+      const res = await scmApi.purchaseInquiries.awardQuote(
+        inquiryId,
+        quote.quoteId,
+        overrideReason.trim() || undefined
+      );
       if (!res.success) {
         throw new Error(res.message || i18n.t('scm.purchase_inquiry.c14'));
       }
@@ -115,12 +151,46 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
         type: 'success',
       });
       setPendingAward(null);
+      setOverrideReason('');
       await load();
       onChanged();
     } catch (err) {
       addNotification({
         title: i18n.t('scm.purchase_inquiry.c14'),
         message: (err as { message?: string })?.message || i18n.t('scm.purchase_inquiry.c14'),
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleWithdrawQuote = async () => {
+    if (!withdrawTarget) return;
+    setSaving(true);
+    try {
+      const res = await inquiryQuickQuote.withdraw(inquiryId, withdrawTarget.quoteId);
+      if (!res.success) {
+        throw new Error(res.message || '撤回报价失败');
+      }
+      addNotification({
+        title: '报价已撤回',
+        message: `${withdrawTarget.supplierName || withdrawTarget.quoteNo} 的报价已撤回，可修改后重新提交`,
+        type: 'success',
+      });
+      setWithdrawTarget(null);
+      await load();
+      inquiryQuoteGap
+        .get(inquiryId)
+        .then((r) => {
+          if (r.success && r.data) setGap(r.data);
+        })
+        .catch(() => undefined);
+      onChanged();
+    } catch (err) {
+      addNotification({
+        title: '撤回报价失败',
+        message: (err as { message?: string })?.message || '撤回报价失败',
         type: 'error',
       });
     } finally {
@@ -227,8 +297,58 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 {data.quoteCount > data.submittedQuoteCount
                   ? `（${i18n.t('scm.purchase_inquiry.c17')} ${data.quoteCount - data.submittedQuoteCount}）`
                   : ''}
+                {minSuppliers != null ? ` · 最低要求 ${minSuppliers} 家` : ''}
               </Typography>
             </Box>
+
+            {minSuppliers != null &&
+              data.submittedQuoteCount < minSuppliers &&
+              !award && (
+                <Alert severity='warning'>
+                  已提交报价的供应商只有 {data.submittedQuoteCount} 家，低于寻源策略的最低要求{' '}
+                  {minSuppliers} 家：直接定标会被拒绝，确需破例请在定标确认处填写不少于 4 个字的理由。
+                </Alert>
+              )}
+
+            {gap && !award && gap.invited.length > 0 && (
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <Typography variant='body2' sx={{ fontWeight: 600 }}>
+                    受邀供应商 {gap.invited.length} 家 · 已提交 {gap.submittedSuppliers} 家
+                    {gap.missing > 0 ? ` · 还差 ${gap.missing} 家` : ' · 已达标'}
+                  </Typography>
+                  {gap.missing > 0 && onInviteMore && (
+                    <Button size='small' variant='outlined' onClick={onInviteMore}>
+                      补邀供应商
+                    </Button>
+                  )}
+                </Box>
+                <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
+                  {gap.invited.map((row) => (
+                    <Box
+                      key={row.supplierId}
+                      sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+                    >
+                      <Chip
+                        size='small'
+                        color={row.submitted ? 'success' : 'default'}
+                        variant={row.submitted ? 'filled' : 'outlined'}
+                        label={`${row.supplierName}${row.submitted ? ' · 已报价' : ' · 未报价'}`}
+                      />
+                      {!row.submitted && data.status !== 'cancelled' && (
+                        <Button
+                          size='small'
+                          sx={{ minWidth: 0, px: 0.75, fontSize: 12 }}
+                          onClick={() => setQuoteTarget(row)}
+                        >
+                          录入报价
+                        </Button>
+                      )}
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            )}
 
             {award && (
               <Alert
@@ -311,6 +431,15 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
             )}
 
             {pendingAward && (
+              <Box>
+                <TextField
+                  fullWidth
+                  size='small'
+                  label='破例理由（报价供应商不足最低要求时必填，不少于 4 个字）'
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  sx={{ mb: 1 }}
+                />
               <Alert
                 severity='warning'
                 action={
@@ -326,7 +455,13 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                       size='small'
                       variant='contained'
                       color='warning'
-                      disabled={saving}
+                      disabled={
+                        saving ||
+                        (minSuppliers != null &&
+                          data != null &&
+                          data.submittedQuoteCount < minSuppliers &&
+                          overrideReason.trim().length < 4)
+                      }
                       onClick={() => void handleAward(pendingAward)}
                     >
                       {i18n.t('scm.purchase_inquiry.c9')}
@@ -338,6 +473,7 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                   supplier: pendingAward.supplierName || pendingAward.quoteNo,
                 })}
               </Alert>
+              </Box>
             )}
 
             {pendingRevoke && (
@@ -365,6 +501,38 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                 }
               >
                 {i18n.t('scm.purchase_inquiry.c15')}
+              </Alert>
+            )}
+
+            {withdrawTarget && (
+              <Alert
+                severity='warning'
+                sx={{ alignItems: 'center' }}
+                action={
+                  <Box sx={{ display: 'flex', gap: 1, flexShrink: 0 }}>
+                    <Button
+                      size='small'
+                      color='inherit'
+                      sx={{ whiteSpace: 'nowrap' }}
+                      onClick={() => setWithdrawTarget(null)}
+                    >
+                      取消
+                    </Button>
+                    <Button
+                      size='small'
+                      variant='contained'
+                      color='warning'
+                      sx={{ whiteSpace: 'nowrap' }}
+                      disabled={saving}
+                      onClick={() => void handleWithdrawQuote()}
+                    >
+                      确认撤回
+                    </Button>
+                  </Box>
+                }
+              >
+                撤回报价后，{withdrawTarget.supplierName || withdrawTarget.quoteNo}{' '}
+                将不再计入「已提交」，报价转为草稿，可修改后重新提交。
               </Alert>
             )}
 
@@ -551,15 +719,32 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
                     ) : (
                       canAward &&
                       quote.submitted && (
-                        <Button
-                          size='small'
-                          variant='outlined'
-                          startIcon={<Award size={14} />}
-                          disabled={saving}
-                          onClick={() => setPendingAward(quote)}
-                        >
-                          {i18n.t('scm.purchase_inquiry.c9')}
-                        </Button>
+                        <Box sx={{ display: 'flex', gap: 1 }}>
+                          <Button
+                            size='small'
+                            disabled={saving}
+                            onClick={() => setRevisionTarget(quote)}
+                          >
+                            改价
+                          </Button>
+                          <Button
+                            size='small'
+                            color='warning'
+                            disabled={saving}
+                            onClick={() => setWithdrawTarget(quote)}
+                          >
+                            撤回
+                          </Button>
+                          <Button
+                            size='small'
+                            variant='outlined'
+                            startIcon={<Award size={14} />}
+                            disabled={saving}
+                            onClick={() => setPendingAward(quote)}
+                          >
+                            {i18n.t('scm.purchase_inquiry.c9')}
+                          </Button>
+                        </Box>
                       )
                     )}
                   </Box>
@@ -572,6 +757,45 @@ const InquiryQuoteComparisonDialog: React.FC<InquiryQuoteComparisonDialogProps> 
       <DialogActions>
         <Button onClick={onClose}>{i18n.t('scm.purchase_inquiry.c21')}</Button>
       </DialogActions>
+      <QuickQuoteDialog
+        open={Boolean(revisionTarget)}
+        inquiryId={inquiryId}
+        inquiryNo={inquiryNo}
+        supplierId={revisionTarget?.supplierId ?? ''}
+        supplierName={revisionTarget?.supplierName ?? ''}
+        quoteId={revisionTarget?.quoteId}
+        onClose={() => setRevisionTarget(null)}
+        onDone={() => {
+          setRevisionTarget(null);
+          void load();
+          inquiryQuoteGap
+            .get(inquiryId)
+            .then((res) => {
+              if (res.success && res.data) setGap(res.data);
+            })
+            .catch(() => undefined);
+          onChanged();
+        }}
+      />
+      <QuickQuoteDialog
+        open={Boolean(quoteTarget)}
+        inquiryId={inquiryId}
+        inquiryNo={inquiryNo}
+        supplierId={quoteTarget?.supplierId ?? ''}
+        supplierName={quoteTarget?.supplierName ?? ''}
+        onClose={() => setQuoteTarget(null)}
+        onDone={() => {
+          setQuoteTarget(null);
+          void load();
+          inquiryQuoteGap
+            .get(inquiryId)
+            .then((res) => {
+              if (res.success && res.data) setGap(res.data);
+            })
+            .catch(() => undefined);
+          onChanged();
+        }}
+      />
     </Dialog>
   );
 };

@@ -352,7 +352,7 @@ pub async fn update_salary_adjustment(
 
     let existing = match existing {
         Ok(Some(sa)) => sa,
-        Ok(None) => return ApiResponse::success(None, "薪资调整不存在"),
+        Ok(None) => return ApiResponse::not_found("薪资调整不存在"),
         Err(e) => {
             tracing::error!("获取薪资调整失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("获取薪资调整失败".to_string()));

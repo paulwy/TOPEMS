@@ -99,6 +99,9 @@ struct QuoteLineRow {
 pub struct AwardInquiryRequest {
     #[serde(alias = "quoteId", alias = "quote_id")]
     pub quote_id: Uuid,
+    /// 报价供应商不足最低要求时的破例理由（T65）。
+    #[serde(default, alias = "overrideReason", alias = "override_reason")]
+    pub override_reason: Option<String>,
 }
 
 fn round2(v: f64) -> f64 {
@@ -475,6 +478,43 @@ pub async fn award_inquiry_quote(
         return ApiResponse::from(TopemsError::ValidationFailed(
             "该询价单已定标，如需更换请先撤销定标".to_string(),
         ));
+    }
+
+    // T65：定标前校验寻源策略里的「询价最少供应商数」，不足即拒绝（可用 overrideReason 破例）
+    let min_suppliers =
+        crate::modules::sourcing_rules::load_min_suppliers_for_rfq(&mut scope, tenant_bind).await;
+    let quote_suppliers = match crate::modules::sourcing_rules::count_submitted_suppliers(
+        &mut scope,
+        tenant_bind,
+        id,
+    )
+    .await
+    {
+        Ok(n) => n,
+        Err(e) => {
+            tracing::error!("统计询价报价供应商数失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("统计询价报价供应商数失败", e));
+        }
+    };
+    let override_reason = req
+        .override_reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| v.chars().count() >= 4);
+    if let Some(reason) =
+        crate::modules::sourcing_rules::quote_shortfall(quote_suppliers, min_suppliers)
+    {
+        if override_reason.is_none() {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "{}；如确需破例定标，请在定标时填写不少于 4 个字的破例理由",
+                reason
+            )));
+        }
+        tracing::warn!(
+            inquiry = %id, quote_suppliers, min_suppliers,
+            reason = %override_reason.unwrap_or_default(),
+            "询价报价供应商不足最低要求，按破例理由定标"
+        );
     }
 
     let quote = sqlx::query_as::<_, (Uuid, String)>(only_own_schema_query!(

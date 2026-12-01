@@ -2,16 +2,13 @@
 //!
 //! 提供性能指标查询、Prometheus 指标导出等 REST API 端点。
 
-use axum::{
-    extract::State,
-    http::StatusCode,
-    response::{IntoResponse, Json},
-};
+use axum::{extract::State, http::StatusCode, response::IntoResponse};
 use serde::{Deserialize, Serialize};
 use tracing::info;
 
 use crate::dsh::agent::performance::{ExecutionMetrics, ToolMetrics};
 use crate::shared::AppState;
+use topems_shared_core::response::ApiResponse;
 
 // ============================================================================
 // 响应类型
@@ -28,34 +25,11 @@ pub struct PerformanceMetricsResponse {
     pub history_size: usize,
 }
 
-/// API 响应包装
-#[derive(Debug, Serialize, Deserialize)]
-pub struct ApiResponse<T: Serialize> {
-    /// 状态码（0 表示成功）
-    pub code: i32,
-    /// 消息
-    pub message: String,
-    /// 数据
-    pub data: Option<T>,
-}
-
-impl<T: Serialize> ApiResponse<T> {
-    pub fn success(data: T) -> Self {
-        Self {
-            code: 0,
-            message: "success".to_string(),
-            data: Some(data),
-        }
-    }
-
-    pub fn error(message: &str) -> Self {
-        Self {
-            code: -1,
-            message: message.to_string(),
-            data: None,
-        }
-    }
-}
+// 响应信封统一走 topems_shared_core（`{code, success, data, message, timestamp}`）。
+//
+// 历史：这里曾自定义 `ApiResponse { code: i32, message, data }`，用 `code: 0` 表示成功。
+// 与全站 `code: u16`（200 成功）、`success: bool` 两套口径并存，前端统一解包器按
+// `success` 判断，导致本模块四个端点在页面上始终被当作失败。现改为共享信封。
 
 // ============================================================================
 // API 处理器
@@ -71,21 +45,15 @@ impl<T: Serialize> ApiResponse<T> {
     tag = "Filled",
     responses((status = 200, description = "ok")),
 )]
-pub async fn get_performance_metrics(State(state): State<AppState>) -> impl IntoResponse {
+pub async fn get_performance_metrics(
+    State(state): State<AppState>,
+) -> ApiResponse<PerformanceMetricsResponse> {
     info!("获取 DSH Agent 性能指标");
 
     // 检查性能监控器是否可用
     let monitor = match &state.dsh_agent_performance_monitor {
         Some(m) => m,
-        None => {
-            return (
-                StatusCode::OK,
-                Json(ApiResponse::<PerformanceMetricsResponse>::error(
-                    "性能监控未启用",
-                )),
-            )
-                .into_response();
-        }
+        None => return ApiResponse::unavailable("性能监控未启用"),
     };
 
     // 获取指标
@@ -99,7 +67,7 @@ pub async fn get_performance_metrics(State(state): State<AppState>) -> impl Into
         history_size,
     };
 
-    (StatusCode::OK, Json(ApiResponse::success(response))).into_response()
+    ApiResponse::success(response, "获取性能指标成功")
 }
 
 /// 导出 Prometheus 格式指标
@@ -157,25 +125,21 @@ pub async fn export_prometheus_metrics(State(state): State<AppState>) -> impl In
     ),
     tag = "ai"
 )]
-pub async fn reset_performance_metrics(State(state): State<AppState>) -> impl IntoResponse {
+pub async fn reset_performance_metrics(
+    State(state): State<AppState>,
+) -> ApiResponse<serde_json::Value> {
     info!("重置 DSH Agent 性能指标");
 
     // 检查性能监控器是否可用
     let monitor = match &state.dsh_agent_performance_monitor {
         Some(m) => m,
-        None => {
-            return (
-                StatusCode::OK,
-                Json(ApiResponse::<()>::error("性能监控未启用")),
-            )
-                .into_response();
-        }
+        None => return ApiResponse::unavailable("性能监控未启用"),
     };
 
     // 重置指标
     monitor.reset();
 
-    (StatusCode::OK, Json(ApiResponse::success(()))).into_response()
+    ApiResponse::success(serde_json::Value::Null, "性能指标已重置")
 }
 
 /// 获取工具性能指标
@@ -197,32 +161,24 @@ pub async fn reset_performance_metrics(State(state): State<AppState>) -> impl In
 pub async fn get_tool_performance(
     State(state): State<AppState>,
     axum::extract::Path(tool_name): axum::extract::Path<String>,
-) -> impl IntoResponse {
+) -> ApiResponse<serde_json::Value> {
     info!(tool = %tool_name, "获取工具性能指标");
 
     // 检查性能监控器是否可用
     let monitor = match &state.dsh_agent_performance_monitor {
         Some(m) => m,
-        None => {
-            return (
-                StatusCode::OK,
-                Json(ApiResponse::<ToolMetrics>::error("性能监控未启用")),
-            )
-                .into_response();
-        }
+        None => return ApiResponse::unavailable("性能监控未启用"),
     };
 
     // 获取工具指标
     match monitor.get_tool_metric(&tool_name) {
-        Some(metrics) => (StatusCode::OK, Json(ApiResponse::success(metrics))).into_response(),
-        None => (
-            StatusCode::OK,
-            Json(ApiResponse::success(serde_json::json!({
-                "tool": tool_name,
-                "metrics": [],
-                "message": "工具暂无指标数据"
-            }))),
-        )
-            .into_response(),
+        Some(metrics) => ApiResponse::success(
+            serde_json::to_value(&metrics).unwrap_or(serde_json::Value::Null),
+            "获取工具指标成功",
+        ),
+        None => ApiResponse::success(
+            serde_json::json!({ "tool": tool_name, "metrics": [] }),
+            "工具暂无指标数据",
+        ),
     }
 }

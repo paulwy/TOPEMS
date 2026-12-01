@@ -97,6 +97,7 @@ pub fn percent(part: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
+    #[allow(clippy::cast_precision_loss, clippy::as_conversions)]
     let v = part as f64 / total as f64 * 100.0;
     (v * 10.0).round() / 10.0
 }
