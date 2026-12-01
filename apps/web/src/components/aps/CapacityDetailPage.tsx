@@ -103,7 +103,7 @@ export default function CapacityDetailPage() {
                   {t('aps.capacity_detail_page.k5')}
                 </Typography>
                 <Typography sx={{ fontWeight: 500 }}>
-                  {capacity.available_hours ?? '-'} h
+                  {capacity.available_hours != null ? `${capacity.available_hours} h` : '-'}
                 </Typography>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -113,7 +113,7 @@ export default function CapacityDetailPage() {
                 >
                   {t('aps.capacity_detail_page.k6')}
                 </Typography>
-                <Typography sx={{ fontWeight: 500 }}>{capacity.used_hours ?? '-'} h</Typography>
+                <Typography sx={{ fontWeight: 500 }}>{capacity.used_hours != null ? `${capacity.used_hours} h` : '-'}</Typography>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography
