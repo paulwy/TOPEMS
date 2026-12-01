@@ -410,6 +410,9 @@ pub struct MaterialSupplierRow {
     pub score: f64,
     pub best: bool,
     pub reason: String,
+    /// 只挂了料、还没下过单（crumbs: 新准入供应商）
+    #[serde(default)]
+    pub seeded: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -523,6 +526,69 @@ async fn material_suppliers(
             score: 0.0,
             best: false,
             reason: String::new(),
+            seeded: false,
+        });
+    }
+
+    // 只挂料、还没下过单的供应商：`purchase_items` 里没有它，上面按历史成交聚合
+    // 永远看不到它 —— 新准入的供应商挂完料也进不了「可下单」，等于白挂。
+    // 这里把 supplier_products 里挂了这颗料、但一笔没下过的补进来，报价取挂牌价。
+    let seeded = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT sp.supplier_id::text AS supplier_id,
+               COALESCE(s.name, sp.supplier_id::text) AS supplier_name,
+               s.status AS supplier_status,
+               COALESCE(sp.unit_price, 0)::float8 AS avg_price,
+               COALESCE(sp.lead_time_days, 7)::bigint AS lead_time_days
+        FROM scm.supplier_products sp
+        LEFT JOIN scm.suppliers s ON s.id = sp.supplier_id AND s.deleted_at IS NULL
+        WHERE sp.tenant_id = $1::uuid AND sp.deleted_at IS NULL
+          AND sp.material_code = $2
+          AND NOT EXISTS (
+              SELECT 1 FROM scm.purchase_items poi
+              JOIN scm.purchase_orders po ON po.id = poi.order_id AND po.deleted_at IS NULL
+              WHERE poi.tenant_id = $1::uuid AND poi.deleted_at IS NULL
+                AND poi.product_code = $2 AND po.supplier_id = sp.supplier_id
+          )
+        ORDER BY avg_price
+        "#
+    ))
+    .bind(tenant)
+    .bind(&code)
+    .fetch_all(&mut **txn)
+    .await
+    .unwrap_or_default();
+    for row in seeded {
+        let supplier_id: String = row.try_get("supplier_id").unwrap_or_default();
+        if board.items.iter().any(|i| i.supplier_id == supplier_id) {
+            continue;
+        }
+        let supplier_name: String = row.try_get("supplier_name").unwrap_or_default();
+        let supplier_status: Option<String> = row.try_get("supplier_status").ok().flatten();
+        let price: f64 = row.try_get("avg_price").unwrap_or(0.0);
+        let lead: Option<i64> = row.try_get("lead_time_days").ok().flatten();
+        let can = selectable(supplier_status.as_deref());
+        board.suppliers += 1;
+        if can {
+            board.selectable_suppliers += 1;
+        }
+        board.items.push(MaterialSupplierRow {
+            supplier_id,
+            supplier_name,
+            supplier_status,
+            selectable: can,
+            orders: 0,
+            qty: 0.0,
+            avg_price: price,
+            min_price: price,
+            last_price: price,
+            last_date: None,
+            lead_time_days: lead,
+            score: 0.0,
+            best: false,
+            reason: String::new(),
+            seeded: true,
         });
     }
 
@@ -561,13 +627,20 @@ async fn material_suppliers(
     }
     for (idx, item) in board.items.iter_mut().enumerate() {
         item.best = Some(idx) == best_idx;
-        item.reason = pick_reason(
-            item.best,
-            item.selectable,
-            item.avg_price,
-            base_price,
-            item.orders,
-        );
+        item.reason = if item.seeded && item.selectable {
+            format!(
+                "新挂上这颗料，还没下过单，挂牌价 ¥{}",
+                money_cn(item.avg_price)
+            )
+        } else {
+            pick_reason(
+                item.best,
+                item.selectable,
+                item.avg_price,
+                base_price,
+                item.orders,
+            )
+        };
     }
     board.items.sort_by(|a, b| {
         b.score
