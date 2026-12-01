@@ -11,6 +11,15 @@
 //!
 //! 全是只读判断，不改任何数据；拦的原因写清楚，能顺手修的就给出修的方向。
 
+// 计数/长度转换（Vec::len() → i64/f64 等）：来源都是内存集合长度，量级远小于 2^53 且非负，
+// 不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    clippy::cast_sign_loss
+)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::get,
@@ -227,7 +236,14 @@ fn build_row(r: &sqlx::postgres::PgRow) -> ReadinessRow {
     }
 }
 
-async fn readiness_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/readiness-board",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/scm/suppliers/readiness-board"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn readiness_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -329,7 +345,17 @@ async fn readiness_board(
     )
 }
 
-async fn readiness_one(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/scm/suppliers/{idOrNo}/readiness",
+    tag = "Auto-Backfill",
+    params(
+        ("idOrNo" = String, Path, description = "idOrNo"),
+    ),
+    responses((status = 200, description = "get /api/scm/suppliers/{idOrNo}/readiness"), (status = 500, description = "服务内部错误")),
+)]
+pub(crate) async fn readiness_one(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

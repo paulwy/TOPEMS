@@ -170050,6 +170050,59 @@
           }
         ]
       }
+    },
+    "/api/scm/suppliers/readiness-board": {
+      "get": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "readiness_board",
+        "responses": {
+          "200": {
+            "description": "get /api/scm/suppliers/readiness-board"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/suppliers/{idOrNo}/readiness": {
+      "get": {
+        "tags": [
+          "SCM/auto-backfill"
+        ],
+        "operationId": "readiness_one",
+        "parameters": [
+          {
+            "name": "idOrNo",
+            "in": "path",
+            "description": "idOrNo",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/scm/suppliers/{idOrNo}/readiness"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

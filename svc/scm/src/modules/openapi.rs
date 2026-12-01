@@ -96,6 +96,8 @@ pub struct SupplierDeliveryAppointment {
 #[openapi(
     // V72.5: 12 条 paths 已注册（suppliers×5 + purchase_orders×7），对应 handlers 已补 #[utoipa::path] 宏
     paths(
+        crate::modules::supplier_readiness::readiness_one,
+        crate::modules::supplier_readiness::readiness_board,
         crate::modules::supplier_material_seed::seed_apply,
         crate::modules::supplier_material_seed::seed_board,
         // backfill: 路由已挂、此前未登记（同名函数手工点名）
