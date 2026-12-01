@@ -3743,3 +3743,9 @@ pending_forward_patches:
     effect: "T79 退货后续处置：新建 scm.incoming_return_followups（供应商补发/质量扣款），每种处置唯一（部分唯一索引）、随表 RLS"
     destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
     note: "B417 登记：base（来料退货后续处置闭环）带入，未入 manifest/checksums"
+  - version: "20261201210000"
+    file: "database/migrations/20261201210000_scm_return_followup_closure.sql"
+    status: to_apply
+    effect: "T80 补发到货闭环：给 scm.incoming_return_followups 增 received_quantity / variance_quantity 两列 + 按 notice 的部分索引，检验合格时按到货通知反查并自动闭环"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B418 登记：base（补发到货后自动闭环）带入，未入 manifest/checksums"
