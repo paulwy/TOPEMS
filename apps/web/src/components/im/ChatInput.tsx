@@ -143,7 +143,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           <TextField
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            onKeyPress={handleKeyPress}
+            // React 19 移除了 keypress 合成事件的可靠触发，改用 keydown（行为等价，可测试）
+            onKeyDown={handleKeyPress}
             placeholder={placeholder}
             disabled={disabled || uploading}
             multiline

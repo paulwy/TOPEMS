@@ -517,5 +517,19 @@
   "im.dashboard_page.k7": "Direct Chats",
   "im.dashboard_page.k8": "Direct/private rooms",
   "im.dashboard_page.k9": "Total Members",
-  "im.dashboard_page.k10": "All room members"
+  "im.dashboard_page.k10": "All room members",
+  "im.nav.im-chat": "Chat",
+  "im.nav.im-chat_desc": "Rooms and messages",
+  "im.chat_page.k0": "Instant Messaging",
+  "im.chat_page.k1": "Rooms and messages (backend /im/rooms, /im/rooms/{id}/messages)",
+  "im.chat_page.k2": "Rooms",
+  "im.chat_page.k3": "No rooms yet",
+  "im.chat_page.k4": "Untitled room",
+  "im.chat_page.k5": "Pick a room on the left",
+  "im.chat_page.k6": "No messages yet",
+  "im.chat_page.k7": "Unknown sender",
+  "im.chat_page.k8": "Type a message — Enter to send, Shift+Enter for a new line",
+  "im.chat_page.k9": "Failed to load rooms",
+  "im.chat_page.k10": "{{count}} messages",
+  "im.chat_page.k11": "Failed to send, please retry"
 }

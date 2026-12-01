@@ -16,8 +16,9 @@ export interface ChatMessage {
 
 interface CreateChatMessageRequest {
   chat_id: string;
-  sender_id: string;
-  sender_name: string;
+  // 后端从 JWT claims 取发送人（svc/communication/src/im.rs send_message），前端仅在指定显示名时才传。
+  sender_id?: string;
+  sender_name?: string;
   message_type: string;
   content: string;
   file_url?: string;
@@ -31,6 +32,8 @@ export interface ChatRoom {
   members: string[];
   created_by: string;
   last_message?: string;
+  /** 后端 room_json 实际字段（svc/communication/src/im_service.rs），与 last_message_time 并存以兼容旧调用 */
+  last_message_at?: string;
   last_message_time?: string;
   is_muted?: boolean;
   is_pinned?: boolean;
