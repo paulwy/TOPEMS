@@ -1446,3 +1446,11 @@ pre-push:
       tags: ci gates
       glob: '{lefthook.yml,scripts/ci/gate-selftest-coverage.py,scripts/ci/gate-selftest-coverage-baseline.json}'
       run: python3 scripts/ci/gate-selftest-coverage.py --check
+
+    # 模块路由多形态复用：被别的 crate merge 的路由必须写成相对路径（前缀由装配方补）。
+    # 起因：plugin-registry 的 create_routes 同时被 build_application(nest /api) 与 BFF(裸 merge)
+    # 挂载，硬编码 "/api/plugin/..." 会让独立进程落到 /api/api/plugin/* 。详见报告 7.52–7.53。
+    reused-route-prefix:
+      tags: ci gates
+      glob: 'svc/**/{main.rs,mod.rs,routes.rs},scripts/ci/check-reused-route-prefix.py'
+      run: python3 scripts/ci/check-reused-route-prefix.py
