@@ -920,7 +920,7 @@ pub async fn run_compliance_check_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-audit-findings-handler",
+    path = "/erp/master-data-refs/audit/findings",
     tag = "MasterDataRefs",
     operation_id = "get_audit_findings_handler",
     responses(
@@ -999,7 +999,7 @@ pub async fn generate_audit_report_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-audit-scorecard-handler",
+    path = "/erp/master-data-refs/audit/scorecard",
     tag = "MasterDataRefs",
     operation_id = "get_audit_scorecard_handler",
     responses(

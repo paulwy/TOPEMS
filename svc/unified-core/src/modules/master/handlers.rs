@@ -1443,6 +1443,16 @@ async fn publish_master_data_event(
 // ==================== HTTP Handlers ====================
 
 /// 创建主数据引用
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/mdm/refs",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn create_ref_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1476,6 +1486,17 @@ pub async fn create_ref_handler(
 }
 
 /// 更新主数据引用
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/mdm/refs/{master_data_id}",
+    params(("master_data_id" = String, Path, description = "master_data_id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn update_ref_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1510,6 +1531,17 @@ pub async fn update_ref_handler(
 }
 
 /// 删除主数据引用
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["system:write"])),
+    path = "/mdm/refs/{master_data_id}",
+    params(("master_data_id" = String, Path, description = "master_data_id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn delete_ref_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

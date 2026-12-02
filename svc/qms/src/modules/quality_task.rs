@@ -417,6 +417,16 @@ pub async fn list_defect_records(
 }
 
 /// POST /defect-records —— 上报缺陷记录
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["qms:defect:write"])),
+    path = "/defect-records",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "qms"
+)]
 pub async fn report_defect(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

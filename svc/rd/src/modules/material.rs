@@ -284,6 +284,16 @@ pub async fn list_by_experiment(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn create_material_test(
     State(state): State<super::ApiState>,
     headers: HeaderMap,
@@ -432,6 +442,17 @@ pub async fn get_material_test(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn update_material_test(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -532,6 +553,17 @@ pub async fn update_material_test(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn delete_material_test(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,

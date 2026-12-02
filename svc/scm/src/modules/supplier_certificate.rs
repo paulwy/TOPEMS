@@ -349,6 +349,17 @@ pub async fn board(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:read"])),
+    path = "/suppliers/{id}/certificates",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "scm"
+)]
 pub async fn list_by_supplier(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,

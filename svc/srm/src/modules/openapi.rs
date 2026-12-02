@@ -63,6 +63,7 @@ pub struct SupplierProduct {
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::quotation::delete_quotation,
         crate::modules::supplier::list_suppliers,
         crate::modules::supplier::create_supplier,
         crate::modules::supplier::get_supplier,

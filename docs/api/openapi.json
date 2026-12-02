@@ -46572,90 +46572,6 @@
         ]
       }
     },
-    "/api/erp/master-data-refs/get-audit-findings-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /audit/findings — 获取审计发现",
-        "operationId": "get_audit_findings_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/erp/master-data-refs/get-audit-scorecard-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /audit/scorecard — 获取审计评分卡",
-        "operationId": "get_audit_scorecard_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/erp/master-data-refs/get-lineage-graph-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /lineage/graph — 获取血缘图谱",
-        "operationId": "get_lineage_graph_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/erp/master-data-refs/get-relations-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /metadata/relations — 获取关联关系",
-        "operationId": "get_relations_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
     "/api/erp/master-data-refs/governance/assets": {
       "get": {
         "tags": [
@@ -47028,27 +46944,6 @@
         ]
       }
     },
-    "/api/erp/master-data-refs/list-schemas-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /metadata/schemas — 列出 Schema",
-        "operationId": "list_schemas_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
     "/api/erp/master-data-refs/matching-find-duplicates": {
       "get": {
         "tags": [
@@ -47237,12 +47132,13 @@
       },
       "get": {
         "tags": [
-          "erp"
+          "MasterDataRefs"
         ],
-        "operationId": "get_api_erp_master_data_refs_metadata_relations",
+        "summary": "GET /metadata/relations — 获取关联关系",
+        "operationId": "get_relations_handler",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "操作成功"
           }
         },
         "security": [
@@ -47276,12 +47172,13 @@
       },
       "get": {
         "tags": [
-          "erp"
+          "MasterDataRefs"
         ],
-        "operationId": "get_api_erp_master_data_refs_metadata_schemas",
+        "summary": "GET /metadata/schemas — 列出 Schema",
+        "operationId": "list_schemas_handler",
         "responses": {
           "200": {
-            "description": "OK"
+            "description": "操作成功"
           }
         },
         "security": [
@@ -163547,6 +163444,69 @@
           {
             "BearerAuth": [
               "plugin-registry:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/master-data-refs/lineage/graph": {
+      "get": {
+        "tags": [
+          "MasterDataRefs"
+        ],
+        "summary": "GET /lineage/graph — 获取血缘图谱",
+        "operationId": "get_lineage_graph_handler",
+        "responses": {
+          "200": {
+            "description": "操作成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/master-data-refs/audit/findings": {
+      "get": {
+        "tags": [
+          "MasterDataRefs"
+        ],
+        "summary": "GET /audit/findings — 获取审计发现",
+        "operationId": "get_audit_findings_handler",
+        "responses": {
+          "200": {
+            "description": "操作成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/master-data-refs/audit/scorecard": {
+      "get": {
+        "tags": [
+          "MasterDataRefs"
+        ],
+        "summary": "GET /audit/scorecard — 获取审计评分卡",
+        "operationId": "get_audit_scorecard_handler",
+        "responses": {
+          "200": {
+            "description": "操作成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
             ]
           }
         ]

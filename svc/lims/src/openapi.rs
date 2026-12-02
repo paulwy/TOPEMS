@@ -31,6 +31,7 @@ fn _detailed_health() {}
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::sample_barcode::update_print_config,
         crate::modules::sample::list_samples,
         crate::modules::sample::register_sample,
         crate::modules::sample::get_sample,

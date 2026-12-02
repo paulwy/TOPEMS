@@ -1007,6 +1007,16 @@ pub async fn get_default_print_config() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(config, "获取默认打印配置成功")
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["lims:sample_barcode:write"])),
+    path = "/print-config",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "lims"
+)]
 pub async fn update_print_config(Json(req): Json<PrintConfig>) -> ApiResponse<serde_json::Value> {
     let config = serde_json::json!({
         "printer_name": req.printer_name.unwrap_or_else(|| "Default Printer".to_string()),

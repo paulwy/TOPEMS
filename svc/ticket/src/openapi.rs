@@ -14,6 +14,9 @@ use crate::models::{
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::feedback_compat::list_feedbacks,
+        crate::feedback_compat::response_feedback,
+        crate::feedback_compat::delete_feedback,
         crate::handlers::create_ticket_handler,
         crate::handlers::list_tickets_handler,
         crate::handlers::get_stats_handler,

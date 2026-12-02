@@ -692,7 +692,7 @@ pub async fn create_schema_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/list-schemas-handler",
+    path = "/erp/master-data-refs/metadata/schemas",
     tag = "MasterDataRefs",
     operation_id = "list_schemas_handler",
     responses(
@@ -864,7 +864,7 @@ pub async fn create_relation_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-relations-handler",
+    path = "/erp/master-data-refs/metadata/relations",
     tag = "MasterDataRefs",
     operation_id = "get_relations_handler",
     responses(

@@ -1225,7 +1225,7 @@ pub struct LineageGraphQueryParams {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-lineage-graph-handler",
+    path = "/erp/master-data-refs/lineage/graph",
     tag = "MasterDataRefs",
     operation_id = "get_lineage_graph_handler",
     responses(

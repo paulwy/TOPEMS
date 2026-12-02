@@ -932,6 +932,16 @@ pub async fn list_payroll_details(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/payroll-details",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn create_payroll_detail(
     State(_state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

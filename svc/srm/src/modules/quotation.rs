@@ -372,6 +372,17 @@ pub async fn update_quotation(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["srm:write"])),
+    path = "/quotations/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "srm"
+)]
 pub async fn delete_quotation(
     State(_state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,

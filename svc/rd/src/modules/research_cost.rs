@@ -249,6 +249,16 @@ fn search_like(search: &Option<String>) -> Option<String> {
     search.as_ref().map(|s| format!("%{}%", s))
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/research-costs",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn create_cost(
     State(_state): State<super::ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -366,6 +376,17 @@ pub async fn get_cost(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/research-costs/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn update_cost(
     State(_state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -461,6 +482,17 @@ pub async fn update_cost(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/research-costs/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn delete_cost(
     State(_state): State<super::ApiState>,
     Path(id): Path<Uuid>,

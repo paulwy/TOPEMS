@@ -18,6 +18,13 @@ use utoipa::OpenApi;
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::performance::create_review,
+        crate::modules::performance::update_review,
+        crate::modules::performance::delete_review,
+        crate::modules::performance::create_goal,
+        crate::modules::performance::update_goal,
+        crate::modules::performance::delete_goal,
+        crate::modules::payroll::create_payroll_detail,
         crate::modules::employee::list_employees,
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,

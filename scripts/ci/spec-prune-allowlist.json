@@ -1,5 +1,5 @@
 {
-  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。",
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。",
   "allow": [
     {
       "path": "/api/communication/notification/channels",
@@ -1306,6 +1306,26 @@
     {
       "path": "/api/erp/consolidation/reports/export-report",
       "reason": "实测 405 且 Allow=GET/HEAD/DELETE：该字面量路径被 /api/erp/consolidation/reports/{reportId} 的 GET/DELETE 吞掉，不存在独立的 export-report 端点；源码无对应 .route()。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-audit-findings-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-audit-scorecard-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-lineage-graph-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-relations-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/list-schemas-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
     }
   ]
 }

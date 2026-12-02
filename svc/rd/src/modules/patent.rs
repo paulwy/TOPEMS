@@ -280,6 +280,16 @@ pub async fn list_patents_by_project(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/patents",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "patent"
+)]
 pub async fn create_patent(
     State(_state): State<crate::modules::ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -385,6 +395,17 @@ pub async fn get_patent(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/patents/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "patent"
+)]
 pub async fn update_patent(
     State(_state): State<crate::modules::ApiState>,
     Path(id): Path<Uuid>,
@@ -465,6 +486,17 @@ pub async fn update_patent(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/patents/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "patent"
+)]
 pub async fn delete_patent(
     State(_state): State<crate::modules::ApiState>,
     Path(id): Path<Uuid>,

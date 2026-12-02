@@ -86,6 +86,9 @@ pub struct Permission {
         ),
     ),
     paths(
+        crate::modules::master::handlers::create_ref_handler,
+        crate::modules::master::handlers::update_ref_handler,
+        crate::modules::master::handlers::delete_ref_handler,
         // backfill: 路由已挂、此前未登记
         crate::modules::iam::auth::delete_session,
         crate::modules::iam::auth::get_password_policy,

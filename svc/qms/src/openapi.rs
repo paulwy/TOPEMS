@@ -71,6 +71,7 @@ fn _detailed_health() {}
         ),
     ),
     paths(
+        crate::modules::quality_task::report_defect,
         crate::modules::quality_standard::list_standards,
         crate::modules::quality_standard::create_standard,
         crate::modules::quality_standard::get_standard,

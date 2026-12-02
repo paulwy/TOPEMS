@@ -18,6 +18,18 @@ fn _health_check_detailed() {}
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::change_management::create_change_request,
+        crate::modules::change_management::update_change_request,
+        crate::modules::change_management::delete_change_request,
+        crate::modules::material::create_material_test,
+        crate::modules::material::update_material_test,
+        crate::modules::material::delete_material_test,
+        crate::modules::patent::create_patent,
+        crate::modules::patent::update_patent,
+        crate::modules::patent::delete_patent,
+        crate::modules::research_cost::create_cost,
+        crate::modules::research_cost::update_cost,
+        crate::modules::research_cost::delete_cost,
         crate::modules::project::list_projects,
         crate::modules::project::create_project,
         crate::modules::project::get_project,
