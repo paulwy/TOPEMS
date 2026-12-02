@@ -11756,6 +11756,24 @@
     },
     {
       "schema": "public",
+      "table": "alerts",
+      "rls_enabled": true,
+      "force_rls": true,
+      "policies": [
+        {
+          "name": "rls_tenant_isolation",
+          "cmd": "ALL",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))",
+          "with_check": "((tenant_id = (current_setting('app.tenant_id'::text, true))::uuid) OR (current_setting('app.rls_system'::text, true) = 'on'::text))"
+        }
+      ]
+    },
+    {
+      "schema": "public",
       "table": "approval_records",
       "rls_enabled": true,
       "force_rls": true,
