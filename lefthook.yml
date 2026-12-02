@@ -162,6 +162,18 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-no-runtime-permission-insert.mjs
 
+    # [Gate SEED] 种子质量门禁（2026-12-01 种子审计后新增）
+    # 规则：种子必须事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
+    #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移登记在
+    #       scripts/ci/seed-quality-baseline.json，由 purge 迁移统一清退。
+    # 范围：database/seeds/** 与 database/migrations/**（含 seed/demo 的迁移，由脚本内过滤）。
+    seed-quality:
+      tags: database seed
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^database/(seeds|migrations)/.*\.sql$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-seed-quality.mjs --staged
+
     # [Gate M] Axum Layer Order Gate (dry-run)
     axum-layer:
       tags: rust axum layer

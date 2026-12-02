@@ -1,0 +1,11 @@
+{
+  "_comment": "seed 质量门禁豁免清单：仅登记“已作为前向迁移应用、不可再改文件”的历史演示迁移。清退由 20261202000100_scm_purge_demo_seed_data.sql 在生产库执行。新增演示数据一律写 database/seeds 并自带生产库守卫，禁止再进本清单。",
+  "allow": {
+    "database/migrations/20261202000049_scm_inventory_demo_seed.sql": "演示库存快照+流水，已应用；由 purge 迁移按 SKU/仓库/快照日指纹清退",
+    "database/migrations/20261201040000_scm_contract_execution_demo.sql": "演示合同 HT-DEMO-T56，已应用；由 purge 迁移解除订单挂接并删除",
+    "database/migrations/20261201050000_scm_po_inbound_demo.sql": "演示采购单 PO-INB-T57-*，已应用；由 purge 迁移删除",
+    "database/migrations/20261201060000_scm_inbound_receipt_demo.sql": "演示订单明细/入库数量校正，已应用；随 T57 订单一并清退",
+    "database/migrations/20261202000032_scm_delivery_receipt_demo.sql": "演示采购单+送货预约 PO/DA-DEMO-T60，已应用；由 purge 迁移删除",
+    "database/migrations/20261202000035_scm_supplier_quota_demo.sql": "演示供应商报价 SP-Q-T63-*，已应用；由 purge 迁移删除"
+  }
+}

@@ -626,6 +626,28 @@ jobs:
         run: python3 scripts/check-schema-defense-drift.py
 
   # ──────────────────────────────────────────────────────────────────────────
+  # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
+  # 规则：事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
+  #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移见
+  #       scripts/ci/seed-quality-baseline.json（只减不增）。
+  # 本地复现：node scripts/ci/check-seed-quality.mjs
+  # ──────────────────────────────────────────────────────────────────────────
+  seed-quality:
+    name: Gate · seed-quality (transaction/idempotency/prod-guard)
+    needs: changes
+    if: needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run seed quality gate
+        run: node scripts/ci/check-seed-quality.mjs
+
+  # ──────────────────────────────────────────────────────────────────────────
   # [V247 D-track NEW] cargo-test baseline job (non-blocking, establishes run baseline)
   # Goal: upgrade from `cargo test --workspace --no-run` (compile-only) to full
   # `cargo test --workspace` execution. V247 keeps continue-on-error: true;
