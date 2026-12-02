@@ -2,7 +2,7 @@
 
 > 对应遗留清单 D3：`/im/chat` 接真实时通道。当前新消息靠 15s `refetchInterval` 轮询，无 WebSocket/SSE 推送。
 > 本方案承接 `docs/design/bff-ws-wiring-decision.md` W4（业务模块 WS 通道，原挂起待业务），在既有 WS 底座上把 `im` 域接入实时推送。
-> 状态：**批次 1–4 已落地并推送 origin/main**（2026-12-02）；代码/单测/门禁证据见 §九 验收清单。**本机 scratch 库端到端联调已通过**（`scripts/dev/im-e2e/`，17 项断言：双通道收发、非成员拒订 4003、已读回执同步、断线重连重订 + 基线补发、出站帧脱敏）；跨标签/跨设备互发、前端回环去重与多房间切换待浏览器侧复核；未读角标与增量扣减归二期（见 §八）。
+> 状态：**批次 1–4 已落地并推送 origin/main**（2026-12-02）；代码/单测/门禁证据见 §九 验收清单。**本机 scratch 库端到端联调已通过**（`scripts/dev/im-e2e/`，17 项断言：双通道收发、非成员拒订 4003、已读回执同步、断线重连重订 + 基线补发、出站帧脱敏）。**真机浏览器二次复测（2026-12-02 午，§9.x-2）已打通实时推送**：首轮复核定位的两处前端握手缺口（单例未注入 token、超管 `tenant_id` query 键名不一致）已修复并补 5 例单测；A/B 双标签握手鉴权通过、订阅房间频道，双向消息实时到达、刷新重连无重复。联调另需将与后端 `JWT_SECRET` 一致的 `VITE_WS_SIGNING_SECRET` 注入前端进程（环境项，非代码缺陷）。未读角标与增量扣减归二期（见 §八）。
 
 ---
 
@@ -231,8 +231,8 @@ pub struct ImMessageEventPayload {
 
 - [✅] `ImMessageEvent(op=sent)` 入 Stream，房间/消息字段齐全，缺租户被拒。生产端 `send_message` 提交后发布、桥接缺租户/合法 room_id 拒收已有单测；本机联调实测 Stream 出现 `op=sent` 条目且成员侧收到 `im_message` 帧。
 - [✅] 成员可订阅 `im:room:{id}`，非成员拒订（4003）；仅订阅该房间的在线连接收到 `im_message`，跨租户/非成员不收。网关鉴权钩子（HTTP 回调 + 60s 缓存，故障保守拒订）与解析/隔离单测就位；本机联调实测 A/B 成员订阅成功、C 非成员 4003 拒订、B 实时收到 A 的 sent 帧。
-- [🟡] 前端单例一条连接；进/出房订阅同步，当前房间实时追加、按 `message_id` 去重、自己消息不回环重复。`useImWebSocket` 复用 `webSocketService`、订阅生命周期/幂等合并/回环去重已落地，typecheck/eslint/通知组件测试绿；静态复核确认切房退订旧频道、订阅新频道，非当前房间帧只刷新房间列表不并入消息流；双标签/双账号真实去重仍待浏览器侧实跑。
-- [✅] 断线重连后订阅重建 + 消息补齐；WS 断开时低频拉取兜底生效，常态无 15s 消息轮询。重连补偿拉基线、断连回退 15s 轮询已落地；本机联调实测 B 断开重连后重订成功，REST 拉历史基线命中此前消息；前端断连轮询回退路径经静态复核确认（在线撤轮询、`isConnected=false` 回退 15s），真实浏览器断连边沿表现待真机。
+- [✅] 前端单例一条连接；进/出房订阅同步，当前房间实时追加、按 `message_id` 去重、自己消息不回环重复。`useImWebSocket` 复用 `webSocketService`、订阅生命周期/幂等合并/回环去重已落地，typecheck/eslint/通知组件测试绿；静态复核确认切房退订旧频道、订阅新频道，非当前房间帧只刷新房间列表不并入消息流。**真机复核（§9.x-2）**：缺口 1/2 已修复（单例 `getWsUrl` 回退 localStorage token、超管租户 `current_tenant_id` 回落 `tenant_id`）；二次复测 A/B 握手带 token+租户鉴权通过并订阅房间频道，双标签 `REAL-A-B-003`/`REAL-B-A-003` 双向实时到达，自身/对方对齐、按 `message_id` 单份并入无回环重复。
+- [✅] 断线重连后订阅重建 + 消息补齐；WS 断开时低频拉取兜底生效，常态无 15s 消息轮询。重连补偿拉基线、断连回退 15s 轮询已落地；本机联调实测 B 断开重连后重订成功，REST 拉历史基线命中此前消息；前端断连轮询回退路径经静态复核确认（在线撤轮询、`isConnected=false` 回退 15s）。**真机复核（§9.x-2）**：B 刷新重连后 11 条历史完整、无重复、正序正确；握手/订阅在缺口修复后复测打通，重连后订阅重建与基线补齐成立。
 - [✅] 已读回执（`op=read`）回写成员表 `last_read_at` 并广播到房间频道；前端进入/切换房间上报已读。**⬜** 未读计数扣减、未读角标、事件增量累加与基线拉取归二期（见 §八）。
 - [✅] typecheck / 前端相关 vitest / 后端单测 / 既有门禁本轮跑绿：communication/unified-core `cargo check`+clippy(`-D warnings`)+fmt 0 告警；web typecheck/eslint 0 错误、通知组件 21 测试通过、**ChatPage 组件测试 9 例通过**（既有房间列表/默认选中正序/切房/搜索防抖/发送 4 例修复转绿；新增 WS 帧并入当前房间、同 `message_id` 幂等去重、非当前房间帧过滤、`op=read` 不落气泡、`onOpen` 边沿失效当前房间基线 5 例；测试按项目组件范式桩化 react-query，断言事件路由与合并/去重 updater，真实 cache 渲染并入不在桩覆盖范围）；i18n/vocab/manifest 门禁 PASS。既有基线红（openapi 通知/mail 路径断言、service-map 漂移、contract-gate/perm-matrix 缺口）非本轮引入，未在本期收口。
 
@@ -256,6 +256,51 @@ pub struct ImMessageEventPayload {
 - 跨标签页 / 跨设备互发的真实送达与排序；多标签各自单例连接的频道状态一致性。
 - 上述去重 / 过滤 / 基线拉取在真实浏览器 WS 断连、重连边沿下的交互表现。
 
+### 9.x 真机浏览器复核补记（2026-12-02）
+
+环境：独立模式 vite:3000 代理 → communication:8084 / core:8000，scratch 库 `topems_im_test`，A(e2e_a)/B(e2e_b) 双成员，内置浏览器双标签。
+
+**REST 渲染层通过（真机实测）**：
+
+- 房间列表与历史基线：A/B 均载入「E2E 联调群」6 条历史，按 `created_at` 正序渲染。
+- 自身/对方气泡对齐：A 视角自身消息 `flex-end`，B 视角同一批消息 `flex-start`；`sender_name`/时间戳正确。
+- 自身发送并入：A 发送 `REAL-A-B-001` 后自身气泡并入（`flex-end`），按 `message_id` 仅 1 份（回环帧未重复插入）；B 侧消息流经 REST invalidate / 轮询兜底出现。
+- 重连基线：B 刷新重连后 8 条历史完整、无重复 id、正序正确。
+- read 回执不落气泡：B 重进房间上报已读并广播 `op=read`，A 侧气泡数不增加。
+
+**未通过：真实浏览器 WS 实时推送未打通（缺口待修）**：
+
+后端日志持续出现 `/ws/core/notifications` 握手 `token present: false` 并按退避循环重连。页面内探测：不带 token 被拒；带真实 token 但缺租户被 `tenant_required` 拒；**带齐 `token + tenant_id` 直连 8000 握手 OPEN 并收到 `auth_success`（e2e_b / tenant ...0001）**——后端 WS 契约与通路正常，问题收敛在前端握手接线：
+
+1. **〔前端接线·通用〕IM 复用的 `webSocketService` 单例从未注入 token**：`useImWebSocket` 直接调 `webSocketService.connect()`，单例 `getWsUrl()` 只取私有 `authToken`（由 `setAuthToken()` 设置），而全前端无 `setAuthToken` 调用点，`authToken` 恒为 null，握手 URL 永不带 token。对比：通知/看板走 `useWebSocket` hook 自管连接、从 localStorage 取 token 拼 `fullUrl`；IM 改走单例时漏了 token 注入。
+2. **〔超管握手·键名〕超管身份握手缺 `tenant_id` query**：后端 `resolve_ws_identity` 对 `is_superuser` 只认 query `tenant_id`（不回退 `claims.tenant_id`）；前端 `getSuperuserTenantId()` 读 localStorage `current_tenant_id`，而 dev 注入器只写 `tenant_id`（`current_tenant_id` 仅切换租户时由 useAuth 写入），键名不一致导致超管握手缺租户被拒。
+3. **〔dev 注入·待查〕URL `_tok` 注入后 localStorage 的 `token/user/roles/permissions` 未落住**（仅留 `tenant_id`/`dev_auth_bypass`），REST 渲染依赖本地后端宽松降级；注入/恢复链需在修复 1/2 时一并复核。
+
+> 结论：协议层 e2e（node 直连 WS）17/17 与本次反证均证明后端正确；前端 WS 握手接线（缺口 1、2）未修前，浏览器侧「到达即显」实际仍由 REST invalidate + 15s 轮询兜底，实时推送不成立。组件测试因桩化 `webSocketService` 未覆盖单例 token/租户注入，属测试盲区。证据截图：`.screenshots/im-realtime-2026-12-02/`（`a-baseline-room.png`、`b-received-from-a.png`、`a-received-from-b.png`）；后端日志 `/tmp/topems-im-e2e-core.log`、`/tmp/topems-im-e2e-communication.log`。
+
 > 联调中修复一处 D3 集成缺陷：core 成员校验回调原先只取响应顶层 `member`，未兼容 communication 统一信封 `data.member`，导致成员被保守拒订；已在 `im_access.rs` 兼容两层解包（顶层 `member` 回落 `data.member`）。
 
 > 联调中修复第二处契约隐患：WS 上行帧 HMAC 签名原文口径前后端不一致。前端按对象插入序 `JSON.stringify` 计算签名，后端验签时解析帧、剔除 `signature` 后用 `serde_json::to_string` 重序列化；因 serde_json 未启用 `preserve_order`，对象按字母序重排，签名原文漂移，浏览器侧 subscribe 必然返回 `-32001 invalid message signature`。已在根 `Cargo.toml` 为 serde_json 启用 `preserve_order`（保留插入序，与前端 `JSON.stringify` 一致），并在 `ws.rs` 补签名往返保序单测；联调脚本签名口径改回前端真实插入序，17/17 回归通过。
+
+### 9.x-2 握手缺口修复与二次真机复测（2026-12-02 午）
+
+针对 §9.x 定位的缺口 1/2 完成最小代码修复，并在同一独立栈（vite:3000 → 8084/8000，scratch 库）双标签复测：
+
+**代码修复（`apps/web/src/hooks/useWebSocket.ts`）**：
+
+1. **缺口 1 · 单例握手注入 token**：`WebSocketService.getWsUrl()` 在私有 `authToken` 为空时回退读取 `localStorage.getItem('token')`，与 `useWebSocket` hook 路径口径一致；显式 `setAuthToken` 仍优先。修复前单例 `authToken` 恒 null，握手 URL 永不带 token。
+2. **缺口 2 · 超管租户键名回落**：`getSuperuserTenantId()` 读取租户时 `current_tenant_id` 优先、回落 `tenant_id`，覆盖 dev 注入/部分登录态只写 `tenant_id` 的场景，补齐超管握手必需的 `tenant_id` query。
+
+**缺口 3 复核结论**：二次复测中 URL `_tok/_tid/_uid` 注入后，localStorage 的 `token/user/roles/permissions` 均正常落住（token 536 字符、`tenant_id`/`dev_auth_bypass` 在），未再被清理；本次不复现，暂不改动 useAuth 恢复链，留作后续若再观察到清空再定位。
+
+**复测中新定位的环境项（非前端代码缺陷）**：dev 栈前端进程未注入 `VITE_WS_SIGNING_SECRET`，`generateSignature` 返回空、上行 subscribe 帧不携签名；后端验签 fail-closed（无 `signature` 即 `sig_ok=false`，回 `-32001` 且不登记订阅）。心跳 ping/pong 免签故保活正常，但房间订阅被拒，广播虽到频道却无连接订阅者。前端 `send`/`sendJsonRpc` 签名代码本身正确；联调时将与后端 `JWT_SECRET` 相同的值经 `VITE_WS_SIGNING_SECRET` 注入前端进程环境后，subscribe 帧携签名并验签通过。生产部署须确保该前端变量与后端 jwt_secret 一致（见 `useWebSocket.ts` 头部注释）。
+
+**二次真机实测结果（通过）**：
+
+- 握手：A(e2e_a)、B(e2e_b) 均 `token present: true`、带 `tenant_id=...0001`，日志 `WebSocket authenticated tenant=...0001 user=...a1/...b2`，`User subscribed to channel im:room:...aa`，无 `verification failed` 告警，total connections=2。
+- 双向实时推送：A 发 `REAL-A-B-003 签名打通后 A 发`，B 未刷新实时并入（10→11 条，对方 `flex-start`）；B 回 `REAL-B-A-003 签名打通后 B 回`，A 未刷新实时并入（11 条，自身/对方气泡并存）。
+- 重连去重：B 刷新重连后 11 条历史完整、无重复 `message_id`、双向 003 均在。
+- 测试回归：新增 `apps/web/src/hooks/__tests__/useWebSocket.test.ts` 5 例（普通用户带 token 不带租户 / 超管回落 `tenant_id` / `current_tenant_id` 优先 / 无 token 裸连 / 显式 `setAuthToken` 优先）；ChatPage 组件测试 9 例绿；web typecheck、eslint 0 错误。
+
+证据截图：`.screenshots/im-realtime-2026-12-02/` 新增 `a-received-after-sign.png`（A 视角自身右 / 对方左并存）、`b-received-after-sign.png`（B 视角收到 A 的 003）。
+
