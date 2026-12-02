@@ -64,6 +64,7 @@ pub mod order_approval;
 pub mod order_delay;
 pub mod order_fulfillment;
 pub mod po_inbound;
+pub mod po_price_board;
 pub mod price_anomaly;
 pub mod price_comparison;
 pub mod purchase_anomaly_board;
@@ -195,6 +196,8 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(order_approval::create_routes())
         .merge(inbound_transfer::create_routes())
         .merge(receipt_board::create_routes())
+        .merge(po_price_board::create_routes())
+        .merge(purchase_anomaly_board::create_routes())
         .merge(stock_reconcile::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
@@ -210,6 +213,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(incoming_return_settlement::create_routes())
         .merge(incoming_return_followup::create_routes())
         .merge(return_followup_closure::create_routes())
+        .merge(return_stock_closure::create_routes())
         .merge(quality_loss_ledger::create_routes())
         .merge(quota_allocation::create_routes())
         .merge(allocation_batch::create_routes())

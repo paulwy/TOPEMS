@@ -10,6 +10,7 @@ import {
   PackageCheck,
   PackageOpen,
   Pencil,
+  Scale,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import DraftReadinessDialog from '@/components/scm/DraftReadinessDialog';
 import OrderApprovalDialog from '@/components/scm/OrderApprovalDialog';
 import InboundTransferDialog from '@/components/scm/InboundTransferDialog';
 import ReceiptBoardDialog from '@/components/scm/ReceiptBoardDialog';
+import PoPriceBoardDialog from '@/components/scm/PoPriceBoardDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -163,6 +165,8 @@ export default function ScmPurchaseOrderPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   // T141：待收入库单的收货体检 + 批量收货
   const [receiptBoardOpen, setReceiptBoardOpen] = useState(false);
+  // T145：待下单明细级价格体检 + 批量改价
+  const [priceOpen, setPriceOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
@@ -172,6 +176,7 @@ export default function ScmPurchaseOrderPage() {
     if (check === 'approval') setApprovalOpen(true);
     else if (check === 'transfer') setTransferOpen(true);
     else if (check === 'receipt') setReceiptBoardOpen(true);
+    else if (check === 'price') setPriceOpen(true);
     else return;
     const next = new URLSearchParams(searchParams);
     next.delete('check');
@@ -358,6 +363,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.receipt_board.k0')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<Scale size={16} />}
+                onClick={() => setPriceOpen(true)}
+              >
+                {i18n.t('scm.po_price.k0')}
+              </Button>
               <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
                 {i18n.t('scm.allocation_batch.k0')}
               </Button>
@@ -409,6 +422,14 @@ export default function ScmPurchaseOrderPage() {
         onClose={() => setReceiptBoardOpen(false)}
         onChanged={() => {
           void queryClient.invalidateQueries();
+        }}
+      />
+
+      <PoPriceBoardDialog
+        open={priceOpen}
+        onClose={() => setPriceOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_ORDERS });
         }}
       />
 

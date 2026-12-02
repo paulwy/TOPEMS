@@ -21,11 +21,12 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::order_approval::{self, ApprovalAction};
+use super::po_price_board::{self, PriceAction};
 use super::receipt_board::{self, ReceiptAction};
 use super::return_stock_closure::{self, ClosureAction};
 use super::stock_reconcile::{self, ReconcileAction};
 use super::{inbound_transfer, ApiState};
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 每类最多带回几条问题单据。
 const DEFAULT_LIMIT: usize = 6;
@@ -338,6 +339,55 @@ fn closure_items(rows: Vec<return_stock_closure::ClosureRow>) -> (i64, i64, i64,
     (total, ready, pending, items)
 }
 
+fn price_items(rows: Vec<po_price_board::PriceRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
+    let mut items = Vec::new();
+    let mut used = 0i64;
+    let mut ready = 0i64;
+    let mut pending = 0i64;
+    for r in rows {
+        used += 1;
+        // 没有历史成交不算异常，只是核价时缺参照，单独记成待办
+        if r.next_action == PriceAction::NoBaseline {
+            pending += 1;
+            items.push(AnomalyItem {
+                id: r.item_id.clone(),
+                doc_no: format!("{} 行{}", r.po_no, r.line_no),
+                party: r.supplier_name.clone(),
+                detail: format!("{} 缺同料历史成交价，需人工核价", r.item_name),
+                amount: 0.0,
+                days: None,
+                severity: "ok",
+            });
+            continue;
+        }
+        if r.next_action == PriceAction::Ok {
+            continue;
+        }
+        if r.can_revise {
+            ready += 1;
+        }
+        let severity = match r.next_action {
+            PriceAction::High | PriceAction::Zero => "critical",
+            PriceAction::Low | PriceAction::Watch => "warning",
+            _ => "ok",
+        };
+        items.push(AnomalyItem {
+            id: r.item_id.clone(),
+            doc_no: format!("{} 行{}", r.po_no, r.line_no),
+            party: r.supplier_name.clone(),
+            detail: first_reason(
+                &r.blockers,
+                &r.warnings,
+                &format!("{} 单价 {:.2}", r.item_name, r.unit_price),
+            ),
+            amount: r.impact_amount,
+            days: None,
+            severity,
+        });
+    }
+    (used, ready, pending, items)
+}
+
 fn settlement_items(
     rows: &[return_stock_closure::ClosureRow],
 ) -> (i64, i64, i64, Vec<AnomalyItem>) {
@@ -380,8 +430,11 @@ async fn overview(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -428,6 +481,13 @@ async fn overview(
             return ApiResponse::from(TopemsError::internal("查询入库对账失败", e));
         }
     };
+    let price_rows = match po_price_board::load_rows(&mut scope, tenant, days).await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("总览查询价格体检失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询价格体检失败", e));
+        }
+    };
     let closure_rows = match return_stock_closure::load_rows(&mut scope, tenant).await {
         Ok(v) => v,
         Err(e) => {
@@ -444,6 +504,7 @@ async fn overview(
     let (t_total, t_ready, t_pending, t_items) = transfer_items(transfer_rows);
     let (r_total, r_ready, r_pending, r_items) = receipt_items(receipt_rows);
     let (s_total, s_ready, s_pending, s_items) = reconcile_items(reconcile_rows);
+    let (p_total, p_ready, p_pending, p_items) = price_items(price_rows);
     let (k_total, k_ready, k_pending, k_items) = closure_items(closure_rows.clone());
     let (st_total, st_ready, st_pending, st_items) = settlement_items(&closure_rows);
 
@@ -497,6 +558,18 @@ async fn overview(
             limit,
         ),
         build_section(
+            "price",
+            "待下单明细价格异常",
+            "/scm/purchase-orders",
+            "price",
+            p_total,
+            p_ready,
+            p_pending,
+            format!("{p_total} 条待下单明细，{p_ready} 条偏高可按均价改价，{p_pending} 条缺历史价"),
+            p_items,
+            limit,
+        ),
+        build_section(
             "return",
             "退货没冲库存 / 多冲",
             "/scm/incoming-returns",
@@ -528,10 +601,10 @@ async fn overview(
     let (total_issues, total_amount, worst) = summarize(&sections);
     let hint = match worst {
         Some((_, title)) if total_issues > 0 => format!(
-            "六类体检 {total_issues} 处异常，涉及 {:.2} 元；先处理「{title}」",
+            "七类体检 {total_issues} 处异常，涉及 {:.2} 元；先处理「{title}」",
             total_amount
         ),
-        _ => "六类体检全部干净，没有待处理异常".to_string(),
+        _ => "七类体检全部干净，没有待处理异常".to_string(),
     };
 
     ApiResponse::success(

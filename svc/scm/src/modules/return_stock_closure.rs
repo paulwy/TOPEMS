@@ -310,8 +310,11 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read", &ModulePermission::PurchaseOrderRead)
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -339,23 +342,27 @@ async fn board(
     }
 
     let total = count_i64(rows.len());
-    let matched = count_i64(rows
-        .iter()
-        .filter(|r| r.next_action == ClosureAction::Ok)
-        .count());
-    let missing = count_i64(rows
-        .iter()
-        .filter(|r| r.next_action == ClosureAction::Post)
-        .count());
-    let over = count_i64(rows
-        .iter()
-        .filter(|r| r.next_action == ClosureAction::Reverse)
-        .count());
+    let matched = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ClosureAction::Ok)
+            .count(),
+    );
+    let missing = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ClosureAction::Post)
+            .count(),
+    );
+    let over = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ClosureAction::Reverse)
+            .count(),
+    );
     let unsettled = count_i64(rows.iter().filter(|r| r.settlement_mode.is_none()).count());
-    let stale = count_i64(rows
-        .iter()
-        .filter(|r| r.status == "shipped" && r.days_since.is_some_and(|d| d >= STALE_DAYS))
-        .count());
+    let stale = count_i64(
+        rows.iter()
+            .filter(|r| r.status == "shipped" && r.days_since.is_some_and(|d| d >= STALE_DAYS))
+            .count(),
+    );
     let total_quantity = round3(rows.iter().map(|r| r.quantity).sum());
     let hint = board_hint(total, matched, missing, over, unsettled);
 
@@ -416,9 +423,11 @@ async fn post_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<PostRequest>,
 ) -> ApiResponse<PostSummary> {
-    if let Err(e) =
-        check_scm_code(&claims, "scm:purchase-order:write", &ModulePermission::PurchaseOrderWrite)
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
