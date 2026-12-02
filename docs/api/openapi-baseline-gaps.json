@@ -1,8 +1,8 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-12-02T15:23:22.518Z",
+  "generated_at": "2026-12-02T15:29:48.634Z",
   "live_routes_count": 5895,
-  "openapi_paths_count": 5466,
+  "openapi_paths_count": 5471,
   "gaps": {
     "missing_in_openapi": [
       "DELETE /api/ai/dify/conversations/{p}/{p}",
@@ -37,7 +37,6 @@
       "DELETE /api/ehs/occupational-health/exam-plans/{p}",
       "DELETE /api/ehs/occupational-health/exam-records/{p}",
       "DELETE /api/emails/{p}",
-      "DELETE /api/hrm/roles/{p}",
       "DELETE /api/integration/",
       "DELETE /api/integration/{p}",
       "DELETE /api/lims/lims/instruments/{p}",
@@ -283,8 +282,6 @@
       "GET /api/hrm/reports/employee-summary/{p}",
       "GET /api/hrm/reports/payroll-summary/{p}",
       "GET /api/hrm/reports/training-summary/{p}",
-      "GET /api/hrm/roles",
-      "GET /api/hrm/roles/{p}",
       "GET /api/info",
       "GET /api/integration/",
       "GET /api/integration/connections",
@@ -688,7 +685,6 @@
       "POST /api/finance/commands/reverse-voucher/{p}",
       "POST /api/finance/views/rebuild",
       "POST /api/finance/views/replay/{p}",
-      "POST /api/hrm/roles",
       "POST /api/iam/users",
       "POST /api/integration/",
       "POST /api/integration/auto-match",
@@ -884,7 +880,6 @@
       "PUT /api/core/workspaces/{p}",
       "PUT /api/ehs/occupational-health/exam-plans/{p}",
       "PUT /api/ehs/occupational-health/exam-records/{p}",
-      "PUT /api/hrm/roles/{p}",
       "PUT /api/integration/",
       "PUT /api/integration/toggle",
       "PUT /api/integration/{p}",

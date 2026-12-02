@@ -165,7 +165,12 @@ use utoipa::OpenApi;
         crate::modules::dashboard::get_dashboard,
         crate::modules::payroll::create_payroll_run,
         crate::modules::payroll::delete_payroll_run,
-    ),
+            _doc_hrm_roles_list,
+        _doc_hrm_roles_create,
+        _doc_hrm_roles_get,
+        _doc_hrm_roles_update,
+        _doc_hrm_roles_delete,
+),
     components(
         schemas(
             Employee,
@@ -245,6 +250,60 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
+
+
+// ==================== /roles 文档补齐（2026-12-02）====================
+// roles 路由已挂、handler 无注解；实现为「待上游支持」的轻量兜底（空列表 / 200+内层404）。
+// 路径与方法都是对外契约，补文档并如实描述行为。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_list() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_create() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_get() {}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_update() {}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_delete() {}
 
 #[cfg(test)]
 mod tests {
