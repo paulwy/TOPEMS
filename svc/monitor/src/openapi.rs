@@ -6,6 +6,7 @@ use utoipa::OpenApi;
     paths(
         // health_check
         crate::modules::monitor::health_check::get_service_health,
+        crate::modules::monitor::health_check::get_infrastructure_health,
         // monitor_plugin
         crate::modules::monitor::monitor_plugin::get_plugin_info,
         crate::modules::monitor::monitor_plugin::plugin_health_check,

@@ -26,9 +26,17 @@
 | gis | 27 | 26 | 0 | 1 条 WebSocket upgrade 豁免，b45 上线 |
 | mes | 18 | 1 | 0 | 17 条「模板带可选段」兜底豁免，b46 上线 |
 | finance | 15 | 15 | 0 | 15 个影子函数（15 条全实测 405 存活），b47 上线 |
-| 其他 | 46 | 5 | 41 | hrm /roles 5 操作已补（6 条 summary 尾段豁免）；ai 6 条全豁免 |
+| lims | 6 | 6 | 0 | report 5 条 + lifecycle-event 别名；b49 上线 |
+| ai | 6 | 0 | 0 | 6 条 `${qs}` 折叠产物兜底（主端点已文档化），豁免 |
+| crm | 5 | 0 | 0 | 5 条 `sales-funnel/*/{tail}` 契约冒烟折叠兜底，豁免 |
+| portal | 5 | 4 | 0 | announcements/pinned、pin、navigation reorder、monitoring/logs；graphiql 调试页豁免 |
+| ehs | 4 | 4 | 0 | exam-plans / exam-records 别名（历史 check-* 为权威），10 操作 |
+| hrm | 8 | 5 | 0 | /roles 5 操作已补；6 条 summary 尾段兜底豁免 |
+| dashboard | 3 | 3 | 0 | server 进程内 dashboard 模块，内联 doc 登记 |
+| scm | 2 | 2 | 0 | draft-from-coverage(-batch) 影子函数 |
+| 其余单条 | 7 | 5 | 0 | communication /subscriptions、monitor/infrastructure、qms status、canary/config、server/modules；plugins/internal/marker 探针豁免 |
 
-累计补齐 200 条（含 hrm roles 5 个操作），剩余 40 条待甄别。
+累计补齐 260 条，剩余 0（其余 36 条全部按规则豁免并逐条写明原因）。
 
 ai 6 条豁免说明：`/api/ai/dashboard/activity-trend/{tail}`、`/models/usage/{tail}`、`/dify/parameters/{tail}`、`/dify/messages/{tail}`、`/dify/conversations/{id}/{tail}`、`/conversations/{id}/messages/{tail}`
 全部是主端点已存在、冒烟脚本把查询串 `${qs}` 折叠成尾段后多探的一段，源码注释逐条写明「折叠产物 / smoke 会探测」，豁免。

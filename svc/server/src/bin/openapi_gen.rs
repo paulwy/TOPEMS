@@ -12,6 +12,72 @@
 use serde_json::{Map, Value};
 use utoipa::OpenApi;
 
+
+/// 进程内 dashboard 模块（svc/server/src/modules/dashboard_module.rs）的契约文档。
+///
+/// 该模块直接挂 `/api/dashboard/*`，不走各域 crate，也没有 utoipa 注解；
+/// 这里用影子函数集中登记，避免这 3 条真实端点长期游离在契约之外。
+#[derive(utoipa::OpenApi)]
+#[openapi(paths(
+    _doc_dashboard_financial_summary,
+    _doc_dashboard_account_balance,
+    _doc_dashboard_info,
+    _doc_server_modules,
+    _doc_communication_subscriptions_create,
+    _doc_canary_config,
+))]
+struct DashboardDoc;
+
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/financial-summary",
+    tag = "dashboard",
+    responses((status = 200, description = "总资产看板（进程内调用 finance AccountBalanceProvider）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_dashboard_financial_summary() {}
+
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/account/{code}",
+    tag = "dashboard",
+    params(("code" = String, Path, description = "科目编码")),
+    responses((status = 200, description = "指定科目余额（进程内调用）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_dashboard_account_balance() {}
+
+#[utoipa::path(
+    get,
+    path = "/api/dashboard/info",
+    tag = "dashboard",
+    responses((status = 200, description = "进程内调用链路说明"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_dashboard_info() {}
+
+
+#[utoipa::path(
+    get,
+    path = "/api/server/modules",
+    tag = "server",
+    responses((status = 200, description = "已注册模块清单与健康状态"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_server_modules() {}
+
+#[utoipa::path(
+    post,
+    path = "/api/subscriptions",
+    tag = "communication",
+    responses((status = 200, description = "创建订阅"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_communication_subscriptions_create() {}
+
+#[utoipa::path(
+    get,
+    path = "/api/canary/config",
+    tag = "server",
+    responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_canary_config() {}
+
 fn normalize_path(path: &str, domain: &str) -> String {
     // 已带完整前缀（/api/... 或非域路径如 /mcp）保留
     if path.starts_with("/api/") || !path.starts_with('/') {
@@ -512,6 +578,12 @@ fn main() {
         &serde_json::to_value(topems_unified_core::ApiDoc::openapi())
             .expect("unified-core ApiDoc 序列化失败"),
         "core",
+    );
+    merge_doc(
+        &mut merged_paths,
+        &mut merged_components,
+        &serde_json::to_value(DashboardDoc::openapi()).expect("dashboard ApiDoc 序列化失败"),
+        "dashboard",
     );
 
     merged["paths"] = Value::Object(merged_paths);

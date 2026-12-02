@@ -239,7 +239,8 @@ fn _detailed_health() {}
         crate::modules::qms_plugin::qms_health,
         crate::modules::spc::get_spc_chart_data_points,
         crate::modules::spc::calculate_spc_chart_limits,
-    ),
+            _doc_qms_quality_task_status,
+),
     tags(
         (name = "quality_standard", description = "质量标准 API"),
         (name = "quality_inspection", description = "质量检验 API"),
@@ -259,6 +260,16 @@ fn _detailed_health() {}
     )
 )]
 pub struct QmsApiDoc;
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/qms/quality-tasks/{id}/status",
+    tag = "qms",
+    params(("id" = String, Path, description = "质检任务 ID")),
+    responses((status = 200, description = "更新质检任务状态"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_qms_quality_task_status() {}
 
 #[cfg(test)]
 mod tests {

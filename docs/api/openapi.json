@@ -172210,6 +172210,208 @@
           }
         ]
       }
+    },
+    "/api/qms/quality-tasks/{id}/status": {
+      "put": {
+        "tags": [
+          "qms"
+        ],
+        "operationId": "_doc_qms_quality_task_status",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "质检任务 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "更新质检任务状态"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/draft-from-coverage": {
+      "post": {
+        "tags": [
+          "scm"
+        ],
+        "operationId": "_doc_scm_draft_from_coverage",
+        "responses": {
+          "200": {
+            "description": "post /api/scm/purchase-contracts/draft-from-coverage"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/draft-from-coverage-batch": {
+      "post": {
+        "tags": [
+          "scm"
+        ],
+        "operationId": "_doc_scm_draft_from_coverage_batch",
+        "responses": {
+          "200": {
+            "description": "post /api/scm/purchase-contracts/draft-from-coverage-batch"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/monitor/infrastructure": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "基础架构健康四格：API 网关 / 消息队列 / 数据库 / 缓存。\n- api_gateway：模块化单体网关进程（本服务），uptime 实测\n- message_queue：事件总线为 Redis Stream，PING + SCAN 实测事件流数量\n- database：PostgreSQL SELECT 1 实测（响应耗时）\n- cache：进程内缓存（portal 聚合 / GraphQL 查询缓存），未启用 Redis",
+        "operationId": "get_infrastructure_health",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "monitor:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/canary/config": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_canary_config",
+        "responses": {
+          "200": {
+            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/account/{code}": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_account_balance",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "科目编码",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "指定科目余额（进程内调用）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/financial-summary": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_financial_summary",
+        "responses": {
+          "200": {
+            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/info": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_info",
+        "responses": {
+          "200": {
+            "description": "进程内调用链路说明"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/modules": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_server_modules",
+        "responses": {
+          "200": {
+            "description": "已注册模块清单与健康状态"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "_doc_communication_subscriptions_create",
+        "responses": {
+          "200": {
+            "description": "创建订阅"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
     }
   },
   "components": {
