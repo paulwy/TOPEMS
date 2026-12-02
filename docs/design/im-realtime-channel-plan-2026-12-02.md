@@ -234,7 +234,7 @@ pub struct ImMessageEventPayload {
 - [🟡] 前端单例一条连接；进/出房订阅同步，当前房间实时追加、按 `message_id` 去重、自己消息不回环重复。`useImWebSocket` 复用 `webSocketService`、订阅生命周期/幂等合并/回环去重已落地，typecheck/eslint/通知组件测试绿；静态复核确认切房退订旧频道、订阅新频道，非当前房间帧只刷新房间列表不并入消息流；双标签/双账号真实去重仍待浏览器侧实跑。
 - [✅] 断线重连后订阅重建 + 消息补齐；WS 断开时低频拉取兜底生效，常态无 15s 消息轮询。重连补偿拉基线、断连回退 15s 轮询已落地；本机联调实测 B 断开重连后重订成功，REST 拉历史基线命中此前消息；前端断连轮询回退路径经静态复核确认（在线撤轮询、`isConnected=false` 回退 15s），真实浏览器断连边沿表现待真机。
 - [✅] 已读回执（`op=read`）回写成员表 `last_read_at` 并广播到房间频道；前端进入/切换房间上报已读。**⬜** 未读计数扣减、未读角标、事件增量累加与基线拉取归二期（见 §八）。
-- [✅] typecheck / 前端相关 vitest / 后端单测 / 既有门禁本轮跑绿：communication/unified-core `cargo check`+clippy(`-D warnings`)+fmt 0 告警；web typecheck/eslint 0 错误、通知组件 21 测试通过、i18n/vocab/manifest 门禁 PASS。既有基线红（openapi 通知/mail 路径断言、service-map 漂移、contract-gate/perm-matrix 缺口）非本轮引入，未在本期收口。
+- [✅] typecheck / 前端相关 vitest / 后端单测 / 既有门禁本轮跑绿：communication/unified-core `cargo check`+clippy(`-D warnings`)+fmt 0 告警；web typecheck/eslint 0 错误、通知组件 21 测试通过、**ChatPage 组件测试 9 例通过**（既有房间列表/默认选中正序/切房/搜索防抖/发送 4 例修复转绿；新增 WS 帧并入当前房间、同 `message_id` 幂等去重、非当前房间帧过滤、`op=read` 不落气泡、`onOpen` 边沿失效当前房间基线 5 例；测试按项目组件范式桩化 react-query，断言事件路由与合并/去重 updater，真实 cache 渲染并入不在桩覆盖范围）；i18n/vocab/manifest 门禁 PASS。既有基线红（openapi 通知/mail 路径断言、service-map 漂移、contract-gate/perm-matrix 缺口）非本轮引入，未在本期收口。
 
 ### 联调覆盖与剩余实跑项
 
