@@ -11,7 +11,7 @@
 
 > **2026-12-01**：B392「SCM 权限契约三张皮收口」已合入 main——51 细码入字典（迁移 `20261202000072`（原 070 与主线退货结算、供应商 MDM 撞号后两次顺延）排在账本 anchor 之后才真正生效）+ 运行时 `check_scm_code` 与 utoipa 声明同码 + 8 条棘轮（`cargo test -p topems-scm --lib` 796 通过）+ `permissions.ts` 1243 码 + 门禁真绿。遗留 B393（legacy 兜底断链）/ B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见遗留清单「附：B392 闭环后的后续项」。
 
-> **2026-12-02**：B393「SCM 模块级兜底断链」——`check_scm_code` 去掉 `legacy` 分支（超管 / `scm:admin` / 该码本身三条），350 处调用点去第三参，12 个粗码端点改细码（`scm:inbound-receipt:*`、`scm:purchase-contract:*`、`scm:purchase-order:approve` 等，均复用已入典码），补 7 处折行漏网的模块级 `check_permission`，`20261202000900` 把隐式兜底固化成显式授予（smoke 实测 +55 条，52 个运行时码全部有角色持有）；棘轮改为 9 条并修掉「只匹配单行」的盲区；`cargo test -p topems-scm --lib` 810 通过。
+> **2026-12-02**：B393「SCM 模块级兜底断链」**已合入 main（`b80523143a`）**——`check_scm_code(claims, code)` 去掉 `legacy` 分支（只剩超管 / `scm:admin` / 该码本身三条），356 处调用点去第三参（103 个模块文件），13 个粗码端点改细码（`scm:supplier-delivery:read`、`scm:inbound-receipt:read|write`、`scm:purchase-contract:read|write`、`scm:purchase-order:read|approve`、`scm:supplier:read`，均复用已入典码），补 7 处折行漏网的模块级 `check_permission`；迁移 `20261202001000`（原 000900 与主线 status_check 撞号后顺延两次）把隐式兜底固化成显式授予（smoke 实测 +55 条、scm 域授予 298→353；开发库 `topems` 补授 88 条并补登账本）；棘轮 9 条并修掉「只匹配单行」的盲区；`cargo test -p topems-scm --lib` 810 通过、clippy 0 告警、fmt/manifest/迁移状态门禁全绿、drill anchor PASS（369s）。遗留 B394（scm 裸事务 418 收敛）/ B415（24 条板式路由缺 spec 声明）见「附：B392 闭环后的后续项」。
 
 ## 执行纪律
 
