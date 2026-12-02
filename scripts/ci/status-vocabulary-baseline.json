@@ -1,13 +1,22 @@
 {
-  "generated_at": "2026-12-02T08:58:17.908Z",
+  "generated_at": "2026-12-02T10:20:32.912Z",
   "frontend": {
     "admin": {
-      "value_count": 15,
-      "occurrences": 44,
+      "value_count": 16,
+      "occurrences": 48,
       "values": [
         {
+          "value": "acknowledged",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:685",
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:209"
+          ]
+        },
+        {
           "value": "active",
-          "count": 12,
+          "count": 14,
           "covered": false,
           "samples": [
             "apps/web/src/components/admin/BankAccountManagementPage.tsx:144",
@@ -16,13 +25,54 @@
           ]
         },
         {
-          "value": "success",
-          "count": 5,
+          "value": "all",
+          "count": 3,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:359",
-            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:364",
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:241"
+            "apps/web/src/components/admin/AuditLogPage.tsx:363",
+            "apps/web/src/components/admin/BankAccountManagementPage.tsx:86",
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:73"
+          ]
+        },
+        {
+          "value": "degraded",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/MonitorPage.tsx:124"
+          ]
+        },
+        {
+          "value": "denied",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:243",
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:414"
+          ]
+        },
+        {
+          "value": "escalated",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:397"
+          ]
+        },
+        {
+          "value": "expired",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/TenantManagementPage.tsx:157"
+          ]
+        },
+        {
+          "value": "failed",
+          "count": 1,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:242"
           ]
         },
         {
@@ -36,13 +86,20 @@
           ]
         },
         {
-          "value": "all",
-          "count": 3,
+          "value": "invited",
+          "count": 2,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/AuditLogPage.tsx:363",
-            "apps/web/src/components/admin/BankAccountManagementPage.tsx:86",
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:91"
+            "apps/web/src/components/admin/TenantSettingsPage.tsx:619",
+            "apps/web/src/components/admin/TenantSettingsPage.tsx:627"
+          ]
+        },
+        {
+          "value": "pending",
+          "count": 2,
+          "covered": false,
+          "samples": [
+            "apps/web/src/components/admin/MonitoringAlertPage.tsx:395"
           ]
         },
         {
@@ -52,7 +109,7 @@
           "samples": [
             "apps/web/src/components/admin/MonitorPage.tsx:230",
             "apps/web/src/components/admin/MonitoringAlertPage.tsx:695",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:214"
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:216"
           ]
         },
         {
@@ -66,64 +123,22 @@
           ]
         },
         {
-          "value": "pending",
-          "count": 2,
+          "value": "success",
+          "count": 5,
           "covered": false,
           "samples": [
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:675",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:201"
+            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:359",
+            "apps/web/src/components/admin/PerformanceMonitorPage.tsx:364",
+            "apps/web/src/components/admin/PermissionAuditPage.tsx:241"
           ]
         },
         {
-          "value": "acknowledged",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/MonitoringAlertPage.tsx:685",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:207"
-          ]
-        },
-        {
-          "value": "escalated",
+          "value": "suppressed",
           "count": 2,
           "covered": false,
           "samples": [
             "apps/web/src/components/admin/MonitoringAlertPage.tsx:695",
-            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:214"
-          ]
-        },
-        {
-          "value": "denied",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:243",
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:414"
-          ]
-        },
-        {
-          "value": "invited",
-          "count": 2,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/TenantSettingsPage.tsx:619",
-            "apps/web/src/components/admin/TenantSettingsPage.tsx:627"
-          ]
-        },
-        {
-          "value": "degraded",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/MonitorPage.tsx:124"
-          ]
-        },
-        {
-          "value": "failed",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/PermissionAuditPage.tsx:242"
+            "apps/web/src/components/admin/components/MonitoringAlertTable.tsx:216"
           ]
         },
         {
@@ -133,17 +148,9 @@
           "samples": [
             "apps/web/src/components/admin/TenantManagementPage.tsx:156"
           ]
-        },
-        {
-          "value": "expired",
-          "count": 1,
-          "covered": false,
-          "samples": [
-            "apps/web/src/components/admin/TenantManagementPage.tsx:157"
-          ]
         }
       ],
-      "uncovered_count": 15,
+      "uncovered_count": 14,
       "note": "该 schema 无任何 status 约束"
     },
     "ai": {
@@ -4131,7 +4138,7 @@
     },
     "web-shared": {
       "value_count": 64,
-      "occurrences": 420,
+      "occurrences": 416,
       "values": [
         {
           "value": "online",
@@ -4214,16 +4221,6 @@
           ]
         },
         {
-          "value": "healthy",
-          "count": 10,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/admin/monitoring.ts:132",
-            "apps/web/src/api/admin/monitoring.ts:135",
-            "apps/web/src/api/master-data/disasterRecovery.ts:96"
-          ]
-        },
-        {
           "value": "failed",
           "count": 10,
           "covered": false,
@@ -4234,16 +4231,6 @@
           ]
         },
         {
-          "value": "normal",
-          "count": 9,
-          "covered": false,
-          "samples": [
-            "apps/web/src/api/admin/monitoring.ts:125",
-            "apps/web/src/api/ehs/types/environment.ts:30",
-            "apps/web/src/api/ehs/types/environment.ts:49"
-          ]
-        },
-        {
           "value": "completed",
           "count": 9,
           "covered": false,
@@ -4251,6 +4238,26 @@
             "apps/web/src/api/qms/audit.ts:101",
             "apps/web/src/api/qms/eightD.ts:62",
             "apps/web/src/api/qms/index.ts:242"
+          ]
+        },
+        {
+          "value": "normal",
+          "count": 8,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/admin/monitoring.ts:152",
+            "apps/web/src/api/ehs/types/environment.ts:30",
+            "apps/web/src/api/ehs/types/environment.ts:49"
+          ]
+        },
+        {
+          "value": "healthy",
+          "count": 7,
+          "covered": false,
+          "samples": [
+            "apps/web/src/api/admin/monitoring.ts:159",
+            "apps/web/src/api/admin/monitoring.ts:162",
+            "apps/web/src/api/master-data/disasterRecovery.ts:96"
           ]
         },
         {
@@ -11332,9 +11339,9 @@
   "summary": {
     "frontend_domains": 41,
     "backend_services": 28,
-    "frontend_values": 497,
+    "frontend_values": 498,
     "backend_values": 675,
-    "uncovered_values": 939,
+    "uncovered_values": 938,
     "db_constrained_columns": 103
   }
 }

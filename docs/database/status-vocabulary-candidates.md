@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-02T08:58:17.908Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-02T10:20:32.912Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -8,15 +8,15 @@
 
 ## 汇总
 
-- 前端：41 个域、497 个不同值
+- 前端：41 个域、496 个不同值
 - 后端：28 个服务、675 个不同值
-- 代码用到但库内无任何约束覆盖的值：939 个（前端+后端合计）
+- 代码用到但库内无任何约束覆盖的值：938 个（前端+后端合计）
 
 ## 前端词表
 
 | 域 | 值数 | 出现次数 | 库内未覆盖 |
 |---|---|---|---|
-| admin | 15 | 44 | 15（该 schema 无任何 status 约束） |
+| admin | 14 | 44 | 14（该 schema 无任何 status 约束） |
 | ai | 5 | 16 | 4 |
 | aps | 21 | 54 | 21（该 schema 无任何 status 约束） |
 | asset | 6 | 12 | 6（该 schema 无任何 status 约束） |
@@ -54,7 +54,7 @@
 | ticket | 3 | 4 | 0 |
 | tms | 14 | 35 | 8 |
 | ui | 7 | 26 | 7（该 schema 无任何 status 约束） |
-| web-shared | 64 | 420 | 64（该 schema 无任何 status 约束） |
+| web-shared | 64 | 416 | 64（该 schema 无任何 status 约束） |
 | wms | 15 | 53 | 14 |
 | workflow | 8 | 33 | 8（该 schema 无任何 status 约束） |
 
@@ -62,7 +62,7 @@
 
 ### admin
 
-**active**(12)、**success**(5)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**pending**(2)、**acknowledged**(2)、**escalated**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
+**active**(14)、**success**(5)、**healthy**(4)、**all**(3)、**resolved**(3)、**running**(3)、**acknowledged**(2)、**suppressed**(2)、**denied**(2)、**invited**(2)、**degraded**(1)、**failed**(1)、**trial**(1)、**expired**(1)
 
 ### ai
 
@@ -214,7 +214,7 @@ active(8)、**cancelled**(5)、**in_transit**(4)、inactive(3)、**pending**(3)�
 
 ### web-shared
 
-**online**(71)、**pending**(59)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**healthy**(10)、**failed**(10)、**normal**(9)、**completed**(9)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**open**(3)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
+**online**(71)、**pending**(59)、**active**(39)、**running**(34)、**draft**(25)、**success**(16)、**loaded**(13)、**error**(11)、**failed**(10)、**completed**(9)、**normal**(8)、**healthy**(7)、**fulfilled**(7)、**starting**(7)、**loading**(6)、**installing**(6)、**firing**(6)、**paused**(4)、**in_progress**(4)、**closed**(4)、**resolved**(4)、**disabled**(4)、**scaling**(4)、**open**(3)、**passed**(3)、**not_checked_in**(3)、**scheduled**(2)、**valid**(2)、**in_stock**(2)、**inactive**(2)、**offline**(2)、**pong**(2)、**unhealthy**(2)、**acknowledged**(2)、**slow**(2)、**good**(2)、**deploying**(2)、**identified**(1)、**planned**(1)、**suspected**(1)、**ongoing**(1)、**archived**(1)、**available**(1)、**on_track**(1)、**proposed**(1)、**compliant**(1)、**sent**(1)、**delivered**(1)、**planning**(1)、**done**(1)、**connected**(1)、**escalated**(1)、**pass**(1)、**fail**(1)、**warn**(1)、**critical**(1)、**fast**(1)、**idle**(1)、**detecting**(1)、**reloading**(1)、**installed**(1)、**timeout**(1)、**synced**(1)、**syncing**(1)
 
 ### wms
 
