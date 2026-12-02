@@ -214,7 +214,6 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 处理顺序：归档提交 → 尝试推送 → `git worktree remove --force` → `git worktree prune`。
 
 - 手动预演：`bash scripts/ops/worktree-reaper.sh --dry-run`
-- 常驻：`~/Library/LaunchAgents/net.topmap.topems-worktree-reaper.plist`，每天 09:30 跑一次，
-  日志 `~/Library/Logs/topems-worktree-reaper.log`
-- 卸载：`launchctl unload ~/Library/LaunchAgents/net.topmap.topems-worktree-reaper.plist`
+- 定时：曾装过 `net.topmap.topems-worktree-reaper`（每天 09:30），2026-12-02 按用户要求**已卸载**
+  并删除 plist，不再常驻；需要时手动 `bash scripts/ops/worktree-reaper.sh` 或自行加回 launchd。
 - 巡检只读版（列出脏/体积/占端口）：`bash scripts/ops/worktree-audit.sh`

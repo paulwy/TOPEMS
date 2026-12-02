@@ -60,6 +60,7 @@ struct ProjectionRow {
     credit_rating: Option<String>,
 }
 
+
 /// 公共数据归属：投影表 `tenant_id NOT NULL DEFAULT 零租户`，超管创建的公共行（erp 侧 NULL 归属）
 /// 与历史数据在投影里都落成 PLATFORM_TENANT_ID，语义等价于"平台公共/无归属"，对任意租户可见。
 /// 显式引用共享常量而非裸零 UUID 字面量，避免绕过租户门禁的隐式全局读。
