@@ -250,3 +250,5 @@ pub struct ImMessageEventPayload {
 - WS 断开时前端回退低频轮询、重连边沿触发基线拉取的真实交互。
 
 > 联调中修复一处 D3 集成缺陷：core 成员校验回调原先只取响应顶层 `member`，未兼容 communication 统一信封 `data.member`，导致成员被保守拒订；已在 `im_access.rs` 兼容两层解包（顶层 `member` 回落 `data.member`）。
+
+> 联调中修复第二处契约隐患：WS 上行帧 HMAC 签名原文口径前后端不一致。前端按对象插入序 `JSON.stringify` 计算签名，后端验签时解析帧、剔除 `signature` 后用 `serde_json::to_string` 重序列化；因 serde_json 未启用 `preserve_order`，对象按字母序重排，签名原文漂移，浏览器侧 subscribe 必然返回 `-32001 invalid message signature`。已在根 `Cargo.toml` 为 serde_json 启用 `preserve_order`（保留插入序，与前端 `JSON.stringify` 一致），并在 `ws.rs` 补签名往返保序单测；联调脚本签名口径改回前端真实插入序，17/17 回归通过。

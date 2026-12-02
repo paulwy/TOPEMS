@@ -1456,4 +1456,41 @@ mod tests {
         };
         assert_eq!(resolved.name(), format!("im:room:{room}"));
     }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn subscribe_frame_signature_survives_roundtrip() {
+        // 前端按对象插入序生成签名原文并附带 signature；网关解析后移除 signature 再
+        // 重序列化，必须逐字节还原同一原文（依赖 serde_json preserve_order 保留键序），
+        // 否则 HMAC 原文漂移，订阅帧被 -32001 拒订。
+        use topems_shared_auth::auth::{sign_message, verify_message_signature};
+        let secret = "e2e-preserve-order-secret-0123456789";
+
+        // 与前端 sendJsonRpc 同构：插入序 jsonrpc, id, method, params。
+        let frame = json!({
+            "jsonrpc": "2.0",
+            "id": "rpc-roundtrip-1",
+            "method": "subscribe",
+            "params": { "channel": "im:room:00000000-0000-0000-0000-0000000000aa" }
+        });
+        let plain = serde_json::to_string(&frame).unwrap();
+        let signature = sign_message(&plain, secret);
+
+        // 模拟网关收到带 signature 的报文。
+        let mut wire = frame.clone();
+        wire.as_object_mut()
+            .unwrap()
+            .insert("signature".to_string(), json!(signature));
+        let wire_text = serde_json::to_string(&wire).unwrap();
+
+        let mut parsed: Value = serde_json::from_str(&wire_text).unwrap();
+        parsed.as_object_mut().unwrap().remove("signature");
+        let restored = serde_json::to_string(&parsed).unwrap();
+
+        assert_eq!(
+            restored, plain,
+            "移除 signature 后重序列化必须保留前端插入序"
+        );
+        assert!(verify_message_signature(&restored, &signature, secret));
+    }
 }

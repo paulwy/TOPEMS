@@ -10,8 +10,9 @@
  *   4. 断线重连补偿：B 断开重连并重订后，REST 拉历史基线可补发此前消息。
  *
  * 前置：`start-im-e2e.sh up` 已起栈；`issue-tokens.py` 已生成 im-e2e.tokens.json。
- * 签名：HMAC-SHA256(hex)，key=.env JWT_SECRET；原文=去掉 signature 后的紧凑 JSON
- * （与 unified-core ws.rs 验签口径一致）。
+ * 签名：HMAC-SHA256(hex)，key=.env JWT_SECRET；原文=去掉 signature 后的紧凑 JSON，
+ * 与前端 useWebSocket.sendJsonRpc 同口径：按对象插入序 JSON.stringify（后端
+ * preserve_order 重序列化保留同一键序），与 unified-core ws.rs 验签口径一致。
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -83,15 +84,15 @@ function hmacHex(message) {
 }
 
 /**
- * 服务端验签原文 = `serde_json::to_string(去掉 signature 的帧)`。
- * 后端 serde_json 未启用 preserve_order，对象键按字母序重排；故签名原文必须
- * 用按键排序的紧凑 JSON 构造，与服务端重序列化结果逐字节一致。
+ * 与前端 sendJsonRpc 同口径：签名原文 = 按对象插入序序列化的紧凑 JSON。
+ * 后端 serde_json 启用 preserve_order，解析后移除 signature 重序列化保留同一
+ * 插入序，故 HMAC 原文与浏览器逐字节一致。
  */
-function stableStringify(v) {
-  if (v === null || typeof v !== 'object') return JSON.stringify(v);
-  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
-  const keys = Object.keys(v).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`).join(',')}}`;
+function signedSend(box, frame) {
+  const plain = JSON.stringify(frame);
+  const signature = hmacHex(plain);
+  const out = { ...frame, signature };
+  box.ws.send(JSON.stringify(out));
 }
 
 function openWs(label, token) {
@@ -153,13 +154,6 @@ function waitFrame(box, pred, timeout = WS_TIMEOUT) {
       },
     });
   });
-}
-
-function signedSend(box, frame) {
-  const plain = stableStringify(frame);
-  const signature = hmacHex(plain);
-  const out = { ...frame, signature };
-  box.ws.send(JSON.stringify(out));
 }
 
 function subscribe(box, channel) {
