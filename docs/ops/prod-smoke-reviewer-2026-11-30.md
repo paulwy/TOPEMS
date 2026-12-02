@@ -1330,3 +1330,85 @@ POST /api/scm/purchase-orders/price-revise {items:[],dryRun:true}
 1. 生产 `/api-docs/openapi.json` 仍只暴露 portal 子集（40 path / 35KB，title「TOPEMS-portal API」），聚合 spec 发布链路未接通 —— 单进程 8099 架构下 `scripts/openapi/generate.sh`（需 26 个独立端口）不可用，需另设计聚合出口。
 2. 267 条 portal 死路径的前端调用已核零消费，但若后续有外部系统按旧 spec 接入，需人工告知。
 3. 22.1 的 47 条 undeclared（live 有 / spec 无）中 44 条仍未补 —— 本轮只处理了 3 条 scm（因为有 T145 源码可直接注解），其余需逐个确认是否有 utoipa 注解基础。
+
+---
+
+## 23. 抽取器根因修复与 47 条 undeclared 诊断（2026-12-02 晚）
+
+### 23.1 抽取器漏抽：`.route()` 里夹注释
+
+覆盖率门禁长期挂着一条 `GET /api/core/monitor/logs/node/{p}/{p}`「文档有 / live 无」，上轮用重建基线消化了，属掩盖而非修复。
+
+真因在 `scripts/dev/extract-live-routes.py` 的 `ROUTE_RE`：它要求 `.route(` 后紧跟路径字符串，而真实代码是
+
+```rust
+.route(
+    // handler 取 `Path<(Uuid, String)>`，路由必须给两段。此前只注册一段…
+    "/monitor/logs/node/{workflow_id}/{node_id}",
+    get(modules::flow::monitor::get_logs_by_node),
+)
+```
+
+路径前有注释 → 正则失配 → **整条路由漏抽**。修法是允许注释段：
+
+```python
+r'\.route\(\s*'
+r'(?://[^\n]*\n\s*)*'   # 跳过路径前的单行注释
+```
+
+修复后抽取 5186 → 5188 条，目标路由正常出现，那条伪漂移消失。顺带暴露出另一条被同样原因漏抽的路由（`GET /api/core/iam/users/{id}/login-history/{tail}`，是为消化冒烟模板折叠失真加的兜底端点），已加入基线。
+
+### 23.2 47 条 undeclared 分类
+
+对「live 有 / spec 无」的 47 条逐条回溯源码，按可修性分三类：
+
+| 类别 | 条数 | 含义 | 处置 |
+| --- | --- | --- | --- |
+| A 已注册但注解路径错 | 17 | handler 已在模块 OpenApi 的 paths 里，但 `#[utoipa::path(path=...)]` 写的是相对路径或旧路径 | 需改注解 + 打通聚合出口 |
+| B 无注解 | 12 | handler 根本没有 `#[utoipa::path]` | 需写注解 |
+| C 抽取器未匹配 | 18 | 路由由 nest/动态拼接挂载，静态正则抓不到 | 需增强抽取器 |
+
+A 类明细（注解 path ↔ live path）：
+
+| handler | 注解写的 path | live 真实 path |
+| --- | --- | --- |
+| `ehs::list_environment_overview` | `/api/ehs/environment` | 一致 ✅ |
+| `ehs::list_stock_records` | `/api/ehs/hazardous-materials/movements` | 一致 ✅ |
+| `ehs::get_material_msds` | `/api/ehs/hazardous-materials/{id}/msds` | 一致 ✅ |
+| `ehs::list_materials` | `/api/ehs/hazardous-materials` | `/api/ehs/hazardous-materials/inventory` ❌ |
+| `ehs::list_plans` | `/api/ehs/plans` | `/api/ehs/emergency-plans` ❌ |
+| `hrm::list_payroll_details` | `/payroll-details` | `/api/hrm/payroll-details` ❌ |
+| `hrm::list_goals` | `/performance-goals` | `/api/hrm/performance-goals` ❌ |
+| `lims::list_barcodes` | `/barcodes` | `/api/lims/barcodes` ❌ |
+| `lims::get_print_config` | `/print-config` | `/api/lims/print-config` ❌ |
+| `lims::list_processes` | `/processes` | `/api/lims/processes` ❌ |
+| `qms::list_defect_records` | `/defect-records` | `/api/qms/defect-records` ❌ |
+| `rd::list_change_requests` | `/change-requests` | `/api/rd/change-requests` ❌ |
+| `rd::list_material_tests` | `/material-tests` | `/api/rd/material-tests` ❌ |
+| `rd::list_patents` | `/patents` | `/api/rd/patents` ❌ |
+| `rd::list_costs` | `/research-costs` | `/api/rd/research-costs` ❌ |
+| `wms::list_sync_records` | `/sync-records` | `/api/wms/sync-records` ❌ |
+| `ticket::create_feedback` | `/api/ticket/feedbacks` | 一致 ✅ |
+
+根因分两种：**e 模块缺 `/api/<域>` 前缀**（13 条，注解沿用模块内相对路径，而模块 OpenApi 没有 `nest` 前缀，聚合出来就是错的）；**两条路径本身旧了**（`hazardous-materials` vs `/inventory`、`plans` vs `emergency-plans`，路由改名后注解没跟）。
+
+### 23.3 为什么这批没有直接改
+
+改注解 path 只需要改 17 个字符串，但**无法验证效果**：
+
+1. `scripts/openapi/generate.sh` 需要 26 个微服务各自监听独立端口（8000~8090），当前单进程 8099 架构跑不起来；
+2. 生产 `/api-docs/openapi.json` 只暴露 portal 子集（40 path / 35KB），这 7 个模块的 spec 根本不对外输出；
+3. `docs/api/openapi.json` 是手工维护文件，改注解不会自动同步进去。
+
+也就是说：改了注解，既看不到聚合产物变化，也不会让 spec 自动变准，只是把「错的注解」换成「对的注解」——正确但不可验证。**正确顺序是先打通聚合出口（单进程内合并各模块 `ApiDoc`），再批量改注解并重生成 spec**，一次到位。
+
+同理 B 类 12 条（无注解）和 C 类 18 条（nest 拼接，如 `/api/communication/im/*`、`/api/mobile/*`、`/api/erp/*`）也留到聚合出口打通后一起做。
+
+### 23.4 本轮实际产出
+
+| 项 | 内容 |
+| --- | --- |
+| 提交 | `c7c16deb1c` fix(ci): 抽取器穿透 `.route()` 内注释 |
+| 效果 | 抽取 5186→5188；`logs/node` 伪漂移根因消除（不再靠基线掩盖） |
+| 门禁 | coverage PASS（missing 1040 / extra 1221，总数 2261 不变）、floor OK（3752/5105） |
+| 债务清单 | 47 条 undeclared 已分类到 handler 级，A/B/C 三类处置路径明确 |
