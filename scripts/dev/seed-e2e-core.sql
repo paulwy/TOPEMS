@@ -21,25 +21,33 @@ VALUES ('11111111-1111-4111-8111-111111111101',
 ON CONFLICT (id) DO NOTHING;
 
 -- 2. scm.suppliers（scm-supplier.spec.ts 依赖；scm.purchase_orders 外键父表）
-INSERT INTO scm.suppliers (id, name, status)
-VALUES ('11111111-1111-4111-8111-111111111102', 'E2E种子供应商SCM', 'active')
+INSERT INTO scm.suppliers (id, tenant_id, name, status)
+VALUES ('11111111-1111-4111-8111-111111111102',
+        '00000000-0000-0000-0000-000000000001',
+        'E2E种子供应商SCM', 'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- 3. scm.purchase_orders（scm-purchase.spec.ts：列表断言 po_no）
-INSERT INTO scm.purchase_orders (id, po_no, supplier_id, status)
+INSERT INTO scm.purchase_orders (id, tenant_id, po_no, supplier_id, status)
 VALUES ('11111111-1111-4111-8111-111111111103',
+        '00000000-0000-0000-0000-000000000001',
         'PO-SEED-001', '11111111-1111-4111-8111-111111111102', 'draft')
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. mes.production_orders（mes-production-order.spec.ts：列表/详情断言 order_no←order_number）
-INSERT INTO mes.production_orders (id, order_number, product_name, product_code, quantity, status)
+INSERT INTO mes.production_orders (id, tenant_id, order_number, product_name, product_code, quantity, status)
 VALUES ('11111111-1111-4111-8111-111111111104',
+        '00000000-0000-0000-0000-000000000001',
         'MO20261103001', 'E2E种子订单', 'SEED-001', 10, 'pending')
 ON CONFLICT (id) DO NOTHING;
 
 -- 5. mes.equipment（mes-equipment.spec.ts：列表断言 equipment_no←equipment_code）
-INSERT INTO mes.equipment (id, equipment_code, equipment_name, status)
-VALUES ('11111111-1111-4111-8111-111111111105', 'EQ-SEED-001', 'E2E种子设备', 'available')
+--    状态值必须是枚举内值（idle/running/maintenance/fault/scrapped），
+--    历史值 available 不在枚举内（P1-6）。
+INSERT INTO mes.equipment (id, tenant_id, equipment_code, equipment_name, status)
+VALUES ('11111111-1111-4111-8111-111111111105',
+        '00000000-0000-0000-0000-000000000001',
+        'EQ-SEED-001', 'E2E种子设备', 'idle')
 ON CONFLICT (id) DO NOTHING;
 
 -- 6. finance.budgets（erp-cost.spec.ts：fiscal_year=2099 标记预算 + 首页分页真值）
@@ -50,8 +58,9 @@ VALUES ('11111111-1111-4111-8111-111111111106',
 ON CONFLICT (id) DO NOTHING;
 
 -- 7. finance.expenses（erp-cost.spec.ts：EXP2099 标记报销单）
-INSERT INTO finance.expenses (id, expense_number, expense_no, applicant_name, title, expense_type, amount, status, currency)
+INSERT INTO finance.expenses (id, tenant_id, expense_number, expense_no, applicant_name, title, expense_type, amount, status, currency)
 VALUES ('11111111-1111-4111-8111-111111111107',
+        '00000000-0000-0000-0000-000000000001',
         'EXP2099', 'EXP2099', 'E2E复验人', 'E2E费用报销', '差旅费', '100.00', 'pending', 'CNY')
 ON CONFLICT (id) DO NOTHING;
 
@@ -63,11 +72,15 @@ VALUES ('11111111-1111-4111-8111-111111111108',
 ON CONFLICT (id) DO NOTHING;
 
 -- 9. erp.assets（erp-asset.spec.ts：列表断言 asset_number）
-INSERT INTO erp.assets (id, asset_number, name, status)
-VALUES ('11111111-1111-4111-8111-111111111109', 'AST-SEED-001', 'E2E种子资产', 'active')
+INSERT INTO erp.assets (id, tenant_id, asset_number, name, status)
+VALUES ('11111111-1111-4111-8111-111111111109',
+        '00000000-0000-0000-0000-000000000001',
+        'AST-SEED-001', 'E2E种子资产', 'active')
 ON CONFLICT (id) DO NOTHING;
 
 -- 10. wms.inbound_orders（wms-inbound.spec.ts：列表断言 order_number）
-INSERT INTO wms.inbound_orders (id, order_number, order_type, supplier_name)
-VALUES ('11111111-1111-4111-8111-111111111110', 'IB-SEED-001', 'purchase', 'E2E种子供应商')
+INSERT INTO wms.inbound_orders (id, tenant_id, order_number, order_type, supplier_name)
+VALUES ('11111111-1111-4111-8111-111111111110',
+        '00000000-0000-0000-0000-000000000001',
+        'IB-SEED-001', 'purchase', 'E2E种子供应商')
 ON CONFLICT (id) DO NOTHING;

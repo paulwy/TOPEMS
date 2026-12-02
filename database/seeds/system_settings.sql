@@ -11,10 +11,17 @@
 --     SecuritySettings::default）保持一致
 --
 -- 用法：
---   psql -U topems_prod -d topems_prod -f database/seeds/system_settings.sql
+--   psql -v ON_ERROR_STOP=1 -U topems_prod -d topems_prod \
+--     -f database/seeds/system_settings.sql
 --
 -- 幂等：INSERT ... ON CONFLICT (tenant_id, setting_key) DO NOTHING
+-- RLS：core_tenant_settings 已启用租户隔离，种子显式以默认租户身份写入。
 -- ============================================================================
+
+BEGIN;
+
+SELECT set_config('app.tenant_id', '00000000-0000-0000-0000-000000000001', true);
+SELECT set_config('app.rls_system', 'on', true);
 
 INSERT INTO public.core_tenant_settings
     (tenant_id, setting_key, setting_value, is_public, updated_at)
@@ -27,3 +34,22 @@ VALUES
     -- 文件上传大小限制：50MB
     ('00000000-0000-0000-0000-000000000001', 'file.upload_max_size_mb', '50', true, NOW())
 ON CONFLICT (tenant_id, setting_key) DO NOTHING;
+
+DO $$
+DECLARE
+    setting_cnt INTEGER;
+BEGIN
+    SELECT count(*) INTO setting_cnt
+      FROM public.core_tenant_settings
+     WHERE tenant_id = '00000000-0000-0000-0000-000000000001'
+       AND setting_key IN (
+         'security.password_min_length','security.password_require_complexity',
+         'security.session_timeout_minutes','file.upload_max_size_mb'
+       );
+    IF setting_cnt < 4 THEN
+        RAISE EXCEPTION '系统参数未全部落库：期望 4，实际 %', setting_cnt;
+    END IF;
+    RAISE NOTICE '系统参数 seed 校验通过（% 条）', setting_cnt;
+END $$;
+
+COMMIT;
