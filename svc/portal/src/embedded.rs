@@ -1152,10 +1152,17 @@ pub async fn build_router(
     .route(
         "/api-docs/openapi.json",
         get(|| async {
-            serde_json::to_string_pretty(&ApiDoc::openapi()).unwrap_or_else(|e| {
-                tracing::error!("Failed to serialize OpenAPI spec: {}", e);
-                "{}".to_string()
-            })
+            // 与 /api/openapi.json 同源：返回仓库内 docs/api/openapi.json（3752 paths 全量），
+            // 而非 portal 自身的 ApiDoc 子集（40 paths）—— 后者会让文档入口看起来只剩
+            // portal 一个域，与真实路由严重不符。
+            (
+                axum::http::StatusCode::OK,
+                [(
+                    axum::http::header::CONTENT_TYPE,
+                    "application/json; charset=utf-8",
+                )],
+                include_str!("../../../docs/api/openapi.json"),
+            )
         }),
     )
     // ==================== V42.0 Track E: GraphQL 企业级安全端点 ====================
