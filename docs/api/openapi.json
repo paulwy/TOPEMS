@@ -167891,6 +167891,1566 @@
           }
         ]
       }
+    },
+    "/api/erp/addressbook/batch/groups": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "batch_groups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量入/出组"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/batch/tags": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "batch_tags",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量打/摘标签"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/contacts/duplicates": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "find_duplicates",
+        "responses": {
+          "200": {
+            "description": "疑似重复联系人分组"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/contacts/{id}/tags": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_contact_tags",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "联系人标签"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "add_contact_tags",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "打标签成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "clear_contact_tags",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "清空标签"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/contacts/{id}/tags/{tid}": {
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "remove_contact_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "tid",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/export/contacts": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "export_contacts_task",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "导出任务已生成（含 CSV 内容）"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/export/tasks": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_export_tasks",
+        "responses": {
+          "200": {
+            "description": "导出任务列表"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/export/tasks/{id}": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "get_export_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "任务 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "任务详情（含 CSV 内容）"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/favorites": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_favorites",
+        "responses": {
+          "200": {
+            "description": "收藏列表"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "add_favorite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "收藏成功"
+          },
+          "400": {
+            "description": "参数错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/favorites/sort": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "sort_favorites",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "收藏排序成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/favorites/{id}": {
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "delete_favorite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "收藏 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "取消收藏"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "create_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建分组"
+          },
+          "400": {
+            "description": "参数错误"
+          },
+          "409": {
+            "description": "同级重名"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/move": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "move_groups",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "移动成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/sort-batch": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "sort_groups_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "分组排序成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/tree": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "group_tree",
+        "responses": {
+          "200": {
+            "description": "分组树"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "get_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分组详情"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "update_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          },
+          "404": {
+            "description": "不存在"
+          },
+          "409": {
+            "description": "同级重名"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "delete_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/contacts": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_group_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分组成员"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "add_group_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "加入成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "remove_group_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/contacts/batch": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "batch_add_group_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量加入成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/contacts/{cid}": {
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "remove_group_contact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/copy": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "copy_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "源分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "复制成功"
+          },
+          "404": {
+            "description": "源分组不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/sort": {
+      "put": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "sort_group_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "分组 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "组内成员排序成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/import/tasks": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_import_tasks",
+        "responses": {
+          "200": {
+            "description": "导入任务列表"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/import/tasks/{id}": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "get_import_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "任务 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "任务详情"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "delete_import_task",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "任务 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/import/template": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "import_template",
+        "responses": {
+          "200": {
+            "description": "导入模板 CSV"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/import/validate": {
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "validate_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "校验结果"
+          },
+          "400": {
+            "description": "缺少内容"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/tags": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_tags",
+        "responses": {
+          "200": {
+            "description": "标签列表"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "create_tag",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "创建标签"
+          },
+          "409": {
+            "description": "重名"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/tags/{id}": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "get_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "标签详情"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "update_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "delete_tag",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功"
+          },
+          "404": {
+            "description": "不存在"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/tags/{id}/contacts": {
+      "get": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "list_tag_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "标签下的联系人"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "add_tag_contacts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "打标签成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/tags/{id}/contacts/{cid}": {
+      "delete": {
+        "tags": [
+          "AddressBook"
+        ],
+        "operationId": "remove_tag_contact",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "标签 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cid",
+            "in": "path",
+            "description": "联系人 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "移除成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/batch/update": {
+      "post": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/batch/update（POST）",
+        "operationId": "_doc_addressbook_batch_update_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/contacts/merge": {
+      "post": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/contacts/merge（POST）",
+        "operationId": "_doc_addressbook_contacts_merge_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/contacts/{id}/shared-with": {
+      "get": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/contacts/{id}/shared-with（GET）",
+        "operationId": "_doc_addressbook_contacts_id_shared_with_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/share": {
+      "post": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/groups/{id}/share（POST）",
+        "operationId": "_doc_addressbook_groups_id_share_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/share/{sid}": {
+      "delete": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/groups/{id}/share/{sid}（DELETE）",
+        "operationId": "_doc_addressbook_groups_id_share_sid_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/groups/{id}/sharees": {
+      "get": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/groups/{id}/sharees（GET）",
+        "operationId": "_doc_addressbook_groups_id_sharees_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/addressbook/shared/{id}": {
+      "get": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/shared/{id}（GET）",
+        "operationId": "_doc_addressbook_shared_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/addressbook/shared/{id}（DELETE）",
+        "operationId": "_doc_addressbook_shared_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/internal/searchable-snapshot": {
+      "get": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/internal/searchable-snapshot（GET）",
+        "operationId": "_doc_internal_searchable_snapshot_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/erp/master-data/matching/duplicates": {
+      "get": {
+        "tags": [
+          "ERP"
+        ],
+        "summary": "文档用：/api/erp/master-data/matching/duplicates（GET）",
+        "operationId": "_doc_master_data_matching_duplicates_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

@@ -183,7 +183,7 @@ pub struct GroupQuery {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups",
+    path = "/erp/addressbook/groups",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "创建分组"), (status = 400, description = "参数错误"), (status = 409, description = "同级重名"))
@@ -266,7 +266,7 @@ fn group_row_json(row: &sqlx::postgres::PgRow) -> Value {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/groups/{id}",
+    path = "/erp/addressbook/groups/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     responses((status = 200, description = "分组详情"), (status = 404, description = "不存在"))
@@ -305,7 +305,7 @@ pub async fn get_group(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/groups/tree",
+    path = "/erp/addressbook/groups/tree",
     tag = "AddressBook",
     responses((status = 200, description = "分组树"))
 )]
@@ -387,7 +387,7 @@ pub async fn group_tree(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}",
+    path = "/erp/addressbook/groups/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     request_body = Value,
@@ -470,7 +470,7 @@ pub async fn update_group(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}",
+    path = "/erp/addressbook/groups/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     responses((status = 200, description = "删除成功"), (status = 404, description = "不存在"))
@@ -519,7 +519,7 @@ pub async fn delete_group(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/move",
+    path = "/erp/addressbook/groups/move",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "移动成功"))
@@ -585,7 +585,7 @@ pub async fn move_groups(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/copy",
+    path = "/erp/addressbook/groups/{id}/copy",
     tag = "AddressBook",
     params(("id" = String, Path, description = "源分组 ID")),
     request_body = Value,
@@ -671,7 +671,7 @@ pub async fn copy_group(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/sort",
+    path = "/erp/addressbook/groups/{id}/sort",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     request_body = Value,
@@ -716,7 +716,7 @@ pub async fn sort_group_contacts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/sort-batch",
+    path = "/erp/addressbook/groups/sort-batch",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "分组排序成功"))
@@ -770,7 +770,7 @@ pub async fn sort_groups_batch(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/groups/{id}/contacts",
+    path = "/erp/addressbook/groups/{id}/contacts",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     responses((status = 200, description = "分组成员"))
@@ -825,7 +825,7 @@ pub async fn list_group_contacts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/contacts",
+    path = "/erp/addressbook/groups/{id}/contacts",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     request_body = Value,
@@ -905,7 +905,7 @@ pub async fn add_group_contacts(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/contacts",
+    path = "/erp/addressbook/groups/{id}/contacts",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     responses((status = 200, description = "移除成功"))
@@ -963,7 +963,7 @@ pub struct ContactQuery {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/contacts/batch",
+    path = "/erp/addressbook/groups/{id}/contacts/batch",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID")),
     request_body = Value,
@@ -989,7 +989,7 @@ pub async fn batch_add_group_contacts(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/groups/{id}/contacts/{cid}",
+    path = "/erp/addressbook/groups/{id}/contacts/{cid}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "分组 ID"), ("cid" = String, Path, description = "联系人 ID")),
     responses((status = 200, description = "移除成功"))
@@ -1028,7 +1028,7 @@ pub async fn remove_group_contact(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/favorites",
+    path = "/erp/addressbook/favorites",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "收藏成功"), (status = 400, description = "参数错误"))
@@ -1083,7 +1083,7 @@ pub async fn add_favorite(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/favorites",
+    path = "/erp/addressbook/favorites",
     tag = "AddressBook",
     responses((status = 200, description = "收藏列表"))
 )]
@@ -1131,7 +1131,7 @@ pub async fn list_favorites(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/favorites/{id}",
+    path = "/erp/addressbook/favorites/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "收藏 ID")),
     responses((status = 200, description = "取消收藏"), (status = 404, description = "不存在"))
@@ -1171,7 +1171,7 @@ pub async fn delete_favorite(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/favorites/sort",
+    path = "/erp/addressbook/favorites/sort",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "收藏排序成功"))
@@ -1214,7 +1214,7 @@ pub async fn sort_favorites(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/tags",
+    path = "/erp/addressbook/tags",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "创建标签"), (status = 409, description = "重名"))
@@ -1268,7 +1268,7 @@ fn tag_row_json(row: &sqlx::postgres::PgRow) -> Value {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/tags",
+    path = "/erp/addressbook/tags",
     tag = "AddressBook",
     responses((status = 200, description = "标签列表"))
 )]
@@ -1301,7 +1301,7 @@ pub async fn list_tags(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/tags/{id}",
+    path = "/erp/addressbook/tags/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID")),
     responses((status = 200, description = "标签详情"), (status = 404, description = "不存在"))
@@ -1339,7 +1339,7 @@ pub async fn get_tag(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/tags/{id}",
+    path = "/erp/addressbook/tags/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID")),
     request_body = Value,
@@ -1395,7 +1395,7 @@ pub async fn update_tag(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/tags/{id}",
+    path = "/erp/addressbook/tags/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID")),
     responses((status = 200, description = "删除成功"), (status = 404, description = "不存在"))
@@ -1443,7 +1443,7 @@ pub async fn delete_tag(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/tags/{id}/contacts",
+    path = "/erp/addressbook/tags/{id}/contacts",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID")),
     responses((status = 200, description = "标签下的联系人"))
@@ -1494,7 +1494,7 @@ pub async fn list_tag_contacts(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/tags/{id}/contacts",
+    path = "/erp/addressbook/tags/{id}/contacts",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID")),
     request_body = Value,
@@ -1560,7 +1560,7 @@ pub async fn add_tag_contacts(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/tags/{id}/contacts/{cid}",
+    path = "/erp/addressbook/tags/{id}/contacts/{cid}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "标签 ID"), ("cid" = String, Path, description = "联系人 ID")),
     responses((status = 200, description = "移除成功"))
@@ -1597,7 +1597,7 @@ pub async fn remove_tag_contact(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/contacts/{id}/tags",
+    path = "/erp/addressbook/contacts/{id}/tags",
     tag = "AddressBook",
     params(("id" = String, Path, description = "联系人 ID")),
     responses((status = 200, description = "联系人标签"))
@@ -1633,7 +1633,7 @@ pub async fn list_contact_tags(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/contacts/{id}/tags",
+    path = "/erp/addressbook/contacts/{id}/tags",
     tag = "AddressBook",
     params(("id" = String, Path, description = "联系人 ID")),
     request_body = Value,
@@ -1692,7 +1692,7 @@ pub async fn add_contact_tags(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/contacts/{id}/tags",
+    path = "/erp/addressbook/contacts/{id}/tags",
     tag = "AddressBook",
     params(("id" = String, Path, description = "联系人 ID")),
     responses((status = 200, description = "清空标签"))
@@ -1740,7 +1740,7 @@ pub struct TagQuery {
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/contacts/{id}/tags/{tid}",
+    path = "/erp/addressbook/contacts/{id}/tags/{tid}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "联系人 ID"), ("tid" = String, Path, description = "标签 ID")),
     responses((status = 200, description = "移除成功"))
@@ -1779,7 +1779,7 @@ pub async fn remove_contact_tag(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/batch/tags",
+    path = "/erp/addressbook/batch/tags",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "批量打/摘标签"))
@@ -1838,7 +1838,7 @@ pub async fn batch_tags(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/batch/groups",
+    path = "/erp/addressbook/batch/groups",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "批量入/出组"))
@@ -1901,7 +1901,7 @@ pub async fn batch_groups(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/import/template",
+    path = "/erp/addressbook/import/template",
     tag = "AddressBook",
     responses((status = 200, description = "导入模板 CSV"))
 )]
@@ -1949,7 +1949,7 @@ fn csv_split(line: &str) -> Vec<String> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/import/validate",
+    path = "/erp/addressbook/import/validate",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "校验结果"), (status = 400, description = "缺少内容"))
@@ -2035,7 +2035,7 @@ pub async fn validate_import(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/import/tasks",
+    path = "/erp/addressbook/import/tasks",
     tag = "AddressBook",
     responses((status = 200, description = "导入任务列表"))
 )]
@@ -2050,7 +2050,7 @@ pub async fn list_import_tasks(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/export/tasks",
+    path = "/erp/addressbook/export/tasks",
     tag = "AddressBook",
     responses((status = 200, description = "导出任务列表"))
 )]
@@ -2107,7 +2107,7 @@ fn task_row_json(row: &sqlx::postgres::PgRow) -> Value {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/import/tasks/{id}",
+    path = "/erp/addressbook/import/tasks/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "任务 ID")),
     responses((status = 200, description = "任务详情"), (status = 404, description = "不存在"))
@@ -2124,7 +2124,7 @@ pub async fn get_import_task(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/export/tasks/{id}",
+    path = "/erp/addressbook/export/tasks/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "任务 ID")),
     responses((status = 200, description = "任务详情（含 CSV 内容）"), (status = 404, description = "不存在"))
@@ -2190,7 +2190,7 @@ async fn get_task_of(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/import/tasks/{id}",
+    path = "/erp/addressbook/import/tasks/{id}",
     tag = "AddressBook",
     params(("id" = String, Path, description = "任务 ID")),
     responses((status = 200, description = "删除成功"), (status = 404, description = "不存在"))
@@ -2229,7 +2229,7 @@ pub async fn delete_import_task(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/export/contacts",
+    path = "/erp/addressbook/export/contacts",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 200, description = "导出任务已生成（含 CSV 内容）"))
@@ -2305,7 +2305,7 @@ pub async fn export_contacts_task(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/addressbook/contacts/duplicates",
+    path = "/erp/addressbook/contacts/duplicates",
     tag = "AddressBook",
     responses((status = 200, description = "疑似重复联系人分组"))
 )]
@@ -2381,7 +2381,7 @@ pub async fn unshare_group() -> ApiResponse<Value> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/import/execute",
+    path = "/erp/addressbook/import/execute",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 501, description = "需要写 HRM 员工主数据"))
@@ -2397,7 +2397,7 @@ pub async fn batch_update() -> ApiResponse<Value> {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/addressbook/batch/delete",
+    path = "/erp/addressbook/batch/delete",
     tag = "AddressBook",
     request_body = Value,
     responses((status = 501, description = "通讯录主数据归 HRM"))
