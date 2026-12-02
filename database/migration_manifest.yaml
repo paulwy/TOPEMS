@@ -1229,6 +1229,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202001100"
+    file: "database/migrations/20261202001100_qms_defect_read_code.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "补 qms:defect:read 权限码并授予 admin/superadmin/qms_manager；配合 svc/qms GET /defect-records 的 security 声明由 qms:quality_task:read 统一为 qms:defect:read"
+    destructive_scan: "仅 INSERT（core_permissions / core_role_permissions，WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP"
+    note: "2026-12-02 新增：干净库跑 audit-resource-read-gaps --gate 报 qms:defect 有写无读（读通路走的是另一个资源名 qms:quality_task:read）。GET/POST 统一到 qms:defect 资源并补齐 read 码。迁移内自带 set_config('app.rls_system','on',true)。"
   - version: "20261202000910"
     file: "database/migrations/20261202000910_qms_defect_codes_seed.sql"
     status: to_apply

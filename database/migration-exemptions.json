@@ -277,6 +277,17 @@
       ],
       "evidence": "生产账本核验：max(version)=20261202000800、success 行 1002、version=20261202000900 count=0；首跑失败日志 psql: ERROR new row for relation safety_hazards violates check constraint ck_safety_hazards_status_sc（UPDATE 语句）；修正后 dev topems 连跑两次 psql -v ON_ERROR_STOP=1 幂等重建 7 个约束，pg_get_constraintdef 核对 ehs 值表为代码 DB_VALUES；validate.sh Errors 0 / Checksum errors 0 / Duplicate versions 0。",
       "approved": true
+    },
+    {
+      "id": "B20261202-000910-rls-system-channel",
+      "date": "2026-12-02",
+      "committer": "paulwy",
+      "reason": "20261202000910 首次投放 dev 失败：core_permissions 为 ENABLE+FORCE RLS，迁移未自带系统通道，INSERT 被 RLS 拒绝（new row violates row-level security policy）。该迁移生产 0 条记录、dev 首次应用失败即回滚，属『未应用迁移』例外：在迁移内补 set_config('app.rls_system','on',true)，不依赖执行器 PGOPTIONS。与 00900 同批，checksums 同步更新。",
+      "files": [
+        "20261202000910_qms_defect_codes_seed.sql"
+      ],
+      "evidence": "dev _sqlx_migrations 首跑失败日志 new row violates row-level security policy for table core_permissions；补 set_config 后 apply-forward --anchor 20261202000900 --only 20261202000910 成功（1 条无失败），账本 max=20261202000910/1013 行；两码入库并授予 admin/superadmin/qms_manager 共 6 条绑定；validate.sh Errors 0 / Checksum errors 0 / Duplicate versions 0；gen-manifest --check 无漂移。",
+      "approved": true
     }
   ]
 }

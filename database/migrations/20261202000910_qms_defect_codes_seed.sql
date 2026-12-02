@@ -17,6 +17,10 @@
 --
 -- 幂等：INSERT ... WHERE NOT EXISTS；无显式 BEGIN/COMMIT（执行器负责事务）。
 
+-- core_permissions / core_role_permissions 为 ENABLE + FORCE RLS，
+-- 迁移必须自带系统通道（不依赖执行器 PGOPTIONS）
+SELECT set_config('app.rls_system', 'on', true);
+
 INSERT INTO core_permissions (code, name, description, resource, action, level)
 SELECT v.code, v.name, v.description, v.resource, v.action, 1
 FROM (

@@ -332,7 +332,7 @@ pub async fn update_quality_task_status(
 /// GET /defect-records —— 缺陷记录列表（数据源 qa_inspection_results，未合格项）
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["qms:quality_task:read"])),
+    security(("BearerAuth" = ["qms:defect:read"])),
     path = "/defect-records",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
