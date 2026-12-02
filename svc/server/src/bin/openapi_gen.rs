@@ -257,11 +257,28 @@ fn collect_docs() -> Vec<(&'static str, Value)> {
 const SERVER_OWNED: &[&str] = &["/api/openapi.json", "/api/docs"];
 
 fn main() {
+    // 默认「只增不减」：base（手工维护的 docs/api/openapi.json）全部保留，注解集只补新路径。
+    // 传 --prune 才恢复旧行为（用注解集反向裁剪 base）——仅当注解覆盖率达标后可用，
+    // 否则会把大量"真实存在但没有 utoipa 注解"的端点删掉。
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let prune = args.iter().any(|a| a == "--prune");
+    let out_path = args
+        .iter()
+        .position(|a| a == "--out")
+        .and_then(|i| args.get(i + 1).cloned())
+        .unwrap_or_else(|| "docs/api/openapi.json".to_string());
+
     let base_path = "docs/api/openapi.json";
     let base: Value = serde_json::from_str(
         &std::fs::read_to_string(base_path).expect("读取 base openapi.json 失败"),
     )
     .expect("base openapi.json 非法 JSON");
+
+    let base_keys: std::collections::HashSet<String> = base
+        .get("paths")
+        .and_then(|v| v.as_object())
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
 
     let docs = collect_docs();
     // 1) 注解全集（normalize 后）
@@ -280,9 +297,14 @@ fn main() {
         .map(|m| {
             m.iter()
                 .filter(|(k, _)| {
-                    k.starts_with("/api/")
-                        && (anno_paths.contains_key(k.as_str())
-                            || SERVER_OWNED.contains(&k.as_str()))
+                    if prune {
+                        k.starts_with("/api/")
+                            && (anno_paths.contains_key(k.as_str())
+                                || SERVER_OWNED.contains(&k.as_str()))
+                    } else {
+                        // 只增不减：base 全保留，注解集仅通过 merge_doc 补新路径/新 method
+                        k.starts_with("/api/") || SERVER_OWNED.contains(&k.as_str())
+                    }
                 })
                 .map(|(k, v)| (k.clone(), v.clone()))
                 .collect()
@@ -496,15 +518,28 @@ fn main() {
     merged["components"] = Value::Object(merged_components);
 
     let out = serde_json::to_string(&merged).expect("输出序列化失败");
-    std::fs::write(base_path, out).expect("写入 openapi.json 失败");
+    std::fs::write(&out_path, out).expect("写入 openapi.json 失败");
 
     let count = merged["paths"].as_object().map(|p| p.len()).unwrap_or(0);
     let full = merged["paths"]
         .as_object()
         .map(|p| p.keys().filter(|k| k.starts_with("/api/")).count())
         .unwrap_or(0);
+
+    let mut added: Vec<&String> = merged["paths"]
+        .as_object()
+        .map(|p| p.keys().filter(|k| !base_keys.contains(*k)).collect())
+        .unwrap_or_default();
+    added.sort();
     println!(
-        "openapi.json 合并完成：共 {} 端点（完整前缀 {} 个）",
-        count, full
+        "openapi.json 合并完成（{}）：共 {} 端点（完整前缀 {} 个），相对 base 新增 {} 条",
+        if prune { "prune 模式" } else { "只增不减" },
+        count,
+        full,
+        added.len()
     );
+    for k in &added {
+        println!("  + {k}");
+    }
+    println!("已写入 {out_path}");
 }

@@ -29,8 +29,6 @@ use topems_shared_observability::telemetry::telemetry_middleware;
 
 use crate::modules;
 use crate::shared::AppState;
-use crate::ApiDoc;
-use utoipa::OpenApi;
 
 /// V38.0: WebSocket 活跃连接数计数器（嵌入式与独立部署共用；独立部署 main.rs 另有同名单份）
 static WS_CONNECTION_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
