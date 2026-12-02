@@ -154,7 +154,7 @@ if (REWRITE) rewriteLinks(moves.filter((m) => m.from !== m.to));
 // ---------- 引用改写 / 校验 ----------
 function collectRefFiles() {
   const exts = new Set(['.md', '.yml', '.yaml', '.json', '.ts', '.tsx', '.mjs', '.py', '.sh', '.toml']);
-  const skipDirs = new Set(['node_modules', '.git', 'target', 'dist', 'backups', 'screenshots']);
+  const skipDirs = new Set(['node_modules', '.git', '.worktrees', 'target', 'dist', 'backups', 'screenshots']);
   const files = [];
   const walkDir = (dir) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
