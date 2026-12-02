@@ -71,7 +71,7 @@ if [ "$MO_RC" -ne 0 ]; then
     if [ -n "$HITS" ]; then
       while IFS= read -r line; do add_reason "MIG-ORDER $(printf '%s' "$line" | sed 's/^[[:space:]]*//')"; done <<< "$HITS"
     else
-      add_reason "MIG-ORDER rc=$MO_RC（跑 check-migration-order.py 看详情）"
+      add_reason "MIG-ORDER rc=${MO_RC}（跑 check-migration-order.py 看详情）"
     fi
   fi
 fi
@@ -84,7 +84,7 @@ if [ "$SV_RC" -ne 0 ]; then
   if [ -n "$HITS" ]; then
     while IFS= read -r line; do add_reason "STATUS-VOCAB $(printf '%s' "$line" | sed 's/^[[:space:]]*//')"; done <<< "$HITS"
   else
-    add_reason "STATUS-VOCAB rc=$SV_RC（跑 audit-status-vocabulary.mjs --gate 看详情）"
+    add_reason "STATUS-VOCAB rc=${SV_RC}（跑 audit-status-vocabulary.mjs --gate 看详情）"
   fi
 fi
 
@@ -112,7 +112,7 @@ if [ -n "$LEDGER_MAX" ] && [ "$REMOTE_CHECK" = "ok" ] && [ -n "$LEDGER_ALL" ]; t
     INSERTED="$(comm -23 <(printf '%s\n' "$REMOTE_VERS") <(printf '%s\n' "$LEDGER_ALL") | awk -v m="$LEDGER_MAX" 'NF && $1 < m')"
     if [ -n "$INSERTED" ]; then
       while IFS= read -r v; do
-        [ -n "$v" ] && add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max $LEDGER_MAX（pull 后会插队）"
+        [ -n "$v" ] && add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max ${LEDGER_MAX}（pull 后会插队）"
       done <<< "$INSERTED"
     fi
   fi
