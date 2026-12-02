@@ -47,7 +47,7 @@ pub fn is_below_min(quantity: f64, min_quantity: f64) -> bool {
 pub fn flow_sign(movement_type: &str) -> f64 {
     match movement_type {
         "purchase_in" | "inbound" | "return_in" | "stock_in" => 1.0,
-        "outbound" | "sale_out" | "transfer_out" | "stock_out" => -1.0,
+        "outbound" | "sale_out" | "transfer_out" | "stock_out" | "return_out" => -1.0,
         _ => 0.0,
     }
 }
@@ -468,6 +468,7 @@ mod tests {
         assert_eq!(flow_sign("purchase_in"), 1.0);
         assert_eq!(flow_sign("inbound"), 1.0);
         assert_eq!(flow_sign("outbound"), -1.0);
+        assert_eq!(flow_sign("return_out"), -1.0);
         assert_eq!(flow_sign("unknown"), 0.0);
     }
 
