@@ -81,8 +81,6 @@ export const erpWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.post(`/consolidation/scopes/${scopeId}/elimination-worksheet/export`, data ?? {}),
-  exportReport: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.get('/consolidation/reports/export-report'),
   getSyncJobV22: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/master-data/sync/v2/jobs/{id}'),
   syncEngineStatsV2: async (): Promise<ApiResponse<Record<string, unknown>>> =>

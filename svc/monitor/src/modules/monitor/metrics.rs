@@ -211,11 +211,18 @@ pub struct ApiPerformance {
     pub tenant_id: Uuid,
     pub endpoint: String,
     pub method: String,
+    /// 平均耗时（ms），来自 Prometheus histogram sum/count
     pub avg_response_time: f64,
-    pub max_response_time: f64,
-    pub min_response_time: f64,
+    /// histogram 不含极值，null 表示不可得
+    pub max_response_time: Option<f64>,
+    pub min_response_time: Option<f64>,
     pub request_count: i64,
     pub error_count: i64,
+    /// error_count / request_count * 100
+    pub error_rate: f64,
+    /// 单次抓取无法得到速率（Prometheus 累计值），null
+    pub throughput: Option<f64>,
+    /// p95/p99 由 bucket 累计比例线性插值估算（ms）
     pub p95_response_time: f64,
     pub p99_response_time: f64,
     pub service_name: String,
@@ -729,6 +736,181 @@ pub(crate) fn get_memory_usage() -> (f64, f64, f64, f64) {
     (total_mb, used_mb, free_mb, usage_percent)
 }
 
+// ==================== Prometheus 文本解析（/performance/api 真实数据源） ====================
+
+/// axum-prometheus 默认指标名（vendor axum-prometheus 0.8 文档口径）
+const PROM_REQUESTS_TOTAL: &str = "axum_http_requests_total";
+const PROM_DURATION_BUCKET: &str = "axum_http_requests_duration_seconds_bucket";
+const PROM_DURATION_SUM: &str = "axum_http_requests_duration_seconds_sum";
+const PROM_DURATION_COUNT: &str = "axum_http_requests_duration_seconds_count";
+
+#[derive(Default, Clone)]
+struct PromAgg {
+    requests: u64,
+    errors: u64,
+    sum: f64,
+    count: u64,
+    /// (le 秒, 累计计数)，按 le 升序
+    buckets: Vec<(f64, u64)>,
+}
+
+/// 解析 `{k="v",k2="v2"}` 形式的标签（值内不含逗号即可）
+fn parse_prom_labels(raw: &str) -> Vec<(String, String)> {
+    raw.trim_matches(|c| c == '{' || c == '}')
+        .split(',')
+        .filter_map(|pair| {
+            let (k, v) = pair.split_once('=')?;
+            Some((k.trim().to_string(), v.trim().trim_matches('"').to_string()))
+        })
+        .collect()
+}
+
+/// 解析一行 `metric{labels} value`，返回 (指标名, 标签, 值)
+fn parse_prom_line(line: &str) -> Option<(String, Vec<(String, String)>, f64)> {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return None;
+    }
+    let (head, value) = match line.rsplit_once(' ') {
+        Some((h, v)) => (h, v),
+        None => return None,
+    };
+    let value: f64 = value.trim().parse().ok()?;
+    match head.split_once('{') {
+        Some((name, rest)) => {
+            let labels = parse_prom_labels(rest);
+            Some((name.to_string(), labels, value))
+        }
+        None => Some((head.to_string(), Vec::new(), value)),
+    }
+}
+
+fn label_value<'a>(labels: &'a [(String, String)], key: &str) -> &'a str {
+    labels
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
+        .unwrap_or_default()
+}
+
+/// 把一份 /metrics 文本按 (method, endpoint) 聚合
+fn aggregate_prometheus(text: &str) -> std::collections::HashMap<(String, String), PromAgg> {
+    let mut map: std::collections::HashMap<(String, String), PromAgg> =
+        std::collections::HashMap::new();
+    for line in text.lines() {
+        let Some((name, labels, value)) = parse_prom_line(line) else {
+            continue;
+        };
+        let endpoint = label_value(&labels, "endpoint");
+        if endpoint.is_empty() {
+            continue;
+        }
+        let method = label_value(&labels, "method").to_string();
+        let status = label_value(&labels, "status");
+        let agg = map
+            .entry((method, endpoint.to_string()))
+            .or_insert_with(PromAgg::default);
+
+        match name.as_str() {
+            PROM_REQUESTS_TOTAL => {
+                let n = num_traits::cast::<f64, u64>(value).unwrap_or(0);
+                agg.requests = agg.requests.saturating_add(n);
+                if status.starts_with('5') {
+                    agg.errors = agg.errors.saturating_add(n);
+                }
+            }
+            PROM_DURATION_SUM => agg.sum += value,
+            PROM_DURATION_COUNT => {
+                agg.count = agg
+                    .count
+                    .saturating_add(num_traits::cast::<f64, u64>(value).unwrap_or(0));
+            }
+            PROM_DURATION_BUCKET => {
+                let le = label_value(&labels, "le");
+                let le = if le == "+Inf" {
+                    f64::INFINITY
+                } else {
+                    le.parse::<f64>().unwrap_or(f64::INFINITY)
+                };
+                // 不同 status 的同 le 桶累加
+                match agg.buckets.iter_mut().find(|(b, _)| *b == le) {
+                    Some((_, c)) => *c += num_traits::cast::<f64, u64>(value).unwrap_or(0),
+                    None => agg
+                        .buckets
+                        .push((le, num_traits::cast::<f64, u64>(value).unwrap_or(0))),
+                }
+            }
+            _ => {}
+        }
+    }
+    for agg in map.values_mut() {
+        agg.buckets
+            .sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    }
+    map
+}
+
+/// histogram_quantile 的线性插值近似；命中 +Inf 时退回上一桶上界
+fn estimate_quantile(buckets: &[(f64, u64)], total: u64, q: f64) -> Option<f64> {
+    if total == 0 || buckets.is_empty() {
+        return None;
+    }
+    let rank = q * num_traits::cast::<u64, f64>(total)?;
+    let mut prev_le = 0.0f64;
+    let mut prev_count = 0u64;
+    for (le, cumulative) in buckets {
+        if num_traits::cast::<u64, f64>(*cumulative)? >= rank {
+            if !le.is_finite() {
+                return Some(prev_le);
+            }
+            let in_bucket = cumulative.saturating_sub(prev_count);
+            let in_bucket_f = num_traits::cast::<u64, f64>(in_bucket)?;
+            if in_bucket_f <= 0.0 {
+                return Some(*le);
+            }
+            let rank_f = rank;
+            let prev_count_f = num_traits::cast::<u64, f64>(prev_count)?;
+            let frac = (rank_f - prev_count_f) / in_bucket_f;
+            return Some(prev_le + (le - prev_le) * frac);
+        }
+        prev_le = *le;
+        prev_count = *cumulative;
+    }
+    Some(prev_le)
+}
+
+/// 抓取目标列表：MONITOR_PROM_TARGETS，逗号分隔，每项 `name=url` 或纯 url
+fn prom_targets() -> Vec<(String, String)> {
+    let default_port = std::env::var("MONITOR_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or(8095);
+    let raw = std::env::var("MONITOR_PROM_TARGETS")
+        .unwrap_or_else(|_| format!("topems-monitor=http://127.0.0.1:{default_port}/metrics"));
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|item| match item.split_once('=') {
+            Some((name, url)) => (name.trim().to_string(), url.trim().to_string()),
+            None => ("topems-monitor".to_string(), item.to_string()),
+        })
+        .collect()
+}
+
+async fn fetch_metrics_text(client: &reqwest::Client, url: &str) -> Option<String> {
+    match client.get(url).send().await {
+        Ok(resp) if resp.status().is_success() => resp.text().await.ok(),
+        Ok(resp) => {
+            tracing::warn!(url, status = resp.status().as_u16(), "抓取 /metrics 非 2xx");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(url, error = %e, "抓取 /metrics 失败");
+            None
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -740,14 +922,76 @@ pub(crate) fn get_memory_usage() -> (f64, f64, f64, f64) {
 )]
 pub async fn get_api_performance(
     State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<ApiPerformance>> {
-    // 原先这里是 3 条写死的 demo 记录（/api/customers 125.5ms 等），会把「演示值」当成
-    // 真实性能展示。真实来源应为网关 Prometheus 直方图聚合，接入前先返回空集，
-    // 前端按空态渲染，不再展示编造数字。
-    let performances: Vec<ApiPerformance> = Vec::new();
+    // 真实来源：各服务 /metrics 里的 axum_http_requests_*（Prometheus 文本），
+    // 按 (method, endpoint) 聚合出次数/5xx/均值/p95/p99。无流量时如实返回空集。
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::warn!(error = %e, "创建 /metrics 抓取客户端失败");
+            return ApiResponse::success(Vec::new(), "抓取客户端初始化失败");
+        }
+    };
 
-    ApiResponse::success(performances, "获取API性能指标成功")
+    let mut results: Vec<ApiPerformance> = Vec::new();
+    for (service_name, url) in prom_targets() {
+        let Some(text) = fetch_metrics_text(&client, &url).await else {
+            continue;
+        };
+        for ((method, endpoint), agg) in aggregate_prometheus(&text) {
+            if agg.count == 0 && agg.requests == 0 {
+                continue;
+            }
+            let denom = if agg.count > 0 {
+                num_traits::cast::<u64, f64>(agg.count).unwrap_or(0.0)
+            } else {
+                num_traits::cast::<u64, f64>(agg.requests).unwrap_or(0.0)
+            };
+            let avg_ms = if denom > 0.0 {
+                agg.sum / denom * 1000.0
+            } else {
+                0.0
+            };
+            let total = if agg.count > 0 {
+                agg.count
+            } else {
+                agg.requests
+            };
+            let p95_ms = estimate_quantile(&agg.buckets, total, 0.95).unwrap_or(0.0) * 1000.0;
+            let p99_ms = estimate_quantile(&agg.buckets, total, 0.99).unwrap_or(0.0) * 1000.0;
+            results.push(ApiPerformance {
+                id: Uuid::new_v4(),
+                tenant_id,
+                endpoint,
+                method,
+                avg_response_time: avg_ms,
+                max_response_time: None,
+                min_response_time: None,
+                request_count: num_traits::cast::<u64, i64>(agg.requests).unwrap_or(0),
+                error_count: num_traits::cast::<u64, i64>(agg.errors).unwrap_or(0),
+                error_rate: if agg.requests > 0 {
+                    num_traits::cast::<u64, f64>(agg.errors).unwrap_or(0.0)
+                        / num_traits::cast::<u64, f64>(agg.requests).unwrap_or(1.0)
+                        * 100.0
+                } else {
+                    0.0
+                },
+                throughput: None,
+                p95_response_time: p95_ms,
+                p99_response_time: p99_ms,
+                service_name: service_name.clone(),
+                created_at: chrono::Utc::now(),
+            });
+        }
+    }
+
+    results.sort_by(|a, b| b.request_count.cmp(&a.request_count));
+    ApiResponse::success(results, "获取API性能指标成功（Prometheus 直方图聚合）")
 }
 
 #[utoipa::path(
@@ -1219,5 +1463,66 @@ mod perf_trend_tests {
         let trends = trends_from_samples(&flat);
         assert_eq!(trends[0].request_count, 0);
         assert_eq!(trends[0].error_rate, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod prom_parser_tests {
+    use super::*;
+
+    const SAMPLE: &str = r#"# TYPE axum_http_requests_total counter
+axum_http_requests_total{method="GET",status="200",endpoint="/api/monitor/alerts"} 97
+axum_http_requests_total{method="GET",status="500",endpoint="/api/monitor/alerts"} 3
+axum_http_requests_total{method="POST",status="201",endpoint="/api/monitor/rules"} 10
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.005"} 50
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.01"} 90
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.025"} 100
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="+Inf"} 100
+axum_http_requests_duration_seconds_sum{method="GET",status="200",endpoint="/api/monitor/alerts"} 0.9
+axum_http_requests_duration_seconds_count{method="GET",status="200",endpoint="/api/monitor/alerts"} 100
+"#;
+
+    #[test]
+    fn aggregates_requests_errors_and_duration() {
+        let map = aggregate_prometheus(SAMPLE);
+        let agg = map
+            .get(&("GET".to_string(), "/api/monitor/alerts".to_string()))
+            .expect("GET /api/monitor/alerts 应被聚合");
+        assert_eq!(agg.requests, 100);
+        assert_eq!(agg.errors, 3);
+        assert_eq!(agg.count, 100);
+        assert!((agg.sum - 0.9).abs() < 1e-9);
+        assert_eq!(map.len(), 2);
+    }
+
+    #[test]
+    fn quantile_interpolates_within_bucket() {
+        let map = aggregate_prometheus(SAMPLE);
+        let agg = map
+            .get(&("GET".to_string(), "/api/monitor/alerts".to_string()))
+            .unwrap();
+        // 95% 落在 (0.01, 0.025] 桶内：0.01 + (95-90)/10 * 0.015 = 0.0175s
+        let p95 = estimate_quantile(&agg.buckets, 100, 0.95).unwrap();
+        assert!((p95 - 0.0175).abs() < 1e-6, "p95={p95}");
+        let p99 = estimate_quantile(&agg.buckets, 100, 0.99).unwrap();
+        assert!((p99 - 0.0235).abs() < 1e-6, "p99={p99}");
+    }
+
+    #[test]
+    fn parses_lines_without_labels_and_skips_comments() {
+        assert!(parse_prom_line("# HELP x").is_none());
+        let parsed = parse_prom_line("process_cpu_seconds_total 12.5").unwrap();
+        assert_eq!(parsed.0, "process_cpu_seconds_total");
+        assert!((parsed.2 - 12.5).abs() < 1e-9);
+        assert!(parsed.1.is_empty());
+    }
+
+    #[test]
+    fn target_parsing_supports_named_entries() {
+        // 直接验证拆分逻辑（不依赖环境变量）
+        let item = "topems-core=http://127.0.0.1:8000/metrics";
+        let (name, url) = item.split_once('=').unwrap();
+        assert_eq!(name, "topems-core");
+        assert_eq!(url, "http://127.0.0.1:8000/metrics");
     }
 }

@@ -42,7 +42,8 @@ interface ApiPerformance {
   request_count: number;
   error_count: number;
   error_rate: number;
-  throughput: number;
+  /** 单次抓取无法得到速率，后端返回 null */
+  throughput: number | null;
 }
 
 export interface DatabaseMetrics {
