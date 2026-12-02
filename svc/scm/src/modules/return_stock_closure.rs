@@ -299,7 +299,18 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/incoming-returns/stock-board",
+    responses(
+        (status = 200, description = "退货冲销看板（待冲销/已冲销/差异）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_return_stock_closure_board",
+    tag = "SCM/purchase"
+)]
+pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -418,7 +429,19 @@ pub struct PostSummary {
     pub hint: String,
 }
 
-async fn post_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/incoming-returns/stock-post",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "退货批量冲销库存", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_return_stock_closure_post_batch",
+    tag = "SCM/purchase"
+)]
+pub async fn post_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<PostRequest>,

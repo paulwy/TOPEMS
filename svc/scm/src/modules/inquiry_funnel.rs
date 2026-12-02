@@ -222,7 +222,18 @@ struct FunnelSourceRow {
     order_no: Option<String>,
 }
 
-async fn funnel(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:quote:read"])),
+    path = "/sourcing/inquiry-funnel",
+    responses(
+        (status = 200, description = "询价漏斗（询价→报价→比价→下单）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_inquiry_funnel_funnel",
+    tag = "SCM/sourcing"
+)]
+pub async fn funnel(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -814,7 +825,19 @@ fn skip(inquiry_id: Uuid, no: &str, why: &str) -> CreateOrderResult {
     }
 }
 
-async fn create_orders(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/sourcing/inquiry-funnel/create-orders",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "按询价结果批量建采购订单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_inquiry_funnel_create_orders",
+    tag = "SCM/sourcing"
+)]
+pub async fn create_orders(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

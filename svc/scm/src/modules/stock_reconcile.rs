@@ -311,7 +311,18 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/inbound-orders/stock-reconcile",
+    responses(
+        (status = 200, description = "入库单与库存流水对账看板", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_stock_reconcile_board",
+    tag = "SCM/purchase"
+)]
+pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -442,7 +453,19 @@ pub struct FixSummary {
     pub hint: String,
 }
 
-async fn fix_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inbound-orders/stock-reconcile-fix",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "对账差异批量补记", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_stock_reconcile_fix_batch",
+    tag = "SCM/purchase"
+)]
+pub async fn fix_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<FixRequest>,

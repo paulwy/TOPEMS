@@ -12598,6 +12598,44 @@
             ]
           }
         ]
+      },
+      "get": {
+        "tags": [
+          "notification"
+        ],
+        "summary": "获取单个渠道",
+        "operationId": "get_channel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Channel ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "communication:notification:read"
+            ]
+          }
+        ]
       }
     },
     "/api/communication/notification/subscriptions": {
@@ -15349,6 +15387,14 @@
           "200": {
             "description": "ok"
           }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
         }
       }
     },
@@ -152912,6 +152958,1231 @@
         ]
       }
     },
+    "/api/integration/health": {
+      "get": {
+        "tags": [
+          "Integration"
+        ],
+        "operationId": "integration_health",
+        "responses": {
+          "200": {
+            "description": "integration 服务健康状态"
+          }
+        }
+      }
+    },
+    "/api/pdm/drawings": {
+      "get": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "list_drawings",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "create_drawing",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/pdm/drawings/{id}": {
+      "get": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "get_drawing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "图纸 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "delete_drawing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "图纸 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "update_drawing",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "图纸 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/pdm/settings/{category}": {
+      "get": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "get_settings",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "description": "设置分类",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "PDM"
+        ],
+        "operationId": "update_settings",
+        "parameters": [
+          {
+            "name": "category",
+            "in": "path",
+            "description": "设置分类",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "pdm:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/core/flow/monitor/logs/node/{workflow_id}/{node_id}": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "summary": "GET /monitor/logs/node/{workflow_id}/{node_id}",
+        "operationId": "get_logs_by_node",
+        "parameters": [
+          {
+            "name": "workflow_id",
+            "in": "path",
+            "description": "workflow_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "node_id",
+            "in": "path",
+            "description": "node_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/core/flow/monitor/logs/node/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-anomalies/overview": {
+      "get": {
+        "tags": [
+          "SCM/purchase-anomaly"
+        ],
+        "summary": "采购异常总览（订单审批/到货/入库/对账/退货/价格六类体检收成一屏）",
+        "operationId": "overview",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "采购异常总览",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/price-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase-order"
+        ],
+        "summary": "采购价差看板（对比历史成交价，标出偏高/偏低/无基线）",
+        "operationId": "price_board",
+        "parameters": [
+          {
+            "name": "only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "采购价差看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/price-revise": {
+      "post": {
+        "tags": [
+          "SCM/purchase-order"
+        ],
+        "summary": "批量改价（dryRun 预演，不落库）",
+        "operationId": "revise_batch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "unitPrice": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  },
+                  "dryRun": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "批量改价结果",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/consolidation/reports/generate-report": {
+      "post": {
+        "tags": [
+          "ConsolidationReports"
+        ],
+        "operationId": "generate_report",
+        "responses": {
+          "200": {
+            "description": "操作成功"
+          },
+          "501": {
+            "description": "功能未接入"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:consolidation-report:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/inbound-orders/receipt-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_receipt_board_board",
+        "responses": {
+          "200": {
+            "description": "收货看板（待到货/超期/差异）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/inbound-orders/receive-batch": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_receipt_board_receive_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量收货并生成入库单",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/inbound-orders/stock-reconcile": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_stock_reconcile_board",
+        "responses": {
+          "200": {
+            "description": "入库单与库存流水对账看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/inbound-orders/stock-reconcile-fix": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_stock_reconcile_fix_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "对账差异批量补记",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/incoming-returns/stock-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_return_stock_closure_board",
+        "responses": {
+          "200": {
+            "description": "退货冲销看板（待冲销/已冲销/差异）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/incoming-returns/stock-post": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_return_stock_closure_post_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "退货批量冲销库存",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/activation-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_contract_activation_activation_board",
+        "responses": {
+          "200": {
+            "description": "采购合同生效看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/advance-activation": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_contract_activation_advance_activation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "推进合同生效状态",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:approve"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/quota-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_contract_quota_guard_quota_board",
+        "responses": {
+          "200": {
+            "description": "采购合同配额看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-contracts/{id}/attached-orders": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_contract_quota_guard_attached_orders",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "合同 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "合同已挂订单明细",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/approval-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_order_approval_board",
+        "responses": {
+          "200": {
+            "description": "采购订单审批看板（待批/已批/驳回一屏）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:approve"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/approve-batch": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_order_approval_approve_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "批量审批采购订单（支持部分失败明细）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:approve"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/delivery-reliability": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_delivery_reliability_reliability_board",
+        "responses": {
+          "200": {
+            "description": "供应商交期可靠度看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/detach-contract": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_contract_quota_guard_detach_contract",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "采购订单解挂合同",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/transfer-batch": {
+      "post": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_inbound_transfer_transfer_batch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "采购申请批量转采购订单",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-orders/transfer-board": {
+      "get": {
+        "tags": [
+          "SCM/purchase"
+        ],
+        "operationId": "scm_inbound_transfer_board",
+        "responses": {
+          "200": {
+            "description": "采购申请待转单看板",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/sourcing/award-readiness": {
+      "get": {
+        "tags": [
+          "SCM/sourcing"
+        ],
+        "operationId": "scm_award_readiness_readiness",
+        "responses": {
+          "200": {
+            "description": "授标就绪检查（可授标/待补料）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:price-comparison:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/sourcing/award-readiness/award": {
+      "post": {
+        "tags": [
+          "SCM/sourcing"
+        ],
+        "operationId": "scm_award_readiness_award",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "按就绪检查结果授标",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:price-comparison:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/sourcing/inquiry-funnel": {
+      "get": {
+        "tags": [
+          "SCM/sourcing"
+        ],
+        "operationId": "scm_inquiry_funnel_funnel",
+        "responses": {
+          "200": {
+            "description": "询价漏斗（询价→报价→比价→下单）",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:quote:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/sourcing/inquiry-funnel/create-orders": {
+      "post": {
+        "tags": [
+          "SCM/sourcing"
+        ],
+        "operationId": "scm_inquiry_funnel_create_orders",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "按询价结果批量建采购订单",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-order:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/plugins/{plugin_code}/disable": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Simplified: Disable plugin (uses X-Tenant-ID header)",
+        "operationId": "disable_plugin_simple",
+        "parameters": [
+          {
+            "name": "plugin_code",
+            "in": "path",
+            "description": "plugin_code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "plugin-registry:plugin:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/plugins/{plugin_code}/enable": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Simplified: Enable plugin (uses X-Tenant-ID header)",
+        "operationId": "enable_plugin_simple",
+        "parameters": [
+          {
+            "name": "plugin_code",
+            "in": "path",
+            "description": "plugin_code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "plugin-registry:plugin:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/plugins/{plugin_code}/install": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Simplified: Install plugin (uses X-Tenant-ID header)",
+        "operationId": "install_plugin_simple",
+        "parameters": [
+          {
+            "name": "plugin_code",
+            "in": "path",
+            "description": "plugin_code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "plugin-registry:plugin:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/plugins/{plugin_code}/uninstall": {
+      "post": {
+        "tags": [
+          "plugin"
+        ],
+        "summary": "Simplified: Uninstall plugin with three-tier strategy (uses X-Tenant-ID header)",
+        "operationId": "uninstall_plugin_simple",
+        "parameters": [
+          {
+            "name": "plugin_code",
+            "in": "path",
+            "description": "plugin_code",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "plugin-registry:plugin:write"
+            ]
+          }
+        ]
+      }
+    },
     "/api/bi/analytics/development": {
       "get": {
         "tags": [
@@ -156424,19 +157695,6 @@
         "x-alias-of": "/api/integration/rules/{id}"
       }
     },
-    "/api/integration/health": {
-      "get": {
-        "tags": [
-          "Integration"
-        ],
-        "operationId": "integration_health",
-        "responses": {
-          "200": {
-            "description": "integration 服务健康状态"
-          }
-        }
-      }
-    },
     "/api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}": {
       "get": {
         "tags": [
@@ -157693,193 +158951,6 @@
           }
         ],
         "x-alias-of": "/api/mobile/stats/dashboard"
-      }
-    },
-    "/api/pdm/drawings": {
-      "get": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "list_drawings",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      },
-      "post": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "create_drawing",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/pdm/drawings/{id}": {
-      "get": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "get_drawing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "图纸 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      },
-      "delete": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "delete_drawing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "图纸 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "update_drawing",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "description": "图纸 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/pdm/settings/{category}": {
-      "get": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "get_settings",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "path",
-            "description": "设置分类",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
-      },
-      "put": {
-        "tags": [
-          "PDM"
-        ],
-        "operationId": "update_settings",
-        "parameters": [
-          {
-            "name": "category",
-            "in": "path",
-            "description": "设置分类",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "pdm:read"
-            ]
-          }
-        ]
       }
     },
     "/api/scm/mrp-suggestions": {
@@ -160905,205 +161976,6 @@
         "security": [
           {
             "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/core/flow/monitor/logs/node/{workflow_id}/{node_id}": {
-      "get": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "summary": "GET /monitor/logs/node/{workflow_id}/{node_id}",
-        "operationId": "get_logs_by_node",
-        "parameters": [
-          {
-            "name": "workflow_id",
-            "in": "path",
-            "description": "workflow_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "node_id",
-            "in": "path",
-            "description": "node_id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "get /api/core/flow/monitor/logs/node/{id}"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
-    "/api/scm/purchase-anomalies/overview": {
-      "get": {
-        "tags": [
-          "SCM/purchase-anomaly"
-        ],
-        "summary": "采购异常总览（订单审批/到货/入库/对账/退货/价格六类体检收成一屏）",
-        "operationId": "overview",
-        "parameters": [
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "采购异常总览",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/scm/purchase-orders/price-board": {
-      "get": {
-        "tags": [
-          "SCM/purchase-order"
-        ],
-        "summary": "采购价差看板（对比历史成交价，标出偏高/偏低/无基线）",
-        "operationId": "price_board",
-        "parameters": [
-          {
-            "name": "only",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "days",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "采购价差看板",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/scm/purchase-orders/price-revise": {
-      "post": {
-        "tags": [
-          "SCM/purchase-order"
-        ],
-        "summary": "批量改价（dryRun 预演，不落库）",
-        "operationId": "revise_batch",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "items": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "itemId": {
-                          "type": "string"
-                        },
-                        "unitPrice": {
-                          "type": "number"
-                        }
-                      }
-                    }
-                  },
-                  "dryRun": {
-                    "type": "boolean"
-                  },
-                  "reason": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "批量改价结果",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "scm:purchase-order:write"
-            ]
           }
         ]
       }
@@ -206217,6 +207089,45 @@
               "null"
             ],
             "format": "double"
+          }
+        }
+      },
+      "ReviseItem": {
+        "type": "object",
+        "required": [
+          "itemId",
+          "unitPrice"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "ReviseRequest": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ReviseItem"
+            }
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

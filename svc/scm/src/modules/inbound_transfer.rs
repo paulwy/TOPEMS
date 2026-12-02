@@ -352,7 +352,18 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/transfer-board",
+    responses(
+        (status = 200, description = "采购申请待转单看板", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_inbound_transfer_board",
+    tag = "SCM/purchase"
+)]
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -479,7 +490,19 @@ pub struct TransferSummary {
     pub hint: String,
 }
 
-async fn transfer_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/transfer-batch",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "采购申请批量转采购订单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_inbound_transfer_transfer_batch",
+    tag = "SCM/purchase"
+)]
+pub async fn transfer_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

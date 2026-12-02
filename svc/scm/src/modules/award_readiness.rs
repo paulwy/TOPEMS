@@ -463,7 +463,18 @@ fn board_hint(
     parts.join("，")
 }
 
-async fn readiness(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:price-comparison:read"])),
+    path = "/sourcing/award-readiness",
+    responses(
+        (status = 200, description = "授标就绪检查（可授标/待补料）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_award_readiness_readiness",
+    tag = "SCM/sourcing"
+)]
+pub async fn readiness(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -840,7 +851,19 @@ fn fail(no: &str, quote_no: &str, supplier: Option<String>, why: &str) -> AwardR
     }
 }
 
-async fn award(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:price-comparison:write"])),
+    path = "/sourcing/award-readiness/award",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "按就绪检查结果授标", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_award_readiness_award",
+    tag = "SCM/sourcing"
+)]
+pub async fn award(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

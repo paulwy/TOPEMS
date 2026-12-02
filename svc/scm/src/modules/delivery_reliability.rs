@@ -153,7 +153,18 @@ pub struct ReliabilityQuery {
     pub only: Option<String>,
 }
 
-async fn reliability_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-orders/delivery-reliability",
+    responses(
+        (status = 200, description = "供应商交期可靠度看板", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_delivery_reliability_reliability_board",
+    tag = "SCM/purchase"
+)]
+pub async fn reliability_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

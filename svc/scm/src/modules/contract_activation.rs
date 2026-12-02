@@ -375,7 +375,18 @@ async fn load_candidates(
         .collect())
 }
 
-async fn activation_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-contracts/activation-board",
+    responses(
+        (status = 200, description = "采购合同生效看板", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_contract_activation_activation_board",
+    tag = "SCM/purchase"
+)]
+pub async fn activation_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -501,7 +512,19 @@ pub struct AdvanceSummary {
     pub hint: String,
 }
 
-async fn advance_activation(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    path = "/purchase-contracts/advance-activation",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "推进合同生效状态", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_contract_activation_advance_activation",
+    tag = "SCM/purchase"
+)]
+pub async fn advance_activation(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -418,7 +418,18 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    path = "/purchase-orders/approval-board",
+    responses(
+        (status = 200, description = "采购订单审批看板（待批/已批/驳回一屏）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_order_approval_board",
+    tag = "SCM/purchase"
+)]
+pub async fn board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -538,7 +549,19 @@ pub struct ApproveSummary {
     pub hint: String,
 }
 
-async fn approve_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:approve"])),
+    path = "/purchase-orders/approve-batch",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量审批采购订单（支持部分失败明细）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_order_approval_approve_batch",
+    tag = "SCM/purchase"
+)]
+pub async fn approve_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

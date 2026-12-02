@@ -307,7 +307,18 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/inbound-orders/receipt-board",
+    responses(
+        (status = 200, description = "收货看板（待到货/超期/差异）", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_receipt_board_board",
+    tag = "SCM/purchase"
+)]
+pub async fn board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -422,7 +433,19 @@ pub struct ReceiveBatchSummary {
     pub hint: String,
 }
 
-async fn receive_batch(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/inbound-orders/receive-batch",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "批量收货并生成入库单", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_receipt_board_receive_batch",
+    tag = "SCM/purchase"
+)]
+pub async fn receive_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ReceiveBatchRequest>,

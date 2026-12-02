@@ -186,7 +186,18 @@ pub fn board_hint(
     parts.join("，")
 }
 
-async fn quota_board(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-contracts/quota-board",
+    responses(
+        (status = 200, description = "采购合同配额看板", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_contract_quota_guard_quota_board",
+    tag = "SCM/purchase"
+)]
+pub async fn quota_board(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -333,7 +344,19 @@ pub struct AttachedOrders {
     pub orders: Vec<AttachedOrder>,
 }
 
-async fn attached_orders(
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-order:read"])),
+    path = "/purchase-contracts/{id}/attached-orders",
+    params(("id" = String, Path, description = "合同 ID")),
+    responses(
+        (status = 200, description = "合同已挂订单明细", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_contract_quota_guard_attached_orders",
+    tag = "SCM/purchase"
+)]
+pub async fn attached_orders(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -443,7 +466,19 @@ pub struct DetachReceipt {
     pub hint: String,
 }
 
-async fn detach_contract(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-order:write"])),
+    path = "/purchase-orders/detach-contract",
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "采购订单解挂合同", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    operation_id = "scm_contract_quota_guard_detach_contract",
+    tag = "SCM/purchase"
+)]
+pub async fn detach_contract(
     State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
