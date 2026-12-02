@@ -27,7 +27,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 体检能发现的矛盾类型。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -265,11 +265,7 @@ pub async fn consistency_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<ConsistencyOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
 
@@ -439,11 +435,7 @@ pub async fn consistency_fix(
     Path(id): Path<Uuid>,
     Json(_body): Json<serde_json::Value>,
 ) -> ApiResponse<ConsistencyFixResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 

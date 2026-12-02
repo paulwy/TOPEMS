@@ -28,7 +28,7 @@ use uuid::Uuid;
 use super::incoming_return_order::{create_return_order, ReturnOrderDraft};
 use super::inspection_inbound::write_inbound_stock;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 不合格处置方式：退货 / 报废 / 让步接收。
 pub const DISPOSITION_TYPES: [&str; 3] = ["return", "scrap", "accept"];
@@ -200,11 +200,7 @@ pub async fn disposition_preview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<DispositionPreview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 
@@ -295,11 +291,7 @@ pub async fn apply_disposition(
     Path(id): Path<Uuid>,
     Json(req): Json<DispositionRequest>,
 ) -> ApiResponse<DispositionResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 

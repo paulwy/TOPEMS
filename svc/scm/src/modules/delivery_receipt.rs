@@ -41,9 +41,7 @@ use uuid::Uuid;
 
 use super::inbound_receipt::movement_number;
 use super::ApiState;
-use crate::shared::permission::{
-    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
-};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -197,7 +195,7 @@ pub struct ReceivePreview {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
     path = "/delivery/board",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -206,11 +204,11 @@ pub struct ReceivePreview {
     tag = "SCM/delivery"
 )]
 pub async fn delivery_board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DeliveryBoard> {
-    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+    if let Err(e) = check_scm_code(&claims, "scm:inbound-receipt:read") {
         return e.0;
     }
 
@@ -219,15 +217,6 @@ pub async fn delivery_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -357,7 +346,7 @@ pub async fn delivery_board(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
+    security(("BearerAuth" = ["scm:inbound-receipt:read"])),
     path = "/delivery-appointments/{id}/receive-preview",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
@@ -369,12 +358,12 @@ pub async fn delivery_board(
     tag = "SCM/delivery"
 )]
 pub async fn receive_preview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<ReceivePreview> {
-    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+    if let Err(e) = check_scm_code(&claims, "scm:inbound-receipt:read") {
         return e.0;
     }
 
@@ -387,15 +376,6 @@ pub async fn receive_preview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -604,7 +584,7 @@ pub struct LinkOrderResult {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:write"])),
+    security(("BearerAuth" = ["scm:inbound-receipt:write"])),
     path = "/delivery-appointments/{id}/link-order",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
@@ -616,13 +596,13 @@ pub struct LinkOrderResult {
     tag = "SCM/delivery"
 )]
 pub async fn link_order(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<LinkOrderRequest>,
 ) -> ApiResponse<LinkOrderResult> {
-    if let Err(e) = check_scm_code(&claims, "scm:write", &ModulePermission::PurchaseOrderWrite) {
+    if let Err(e) = check_scm_code(&claims, "scm:inbound-receipt:write") {
         return e.0;
     }
 
@@ -640,15 +620,6 @@ pub async fn link_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -794,7 +765,7 @@ pub struct ReceiveResult {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:write"])),
+    security(("BearerAuth" = ["scm:inbound-receipt:write"])),
     path = "/delivery-appointments/{id}/receive",
     params(
         ("id" = uuid::Uuid, Path, description = "id"),
@@ -806,13 +777,13 @@ pub struct ReceiveResult {
     tag = "SCM/delivery"
 )]
 pub async fn receive_by_appointment(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::Json(req): axum::Json<ReceiveRequest>,
 ) -> ApiResponse<ReceiveResult> {
-    if let Err(e) = check_scm_code(&claims, "scm:write", &ModulePermission::PurchaseOrderWrite) {
+    if let Err(e) = check_scm_code(&claims, "scm:inbound-receipt:write") {
         return e.0;
     }
 
@@ -840,15 +811,6 @@ pub async fn receive_by_appointment(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    )
-    .await
-    {
-        return e.0;
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

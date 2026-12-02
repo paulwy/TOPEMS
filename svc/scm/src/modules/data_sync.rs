@@ -50,7 +50,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_event::event::commit_retry;
 use topems_shared_event::{EventType, InboundOrderRequestedPayload};
 
@@ -152,11 +152,7 @@ pub async fn purchase_to_inbound(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<PurchaseToInboundRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -241,11 +237,7 @@ pub async fn create_inbound_from_purchase(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -967,11 +959,7 @@ pub async fn sync_supplier_from_srm(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SyncSupplierRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1258,11 +1246,7 @@ pub async fn sync_all_suppliers_from_srm(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1446,11 +1430,7 @@ pub async fn get_sync_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SyncLogsRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1553,11 +1533,7 @@ pub async fn retry_failed_syncs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RetryFailedRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1707,11 +1683,7 @@ pub async fn get_sync_statistics(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SyncStatistics> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1909,11 +1881,7 @@ pub async fn batch_sync_purchase_to_wms(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BatchSyncResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -2229,11 +2197,7 @@ pub async fn check_consistency(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<ConsistencyCheckResult>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:sync:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:sync:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;

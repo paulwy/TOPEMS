@@ -16,7 +16,7 @@ use crate::models::supplier_evaluation::{
     CreateSupplierEvaluationRequest, SupplierEvaluation, UpdateSupplierEvaluationRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -79,11 +79,7 @@ pub async fn list_evaluations(
     Query(params): Query<SupplierEvaluationQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:evaluation:read",
-        &ModulePermission::SupplierEvaluationRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -208,11 +204,7 @@ pub async fn create_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:evaluation:write",
-        &ModulePermission::SupplierEvaluationWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -398,11 +390,7 @@ pub async fn get_evaluation(
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SupplierEvaluation> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:evaluation:read",
-        &ModulePermission::SupplierEvaluationRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -467,11 +455,7 @@ pub async fn update_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:evaluation:write",
-        &ModulePermission::SupplierEvaluationWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -629,11 +613,7 @@ pub async fn delete_evaluation(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:evaluation:write",
-        &ModulePermission::SupplierEvaluationWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;

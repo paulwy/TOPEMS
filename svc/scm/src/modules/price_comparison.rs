@@ -20,7 +20,7 @@ use crate::models::price_comparison::{
     CreatePriceComparisonRequest, CreateQuoteItemRequest, CreateSupplierQuoteRequest,
     UpdatePriceComparisonRequest,
 };
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -483,11 +483,7 @@ pub async fn list_quotes(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    match check_scm_code(&claims, "scm:quote:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -721,11 +717,7 @@ pub async fn create_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:quote:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -889,11 +881,7 @@ pub async fn get_quote(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    match check_scm_code(&claims, "scm:quote:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -981,11 +969,7 @@ pub async fn update_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:quote:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1160,11 +1144,7 @@ pub async fn submit_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:quote:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1258,11 +1238,7 @@ pub async fn delete_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:quote:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:quote:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1379,11 +1355,7 @@ pub async fn list_comparison_candidates(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1515,11 +1487,7 @@ pub async fn list_comparisons(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1618,11 +1586,7 @@ pub async fn create_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1771,11 +1735,7 @@ pub async fn get_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1817,11 +1777,7 @@ pub async fn approve_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1915,11 +1871,7 @@ pub async fn update_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2025,11 +1977,7 @@ pub async fn delete_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    match check_scm_code(&claims, "scm:comparison:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

@@ -37,7 +37,7 @@ use uuid::Uuid;
 
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const DEFAULT_DAYS: i32 = 180;
 const MAX_LINES: usize = 500;
@@ -342,11 +342,7 @@ pub async fn price_board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -751,11 +747,7 @@ pub async fn revise_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ReviseRequest>,
 ) -> ApiResponse<ReviseSummary> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

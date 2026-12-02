@@ -31,7 +31,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -173,11 +173,7 @@ pub async fn integrity_scan(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RequisitionIntegrityOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-requisition:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-requisition:read") {
         return e.0;
     }
 
@@ -626,11 +622,7 @@ pub async fn backfill_one(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<BackfillResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-requisition:write") {
         return e.0;
     }
 
@@ -730,11 +722,7 @@ pub async fn backfill_batch(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<BackfillBatchRequest>,
 ) -> ApiResponse<BackfillBatchResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-requisition:write") {
         return e.0;
     }
 

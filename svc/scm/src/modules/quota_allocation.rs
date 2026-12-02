@@ -30,7 +30,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 数量保留 3 位小数，与 `numeric(15,3)` 对齐，避免拆完比原数多出尾差。
 const QTY_SCALE: f64 = 1000.0;
@@ -129,11 +129,7 @@ pub async fn list_candidates(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<CandidateRow>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:read") {
         return e.0;
     }
 
@@ -412,11 +408,7 @@ pub async fn preview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<PreviewQuery>,
 ) -> ApiResponse<AllocationPreview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:read") {
         return e.0;
     }
 
@@ -505,11 +497,7 @@ pub async fn commit(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CommitRequest>,
 ) -> ApiResponse<CommitResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:write") {
         return e.0;
     }
 

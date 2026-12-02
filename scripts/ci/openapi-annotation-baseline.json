@@ -1,6 +1,6 @@
 {
   "_comment": "OpenAPI 注解里的权限码不在 core_permissions 里 = 文档漂移，不参与鉴权。本文件是\"已知漂移\"基线：audit_permission_consistency.py --gate 只挡新增。收缩方式：① 注解改成库里真码（改完重跑 --update-annotation-baseline）；② 或者在库里补该码（真要用就更该 seed 权限）。",
-  "authority": "fe_generated(from migrations)",
+  "authority": "db",
   "updated_at": "2026-12-02",
   "total": 402,
   "by_reason": {

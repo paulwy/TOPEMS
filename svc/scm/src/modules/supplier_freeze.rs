@@ -30,7 +30,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 在途订单口径：还没收尾、还可能继续收货的订单。
 pub const INFLIGHT_STATUSES: [&str; 3] = ["approved", "confirmed", "pending"];
@@ -186,11 +186,7 @@ pub async fn freeze_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -574,11 +570,7 @@ pub async fn freeze(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -824,11 +816,7 @@ pub async fn unfreeze_check(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -907,11 +895,7 @@ pub async fn unfreeze(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -1113,11 +1097,7 @@ pub async fn freeze_history(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let _tenant = match require_tenant_bind(&claims) {

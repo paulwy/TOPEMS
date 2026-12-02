@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 逾期天数到这条线就算「已经影响生产」。
 const SEVERE_OVERDUE_DAYS: i64 = 14;
@@ -175,11 +175,7 @@ pub async fn reliability_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

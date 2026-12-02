@@ -26,7 +26,7 @@ use super::receipt_board::{self, ReceiptAction};
 use super::return_stock_closure::{self, ClosureAction};
 use super::stock_reconcile::{self, ReconcileAction};
 use super::{inbound_transfer, ApiState};
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 每类最多带回几条问题单据。
 const DEFAULT_LIMIT: usize = 6;
@@ -451,11 +451,7 @@ pub async fn overview(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

@@ -26,7 +26,7 @@ use uuid::Uuid;
 use super::mrp::{compute_into, MrpComputeRequest};
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_db::ScopedTxn;
 
 pub fn create_routes() -> Router<ApiState> {
@@ -221,11 +221,7 @@ pub async fn list_plans(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -330,11 +326,7 @@ pub async fn create_plan(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -466,11 +458,7 @@ pub async fn get_plan(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -563,11 +551,7 @@ pub async fn update_plan(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -687,11 +671,7 @@ pub async fn delete_plan(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -757,11 +737,7 @@ pub async fn calculate_plan(
         }
     };
 
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -908,11 +884,7 @@ pub async fn cancel_plan(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

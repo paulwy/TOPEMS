@@ -310,7 +310,7 @@ pub struct OfflineDataDownload {
         crate::embedded::create_device_location,
         crate::embedded::update_device_location,
         crate::embedded::delete_device_location,
-    
+
         crate::modules::openapi::_doc_devices_register_post,
         crate::modules::openapi::_doc_devices_id_history_get,
         crate::modules::openapi::_doc_devices_id_location_post,

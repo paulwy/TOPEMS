@@ -34,7 +34,7 @@ use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 补发挂着多久算异常（天）
 pub const STALE_DAYS: i64 = 30;
@@ -253,11 +253,7 @@ pub async fn overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<OverviewQuery>,
 ) -> ApiResponse<ClosureOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
 
@@ -431,11 +427,7 @@ pub async fn complete_followup(
     Path(followup_id): Path<String>,
     Json(req): Json<CompleteRequest>,
 ) -> ApiResponse<CompleteResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 
@@ -602,11 +594,7 @@ pub async fn close_ready(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CloseReadyRequest>,
 ) -> ApiResponse<CloseReadyResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
 

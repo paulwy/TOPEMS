@@ -37,7 +37,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::{count_i64, limit_usize, ratio_i64, ratio_usize};
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 未生效或已作废的订单不参与交付绩效。
 const IGNORED_STATUSES: [&str; 4] = ["draft", "pending", "rejected", "cancelled"];
@@ -689,7 +689,7 @@ async fn write_one(
 }
 
 pub async fn writeback(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -700,13 +700,7 @@ pub async fn writeback(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -747,7 +741,7 @@ pub async fn writeback(
 }
 
 pub async fn writeback_batch(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     body: Option<axum::Json<WritebackBatchRequest>>,
@@ -757,13 +751,7 @@ pub async fn writeback_batch(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
+    if let Err(e) = check_scm_code(&claims, "scm:evaluation:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

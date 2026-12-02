@@ -16,7 +16,7 @@ use super::incoming_inspection_status::IncomingInspectionStatus;
 use super::incoming_notice_status::IncomingNoticeStatus;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -278,11 +278,7 @@ pub async fn list_notices(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-notice:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-notice:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -411,11 +407,7 @@ pub async fn create_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-notice:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-notice:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -617,11 +609,7 @@ pub async fn get_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-notice:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-notice:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -691,11 +679,7 @@ pub async fn update_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-notice:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-notice:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -838,11 +822,7 @@ pub async fn delete_notice(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-notice:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-notice:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -978,11 +958,7 @@ pub async fn list_inspections(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1108,11 +1084,7 @@ pub async fn create_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1244,11 +1216,7 @@ pub async fn get_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1310,11 +1278,7 @@ pub async fn delete_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1465,11 +1429,7 @@ pub async fn update_inspection(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1651,11 +1611,7 @@ pub async fn inspection_pass(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1821,11 +1777,7 @@ pub async fn inspection_fail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2014,11 +1966,7 @@ pub async fn list_inspection_records(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2089,11 +2037,7 @@ pub async fn create_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2193,11 +2137,7 @@ pub async fn get_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2261,11 +2201,7 @@ pub async fn update_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -2359,11 +2295,7 @@ pub async fn delete_inspection_record(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:incoming-inspection:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:incoming-inspection:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

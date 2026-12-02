@@ -27,7 +27,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 预警类型常量：滞销
 pub const ALERT_SLOW_MOVING: &str = "slow_moving";
@@ -181,11 +181,7 @@ pub async fn list_alerts(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

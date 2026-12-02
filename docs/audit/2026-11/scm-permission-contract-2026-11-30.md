@@ -309,3 +309,56 @@ scm:sync:read                 scm:sync:write
 - **`status-confirm` 待确认集合漂移**：`gen-status-business-confirm.py --write` 重出（仍 1 列待业务确认：`lims.samples.status` 定位不到证据）。
 
 复核：`cargo clippy -p topems-scm --all-targets -- -D warnings` 零告警、`cargo test -p topems-scm --lib` **804 passed**、`openapi-coverage` PASS（基线 2643 条）、`manifest-drift` registered=393/无漂移、status A~G 全 PASS。
+
+## §15 B393：模块级兜底断链（2026-12-02）
+
+§14.1 记的「语义细分还差一层」在本批收口。B392 的 `check_scm_code` 有 4 条放行分支，第 4 条是
+`scm:read` / `scm:write` / `scm:approve` 也放行任意细码端点——端点声明了细码，持模块码的角色照样能进，
+「为什么这个端点接受 scm:write」永远答不出来。本批删掉这条分支，运行时只剩三条：超管、`scm:admin`、该码本身。
+
+**改动**
+
+| 项 | 内容 |
+|---|---|
+| 函数签名 | `check_scm_code(claims, code, legacy)` → `check_scm_code(claims, code)`；`legacy` 分支与 `ScmPermission`/`ModulePermission` 枚举一并删除 |
+| 调用点 | 356 处去掉第三参，覆盖 103 个模块文件（含 rebase 后主线新落的 T144 采购异常总览、T145 采购价格体检、T146 采购申请落地队列共 5 处）；`ModulePermission`/`ScmPermission` 的 import 同步清理 |
+| 粗码端点 | 13 个端点从 `scm:read/write/approve` 改为细码（声明与运行时同时改；第 13 个 `supplier_certificate::list_by_supplier` 由棘轮体检抓出——运行时早已是 `scm:supplier:read`，utoipa 声明仍是 `scm:read`） |
+| 漏网模块级调用 | 7 处 `check_permission(&state.db, &claims, &ModulePermission::X).await`（cargo fmt 折行后旧棘轮只匹配单行，完全失明）改为细码门 |
+| 新迁移 | `20261202001000_scm_fine_codes_backfill_grants.sql`：把「原本靠兜底生效」的访问固化成显式授予 |
+
+粗码端点映射（同一模块内已存在的细码，不新增码、不动前端）：
+
+| 端点 | 原声明 | 新声明 |
+|---|---|---|
+| `delivery_overview::delivery_overview` | `scm:read` | `scm:supplier-delivery:read` |
+| `delivery_receipt::delivery_board` / `receive_preview` | `scm:read` | `scm:inbound-receipt:read` |
+| `delivery_receipt::link_order` / `receive_by_appointment` | `scm:write` | `scm:inbound-receipt:write` |
+| `purchase_contract::list_contracts` / `get_contract` | `scm:read` | `scm:purchase-contract:read` |
+| `purchase_contract::create_contract` | `scm:write` | `scm:purchase-contract:write` |
+| `purchase_order::list_orders` | `scm:read` | `scm:purchase-order:read` |
+| `purchase_order::confirm_order` / `cancel_order` / `close_order` | `scm:approve` | `scm:purchase-order:approve` |
+| `supplier_certificate::list_by_supplier` | `scm:read` | `scm:supplier:read` |
+
+未入表的 `scm_plugin.rs` 两个端点（`/api/plugins/info`、`/api/plugins/health`）保留 `scm:read` 声明：
+它们挂 public 路由、无租户数据、运行时无 `check_scm_code`，属"声明即元数据"，由棘轮的 `is_public_plugin` 显式放行。
+
+**为什么删兜底不会把既有角色打成 403**
+
+`20261202000900` 把「持 `scm:read`（或 write/approve）的角色」补授所有同动作的 scm 细码，`ON CONFLICT DO NOTHING` 幂等。
+等价于把原先隐式放行的范围写成显式授权行，此后可审计、可按角色逐个收回。smoke 库实测新增 **55** 条授予（scm 域授予总数 298→353）。
+补授后逐码核对：运行时用到的 52 个细码在 `topems_web_smoke` 中**全部有角色持有**，无"零持有码"。
+
+**棘轮从 8 条到 9 条**
+
+- `all_scm_handlers_use_code_level_check` → `no_module_level_permission_entry_left`：文本先去空白再判，`check_permission(` / `ModulePermission::` / 三参形态一律报红，修掉折行盲区；
+- `check_scm_code_helper_keeps_legacy_compat_order` → `check_scm_code_has_no_module_fallback`：断言 helper 只剩三条分支，出现 `legacy` / `ScmPermission` / `to_shared` 即红（防止有人"顺手"把兜底加回来）；
+- `destructive_deletes_require_admin` 的兼容码断言改为两参形态，删除类仍只认 `scm:supplier:admin` / `scm:purchase-order:admin`。
+
+**读数（`/Users/air/b393`，基座 `origin/main@28516f512a`）**
+
+- `cargo clippy -p topems-scm --all-targets -- -D warnings`：0 告警
+- `cargo test -p topems-scm --lib`：**783 passed**（原 796：删掉 13 个枚举映射测试，新增 5 个 `check_scm_code` 行为测试——超管/`scm:admin`/精确码/模块码不再放行/他码拒绝）
+- `regen-assets --check` PASS；`gen-manifest --check` registered=394、无漂移
+- 运行时代码数 64 个字面量 → 去噪后 52 个真实码，全部已在字典中（无新增码，`permissions.ts` 无需改动）
+
+**环境说明**：本地开发库 `topems` 的账本停在 `20261202000060` 之前，070–900 均未应用，因此本批验证以 `topems_web_smoke`（账本 head 已补到 `20261202000900`）为准；生产/预发按正常迁移流程应用即可，`000900` 幂等可重跑。

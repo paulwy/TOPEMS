@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 退货单状态：待发运 / 已发运 / 已办结。
 pub const RETURN_STATUSES: [&str; 3] = ["pending", "shipped", "completed"];
@@ -281,11 +281,7 @@ pub async fn list_return_orders(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ReturnOrderQuery>,
 ) -> ApiResponse<ReturnOrderList> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
 
@@ -552,11 +548,7 @@ pub async fn ship_return_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ReturnActionRequest>,
 ) -> ApiResponse<ReturnActionResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 
@@ -582,11 +574,7 @@ pub async fn complete_return_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ReturnActionRequest>,
 ) -> ApiResponse<ReturnActionResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
 

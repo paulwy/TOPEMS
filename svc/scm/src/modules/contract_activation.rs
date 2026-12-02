@@ -26,7 +26,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 还没生效就要到期了，批了也白批。
 const EXPIRY_SOON_DAYS: i64 = 30;
@@ -397,11 +397,7 @@ pub async fn activation_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -535,11 +531,7 @@ pub async fn advance_activation(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:approve",
-        &ModulePermission::PurchaseOrderApprove,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:approve") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

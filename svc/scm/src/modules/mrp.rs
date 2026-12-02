@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::mrp_suggestion_status::MrpSuggestionStatus;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -438,11 +438,7 @@ pub async fn list_suggestions(
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
 
@@ -554,11 +550,7 @@ pub async fn get_suggestion(
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
 
@@ -624,11 +616,7 @@ pub async fn update_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -718,11 +706,7 @@ pub async fn delete_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -783,11 +767,7 @@ pub async fn compute_mrp(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -950,11 +930,7 @@ pub async fn confirm_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1116,11 +1092,7 @@ pub async fn reject_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1310,11 +1282,7 @@ pub async fn suggestion_to_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1573,11 +1541,7 @@ pub async fn material_requirement_summary(
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
 
@@ -1721,11 +1685,7 @@ pub async fn import_demand_forecasts(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DemandForecastImportRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase_order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase_order:write") {
         return e.0;
     }
 
@@ -1734,11 +1694,7 @@ pub async fn import_demand_forecasts(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

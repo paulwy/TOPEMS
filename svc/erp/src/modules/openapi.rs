@@ -724,7 +724,7 @@ pub struct VehicleRequest {
         crate::modules::consolidation::elimination_rules::export_elimination_worksheet,
         crate::modules::consolidation::reports::export_report,
         crate::modules::consolidation::reports::submit_report,
-    
+
         crate::modules::addressbook_graph::create_group,
         crate::modules::addressbook_graph::get_group,
         crate::modules::addressbook_graph::group_tree,

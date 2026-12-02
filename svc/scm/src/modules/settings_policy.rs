@@ -31,7 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub const SCOPE_SOURCING: &str = "sourcing_strategy";
 pub const SCOPE_QUOTA: &str = "quota_template";
@@ -672,11 +672,7 @@ pub async fn get_policy(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PolicyBundle> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:settings:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:settings:read") {
         return e.0;
     }
 
@@ -771,11 +767,7 @@ pub async fn update_policy(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdatePolicyRequest>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:settings:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:settings:write") {
         return e.0;
     }
 
@@ -1007,11 +999,7 @@ pub async fn list_supplier_tiers(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<SupplierTierRow>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:settings:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:settings:read") {
         return e.0;
     }
 

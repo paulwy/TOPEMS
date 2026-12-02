@@ -11,7 +11,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::modules::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::locale::Locale;
@@ -60,11 +60,7 @@ pub async fn get_purchase_trend(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<PurchaseTrendItem>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:analytics:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:analytics:read") {
         return e.0;
     }
     tracing::info!("获取SCM采购趋势数据");
@@ -152,11 +148,7 @@ pub async fn get_purchase_status(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<PurchaseStatusItem>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:analytics:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:analytics:read") {
         return e.0;
     }
     tracing::info!("获取SCM采购状态分布");
@@ -253,11 +245,7 @@ pub async fn get_supplier_ranking(
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
 ) -> ApiResponse<Vec<SupplierRankingItem>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:analytics:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:analytics:read") {
         return e.0;
     }
     tracing::info!("获取SCM供应商采购排名");

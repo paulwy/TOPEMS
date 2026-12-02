@@ -31,7 +31,7 @@ use uuid::Uuid;
 use super::quality_loss_ledger::suggested_quality_score;
 use super::settings_policy::classify_tier;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 默认预警阈值：质量分低于 70 视为需要干预（与台账 watch 档下沿一致）。
 const DEFAULT_THRESHOLD: f64 = 70.0;
@@ -203,11 +203,7 @@ pub async fn alert_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<AlertQuery>,
 ) -> ApiResponse<AlertOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
 
@@ -536,11 +532,7 @@ pub async fn sync_quality_score(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(supplier_id): Path<String>,
 ) -> ApiResponse<SyncResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
 

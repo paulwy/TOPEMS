@@ -33,7 +33,8 @@ use super::purchase_requisition::{self, OrderInsertError};
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
 use crate::models::purchase_requisition::PurchaseRequisition;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const DEFAULT_STALE_DAYS: i32 = 3;
 const MAX_ROWS: i64 = 500;
@@ -316,11 +317,7 @@ async fn landing_board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-requisition:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-requisition:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -348,30 +345,33 @@ async fn landing_board(
         let _ = t.commit().await;
     }
 
-    let total = rows.len() as i64;
-    let ready = rows.iter().filter(|r| r.can_convert).count() as i64;
-    let blocked = rows
-        .iter()
-        .filter(|r| {
-            matches!(
-                r.next_action,
-                LandingAction::BlockedNoSupplier | LandingAction::BlockedNoItems
-            )
-        })
-        .count() as i64;
-    let stale = rows
-        .iter()
-        .filter(|r| {
-            matches!(
-                r.next_action,
-                LandingAction::StaleDraft | LandingAction::StalePending
-            )
-        })
-        .count() as i64;
-    let converted = rows
+    let total = count_i64(rows.len());
+    let ready = count_i64(rows.iter().filter(|r| r.can_convert).count());
+    let blocked = count_i64(
+        rows.iter()
+            .filter(|r| {
+                matches!(
+                    r.next_action,
+                    LandingAction::BlockedNoSupplier | LandingAction::BlockedNoItems
+                )
+            })
+            .count(),
+    );
+    let stale = count_i64(
+        rows.iter()
+            .filter(|r| {
+                matches!(
+                    r.next_action,
+                    LandingAction::StaleDraft | LandingAction::StalePending
+                )
+            })
+            .count(),
+    );
+    let converted_count = rows
         .iter()
         .filter(|r| r.next_action == LandingAction::Converted)
-        .count() as i64;
+        .count();
+    let converted = count_i64(converted_count);
     let ready_amount = round2(
         rows.iter()
             .filter(|r| r.can_convert)
@@ -638,11 +638,7 @@ async fn landing_convert(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ConvertRequest>,
 ) -> ApiResponse<ConvertSummary> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-requisition:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -661,8 +657,8 @@ async fn landing_convert(
     for id in &ids {
         results.push(convert_one(&state, tenant, id, req.dry_run).await);
     }
-    let converted = results.iter().filter(|r| r.created).count() as i64;
-    let skipped = results.len() as i64 - converted;
+    let converted = count_i64(results.iter().filter(|r| r.created).count());
+    let skipped = count_i64(results.len()) - converted;
     let amount = round2(
         results
             .iter()
@@ -678,7 +674,7 @@ async fn landing_convert(
 
     ApiResponse::success(
         ConvertSummary {
-            requested: ids.len() as i64,
+            requested: count_i64(ids.len()),
             converted,
             skipped,
             dry_run: req.dry_run,

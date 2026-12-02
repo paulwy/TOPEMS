@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::ratio_i64;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -576,11 +576,7 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -675,11 +671,7 @@ pub async fn precheck(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -744,11 +736,7 @@ pub async fn create_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -919,11 +907,7 @@ pub async fn release_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {

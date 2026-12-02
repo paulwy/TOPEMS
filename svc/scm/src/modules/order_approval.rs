@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::count_i64;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 一次最多批这么多张，审批是放行真金白银，手滑代价大。
 const APPROVE_LIMIT: usize = 50;
@@ -440,11 +440,7 @@ pub async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:approve",
-        &ModulePermission::PurchaseOrderApprove,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:approve") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -572,11 +568,7 @@ pub async fn approve_batch(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:approve",
-        &ModulePermission::PurchaseOrderApprove,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:approve") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

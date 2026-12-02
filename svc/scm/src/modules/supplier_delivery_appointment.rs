@@ -18,7 +18,7 @@ use crate::models::supplier_delivery_appointment::{
     UpdateSupplierDeliveryAppointmentRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -356,11 +356,7 @@ pub async fn list_appointments(
     Query(params): Query<SupplierDeliveryAppointmentQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -482,11 +478,7 @@ pub async fn create_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierDeliveryAppointmentRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -620,11 +612,7 @@ pub async fn get_appointment(
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -680,11 +668,7 @@ pub async fn update_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierDeliveryAppointmentRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -865,11 +849,7 @@ pub async fn delete_appointment(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -974,11 +954,7 @@ pub async fn approve_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApprovalBody>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:approve",
-        &ModulePermission::SupplierDeliveryAppointmentApprove,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:approve") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1126,11 +1102,7 @@ pub async fn reject_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ApprovalBody>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:approve",
-        &ModulePermission::SupplierDeliveryAppointmentApprove,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:approve") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1281,11 +1253,7 @@ pub async fn confirm_arrival(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ArrivalConfirmRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1423,11 +1391,7 @@ pub async fn complete_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CompleteRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1562,11 +1526,7 @@ pub async fn cancel_appointment(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CancelRequest>,
 ) -> ApiResponse<SupplierDeliveryAppointment> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-delivery:write",
-        &ModulePermission::SupplierDeliveryAppointmentWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:write") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -1696,11 +1656,7 @@ pub async fn appointment_stats(
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;

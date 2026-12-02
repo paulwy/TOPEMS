@@ -33,7 +33,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 数量容差：numeric(18,4) 下 0.00005 以内算相等。
 const QTY_EPSILON: f64 = 0.00005;
@@ -334,11 +334,7 @@ pub async fn coverage_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<CoverageOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
         return e.0;
     }
 
@@ -376,11 +372,7 @@ pub async fn coverage_refresh(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<CoverageOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
 
@@ -470,11 +462,7 @@ pub async fn write_off_suggestion(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<WriteOffResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:mrp:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:write") {
         return e.0;
     }
 

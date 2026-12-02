@@ -27,7 +27,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::switch_supplier::money_cn;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -196,11 +196,7 @@ async fn catalog(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-item:read",
-        &ModulePermission::PurchaseItemRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-item:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -437,11 +433,7 @@ async fn material_suppliers(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-item:read",
-        &ModulePermission::PurchaseItemRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-item:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

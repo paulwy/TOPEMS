@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/sourcing/rules/overview", get(rules_overview))
@@ -200,11 +200,7 @@ pub async fn rules_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:comparison:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

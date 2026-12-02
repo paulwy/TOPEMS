@@ -29,7 +29,7 @@ use uuid::Uuid;
 
 use super::supplier_mdm_sync::mdm_base_url;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -159,11 +159,7 @@ async fn status_drift(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -314,11 +310,7 @@ async fn align_one(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -356,11 +348,7 @@ async fn align_batch(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
