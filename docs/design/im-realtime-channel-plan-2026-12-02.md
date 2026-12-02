@@ -244,10 +244,17 @@ pub struct ImMessageEventPayload {
 - ✅ 已读回执同步：一方 POST `/read` 后，同房间其他成员收到 `op=read` 帧；出站帧不透传 `tenant_id`/`reader_id`。
 - ✅ 断线重连：断开后重连并重订成功，REST 拉历史基线补发此前消息。
 
-待浏览器前端侧复核（直连 WS 客户端未覆盖）：
+前端代码层静态复核（`useImWebSocket.ts` / `useWebSocket.ts` / `ChatPage.tsx`）已确认接线正确：
 
-- 跨标签页 / 跨设备互发；前端自己消息不回环重复、按 `message_id` 幂等去重；多房间切换只收当前房间。
-- WS 断开时前端回退低频轮询、重连边沿触发基线拉取的真实交互。
+- ✅ 自身消息回环去重：`ChatPage.mergeIntoMessages` 按 `message_id` 幂等合并，重复帧（含自己发出消息的回环帧）不重复插入。
+- ✅ 多房间过滤：`handleImMessage` 比对 `room_id` 与当前活跃房间，非当前房间帧只刷新房间列表、不并入消息流；切房由 `subscribeRoom` 退订旧频道、订阅新频道。
+- ✅ 重连补偿：单例 `onopen` 走 `resubscribeAll` 补发已订频道；连接边沿触发 `onOpen` 回调 invalidate 当前房间基线。
+- ✅ 断连轮询回退：在线时不轮询，`isConnected=false` 时回退 15s 低频拉取兜底。
+
+仍需真机 / 多端实跑验证（静态代码无法覆盖）：
+
+- 跨标签页 / 跨设备互发的真实送达与排序；多标签各自单例连接的频道状态一致性。
+- 上述去重 / 过滤 / 基线拉取在真实浏览器 WS 断连、重连边沿下的交互表现。
 
 > 联调中修复一处 D3 集成缺陷：core 成员校验回调原先只取响应顶层 `member`，未兼容 communication 统一信封 `data.member`，导致成员被保守拒订；已在 `im_access.rs` 兼容两层解包（顶层 `member` 回落 `data.member`）。
 
