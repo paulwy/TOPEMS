@@ -94,9 +94,17 @@ topems_ensure_swagger_ui_archive || die "swagger-ui 离线包缺失"
 
 # ---------- A4 共用 target + 串行锁 ----------
 mkdir -p "$OUT" "$CARGO_TARGET_DIR_SHARED"
-exec 9>"$CARGO_TARGET_DIR_SHARED/.release.lock"
-flock -n 9 || die "另一构建正持有 target 锁，稍后重试"
-log "[5/7] 串行锁已获取，开始构建（-j ${JOBS}，共用 target）"
+LOCK="$CARGO_TARGET_DIR_SHARED/.release.lock.d"
+if [ -d "$LOCK" ]; then
+  # 陈旧锁（>3 小时）自动回收，避免中断后长期阻塞
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +180 2>/dev/null)" ]; then
+    rmdir "$LOCK" 2>/dev/null || true
+    log "    回收陈旧锁: $LOCK"
+  fi
+fi
+mkdir "$LOCK" 2>/dev/null || die "另一构建正持有 target 锁（$LOCK），稍后重试"
+trap 'rmdir "$LOCK" 2>/dev/null || true' EXIT
+log "[5/7] 串行锁已获取（mkdir 锁，macOS 无 flock），开始构建（-j ${JOBS}，共用 target）"
 
 export CARGO_TARGET_DIR="$CARGO_TARGET_DIR_SHARED"
 export CARGO_TERM_COLOR=never
@@ -111,6 +119,10 @@ pkg="topems-server-${sha}-${ts}"
 stage="$OUT/$pkg"
 mkdir -p "$stage"
 cp "$BIN" "$stage/topems-server"
+# 只剥最终二进制（release profile 的 strip 会误伤 proc-macro dylib，故 profile 设为 none）
+if command -v strip >/dev/null 2>&1; then
+  strip -x "$stage/topems-server" && log "     已对最终二进制 strip -x"
+fi
 {
   echo "commit=$sha"
   echo "version=$sha"

@@ -55,7 +55,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 16
 debug = false
-strip = true
+# [2026-12-02] 同 Cargo.toml：release strip 会误伤 proc-macro dylib，改 none，
+# 体积由打包阶段对最终二进制单独 strip
+strip = "none"
 
 [profile.dev]
 # 兜底：workspace Cargo.toml 中 opt-level=1 + debug=1 + codegen-units=256 为准

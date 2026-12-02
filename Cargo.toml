@@ -473,8 +473,11 @@ opt-level = 3
 lto = "thin"
 # 多 codegen-units 并行编译，开发体验显著提升
 codegen-units = 16
-# 保留 strip 去除符号表以控制体积
-strip = true
+# [2026-12-02] strip 必须为 none：release profile 的 strip 同样作用于 proc-macro 的
+# dylib，在 rustc nightly + macOS 26 上产出非法 Mach-O，导致 zeroize_derive/serde_derive
+# 等 extern 加载 E0463（与 2026-11-17 记录的 dev 问题同源，当时只修了 dev）。
+# 体积控制改由 scripts/release/build-release.sh 在打包时对最终二进制单独 strip。
+strip = "none"
 # 保留默认 unwind：线上 panic 时仍可栈回溯，避免 SIGABRT 黑盒
 # panic = "abort"
 # 保留默认 incremental：CI cache 命中时可复用增量编译
