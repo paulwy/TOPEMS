@@ -14,7 +14,7 @@
 //! 重试 3 次进 DLQ）、CREATE INDEX 报 must be owner。现仅探测表存在性：缺失即告警
 //! （migration 未应用），不阻塞订阅（待事件追平或 backfill 时由 migration 补齐后恢复）。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 use topems_shared_core::error::TopemsError;
 use topems_shared_db::scope::Db;
@@ -485,6 +485,121 @@ pub async fn backfill_projections(db: &Db) -> bool {
     }
 }
 
+/// 投影侧现有供应商行的版本索引：entity_id → 源端 source_updated_at。
+///
+/// 差异重发的判据就靠它：快照里的 `source_updated_at` 不比库里新，就说明这条源端没动过，
+/// 不必重写（省掉每次启动把 N 行全部 UPDATE 一遍，也让日志能说清到底变了几条）。
+async fn load_supplier_index(db: &Db) -> HashMap<Uuid, Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>> {
+    let mut index = HashMap::new();
+    let Ok(mut scope) = db.scope_read_system().await else {
+        return index;
+    };
+    let rows: Vec<(Uuid, Option<sqlx::types::chrono::DateTime<sqlx::types::chrono::Utc>>)> =
+        sqlx::query_as(
+            "SELECT entity_id, source_updated_at FROM public.search_entity_projections
+             WHERE entity_type = 'supplier'",
+        )
+        .fetch_all(&mut scope)
+        .await
+        .unwrap_or_default();
+    for (id, ts) in rows {
+        index.insert(id, ts);
+    }
+    index
+}
+
+/// 拉取 MDM 供应商快照（权威源）。失败返回 None 且不改动投影——宁可留旧行也不误删。
+async fn fetch_mdm_suppliers(
+    client: &reqwest::Client,
+    mdm_base: &str,
+    token: &str,
+) -> Option<Vec<SearchableEntityChangedPayload>> {
+    let url = format!(
+        "{}/api/master-data/internal/searchable-snapshot",
+        mdm_base.trim_end_matches('/')
+    );
+    match client
+        .get(&url)
+        .bearer_auth(token)
+        .header("x-tenant-id", ZERO_TENANT)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => match r.json::<serde_json::Value>().await {
+            Ok(b) => {
+                let items = b
+                    .get("data")
+                    .and_then(|d| d.as_array())
+                    .cloned()
+                    .unwrap_or_default();
+                let mut out = Vec::with_capacity(items.len());
+                let mut bad = 0usize;
+                for item in items {
+                    match serde_json::from_value::<SearchableEntityChangedPayload>(item) {
+                        Ok(p) => out.push(p),
+                        Err(_) => bad += 1,
+                    }
+                }
+                if bad > 0 {
+                    tracing::warn!("[search] 供应商快照 {} 条反序列化失败，已跳过", bad);
+                }
+                Some(out)
+            }
+            Err(e) => {
+                tracing::error!("[search] backfill 解析 MDM 快照响应失败: {}", e);
+                None
+            }
+        },
+        Ok(r) => {
+            tracing::error!("[search] backfill MDM 快照端点返回 {}", r.status());
+            None
+        }
+        Err(e) => {
+            tracing::error!("[search] backfill 拉取 MDM 快照失败（endpoint={}）: {}", url, e);
+            None
+        }
+    }
+}
+
+/// 按 `source_updated_at` 做差异重发：只写「投影里没有」和「源端比投影新」的行。
+///
+/// 返回 (快照条数, 新增, 更新, 未变, 失败)。快照里每条都会记进 `keep`，供后续清理
+/// 判断哪些投影行在源端已消失。
+async fn apply_supplier_diff(
+    db: &Db,
+    items: Vec<SearchableEntityChangedPayload>,
+    keep: &mut HashSet<(String, Uuid)>,
+) -> (usize, usize, usize, usize, usize) {
+    let index = load_supplier_index(db).await;
+    let total = items.len();
+    let mut inserted = 0usize;
+    let mut updated = 0usize;
+    let mut skipped = 0usize;
+    let mut failed = 0usize;
+
+    for payload in items {
+        keep.insert((payload.entity_type.clone(), payload.entity_id));
+        let existing = index.get(&payload.entity_id);
+        // 源端没比投影新 → 跳过（NULL 一律视为需要重发，宁可多写一次）
+        if let Some(Some(prev)) = existing {
+            if payload.source_updated_at.is_some_and(|new| new <= *prev) {
+                skipped += 1;
+                continue;
+            }
+        }
+        let existed = existing.is_some();
+        match apply_event(db, payload).await {
+            Ok(()) if existed => updated += 1,
+            Ok(()) => inserted += 1,
+            Err(e) => {
+                failed += 1;
+                tracing::error!("[search] 供应商投影差异重发失败: {}", e);
+            }
+        }
+    }
+    (total, inserted, updated, skipped, failed)
+}
+
 /// 启动时差距对账：从 erp 快照端点拉取全量可搜索实体，逐行 UPSERT 进投影。
 ///
 /// 用途：补齐"停消费期间/历史未发事件"造成的投影缺口。读模型重建走 erp HTTP
@@ -600,65 +715,16 @@ pub async fn backfill_projections_with(
     // 失败不影响 erp 侧对账，只是本轮不清理 supplier 过期行（宁可留脏行也不误删）。
     let mut mdm_ok = false;
     if !mdm_base.trim().is_empty() {
-        let mdm_url = format!(
-            "{}/api/master-data/internal/searchable-snapshot",
-            mdm_base.trim_end_matches('/')
-        );
-        match client
-            .get(&mdm_url)
-            .bearer_auth(token)
-            .header("x-tenant-id", ZERO_TENANT)
-            .send()
-            .await
-        {
-            Ok(r) if r.status().is_success() => match r.json::<serde_json::Value>().await {
-                Ok(b) => {
-                    let mdm_items = b
-                        .get("data")
-                        .and_then(|d| d.as_array())
-                        .cloned()
-                        .unwrap_or_default();
-                    source_count += mdm_items.len();
-                    for item in mdm_items {
-                        match serde_json::from_value::<SearchableEntityChangedPayload>(item) {
-                            Ok(p) => {
-                                keep.insert((p.entity_type.clone(), p.entity_id));
-                                match apply_event(db, p).await {
-                                    Ok(()) => upserted += 1,
-                                    Err(e) => {
-                                        failed += 1;
-                                        tracing::error!(
-                                            "[search] backfill MDM 供应商投影写入失败: {}",
-                                            e
-                                        );
-                                    }
-                                }
-                            }
-                            Err(e) => {
-                                failed += 1;
-                                tracing::error!(
-                                    "[search] backfill MDM 供应商条目反序列化失败: {}",
-                                    e
-                                );
-                            }
-                        }
-                    }
-                    mdm_ok = true;
-                }
-                Err(e) => tracing::error!(
-                    "[search] backfill 解析 MDM 快照响应失败（本轮跳过供应商对账）: {}",
-                    e
-                ),
-            },
-            Ok(r) => tracing::error!(
-                "[search] backfill MDM 快照端点返回 {}（本轮跳过供应商对账）",
-                r.status()
-            ),
-            Err(e) => tracing::error!(
-                "[search] backfill 拉取 MDM 快照失败（本轮跳过供应商对账，endpoint={}）: {}",
-                mdm_url,
-                e
-            ),
+        if let Some(items) = fetch_mdm_suppliers(&client, mdm_base, token).await {
+            let (total, ins, upd, skip, fail) = apply_supplier_diff(db, items, &mut keep).await;
+            source_count += total;
+            upserted += ins + upd;
+            failed += fail;
+            mdm_ok = true;
+            tracing::info!(
+                "[search] 供应商对账：快照 {} 条，新增 {}，更新 {}，未变 {}，失败 {}（按 source_updated_at 差异重发）",
+                total, ins, upd, skip, fail
+            );
         }
     }
 
@@ -754,4 +820,102 @@ pub async fn backfill_projections_with(
         after
     );
     failed == 0 && clean_failed == 0
+}
+
+/// 供应商周期对账：解决「直改源库 / 事件丢失」导致投影长期滞后的情况。
+///
+/// 启动对账只在进程起来时跑一次；改了源库（脚本修数、SQL 迁移）又不重启就永远搜不到新值。
+/// 这里按 `SEARCH_SUPPLIER_RECONCILE_SECS`（默认 600 秒，0 = 关闭）周期拉一次 MDM 快照，
+/// 仍走 source_updated_at 差异重发，没变化时只有一次 HTTP + 一次索引查询的开销。
+pub fn spawn_supplier_reconcile(db: Db) {
+    let secs: u64 = std::env::var("SEARCH_SUPPLIER_RECONCILE_SECS")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(600);
+    if secs == 0 {
+        tracing::info!("[search] 供应商周期对账已关闭（SEARCH_SUPPLIER_RECONCILE_SECS=0）");
+        return;
+    }
+    tracing::info!("[search] 供应商周期对账已启动：每 {} 秒一次（差异重发）", secs);
+    tokio::spawn(async move {
+        // interval 的第一次 tick 立即返回，这里先消耗掉——启动 backfill 已经做过同一件事。
+        let mut tick = tokio::time::interval(Duration::from_secs(secs));
+        tick.tick().await;
+        loop {
+            tick.tick().await;
+            reconcile_suppliers_once(&db).await;
+        }
+    });
+}
+
+/// 跑一轮供应商对账（供周期任务调用）。返回 false 表示快照没取到或有写入失败。
+pub async fn reconcile_suppliers_once(db: &Db) -> bool {
+    let mdm_base = std::env::var("MDM_URL").unwrap_or_default();
+    let token = std::env::var("BACKFILL_TOKEN").unwrap_or_default();
+    if mdm_base.trim().is_empty() || token.trim().is_empty() {
+        return false;
+    }
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+    else {
+        return false;
+    };
+    let Some(items) = fetch_mdm_suppliers(&client, &mdm_base, &token).await else {
+        return false;
+    };
+    let mut keep: HashSet<(String, Uuid)> = HashSet::new();
+    let (total, ins, upd, skip, fail) = apply_supplier_diff(db, items, &mut keep).await;
+
+    // 源端已删除（软删/物理删）的供应商：投影留着就会「删了还能搜到」。
+    // 只在整轮写入全成功时清理，避免半成功误删。
+    let mut cleaned = 0usize;
+    let mut clean_failed = 0usize;
+    if fail == 0 {
+        if let Ok(mut scope) = db.scope_read_system().await {
+            let existing: Vec<Uuid> = sqlx::query_scalar(
+                "SELECT entity_id FROM public.search_entity_projections WHERE entity_type = 'supplier'",
+            )
+            .fetch_all(&mut scope)
+            .await
+            .unwrap_or_default();
+            for entity_id in existing {
+                if keep.contains(&("supplier".to_string(), entity_id)) {
+                    continue;
+                }
+                let delete_payload = SearchableEntityChangedPayload {
+                    entity_type: "supplier".to_string(),
+                    entity_id,
+                    tenant_id: None,
+                    company_id: None,
+                    op: "delete".to_string(),
+                    name: None,
+                    contact_person: None,
+                    contact_phone: None,
+                    email: None,
+                    address: None,
+                    status: None,
+                    remark: None,
+                    category: None,
+                    credit_rating: None,
+                    source_updated_at: None,
+                };
+                match apply_event(db, delete_payload).await {
+                    Ok(()) => cleaned += 1,
+                    Err(e) => {
+                        clean_failed += 1;
+                        tracing::error!("[search] 供应商周期对账清理失败: {}", e);
+                    }
+                }
+            }
+        }
+    }
+
+    if ins + upd + cleaned > 0 || fail + clean_failed > 0 {
+        tracing::info!(
+            "[search] 供应商周期对账：快照 {} 条，新增 {}，更新 {}，未变 {}，清理 {}，失败 {}",
+            total, ins, upd, skip, cleaned, fail + clean_failed
+        );
+    }
+    fail == 0 && clean_failed == 0
 }

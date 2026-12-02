@@ -217,3 +217,27 @@ bash scripts/ops/verify-binaries.sh --verbose  # 额外打印二进制路径与�
 - 定时：曾装过 `net.topmap.topems-worktree-reaper`（每天 09:30），2026-12-02 按用户要求**已卸载**
   并删除 plist，不再常驻；需要时手动 `bash scripts/ops/worktree-reaper.sh` 或自行加回 launchd。
 - 巡检只读版（列出脏/体积/占端口）：`bash scripts/ops/worktree-audit.sh`
+
+## 投影对账：按 source_updated_at 差异重发（2026-12-02）
+
+**背景**：启动对账原先对每一条快照无条件 UPSERT。改源库（脚本修数、SQL 迁移）又不重启时，投影不会更新；每次启动还会把全部行重写一遍，日志也看不出到底变了几条。
+
+**现在的行为**
+
+1. 对账先读投影侧 `(entity_id, source_updated_at)` 索引，只重发「投影里没有」和「快照 `source_updated_at` 比投影新」的行，其余计入「未变」。
+2. 日志会给出四段计数，可直接判断有没有真变化：
+   `[search] 供应商对账：快照 292 条，新增 0，更新 1，未变 291，失败 0（按 source_updated_at 差异重发）`
+3. 新增周期对账：默认每 600 秒跑一轮（同一套差异逻辑），用于收敛「直改源库 / 事件丢失」造成的滞后。
+
+**配置**：`SEARCH_SUPPLIER_RECONCILE_SECS`，默认 `600`，设为 `0` 关闭周期对账。
+
+**顺带修掉的坑**：MDM 供应商快照的字典 JOIN 少了租户条件（`d.tenant_id = s.tenant_id`），导致每个供应商按其它租户的字典行数放大——实测 292 个实体返回 **229,540 条**。补上后快照恢复 292 条。
+
+**手工验证一轮**
+
+```bash
+# 改一条源库数据（不重启任何服务）
+psql ... -c "SET app.rls_system='on'; UPDATE master_data.mdm_suppliers SET credit_rating='BB', updated_at=NOW() WHERE id='<uuid>';"
+# 等一个周期，或重启 search 触发启动对账，然后看日志
+tail -n 50 /tmp/topems-search.log | grep '供应商对账'
+```

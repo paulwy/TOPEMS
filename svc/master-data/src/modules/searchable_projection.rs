@@ -75,6 +75,7 @@ async fn fetch_supplier(db: &PgPool, entity_id: Uuid) -> Option<SupplierSnapshot
            FROM master_data.mdm_suppliers s
            LEFT JOIN master_data.mdm_supplier_categories d
                   ON d.code = COALESCE(s.category_code, s.category)
+                 AND d.tenant_id = s.tenant_id
                  AND d.deleted_at IS NULL
            WHERE s.id = $1 AND s.deleted_at IS NULL"#,
     )
@@ -190,6 +191,7 @@ pub async fn searchable_snapshot(
            FROM master_data.mdm_suppliers s
            LEFT JOIN master_data.mdm_supplier_categories d
                   ON d.code = COALESCE(s.category_code, s.category)
+                 AND d.tenant_id = s.tenant_id
                  AND d.deleted_at IS NULL
            WHERE s.deleted_at IS NULL"#,
     )
