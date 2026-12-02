@@ -1,16 +1,36 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-/** 规则表单沿用的旧等级枚举（待规则条件构造器重做时统一） */
-export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
-export type AlertStatus = 'pending' | 'acknowledged' | 'resolved' | 'escalated';
-
-/** 告警记录等级（后端 metric 告警 severity 集合） */
+/** 告警 severity 集合（告警记录与规则共用，后端 AlertRuleRequest.severity 为 string） */
 export type AlertRecordSeverity = 'critical' | 'error' | 'warning' | 'info';
 /** 告警记录状态（后端 public.alerts.status 契约） */
 export type AlertRecordStatus = 'active' | 'acknowledged' | 'resolved' | 'suppressed';
-export type AlertType =
-  'security' | 'performance' | 'system' | 'business' | 'compliance' | 'integration';
+
+/** 规则等级下拉项 */
+export const ALERT_RULE_SEVERITIES: AlertRecordSeverity[] = [
+  'critical',
+  'error',
+  'warning',
+  'info',
+];
+
+/** 规则条件字段建议值，对齐 alert_evaluator::MetricType 的 snake_case 形式 */
+export const ALERT_RULE_FIELDS = [
+  'cpu_usage',
+  'memory_usage',
+  'disk_usage',
+  'response_time',
+  'error_rate',
+  'request_count',
+  'active_connections',
+  'database_pool_usage',
+] as const;
+
+/** 规则条件比较符（后端为自由字符串，这里给评估器常用集合） */
+export const ALERT_RULE_OPERATORS = ['>', '>=', '<', '<=', '==', '!='] as const;
+
+/** 通知动作类型（后端 action_type 为自由字符串） */
+export const ALERT_RULE_ACTION_TYPES = ['internal', 'email', 'sms', 'webhook'] as const;
 
 /**
  * 告警记录（后端 public.alerts 投影，GET /api/monitor/alerts）
@@ -80,51 +100,48 @@ export interface AlertStats {
   top_services: Array<{ service_name: string; alert_count: number }>;
 }
 
+export interface AlertRuleCondition {
+  /** 指标字段，如 cpu_usage / error_rate */
+  field: string;
+  /** 比较符，如 > / >= / < / <= / == / != */
+  operator: string;
+  value: string | number | boolean;
+  comparison_type?: string | null;
+}
+
+export interface AlertRuleAction {
+  action_type: string;
+  target?: string | null;
+  config?: Record<string, unknown>;
+}
+
+/** 规则（monitor.alert_rules，RULE_ITEM_JSON 投影） */
 export interface AlertRule {
   id: string;
+  tenant_id?: string;
   name: string;
-  description?: string;
-  type: AlertType;
-  severity: AlertSeverity;
-  level: string;
-  condition: string;
-  threshold?: number;
-  window_seconds?: number;
-  notification_channels: Array<'email' | 'sms' | 'webhook' | 'system' | 'internal'>;
-  notification_targets?: string[];
+  description?: string | null;
+  service_name?: string | null;
+  severity: AlertRecordSeverity | string;
+  condition: AlertRuleCondition;
+  actions: AlertRuleAction[];
   enabled: boolean;
-  mute_until?: string;
-  created_by?: string;
   created_at: string;
   updated_at: string;
 }
 
+/** POST /rules 与 PUT /rules/{id} 同一结构（后端 AlertRuleRequest） */
 export interface CreateAlertRuleRequest {
   name: string;
-  description?: string;
-  type: AlertType;
-  severity: AlertSeverity;
-  condition: string;
-  threshold?: number;
-  window_seconds?: number;
-  notification_channels: Array<'email' | 'sms' | 'webhook' | 'system' | 'internal'>;
-  notification_targets?: string[];
+  description?: string | null;
+  service_name?: string | null;
+  severity: AlertRecordSeverity | string;
+  condition: AlertRuleCondition;
+  actions: AlertRuleAction[];
   enabled?: boolean;
 }
 
-export interface UpdateAlertRuleRequest {
-  name?: string;
-  description?: string;
-  type?: AlertType;
-  severity?: AlertSeverity;
-  condition?: string;
-  threshold?: number;
-  window_seconds?: number;
-  notification_channels?: Array<'email' | 'sms' | 'webhook' | 'system' | 'internal'>;
-  notification_targets?: string[];
-  enabled?: boolean;
-  mute_until?: string;
-}
+export type UpdateAlertRuleRequest = CreateAlertRuleRequest;
 
 interface SystemMetric {
   id: string;
@@ -217,23 +234,9 @@ export const monitoringApi = {
     return response.data as unknown as Blob;
   },
 
-  listAlertRules: async (params?: {
-    page?: number;
-    page_size?: number;
-    type?: AlertType;
-    enabled?: boolean;
-    search?: string;
-  }): Promise<
-    ApiResponse<{ items: AlertRule[]; total: number; page: number; page_size: number }>
-  > => {
-    const queryParams = new URLSearchParams();
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.type) queryParams.append('type', params.type);
-    if (params?.enabled !== undefined) queryParams.append('enabled', params.enabled.toString());
-    if (params?.search) queryParams.append('search', params.search);
-
-    return apiClient.monitor.get(`/rules?${queryParams.toString()}`);
+  /** 后端返回裸数组（无分页参数） */
+  listAlertRules: async (): Promise<ApiResponse<AlertRule[]>> => {
+    return apiClient.monitor.get('/rules');
   },
 
   getAlertRule: async (id: string): Promise<ApiResponse<AlertRule>> => {
@@ -251,7 +254,7 @@ export const monitoringApi = {
     return apiClient.monitor.put(`/rules/${id}`, data);
   },
 
-  deleteAlertRule: async (id: string): Promise<ApiResponse<string>> => {
+  deleteAlertRule: async (id: string): Promise<ApiResponse<{ id: string }>> => {
     return apiClient.monitor.delete(`/rules/${id}`);
   },
 
@@ -278,11 +281,13 @@ export const monitoringApi = {
     return apiClient.monitor.get(`/metrics?${queryParams.toString()}`);
   },
 
+  /** 后端 TestAlertRequest：severity 仅认 info|warning|error|critical */
   triggerTestAlert: async (data: {
-    type: AlertType;
-    severity: AlertSeverity;
-    title: string;
-    description: string;
+    service_name?: string;
+    severity?: AlertRecordSeverity;
+    title?: string;
+    message?: string;
+    channel?: string;
   }): Promise<ApiResponse<Alert>> => {
     return apiClient.monitor.post('/alerts/test', data);
   },
