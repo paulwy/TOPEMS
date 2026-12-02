@@ -165,7 +165,7 @@ pub async fn list_shared_with_me(
                    'updatedAt', d.updated_at
                ) AS item
         FROM doc.document_shares s
-        JOIN doc.documents d ON d.id = s.document_id AND d.deleted_at IS NULL
+        JOIN public.core_doc_documents d ON d.id = s.document_id AND d.deleted_at IS NULL
         WHERE s.deleted_at IS NULL
           AND s.shared_with_user_id = $1
           AND (s.expires_at IS NULL OR s.expires_at > now())
@@ -237,7 +237,7 @@ pub async fn list_my_checkouts(
                    'updatedAt', d.updated_at
                ) AS item
         FROM doc.document_checkouts c
-        JOIN doc.documents d ON d.id = c.document_id AND d.deleted_at IS NULL
+        JOIN public.core_doc_documents d ON d.id = c.document_id AND d.deleted_at IS NULL
         WHERE c.deleted_at IS NULL
           AND c.released_at IS NULL
           AND c.checked_out_by = $1

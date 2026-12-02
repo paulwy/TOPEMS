@@ -1,14 +1,15 @@
 -- T145 文档协作：共享给我 / 我的签出
 -- 前端文档库（apps/web/src/api/doc/collaboration.ts、versionControl.ts）早就在调
 -- GET /api/core/doc/documents/shared-with-me 与 /documents/my-checkouts，
--- 但 doc schema 只有 documents/folders/templates/document_versions，
+-- 但文档主表是 public.core_doc_documents（历史文档里写作 doc.documents，该表从未落库），
+-- doc schema 只有 folders/templates/document_versions，
 -- 既没有"共享给谁"的关系表，也没有"谁签出了哪份文档"的锁表。
 -- 这里补两张最小表：只做读侧展示与签出状态登记，不做权限继承（权限仍走 tenant RLS）。
 
 CREATE TABLE IF NOT EXISTS doc.document_shares (
     id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id            UUID NOT NULL,
-    document_id          UUID NOT NULL REFERENCES doc.documents(id) ON DELETE CASCADE,
+    document_id          UUID NOT NULL REFERENCES public.core_doc_documents(id) ON DELETE CASCADE,
     shared_with_user_id  UUID NOT NULL,
     permission           VARCHAR(16) NOT NULL DEFAULT 'read',
     shared_by            UUID,
@@ -43,7 +44,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON doc.document_shares TO topems_app;
 CREATE TABLE IF NOT EXISTS doc.document_checkouts (
     id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id       UUID NOT NULL,
-    document_id     UUID NOT NULL REFERENCES doc.documents(id) ON DELETE CASCADE,
+    document_id     UUID NOT NULL REFERENCES public.core_doc_documents(id) ON DELETE CASCADE,
     checked_out_by  UUID NOT NULL,
     checked_out_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     expires_at      TIMESTAMPTZ,
