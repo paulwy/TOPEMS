@@ -2,7 +2,7 @@
 
 use axum::{
     extract::{Extension, Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::StatusCode,
     response::IntoResponse,
     Json,
 };
@@ -11,15 +11,10 @@ use serde_json::json;
 use sqlx::Row;
 use uuid::Uuid;
 
-use super::auth_utils::extract_user_id_from_token;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_db::scope::Db;
-
-use crate::modules::contract_util::unwrap_data;
-use topems_shared_auth::auth::AuthState;
-use topems_shared_service_client::service_client::{TypedServiceClient, WorkflowApi, WorkflowTask};
 
 #[derive(Debug, Deserialize)]
 pub struct ApprovalListParams {
@@ -40,22 +35,6 @@ pub struct DelegateRequest {
     #[serde(rename = "userId")]
     pub user_id: String,
     pub reason: Option<String>,
-}
-
-fn map_task(t: &WorkflowTask) -> serde_json::Value {
-    json!({
-        "id": t.id,
-        "title": t.instance_title,
-        "description": t.comment,
-        "type": t.workflow_name,
-        "status": t.status,
-        "priority": t.priority,
-        "assigneeId": t.assignee_id,
-        "createdAt": t.created_at,
-        "updatedAt": t.created_at,
-        "dueDate": t.due_time,
-        "completedAt": t.completed_at,
-    })
 }
 
 fn unauthorized() -> (StatusCode, ApiResponse<serde_json::Value>) {
@@ -86,6 +65,24 @@ fn internal_error(msg: &str) -> (StatusCode, ApiResponse<serde_json::Value>) {
     )
 }
 
+/// 任务 + 实例的统一 JSON 投影（字段同时兼容 ApprovalTask 与 /approvals/my-* 的 item 结构）
+const TASK_ITEM_JSON: &str = "jsonb_build_object(\
+     'id', t.id, 'instanceId', t.instance_id, 'instanceTitle', i.title, \
+     'title', COALESCE(i.title, t.node_id), 'name', COALESCE(i.title, t.node_id), \
+     'description', t.comment, 'type', COALESCE(i.workflow_id::text, 'unknown'), \
+     'nodeId', t.node_id, 'assigneeId', t.assignee_id, 'status', t.status, \
+     'comment', t.comment, 'priority', t.priority, 'dueTime', t.due_time, 'dueDate', t.due_time, \
+     'createdAt', t.created_at, 'updatedAt', t.updated_at, \
+     'completedAt', t.completed_at, 'claimedAt', t.claimed_at)";
+
+fn assert_sql(sql: String) -> sqlx::AssertSqlSafe<String> {
+    sqlx::AssertSqlSafe(sql)
+}
+
+fn task_not_found() -> (StatusCode, ApiResponse<serde_json::Value>) {
+    (StatusCode::OK, ApiResponse::not_found("审批任务不存在"))
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["mobile:approvals:read"])),
@@ -97,40 +94,83 @@ fn internal_error(msg: &str) -> (StatusCode, ApiResponse<serde_json::Value>) {
     tag = "approvals"
 )]
 pub async fn list_approval_tasks(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Query(params): Query<ApprovalListParams>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => return bad_request("无效的用户标识"),
     };
-
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
+    let offset = (page - 1) * page_size;
+    let status = match params.status.filter(|s| !s.trim().is_empty()) {
+        Some(s) => s,
+        None => "pending,claimed".to_string(),
+    };
+    let workflow_type = params.approval_type.filter(|s| !s.trim().is_empty());
 
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client.get_my_pending_tasks(page, page_size).await {
-        Ok(result) => {
-            let items: Vec<serde_json::Value> = result.items.iter().map(map_task).collect();
-            let body = json!({ "items": items, "total": result.total });
-            (
-                StatusCode::OK,
-                ApiResponse::success(body, "获取审批任务列表成功"),
-            )
-        }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
         Err(e) => {
-            // Workflow 上游未接入时优雅降级：返回空列表（与 inventory/production 列表兜底口径一致）。
-            tracing::warn!("调用Workflow服务获取审批任务列表失败（降级空列表）: {}", e);
+            tracing::error!("创建审批列表查询作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
+        }
+    };
+
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::bigint FROM public.core_workflow_tasks t \
+         LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+         WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
+           AND t.status = ANY(string_to_array($2, ',')) \
+           AND ($3::text IS NULL OR i.workflow_id::text = $3)",
+    )
+    .bind(user_id)
+    .bind(&status)
+    .bind(&workflow_type)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+         LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+         WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
+           AND t.status = ANY(string_to_array($2, ',')) \
+           AND ($3::text IS NULL OR i.workflow_id::text = $3) \
+         ORDER BY t.created_at DESC LIMIT $4 OFFSET $5"
+    )))
+    .bind(user_id)
+    .bind(&status)
+    .bind(&workflow_type)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
             (
                 StatusCode::OK,
                 ApiResponse::success(
-                    json!({ "items": [], "total": 0 }),
-                    "获取审批任务列表成功（Workflow 服务未接入，返回空态）",
+                    json!({ "items": items, "total": total, "page": page, "page_size": page_size }),
+                    "获取审批任务列表成功",
                 ),
             )
+        }
+        Err(e) => {
+            tracing::error!("查询审批任务列表失败: {}", e);
+            server_error("查询审批任务列表失败")
         }
     }
 }
@@ -146,34 +186,52 @@ pub async fn list_approval_tasks(
     tag = "approvals"
 )]
 pub async fn get_pending_approval_tasks(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => return bad_request("无效的用户标识"),
     };
 
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("创建待审批查询作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
+        }
+    };
 
-    match client.get_my_pending_tasks(1, 100).await {
-        Ok(result) => {
-            let items: Vec<serde_json::Value> = result.items.iter().map(map_task).collect();
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+         LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+         WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
+           AND t.status IN ('pending','claimed') \
+         ORDER BY t.created_at DESC LIMIT 100"
+    )))
+    .bind(user_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
             (
                 StatusCode::OK,
                 ApiResponse::success(json!(items), "获取待审批任务成功"),
             )
         }
         Err(e) => {
-            tracing::warn!("调用Workflow服务获取待审批任务失败（降级空列表）: {}", e);
-            (
-                StatusCode::OK,
-                ApiResponse::success(
-                    json!({ "items": [], "total": 0 }),
-                    "获取待审批任务成功（Workflow 服务未接入，返回空态）",
-                ),
-            )
+            tracing::error!("查询待审批任务失败: {}", e);
+            server_error("查询待审批任务失败")
         }
     }
 }
@@ -192,38 +250,115 @@ pub async fn get_pending_approval_tasks(
     tag = "approvals"
 )]
 pub async fn get_approval_task(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Path(id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => return bad_request("无效的用户标识"),
     };
 
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client.get_task(id).await {
-        Ok(task) => (
-            StatusCode::OK,
-            ApiResponse::success(map_task(&task), "获取审批任务详情成功"),
-        ),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
         Err(e) => {
-            tracing::warn!("调用Workflow服务获取审批任务详情失败（降级空态）: {}", e);
-            let msg = e.to_string();
-            if msg.contains("404") || msg.contains("missing") {
-                // 契约约定：业务层未找到一律 HTTP200 + 内层 code=404（对齐 announcements），
-                // 避免前端/契约探测把业务 404 误判为路由缺失
-                return (StatusCode::OK, ApiResponse::not_found("审批任务不存在"));
-            }
-            (
-                StatusCode::OK,
-                ApiResponse::success(
-                    serde_json::Value::Null,
-                    "获取审批任务详情成功（Workflow 服务未接入，返回空态）",
+            tracing::error!("创建审批详情查询作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
+        }
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+         LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+         WHERE t.id = $1 AND t.deleted_at IS NULL \
+           AND (t.assignee_id = $2 OR i.initiator_id = $2)"
+    )))
+    .bind(id)
+    .bind(user_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => (
+            StatusCode::OK,
+            ApiResponse::success(
+                r.get::<serde_json::Value, _>("item"),
+                "获取审批任务详情成功",
+            ),
+        ),
+        Ok(None) => task_not_found(),
+        Err(e) => {
+            tracing::error!("查询审批任务详情失败: {}", e);
+            server_error("查询审批任务详情失败")
+        }
+    }
+}
+
+/// 单条审批决策（通过 / 驳回）
+async fn decide_task(
+    _claims: Claims,
+    txn_arc: RlsTxnCell,
+    db: Db,
+    id: Uuid,
+    comment: Option<String>,
+    target_status: &'static str,
+    success_msg: &'static str,
+) -> (StatusCode, ApiResponse<serde_json::Value>) {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("创建审批决策作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
+        }
+    };
+
+    let updated = sqlx::query(
+        "UPDATE public.core_workflow_tasks SET status = $2, \
+                comment = COALESCE($3, comment), completed_at = NOW(), updated_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL AND status IN ('pending','claimed') \
+         RETURNING id",
+    )
+    .bind(id)
+    .bind(target_status)
+    .bind(&comment)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match updated {
+        Ok(Some(_)) => {
+            let detail = sqlx::query(assert_sql(format!(
+                "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+                 LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+                 WHERE t.id = $1 AND t.deleted_at IS NULL"
+            )))
+            .bind(id)
+            .fetch_optional(&mut scope)
+            .await;
+            match detail {
+                Ok(Some(r)) => (
+                    StatusCode::OK,
+                    ApiResponse::success(r.get::<serde_json::Value, _>("item"), success_msg),
                 ),
-            )
+                Ok(None) => task_not_found(),
+                Err(e) => {
+                    tracing::error!("读取审批结果失败: {}", e);
+                    server_error("审批已完成，但读取结果失败")
+                }
+            }
+        }
+        Ok(None) => task_not_found(),
+        Err(e) => {
+            tracing::error!("审批决策执行失败: {}", e);
+            server_error("审批决策执行失败")
         }
     }
 }
@@ -242,48 +377,14 @@ pub async fn get_approval_task(
     tag = "approvals"
 )]
 pub async fn approve_approval_task(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Path(id): Path<Uuid>,
     body: Option<Json<ApprovalActionRequest>>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
-    };
-
     let comment = body.and_then(|Json(b)| b.comment).filter(|c| !c.is_empty());
-
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client.approve_task_response(id, comment.as_deref()).await {
-        Ok(resp) if resp.code == 200 => {
-            let task = client.get_task(id).await.ok();
-            let data = task
-                .as_ref()
-                .map(map_task)
-                .unwrap_or_else(|| json!({ "id": id, "status": "approved" }));
-            (
-                StatusCode::OK,
-                ApiResponse::success(unwrap_data(data), "审批通过成功"),
-            )
-        }
-        Ok(resp) if resp.code == 404 => (StatusCode::OK, ApiResponse::not_found("审批任务不存在")),
-        Ok(_) => internal_error("审批通过操作未成功"),
-        Err(e) => {
-            // 写操作上游未接入时降级为 503（操作未执行），绝不伪装 200 成功。
-            tracing::warn!("调用Workflow服务审批通过失败（降级503未接入）: {}", e);
-            let msg = e.to_string();
-            if msg.contains("404") {
-                return (StatusCode::OK, ApiResponse::not_found("审批任务不存在"));
-            }
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                ApiResponse::unavailable("上游服务未接入：Workflow，审批通过未执行"),
-            )
-        }
-    }
+    decide_task(claims, txn_arc, db, id, comment, "approved", "审批通过成功").await
 }
 
 #[utoipa::path(
@@ -300,47 +401,14 @@ pub async fn approve_approval_task(
     tag = "approvals"
 )]
 pub async fn reject_approval_task(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Path(id): Path<Uuid>,
     body: Option<Json<ApprovalActionRequest>>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
-    };
-
     let comment = body.and_then(|Json(b)| b.comment).filter(|c| !c.is_empty());
-
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client.reject_task_response(id, comment.as_deref()).await {
-        Ok(resp) if resp.code == 200 => {
-            let task = client.get_task(id).await.ok();
-            let data = task
-                .as_ref()
-                .map(map_task)
-                .unwrap_or_else(|| json!({ "id": id, "status": "rejected" }));
-            (
-                StatusCode::OK,
-                ApiResponse::success(unwrap_data(data), "审批驳回成功"),
-            )
-        }
-        Ok(resp) if resp.code == 404 => (StatusCode::OK, ApiResponse::not_found("审批任务不存在")),
-        Ok(_) => internal_error("审批驳回操作未成功"),
-        Err(e) => {
-            tracing::warn!("调用Workflow服务审批驳回失败（降级503未接入）: {}", e);
-            let msg = e.to_string();
-            if msg.contains("404") {
-                return (StatusCode::OK, ApiResponse::not_found("审批任务不存在"));
-            }
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                ApiResponse::unavailable("上游服务未接入：Workflow，审批驳回未执行"),
-            )
-        }
-    }
+    decide_task(claims, txn_arc, db, id, comment, "rejected", "审批驳回成功").await
 }
 
 #[utoipa::path(
@@ -357,64 +425,72 @@ pub async fn reject_approval_task(
     tag = "approvals"
 )]
 pub async fn delegate_approval_task(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Path(id): Path<Uuid>,
     Json(payload): Json<DelegateRequest>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
+    let _user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => return bad_request("无效的用户标识"),
     };
-
     let attorney_id = match Uuid::parse_str(&payload.user_id) {
         Ok(u) => u,
-        Err(_) => {
-            return (
-                StatusCode::BAD_REQUEST,
-                ApiResponse::bad_request("无效的用户ID"),
-            );
+        Err(_) => return bad_request("无效的用户ID"),
+    };
+    let reason = payload.reason.filter(|r| !r.is_empty());
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("创建审批委派作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
         }
     };
 
-    let reason = payload.reason.filter(|r| !r.is_empty());
+    let updated = sqlx::query(
+        "UPDATE public.core_workflow_tasks SET assignee_id = $2, status = 'pending', \
+                comment = COALESCE($3, comment), updated_at = NOW() \
+         WHERE id = $1 AND deleted_at IS NULL AND status IN ('pending','claimed') \
+         RETURNING id",
+    )
+    .bind(id)
+    .bind(attorney_id)
+    .bind(&reason)
+    .fetch_optional(&mut scope)
+    .await;
 
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client
-        .delegate_task_response(id, attorney_id, reason.as_deref())
-        .await
-    {
-        Ok(resp) if resp.code == 200 => {
-            let task = client.get_task(id).await.ok();
-            let data = task
-                .as_ref()
-                .map(map_task)
-                .unwrap_or_else(|| json!({ "id": id, "status": "delegated" }));
-            (
-                StatusCode::OK,
-                ApiResponse::success(unwrap_data(data), "审批委派成功"),
-            )
-        }
-        Ok(resp) if resp.code == 404 => (
-            StatusCode::NOT_FOUND,
-            ApiResponse::not_found("审批任务不存在"),
-        ),
-        Ok(_) => internal_error("审批委派操作未成功"),
-        Err(e) => {
-            tracing::warn!("调用Workflow服务审批委派失败（降级503未接入）: {}", e);
-            let msg = e.to_string();
-            if msg.contains("404") {
-                return (
-                    StatusCode::NOT_FOUND,
-                    ApiResponse::not_found("审批任务不存在"),
-                );
+    match updated {
+        Ok(Some(_)) => {
+            let detail = sqlx::query(assert_sql(format!(
+                "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+                 LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+                 WHERE t.id = $1 AND t.deleted_at IS NULL"
+            )))
+            .bind(id)
+            .fetch_optional(&mut scope)
+            .await;
+            match detail {
+                Ok(Some(r)) => (
+                    StatusCode::OK,
+                    ApiResponse::success(r.get::<serde_json::Value, _>("item"), "审批委派成功"),
+                ),
+                Ok(None) => task_not_found(),
+                Err(e) => {
+                    tracing::error!("读取审批结果失败: {}", e);
+                    server_error("委派已完成，但读取结果失败")
+                }
             }
-            (
-                StatusCode::SERVICE_UNAVAILABLE,
-                ApiResponse::unavailable("上游服务未接入：Workflow，审批委派未执行"),
-            )
+        }
+        Ok(None) => task_not_found(),
+        Err(e) => {
+            tracing::error!("审批委派失败: {}", e);
+            server_error("审批委派失败")
         }
     }
 }
@@ -430,39 +506,71 @@ pub async fn delegate_approval_task(
     tag = "approvals"
 )]
 pub async fn get_approval_history(
-    State(auth_state): State<AuthState>,
-    State(workflow_client): State<TypedServiceClient<WorkflowApi>>,
-    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    State(db): State<Db>,
     Query(params): Query<ApprovalListParams>,
 ) -> impl IntoResponse {
-    let _user_id = match extract_user_id_from_token(&headers, &auth_state.jwt_secret) {
-        Ok(id) => id,
-        Err(_) => return unauthorized(),
+    let user_id = match Uuid::parse_str(&claims.sub) {
+        Ok(u) => u,
+        Err(_) => return bad_request("无效的用户标识"),
     };
-
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
+    let offset = (page - 1) * page_size;
 
-    let client = crate::modules::service_proxy::user_scoped_client(&workflow_client, &headers);
-
-    match client.get_my_completed_tasks(page, page_size).await {
-        Ok(result) => {
-            let items: Vec<serde_json::Value> = result.items.iter().map(map_task).collect();
-            let body = json!({ "items": items, "total": result.total });
-            (
-                StatusCode::OK,
-                ApiResponse::success(body, "获取审批历史成功"),
-            )
-        }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return server_error("数据库作用域创建失败");
+    };
+    let mut scope = match db.scope_with(txn).await {
+        Ok(s) => s,
         Err(e) => {
-            tracing::warn!("调用Workflow服务获取审批历史失败（降级空列表）: {}", e);
+            tracing::error!("创建审批历史查询作用域失败: {}", e);
+            return server_error("数据库作用域创建失败");
+        }
+    };
+
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*)::bigint FROM public.core_workflow_tasks t \
+         WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
+           AND t.status IN ('approved','rejected','completed')",
+    )
+    .bind(user_id)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {TASK_ITEM_JSON} AS item FROM public.core_workflow_tasks t \
+         LEFT JOIN public.core_workflow_instances i ON i.id = t.instance_id \
+         WHERE t.deleted_at IS NULL AND t.assignee_id = $1 \
+           AND t.status IN ('approved','rejected','completed') \
+         ORDER BY COALESCE(t.completed_at, t.updated_at) DESC LIMIT $2 OFFSET $3"
+    )))
+    .bind(user_id)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
             (
                 StatusCode::OK,
                 ApiResponse::success(
-                    json!({ "items": [], "total": 0 }),
-                    "获取审批历史成功（Workflow 服务未接入，返回空态）",
+                    json!({ "items": items, "total": total, "page": page, "page_size": page_size }),
+                    "获取审批历史成功",
                 ),
             )
+        }
+        Err(e) => {
+            tracing::error!("查询审批历史失败: {}", e);
+            server_error("查询审批历史失败")
         }
     }
 }

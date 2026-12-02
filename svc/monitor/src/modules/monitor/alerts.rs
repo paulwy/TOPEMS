@@ -310,6 +310,41 @@ pub fn create_routes() -> Router<AppState> {
         )
 }
 
+/// public.alerts 行的统一 JSON 投影（与 Alert 结构字段一一对应，timestamp 取 created_at）
+const ALERT_ITEM_JSON: &str = "jsonb_build_object('id', id, 'tenant_id', tenant_id, 'service_name', service_name, 'severity', severity, 'status', status, 'title', title, 'message', message, 'timestamp', created_at, 'acknowledged_at', acknowledged_at, 'acknowledged_by', acknowledged_by, 'resolved_at', resolved_at, 'resolved_by', resolved_by)";
+
+const ALERT_FILTER_SQL: &str = "tenant_id = $1 AND deleted_at IS NULL \
+     AND ($2::text IS NULL OR severity = ANY(string_to_array($2, ','))) \
+     AND ($3::text IS NULL OR status = ANY(string_to_array($3, ','))) \
+     AND ($4::text IS NULL OR service_name = $4)";
+
+fn assert_sql(sql: String) -> sqlx::AssertSqlSafe<String> {
+    sqlx::AssertSqlSafe(sql)
+}
+
+fn empty_scope_error() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::internal(
+        "数据库事务上下文缺失：请求事务未注入",
+        sqlx::Error::Protocol("RLS 事务缺失".into()),
+    ))
+}
+
+fn alert_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("告警不存在".to_string()))
+}
+
+fn parse_alert_ids(req: &serde_json::Value) -> Vec<Uuid> {
+    let raw = req
+        .get("ids")
+        .or_else(|| req.get("alert_ids"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    raw.iter()
+        .filter_map(|v| v.as_str().and_then(|s| Uuid::parse_str(s.trim()).ok()))
+        .collect()
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:alert:read"])),
@@ -319,123 +354,74 @@ pub fn create_routes() -> Router<AppState> {
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 pub async fn list_alerts(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<AlertQueryParams>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let page = params.page.unwrap_or(1).max(1);
-    let page_size = params.page_size.unwrap_or(20).min(100);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
+    let severity = params.severity.filter(|s| !s.trim().is_empty());
+    let status = params.status.filter(|s| !s.trim().is_empty());
+    let service_name = params.service_name.filter(|s| !s.trim().is_empty());
 
-    let alerts = vec![
-        Alert {
-            id: Uuid::new_v4(),
-            tenant_id,
-            service_name: "topems-pm".to_string(),
-            severity: "warning".to_string(),
-            status: "active".to_string(),
-            title: "服务响应缓慢".to_string(),
-            message: "topems-pm 服务平均响应时间超过 150ms，请检查".to_string(),
-            timestamp: chrono::Utc::now() - chrono::Duration::minutes(30),
-            acknowledged_at: None,
-            acknowledged_by: None,
-        },
-        Alert {
-            id: Uuid::new_v4(),
-            tenant_id,
-            service_name: "topems-crm".to_string(),
-            severity: "error".to_string(),
-            status: "resolved".to_string(),
-            title: "数据库连接异常".to_string(),
-            message: "CRM 服务数据库连接池达到上限，已自动扩容".to_string(),
-            timestamp: chrono::Utc::now() - chrono::Duration::hours(2),
-            acknowledged_at: Some(chrono::Utc::now() - chrono::Duration::hours(1)),
-            acknowledged_by: Some("admin".to_string()),
-        },
-        Alert {
-            id: Uuid::new_v4(),
-            tenant_id,
-            service_name: "topems-ai".to_string(),
-            severity: "info".to_string(),
-            status: "active".to_string(),
-            title: "模型加载完成".to_string(),
-            message: "AI 模型 v2.0 已成功加载并部署".to_string(),
-            timestamp: chrono::Utc::now() - chrono::Duration::minutes(5),
-            acknowledged_at: None,
-            acknowledged_by: None,
-        },
-        Alert {
-            id: Uuid::new_v4(),
-            tenant_id,
-            service_name: "topems-erp".to_string(),
-            severity: "critical".to_string(),
-            status: "active".to_string(),
-            title: "定时任务失败".to_string(),
-            message: "ERP 月末结账定时任务执行失败，请手动处理".to_string(),
-            timestamp: chrono::Utc::now() - chrono::Duration::hours(1),
-            acknowledged_at: None,
-            acknowledged_by: None,
-        },
-        Alert {
-            id: Uuid::new_v4(),
-            tenant_id,
-            service_name: "topems-wms".to_string(),
-            severity: "warning".to_string(),
-            status: "active".to_string(),
-            title: "库存预警".to_string(),
-            message: "物料 A001 库存低于安全库存，当前库存: 100，安全库存: 500".to_string(),
-            timestamp: chrono::Utc::now() - chrono::Duration::hours(4),
-            acknowledged_at: None,
-            acknowledged_by: None,
-        },
-    ];
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询告警列表失败", e)),
+    };
 
-    let filtered_alerts: Vec<Alert> = alerts
-        .into_iter()
-        .filter(|a| {
-            if let Some(s) = &params.severity {
-                if a.severity != *s {
-                    return false;
-                }
-            }
-            if let Some(st) = &params.status {
-                if a.status != *st {
-                    return false;
-                }
-            }
-            if let Some(sn) = &params.service_name {
-                if a.service_name != *sn {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
+    let total: i64 = sqlx::query_scalar(assert_sql(format!(
+        "SELECT COUNT(*)::bigint FROM public.alerts WHERE {ALERT_FILTER_SQL}"
+    )))
+    .bind(tenant_id)
+    .bind(&severity)
+    .bind(&status)
+    .bind(&service_name)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
 
-    let total = filtered_alerts.len() as i64;
-    let paginated: Vec<Alert> = filtered_alerts
-        .into_iter()
-        .skip(offset as usize)
-        .take(page_size as usize)
-        .collect();
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {ALERT_ITEM_JSON} AS item FROM public.alerts WHERE {ALERT_FILTER_SQL} \
+         ORDER BY created_at DESC LIMIT $5 OFFSET $6"
+    )))
+    .bind(tenant_id)
+    .bind(&severity)
+    .bind(&status)
+    .bind(&service_name)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
 
-    ApiResponse::success(
-        serde_json::json!({
-            "items": paginated,
-            "total": total,
-            "page": page,
-            "page_size": page_size
-        }),
-        "获取告警列表成功",
-    )
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size
+                }),
+                "获取告警列表成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("查询告警列表失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询告警列表失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -452,25 +438,40 @@ pub async fn list_alerts(
     ),
 )]
 pub async fn get_alert(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<Alert> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let alert = Alert {
-        id,
-        tenant_id,
-        service_name: "topems-pm".to_string(),
-        severity: "warning".to_string(),
-        status: "active".to_string(),
-        title: "服务响应缓慢".to_string(),
-        message: "topems-pm 服务平均响应时间超过 150ms，请检查".to_string(),
-        timestamp: chrono::Utc::now() - chrono::Duration::minutes(30),
-        acknowledged_at: None,
-        acknowledged_by: None,
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询告警详情失败", e)),
     };
 
-    ApiResponse::success(alert, "获取告警详情成功")
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {ALERT_ITEM_JSON} AS item FROM public.alerts \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "获取告警详情成功")
+        }
+        Ok(None) => alert_not_found(),
+        Err(e) => {
+            tracing::error!("查询告警详情失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询告警详情失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -488,39 +489,74 @@ pub async fn get_alert(
     ),
 )]
 pub async fn update_alert(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<serde_json::Value>,
-) -> ApiResponse<Alert> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let status = req
         .get("status")
         .and_then(|v| v.as_str())
-        .unwrap_or("active");
+        .map(str::to_string);
+    let title = req
+        .get("title")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let message = req
+        .get("message")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let severity = req
+        .get("severity")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    let actor = claims.username.clone();
 
-    let alert = Alert {
-        id,
-        tenant_id,
-        service_name: "topems-pm".to_string(),
-        severity: "warning".to_string(),
-        status: status.to_string(),
-        title: "服务响应缓慢".to_string(),
-        message: "topems-pm 服务平均响应时间超过 150ms，请检查".to_string(),
-        timestamp: chrono::Utc::now() - chrono::Duration::minutes(30),
-        acknowledged_at: if status == "resolved" {
-            Some(chrono::Utc::now())
-        } else {
-            None
-        },
-        acknowledged_by: if status == "resolved" {
-            Some(claims.username)
-        } else {
-            None
-        },
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新告警失败", e)),
     };
 
-    ApiResponse::success(alert, "告警状态更新成功")
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE public.alerts SET \
+           status = COALESCE($3::text, status), \
+           title = COALESCE($4::text, title), \
+           message = COALESCE($5::text, message), \
+           severity = COALESCE($6::text, severity), \
+           acknowledged_at = CASE WHEN $3::text = 'acknowledged' AND acknowledged_at IS NULL THEN NOW() ELSE acknowledged_at END, \
+           acknowledged_by = CASE WHEN $3::text = 'acknowledged' AND acknowledged_by IS NULL THEN $7::text ELSE acknowledged_by END, \
+           resolved_at = CASE WHEN $3::text = 'resolved' AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
+           resolved_by = CASE WHEN $3::text = 'resolved' AND resolved_by IS NULL THEN $7::text ELSE resolved_by END, \
+           updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {ALERT_ITEM_JSON} AS item"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(&status)
+    .bind(&title)
+    .bind(&message)
+    .bind(&severity)
+    .bind(&actor)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "告警状态更新成功")
+        }
+        Ok(None) => alert_not_found(),
+        Err(e) => {
+            tracing::error!("更新告警失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新告警失败", e))
+        }
+    }
 }
 
 // Alert Statistics
@@ -534,42 +570,132 @@ pub async fn update_alert(
     ),
 )]
 pub async fn get_alert_statistics(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-) -> ApiResponse<AlertStatistics> {
-    let stats = AlertStatistics {
-        total_alerts: 156,
-        active_alerts: 23,
-        resolved_alerts: 133,
-        critical_count: 5,
-        error_count: 8,
-        warning_count: 15,
-        info_count: 128,
-        top_services: vec![
-            ServiceAlertCount {
-                service_name: "topems-erp".to_string(),
-                alert_count: 45,
-            },
-            ServiceAlertCount {
-                service_name: "topems-crm".to_string(),
-                alert_count: 38,
-            },
-            ServiceAlertCount {
-                service_name: "topems-pm".to_string(),
-                alert_count: 29,
-            },
-            ServiceAlertCount {
-                service_name: "topems-ai".to_string(),
-                alert_count: 22,
-            },
-            ServiceAlertCount {
-                service_name: "topems-wms".to_string(),
-                alert_count: 22,
-            },
-        ],
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取告警统计失败", e)),
     };
 
-    ApiResponse::success(stats, "获取告警统计成功")
+    let row = sqlx::query(
+        "SELECT jsonb_build_object( \
+           'total', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL), \
+           'active', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active'), \
+           'acknowledged', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'acknowledged'), \
+           'resolved', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'resolved'), \
+           'suppressed', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'suppressed'), \
+           'critical', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'critical'), \
+           'error', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'error'), \
+           'warning', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'warning'), \
+           'info', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'info'), \
+           'total_alerts', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL), \
+           'active_alerts', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'active'), \
+           'resolved_alerts', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND status = 'resolved'), \
+           'critical_count', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'critical'), \
+           'error_count', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'error'), \
+           'warning_count', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'warning'), \
+           'info_count', (SELECT COUNT(*) FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND severity = 'info'), \
+           'avg_resolution_time_minutes', COALESCE((SELECT ROUND((AVG(EXTRACT(EPOCH FROM (resolved_at - created_at)) / 60.0))::numeric, 1) \
+               FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL AND resolved_at IS NOT NULL), 0), \
+           'by_service', COALESCE((SELECT jsonb_object_agg(s.service_name, s.cnt) FROM \
+               (SELECT service_name, COUNT(*) AS cnt FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY 1) s), '{}'::jsonb), \
+           'by_severity', COALESCE((SELECT jsonb_object_agg(s.severity, s.cnt) FROM \
+               (SELECT severity, COUNT(*) AS cnt FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY 1) s), '{}'::jsonb), \
+           'by_status', COALESCE((SELECT jsonb_object_agg(s.status, s.cnt) FROM \
+               (SELECT status, COUNT(*) AS cnt FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY 1) s), '{}'::jsonb), \
+           'top_services', COALESCE((SELECT jsonb_agg(jsonb_build_object('service_name', s.service_name, 'alert_count', s.cnt)) FROM \
+               (SELECT service_name, COUNT(*) AS cnt FROM public.alerts WHERE tenant_id = $1 AND deleted_at IS NULL GROUP BY 1 ORDER BY 2 DESC LIMIT 5) s), '[]'::jsonb) \
+         ) AS stats",
+    )
+    .bind(tenant_id)
+    .fetch_one(&mut scope)
+    .await;
+
+    match row {
+        Ok(r) => ApiResponse::success(r.get::<serde_json::Value, _>("stats"), "获取告警统计成功"),
+        Err(e) => {
+            tracing::error!("获取告警统计失败: {}", e);
+            ApiResponse::from(TopemsError::internal("获取告警统计失败", e))
+        }
+    }
+}
+
+/// 批量改状态（确认 / 解决），只接受真实存在的告警 ID
+#[allow(clippy::too_many_arguments)]
+async fn batch_set_alert_status(
+    state: AppState,
+    claims: Claims,
+    txn_arc: RlsTxnCell,
+    req: serde_json::Value,
+    target_status: &'static str,
+    stamp_ack: bool,
+    stamp_resolve: bool,
+    success_msg: &'static str,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let ids = parse_alert_ids(&req);
+    if ids.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "ids 不能为空或格式非法".to_string(),
+        ));
+    }
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("批量处理告警失败", e)),
+    };
+
+    let rows = sqlx::query(
+        "UPDATE public.alerts SET \
+           status = $3, \
+           acknowledged_at = CASE WHEN $4::bool AND acknowledged_at IS NULL THEN NOW() ELSE acknowledged_at END, \
+           acknowledged_by = CASE WHEN $4::bool AND acknowledged_by IS NULL THEN $5::text ELSE acknowledged_by END, \
+           resolved_at = CASE WHEN $6::bool AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
+           resolved_by = CASE WHEN $6::bool AND resolved_by IS NULL THEN $5::text ELSE resolved_by END, \
+           updated_at = NOW() \
+         WHERE tenant_id = $1 AND id = ANY($2) AND deleted_at IS NULL \
+         RETURNING id",
+    )
+    .bind(tenant_id)
+    .bind(&ids)
+    .bind(target_status)
+    .bind(stamp_ack)
+    .bind(&claims.username)
+    .bind(stamp_resolve)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let done: Vec<String> = rows
+                .iter()
+                .filter_map(|r| r.try_get::<Uuid, _>("id").ok())
+                .map(|u| u.to_string())
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "processed": done.len(),
+                    "failed": ids.len() - done.len(),
+                    "alert_ids": done
+                }),
+                success_msg,
+            )
+        }
+        Err(e) => {
+            tracing::error!("批量处理告警失败: {}", e);
+            ApiResponse::from(TopemsError::internal("批量处理告警失败", e))
+        }
+    }
 }
 
 // Batch acknowledge alerts
@@ -584,27 +710,22 @@ pub async fn get_alert_statistics(
     ),
 )]
 pub async fn acknowledge_alerts(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let alert_ids: Vec<String> = req
-        .get("alert_ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "acknowledged_count": alert_ids.len(),
-            "alert_ids": alert_ids
-        }),
+    batch_set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        req,
+        "acknowledged",
+        true,
+        false,
         "告警确认成功",
     )
+    .await
 }
 
 // Batch resolve alerts
@@ -619,27 +740,74 @@ pub async fn acknowledge_alerts(
     ),
 )]
 pub async fn resolve_alerts(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let alert_ids: Vec<String> = req
-        .get("alert_ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "resolved_count": alert_ids.len(),
-            "alert_ids": alert_ids
-        }),
+    batch_set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        req,
+        "resolved",
+        true,
+        true,
         "告警已解决",
     )
+    .await
+}
+
+/// 单条改状态（确认 / 解决 / 升级 / 忽略），返回更新后的告警
+#[allow(clippy::too_many_arguments)]
+async fn set_alert_status(
+    state: AppState,
+    claims: Claims,
+    txn_arc: RlsTxnCell,
+    id: Uuid,
+    target_status: &'static str,
+    stamp_ack: bool,
+    stamp_resolve: bool,
+    success_msg: &'static str,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("处理告警失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE public.alerts SET \
+           status = $3, \
+           acknowledged_at = CASE WHEN $4::bool AND acknowledged_at IS NULL THEN NOW() ELSE acknowledged_at END, \
+           acknowledged_by = CASE WHEN $4::bool AND acknowledged_by IS NULL THEN $5::text ELSE acknowledged_by END, \
+           resolved_at = CASE WHEN $6::bool AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
+           resolved_by = CASE WHEN $6::bool AND resolved_by IS NULL THEN $5::text ELSE resolved_by END, \
+           updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {ALERT_ITEM_JSON} AS item"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(target_status)
+    .bind(stamp_ack)
+    .bind(&claims.username)
+    .bind(stamp_resolve)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), success_msg),
+        Ok(None) => alert_not_found(),
+        Err(e) => {
+            tracing::error!("处理告警失败: {}", e);
+            ApiResponse::from(TopemsError::internal("处理告警失败", e))
+        }
+    }
 }
 
 // Single alert acknowledge（前端 acknowledgeAlert(id) → POST /alerts/{id}/acknowledge）
@@ -654,20 +822,23 @@ pub async fn resolve_alerts(
     ),
 )]
 pub async fn acknowledge_alert(
-    Extension(_claims): Extension<Claims>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-    Json(req): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let note = req.get("note").and_then(|v| v.as_str()).unwrap_or("");
-    ApiResponse::success(
-        serde_json::json!({
-            "alert_id": id,
-            "status": "acknowledged",
-            "acknowledged_at": chrono::Utc::now().to_rfc3339(),
-            "note": note
-        }),
+    set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        id,
+        "acknowledged",
+        true,
+        false,
         "告警已确认",
     )
+    .await
 }
 
 // Single alert resolve（前端 resolveAlert(id) → POST /alerts/{id}/resolve）
@@ -682,20 +853,23 @@ pub async fn acknowledge_alert(
     ),
 )]
 pub async fn resolve_alert(
-    Extension(_claims): Extension<Claims>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-    Json(req): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let reason = req.get("reason").and_then(|v| v.as_str()).unwrap_or("");
-    ApiResponse::success(
-        serde_json::json!({
-            "alert_id": id,
-            "status": "resolved",
-            "resolved_at": chrono::Utc::now().to_rfc3339(),
-            "reason": reason
-        }),
+    set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        id,
+        "resolved",
+        true,
+        true,
         "告警已解决",
     )
+    .await
 }
 
 // Single alert escalate（前端 escalateAlert(id) → POST /alerts/{id}/escalate）
@@ -710,30 +884,23 @@ pub async fn resolve_alert(
     ),
 )]
 pub async fn escalate_alert(
-    Extension(_claims): Extension<Claims>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-    Json(req): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let reason = req.get("reason").and_then(|v| v.as_str()).unwrap_or("");
-    let target_users = req
-        .get("target_users")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|u| u.as_str().map(|s| s.to_string()))
-                .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
-    ApiResponse::success(
-        serde_json::json!({
-            "alert_id": id,
-            "status": "escalated",
-            "escalated_at": chrono::Utc::now().to_rfc3339(),
-            "reason": reason,
-            "target_users": target_users
-        }),
+    set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        id,
+        "escalated",
+        false,
+        false,
         "告警已升级",
     )
+    .await
 }
 
 // Single alert dismiss（前端 dismissAlert(id) → POST /alerts/{id}/dismiss）
@@ -748,20 +915,23 @@ pub async fn escalate_alert(
     ),
 )]
 pub async fn dismiss_alert(
-    Extension(_claims): Extension<Claims>,
-    axum::extract::Path(id): axum::extract::Path<String>,
-    Json(req): Json<serde_json::Value>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let reason = req.get("reason").and_then(|v| v.as_str()).unwrap_or("");
-    ApiResponse::success(
-        serde_json::json!({
-            "alert_id": id,
-            "status": "dismissed",
-            "dismissed_at": chrono::Utc::now().to_rfc3339(),
-            "reason": reason
-        }),
+    set_alert_status(
+        state,
+        claims,
+        txn_arc,
+        id,
+        "suppressed",
+        false,
+        false,
         "告警已忽略",
     )
+    .await
 }
 
 // Alert Rules API
@@ -1093,30 +1263,104 @@ pub async fn disable_rule(
     ),
 )]
 pub async fn get_alert_history(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<Vec<AlertHistory>> {
-    let history = vec![
-        AlertHistory {
-            id: "1".to_string(),
-            alert_id: id.to_string(),
-            action: "created".to_string(),
-            performed_by: Some("system".to_string()),
-            performed_at: (chrono::Utc::now() - chrono::Duration::hours(2)).to_rfc3339(),
-            details: Some(serde_json::json!({"source": "monitoring"})),
-        },
-        AlertHistory {
-            id: "2".to_string(),
-            alert_id: id.to_string(),
-            action: "acknowledged".to_string(),
-            performed_by: Some("admin".to_string()),
-            performed_at: (chrono::Utc::now() - chrono::Duration::hours(1)).to_rfc3339(),
-            details: Some(serde_json::json!({"note": "开始调查"})),
-        },
-    ];
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取告警历史失败", e)),
+    };
 
-    ApiResponse::success(history, "获取告警历史成功")
+    let row = sqlx::query(
+        "SELECT status, created_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
+         FROM public.alerts WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let r = match row {
+        Ok(Some(r)) => r,
+        Ok(None) => return alert_not_found(),
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取告警历史失败", e)),
+    };
+
+    let mut events: Vec<serde_json::Value> = Vec::new();
+    if let Ok(created) = r.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at") {
+        events.push(serde_json::json!({
+            "id": format!("{}-created", id),
+            "alert_id": id.to_string(),
+            "action": "created",
+            "event_type": "created",
+            "performed_by": "system",
+            "created_by": "system",
+            "performed_at": created.to_rfc3339(),
+            "created_at": created.to_rfc3339(),
+            "message": "告警被创建",
+            "details": { "source": "monitoring" }
+        }));
+    }
+    if let Ok(Some(acked)) =
+        r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("acknowledged_at")
+    {
+        let by: Option<String> = r.try_get("acknowledged_by").ok();
+        events.push(serde_json::json!({
+            "id": format!("{}-acknowledged", id),
+            "alert_id": id.to_string(),
+            "action": "acknowledged",
+            "event_type": "acknowledged",
+            "performed_by": by,
+            "created_by": by,
+            "performed_at": acked.to_rfc3339(),
+            "created_at": acked.to_rfc3339(),
+            "message": "告警被确认",
+            "details": { "acknowledged_at": acked.to_rfc3339() }
+        }));
+    }
+    if let Ok(Some(resolved)) = r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("resolved_at")
+    {
+        let by: Option<String> = r.try_get("resolved_by").ok();
+        events.push(serde_json::json!({
+            "id": format!("{}-resolved", id),
+            "alert_id": id.to_string(),
+            "action": "resolved",
+            "event_type": "resolved",
+            "performed_by": by,
+            "created_by": by,
+            "performed_at": resolved.to_rfc3339(),
+            "created_at": resolved.to_rfc3339(),
+            "message": "告警被解决",
+            "details": { "resolved_at": resolved.to_rfc3339() }
+        }));
+    }
+    let status: Option<String> = r.try_get("status").ok();
+    if let Some(st) = status {
+        if !matches!(st.as_str(), "active" | "acknowledged" | "resolved") {
+            let now = chrono::Utc::now().to_rfc3339();
+            events.push(serde_json::json!({
+                "id": format!("{}-status", id),
+                "alert_id": id.to_string(),
+                "action": st,
+                "event_type": "updated",
+                "performed_by": null,
+                "created_by": null,
+                "performed_at": now,
+                "created_at": now,
+                "message": format!("当前状态：{}", st),
+                "details": { "status": st }
+            }));
+        }
+    }
+
+    ApiResponse::success(serde_json::json!(events), "获取告警历史成功")
 }
 
 #[utoipa::path(
@@ -1133,35 +1377,71 @@ pub async fn get_alert_history(
     ),
 )]
 pub async fn get_alert_timeline(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<AlertTimeline> {
-    let timeline = AlertTimeline {
-        alert_id: id.to_string(),
-        events: vec![
-            TimelineEvent {
-                timestamp: (chrono::Utc::now() - chrono::Duration::hours(2)).to_rfc3339(),
-                event_type: "alert_created".to_string(),
-                description: "告警被创建".to_string(),
-                actor: Some("system".to_string()),
-            },
-            TimelineEvent {
-                timestamp: (chrono::Utc::now() - chrono::Duration::hours(1)).to_rfc3339(),
-                event_type: "alert_acknowledged".to_string(),
-                description: "告警已被确认".to_string(),
-                actor: Some("admin".to_string()),
-            },
-            TimelineEvent {
-                timestamp: chrono::Utc::now().to_rfc3339(),
-                event_type: "escalation_triggered".to_string(),
-                description: "触发升级通知".to_string(),
-                actor: Some("system".to_string()),
-            },
-        ],
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取告警时间线失败", e)),
     };
 
-    ApiResponse::success(timeline, "获取告警时间线成功")
+    let row = sqlx::query(
+        "SELECT status, created_at, acknowledged_at, acknowledged_by, resolved_at, resolved_by \
+         FROM public.alerts WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let r = match row {
+        Ok(Some(r)) => r,
+        Ok(None) => return alert_not_found(),
+        Err(e) => return ApiResponse::from(TopemsError::internal("获取告警时间线失败", e)),
+    };
+
+    let mut events: Vec<serde_json::Value> = Vec::new();
+    if let Ok(created) = r.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at") {
+        events.push(serde_json::json!({
+            "timestamp": created.to_rfc3339(),
+            "event_type": "alert_created",
+            "description": "告警被创建",
+            "actor": "system"
+        }));
+    }
+    if let Ok(Some(acked)) =
+        r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("acknowledged_at")
+    {
+        let by: Option<String> = r.try_get("acknowledged_by").ok();
+        events.push(serde_json::json!({
+            "timestamp": acked.to_rfc3339(),
+            "event_type": "alert_acknowledged",
+            "description": "告警已被确认",
+            "actor": by
+        }));
+    }
+    if let Ok(Some(resolved)) = r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("resolved_at")
+    {
+        let by: Option<String> = r.try_get("resolved_by").ok();
+        events.push(serde_json::json!({
+            "timestamp": resolved.to_rfc3339(),
+            "event_type": "alert_resolved",
+            "description": "告警已被解决",
+            "actor": by
+        }));
+    }
+
+    ApiResponse::success(
+        serde_json::json!({ "alert_id": id.to_string(), "events": events }),
+        "获取告警时间线成功",
+    )
 }
 
 #[utoipa::path(
