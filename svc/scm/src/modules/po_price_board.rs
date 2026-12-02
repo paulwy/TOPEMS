@@ -272,7 +272,7 @@ pub(crate) async fn load_rows(
     ))
     .bind(tenant)
     .bind(days)
-    .bind(MAX_LINES as i64)
+    .bind(i64::try_from(MAX_LINES).unwrap_or(i64::MAX))
     .fetch_all(&mut *scope)
     .await?;
 
@@ -374,18 +374,22 @@ pub async fn price_board(
         let _ = t.commit().await;
     }
 
-    let total = rows.len() as i64;
-    let count = |a: PriceAction| rows.iter().filter(|r| r.next_action == a).count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let count = |a: PriceAction| {
+        i64::try_from(rows.iter().filter(|r| r.next_action == a).count()).unwrap_or(i64::MAX)
+    };
     let ok = count(PriceAction::Ok);
     let watch = count(PriceAction::Watch);
     let high = count(PriceAction::High);
     let low = count(PriceAction::Low);
     let no_baseline = count(PriceAction::NoBaseline);
     let zero = count(PriceAction::Zero);
-    let ready = rows
-        .iter()
-        .filter(|r| r.can_revise && r.avg_price.is_some())
-        .count() as i64;
+    let ready = i64::try_from(
+        rows.iter()
+            .filter(|r| r.can_revise && r.avg_price.is_some())
+            .count(),
+    )
+    .unwrap_or(i64::MAX);
     let overpay = round2(
         rows.iter()
             .filter(|r| {
@@ -782,8 +786,8 @@ pub async fn revise_batch(
         }
         results.push(out);
     }
-    let revised = results.iter().filter(|r| r.ok).count() as i64;
-    let skipped = results.len() as i64 - revised;
+    let revised = i64::try_from(results.iter().filter(|r| r.ok).count()).unwrap_or(i64::MAX);
+    let skipped = i64::try_from(results.len()).unwrap_or(i64::MAX) - revised;
     let before_amount = round2(before_amount);
     let after_amount = round2(after_amount);
     let hint = if req.dry_run {
@@ -794,7 +798,7 @@ pub async fn revise_batch(
 
     ApiResponse::success(
         ReviseSummary {
-            requested: items.len() as i64,
+            requested: i64::try_from(items.len()).unwrap_or(i64::MAX),
             revised,
             skipped,
             dry_run: req.dry_run,

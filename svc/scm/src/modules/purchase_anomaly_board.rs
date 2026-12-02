@@ -137,7 +137,8 @@ pub fn build_section(
             .then(b.amount.total_cmp(&a.amount))
             .then(b.days.unwrap_or(-1).cmp(&a.days.unwrap_or(-1)))
     });
-    let issues = items.iter().filter(|i| i.severity != "ok").count() as i64;
+    let issues =
+        i64::try_from(items.iter().filter(|i| i.severity != "ok").count()).unwrap_or(i64::MAX);
     let amount = round2(
         items
             .iter()
@@ -211,11 +212,13 @@ fn first_reason(blockers: &[String], warnings: &[String], hint: &str) -> String 
 }
 
 fn approval_items(rows: Vec<order_approval::ApprovalRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == ApprovalAction::Approve)
-        .count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let ready = i64::try_from(
+        rows.iter()
+            .filter(|r| r.next_action == ApprovalAction::Approve)
+            .count(),
+    )
+    .unwrap_or(i64::MAX);
     let mut items = Vec::with_capacity(rows.len());
     for r in &rows {
         let severity = match r.next_action {
@@ -237,8 +240,8 @@ fn approval_items(rows: Vec<order_approval::ApprovalRow>) -> (i64, i64, i64, Vec
 }
 
 fn transfer_items(rows: Vec<inbound_transfer::TransferRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
-    let ready = rows.iter().filter(|r| r.can_transfer).count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let ready = i64::try_from(rows.iter().filter(|r| r.can_transfer).count()).unwrap_or(i64::MAX);
     let mut items = Vec::with_capacity(rows.len());
     for r in &rows {
         let severity = match r.next_action {
@@ -263,8 +266,8 @@ fn transfer_items(rows: Vec<inbound_transfer::TransferRow>) -> (i64, i64, i64, V
 }
 
 fn receipt_items(rows: Vec<receipt_board::ReceiptRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
-    let ready = rows.iter().filter(|r| r.can_receive).count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let ready = i64::try_from(rows.iter().filter(|r| r.can_receive).count()).unwrap_or(i64::MAX);
     let mut items = Vec::with_capacity(rows.len());
     for r in &rows {
         let severity = match r.next_action {
@@ -286,12 +289,14 @@ fn receipt_items(rows: Vec<receipt_board::ReceiptRow>) -> (i64, i64, i64, Vec<An
 }
 
 fn reconcile_items(rows: Vec<stock_reconcile::ReconcileRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == ReconcileAction::Ok)
-        .count() as i64;
-    let pending = rows.iter().filter(|r| r.can_fix).count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let ready = i64::try_from(
+        rows.iter()
+            .filter(|r| r.next_action == ReconcileAction::Ok)
+            .count(),
+    )
+    .unwrap_or(i64::MAX);
+    let pending = i64::try_from(rows.iter().filter(|r| r.can_fix).count()).unwrap_or(i64::MAX);
     let mut items = Vec::with_capacity(rows.len());
     for r in &rows {
         let severity = match r.next_action {
@@ -313,12 +318,14 @@ fn reconcile_items(rows: Vec<stock_reconcile::ReconcileRow>) -> (i64, i64, i64, 
 }
 
 fn closure_items(rows: Vec<return_stock_closure::ClosureRow>) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == ClosureAction::Ok)
-        .count() as i64;
-    let pending = rows.iter().filter(|r| r.can_post).count() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let ready = i64::try_from(
+        rows.iter()
+            .filter(|r| r.next_action == ClosureAction::Ok)
+            .count(),
+    )
+    .unwrap_or(i64::MAX);
+    let pending = i64::try_from(rows.iter().filter(|r| r.can_post).count()).unwrap_or(i64::MAX);
     let mut items = Vec::with_capacity(rows.len());
     for r in &rows {
         let severity = match r.next_action {
@@ -391,7 +398,7 @@ fn price_items(rows: Vec<po_price_board::PriceRow>) -> (i64, i64, i64, Vec<Anoma
 fn settlement_items(
     rows: &[return_stock_closure::ClosureRow],
 ) -> (i64, i64, i64, Vec<AnomalyItem>) {
-    let total = rows.len() as i64;
+    let total = i64::try_from(rows.len()).unwrap_or(i64::MAX);
     let mut items = Vec::new();
     let mut unsettled = 0i64;
     for r in rows {
