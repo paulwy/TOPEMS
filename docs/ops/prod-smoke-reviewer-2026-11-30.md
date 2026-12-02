@@ -1228,3 +1228,105 @@ https://www.topmap.net/api/core/health → 200
 2. 850 处 `Json(error_value(...))` → `error_response`（iam 优先）
 3. `wip-backup-20261202` 与 `fix/web-follow-light-contrast` 两个分支的去留
 4. `apqp_risk_status.rs` 死文件是否永久弃用
+
+---
+
+## 22. Spec 契约漂移收敛（2026-12-02 下午）
+
+### 22.1 运行时探测：spec 说什么 vs 生产真答什么
+
+用零副作用 OPTIONS 探测（`scripts/ci/check-openapi-routes-runtime.cjs`，并发 20、超时 10s、`--dns-result-order=ipv4first` 绕开 Cloudflare 解析抖动）：
+
+```
+phantoms 283 / dead 274 / undeclared 47 / errors 1 / fresh 298   → FAIL
+```
+
+拆分：
+
+| 方向 | 条数 | 定性 |
+| --- | --- | --- |
+| 404 missing_path | 274 | portal 267 / plugins 4 / internal 2 / core 1 |
+| 401 missing_method | 9 | 方法幻影（路径在、方法不在） |
+
+- **portal 267 条**：main 12-01「C2 第三阶段删除 66 条零消费路由」后 spec 未跟。源码只剩 `svc/portal/tests/retired_routes.rs` 的退役清单，`grep adaptive-execution` 仅命中 tests 与 embedded 注释，确无实现。
+- **plugins 4 条**：`/api/plugins/{plugin_code}/*`，源码只有 `/api/plugins/info` 与 `/health`。
+- **core 1 条**：`/api/core/flow/monitor/logs/node/{id}` 是 **spec 路径写错**，真实路由（`svc/core/src/modules/flow.rs:148`）为 `/monitor/logs/node/{workflow_id}/{node_id}` 两段参数。
+- **internal 2 条**：设计如此（nginx `^~ /api/internal/` 直接 404，不对外），保留不动。
+- **9 条方法幻影**：路径真实存在，spec 多写了方法（细节见 `spec-prune-allowlist.json` 的 reason 字段，逐条带实测证据）。
+
+### 22.2 spec 裁剪与修正
+
+| 动作 | 影响 |
+| --- | --- |
+| 删 271 条死路径（portal 267 + plugins 4） | paths −271 |
+| 修正 flow 日志路径为 `{workflow_id}/{node_id}` | 参数由 1 个变 2 个 |
+| 删 9 个幻影方法 | operations −9 |
+| 清 1 个空壳 path（`generate-report` 删完方法后无内容） | paths −1 |
+
+结果：**paths 4021 → 3749，operations 5397 → 5102**（diff +496 / −9838）。
+
+对应的基线维护：
+
+- `scripts/ci/spec-prune-allowlist.json`：39 → **321 条**（271 条 path 级 + 11 条：1 条路径重命名、1 条空壳、9 条 method 级），每条带实测证据 reason。
+- `scripts/ci/spec-floor.json`：手改 **4021→3749 / 5397→5102**（`spec-floor-check.mjs --update` 用 `Math.max` 只抬不降，降地板只能手改）。
+
+### 22.3 反向发现：T145 三端点未注册 OpenApi
+
+裁剪后 coverage 门禁报 4 条新漂移，其中 3 条是 **live 有、spec 无**：
+
+```
+GET  /api/scm/purchase-anomalies/overview
+GET  /api/scm/purchase-orders/price-board
+POST /api/scm/purchase-orders/price-revise
+```
+
+根因：`ca103431e0`（T145 采购价格体检）只挂了路由，handler 缺 `#[utoipa::path]`、也没进 `svc/scm/src/modules/openapi.rs` 的 paths 列表 —— 属**代码侧缺口**，不是 spec 陈旧。
+
+补法：
+
+1. 三个 handler 补 `#[utoipa::path]`（`tag` / `params` / `responses` / `security` 权限码分别为 `scm:purchase-order:read|read|write`），可见性从私有改为 `pub`。
+2. `ReviseRequest` / `ReviseItem` 补 `#[derive(utoipa::ToSchema)]`（否则 `request_body = ReviseRequest` 编译不过：`ToSchema` / `PartialSchema` / `ComposeSchema` 三重未实现）。
+3. `openapi.rs` paths 列表在 `reject_order` 后插入 3 行。
+
+第 4 条 `GET /api/core/monitor/logs/node/{p}/{p}` 是覆盖抽取器对两段参数路径的归一 bug（spec 里实际只有修正后的 `{workflow_id}/{node_id}`），判定误报，重建基线消化。
+
+### 22.4 门禁复验
+
+```
+spec-floor-check.mjs        → OK（3752 paths / 5105 operations）
+check-openapi-coverage.cjs  → PASS（missing 0 / extra 0；白名单 missing 1039 / extra 1222）
+spec-superset-check.mjs --base origin/main → OK（丢失 0，新增 4）
+check-openapi-aggregated.cjs → 跳过（产物 2026-11-19 起不入库，属正常）
+```
+
+operation 数从 5102 回到 5105（补 3 条），paths 3749 → 3752。
+
+### 22.5 提交与部署
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | `1dde4e8ff2` fix(api): spec 与生产真实路由收敛 + 补 scm 三端点注解 |
+| 变更 | 7 文件，+1842 / −10142 |
+| 推送 | `ca103431e0..1dde4e8ff2 → main`，本地与 origin/main 已对齐 |
+| 生产同步 | `~/topems` reset 到 `1dde4e8ff` |
+| 生产构建 | b35，11m11s，备份 `bin/topems-server.bak-20261202-1354` |
+| 服务重启 | `launchctl kickstart -k gui/$(id -u)/com.topems.server`，健康 200（13:54，322,557,856 B） |
+
+生产实测（reviewer 账号，`X-Tenant-Id` 全零租户）：
+
+```
+GET  /api/scm/purchase-anomalies/overview?days=90&limit=3  → 200，sections 六类体检真实数据
+GET  /api/scm/purchase-orders/price-board?only=risk        → 200，rows 含真实 PO 行（热轧卷板 3.0mm Q235）
+POST /api/scm/purchase-orders/price-revise {items:[],dryRun:true}
+     → 400 {"message":"请指定要改价的明细"}（路由通、校验正常，空明细被拒是真行为）
+```
+
+### 22.6 结论与遗留
+
+**结论**：spec 从「描述一个不存在的系统」收敛到「描述生产真实路由」——删掉的 271 条在源码与前端调用侧双向核验为零消费，修正的 flow 路径与真实路由一致，补回的 3 条 scm 端点是真实能力缺口而非文档问题。
+
+**遗留**：
+
+1. 生产 `/api-docs/openapi.json` 仍只暴露 portal 子集（40 path / 35KB，title「TOPEMS-portal API」），聚合 spec 发布链路未接通 —— 单进程 8099 架构下 `scripts/openapi/generate.sh`（需 26 个独立端口）不可用，需另设计聚合出口。
+2. 267 条 portal 死路径的前端调用已核零消费，但若后续有外部系统按旧 spec 接入，需人工告知。
+3. 22.1 的 47 条 undeclared（live 有 / spec 无）中 44 条仍未补 —— 本轮只处理了 3 条 scm（因为有 T145 源码可直接注解），其余需逐个确认是否有 utoipa 注解基础。
