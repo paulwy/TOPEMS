@@ -145,12 +145,12 @@
    "test_leak": [],
    "indirect": [],
    "reads": [
-    "svc/lims/src/modules/statistics.rs:156 reads calibration",
-    "svc/lims/src/modules/statistics.rs:164 reads maintenance",
-    "svc/lims/src/modules/statistics.rs:172 reads disabled",
-    "svc/lims/src/modules/dashboard.rs:140 reads calibration",
-    "svc/lims/src/modules/dashboard.rs:148 reads maintenance",
-    "svc/lims/src/modules/dashboard.rs:156 reads disabled"
+    "svc/lims/src/modules/statistics.rs:139 reads calibration",
+    "svc/lims/src/modules/statistics.rs:145 reads maintenance",
+    "svc/lims/src/modules/statistics.rs:151 reads disabled",
+    "svc/lims/src/modules/dashboard.rs:126 reads calibration",
+    "svc/lims/src/modules/dashboard.rs:132 reads maintenance",
+    "svc/lims/src/modules/dashboard.rs:138 reads disabled"
    ],
    "closed": false
   },
