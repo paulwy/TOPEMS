@@ -1,4 +1,4 @@
-# 20261202001100 `bi.reports.status` CHECK 约束收紧方案（2026-12-02）
+# 20261202001200 `bi.reports.status` CHECK 约束收紧方案（2026-12-02）
 
 > 性质：只读勘查结论 + 交 scm/迁移归属批次落地的改造清单。**本轮未改迁移、未改账本、未在 prod 执行任何 DDL。**
 > 关联：`docs/audit/2026-11/遗留问题总清单-2026-11-30.md` §8.2.1 `migration-state-db` 挂账行（020 checksum 漂移）。
@@ -10,7 +10,7 @@
   1. **结构漂移**：prod CHECK 仍是 6 值，磁盘/代码期望 3 值；
   2. **账本摘要漂移**：`_sqlx_migrations.checksum` 是旧 6 值版本落库时算的 SHA-384，与当前磁盘文件摘要不符。
 - **处置分层**（两步独立，均需生产窗口，本轮只出草稿）：
-  - **A. 结构收口**：另出一条新迁移 `20261202001100`，把 prod `ck_reports_status_sc` 收紧到 3 值。**不改已应用的 020 文件字节**。
+  - **A. 结构收口**：另出一条新迁移 `20261202001200`，把 prod `ck_reports_status_sc` 收紧到 3 值。**不改已应用的 020 文件字节**。
   - **B. 账本重锚**：用 `scripts/migration/rebaseline-ledger.sh` 把 020 台账摘要重算到当前磁盘文件（不重放 DDL），消除 checksum_drift 报错。
 - **数据风险**：prod `bi.reports` 当前 **0 行**，收窄无存量违规数据；风险点在"未来合法新值被闸门挡住"，已在第四节前置核实。
 
@@ -32,14 +32,14 @@
 ## 二、为什么是新迁移，而不是回改 020
 
 - 020 已在 prod 应用成功（`success=t`，`installed_on 2026-11-30 23:00:26`）。迁移纪律：**已应用迁移不得回改字节**——回改会让重建库路径与生产账本脱节，且 sqlx 摘要比对直接阻断。
-- 正确路径是前向补丁：新版本号（> 账本 max）的新迁移描述"从旧态到新态"的差异，apply-forward 只在 prod 重放这一条；重建库则按顺序跑完 020（旧 6 值语义）再被 01100 收紧到 3 值，终态一致。
+- 正确路径是前向补丁：新版本号（> 账本 max）的新迁移描述"从旧态到新态"的差异，apply-forward 只在 prod 重放这一条；重建库则按顺序跑完 020（旧 6 值语义）再被 01200 收紧到 3 值，终态一致。
 
 ## 三、处置方案
 
 ### A. 新迁移收紧 prod 约束（DDL，生产窗口执行）
 
-版本号 `20261202001100`（段空闲，> 当前磁盘最大 `20261202001000`），文件名草稿：
-`database/migrations/20261202001100_bi_reports_status_tighten.sql`
+版本号 `20261202001200`（段空闲，> 当前磁盘最大 `20261202001100`），文件名草稿：
+`database/migrations/20261202001200_bi_reports_status_tighten.sql`
 
 要点：
 - 约束名沿用既有 `ck_reports_status_sc`（DROP IF EXISTS + ADD，幂等可重入）。
@@ -153,8 +153,8 @@ END $$;
 ### 5.2 manifest 条目草稿（`pending_forward_patches`，落地时补 `ledger_evidence`）
 
 ```yaml
-  - version: "20261202001100"
-    file: "database/migrations/20261202001100_bi_reports_status_tighten.sql"
+  - version: "20261202001200"
+    file: "database/migrations/20261202001200_bi_reports_status_tighten.sql"
     status: to_apply
     ledger_evidence: "待应用（生产窗口经 apply-forward 落地后回填：应用条数、账本行数/max/failed、约束复核结论）"
     effect: "收紧 bi.reports.status 约束 ck_reports_status_sc 到前端/代码权威 3 值 draft/published/archived，对齐 20261202000020 磁盘终态"
