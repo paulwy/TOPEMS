@@ -91,11 +91,11 @@ const GisContent: React.FC = () => {
     if (!status) return { bgcolor: 'grey.100', color: 'grey.600' };
     const s = status.toLowerCase();
     if (s.includes('active') || s.includes(t('gis.index.k7')))
-      return { bgcolor: 'success.lighter', color: 'var(--success-text)' };
+      return { bgcolor: 'success.50', color: 'var(--success-text)' };
     if (s.includes('pending') || s.includes(t('gis.index.k8')))
-      return { bgcolor: 'warning.light', color: 'var(--warning-text)' };
+      return { bgcolor: 'warning.50', color: 'var(--warning-text)' };
     if (s.includes('inactive') || s.includes(t('gis.index.k9')))
-      return { bgcolor: 'error.lighter', color: 'error.darker' };
+      return { bgcolor: 'error.50', color: 'error.700' };
     return { bgcolor: 'grey.100', color: 'grey.600' };
   };
 
@@ -417,7 +417,7 @@ const GisContent: React.FC = () => {
               (data as DevicePoint[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -449,7 +449,7 @@ const GisContent: React.FC = () => {
               (data as Pipeline[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -494,7 +494,7 @@ const GisContent: React.FC = () => {
               (data as StorageLocation[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -526,7 +526,7 @@ const GisContent: React.FC = () => {
               (data as EvidenceRecord[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -554,7 +554,7 @@ const GisContent: React.FC = () => {
               (data as FactoryMap[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -582,7 +582,7 @@ const GisContent: React.FC = () => {
               (data as BusinessLocation[]).map((item) => (
                 <tr
                   key={item.id}
-                  style={{ borderTop: '1px solid grey.200' }}
+                  style={{ borderTop: '1px solid var(--divider)' }}
                 >
                   <td
                     style={{ padding: `${designTokens.spacing.md} ${designTokens.spacing.md}px` }}
@@ -766,7 +766,7 @@ const GisContent: React.FC = () => {
                     width: 40,
                     height: 40,
                     borderRadius: 2,
-                    bgcolor: 'success.lighter',
+                    bgcolor: 'success.50',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -850,7 +850,7 @@ const GisContent: React.FC = () => {
                     width: 40,
                     height: 40,
                     borderRadius: 2,
-                    bgcolor: 'warning.light',
+                    bgcolor: 'warning.50',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

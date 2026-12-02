@@ -176,7 +176,7 @@ const LimsProcessPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, border.default 100%)`,
+          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.divider} 100%)`,
           p: 2,
         }}
       >
@@ -196,7 +196,7 @@ const LimsProcessPage: React.FC = () => {
               height: 64,
               mx: 'auto',
               mb: 3,
-              bgcolor: 'info.light',
+              bgcolor: 'info.50',
             }}
           >
             <ClipboardList

@@ -968,6 +968,17 @@ pub struct ListRulesQuery {
 
 // ==================== API 处理器: 网关编排 ====================
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["portal:orchestration:write"])),
+    path = "/api/portal/orchestration/plan",
+    request_body = CreatePlanRequest,
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "Orchestration"
+)]
 pub async fn create_plan_handler(
     State(_state): State<AppState>,
     Json(req): Json<CreatePlanRequest>,

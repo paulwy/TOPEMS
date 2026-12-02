@@ -140,7 +140,7 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
     const colors = [
       designTokens.colors.primary.dark,
       designTokens.colors.success[600],
-      'colors.orange.700',
+      '#c2410c',
       'var(--color-error-700)',
       designTokens.colors.purple['700'],
     ];
@@ -259,7 +259,7 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
           </Typography>
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Box sx={{ width: 12, height: 12, borderRadius: 2, bgcolor: 'success.700' }} />
+          <Box sx={{ width: 12, height: 12, borderRadius: 2, bgcolor: 'success.dark' }} />
           <Typography
             variant='caption'
             color='text.secondary'

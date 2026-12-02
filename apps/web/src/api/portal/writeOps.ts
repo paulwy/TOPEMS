@@ -57,7 +57,7 @@ export const portalWriteApi = {
   activateConfig: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.put('/deployment-manager/config/{id}/activate', data ?? {}),
+    apiClient.portal.post('/deployment-manager/config/{id}/activate', data ?? {}),
   rollbackConfig: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -85,9 +85,11 @@ export const portalWriteApi = {
   configureAutoRollback: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.put('/deployment-manager/rollback/{id}/auto', data ?? {}),
-  disableRollback: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.delete('/deployment-manager/rollback/{id}/disable'),
+    apiClient.portal.post('/deployment-manager/rollback/{id}/auto', data ?? {}),
+  disableRollback: async (
+    data?: Record<string, unknown>
+  ): Promise<ApiResponse<Record<string, unknown>>> =>
+    apiClient.portal.post('/deployment-manager/rollback/{id}/disable', data ?? {}),
   getRollbackStatus: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.portal.get('/deployment-manager/rollback/status'),
   createPolicy: async (
@@ -113,7 +115,7 @@ export const portalWriteApi = {
   updateServiceLoad: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.put('/ai-ops/routing/load/{id}', data ?? {}),
+    apiClient.portal.post('/ai-ops/routing/load/{id}', data ?? {}),
   createCachePolicy: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -151,7 +153,7 @@ export const portalWriteApi = {
   setBatchWindow: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.post('/subscription-manager/push/batch-window', data ?? {}),
+    apiClient.portal.put('/subscription-manager/push/batch-window', data ?? {}),
   updateAffinity: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -178,8 +180,10 @@ export const portalWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.portal.post('/streaming-processing/dedup/rule/{id}/enable', data ?? {}),
-  disableRule: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.portal.delete('/streaming-processing/dedup/rule/{id}/disable'),
+  disableRule: async (
+    data?: Record<string, unknown>
+  ): Promise<ApiResponse<Record<string, unknown>>> =>
+    apiClient.portal.post('/streaming-processing/dedup/rule/{id}/disable', data ?? {}),
   resetCounter: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

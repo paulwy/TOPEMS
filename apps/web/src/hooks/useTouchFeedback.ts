@@ -19,7 +19,7 @@ export interface TouchRipple {
 
 export function useTouchFeedback(options: TouchFeedbackOptions = {}) {
   const {
-    rippleColor = 'colors.cyber.glass.bgLight',
+    rippleColor = 'rgba(255, 255, 255, 0.06)',
     minTouchTarget = 44,
     enableLongPress = false,
     longPressDelay = 500,

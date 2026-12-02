@@ -170,7 +170,7 @@ const HrmCompanyPage: React.FC = () => {
           </Typography>
           <Typography
             variant='h5'
-            sx={{ fontWeight: 700, color: 'success.main' }}
+            sx={{ fontWeight: 700, color: 'success.700' }}
           >
             {active}
           </Typography>
@@ -206,7 +206,7 @@ const HrmCompanyPage: React.FC = () => {
           </Typography>
           <Typography
             variant='h5'
-            sx={{ fontWeight: 700, color: 'warning.main' }}
+            sx={{ fontWeight: 700, color: 'warning.700' }}
           >
             {archived}
           </Typography>

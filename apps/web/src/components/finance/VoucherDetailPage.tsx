@@ -329,7 +329,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'primary.light',
+                bgcolor: 'primary.50',
                 display: 'flex',
               }}
             >
@@ -358,7 +358,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'info.light',
+                bgcolor: 'info.50',
                 display: 'flex',
               }}
             >
@@ -387,7 +387,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'success.light',
+                bgcolor: 'success.50',
                 display: 'flex',
               }}
             >
@@ -453,7 +453,7 @@ const VoucherDetailPage: React.FC = () => {
               {t('finance.voucher_detail_page.r2')}{' '}
               <Typography
                 component='span'
-                sx={{ fontWeight: 600, color: 'success.main' }}
+                sx={{ fontWeight: 600, color: 'success.700' }}
               >
                 {formatCurrency(voucher.total_credit)}
               </Typography>
@@ -512,7 +512,7 @@ const VoucherDetailPage: React.FC = () => {
                   <TableCell
                     sx={{
                       textAlign: 'right',
-                      color: 'success.main',
+                      color: 'success.700',
                       fontWeight: 500,
                     }}
                   >
@@ -558,7 +558,7 @@ const VoucherDetailPage: React.FC = () => {
             </Typography>
             <Typography
               variant='h6'
-              sx={{ fontWeight: 'bold', color: 'success.main' }}
+              sx={{ fontWeight: 'bold', color: 'success.700' }}
             >
               {formatCurrency(voucher.total_credit)}
             </Typography>
@@ -592,7 +592,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1,
                 borderRadius: '50%',
-                bgcolor: 'success.light',
+                bgcolor: 'success.50',
                 display: 'flex',
               }}
             >
@@ -632,7 +632,7 @@ const VoucherDetailPage: React.FC = () => {
                 sx={{
                   p: 1,
                   borderRadius: '50%',
-                  bgcolor: 'info.light',
+                  bgcolor: 'info.50',
                   display: 'flex',
                 }}
               >
@@ -673,7 +673,7 @@ const VoucherDetailPage: React.FC = () => {
                 sx={{
                   p: 1,
                   borderRadius: '50%',
-                  bgcolor: 'primary.light',
+                  bgcolor: 'primary.50',
                   display: 'flex',
                 }}
               >

@@ -209,11 +209,11 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             padding: 4,
-            borderBottom: '1px solid grey.200',
+            borderBottom: '1px solid var(--divider)',
           }}
         >
           <div className={styles.il1}>
-            <FileText sx={{ width: 24, height: 24, color: 'primary.dark' }} />
+            <FileText sx={{ width: 24, height: 24, color: 'primary.700' }} />
             <h2
               style={{
                 fontSize: '18px',
@@ -269,7 +269,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
                 sx={{
                   width: 40,
                   height: 40,
-                  color: 'primary.dark',
+                  color: 'primary.700',
                   animation: 'spin 1s linear infinite',
                   marginBottom: 1.5,
                 }}
@@ -330,7 +330,7 @@ export const DocumentPreviewModal: React.FC<DocumentPreviewModalProps> = ({
         <div
           style={{
             padding: 4,
-            borderTop: '1px solid grey.200',
+            borderTop: '1px solid var(--divider)',
             backgroundColor: theme.palette.grey[50],
           }}
         >

@@ -96,7 +96,7 @@ const PmContractDetailPage: React.FC = () => {
   };
   const getMilestoneStatusSx = (status?: string) => {
     if (status === 'completed') {
-      return { bgcolor: 'success.lighter', color: theme.palette.success[800] };
+      return { bgcolor: 'success.50', color: theme.palette.success[800] };
     }
     if (status === 'pending') {
       return { bgcolor: 'warning.100', color: theme.palette.yellow[700] };
@@ -105,13 +105,13 @@ const PmContractDetailPage: React.FC = () => {
   };
   const getPaymentStatusSx = (status?: string) => {
     if (status === 'paid') {
-      return { bgcolor: 'success.lighter', color: theme.palette.success[800] };
+      return { bgcolor: 'success.50', color: theme.palette.success[800] };
     }
     if (status === 'pending') {
       return { bgcolor: 'warning.100', color: theme.palette.yellow[700] };
     }
     if (status === 'overdue') {
-      return { bgcolor: 'error.lighter', color: theme.palette.error[800] };
+      return { bgcolor: 'error.50', color: theme.palette.error[800] };
     }
     return { bgcolor: 'grey.100', color: 'grey.700' };
   };
@@ -332,7 +332,7 @@ const PmContractDetailPage: React.FC = () => {
                 <Box
                   key={milestone.id}
                   sx={{
-                    border: '1px solid grey.100',
+                    border: '1px solid var(--divider)',
                     borderRadius: 3,
                     p: 2,
                     transition: 'border-color 0.2s',
@@ -378,7 +378,7 @@ const PmContractDetailPage: React.FC = () => {
                       </Typography>
                       <Typography
                         variant='body2'
-                        sx={{ color: 'secondary.dark', mt: 0.5 }}
+                        sx={{ color: 'secondary.700', mt: 0.5 }}
                       >
                         {formatCurrency(milestone.payment_amount)}
                       </Typography>

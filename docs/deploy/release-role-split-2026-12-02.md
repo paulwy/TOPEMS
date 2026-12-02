@@ -165,3 +165,26 @@ disk-guard 的取舍：可用 <20G 才动手；只清 cargo 下载缓存（30 �
 
 > 这同时解释了 12-02 上午那次"构建跑到一半 `target/` 被删"的事故：守护作业本身是坏的，
 > 实际动手的是人工 `rm -rf`。以后磁盘压力由脚本按门限处理，不再靠人拍脑袋删目录。
+
+### 11.5 air 侧能力收口（12-02）
+
+air 上已无任何发布产物（`~/topems-release`、tar.gz 均不存在），保留与否逐项定：
+
+| 对象 | 处置 | 理由 |
+|---|---|---|
+| `scripts/release/build-release.sh`（11-14 air 版） | **加拒绝守卫**（非发布机 exit 3，已实测） | 留痕即可，绝不能再出包，否则又会两处出包、commit 错位 |
+| `docs/deploy/release-pipeline.md` | **顶部标废弃**，指向本文 | 防止有人照着"air 构建"的旧流程操作 |
+| 本文（角色切分方案） | 保留 | 决策 + 根因 + 执行记录，下一个人接手的第一入口 |
+| 安装/回滚脚本 | 不在 air 落地 | 只在 xingzhai，air 无 `install-release.sh` |
+| `~/topems-release`、包 | 已删除 | 无残留 |
+
+未提交说明：air 仓当前在特性分支 `fix/web-follow-light-contrast`（领先 46 / 落后 1083，且有大量他人未提交改动），
+上述两处收口只落在工作区、未提交，避免污染他人分支；合入 main 时随下次同步带过去。
+
+补充核对（reaper 的真实作用域）：
+
+- air 的 `net.topmap.topems-worktree-reaper` 只处理 `git worktree list` 里的工作树（有进程或 24h 内有改动则保留，
+  删除前先归档提交），**不碰普通目录**，所以 `~/topems-release` 不是它删的——那次确实是人工 `rm -rf`。
+- xingzhai 侧**没有** reaper/clean 类作业，`target/` 与 `topems-build` 不会被自动清掉；磁盘压力现在由
+  `disk-guard.sh` 按门限处理。
+- 结论：§7 "剔除 reaper 对 topems-release 的清理资格" 这一条**已失效**（air 上已无该目录），不必再改 reaper 配置。

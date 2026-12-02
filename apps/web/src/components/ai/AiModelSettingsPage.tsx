@@ -686,7 +686,7 @@ export const AiModelSettingsPage: React.FC = () => {
                 >
                   <Paper sx={{ p: 2.5, borderRadius: 3 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Avatar sx={{ bgcolor: 'success.50', color: 'success.main' }}>
+                      <Avatar sx={{ bgcolor: 'success.50', color: 'success.700' }}>
                         <TrendingUp size={22} />
                       </Avatar>
                       <Box>
@@ -713,7 +713,7 @@ export const AiModelSettingsPage: React.FC = () => {
                 >
                   <Paper sx={{ p: 2.5, borderRadius: 3 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Avatar sx={{ bgcolor: 'warning.50', color: 'warning.main' }}>
+                      <Avatar sx={{ bgcolor: 'warning.50', color: 'warning.700' }}>
                         <DollarSign size={22} />
                       </Avatar>
                       <Box>
@@ -984,7 +984,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     <ListItemIcon sx={{ minWidth: 32 }}>
                       <AlertCircle
                         size={16}
-                        style={{ color: theme.palette.warning.main }}
+                        style={{ color: theme.palette.warning[700] }}
                       />
                     </ListItemIcon>
                     <ListItemText
@@ -999,7 +999,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     <ListItemIcon sx={{ minWidth: 32 }}>
                       <AlertCircle
                         size={16}
-                        style={{ color: theme.palette.warning.main }}
+                        style={{ color: theme.palette.warning[700] }}
                       />
                     </ListItemIcon>
                     <ListItemText
@@ -1014,7 +1014,7 @@ export const AiModelSettingsPage: React.FC = () => {
                     <ListItemIcon sx={{ minWidth: 32 }}>
                       <AlertCircle
                         size={16}
-                        style={{ color: theme.palette.warning.main }}
+                        style={{ color: theme.palette.warning[700] }}
                       />
                     </ListItemIcon>
                     <ListItemText

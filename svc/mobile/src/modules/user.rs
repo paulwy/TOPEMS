@@ -187,6 +187,16 @@ pub async fn get_profile(
     __mobile_response
 }
 
+#[utoipa::path(
+    put,
+    path = "/api/mobile/user/profile",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_profile(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,

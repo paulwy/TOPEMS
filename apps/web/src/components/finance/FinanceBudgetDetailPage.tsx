@@ -172,7 +172,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
             <TrendingUp sx={{ width: 32, height: 32, color: 'warning.main', mb: 1 }} />
             <Typography
               variant='h4'
-              sx={{ fontWeight: 'bold', color: 'warning.main' }}
+              sx={{ fontWeight: 'bold', color: 'warning.700' }}
             >
               {formatCurrency(budget.usedAmount)}
             </Typography>
@@ -187,7 +187,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
             <CheckCircle2 sx={{ width: 32, height: 32, color: 'success.main', mb: 1 }} />
             <Typography
               variant='h4'
-              sx={{ fontWeight: 'bold', color: 'success.main' }}
+              sx={{ fontWeight: 'bold', color: 'success.700' }}
             >
               {formatCurrency(budget.remainingAmount)}
             </Typography>
@@ -351,7 +351,7 @@ const FinanceBudgetDetailPage: React.FC = () => {
             </Typography>
             <Typography
               variant='body2'
-              sx={{ fontWeight: 'medium', color: 'success.main' }}
+              sx={{ fontWeight: 'medium', color: 'success.700' }}
             >
               {formatCurrency(Math.max(0, budget.remainingAmount - budget.usedAmount * 0.1))}
             </Typography>

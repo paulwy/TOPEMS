@@ -30,6 +30,16 @@ pub struct UpdateSettingsRequest {
     pub settings: HashMap<String, String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["pdm:read"])),
+    path = "/api/pdm/settings/{category}",
+    params(
+        ("category" = String, Path, description = "设置分类")
+    ),
+    tag = "PDM",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_settings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
@@ -96,6 +106,16 @@ pub async fn get_settings(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["pdm:read"])),
+    path = "/api/pdm/settings/{category}",
+    params(
+        ("category" = String, Path, description = "设置分类")
+    ),
+    tag = "PDM",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_settings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,

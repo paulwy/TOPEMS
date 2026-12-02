@@ -173,7 +173,7 @@ const SampleReceivePage: React.FC = () => {
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'info.lighter',
+                  bgcolor: 'info.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
@@ -207,7 +207,7 @@ const SampleReceivePage: React.FC = () => {
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'warning.light',
+                  bgcolor: 'warning.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
@@ -241,14 +241,14 @@ const SampleReceivePage: React.FC = () => {
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'success.lighter',
+                  bgcolor: 'success.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <CheckCircle sx={{ width: 20, height: 20, color: 'success.dark' }} />
+                <CheckCircle sx={{ width: 20, height: 20, color: 'success.700' }} />
               </Box>
               <Box>
                 <Typography

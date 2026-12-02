@@ -76,7 +76,7 @@ export const materialIssueSchema: EntitySchema = {
         const statusMap: Record<string, { label: string; bg: string; color: string }> = {
           pending: {
             label: i18n.t('mes.material_issue.k12'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           approved: {
@@ -86,13 +86,13 @@ export const materialIssueSchema: EntitySchema = {
           },
           issued: {
             label: i18n.t('mes.material_issue.k14'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           cancelled: {
             label: i18n.t('mes.material_issue.k15'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
         };
         const s = statusMap[(row.status as string) || 'pending'] || {

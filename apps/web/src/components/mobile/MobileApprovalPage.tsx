@@ -326,7 +326,7 @@ const MobileApprovalPage: React.FC = () => {
       id: 'approve',
       icon: <Check className={styles.il6} />,
       label: i18n.t('mobile.mobile_approval_page.k15'),
-      color: theme.palette.success.main,
+      color: theme.palette.success[700],
       onClick: () => {},
     },
     {
@@ -402,7 +402,7 @@ const MobileApprovalPage: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  bgcolor: `${getTypeColor(selectedApproval.type)}.lighter`,
+                  bgcolor: `${getTypeColor(selectedApproval.type)}.50`,
                   color: `${getTypeColor(selectedApproval.type)}.main`,
                 }}
               >
@@ -863,7 +863,7 @@ const MobileApprovalPage: React.FC = () => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                bgcolor: `${typeColor}.lighter`,
+                                bgcolor: `${typeColor}.50`,
                                 color: `${typeColor}.main`,
                                 flexShrink: 0,
                               }}

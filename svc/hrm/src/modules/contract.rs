@@ -49,6 +49,19 @@ pub fn create_routes() -> Router<ApiState> {
 ///
 /// 尾段为探测产物（非真实资源 id），忽略之并返回与主端点一致的空分页集合；
 /// 真实前端不带尾段，走 `/contracts/expiring` 主端点。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:contract:read"])),
+    path = "/contracts/expiring/{tail}",
+    params(
+        ("tail" = String, Path, description = "tail")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "contracts"
+)]
 pub async fn list_expiring_tail(
     State(_state): State<ApiState>,
     Path(tail): Path<String>,
@@ -944,6 +957,19 @@ pub async fn get_renewal(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["hrm:contract:write"])),
+    path = "/contract-renewals/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "contracts"
+)]
 pub async fn update_renewal(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -1000,6 +1026,19 @@ pub async fn update_renewal(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["hrm:contract:write"])),
+    path = "/contract-renewals/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "contracts"
+)]
 pub async fn delete_renewal(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,

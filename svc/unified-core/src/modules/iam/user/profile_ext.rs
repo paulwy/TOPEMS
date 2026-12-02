@@ -8,10 +8,7 @@ use uuid::Uuid;
 
 use crate::modules::iam::auth::validate_password_strength;
 
-use super::models::{
-    is_valid_email, record_audit_log, resolve_user_grants, superuser_permission_codes,
-    superuser_role_names, UserResponse, UserRow,
-};
+use super::models::{is_valid_email, record_audit_log, resolve_user_grants, UserResponse, UserRow};
 
 /// GET /users/me/permissions — 返回当前用户权限（与已有 /permissions/my-permissions 不同路径）
 #[utoipa::path(
@@ -86,8 +83,11 @@ pub async fn get_my_permissions(
     // 不再硬编码 7 个 C 方言码。
     let (role_names, permission_codes): (Vec<String>, Vec<String>) = if u.is_superuser {
         (
-            superuser_role_names(&state.db).await,
-            superuser_permission_codes(&state.db).await,
+            vec!["admin".to_string(), "user".to_string()],
+            topems_shared_auth::auth::get_permissions()
+                .iter()
+                .map(|p| p.id.clone())
+                .collect(),
         )
     } else {
         resolve_user_grants(&state.db, u.id).await
@@ -151,6 +151,13 @@ pub async fn get_my_permissions(
 }
 
 /// POST /users/me/permissions/check — 检查当前用户是否有指定权限
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/permissions/check",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /iam/users/me/permissions/check"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn check_my_permission(
     State(_state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -195,6 +202,13 @@ pub async fn check_my_permission(
 }
 
 /// PUT /users/me — 更新当前用户（full_name, email）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "put /iam/users/me"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_current_user(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -320,8 +334,11 @@ pub async fn update_current_user(
                 Some(u) => {
                     let (roles, permissions) = if u.is_superuser {
                         (
-                            superuser_role_names(&state.db).await,
-                            superuser_permission_codes(&state.db).await,
+                            vec!["admin".to_string(), "user".to_string()],
+                            topems_shared_auth::auth::get_permissions()
+                                .iter()
+                                .map(|p| p.id.clone())
+                                .collect(),
                         )
                     } else {
                         resolve_user_grants(&state.db, u.id).await
@@ -390,6 +407,13 @@ pub async fn update_current_user(
 }
 
 /// POST /users/me/password — 自助改密（需校验 current_password）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/password",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /iam/users/me/password"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn change_my_password(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -587,6 +611,13 @@ pub async fn change_my_password(
 }
 
 /// POST /users/me/avatar — 更新头像
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/avatar",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /iam/users/me/avatar"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_my_avatar(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -672,8 +703,11 @@ pub async fn update_my_avatar(
                 Some(u) => {
                     let (roles, permissions) = if u.is_superuser {
                         (
-                            superuser_role_names(&state.db).await,
-                            superuser_permission_codes(&state.db).await,
+                            vec!["admin".to_string(), "user".to_string()],
+                            topems_shared_auth::auth::get_permissions()
+                                .iter()
+                                .map(|p| p.id.clone())
+                                .collect(),
                         )
                     } else {
                         resolve_user_grants(&state.db, u.id).await

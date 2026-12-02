@@ -38,19 +38,19 @@ interface LimsListResponse<T> {
 function getStatusBadge(status: string) {
   const statusColorMap: Record<string, { bg: string; color: string }> = {
     [i18n.t('pages.lims_instrument_detail_page.k0')]: {
-      bg: 'success.lighter',
-      color: 'success.dark',
+      bg: 'success.50',
+      color: 'success.700',
     },
-    [i18n.t('pages.lims_instrument_detail_page.k1')]: { bg: 'primary.100', color: 'primary.dark' },
+    [i18n.t('pages.lims_instrument_detail_page.k1')]: { bg: 'primary.100', color: 'primary.700' },
     [i18n.t('pages.lims_instrument_detail_page.k2')]: {
-      bg: 'error.lighter',
-      color: 'error.dark',
+      bg: 'error.50',
+      color: 'error.700',
     },
     [i18n.t('pages.lims_instrument_detail_page.k3')]: { bg: 'grey.100', color: 'grey.600' },
     [i18n.t('pages.lims_instrument_detail_page.k4')]: { bg: 'grey.100', color: 'grey.600' },
-    normal: { bg: 'success.lighter', color: 'success.dark' },
-    calibration: { bg: 'primary.100', color: 'primary.dark' },
-    maintenance: { bg: 'error.lighter', color: 'error.dark' },
+    normal: { bg: 'success.50', color: 'success.700' },
+    calibration: { bg: 'primary.100', color: 'primary.700' },
+    maintenance: { bg: 'error.50', color: 'error.700' },
     disabled: { bg: 'grey.100', color: 'grey.600' },
   };
   const colors = statusColorMap[status] || { bg: 'grey.100', color: 'grey.600' };
@@ -216,9 +216,9 @@ function SidebarTasks({
   const theme = useTheme();
   const taskStatusColor = (status: string) => {
     if (status === i18n.t('lims.lims_instrument_detail_page.k12') || status === 'completed')
-      return { bg: 'success.lighter', color: 'success.dark' };
+      return { bg: 'success.50', color: 'success.700' };
     if (status === i18n.t('lims.lims_instrument_detail_page.k13') || status === 'in_progress')
-      return { bg: 'primary.100', color: 'primary.dark' };
+      return { bg: 'primary.100', color: 'primary.700' };
     return { bg: 'warning.100', color: theme.palette.yellow[600] };
   };
   return (
@@ -227,7 +227,7 @@ function SidebarTasks({
         variant='subtitle1'
         sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}
       >
-        <FileText sx={{ fontSize: 20, color: 'primary.dark' }} />
+        <FileText sx={{ fontSize: 20, color: 'primary.700' }} />
         {i18n.t('pages.lims_instrument_detail_page.k6')}
       </Typography>
       {tasks.length > 0 ? (
@@ -522,7 +522,7 @@ const LimsInstrumentDetailPage: React.FC = () => {
         emptyState={{ show: !isPending && !data?.instrument }}
         onRefresh={() => refetch()}
         infoCard={{
-          avatar: <Settings sx={{ fontSize: 40, color: 'cyan.dark' }} />,
+          avatar: <Settings sx={{ fontSize: 40, color: 'cyan.700' }} />,
           title: instrument.name,
           subtitle: instrument.code,
           tags: [instrument.status, instrument.type].filter(Boolean),

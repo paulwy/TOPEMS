@@ -193,8 +193,8 @@ const AnomalyDetectionPage: React.FC = () => {
 
   // Rule update mutation
   const updateRuleMutation = useMutation({
-    mutationFn: ({ _ruleId, req }: { _ruleId: string; req: Record<string, unknown> }) =>
-      anomalyDetectionApi.updateRule(req),
+    mutationFn: ({ ruleId, req }: { ruleId: string; req: Record<string, unknown> }) =>
+      anomalyDetectionApi.updateRule(ruleId, req),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.AD_HOC.ANOMALY_RULES_BASE,
@@ -260,7 +260,7 @@ const AnomalyDetectionPage: React.FC = () => {
       critical_threshold: parseFloat(editForm.critical_threshold),
       enabled: editForm.enabled,
     };
-    updateRuleMutation.mutate({ _ruleId: editingRule.id, req });
+    updateRuleMutation.mutate({ ruleId: editingRule.id, req });
   }, [editingRule, editForm, updateRuleMutation]);
 
   const summary = useMemo(() => summaryQuery.data?.data, [summaryQuery.data]);

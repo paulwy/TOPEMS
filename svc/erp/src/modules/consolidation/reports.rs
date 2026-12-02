@@ -232,7 +232,7 @@ pub async fn export_report(Path(_report_id): Path<Uuid>) -> ApiResponse<serde_js
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/consolidation/reports/submit-report",
+    path = "/erp/consolidation/reports/{reportId}/submit",
     tag = "ConsolidationReports",
     operation_id = "submit_report",
     responses(

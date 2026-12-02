@@ -119,7 +119,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
               >
                 <polygon
                   points='0 0, 10 3.5, 0 7'
-                  fill='colors.grey.500'
+                  fill='#64748b'
                 />
               </marker>
             </defs>
@@ -129,7 +129,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
                 <path
                   key={edge.id}
                   d={path}
-                  stroke='colors.grey.500'
+                  stroke='#64748b'
                   strokeWidth={2}
                   fill='none'
                   markerEnd='url(#dag-arrowhead)'
@@ -189,7 +189,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
                   {node.isNew && (
                     <Typography
                       variant='caption'
-                      color='warning.main'
+                      color='warning.700'
                     >
                       {t('automation.automation_designer_page_components_designer_canvas.e1')}
                     </Typography>
@@ -333,7 +333,7 @@ export const DesignerCanvas: React.FC<DesignerCanvasProps> = ({
                   width={NODE_WIDTH}
                   height={NODE_HEIGHT}
                   rx={8}
-                  fill={isSelected ? theme.palette.primary.dark : 'colors.grey.500'}
+                  fill={isSelected ? theme.palette.primary.dark : '#64748b'}
                 />
               );
             })}

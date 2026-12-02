@@ -765,7 +765,7 @@ const BIAnalyticsPage = () => {
                   px: 1.25,
                   py: 0.5,
                   bgcolor: 'success.50',
-                  color: 'success.main',
+                  color: 'success.700',
                   fontWeight: 600,
                   borderRadius: 1,
                 }}
@@ -795,7 +795,7 @@ const BIAnalyticsPage = () => {
                   px: 1.25,
                   py: 0.5,
                   bgcolor: 'success.50',
-                  color: 'success.main',
+                  color: 'success.700',
                   fontWeight: 600,
                   borderRadius: 1,
                 }}

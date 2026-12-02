@@ -353,7 +353,7 @@ pub async fn export_chart(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:viz:read"])),
-    path = "/api/bi/widgets/{widget_id}/drilldown",
+    path = "/widgets/{widget_id}/drilldown",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
@@ -376,7 +376,7 @@ pub async fn get_drilldown_config(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["analytics:viz:write"])),
-    path = "/api/bi/widgets/{widget_id}/drilldown",
+    path = "/widgets/{widget_id}/drilldown",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
@@ -395,7 +395,7 @@ pub async fn update_drilldown_config(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:viz:write"])),
-    path = "/api/bi/widgets/{widget_id}/drilldown/execute",
+    path = "/widgets/{widget_id}/drilldown/execute",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
@@ -422,7 +422,7 @@ pub async fn execute_drilldown(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:viz:read"])),
-    path = "/api/bi/widgets/{widget_id}/annotations",
+    path = "/widgets/{widget_id}/annotations",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
@@ -444,7 +444,7 @@ pub async fn get_chart_annotations(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["analytics:viz:write"])),
-    path = "/api/bi/widgets/{widget_id}/annotations",
+    path = "/widgets/{widget_id}/annotations",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]
@@ -471,7 +471,7 @@ pub async fn create_chart_annotation(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["analytics:viz:read"])),
-    path = "/api/bi/widgets/{widget_id}/fullscreen",
+    path = "/widgets/{widget_id}/fullscreen",
     tag = "BI",
     responses((status = 200, description = "OK", body = serde_json::Value))
 )]

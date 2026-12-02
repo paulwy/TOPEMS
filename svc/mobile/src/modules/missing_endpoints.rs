@@ -267,6 +267,16 @@ pub async fn get_push_config(
     __mobile_response
 }
 
+#[utoipa::path(
+    put,
+    path = "/api/mobile/push/config",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_push_config(
     headers: HeaderMap,
     State(auth_state): State<topems_shared::AuthState>,

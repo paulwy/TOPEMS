@@ -281,7 +281,7 @@ const LimsSampleDetailPage: React.FC = () => {
         variant='subtitle1'
         sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1 }}
       >
-        <FileText sx={{ fontSize: 20, color: 'primary.dark' }} />
+        <FileText sx={{ fontSize: 20, color: 'primary.700' }} />
         {i18n.t('pages.lims_sample_detail_page.k8')}
       </Typography>
       {tasks.length > 0 ? (
@@ -330,7 +330,7 @@ const LimsSampleDetailPage: React.FC = () => {
                       backgroundColor:
                         task.status === 'completed' ||
                         task.status === i18n.t('pages.lims_sample_detail_page.k39')
-                          ? 'success.lighter'
+                          ? 'success.50'
                           : task.status === 'in_progress' ||
                               task.status === i18n.t('pages.lims_sample_detail_page.k40')
                             ? 'primary.100'
@@ -461,7 +461,7 @@ const LimsSampleDetailPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2,
-                bgcolor: 'success.light',
+                bgcolor: 'success.50',
                 borderRadius: 3,
               }}
             >
@@ -469,14 +469,14 @@ const LimsSampleDetailPage: React.FC = () => {
                 sx={{
                   fontSize: designTokens.typography.fontSize.scale['1.5rem'],
                   fontWeight: 700,
-                  color: 'success.dark',
+                  color: 'success.700',
                 }}
               >
                 {stats.passed}
               </Typography>
               <Typography
                 variant='caption'
-                sx={{ color: 'success.dark', mt: 0.5 }}
+                sx={{ color: 'success.700', mt: 0.5 }}
               >
                 {i18n.t('pages.lims_sample_detail_page.k11')}
               </Typography>
@@ -485,7 +485,7 @@ const LimsSampleDetailPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2,
-                bgcolor: 'error.light',
+                bgcolor: 'error.50',
                 borderRadius: 3,
               }}
             >
@@ -493,14 +493,14 @@ const LimsSampleDetailPage: React.FC = () => {
                 sx={{
                   fontSize: designTokens.typography.fontSize.scale['1.5rem'],
                   fontWeight: 700,
-                  color: 'error.dark',
+                  color: 'error.700',
                 }}
               >
                 {stats.failed}
               </Typography>
               <Typography
                 variant='caption'
-                sx={{ color: 'error.dark', mt: 0.5 }}
+                sx={{ color: 'error.700', mt: 0.5 }}
               >
                 {i18n.t('pages.lims_sample_detail_page.k12')}
               </Typography>
@@ -509,7 +509,7 @@ const LimsSampleDetailPage: React.FC = () => {
               sx={{
                 textAlign: 'center',
                 p: 2,
-                bgcolor: 'warning.lighter',
+                bgcolor: 'warning.50',
                 borderRadius: 3,
               }}
             >
@@ -563,7 +563,7 @@ const LimsSampleDetailPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, grey.100 100%)`,
+          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.grey[100]} 100%)`,
         }}
       >
         <div className={styles.il1}>
@@ -594,7 +594,7 @@ const LimsSampleDetailPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, grey.100 100%)`,
+          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.grey[100]} 100%)`,
         }}
       >
         <div className={styles.il2}>

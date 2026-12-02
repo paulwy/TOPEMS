@@ -22,6 +22,7 @@ import {
   CircleDot,
 } from 'lucide-react';
 import { Box, Typography, Button, Paper, Chip, useTheme, useMediaQuery } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 
 import { useTranslation } from 'react-i18next';
@@ -98,13 +99,16 @@ const QuickAction: React.FC<QuickActionProps> = ({ label, icon, color, onClick, 
           width: 56,
           height: 56,
           borderRadius: 2,
-          bgcolor: `${color}.light`,
+          bgcolor: alpha(colorMap[color as keyof typeof colorMap], 0.14),
+          color:
+            theme.palette.mode === 'dark'
+              ? theme.palette[color as 'primary'].light
+              : colorMap[color as keyof typeof colorMap],
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           mx: 'auto',
           mb: 2,
-          color: colorMap[color],
         }}
       >
         {icon}
@@ -169,7 +173,7 @@ const RecentItem: React.FC<RecentItemProps> = ({ title, description, status, typ
           width: 36,
           height: 36,
           borderRadius: 1,
-          bgcolor: 'primary.light',
+          bgcolor: 'primary.50',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -534,7 +538,7 @@ export const AiDashboardPage: React.FC = () => {
         title: t('ai.dashboard.feature.summary_title'),
         description: t('ai.dashboard.feature.summary_desc'),
         icon: <FileText />,
-        color: theme.palette.info.main,
+        color: theme.palette.info[700],
         stats: [
           { label: t('ai.dashboard.feature.stat_support_format'), value: '10+' },
           { label: t('ai.dashboard.feature.stat_process_speed'), value: '<30s' },
@@ -549,7 +553,7 @@ export const AiDashboardPage: React.FC = () => {
         title: t('ai.dashboard.feature.code_title'),
         description: t('ai.dashboard.feature.code_desc'),
         icon: <Code />,
-        color: theme.palette.success.main,
+        color: theme.palette.success[700],
         stats: [
           { label: t('ai.dashboard.feature.stat_support_language'), value: '20+' },
           {

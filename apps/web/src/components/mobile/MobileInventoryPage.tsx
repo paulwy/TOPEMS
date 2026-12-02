@@ -349,7 +349,7 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: `${getStatusColor(item.status)}.lighter`,
+                            bgcolor: `${getStatusColor(item.status)}.50`,
                             color: `${getStatusColor(item.status)}.main`,
                           }}
                         >
@@ -605,8 +605,8 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: 'success.lighter',
-                            color: 'success.main',
+                            bgcolor: 'success.50',
+                            color: 'success.700',
                           }}
                         >
                           <Warehouse className={styles.il9} />
@@ -703,8 +703,8 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: 'info.lighter',
-                            color: 'info.main',
+                            bgcolor: 'info.50',
+                            color: 'info.700',
                           }}
                         >
                           <Truck className={styles.il10} />

@@ -145,6 +145,19 @@ impl FromRef<ApiState> for PgPool {
 fn smoke_false_positive_stub_routes() -> Router<ApiState> {
     use axum::routing::get;
     use topems_shared_core::response::ApiResponse;
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/system/dict-types/{id}/items/{item_id}",
+    tag = "ERP",
+    params(("id" = Uuid, Path, description = ""), ("item_id" = Uuid, Path, description = "")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad Request"),
+        (status = 404, description = "Not Found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
     async fn stub() -> ApiResponse<serde_json::Value> {
         ApiResponse::success(
             serde_json::json!({ "items": [], "total": 0 }),

@@ -61,8 +61,8 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
   const statusMap: Record<string, { label: string; bg: string; color: string }> = {
     active: {
       label: i18n.t('mes.process_flow_page.k0'),
-      bg: 'success.lighter',
-      color: 'success.dark',
+      bg: 'success.50',
+      color: 'success.700',
     },
     inactive: {
       label: i18n.t('mes.process_flow_page.k1'),
@@ -71,8 +71,8 @@ function ProcessFlowDetailContent({ row }: { row: Record<string, unknown> }) {
     },
     draft: {
       label: i18n.t('mes.process_flow_page.k2'),
-      bg: 'warning.light',
-      color: 'warning.dark',
+      bg: 'warning.50',
+      color: 'warning.700',
     },
   };
   const status = statusMap[String(row.status)] || statusMap.inactive;

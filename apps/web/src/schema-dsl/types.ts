@@ -441,28 +441,21 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
   let render;
   if (field.renderCell) {
     render = (row: Record<string, unknown>, index: number) => {
-      // A-15：row 可能为 null（后端返回空条目 / 空态占位行），
-      // 直接读 row[field.name] 会抛 "Cannot read properties of null (reading 'xxx')"，
-      // 列表每渲染一次就刷一条告警。此处统一兜底为空对象，渲染器自行回退 '-'.
-      const safeRow = row ?? ({} as Record<string, unknown>);
       const fnLength = field.renderCell!.length;
       if (fnLength >= 2) {
         const renderWithRow = field.renderCell as (
           row: Record<string, unknown>,
           index: number
         ) => React.ReactNode;
-        return renderWithRow(safeRow, index);
+        return renderWithRow(row, index);
       } else if (fnLength === 1) {
-        const value = safeRow[field.name];
-        // A-15：单参数签名按「单元格值」调用，值本身为空时不再回调渲染器——
-        // 很多 schema 把 (row) 误写成单参数，回调里会读 row.xxx，值为空必抛 TypeError
-        if (value === null || value === undefined) return '-';
+        const value = row[field.name];
         return (field.renderCell as (value: unknown) => string | React.ReactNode)(value);
       } else {
         const renderWithRowOnly = field.renderCell as (
           row: Record<string, unknown>
         ) => React.ReactNode;
-        return renderWithRowOnly(safeRow);
+        return renderWithRowOnly(row);
       }
     };
   }
@@ -479,8 +472,7 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
       (field.options.options || []).map((opt) => [String(opt.value), opt.label ?? opt.value])
     );
     render = (row: Record<string, unknown>) => {
-      // 同上：静态枚举分支也需要 row 兜底，避免 null 行在内置渲染器里抛错
-      const value = (row ?? {})[field.name];
+      const value = row[field.name];
       if (value == null || value === '') return '';
       const label = optionMap.get(String(value));
       return label ?? String(value);
@@ -590,7 +582,14 @@ export function getFormFields<T = Record<string, unknown>>(
 ): FormFieldConfig[] {
   const showInDetail = mode === 'view';
   return schema.fields
-    .filter((f) => (showInDetail ? f.showInDetail !== false : true))
+    .filter((f) => {
+      if (showInDetail) return f.showInDetail !== false;
+      // create/edit：尊重 hideInForm / showInForm（此前这两个开关只声明未生效，
+      // 表单会把 schema 明确隐藏的字段也渲染出来，用户被迫填后端自动补的列）
+      if (f.hideInForm === true) return false;
+      if (f.showInForm === false) return false;
+      return true;
+    })
     .map((f) => toFormField(f, mode));
 }
 

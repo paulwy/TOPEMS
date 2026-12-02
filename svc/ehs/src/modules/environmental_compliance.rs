@@ -64,7 +64,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/environmental-compliance/assessments",
-            get(list_evaluations).post(create_evaluation),
+            get(list_assessments).post(create_evaluation),
         )
         .route(
             "/environmental-compliance/evaluations/{id}",
@@ -1274,6 +1274,22 @@ pub struct AssessmentQuery {
     pub status: Option<String>,
 }
 
+/// GET /environmental-compliance/assessments —— 前端合规评估列表入口（与 /evaluations 同源）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_assessments(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Query(q): Query<AssessmentQuery>,
+) -> ApiResponse<Vec<ComplianceAssessment>> {
+    list_evaluations(State(state), Extension(claims), headers, Query(q)).await
+}
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["ehs:read"])),
@@ -1281,6 +1297,7 @@ pub struct AssessmentQuery {
     tag = "ehs",
     responses((status = 200, description = "OK")),
 )]
+
 pub async fn list_evaluations(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

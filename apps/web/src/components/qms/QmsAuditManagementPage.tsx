@@ -72,7 +72,7 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ width: 20, height: 20, color: 'primary.dark' }} />
+              <FileText sx={{ width: 20, height: 20, color: 'primary.700' }} />
             </Box>
             <Box>
               <Typography
@@ -108,7 +108,7 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ width: 20, height: 20, color: 'secondary.dark' }} />
+              <FileText sx={{ width: 20, height: 20, color: 'secondary.700' }} />
             </Box>
             <Box>
               <Typography
@@ -137,14 +137,14 @@ function AuditStatsCards({ rows }: { rows: AuditPlan[] }) {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'success.lighter',
+                bgcolor: 'success.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <CheckCircle sx={{ width: 20, height: 20, color: 'success.dark' }} />
+              <CheckCircle sx={{ width: 20, height: 20, color: 'success.700' }} />
             </Box>
             <Box>
               <Typography

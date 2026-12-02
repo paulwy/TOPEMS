@@ -53,7 +53,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'primary.light',
+              bgcolor: 'primary.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
@@ -88,7 +88,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'warning.main' }}
+              sx={{ fontWeight: 700, color: 'warning.700' }}
             >
               {
                 reports.filter(
@@ -101,7 +101,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'warning.light',
+              bgcolor: 'warning.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
@@ -136,7 +136,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'info.main' }}
+              sx={{ fontWeight: 700, color: 'info.700' }}
             >
               {
                 reports.filter(
@@ -149,7 +149,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'info.light',
+              bgcolor: 'info.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
@@ -184,7 +184,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'success.main' }}
+              sx={{ fontWeight: 700, color: 'success.700' }}
             >
               {
                 reports.filter(
@@ -197,7 +197,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'success.light',
+              bgcolor: 'success.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',

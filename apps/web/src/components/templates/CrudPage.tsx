@@ -1068,15 +1068,10 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 fields={schema.fields as SchemaField[]}
                 values={wizardValues}
                 onChange={setWizardValues}
-                onComplete={async () => {
-                  // A-09：await 真实结果，失败时不关弹窗、保留输入
-                  try {
-                    await createMutation.mutateAsync(wizardValues as Partial<T>);
-                    setCreateOpen(false);
-                    setWizardValues({});
-                  } catch {
-                    // 错误提示由 createMutation.onError 统一 toast
-                  }
+                onComplete={() => {
+                  createMutation.mutate(wizardValues as Partial<T>);
+                  setCreateOpen(false);
+                  setWizardValues({});
                 }}
                 onCancel={() => {
                   setCreateOpen(false);
@@ -1095,7 +1090,6 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   submitLabel={t('common.create', i18n.t('components.crud_page.k28'))}
                   resetLabel={t('common.cancel', i18n.t('components.crud_page.k29'))}
                   showReset
-                  isSubmitting={createMutation.isPending}
                   onSubmitSuccess={() => setCreateOpen(false)}
                   onReset={() => setCreateOpen(false)}
                   onFieldChange={(_name, _value, values) => {
@@ -1103,9 +1097,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     const combinedValues = { ...values, ...wizardValues };
-                    // A-08/A-09：必须 await —— 失败时异常回抛给 FormBuilder，
-                    // 弹窗保持打开、已填内容不丢；同时在请求期间禁用提交按钮。
-                    await createMutation.mutateAsync(combinedValues as Partial<T>);
+                    createMutation.mutate(combinedValues as Partial<T>);
                   }}
                 />
                 {hasNestedTables &&
@@ -1150,16 +1142,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 onChange={setWizardValues}
                 onComplete={() => {
                   const id = String(editTarget[idField]);
-                  // A-09：与新建一致，按真实结果决定是否关闭
-                  void updateMutation
-                    .mutateAsync({ id, data: wizardValues as Partial<T> })
-                    .then(() => {
-                      setEditTarget(null);
-                      setWizardValues({});
-                    })
-                    .catch(() => {
-                      // 错误提示由 updateMutation.onError 统一 toast
-                    });
+                  updateMutation.mutate({ id, data: wizardValues as Partial<T> });
+                  setEditTarget(null);
+                  setWizardValues({});
                 }}
                 onCancel={() => {
                   setEditTarget(null);
@@ -1179,7 +1164,6 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   submitLabel={t('common.save', i18n.t('components.crud_page.k31'))}
                   resetLabel={t('common.cancel', i18n.t('components.crud_page.k32'))}
                   showReset
-                  isSubmitting={updateMutation.isPending}
                   onSubmitSuccess={() => setEditTarget(null)}
                   onReset={() => setEditTarget(null)}
                   onFieldChange={(_name, _value, values) => {
@@ -1188,7 +1172,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   onSubmit={async (values) => {
                     const id = String(editTarget[idField]);
                     const combinedValues = { ...values, ...wizardValues };
-                    await updateMutation.mutateAsync({ id, data: combinedValues as Partial<T> });
+                    updateMutation.mutate({ id, data: combinedValues as Partial<T> });
                   }}
                 />
                 {hasNestedTables &&
@@ -1260,15 +1244,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           </DialogTitle>
           <DialogContent>
             <Box sx={{ py: 1 }}>
-              {(() => {
-                // 带上实体名与记录标识（W5/A-12）：能取到 id 就用带对象名的话术，
-                // 否则退回通用文案，避免弹窗只剩“消息”这类跨模块默认词
-                const raw = deleteTarget[idField];
-                const name = raw ? `${schema.title} ${String(raw)}` : '';
-                return name
-                  ? t('common.confirm_delete_named', { name })
-                  : t('common.confirm_delete_message', i18n.t('components.crud_page.k36'));
-              })()}
+              {t('common.confirm_delete_message', i18n.t('components.crud_page.k36'))}
             </Box>
           </DialogContent>
           <DialogActions>

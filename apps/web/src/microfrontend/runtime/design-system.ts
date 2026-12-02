@@ -119,7 +119,7 @@ export const PRESET_TOKENS: DesignToken[] = [
   },
   {
     name: 'secondary-light',
-    value: 'colors.cyan.300',
+    value: '#67e8f9',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.k4'),
@@ -172,7 +172,7 @@ export const PRESET_TOKENS: DesignToken[] = [
   },
   {
     name: 'gray-100',
-    value: 'colors.grey.100',
+    value: '#f1f5f9',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.100_11'),
@@ -200,28 +200,28 @@ export const PRESET_TOKENS: DesignToken[] = [
   },
   {
     name: 'gray-500',
-    value: 'colors.grey.500',
+    value: '#64748b',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.500_15'),
   },
   {
     name: 'gray-600',
-    value: 'colors.grey.600',
+    value: '#475569',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.600_16'),
   },
   {
     name: 'gray-700',
-    value: 'colors.grey.700',
+    value: '#334155',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.700_17'),
   },
   {
     name: 'gray-800',
-    value: 'colors.grey.800',
+    value: '#1e293b',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.800_18'),
@@ -265,7 +265,7 @@ export const PRESET_TOKENS: DesignToken[] = [
   },
   {
     name: 'text-secondary',
-    value: 'colors.grey.500',
+    value: '#64748b',
     type: TokenType.COLOR,
     category: 'color',
     description: i18n.t('microfrontend.design-system.k24'),
@@ -604,7 +604,7 @@ export const LIGHT_THEME: ThemeConfig = {
   background: 'primary.contrastText',
   text_colors: {
     primary: designTokens.colors.grey[900],
-    secondary: 'colors.grey.500',
+    secondary: '#64748b',
     disabled: `${designTokens.colors.grey['400']}`,
   },
   component_overrides: {},
@@ -619,7 +619,7 @@ export const DARK_THEME: ThemeConfig = {
   text_colors: {
     primary: designTokens.colors.grey[50],
     secondary: `${designTokens.colors.grey['400']}`,
-    disabled: 'colors.grey.600',
+    disabled: '#475569',
   },
   component_overrides: {},
 };

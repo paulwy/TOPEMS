@@ -4,6 +4,7 @@ import { LayoutTemplate, Plus, Play, Edit, Trash2 } from 'lucide-react';
 import type { ReportTemplate, ReportTypeInfo } from '@/api/report';
 import { getReportTypeName } from '@/components/report/ReportPageUtils';
 import i18n from '@/i18n';
+import { semanticTileSx } from '@/theme/semanticTile';
 
 interface TemplateListProps {
   templates: ReportTemplate[];
@@ -109,8 +110,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                         label={template.category}
                         size='small'
                         sx={{
-                          bgcolor: 'primary.light',
-                          color: 'primary.main',
+                          ...semanticTileSx('primary', 0.14),
                           borderRadius: '50%',
                         }}
                       />
@@ -159,7 +159,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       startIcon={<Play sx={{ width: 16, height: 16 }} />}
                       sx={{
                         color: 'primary.main',
-                        '&:hover': { bgcolor: 'primary.light' },
+                        '&:hover': { bgcolor: 'primary.50' },
                         borderRadius: 3,
                       }}
                     >
@@ -170,8 +170,8 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       size='small'
                       startIcon={<Edit sx={{ width: 16, height: 16 }} />}
                       sx={{
-                        color: 'info.main',
-                        '&:hover': { bgcolor: 'info.light' },
+                        color: 'info.700',
+                        '&:hover': { bgcolor: 'info.50' },
                         borderRadius: 3,
                       }}
                     >
@@ -182,7 +182,7 @@ const TemplateList: React.FC<TemplateListProps> = ({
                       size='small'
                       sx={{
                         color: 'error.main',
-                        '&:hover': { bgcolor: 'error.light' },
+                        '&:hover': { bgcolor: 'error.50' },
                         borderRadius: 3,
                         p: 1,
                         minWidth: 'auto',

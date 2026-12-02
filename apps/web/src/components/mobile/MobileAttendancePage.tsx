@@ -20,6 +20,7 @@ import {
   DialogActions,
   MenuItem,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -516,7 +517,10 @@ const MobileAttendancePage: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      bgcolor: 'action.disabledBackground',
+                      bgcolor:
+                        todayStatus === 'not_checked_in' || todayStatus === 'checked_in'
+                          ? alpha(theme.palette.primary.main, 0.12)
+                          : 'action.disabledBackground',
                       cursor: checkingIn ? 'not-allowed' : 'pointer',
                       transition: 'transform 0.2s',
                       '&:active': {
@@ -531,7 +535,15 @@ const MobileAttendancePage: React.FC = () => {
                       }
                     }}
                   >
-                    <Box sx={{ textAlign: 'center' }}>
+                    <Box
+                      sx={{
+                        textAlign: 'center',
+                        color:
+                          todayStatus === 'not_checked_in' || todayStatus === 'checked_in'
+                            ? 'primary.main'
+                            : 'text.secondary',
+                      }}
+                    >
                       <CalendarCheck
                         style={{
                           width: 40,
@@ -669,7 +681,7 @@ const MobileAttendancePage: React.FC = () => {
                       <Box sx={{ flex: 1, textAlign: 'center' }}>
                         <Typography
                           variant='h6'
-                          sx={{ fontWeight: 700, color: 'warning.main', mb: 0.5 }}
+                          sx={{ fontWeight: 700, color: 'warning.700', mb: 0.5 }}
                         >
                           {attendanceStats?.late_days_this_month || 0}
                         </Typography>
@@ -683,7 +695,7 @@ const MobileAttendancePage: React.FC = () => {
                       <Box sx={{ flex: 1, textAlign: 'center' }}>
                         <Typography
                           variant='h6'
-                          sx={{ fontWeight: 700, color: 'success.main', mb: 0.5 }}
+                          sx={{ fontWeight: 700, color: 'success.700', mb: 0.5 }}
                         >
                           {attendanceStats?.total_work_hours || 0}h
                         </Typography>
@@ -717,7 +729,7 @@ const MobileAttendancePage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: `${getStatusColor(record.status)}.lighter`,
+                            bgcolor: `${getStatusColor(record.status)}.50`,
                             color: `${getStatusColor(record.status)}.main`,
                           }}
                         >

@@ -34,7 +34,7 @@ const getTypeLabels = (): Record<LogType, string> => ({
 const LEVEL_COLORS: Record<LogLevel, { bg: string; color: string; border: string }> = {
   error: { bg: 'error.100', color: 'var(--error-text)', border: ct.error.light },
   warn: { bg: ct.orange[100], color: 'warning.600', border: ct.orange[300] },
-  info: { bg: 'primary.100', color: 'primary.dark', border: ct.primary[300] },
+  info: { bg: 'primary.100', color: 'primary.700', border: ct.primary[300] },
   debug: { bg: 'grey.100', color: 'text.secondary', border: ct.grey[300] },
 };
 
@@ -95,7 +95,7 @@ const highlightText = (text: string, keyword: string): React.ReactNode => {
       {text.slice(0, index)}
       <Box
         component='span'
-        sx={{ bgcolor: 'warning.light', px: 0.25, borderRadius: 0.5 }}
+        sx={{ bgcolor: 'warning.50', px: 0.25, borderRadius: 0.5 }}
       >
         {text.slice(index, index + keyword.length)}
       </Box>
@@ -152,7 +152,7 @@ const getLogFields = (): SchemaField[] => [
             width: 24,
             height: 24,
             borderRadius: '50%',
-            bgcolor: 'primary.light',
+            bgcolor: 'primary.50',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -447,7 +447,7 @@ export const getLogSchema = (): EntitySchema => {
                           width: 20,
                           height: 20,
                           borderRadius: '50%',
-                          bgcolor: 'primary.light',
+                          bgcolor: 'primary.50',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',

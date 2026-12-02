@@ -135,18 +135,18 @@ export const materialRequirementSchema: EntitySchema = {
         const priorityMap: Record<string, { label: string; bg: string; color: string }> = {
           urgent: {
             label: i18n.t('mes.material_requirement.k19'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
           high: {
             label: i18n.t('mes.material_requirement.k20'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           normal: {
             label: i18n.t('mes.material_requirement.k21'),
             bg: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
           },
           low: {
             label: i18n.t('mes.material_requirement.k22'),
@@ -189,22 +189,22 @@ export const materialRequirementSchema: EntitySchema = {
           confirmed: {
             label: i18n.t('mes.material_requirement.k30'),
             bg: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
           },
           released: {
             label: i18n.t('mes.material_requirement.k31'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           completed: {
             label: i18n.t('mes.material_requirement.k32'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           cancelled: {
             label: i18n.t('mes.material_requirement.k33'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
         };
         const s = statusMap[(row.status as string) || 'draft'] || {

@@ -4,9 +4,7 @@ use axum::{extract::State, Json};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 
-use super::models::{
-    resolve_user_grants, superuser_permission_codes, superuser_role_names, UserResponse, UserRow,
-};
+use super::models::{resolve_user_grants, UserResponse, UserRow};
 
 /// D2 U2 环3（决策 C）：用户偏好主数据本地化到 unified-core IAM 域（`core.user_preferences`）。
 ///
@@ -15,6 +13,13 @@ use super::models::{
 /// 本地化后：偏好读写直读本库，**停掉 portal 不影响偏好接口**（无任何对 portal 的运行时调用）；
 /// portal 侧偏好接口改为只读代理本服务（见 svc/portal/src/modules/preferences.rs）。
 /// 表结构由迁移链权威创建（C-1 已移除运行时自建表，迁移权威唯一仲裁）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/preferences",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/users/me/preferences"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_preferences(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -91,6 +96,13 @@ pub async fn get_preferences(
     }))
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/preferences",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "put /iam/users/me/preferences"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_preferences(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -174,6 +186,13 @@ pub async fn update_preferences(
     }))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/users/me"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_current_user(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -225,12 +244,15 @@ pub async fn get_current_user(
 
     match user {
         Some(u) => {
-            // 超管返回 DB 全量权限目录（与 roles/batch 超管分支同口径），不再走 shared-auth
-            // 内存目录占位；非超管实时 JOIN 规范化授权表。
+            // P0-4：超管返回全量目录（保持原行为）；非超管改为实时 JOIN 规范化授权表，
+            // 不再硬编码 7 个 C 方言码。
             let (roles, permissions) = if u.is_superuser {
                 (
-                    superuser_role_names(&state.db).await,
-                    superuser_permission_codes(&state.db).await,
+                    vec!["admin".to_string(), "user".to_string()],
+                    topems_shared_auth::auth::get_permissions()
+                        .iter()
+                        .map(|p| p.id.clone())
+                        .collect(),
                 )
             } else {
                 resolve_user_grants(&state.db, u.id).await

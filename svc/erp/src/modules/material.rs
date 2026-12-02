@@ -440,7 +440,7 @@ pub struct MaterialImportResult {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/materials/import",
+    path = "/materials/import",
     tag = "ERP",
     responses(
         (status = 200, description = "导入完成", body = ApiResponse<MaterialImportResult>),

@@ -14,10 +14,7 @@ use uuid::Uuid;
 use crate::modules::iam::auth::validate_password_strength;
 use crate::modules::iam::tenant_scope::{self, IamScope, UserTarget};
 
-use super::models::{
-    is_valid_email, record_audit_log, superuser_permission_codes, superuser_role_names,
-    ListUsersParams, UserResponse, UserRow,
-};
+use super::models::{is_valid_email, record_audit_log, ListUsersParams, UserResponse, UserRow};
 
 #[utoipa::path(
     get,
@@ -133,41 +130,24 @@ pub async fn list_users(
                 m
             });
 
-            // 对称批量查真实权限码（关联表规范化授权），替代原先非超管硬编码占位方言码。
-            let real_permissions: std::collections::HashMap<uuid::Uuid, Vec<String>> =
-                sqlx::query_as::<_, (uuid::Uuid, String)>(
-                    "SELECT ur.user_id, p.code FROM public.core_user_roles ur
-                 JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                 JOIN public.core_permissions p ON p.id = rp.permission_id
-                 WHERE ur.user_id = ANY($1) ORDER BY ur.user_id, p.code",
-                )
-                .bind(&user_ids)
-                .fetch_all(&mut scope)
-                .await
-                .unwrap_or_default()
-                .into_iter()
-                .fold(std::collections::HashMap::new(), |mut m, (uid, code)| {
-                    m.entry(uid).or_default().push(code);
-                    m
-                });
-
-            // 超管回显 DB 全量目录（一次预取，闭包内复用），不再走 shared-auth 内存目录占位。
-            let superuser_codes = superuser_permission_codes(&state.db).await;
-            let superuser_roles = superuser_role_names(&state.db).await;
-
             let user_responses: Vec<UserResponse> = users
                 .into_iter()
                 .map(|u| {
                     let roles = if u.is_superuser {
-                        superuser_roles.clone()
+                        let mut r = real_roles.get(&u.id).cloned().unwrap_or_default();
+                        r.push("admin".to_string());
+                        r
                     } else {
                         real_roles.get(&u.id).cloned().unwrap_or_default()
                     };
 
                     let permissions = if u.is_superuser {
-                        superuser_codes.clone()
+                        topems_shared_auth::auth::get_permissions()
+                            .iter()
+                            .map(|p| p.id.clone())
+                            .collect()
                     } else {
-                        real_permissions.get(&u.id).cloned().unwrap_or_default()
+                        vec!["iam:users_read".to_string()]
                     };
 
                     UserResponse {
@@ -547,6 +527,16 @@ pub async fn create_user(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /iam/users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -640,28 +630,21 @@ pub async fn get_user(
             .await
             .unwrap_or_default();
 
-            // 对称查真实权限码（关联表规范化授权），替代非超管硬编码占位方言码。
-            let real_permissions: Vec<String> = sqlx::query_scalar::<_, String>(
-                "SELECT DISTINCT p.code FROM public.core_user_roles ur
-                 JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
-                 JOIN public.core_permissions p ON p.id = rp.permission_id
-                 WHERE ur.user_id = $1 ORDER BY p.code",
-            )
-            .bind(u.id)
-            .fetch_all(&mut rls_scope)
-            .await
-            .unwrap_or_default();
-
             let roles = if u.is_superuser {
-                superuser_role_names(&state.db).await
+                let mut r = real_roles;
+                r.push("admin".to_string());
+                r
             } else {
                 real_roles
             };
 
             let permissions = if u.is_superuser {
-                superuser_permission_codes(&state.db).await
+                topems_shared_auth::auth::get_permissions()
+                    .iter()
+                    .map(|p| p.id.clone())
+                    .collect()
             } else {
-                real_permissions
+                vec!["iam:users_read".to_string()]
             };
 
             let user_response = UserResponse {
@@ -702,6 +685,16 @@ pub async fn get_user(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /iam/users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -900,6 +893,16 @@ pub async fn update_user(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /iam/users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,

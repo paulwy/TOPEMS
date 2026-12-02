@@ -235,6 +235,13 @@ pub struct CheckResourcePermissionRequest {
     pub action: String,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/permissions/check-resource",
+    tag = "Core-IAM",
+    responses((status = 200, description = "Core permissions/check-resource POST"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn check_resource_permission(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -394,6 +401,13 @@ async fn check_user_resource_permission(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/me/permissions",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/users/me/permissions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_my_permissions(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

@@ -10,6 +10,26 @@
 # =====================================================================
 set -euo pipefail
 
+# =====================================================================
+# [2026-12-02] 发布机已迁至 xingzhai，本脚本在 air 侧作废。
+# 角色切分见 docs/deploy/release-role-split-2026-12-02.md：
+#   xingzhai 出包（/Users/xingzhai/topems/scripts/release/build-release.sh）
+#   air 只做开发与代码评审，不再构建发布产物（避免两处出包、commit 错位与磁盘浪费）。
+# 此处保留文件仅为留痕；在非发布机上直接拒绝执行。
+# =====================================================================
+if [ ! -d /Users/xingzhai/topems ]; then
+  cat >&2 <<'MSG'
+[拒绝] 本机不是发布机（air 已退出发布链路）。
+出包请在 xingzhai 执行：
+  /Users/xingzhai/topems/scripts/release/build-release.sh
+安装与回滚：
+  /Users/xingzhai/topems/scripts/release/install-release.sh <pkg.tar.gz>
+角色与根因说明：docs/deploy/release-role-split-2026-12-02.md
+MSG
+  exit 3
+fi
+
+
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${1:-$HOME/topems-release}"
 mkdir -p "$OUT"

@@ -275,7 +275,7 @@ const DataAssetCatalogPage: React.FC = () => {
               ) : (
                 <Typography
                   variant='h4'
-                  sx={{ fontWeight: 700, color: 'success.main' }}
+                  sx={{ fontWeight: 700, color: 'success.700' }}
                 >
                   {dashboard?.active_assets ?? 0}
                 </Typography>
@@ -299,7 +299,7 @@ const DataAssetCatalogPage: React.FC = () => {
               ) : (
                 <Typography
                   variant='h4'
-                  sx={{ fontWeight: 700, color: 'warning.main' }}
+                  sx={{ fontWeight: 700, color: 'warning.700' }}
                 >
                   {dashboard?.deprecated_assets ?? 0}
                 </Typography>

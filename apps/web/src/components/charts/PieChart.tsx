@@ -15,7 +15,7 @@ const DEFAULT_COLORS = [
   'warning.main', // Amber (warning)
   'error.main', // Red (error)
   'secondary.main', // Violet
-  'colors.cyan.500', // Cyan
+  '#06b6d4', // Cyan
   designTokens.colors.pink.main, // Pink
   designTokens.colors.neon.lime[500], // Lime
 ];

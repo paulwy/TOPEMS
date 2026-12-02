@@ -41,10 +41,10 @@ const occupationalDiseaseAdapter: CrudApiAdapter<OccupationalDiseaseCase> = {
 };
 
 const statusColorMap: Record<string, { bg: string; color: string }> = {
-  suspected: { bg: 'warning.lighter', color: 'warning.dark' },
-  confirmed: { bg: 'error.lighter', color: 'error.dark' },
-  recovered: { bg: 'success.lighter', color: 'success.dark' },
-  chronic: { bg: 'info.lighter', color: 'info.dark' },
+  suspected: { bg: 'warning.50', color: 'warning.700' },
+  confirmed: { bg: 'error.50', color: 'error.700' },
+  recovered: { bg: 'success.50', color: 'success.700' },
+  chronic: { bg: 'info.50', color: 'info.700' },
   deceased: { bg: 'grey.100', color: 'text.secondary' },
 };
 
@@ -57,10 +57,10 @@ const statusLabelMap: Record<string, string> = {
 };
 
 const severityColorMap: Record<string, { bg: string; color: string }> = {
-  mild: { bg: 'success.lighter', color: 'success.dark' },
-  moderate: { bg: 'warning.lighter', color: 'warning.dark' },
-  severe: { bg: 'error.lighter', color: 'error.dark' },
-  fatal: { bg: 'error.light', color: 'error.darker' },
+  mild: { bg: 'success.50', color: 'success.700' },
+  moderate: { bg: 'warning.50', color: 'warning.700' },
+  severe: { bg: 'error.50', color: 'error.700' },
+  fatal: { bg: 'error.50', color: 'error.700' },
 };
 
 const severityLabelMap: Record<string, string> = {
@@ -118,14 +118,14 @@ const EhsOccupationalDiseasePage: React.FC = () => {
         mb: 3,
       }}
     >
-      <Card sx={{ bgcolor: 'error.light' }}>
+      <Card sx={{ bgcolor: 'error.50' }}>
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'error.lighter',
+                bgcolor: 'error.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
@@ -168,7 +168,7 @@ const EhsOccupationalDiseasePage: React.FC = () => {
                 justifyContent: 'center',
               }}
             >
-              <CalendarCheck sx={{ width: 20, height: 20, color: 'primary.dark' }} />
+              <CalendarCheck sx={{ width: 20, height: 20, color: 'primary.700' }} />
             </Box>
             <Box>
               <Typography
@@ -233,14 +233,14 @@ const EhsOccupationalDiseasePage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'error.lighter',
+                bgcolor: 'error.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <ClipboardList sx={{ width: 20, height: 20, color: 'error.dark' }} />
+              <ClipboardList sx={{ width: 20, height: 20, color: 'error.700' }} />
             </Box>
             <Box>
               <Typography

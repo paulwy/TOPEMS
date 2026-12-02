@@ -113,23 +113,23 @@ export const productionRecordSchema: EntitySchema = {
         const statusMap: Record<string, { label: string; bg: string; color: string }> = {
           pending: {
             label: i18n.t('mes.production_record.k15'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           in_progress: {
             label: i18n.t('mes.production_record.k16'),
             bg: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
           },
           completed: {
             label: i18n.t('mes.production_record.k17'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           cancelled: {
             label: i18n.t('mes.production_record.k18'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
         };
         const s = statusMap[(row.status as string) || 'pending'] || {

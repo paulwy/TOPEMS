@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { FileCheck, ClipboardCheck, AlertTriangle, Shield } from 'lucide-react';
 
@@ -42,28 +43,28 @@ function StatsCards({ stats }: { stats: ComplianceStats }) {
   const cards = [
     {
       icon: <FileCheck sx={{ width: 20, height: 20, color: theme.palette.success.dark }} />,
-      iconBg: 'success.lighter',
+      iconBg: 'success.50',
       label: i18n.t('ehs.compliance_page.k0'),
       value: stats.totalRegulations,
       accentColor: 'success',
     },
     {
       icon: <Shield sx={{ width: 20, height: 20, color: theme.palette.primary.dark }} />,
-      iconBg: 'primary.lighter',
+      iconBg: 'primary.50',
       label: i18n.t('ehs.compliance_page.k1'),
       value: stats.effectiveRegulations,
       accentColor: 'primary',
     },
     {
       icon: <ClipboardCheck sx={{ width: 20, height: 20, color: theme.palette.warning.dark }} />,
-      iconBg: 'warning.lighter',
+      iconBg: 'warning.50',
       label: i18n.t('ehs.compliance_page.k2'),
       value: stats.completedAssessments,
       accentColor: 'warning',
     },
     {
       icon: <AlertTriangle sx={{ width: 20, height: 20, color: theme.palette.info.dark }} />,
-      iconBg: 'info.lighter',
+      iconBg: 'info.50',
       label: i18n.t('ehs.compliance_page.k3'),
       value: stats.validPermits,
       accentColor: 'info',
@@ -82,7 +83,14 @@ function StatsCards({ stats }: { stats: ComplianceStats }) {
       {cards.map((card) => (
         <Card
           key={card.label}
-          sx={{ bgcolor: `${card.accentColor}.light` }}
+          sx={{
+            bgcolor: alpha(
+              (theme.palette as unknown as Record<string, { main: string }>)[card.accentColor]
+                ?.main ?? theme.palette.primary.main,
+              0.06
+            ),
+            border: `1px solid ${alpha(theme.palette.divider, 0.9)}`,
+          }}
         >
           <CardContent sx={{ p: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>

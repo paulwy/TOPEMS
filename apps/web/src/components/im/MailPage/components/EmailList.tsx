@@ -491,7 +491,7 @@ const EmailList: React.FC<EmailListProps> = ({
                             {copiedId === `email-${email.id}` ? (
                               <Check
                                 size={16}
-                                color='success.dark'
+                                color='success.700'
                               />
                             ) : (
                               <Copy size={16} />
@@ -511,8 +511,8 @@ const EmailList: React.FC<EmailListProps> = ({
                               size='small'
                               onClick={() => openResendEmailDialog(email.id)}
                               sx={{
-                                color: 'success.main',
-                                '&:hover': { color: 'success.dark' },
+                                color: 'success.700',
+                                '&:hover': { color: 'success.700' },
                               }}
                               title={t('im.email_list.k9')}
                             >
@@ -524,7 +524,7 @@ const EmailList: React.FC<EmailListProps> = ({
                             size='small'
                             sx={{
                               color: 'error.main',
-                              '&:hover': { color: 'error.dark' },
+                              '&:hover': { color: 'error.700' },
                             }}
                             onClick={() => openDeleteEmailDialog(email.id)}
                             title={t('im.email_list.k10')}

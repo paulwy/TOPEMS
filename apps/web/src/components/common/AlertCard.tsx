@@ -143,7 +143,7 @@ interface AlertCardProps {
 const LEVEL_CONFIG = {
   success: {
     icon: CheckCircle,
-    color: 'success.dark',
+    color: 'success.700',
     bgColor: 'success.light',
     borderColor: 'success.light',
     titleColor: 'success.800',
@@ -152,7 +152,7 @@ const LEVEL_CONFIG = {
   },
   warning: {
     icon: AlertTriangle,
-    color: 'warning.main',
+    color: 'warning.700',
     bgColor: 'warning.light',
     borderColor: 'warning.light',
     titleColor: 'warning.800',
@@ -165,7 +165,7 @@ const LEVEL_CONFIG = {
     bgColor: 'error.light',
     borderColor: 'error.light',
     titleColor: 'error.800',
-    messageColor: 'error.darker',
+    messageColor: 'error.700',
     alertColor: 'error' as const,
   },
   info: {

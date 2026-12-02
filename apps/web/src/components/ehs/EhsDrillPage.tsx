@@ -51,9 +51,9 @@ const drillAdapter: CrudApiAdapter<DrillRecord> = {
 };
 
 const statusColorMap: Record<string, { bg: string; color: string }> = {
-  planned: { bg: 'info.lighter', color: 'info.dark' },
-  in_progress: { bg: 'warning.lighter', color: 'warning.dark' },
-  completed: { bg: 'success.lighter', color: 'success.dark' },
+  planned: { bg: 'info.50', color: 'info.700' },
+  in_progress: { bg: 'warning.50', color: 'warning.700' },
+  completed: { bg: 'success.50', color: 'success.700' },
 };
 
 const statusLabelMap: Record<string, string> = {
@@ -103,21 +103,21 @@ const EhsDrillPage: React.FC = () => {
         mb: 3,
       }}
     >
-      <Card sx={{ bgcolor: 'warning.light' }}>
+      <Card sx={{ bgcolor: 'warning.50' }}>
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'warning.lighter',
+                bgcolor: 'warning.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Clock sx={{ width: 20, height: 20, color: 'warning.dark' }} />
+              <Clock sx={{ width: 20, height: 20, color: 'warning.700' }} />
             </Box>
             <Box>
               <Typography
@@ -146,14 +146,14 @@ const EhsDrillPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'success.lighter',
+                bgcolor: 'success.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Activity sx={{ width: 20, height: 20, color: 'success.dark' }} />
+              <Activity sx={{ width: 20, height: 20, color: 'success.700' }} />
             </Box>
             <Box>
               <Typography
@@ -182,14 +182,14 @@ const EhsDrillPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'info.lighter',
+                bgcolor: 'info.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <AlertCircle sx={{ width: 20, height: 20, color: 'info.dark' }} />
+              <AlertCircle sx={{ width: 20, height: 20, color: 'info.700' }} />
             </Box>
             <Box>
               <Typography
