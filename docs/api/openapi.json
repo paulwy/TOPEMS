@@ -171851,6 +171851,365 @@
           }
         ]
       }
+    },
+    "/api/portal/announcements/pinned": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "_doc_portal_announcements_pinned",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/announcements/pinned"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/announcements/{id}/pin": {
+      "post": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "_doc_portal_announcements_pin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/portal/announcements/{id}/pin"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/monitoring/logs": {
+      "get": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "_doc_portal_monitoring_logs",
+        "responses": {
+          "200": {
+            "description": "get /api/portal/monitoring/logs"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/portal/navigation/pinned/reorder": {
+      "put": {
+        "tags": [
+          "Portal"
+        ],
+        "operationId": "_doc_portal_navigation_pinned_reorder",
+        "responses": {
+          "200": {
+            "description": "put /api/portal/navigation/pinned/reorder"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ehs/occupational-health/exam-plans": {
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_plans_list",
+        "responses": {
+          "200": {
+            "description": "get /api/ehs/occupational-health/exam-plans"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_plans_create",
+        "responses": {
+          "200": {
+            "description": "post /api/ehs/occupational-health/exam-plans"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ehs/occupational-health/exam-plans/{id}": {
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_plans_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/ehs/occupational-health/exam-plans/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_plans_update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "put /api/ehs/occupational-health/exam-plans/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_plans_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "delete /api/ehs/occupational-health/exam-plans/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ehs/occupational-health/exam-records": {
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_records_list",
+        "responses": {
+          "200": {
+            "description": "get /api/ehs/occupational-health/exam-records"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_records_create",
+        "responses": {
+          "200": {
+            "description": "post /api/ehs/occupational-health/exam-records"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/ehs/occupational-health/exam-records/{id}": {
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_records_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/ehs/occupational-health/exam-records/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_records_update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "put /api/ehs/occupational-health/exam-records/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "_doc_ehs_exam_records_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "delete /api/ehs/occupational-health/exam-records/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
