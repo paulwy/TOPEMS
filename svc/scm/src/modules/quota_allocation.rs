@@ -230,50 +230,36 @@ pub struct MaterialInfo {
     pub unit: Option<String>,
 }
 
-/// 物料主数据（`scm.materials`）：编码是分单的入口，名称/单位/规格要按主数据落库，
+/// 物料主数据（`master_data.materials`）：编码是分单的入口，名称/单位/规格要按主数据落库，
 /// 否则采购明细里会出现"供应商自己的供应名"，下游对不上账。
+///
+/// 2026-12-02：原先先查 `scm.materials` 镜像表，该表已被
+/// 20261119110000_drop_dead_tables_batch2 归档删除（archive 副本 0 行），
+/// 旧写法每次调用都白跑一条 42P01 再被 `.ok()` 吞掉；现直接查权威表，失败留 warn。
 async fn load_material(
     conn: &mut sqlx::PgConnection,
     material_code: &str,
-    tenant_bind: Uuid,
+    _tenant_bind: Uuid,
 ) -> Option<MaterialInfo> {
-    let local = sqlx::query(only_own_schema_query!(
-        "scm",
+    let row = match sqlx::query(only_own_schema_query!(
+        "master_data",
         r#"
         SELECT material_name, specification, unit
-        FROM scm.materials
-        WHERE material_code = $1 AND tenant_id = $2::uuid
+        FROM master_data.materials
+        WHERE material_code = $1
         "#
     ))
     .bind(material_code)
-    .bind(tenant_bind)
     .fetch_optional(&mut *conn)
     .await
-    .ok()
-    .flatten();
-
-    let row = match local {
-        Some(row) => Some(row),
-        None => {
-            // 物料主数据归 master-data 服务管，SCM 侧可能还没有镜像行；能读到就用，
-            // 读不到（无权限/schema 未建）不报错，回退到供应商物料上的供应名称。
-            sqlx::query(only_own_schema_query!(
-                "master_data",
-                r#"
-                SELECT material_name, specification, unit
-                FROM master_data.materials
-                WHERE material_code = $1
-                "#
-            ))
-            .bind(material_code)
-            .fetch_optional(&mut *conn)
-            .await
-            .unwrap_or_else(|e| {
-                tracing::debug!("读取物料主数据失败，回退供应名称: {}", e);
-                None
-            })
+    {
+        Ok(row) => row?,
+        Err(e) => {
+            // 读不到（无权限/表未建）不阻断分单，回退到供应商物料上的供应名称，但要留痕
+            tracing::warn!(error = %e, material_code, "读取物料主数据失败，回退供应商供应名称");
+            return None;
         }
-    }?;
+    };
 
     Some(MaterialInfo {
         material_name: row.try_get("material_name").unwrap_or_default(),
