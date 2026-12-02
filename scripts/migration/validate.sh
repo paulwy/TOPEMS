@@ -456,12 +456,16 @@ if $CHECKSUM_OK; then
     log_ok "Checksums verified / updated at $CHECKSUM_FILE"
   fi
 else
-  log_err "Checksum mismatch or missing migrations detected"
+  # 写模式：文件刚按磁盘内容重写过，漂移已自行消解——列出改了什么，但不判失败。
+  # （此前写模式会把「已经修好」也判成 ERR/exit 1，开发者看到红却不知道其实已修复。）
+  (( CHECK_ONLY == 0 )) || log_err "Checksum mismatch or missing migrations detected"
   for f in "${CHECKSUM_ERRORS[@]}"; do
     echo "  - $f"
   done
   if (( CHECK_ONLY == 1 )); then
     echo "  只读模式未改写文件；确认改动无误后去掉 --check 运行一次，把新 checksum 登记进 $CHECKSUM_FILE"
+  else
+    log_ok "已按磁盘内容重写 ${CHECKSUM_FILE}（上述 ${#CHECKSUM_ERRORS[@]} 处漂移已登记/清理）"
   fi
 fi
 
