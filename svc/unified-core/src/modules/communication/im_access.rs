@@ -27,8 +27,17 @@ pub trait ImAccessChecker: Send + Sync {
 }
 
 /// 内部端点响应体（只取成员标识，不透传成员名单 / 角色以外字段）。
+///
+/// 兼容两种返回：内部端点直出裸体 `{ "member": bool }`，或走统一 REST 信封
+/// `{ "data": { "member": bool } }`；成员标识优先取顶层，回落 `data.member`。
 #[derive(Debug, Deserialize)]
 struct AccessResponse {
+    member: Option<bool>,
+    data: Option<AccessData>,
+}
+
+#[derive(Debug, Deserialize)]
+struct AccessData {
     member: Option<bool>,
 }
 
@@ -96,7 +105,10 @@ impl ImAccessChecker for HttpImAccessChecker {
         }
 
         match resp.json::<AccessResponse>().await {
-            Ok(body) => body.member.unwrap_or(false),
+            Ok(body) => body
+                .member
+                .or_else(|| body.data.and_then(|d| d.member))
+                .unwrap_or(false),
             Err(e) => {
                 tracing::warn!("IM 房间成员校验响应解析失败: {}", e);
                 false
