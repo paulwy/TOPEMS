@@ -522,7 +522,7 @@ async fn convert_one(state: &ApiState, tenant: Uuid, id: &str, dry_run: bool) ->
         };
     }
 
-    let items = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+    let items: i64 = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
         "scm",
         "SELECT COUNT(*) FROM scm.purchase_requisition_items \
          WHERE requisition_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"
@@ -531,7 +531,17 @@ async fn convert_one(state: &ApiState, tenant: Uuid, id: &str, dry_run: bool) ->
     .bind(tenant)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(n) => n,
+        // 计数失败不得静默成 0——否则会报「没有明细行」而跳过转单，掩盖真实故障
+        Err(e) => {
+            tracing::warn!(error = %e, requisition_id = %rid, "统计申请单明细行失败");
+            return ConvertOutcome {
+                reason: "统计申请单明细行失败，未转单".to_string(),
+                ..base
+            };
+        }
+    };
     if items <= 0 {
         return ConvertOutcome {
             reason: "没有明细行，转出来是空壳订单".to_string(),

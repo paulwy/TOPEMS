@@ -1887,7 +1887,7 @@ pub(crate) async fn load_requisition_order(
     requisition_id: Uuid,
     tenant_id: Uuid,
 ) -> Option<serde_json::Value> {
-    let row = sqlx::query_as::<_, (Uuid, String, String, Option<f64>, Option<Uuid>)>(
+    let row = match sqlx::query_as::<_, (Uuid, String, String, Option<f64>, Option<Uuid>)>(
         only_own_schema_query!(
             "scm",
             "SELECT id, po_no, status, total_amount::float8, requisition_id \
@@ -1900,8 +1900,14 @@ pub(crate) async fn load_requisition_order(
     .bind(tenant_id)
     .fetch_optional(&mut *txn)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(row) => row,
+        // 读失败不得静默成「没有已有订单」——那会让转单逻辑再建一张重复采购订单
+        Err(e) => {
+            tracing::warn!(error = %e, requisition_id = %requisition_id, "读取申请单已有采购订单失败，按未找到处理");
+            None
+        }
+    };
 
     row.map(|(id, po_no, status, total_amount, requisition_id)| {
         serde_json::json!({
