@@ -306,8 +306,8 @@ modules:
     api_prefixes: [/api/core, /api/crm, /api/erp, /api/finance, /api/hrm]
     services: [crm, erp, finance, hrm, unified-core]
     schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
-    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, payment-records, payments, payroll-slips, period, periods, production-orders, quality-v51, receivables, sagas, sales-collections, setup, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.suppliers, erp.vouchers, finance.accounting_subjects, finance.expenses]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, payment-records, payments, payroll-slips, period, periods, production-orders, quality-v51, receivables, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
   - name: finance
     route_prefix: /finance
     api_dirs: [finance, hrm]
@@ -379,7 +379,7 @@ modules:
     services: [unified-core]
     schemas: [hrm, public]
     primary_tables: [public.schema_registry, public.tenants]
-    unmatched_resources: [automation, doc, flow, iam, kg-v53, lineage-v52, master-data, mdm, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, mdm-v66, menu, menus, quality-v51, subscriptions, system]
+    unmatched_resources: [automation, doc, flow, iam, kg-v53, lineage-v52, mdm, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, mdm-v66, menu, menus, quality-v51, subscriptions, supplier-categories, suppliers, system]
   - name: mes
     route_prefix: /mes
     api_dirs: [mes]
@@ -487,7 +487,7 @@ modules:
     services: [scm]
     schemas: [erp, master_data, public, scm, shared, wms]
     primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, master-data, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: srm
     route_prefix: /srm
     api_dirs: [master-data, srm]
@@ -496,7 +496,7 @@ modules:
     services: [srm]
     schemas: [master_data, public, shared, srm]
     primary_tables: [master_data.schema_registry, public.schema_registry, srm.biddings, srm.bids, srm.inquiries, srm.purchase_orders, srm.quotations, srm.scoring_dimensions, srm.tenders, master_data.mdm_v60_lineage_edges]
-    unmatched_resources: [bid-comparisons, kg-v53, lineage-v52, master-data, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, performance, quality-v51, supplier-portal]
+    unmatched_resources: [bid-comparisons, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, performance, quality-v51, supplier-portal]
   - name: ticket
     route_prefix: /ticket
     api_dirs: [ticket]
@@ -523,7 +523,7 @@ modules:
     services: [scm, wms]
     schemas: [erp, master_data, public, scm, shared, wms]
     primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, master-data, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: workflow
     route_prefix: /workflow
     api_dirs: [workflow]

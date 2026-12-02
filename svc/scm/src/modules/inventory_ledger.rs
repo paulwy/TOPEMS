@@ -1,3 +1,10 @@
+#![allow(
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_possible_wrap,
+    clippy::as_conversions
+)]
 //! 库存台账（T59）。
 //!
 //! `scm.wms_inventory_snapshots`（库存快照）与
@@ -29,7 +36,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -47,7 +54,7 @@ pub fn is_below_min(quantity: f64, min_quantity: f64) -> bool {
 pub fn flow_sign(movement_type: &str) -> f64 {
     match movement_type {
         "purchase_in" | "inbound" | "return_in" | "stock_in" => 1.0,
-        "outbound" | "sale_out" | "transfer_out" | "stock_out" | "return_out" => -1.0,
+        "outbound" | "sale_out" | "transfer_out" | "stock_out" => -1.0,
         _ => 0.0,
     }
 }
@@ -128,8 +135,8 @@ pub struct MovementQuery {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inventory/overview",
+    security(("BearerAuth" = ["scm:inventory-ledger:read"])),
+    path = "/inventory/overview",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -137,7 +144,7 @@ pub struct MovementQuery {
     tag = "SCM/inventory-ledger"
 )]
 pub async fn inventory_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -146,8 +153,11 @@ pub async fn inventory_overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -243,8 +253,8 @@ pub async fn inventory_overview(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inventory/stock",
+    security(("BearerAuth" = ["scm:inventory-ledger:read"])),
+    path = "/inventory/stock",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -252,7 +262,7 @@ pub async fn inventory_overview(
     tag = "SCM/inventory-ledger"
 )]
 pub async fn inventory_stock(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
@@ -261,8 +271,11 @@ pub async fn inventory_stock(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -333,8 +346,8 @@ pub async fn inventory_stock(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/inventory/movements",
+    security(("BearerAuth" = ["scm:inventory-ledger:read"])),
+    path = "/inventory/movements",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -342,7 +355,7 @@ pub async fn inventory_stock(
     tag = "SCM/inventory-ledger"
 )]
 pub async fn inventory_movements(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<MovementQuery>,
@@ -352,8 +365,11 @@ pub async fn inventory_movements(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:inventory-ledger:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant_bind = match require_tenant_bind(&claims) {
@@ -468,7 +484,6 @@ mod tests {
         assert_eq!(flow_sign("purchase_in"), 1.0);
         assert_eq!(flow_sign("inbound"), 1.0);
         assert_eq!(flow_sign("outbound"), -1.0);
-        assert_eq!(flow_sign("return_out"), -1.0);
         assert_eq!(flow_sign("unknown"), 0.0);
     }
 

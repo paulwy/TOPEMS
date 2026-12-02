@@ -81,11 +81,23 @@ export default function SupplierReadinessDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <ClipboardCheck size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.readiness.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -121,7 +133,10 @@ export default function SupplierReadinessDialog({
                 <Alert severity={board.summary.blocked > 0 ? 'warning' : 'success'}>
                   {board.hint}
                 </Alert>
-                <Stack direction='row' spacing={1}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                >
                   <Chip
                     size='small'
                     label={t('scm.readiness.k3', { n: board.summary.ready })}
@@ -146,7 +161,10 @@ export default function SupplierReadinessDialog({
                   />
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -163,17 +181,26 @@ export default function SupplierReadinessDialog({
                       {board.rows.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={7}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.readiness.k16')}
                             </Typography>
                           </TableCell>
                         </TableRow>
                       ) : (
                         board.rows.map((r) => (
-                          <TableRow key={r.supplierId} hover>
+                          <TableRow
+                            key={r.supplierId}
+                            hover
+                          >
                             <TableCell>
                               <Typography variant='body2'>{r.supplierName}</Typography>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.supplierNo || '-'}
                                 {r.fromAdmission ? ` · ${t('scm.readiness.k17')}` : ''}
                               </Typography>

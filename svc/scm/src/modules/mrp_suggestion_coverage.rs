@@ -33,7 +33,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 数量容差：numeric(18,4) 下 0.00005 以内算相等。
 const QTY_EPSILON: f64 = 0.00005;
@@ -324,25 +324,29 @@ async fn compute_coverage(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp-suggestions/coverage",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /mrp-suggestions/coverage"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:mrp:read"])),
+    path = "/mrp-suggestions/coverage",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/mrp"
 )]
 pub async fn coverage_overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<CoverageOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -362,26 +366,29 @@ pub async fn coverage_overview(
 /// 现算一遍并把结论写回建议行（列表可直接展示，不必每次现算）。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp-suggestions/coverage/refresh",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /mrp-suggestions/coverage/refresh"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp-suggestions/coverage/refresh",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/mrp"
 )]
 pub async fn coverage_refresh(
-    State(state): State<ApiState>,
+    State(__state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<CoverageOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -451,30 +458,31 @@ pub struct WriteOffResult {
 /// 只允许「完全覆盖」的单子核销 —— 部分覆盖说明缺口还在，核销了就会少买。
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp-suggestions/{id}/write-off",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /mrp-suggestions/{id}/write-off"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp-suggestions/{id}/write-off",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/mrp"
 )]
 pub async fn write_off_suggestion(
-    State(state): State<ApiState>,
+    State(__state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<WriteOffResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

@@ -19,7 +19,7 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { RefreshCw, FileCheck, FileSignature } from 'lucide-react';
+import { RefreshCw, FileCheck } from 'lucide-react';
 import { contractCoverageApi } from '@/api/scm/contractCoverage';
 import type { CoverageAdvice, CoverageBoard } from '@/api/scm/contractCoverage';
 import { useTranslation } from 'react-i18next';
@@ -49,7 +49,6 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
-  const [drafting, setDrafting] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -71,42 +70,6 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
     }
   }, [open, load]);
 
-  const draftOne = async (supplierId: string) => {
-    setDrafting(supplierId);
-    setErrorText(null);
-    setResult(null);
-    try {
-      const res = await contractCoverageApi.draftFromCoverage({ supplierId });
-      setResult(res.data?.hint ?? res.message ?? null);
-      await load();
-    } catch (e) {
-      setErrorText(e instanceof Error ? e.message : String(e));
-    } finally {
-      setDrafting(null);
-    }
-  };
-
-  const draftAll = async () => {
-    setDrafting('__batch__');
-    setErrorText(null);
-    setResult(null);
-    try {
-      const res = await contractCoverageApi.draftBatch({});
-      const skipped = res.data?.skipped ?? [];
-      const base = res.data?.hint ?? res.message ?? null;
-      setResult(
-        skipped.length > 0
-          ? `${base}：${skipped.map((s) => `${s.supplierName}（${s.reason}）`).join('；')}`
-          : base
-      );
-      await load();
-    } catch (e) {
-      setErrorText(e instanceof Error ? e.message : String(e));
-    } finally {
-      setDrafting(null);
-    }
-  };
-
   const attach = async (contractId: string, supplierId: string) => {
     setBusyKey(supplierId);
     setErrorText(null);
@@ -123,25 +86,26 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <FileCheck size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.contract_coverage.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
-          <Button
-            size='small'
-            variant='outlined'
-            startIcon={<FileSignature size={14} />}
-            onClick={() => void draftAll()}
-            disabled={loading || drafting !== null || !board || board.rows.length === 0}
-          >
-            {drafting === '__batch__'
-              ? t('scm.contract_coverage.k18')
-              : t('scm.contract_coverage.k17')}
-          </Button>
           <Button
             size='small'
             variant='outlined'
@@ -166,10 +130,17 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
             {board ? (
               <>
                 <Alert severity={board.totalOrders > 0 ? 'warning' : 'success'}>{board.hint}</Alert>
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.contract_coverage.k16')}
                 </Typography>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                >
                   <Chip
                     size='small'
                     color='warning'
@@ -189,7 +160,10 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
                   />
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -205,17 +179,26 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
                       {board.rows.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={6}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.contract_coverage.k11')}
                             </Typography>
                           </TableCell>
                         </TableRow>
                       ) : (
                         board.rows.map((r) => (
-                          <TableRow key={r.supplierId} hover>
+                          <TableRow
+                            key={r.supplierId}
+                            hover
+                          >
                             <TableCell>
                               <Typography variant='body2'>{r.supplierName}</Typography>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.firstDay ?? '-'} ~ {r.lastDay ?? '-'}
                               </Typography>
                             </TableCell>
@@ -238,7 +221,9 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
                                 <Button
                                   size='small'
                                   disabled={busyKey !== null}
-                                  onClick={() => void attach(r.contracts[0].contractId, r.supplierId)}
+                                  onClick={() =>
+                                    void attach(r.contracts[0].contractId, r.supplierId)
+                                  }
                                 >
                                   {busyKey === r.supplierId
                                     ? t('scm.contract_coverage.k12')
@@ -246,18 +231,11 @@ export default function ContractCoverageDialog({ open, onClose }: ContractCovera
                                         no: r.contracts[0].contractNo,
                                       })}
                                 </Button>
-                              ) : r.advice === 'signFramework' ? (
-                                <Button
-                                  size='small'
-                                  disabled={busyKey !== null || drafting !== null}
-                                  onClick={() => void draftOne(r.supplierId)}
-                                >
-                                  {drafting === r.supplierId
-                                    ? t('scm.contract_coverage.k19')
-                                    : t('scm.contract_coverage.k20')}
-                                </Button>
                               ) : (
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {t('scm.contract_coverage.k14')}
                                 </Typography>
                               )}

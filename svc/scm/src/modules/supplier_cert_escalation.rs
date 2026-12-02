@@ -10,15 +10,6 @@
 //! - 升级：14 天内先催，14 天以上可升级冻结（直接落冻结记录、供应商转 inactive），
 //!   30 天以上建议转退出评估。升级必须写理由。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -32,10 +23,12 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
+
+use crate::shared::cast::{clamp_i32, count_i64};
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -182,15 +175,8 @@ fn to_row(r: &sqlx::postgres::PgRow) -> EscalationRow {
 
 // ===================== 端点 =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/cert-escalations",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/cert-escalations"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<EscalationBoard> {
@@ -199,7 +185,11 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -240,13 +230,15 @@ pub async fn board(
     };
     let items: Vec<EscalationRow> = rows.iter().map(to_row).collect();
 
-    let open_count = items.len() as i64;
-    let overdue_count = items.iter().filter(|i| i.overdue_days > 0).count() as i64;
-    let escalated_count = items.iter().filter(|i| i.escalated_level.is_some()).count() as i64;
-    let frozen_count = items
-        .iter()
-        .filter(|i| i.escalated_level.as_deref() == Some("freeze"))
-        .count() as i64;
+    let open_count = count_i64(items.len());
+    let overdue_count = count_i64(items.iter().filter(|i| i.overdue_days > 0).count());
+    let escalated_count = count_i64(items.iter().filter(|i| i.escalated_level.is_some()).count());
+    let frozen_count = count_i64(
+        items
+            .iter()
+            .filter(|i| i.escalated_level.as_deref() == Some("freeze"))
+            .count(),
+    );
     let max_overdue_days = items.iter().map(|i| i.overdue_days).max().unwrap_or(0);
 
     ApiResponse::success(
@@ -267,18 +259,8 @@ pub async fn board(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/remind",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/certificate-requests/{id}/remind"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn remind(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -289,7 +271,11 @@ pub async fn remind(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -350,8 +336,8 @@ pub async fn remind(
     .bind(rid)
     .bind(&item.cert_type)
     .bind(&item.cert_name)
-    .bind(item.overdue_days as i32)
-    .bind(item.remind_count as i32 + 1)
+    .bind(clamp_i32(item.overdue_days))
+    .bind(clamp_i32(item.remind_count + 1))
     .bind(clean_note(&req.note))
     .bind(claims.sub.parse::<Uuid>().ok())
     .execute(&mut **txn)
@@ -373,18 +359,8 @@ pub async fn remind(
     ApiResponse::success(updated, "已再催一次")
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/escalate",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/certificate-requests/{id}/escalate"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn escalate(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -395,7 +371,11 @@ pub async fn escalate(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -535,8 +515,8 @@ pub async fn escalate(
     .bind(&item.cert_type)
     .bind(&item.cert_name)
     .bind(level)
-    .bind(item.overdue_days as i32)
-    .bind(item.remind_count as i32)
+    .bind(clamp_i32(item.overdue_days))
+    .bind(clamp_i32(item.remind_count))
     .bind(&note)
     .bind(claims.sub.parse::<Uuid>().ok())
     .execute(&mut **txn)

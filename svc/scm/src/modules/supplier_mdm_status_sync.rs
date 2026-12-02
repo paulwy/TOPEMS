@@ -12,14 +12,6 @@
 //! 归档（archived）落到 MDM 记 `inactive`：MDM 侧只有 active/inactive 两档，
 //! 归档对主数据的语义就是"别再用了"。
 
-// 计数/长度转换：来源都是内存集合长度，量级远小于 2^53 且非负；沿用 delivery_receipt.rs 约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     http::HeaderMap,
@@ -37,7 +29,7 @@ use uuid::Uuid;
 
 use super::supplier_mdm_sync::mdm_base_url;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -156,15 +148,8 @@ pub struct DriftQuery {
     pub scope: Option<String>,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/mdm-status-drift",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/mdm-status-drift"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn status_drift(
-    State(state): State<ApiState>,
+async fn status_drift(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Query(q): axum::extract::Query<DriftQuery>,
@@ -174,7 +159,11 @@ pub(crate) async fn status_drift(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -313,18 +302,8 @@ pub struct AlignBatchRequest {
     pub ids: Option<Vec<String>>,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{idOrNo}/align-mdm-status",
-    tag = "Auto-Backfill",
-    params(
-        ("idOrNo" = String, Path, description = "idOrNo"),
-    ),
-    responses((status = 200, description = "post /api/scm/suppliers/{idOrNo}/align-mdm-status"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn align_one(
-    State(state): State<ApiState>,
+async fn align_one(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -335,7 +314,11 @@ pub(crate) async fn align_one(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -361,15 +344,8 @@ pub(crate) async fn align_one(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/mdm-status-align-batch",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/scm/suppliers/mdm-status-align-batch"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn align_batch(
-    State(state): State<ApiState>,
+async fn align_batch(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
@@ -380,7 +356,11 @@ pub(crate) async fn align_batch(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

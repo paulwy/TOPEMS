@@ -55,9 +55,7 @@ export interface SeedApplyReceipt {
 
 export const supplierMaterialSeedApi = {
   board(idOrNo: string): Promise<ApiResponse<SeedBoard>> {
-    return apiClient.scm.get<SeedBoard>(
-      `/suppliers/${encodeURIComponent(idOrNo)}/material-seed`
-    );
+    return apiClient.scm.get<SeedBoard>(`/suppliers/${encodeURIComponent(idOrNo)}/material-seed`);
   },
   apply(
     idOrNo: string,

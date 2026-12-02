@@ -36,7 +36,8 @@ use uuid::Uuid;
 
 use super::data_sync::{create_inbound_from_purchase_internal, emit_inbound_after_commit};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 一次最多转这么多张：转单会生成入库单并发事件，手滑代价不小。
 const TRANSFER_LIMIT: usize = 50;
@@ -352,7 +353,7 @@ async fn load_rows(
 }
 
 async fn board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -362,8 +363,11 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -379,27 +383,32 @@ async fn board(
         }
     };
 
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == TransferAction::Transfer)
-        .count() as i64;
-    let retry = rows
-        .iter()
-        .filter(|r| r.next_action == TransferAction::Retry)
-        .count() as i64;
-    let fix = rows
-        .iter()
-        .filter(|r| r.next_action == TransferAction::Fix)
-        .count() as i64;
-    let done = rows
-        .iter()
-        .filter(|r| r.next_action == TransferAction::Done)
-        .count() as i64;
-    let broken = rows
-        .iter()
-        .filter(|r| r.next_action == TransferAction::Broken)
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let ready = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == TransferAction::Transfer)
+            .count(),
+    );
+    let retry = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == TransferAction::Retry)
+            .count(),
+    );
+    let fix = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == TransferAction::Fix)
+            .count(),
+    );
+    let done = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == TransferAction::Done)
+            .count(),
+    );
+    let broken = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == TransferAction::Broken)
+            .count(),
+    );
     let ready_quantity = round2(
         rows.iter()
             .filter(|r| r.can_transfer)
@@ -481,9 +490,11 @@ async fn transfer_batch(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -660,7 +671,7 @@ async fn transfer_batch(
 
     ApiResponse::success(
         TransferSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             transferred,
             skipped,
             dry_run,

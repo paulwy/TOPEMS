@@ -20,7 +20,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -95,8 +95,8 @@ pub struct QuickQuoteResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/lines",
+    security(("BearerAuth" = ["scm:comparison:read"])),
+    path = "/sourcing/inquiry-quotes/{id}/lines",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     responses(
         (status = 200, description = "报价明细行", body = serde_json::Value),
@@ -105,7 +105,7 @@ pub struct QuickQuoteResult {
     tag = "SCM/sourcing"
 )]
 pub async fn list_quote_lines(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -115,9 +115,11 @@ pub async fn list_quote_lines(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -164,8 +166,8 @@ pub async fn list_quote_lines(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:write"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/quick-quote",
+    security(("BearerAuth" = ["scm:comparison:write"])),
+    path = "/sourcing/inquiry-quotes/{id}/quick-quote",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -186,9 +188,11 @@ pub async fn create_quick_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

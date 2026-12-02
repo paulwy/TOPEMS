@@ -9,15 +9,6 @@
 //! 一条建议对不齐（没供应商、供应商冻结、同料挂了不同供应商）就先拦下来并说清为什么，
 //! 不硬凑一张单出去。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use std::collections::BTreeMap;
 
 use axum::{
@@ -39,7 +30,7 @@ use uuid::Uuid;
 
 use super::material_order::{block_reason, expected_date, quote_total};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 运算刚出来的建议是 pending，人工确认过的是 confirmed，两种都还能转单。
 const OPEN_STATUSES: [&str; 2] = ["pending", "confirmed"];
@@ -120,15 +111,8 @@ pub struct OrderBoard {
     pub hint: String,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp-suggestions/order-board",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/mrp-suggestions/order-board"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn order_board(
-    State(state): State<ApiState>,
+async fn order_board(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<OrderBoard> {
@@ -137,8 +121,11 @@ pub(crate) async fn order_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -211,14 +198,14 @@ pub(crate) async fn order_board(
             .ok()
             .filter(|v| !v.is_empty());
         let reason = board_reason(supplier_id, supplier_status.as_deref(), mixed);
-        suggestion_total += rows.len() as i64;
+        suggestion_total += crate::shared::cast::count_i64(rows.len());
         items.push(BoardItem {
             material_code: code,
             material_name: first.try_get("material_name").unwrap_or_default(),
             specification: first.try_get("specification").ok().flatten(),
             unit: first.try_get("unit").ok().flatten(),
             total_quantity: (qty * 100.0).round() / 100.0,
-            suggestion_count: rows.len() as i64,
+            suggestion_count: crate::shared::cast::count_i64(rows.len()),
             supplier_id: supplier_id.map(|v| v.to_string()),
             supplier_name: supplier_name.filter(|v| !v.trim().is_empty()),
             supplier_status,
@@ -229,11 +216,11 @@ pub(crate) async fn order_board(
         });
     }
 
-    let ready = items.iter().filter(|i| i.ready).count() as i64;
+    let ready = crate::shared::cast::count_i64(items.iter().filter(|i| i.ready).count());
     let summary = BoardSummary {
-        materials: items.len() as i64,
+        materials: crate::shared::cast::count_i64(items.len()),
         ready,
-        blocked: items.len() as i64 - ready,
+        blocked: crate::shared::cast::count_i64(items.len()) - ready,
         suggestions: suggestion_total,
     };
     let hint = if items.is_empty() {
@@ -293,15 +280,8 @@ pub struct ToOrdersReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp-suggestions/to-orders",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/scm/mrp-suggestions/to-orders"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn to_orders(
-    State(state): State<ApiState>,
+async fn to_orders(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<ToOrdersRequest>,
@@ -311,9 +291,11 @@ pub(crate) async fn to_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -415,7 +397,10 @@ pub(crate) async fn to_orders(
 
     let mut created: Vec<CreatedOrder> = Vec::new();
     let mut skipped: Vec<SkippedMaterial> = Vec::new();
-    for (_, g) in groups.into_iter().take(limit as usize) {
+    for (_, g) in groups
+        .into_iter()
+        .take(usize::try_from(crate::shared::cast::clamp_i32(limit)).unwrap_or(0))
+    {
         if let Some(reason) = board_reason(g.supplier_id, g.supplier_status.as_deref(), g.mixed) {
             skipped.push(SkippedMaterial {
                 material_code: g.code,
@@ -494,7 +479,7 @@ pub(crate) async fn to_orders(
 
         let order_id = Uuid::new_v4();
         let item_id = Uuid::new_v4();
-        let remarks = merge_note(g.ids.len() as i64, qty);
+        let remarks = merge_note(crate::shared::cast::count_i64(g.ids.len()), qty);
         let insert_head = sqlx::query(only_own_schema_query!(
             "scm",
             r#"
@@ -587,7 +572,7 @@ pub(crate) async fn to_orders(
             unit_price: price,
             amount,
             expected_date: delivery.to_string(),
-            suggestion_count: g.ids.len() as i64,
+            suggestion_count: crate::shared::cast::count_i64(g.ids.len()),
         });
     }
 

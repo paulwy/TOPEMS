@@ -13,15 +13,6 @@
 //! - 价区间与价差只看有单价的采购行，没收价的草稿行不参与；
 //! - 在途 = 订单状态为 approved / confirmed / pending 的行数量合计。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Query, State},
     routing::get,
@@ -36,7 +27,7 @@ use topems_shared_core::response::ApiResponse;
 
 use super::switch_supplier::money_cn;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -134,7 +125,7 @@ pub fn catalog_hint(
 pub fn qty_cn(v: f64) -> String {
     let r = (v * 100.0).round() / 100.0;
     if (r - r.round()).abs() < 0.005 {
-        format!("{}", r.round() as i64)
+        format!("{}", crate::shared::cast::round_i64(r))
     } else {
         format!("{r:.2}")
     }
@@ -194,15 +185,8 @@ pub struct CatalogBoard {
 
 // ===================== handler =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items/catalog",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/purchase-items/catalog"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn catalog(
-    State(state): State<ApiState>,
+async fn catalog(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<CatalogQuery>,
@@ -212,8 +196,11 @@ pub(crate) async fn catalog(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-item:read",
+        &ModulePermission::PurchaseItemRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -348,7 +335,7 @@ pub(crate) async fn catalog(
 pub fn supplier_score(avg_price: f64, base_price: f64, orders: i64, selectable: bool) -> f64 {
     // 不可下单的供应商价格再低也不该排前面：只留一点供货经验分，封顶 10
     if !selectable {
-        return ((orders.clamp(0, 5) as f64 * 4.0) * 0.5).round();
+        return ((crate::shared::cast::ratio_i64(orders.clamp(0, 5)) * 4.0) * 0.5).round();
     }
     let price_score = if base_price <= 0.0 || avg_price <= 0.0 {
         30.0
@@ -356,7 +343,7 @@ pub fn supplier_score(avg_price: f64, base_price: f64, orders: i64, selectable: 
         let ratio = avg_price / base_price;
         (60.0 - (ratio - 1.0) * 100.0 * 0.8).clamp(0.0, 60.0)
     };
-    let exp_score = orders.clamp(0, 5) as f64 * 4.0;
+    let exp_score = crate::shared::cast::ratio_i64(orders.clamp(0, 5)) * 4.0;
     ((price_score + exp_score + 20.0) * 10.0).round() / 10.0
 }
 
@@ -426,9 +413,6 @@ pub struct MaterialSupplierRow {
     pub score: f64,
     pub best: bool,
     pub reason: String,
-    /// 只挂了料、还没下过单（crumbs: 新准入供应商）
-    #[serde(default)]
-    pub seeded: bool,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -442,18 +426,8 @@ pub struct MaterialSupplierBoard {
     pub items: Vec<MaterialSupplierRow>,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items/catalog/{code}/suppliers",
-    tag = "Auto-Backfill",
-    params(
-        ("code" = String, Path, description = "code"),
-    ),
-    responses((status = 200, description = "get /api/scm/purchase-items/catalog/{code}/suppliers"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn material_suppliers(
-    State(state): State<ApiState>,
+async fn material_suppliers(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(code): axum::extract::Path<String>,
@@ -463,8 +437,11 @@ pub(crate) async fn material_suppliers(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-item:read",
+        &ModulePermission::PurchaseItemRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -552,69 +529,6 @@ pub(crate) async fn material_suppliers(
             score: 0.0,
             best: false,
             reason: String::new(),
-            seeded: false,
-        });
-    }
-
-    // 只挂料、还没下过单的供应商：`purchase_items` 里没有它，上面按历史成交聚合
-    // 永远看不到它 —— 新准入的供应商挂完料也进不了「可下单」，等于白挂。
-    // 这里把 supplier_products 里挂了这颗料、但一笔没下过的补进来，报价取挂牌价。
-    let seeded = sqlx::query(only_own_schema_query!(
-        "scm",
-        r#"
-        SELECT sp.supplier_id::text AS supplier_id,
-               COALESCE(s.name, sp.supplier_id::text) AS supplier_name,
-               s.status AS supplier_status,
-               COALESCE(sp.unit_price, 0)::float8 AS avg_price,
-               COALESCE(sp.lead_time_days, 7)::bigint AS lead_time_days
-        FROM scm.supplier_products sp
-        LEFT JOIN scm.suppliers s ON s.id = sp.supplier_id AND s.deleted_at IS NULL
-        WHERE sp.tenant_id = $1::uuid AND sp.deleted_at IS NULL
-          AND sp.material_code = $2
-          AND NOT EXISTS (
-              SELECT 1 FROM scm.purchase_items poi
-              JOIN scm.purchase_orders po ON po.id = poi.order_id AND po.deleted_at IS NULL
-              WHERE poi.tenant_id = $1::uuid AND poi.deleted_at IS NULL
-                AND poi.product_code = $2 AND po.supplier_id = sp.supplier_id
-          )
-        ORDER BY avg_price
-        "#
-    ))
-    .bind(tenant)
-    .bind(&code)
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default();
-    for row in seeded {
-        let supplier_id: String = row.try_get("supplier_id").unwrap_or_default();
-        if board.items.iter().any(|i| i.supplier_id == supplier_id) {
-            continue;
-        }
-        let supplier_name: String = row.try_get("supplier_name").unwrap_or_default();
-        let supplier_status: Option<String> = row.try_get("supplier_status").ok().flatten();
-        let price: f64 = row.try_get("avg_price").unwrap_or(0.0);
-        let lead: Option<i64> = row.try_get("lead_time_days").ok().flatten();
-        let can = selectable(supplier_status.as_deref());
-        board.suppliers += 1;
-        if can {
-            board.selectable_suppliers += 1;
-        }
-        board.items.push(MaterialSupplierRow {
-            supplier_id,
-            supplier_name,
-            supplier_status,
-            selectable: can,
-            orders: 0,
-            qty: 0.0,
-            avg_price: price,
-            min_price: price,
-            last_price: price,
-            last_date: None,
-            lead_time_days: lead,
-            score: 0.0,
-            best: false,
-            reason: String::new(),
-            seeded: true,
         });
     }
 
@@ -653,20 +567,13 @@ pub(crate) async fn material_suppliers(
     }
     for (idx, item) in board.items.iter_mut().enumerate() {
         item.best = Some(idx) == best_idx;
-        item.reason = if item.seeded && item.selectable {
-            format!(
-                "新挂上这颗料，还没下过单，挂牌价 ¥{}",
-                money_cn(item.avg_price)
-            )
-        } else {
-            pick_reason(
-                item.best,
-                item.selectable,
-                item.avg_price,
-                base_price,
-                item.orders,
-            )
-        };
+        item.reason = pick_reason(
+            item.best,
+            item.selectable,
+            item.avg_price,
+            base_price,
+            item.orders,
+        );
     }
     board.items.sort_by(|a, b| {
         b.score

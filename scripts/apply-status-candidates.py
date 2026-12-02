@@ -143,7 +143,9 @@ def from_enum() -> list[dict]:
     新写法，管不到老数据）。表 0 行时这一条自然成立。
     """
     landed = psql("select conname from pg_constraint where conname like '%\\_sc' escape '\\'")
-    have = set(landed.split())
+    # 迁移文件里已经建过的同名约束同样算「已落地」：快照库还没 apply 到那条迁移时，
+    # 只按库判会把同一列再收一次，前向演练立刻撞「constraint already exists」。
+    have = set(landed.split()) | constraint_names_in_migrations()
     out = []
     for line in psql(ENUM_SQL).splitlines():
         if not line.strip():
@@ -167,6 +169,18 @@ def from_enum() -> list[dict]:
                     'expr': f'{column} IN ({q})',
                     'src': f'pg-enum（{typ}：{", ".join(vals)}）'})
     return out
+
+
+def constraint_names_in_migrations() -> set[str]:
+    """仓库迁移文件里 `ADD CONSTRAINT <name>_sc` 已声明的约束名。"""
+    names: set[str] = set()
+    for path in (ROOT / 'database/migrations').glob('*.sql'):
+        try:
+            text = path.read_text(encoding='utf-8')
+        except OSError:
+            continue
+        names.update(re.findall(r'ADD CONSTRAINT\s+(\w+_sc)\b', text))
+    return names
 
 
 def from_sibling() -> list[dict]:
@@ -235,7 +249,10 @@ def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
         return from_manual()
     if batch == 'F':
         # 「剩下没落地的全部」：A/C/D/S 段里凡是库里还没有 _sc 约束的。
-        done = applied()
+        # 另外要排除已被其他批次迁移文件覆盖的列 —— 判据不能只看库：
+        # 新克隆的库/快照库里 A~D 尚未 apply 时，同一列会既在 A 批文件里、
+        # 又被算进 F 批，生成出来就是重名约束，落地必冲突（status-apply 误红）。
+        done = applied() | covered_by_other_batches('F')
         out = []
         for tag in sorted(secs):
             out += [c for c in secs[tag] if c['key'] not in done]
@@ -257,6 +274,24 @@ def select(secs: dict[str, list[dict]], batch: str) -> list[dict]:
 
 def migration_path(batch: str) -> Path:
     return ROOT / f"database/migrations/{BATCHES[batch]['version']}_status_check_batch_{batch.lower()}.sql"
+
+
+def covered_by_other_batches(batch: str) -> set[str]:
+    """其他批次迁移文件里已声明的列（按 `-- schema.table.column  ←` 注释抽取）。
+
+    文件是已评审的落地方案，F 批只承接「谁都没覆盖」的剩余列；
+    用文件而不是库状态判，才能让门禁在任意库快照上都给出同一个答案。
+    """
+    keys: set[str] = set()
+    for other in BATCHES:
+        if other == batch:
+            continue
+        path = migration_path(other)
+        if not path.exists():
+            continue
+        keys.update(re.findall(r'^-- ([a-z_]+\.[a-z_0-9]+\.[a-z_0-9]+)\s+←',
+                               path.read_text(encoding='utf-8'), re.M))
+    return keys
 
 
 def render_migration(cols: list[dict], batch: str) -> str:

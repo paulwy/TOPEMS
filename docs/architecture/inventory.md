@@ -13,9 +13,9 @@
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
 | 前端路由 / 导航项 | 1068 / 461 |
-| 数据库迁移 active / drills / retired | 980 / 23 / 18 |
-| 后端 Rust 源文件 | 1668 |
-| docs Markdown / 一级目录 | 1232 / 24 |
+| 数据库迁移 active / drills / retired | 983 / 23 / 18 |
+| 后端 Rust 源文件 | 1683 |
+| docs Markdown / 一级目录 | 1233 / 24 |
 
 ---
 
@@ -25,7 +25,7 @@
 |---|-----------|---------|------|------------|
 | 1 | ai | topems-ai | 8013 | 155 |
 | 2 | analytics | topems-analytics | 8060 | 43 |
-| 3 | communication | topems-communication | 8084 | 9 |
+| 3 | communication | topems-communication | 8084 | 10 |
 | 4 | crm | topems-crm | 8029 | 64 |
 | 5 | ehs | topems-ehs | 8052 | 45 |
 | 6 | erp | topems-erp | 8010 | 132 |
@@ -44,16 +44,16 @@
 | 19 | portal | topems-portal | 8063 | 68 |
 | 20 | qms | topems-qms | 8050 | 45 |
 | 21 | rd | topems-rd | 8053 | 45 |
-| 22 | scm | topems-scm | 8040 | 128 |
+| 22 | scm | topems-scm | 8040 | 141 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 47 |
 | 26 | ticket | topems-ticket | 8086 | 9 |
 | 27 | tms | topems-tms | 8073 | 20 |
-| 28 | unified-core | topems-unified-core | 8000 | 158 |
+| 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 80 |
 
-**Totals**: 29 services · 980 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1668 Rust source files
+**Totals**: 29 services · 983 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1683 Rust source files
 
 ---
 

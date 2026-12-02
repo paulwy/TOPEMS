@@ -7,15 +7,6 @@
 //! 这里把八块数据聚成一张画像，并按"先止血、再补账、后优化"的顺序给出动作建议。
 //! 分数只做粗排，真正的判断在建议里：每条都说清为什么、去哪做。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -31,7 +22,8 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::ratio_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/suppliers/{id}/profile-360", get(profile))
@@ -462,18 +454,8 @@ fn verdict_of(grade: &str, score: i32, actions: &[Action]) -> String {
     }
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/profile-360",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/scm/suppliers/{id}/profile-360"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn profile(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -483,7 +465,11 @@ pub async fn profile(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -786,7 +772,7 @@ pub async fn profile(
     };
 
     let on_time_rate = if delivered > 0 {
-        Some((ontime as f64) * 100.0 / (delivered as f64))
+        Some(ratio_i64(ontime) * 100.0 / ratio_i64(delivered))
     } else {
         None
     };

@@ -3,14 +3,11 @@ import { Button, Stack } from '@mui/material';
 import {
   Ban,
   BarChart3,
-  Boxes,
   FileCheck,
   LogOut,
   Shield,
   ShieldAlert,
   ShieldCheck,
-  ClipboardCheck,
-  Layers,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import CrudPage from '@/components/templates/CrudPage';
@@ -28,9 +25,6 @@ import SupplierExitDialog from './SupplierExitDialog';
 import SupplierBlacklistDialog from './SupplierBlacklistDialog';
 import SupplierProfile360Dialog from './SupplierProfile360Dialog';
 import SupplierConsistencyDialog from './SupplierConsistencyDialog';
-import SupplierMaterialSeedDialog from './SupplierMaterialSeedDialog';
-import SupplierReadinessDialog from './SupplierReadinessDialog';
-import SupplierMdmPushDialog from './SupplierMdmPushDialog';
 
 // 切 MDM 权威源（2026-11-07）：scm.suppliers 不再直连 /api/scm/suppliers，
 // 改走 /api/master-data/suppliers。mdm 写入后由后台同步管道自动同步到 scm.suppliers / srm.suppliers。
@@ -52,15 +46,6 @@ export default function ScmSupplierPage() {
   const [profileOpen, setProfileOpen] = useState(false);
   // T125：主档 / 冻结台账 / 资质 / 订单四张表摆在一起对，找互相矛盾的供应商
   const [consistencyOpen, setConsistencyOpen] = useState(false);
-  // T129：一家现在到底能不能下单、卡在哪，摆成一张表
-  const [readinessOpen, setReadinessOpen] = useState(false);
-  // T130：列表读 MDM、建档只写 SCM，缺的那一头得补推过去
-  const [mdmPushOpen, setMdmPushOpen] = useState(false);
-  // T128：准入建档之后还得挂料，不然对照里选不到这家、照样下不了单
-  const [seedTarget, setSeedTarget] = useState<{
-    no?: string | null;
-    name?: string | null;
-  } | null>(null);
   // T99：画像动作直达——带着"这家是谁"进下一个面板，而不是让人自己再搜一遍
   const [profileTarget, setProfileTarget] = useState<{
     no?: string | null;
@@ -93,18 +78,6 @@ export default function ScmSupplierPage() {
         label: t('scm.supplier_profile.k51'),
         icon: <BarChart3 size={16} />,
         onClick: (row) => openProfile(row),
-      },
-      {
-        key: 'material-seed',
-        label: t('scm.material_seed.k20'),
-        icon: <Boxes size={16} />,
-        onClick: (row) => {
-          const no = row.supplier_no ?? row.code ?? null;
-          setSeedTarget({
-            no: no ? String(no) : null,
-            name: row.name ? String(row.name) : null,
-          });
-        },
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -197,30 +170,6 @@ export default function ScmSupplierPage() {
         <Button
           size='small'
           variant='outlined'
-          startIcon={<ClipboardCheck size={16} />}
-          onClick={() => setReadinessOpen(true)}
-        >
-          {t('scm.readiness.k0')}
-        </Button>
-        <Button
-          size='small'
-          variant='outlined'
-          startIcon={<Layers size={16} />}
-          onClick={() => setMdmPushOpen(true)}
-        >
-          {t('scm.mdm_push.k19')}
-        </Button>
-        <Button
-          size='small'
-          variant='outlined'
-          startIcon={<Boxes size={16} />}
-          onClick={() => setSeedTarget({ no: null, name: null })}
-        >
-          {t('scm.material_seed.k20')}
-        </Button>
-        <Button
-          size='small'
-          variant='outlined'
           startIcon={<ShieldCheck size={16} />}
           onClick={() => setConsistencyOpen(true)}
         >
@@ -310,24 +259,6 @@ export default function ScmSupplierPage() {
         <SupplierConsistencyDialog
           open={consistencyOpen}
           onClose={() => setConsistencyOpen(false)}
-        />
-      ) : null}
-      {mdmPushOpen ? (
-        <SupplierMdmPushDialog open onClose={() => setMdmPushOpen(false)} />
-      ) : null}
-      {readinessOpen ? (
-        <SupplierReadinessDialog
-          open
-          onClose={() => setReadinessOpen(false)}
-          onSeed={(no, name) => setSeedTarget({ no, name })}
-        />
-      ) : null}
-      {seedTarget ? (
-        <SupplierMaterialSeedDialog
-          open
-          supplierNo={seedTarget.no}
-          supplierName={seedTarget.name}
-          onClose={() => setSeedTarget(null)}
         />
       ) : null}
       {certOpen ? (

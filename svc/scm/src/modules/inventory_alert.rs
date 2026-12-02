@@ -27,7 +27,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 预警类型常量：滞销
 pub const ALERT_SLOW_MOVING: &str = "slow_moving";
@@ -173,14 +173,19 @@ pub async fn list_alerts(
         return ApiResponse::server_error("rls transaction unavailable");
     };
     // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
-    let mut scope = match state.db.scope_with(&mut *txn).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            tracing::error!("复用请求事务失败: {}", e);
-            return ApiResponse::server_error("rls transaction unavailable");
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:inventory-turnover:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

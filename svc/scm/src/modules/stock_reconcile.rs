@@ -31,7 +31,8 @@ use uuid::Uuid;
 use super::inbound_receipt::resolve_item_fields;
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 const FIX_LIMIT: usize = 50;
 const DEFAULT_DAYS: i32 = 90;
@@ -321,8 +322,11 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -351,27 +355,32 @@ async fn board(
         let _ = t.commit().await;
     }
 
-    let total = rows.len() as i64;
-    let matched = rows
-        .iter()
-        .filter(|r| r.next_action == ReconcileAction::Ok)
-        .count() as i64;
-    let missing = rows
-        .iter()
-        .filter(|r| r.next_action == ReconcileAction::Backfill)
-        .count() as i64;
-    let mismatch = rows
-        .iter()
-        .filter(|r| r.next_action == ReconcileAction::Adjust)
-        .count() as i64;
-    let duplicate = rows
-        .iter()
-        .filter(|r| r.next_action == ReconcileAction::Review)
-        .count() as i64;
-    let orphan = rows
-        .iter()
-        .filter(|r| r.status != "received" && r.movement_count > 0)
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let matched = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReconcileAction::Ok)
+            .count(),
+    );
+    let missing = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReconcileAction::Backfill)
+            .count(),
+    );
+    let mismatch = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReconcileAction::Adjust)
+            .count(),
+    );
+    let duplicate = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReconcileAction::Review)
+            .count(),
+    );
+    let orphan = count_i64(
+        rows.iter()
+            .filter(|r| r.status != "received" && r.movement_count > 0)
+            .count(),
+    );
     let gap_quantity = round3(
         rows.iter()
             .filter(|r| r.status == "received")
@@ -438,9 +447,11 @@ async fn fix_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<FixRequest>,
 ) -> ApiResponse<FixSummary> {
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -605,7 +616,7 @@ async fn fix_batch(
 
     ApiResponse::success(
         FixSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             fixed,
             skipped,
             dry_run,

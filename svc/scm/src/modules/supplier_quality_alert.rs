@@ -31,7 +31,7 @@ use uuid::Uuid;
 use super::quality_loss_ledger::suggested_quality_score;
 use super::settings_policy::classify_tier;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 默认预警阈值：质量分低于 70 视为需要干预（与台账 watch 档下沿一致）。
 const DEFAULT_THRESHOLD: f64 = 70.0;
@@ -192,10 +192,10 @@ pub struct SyncResult {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-quality-alerts",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /supplier-quality-alerts"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:supplier:read"])),
+    path = "/supplier-quality-alerts",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/supplier"
 )]
 pub async fn alert_overview(
     State(state): State<ApiState>,
@@ -203,15 +203,19 @@ pub async fn alert_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<AlertQuery>,
 ) -> ApiResponse<AlertOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -520,13 +524,11 @@ impl TierPolicyDefault {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/supplier-quality-alerts/{supplier_id}/sync-quality-score",
-    tag = "Auto-Backfill",
-    params(
-        ("supplier_id" = String, Path, description = "supplier_id"),
-    ),
-    responses((status = 200, description = "post /supplier-quality-alerts/{supplier_id}/sync-quality-score"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/supplier-quality-alerts/{supplier_id}/sync-quality-score",
+    params(("supplier_id" = String, Path, description = "supplier_id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/supplier"
 )]
 pub async fn sync_quality_score(
     State(state): State<ApiState>,
@@ -534,15 +536,19 @@ pub async fn sync_quality_score(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(supplier_id): Path<String>,
 ) -> ApiResponse<SyncResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

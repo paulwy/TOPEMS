@@ -10,15 +10,6 @@
 //!
 //! 选中候选后可以锁定（shortlist），后续真正转单按锁定结果走。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -35,7 +26,8 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::{clamp_i32, count_i64, ratio_i64, ratio_usize};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -54,7 +46,7 @@ pub fn coverage_ratio(shared: i64, total: i64) -> f64 {
     if total <= 0 {
         return 0.0;
     }
-    (shared as f64 / total as f64).clamp(0.0, 1.0)
+    (ratio_i64(shared) / ratio_i64(total)).clamp(0.0, 1.0)
 }
 
 /// 价差百分比：正数表示候选更便宜，负数表示更贵。以原供应商均价为基准。
@@ -268,18 +260,8 @@ pub struct ShortlistResult {
 
 // ===================== 端点 =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-candidates",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /suppliers/{id}/switch-candidates"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn candidates(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -289,7 +271,11 @@ pub async fn candidates(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -344,16 +330,18 @@ pub async fn candidates(
         })
         .collect();
     let codes: Vec<String> = materials.iter().map(|m| m.material_code.clone()).collect();
-    let target_total = materials.len() as i64;
+    let target_total = count_i64(materials.len());
     let target_price = if target_total == 0 {
         0.0
     } else {
         materials.iter().filter_map(|m| m.unit_price).sum::<f64>()
-            / materials
-                .iter()
-                .filter(|m| m.unit_price.is_some())
-                .count()
-                .max(1) as f64
+            / ratio_usize(
+                materials
+                    .iter()
+                    .filter(|m| m.unit_price.is_some())
+                    .count()
+                    .max(1),
+            )
     };
     let target_lead = {
         let leads: Vec<f64> = materials
@@ -364,7 +352,7 @@ pub async fn candidates(
         if leads.is_empty() {
             0.0
         } else {
-            leads.iter().sum::<f64>() / leads.len() as f64
+            leads.iter().sum::<f64>() / ratio_usize(leads.len())
         }
     };
 
@@ -601,19 +589,8 @@ async fn load_frozen_map(
     Ok(map)
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-candidates/{target}/shortlist",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-        ("target" = String, Path, description = "target"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/switch-candidates/{target}/shortlist"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn shortlist(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((id, target)): Path<(String, String)>,
@@ -624,7 +601,11 @@ pub async fn shortlist(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -723,7 +704,7 @@ pub async fn shortlist(
     .bind(source.try_get::<Option<String>, _>("name").ok().flatten())
     .bind(target_uuid)
     .bind(&target_name)
-    .bind(req.shared_materials.unwrap_or(0) as i32)
+    .bind(clamp_i32(req.shared_materials.unwrap_or(0)))
     .bind(req.coverage_pct.unwrap_or(0.0))
     .bind(req.score.unwrap_or(0.0))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))

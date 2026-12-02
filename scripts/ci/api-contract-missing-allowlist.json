@@ -95,6 +95,42 @@
       "method": "POST",
       "path": "/api/monitor/alerts/test",
       "reason": "“发送测试告警”需要通知渠道（邮件/IM）打桩与回调验证，未实现"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/supplier-categories",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/suppliers",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
+    },
+    {
+      "method": "GET",
+      "path": "/api/master-data/suppliers/{}",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
+    },
+    {
+      "method": "POST",
+      "path": "/api/master-data/suppliers",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/master-data/suppliers/{}",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/master-data/suppliers/{}",
+      "reason": "解析器误报：BE 已在 svc/master-data/src/modules/mod.rs 的嵌套 Router 上注册该路由，contract-gate 未识别 'Router::new().route(...)' 直接链式形态（待 B415 修解析器）",
+      "owner": "B415"
     }
   ]
 }

@@ -24,7 +24,7 @@ use uuid::Uuid;
 use super::draft_readiness::amount_drift;
 use super::material_order::block_reason;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/{id}/fix-draft", post(fix_draft))
@@ -72,18 +72,8 @@ pub struct DraftFixReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/fix-draft",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/fix-draft"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn fix_draft(
-    State(state): State<ApiState>,
+async fn fix_draft(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
@@ -93,9 +83,11 @@ pub(crate) async fn fix_draft(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

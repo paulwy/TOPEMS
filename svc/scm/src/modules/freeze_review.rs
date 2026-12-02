@@ -11,15 +11,6 @@
 //! 汇总直接给出一个判定（insufficient / no_activity / release_suggested / worsened /
 //! stable），业务可以在此基础上落一条正式结论（解冻 / 继续冻结 / 考虑换供）并留痕。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -37,7 +28,8 @@ use uuid::Uuid;
 
 use super::supplier_freeze::INFLIGHT_STATUSES;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::ratio_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -63,7 +55,10 @@ pub fn on_time_rate(delivered: i64, overdue: i64) -> f64 {
     if delivered <= 0 {
         return 0.0;
     }
-    rate((delivered - overdue).max(0) as f64, delivered as f64)
+    rate(
+        ratio_i64((delivered - overdue).max(0)),
+        ratio_i64(delivered),
+    )
 }
 
 /// 判定：
@@ -184,18 +179,8 @@ pub struct ConcludeResult {
 
 // ===================== 端点 =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/freeze-review",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/scm/suppliers/{id}/freeze-review"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn review(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -205,7 +190,11 @@ pub async fn review(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -481,18 +470,8 @@ async fn segment(
     })
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/freeze-review/conclude",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/freeze-review/conclude"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn conclude(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -503,7 +482,11 @@ pub async fn conclude(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

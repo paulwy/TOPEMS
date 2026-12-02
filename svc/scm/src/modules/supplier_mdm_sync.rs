@@ -13,14 +13,6 @@
 //! 成功回写 `mdm_supplier_id` / `mdm_pushed_at`，失败把原因留在 `sync_error` 并累加
 //! `sync_retry_count`，下次重推能看出卡在哪。
 
-// 计数/长度转换：来源都是内存集合长度，量级远小于 2^53 且非负；沿用 delivery_receipt.rs 约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     http::HeaderMap,
@@ -37,7 +29,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -124,15 +116,8 @@ pub struct GapQuery {
     pub scope: Option<String>,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/mdm-gap",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/mdm-gap"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn mdm_gap(
-    State(state): State<ApiState>,
+async fn mdm_gap(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Query(q): axum::extract::Query<GapQuery>,
@@ -142,7 +127,11 @@ pub(crate) async fn mdm_gap(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -215,7 +204,7 @@ pub(crate) async fn mdm_gap(
         });
     }
 
-    let total = all.len() as i64;
+    let total = crate::shared::cast::count_i64(all.len());
     let hint = gap_hint(total);
     ApiResponse::success(
         GapBoard {
@@ -261,18 +250,8 @@ pub struct PushFailure {
     pub reason: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{idOrNo}/push-to-mdm",
-    tag = "Auto-Backfill",
-    params(
-        ("idOrNo" = String, Path, description = "idOrNo"),
-    ),
-    responses((status = 200, description = "post /api/scm/suppliers/{idOrNo}/push-to-mdm"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn push_one(
-    State(state): State<ApiState>,
+async fn push_one(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -283,7 +262,11 @@ pub(crate) async fn push_one(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -311,15 +294,8 @@ pub(crate) async fn push_one(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/mdm-push-batch",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/scm/suppliers/mdm-push-batch"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn push_batch(
-    State(state): State<ApiState>,
+async fn push_batch(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
@@ -330,7 +306,11 @@ pub(crate) async fn push_batch(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

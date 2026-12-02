@@ -12,15 +12,6 @@
 //! 口径：候选来自 `scm.purchase_items` 的历史成交（真实在采的料），
 //! 已经挂过的排在后面并标 `linked`；一律 `deleted_at IS NULL`。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -39,7 +30,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route(
@@ -156,18 +147,8 @@ async fn resolve_supplier(
     .ok_or_else(|| format!("找不到供应商 {key}"))
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/material-seed",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/scm/suppliers/{id}/material-seed"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn seed_board(
-    State(state): State<ApiState>,
+async fn seed_board(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -177,8 +158,11 @@ pub(crate) async fn seed_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-item:read",
+        &ModulePermission::PurchaseItemRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -279,7 +263,7 @@ pub(crate) async fn seed_board(
     }
 
     let hint = seed_hint(pending_count, linked_count);
-    let suggested_quota = default_seed_quota(pending_count as usize);
+    let suggested_quota = default_seed_quota(usize::try_from(pending_count).unwrap_or(0));
     ApiResponse::success(
         SeedBoard {
             supplier: SeedSupplier {
@@ -326,18 +310,8 @@ pub struct SeedApplyReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/material-seed",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /api/scm/suppliers/{id}/material-seed"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn seed_apply(
-    State(state): State<ApiState>,
+async fn seed_apply(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(key): Path<String>,
@@ -348,8 +322,11 @@ pub(crate) async fn seed_apply(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-item:write",
+        &ModulePermission::PurchaseItemWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -395,7 +372,9 @@ pub(crate) async fn seed_apply(
         return ApiResponse::from(TopemsError::ValidationFailed(reason));
     }
     let supplier_lead: i64 = sup.try_get("lead_time_days").unwrap_or(7);
-    let default_lead = req.default_lead_time_days.unwrap_or(supplier_lead as i32);
+    let default_lead = req
+        .default_lead_time_days
+        .unwrap_or(crate::shared::cast::clamp_i32(supplier_lead));
 
     let operator = Uuid::parse_str(claims.sub.as_str()).unwrap_or(Uuid::nil());
     let now = Utc::now();

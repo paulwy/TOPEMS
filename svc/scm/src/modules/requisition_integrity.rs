@@ -31,7 +31,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -163,25 +163,29 @@ pub struct RequisitionIntegrityOverview {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions/integrity",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /purchase-requisitions/integrity"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:purchase-requisition:read"])),
+    path = "/purchase-requisitions/integrity",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/purchase"
 )]
 pub async fn integrity_scan(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<RequisitionIntegrityOverview> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-requisition:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -610,30 +614,31 @@ async fn backfill_inner(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions/{id}/backfill",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /purchase-requisitions/{id}/backfill"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/{id}/backfill",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/purchase"
 )]
 pub async fn backfill_one(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<BackfillResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -714,27 +719,30 @@ pub struct BackfillBatchResult {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-requisitions/backfill-batch",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /purchase-requisitions/backfill-batch"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/backfill-batch",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/purchase"
 )]
 pub async fn backfill_batch(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(payload): Json<BackfillBatchRequest>,
 ) -> ApiResponse<BackfillBatchResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-requisition:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

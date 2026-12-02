@@ -8,15 +8,6 @@
 //! - warning：冻结记录未解除、换供候选还锁着、配额还占着、资质仍在有效期 —— 允许带说明退出；
 //! - 体检结果和当时的数量/金额一起快照进 scm.supplier_exits，事后能复盘到底清没清干净。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -32,7 +23,8 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::{clamp_i32, count_i64};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -389,8 +381,8 @@ async fn build_review(
         Some("资质还在有效期，归档后证照失效记录会一并冻结".into()),
     );
 
-    let blocker_count = items.iter().filter(|i| i.severity == "blocker").count() as i64;
-    let warning_count = items.iter().filter(|i| i.severity == "warning").count() as i64;
+    let blocker_count = count_i64(items.iter().filter(|i| i.severity == "blocker").count());
+    let warning_count = count_i64(items.iter().filter(|i| i.severity == "warning").count());
 
     let exit_rows = sqlx::query(only_own_schema_query!(
         "scm",
@@ -438,18 +430,8 @@ async fn build_review(
 
 // ===================== 端点 =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/exit-review",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/scm/suppliers/{id}/exit-review"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn review(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -459,7 +441,11 @@ pub async fn review(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -475,18 +461,8 @@ pub async fn review(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/exit",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/exit"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn execute_exit(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -497,7 +473,11 @@ pub async fn execute_exit(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -578,8 +558,8 @@ pub async fn execute_exit(
     .bind(action)
     .bind(&from_status)
     .bind(to_status)
-    .bind(rv.blocker_count as i32)
-    .bind(rv.warning_count as i32)
+    .bind(clamp_i32(rv.blocker_count))
+    .bind(clamp_i32(rv.warning_count))
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(
         req.owner

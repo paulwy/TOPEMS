@@ -31,7 +31,8 @@ use uuid::Uuid;
 
 use super::inbound_receipt::apply_receipt;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 一次最多收这么多张：收货会动库存与订单状态，不适合一把梭。
 const RECEIVE_LIMIT: usize = 50;
@@ -307,7 +308,7 @@ async fn load_rows(
 }
 
 async fn board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -317,8 +318,11 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -334,24 +338,28 @@ async fn board(
         }
     };
 
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == ReceiptAction::Receive)
-        .count() as i64;
-    let review = rows
-        .iter()
-        .filter(|r| r.next_action == ReceiptAction::Review)
-        .count() as i64;
-    let fix = rows
-        .iter()
-        .filter(|r| r.next_action == ReceiptAction::Fix)
-        .count() as i64;
-    let overdue = rows
-        .iter()
-        .filter(|r| r.days_late.is_some_and(|d| d > 0))
-        .count() as i64;
-    let frozen = rows.iter().filter(|r| r.frozen).count() as i64;
+    let total = count_i64(rows.len());
+    let ready = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReceiptAction::Receive)
+            .count(),
+    );
+    let review = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReceiptAction::Review)
+            .count(),
+    );
+    let fix = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ReceiptAction::Fix)
+            .count(),
+    );
+    let overdue = count_i64(
+        rows.iter()
+            .filter(|r| r.days_late.is_some_and(|d| d > 0))
+            .count(),
+    );
+    let frozen = count_i64(rows.iter().filter(|r| r.frozen).count());
     let total_quantity = round2(rows.iter().map(|r| r.quantity).sum());
     let total_amount = round2(rows.iter().map(|r| r.amount).sum());
     let oldest_days = rows.iter().map(|r| r.aging_days).max().unwrap_or(0);
@@ -419,9 +427,11 @@ async fn receive_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ReceiveBatchRequest>,
 ) -> ApiResponse<ReceiveBatchSummary> {
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -569,7 +579,7 @@ async fn receive_batch(
 
     ApiResponse::success(
         ReceiveBatchSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             received,
             skipped,
             dry_run,

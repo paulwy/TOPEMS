@@ -8,15 +8,6 @@
 //! 这些矛盾单看任何一张表都看不出来，只有摆在一起才现形。这个模块只做只读核对，
 //! 逐条给出去哪张表里看，不改任何数据。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use std::collections::BTreeMap;
 
 use axum::{
@@ -33,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/suppliers/consistency", get(consistency))
@@ -96,15 +87,8 @@ pub struct ConsistencyBoard {
     pub hint: String,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/consistency",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/consistency"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn consistency(
-    State(state): State<ApiState>,
+async fn consistency(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<ConsistencyQuery>,
@@ -114,7 +98,11 @@ pub(crate) async fn consistency(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -169,7 +157,8 @@ pub(crate) async fn consistency(
                         ),
                     });
                 }
-                *by_code.entry("blocked_with_inflight".into()).or_insert(0) = items.len() as i64;
+                *by_code.entry("blocked_with_inflight".into()).or_insert(0) =
+                    crate::shared::cast::count_i64(items.len());
             }
             Err(e) => {
                 tracing::error!("一致性体检(在途)失败: {}", e);
@@ -220,7 +209,10 @@ pub(crate) async fn consistency(
                         ),
                     });
                 }
-                by_code.insert("frozen_but_active".into(), (items.len() - start) as i64);
+                by_code.insert(
+                    "frozen_but_active".into(),
+                    crate::shared::cast::count_i64(items.len() - start),
+                );
             }
             Err(e) => {
                 tracing::error!("一致性体检(冻结)失败: {}", e);
@@ -280,7 +272,7 @@ pub(crate) async fn consistency(
                 }
                 by_code.insert(
                     "active_with_expired_cert".into(),
-                    (items.len() - start) as i64,
+                    crate::shared::cast::count_i64(items.len() - start),
                 );
             }
             Err(e) => {
@@ -305,7 +297,7 @@ pub(crate) async fn consistency(
     affected.dedup();
     let summary = ConsistencySummary {
         suppliers_total,
-        affected_suppliers: affected.len() as i64,
+        affected_suppliers: crate::shared::cast::count_i64(affected.len()),
         issues_by_code: by_code,
     };
     let hint = consistency_hint(summary.affected_suppliers, suppliers_total);

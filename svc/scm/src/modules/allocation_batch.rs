@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::{count_i64, count_usize};
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 数量容差：numeric(15,3) 下 0.0005 以内算相等。
 const QTY_EPSILON: f64 = 0.0005;
@@ -104,26 +104,30 @@ pub struct BatchRow {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/allocation-batches",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /allocation-batches"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:supplier-quota:read"])),
+    path = "/allocation-batches",
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
 )]
 pub async fn list_batches(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<BatchListQuery>,
 ) -> ApiResponse<Vec<BatchRow>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -339,29 +343,31 @@ async fn load_batch(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/allocation-batches/{id}",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /allocation-batches/{id}"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:supplier-quota:read"])),
+    path = "/allocation-batches/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
 )]
 pub async fn batch_detail(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -377,30 +383,31 @@ pub async fn batch_detail(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/allocation-batches/{id}/verify",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /allocation-batches/{id}/verify"), (status = 500, description = "服务内部错误")),
+    security(("BearerAuth" = ["scm:supplier-quota:write"])),
+    path = "/allocation-batches/{id}/verify",
+    params(("id" = String, Path, description = "id")),
+    responses((status = 200, description = "OK")),
+    tag = "SCM/analytics"
 )]
 pub async fn verify_batch(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier-quota:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

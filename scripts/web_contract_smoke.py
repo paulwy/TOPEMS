@@ -325,12 +325,31 @@ def issue_token(target_env: str) -> str:
 # ============ 配置解析 ============
 
 def parse_services() -> dict:
-    """runtime.ts services: name -> base path"""
+    """runtime.ts services: name -> base path
+
+    键在 runtime.ts 中既有无引号的裸标识符（erp、scm），也有带引号的
+    kebab-case（'master-data'、'plugin-registry'）。旧正则只认前者，
+    导致这些服务 base 恒为空 → 相对路径直接打 BFF 根，全部误判 route_missing。
+    """
     m = {}
-    for mm in re.finditer(r"(\w[\w-]*):\s*getEnv\([^,]+,\s*['\"]([^'\"]+)['\"]\)",
+    for mm in re.finditer(r"['\"]?(\w[\w-]*)['\"]?\s*:\s*getEnv\([^,]+,\s*['\"]([^'\"]+)['\"]\)",
                           open(RUNTIME, encoding="utf-8").read()):
         m[mm.group(1)] = mm.group(2)
     return m
+
+
+def camel_to_kebab(key: str) -> str:
+    """apiClient 的 getter 名 → runtime.ts 服务键（masterData → master-data）"""
+    return re.sub(r"(?<!^)(?=[A-Z])", "-", key).lower()
+
+
+def service_base(svc: str, services: dict) -> str:
+    """端点归属服务的 baseURL：先按原名，再按 kebab 归一化名匹配 runtime.ts 服务表"""
+    if svc in services:
+        return services[svc]
+    return services.get(camel_to_kebab(svc), "")
+
+
 
 
 def parse_apipaths() -> dict:
@@ -420,7 +439,10 @@ def collapse_exprs(s):
                 elif s[i] == "}":
                     depth -= 1
                 i += 1
-            out.append(":x")
+            # 仅当表达式紧跟在 "/" 之后才视为路径参数；否则是查询串拼接
+            # （如 `/x${qs}` 中 qs = "?a=b" 或 ""），归零避免产生伪端点 /x:x。
+            joined = "".join(out)
+            out.append(":x" if (joined == "" or joined.endswith("/")) else "")
         else:
             out.append(s[i]); i += 1
     return "".join(out)
@@ -507,7 +529,7 @@ def extract_endpoints():
                     val, _ = parse_literal(src, pos)
                     if val is not None:
                         t = normalize_tmpl(val)
-                        b = "" if t.startswith("/api/") else services.get(svc, "")
+                        b = "" if t.startswith("/api/") else service_base(svc, services)
                         return svc, b, t
         # 常见构建器变量：最近一次 url/endpoint/requestPath 赋值（在调用行之前）
         prefix_lines = "\n".join(src.split("\n")[:line - 1])
@@ -537,7 +559,7 @@ def extract_endpoints():
                     last = branches[-1].strip("'\"`")
         if last is not None:
             t = normalize_tmpl(last)
-            b = "" if t.startswith("/api/") else services.get(svc, "")
+            b = "" if t.startswith("/api/") else service_base(svc, services)
             return svc, b, t
         return None
 
@@ -572,12 +594,14 @@ def extract_endpoints():
                     arg = arg.replace("${MARKETPLACE_API}", MARKETPLACE)
                 arg = subst_consts(arg, consts)
                 tmpl = normalize_tmpl(arg)
-                if svc in ("plugin", "plugin-runtime"):
+                if svc == "plugin-runtime":
                     base = ""
-                elif svc in services:
-                    base = services[svc]
+                elif svc == "plugin":
+                    # pluginAxios = apiClient.pluginRegistry（baseURL=/api/plugin）：
+                    # 相对片段需补 service base；已是 /api/... 绝对路径则不再补。
+                    base = "" if tmpl.startswith("/api/") else service_base("plugin-registry", services)
                 else:
-                    base = ""
+                    base = service_base(svc, services)
                 rows.append((svc, base, method.upper(), tmpl, rel, line, "call"))
             else:
                 # 裸标识符（常量/API_PATHS/工厂参数）→ 括号平衡扫描 + 静态解析

@@ -11,15 +11,6 @@
 //!
 //! 全是只读判断，不改任何数据；拦的原因写清楚，能顺手修的就给出修的方向。
 
-// 计数/长度转换（Vec::len() → i64/f64 等）：来源都是内存集合长度，量级远小于 2^53 且非负，
-// 不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::get,
@@ -35,7 +26,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -236,15 +227,8 @@ fn build_row(r: &sqlx::postgres::PgRow) -> ReadinessRow {
     }
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/readiness-board",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/readiness-board"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn readiness_board(
-    State(state): State<ApiState>,
+async fn readiness_board(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -254,7 +238,11 @@ pub(crate) async fn readiness_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -303,11 +291,12 @@ pub(crate) async fn readiness_board(
     };
 
     let mut all: Vec<ReadinessRow> = rows.iter().map(build_row).collect();
-    let total = all.len() as i64;
-    let dormant = all
-        .iter()
-        .filter(|r| r.material_count == 0 && r.order_count == 0 && !r.from_admission)
-        .count() as i64;
+    let total = crate::shared::cast::count_i64(all.len());
+    let dormant = crate::shared::cast::count_i64(
+        all.iter()
+            .filter(|r| r.material_count == 0 && r.order_count == 0 && !r.from_admission)
+            .count(),
+    );
 
     // 默认只看有业务动作的：测试库里一堆空档案会把 201 家「下不了单」摆一屏，
     // 真采购要看的不是它们
@@ -315,9 +304,10 @@ pub(crate) async fn readiness_board(
         all.retain(|r| r.material_count > 0 || r.order_count > 0 || r.from_admission);
     }
 
-    let ready = all.iter().filter(|r| r.level == "ready").count() as i64;
-    let watch = all.iter().filter(|r| r.level == "watch").count() as i64;
-    let blocked = all.iter().filter(|r| r.level == "blocked").count() as i64;
+    let ready = crate::shared::cast::count_i64(all.iter().filter(|r| r.level == "ready").count());
+    let watch = crate::shared::cast::count_i64(all.iter().filter(|r| r.level == "watch").count());
+    let blocked =
+        crate::shared::cast::count_i64(all.iter().filter(|r| r.level == "blocked").count());
 
     if q.only.as_deref() == Some("blocked") {
         all.retain(|r| !r.ready);
@@ -345,18 +335,8 @@ pub(crate) async fn readiness_board(
     )
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{idOrNo}/readiness",
-    tag = "Auto-Backfill",
-    params(
-        ("idOrNo" = String, Path, description = "idOrNo"),
-    ),
-    responses((status = 200, description = "get /api/scm/suppliers/{idOrNo}/readiness"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn readiness_one(
-    State(state): State<ApiState>,
+async fn readiness_one(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id_or_no): Path<String>,
@@ -366,7 +346,11 @@ pub(crate) async fn readiness_one(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

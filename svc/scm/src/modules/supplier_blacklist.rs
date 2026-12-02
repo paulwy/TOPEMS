@@ -11,15 +11,6 @@
 //!   让"为什么拉黑"有据可查，而不是填个理由了事；
 //! - 解除时可恢复供应商状态，但只在没有其它生效记录、没有冻结时才恢复。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post},
@@ -36,7 +27,8 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::ratio_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -470,7 +462,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "inflight_orders".into(),
         label: "在途采购订单".into(),
-        value: inflight.0 as f64,
+        value: ratio_i64(inflight.0),
         available: true,
         unit: "张".into(),
         level: if inflight.0 > 0 { "warn" } else { "ok" }.into(),
@@ -486,7 +478,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "open_returns".into(),
         label: "未闭环退货".into(),
-        value: returns.0 as f64,
+        value: ratio_i64(returns.0),
         available: true,
         unit: "单".into(),
         level: if returns.0 > 0 { "bad" } else { "ok" }.into(),
@@ -499,7 +491,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "open_followups".into(),
         label: "未结扣款/补发".into(),
-        value: followups.0 as f64,
+        value: ratio_i64(followups.0),
         available: true,
         unit: "笔".into(),
         level: if followups.0 > 0 { "bad" } else { "ok" }.into(),
@@ -512,7 +504,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "expired_certs".into(),
         label: "已过期资质".into(),
-        value: expired_certs.0 as f64,
+        value: ratio_i64(expired_certs.0),
         available: true,
         unit: "项".into(),
         level: if expired_certs.0 > 0 { "warn" } else { "ok" }.into(),
@@ -525,7 +517,7 @@ async fn build_evidence(
     out.push(EvidenceItem {
         key: "frozen".into(),
         label: "冻结记录".into(),
-        value: frozen.0 as f64,
+        value: ratio_i64(frozen.0),
         available: true,
         unit: "条".into(),
         level: if frozen.0 > 0 { "warn" } else { "ok" }.into(),
@@ -573,15 +565,8 @@ fn suggest(evidence: &[EvidenceItem]) -> (String, String) {
 
 // ===================== 端点 =====================
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/blacklist-board",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/blacklist-board"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -591,7 +576,11 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -675,18 +664,8 @@ pub async fn board(
     ApiResponse::success(BlacklistBoard { items, summary }, "ok")
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/blacklist-precheck",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /suppliers/{id}/blacklist-precheck"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn precheck(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -696,7 +675,11 @@ pub async fn precheck(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -749,18 +732,8 @@ pub async fn precheck(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/blacklist",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/blacklist"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn create_entry(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -771,7 +744,11 @@ pub async fn create_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -930,19 +907,8 @@ pub async fn create_entry(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/blacklist/{record_id}/release",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-        ("record_id" = String, Path, description = "record_id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/blacklist/{record_id}/release"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn release_entry(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((id, record_id)): Path<(String, String)>,
@@ -953,7 +919,11 @@ pub async fn release_entry(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {

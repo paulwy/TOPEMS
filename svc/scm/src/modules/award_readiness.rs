@@ -31,7 +31,8 @@ use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 一次最多批定这么多份，定标不可逆，手滑代价大。
 const AWARD_LIMIT: usize = 20;
@@ -298,7 +299,7 @@ async fn load_rows(
                         b.lines, i.item_count
                     ));
                 }
-                if (suppliers.len() as i64) < min_suppliers {
+                if count_i64(suppliers.len()) < min_suppliers {
                     overridable = true;
                     blockers.push(format!(
                         "只有 {} 家提交报价，低于最低 {} 家（可凭破例理由定标）",
@@ -358,8 +359,8 @@ async fn load_rows(
             days_left,
             item_count: i.item_count,
             target_amount: round2(i.target_amount),
-            submitted_quotes: list.len() as i64,
-            submitted_suppliers: suppliers.len() as i64,
+            submitted_quotes: count_i64(list.len()),
+            submitted_suppliers: count_i64(suppliers.len()),
             min_suppliers,
             best_quote_id: best.map(|b| b.quote_id.to_string()),
             best_quote_no: best.map(|b| b.quote_no.clone()),
@@ -473,9 +474,11 @@ async fn readiness(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:price-comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -503,27 +506,32 @@ async fn readiness(
         }
     };
 
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == AwardAction::Award)
-        .count() as i64;
-    let negotiate = rows
-        .iter()
-        .filter(|r| r.next_action == AwardAction::Negotiate)
-        .count() as i64;
-    let dead = rows
-        .iter()
-        .filter(|r| r.next_action == AwardAction::Dead)
-        .count() as i64;
-    let blocked = rows
-        .iter()
-        .filter(|r| r.next_action == AwardAction::Fix)
-        .count() as i64;
-    let waiting = rows
-        .iter()
-        .filter(|r| r.next_action == AwardAction::Wait)
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let ready = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == AwardAction::Award)
+            .count(),
+    );
+    let negotiate = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == AwardAction::Negotiate)
+            .count(),
+    );
+    let dead = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == AwardAction::Dead)
+            .count(),
+    );
+    let blocked = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == AwardAction::Fix)
+            .count(),
+    );
+    let waiting = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == AwardAction::Wait)
+            .count(),
+    );
     // 只统计「可直接定」的金额，建议先谈的不算进这个数
     let ready_amount = round2(
         rows.iter()
@@ -843,9 +851,11 @@ async fn award(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:price-comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -946,7 +956,7 @@ async fn award(
 
     ApiResponse::success(
         AwardSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             awarded,
             skipped,
             dry_run,

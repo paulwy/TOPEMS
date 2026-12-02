@@ -22,7 +22,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-items/quick-order", post(quick_order))
@@ -95,15 +95,8 @@ pub struct QuickOrderReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-items/quick-order",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/scm/purchase-items/quick-order"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn quick_order(
-    State(state): State<ApiState>,
+async fn quick_order(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<QuickOrderRequest>,
@@ -113,13 +106,18 @@ pub(crate) async fn quick_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseItemWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-item:write",
+        &ModulePermission::PurchaseItemWrite,
+    ) {
         return e.0;
     }
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

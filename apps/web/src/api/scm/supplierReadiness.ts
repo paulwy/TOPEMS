@@ -54,8 +54,6 @@ export const supplierReadinessApi = {
     });
   },
   one(idOrNo: string): Promise<ApiResponse<ReadinessRow>> {
-    return apiClient.scm.get<ReadinessRow>(
-      `/suppliers/${encodeURIComponent(idOrNo)}/readiness`
-    );
+    return apiClient.scm.get<ReadinessRow>(`/suppliers/${encodeURIComponent(idOrNo)}/readiness`);
   },
 };

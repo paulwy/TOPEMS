@@ -26,7 +26,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -164,7 +164,7 @@ async fn first_inbound_number(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/incoming-notices/{id}/closure",
+    path = "/incoming-notices/{id}/closure",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
     responses(
         (status = 200, description = "到货通知闭环进度", body = serde_json::Value),
@@ -178,15 +178,19 @@ pub async fn closure(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<NoticeClosure> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -276,7 +280,7 @@ pub async fn closure(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-notices/{id}/confirm-arrival",
+    path = "/incoming-notices/{id}/confirm-arrival",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
     request_body = serde_json::Value,
     responses(
@@ -292,16 +296,19 @@ pub async fn confirm_arrival(
     Path(id): Path<Uuid>,
     Json(_body): Json<serde_json::Value>,
 ) -> ApiResponse<ConfirmArrivalResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -380,7 +387,7 @@ pub async fn confirm_arrival(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-notices/{id}/assign-warehouse",
+    path = "/incoming-notices/{id}/assign-warehouse",
     params(("id" = uuid::Uuid, Path, description = "单据 ID")),
     request_body = serde_json::Value,
     responses(
@@ -396,16 +403,19 @@ pub async fn assign_warehouse(
     Path(id): Path<Uuid>,
     Json(body): Json<AssignWarehouseRequest>,
 ) -> ApiResponse<AssignWarehouseResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

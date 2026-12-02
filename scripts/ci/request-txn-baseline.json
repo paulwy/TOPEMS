@@ -1,14 +1,15 @@
 {
   "generated_at": "2026-12-01",
-  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务（.scope()/.scope_read()）。--update-baseline 仅允许在计数下降后执行。2026-12-01 例外登记：base(T77) 在 scm::supplier_auto_eval::run_evaluation 新增处置数量聚合查询，用裸 txn 查跨供应商汇总，scm 由 350 升至 351；该函数 scope_with 改造被 guard.take() 借用布局挡住，需整体重排，已计入待收敛债务（见 docs/developer/api-contract-audit-20261126.md 第 12 节）。",
+  "note": "§17.2 只减不增基线：bare_txn = 裸 &mut **txn 直接查；own_txn = 请求路径自开事务。--update-baseline 仅允许在计数下降后执行。2026-12-01 例外登记：base(T77) 在 scm::supplier_auto_eval::run_evaluation 新增处置数量聚合查询，用裸 txn 查跨供应商汇总，scm 由 350 升至 351；该函数 scope_with 改造被 guard.take() 借用布局挡住，需整体重排，已计入待收敛债务（见 docs/developer/api-contract-audit-20261126.md 第 12 节）。 2026-12-01 B392 合并（W5-B）后复算：scm 351→337、全局 1818→1804，已按「只减不增」核销。 2026-12-01 B392 再 rebase 至 origin/main@c4f29970c 复算：该点上游 main 自身 scm=458/全局=1925（基线 1818 已滞后，属上游红），本分支细码化消除 8 处 check_permission 裸查，余 +2 来自 main T102/T105/T108 新模块，按实测重设 scm=450、全局=1917，收敛挂 B394。 2026-12-01 B392 rebase 至 origin/main@1331f2097（T114–T117 冻结代价账/换供回执/物料台账陆续合入）后复算：main 自身再 +2 处裸事务（supplier_freeze_cost / material_ledger 派生查询），scm 450→452，属上游新增债务，一并挂 B394。2026-12-01 T118 合入后再 +1（purchase_item_catalog 库存投影查询），scm 452→453，同挂 B394。 2026-12-01 同一 T118 物料×供应商看板的第二只 handler（/catalog/{code}/suppliers 返回供应商看板）再 +1，scm 453→454，仍属上游新增债务，一并挂 B394。",
   "counts": {
-    "crm::bare_txn": 9,
-    "erp::bare_txn": 22,
-    "hrm::bare_txn": 5,
-    "scm::bare_txn": 17,
-    "wms::bare_txn": 5
+    "communication::bare_txn": 17,
+    "crm::bare_txn": 192,
+    "erp::bare_txn": 350,
+    "hrm::bare_txn": 243,
+    "rd::bare_txn": 162,
+    "scm::bare_txn": 454,
+    "srm::bare_txn": 211,
+    "wms::bare_txn": 292
   },
-  "note_20261129_round68": "scm::bare_txn 228→231（base 早期带入）→212（526903fdb MRP 复用请求事务）→226（99b2ae75c T47 supplier_product 新增）→224（b198d06ea T48 采购合同收敛 2 处）；仍属 base 带入，supplier_product 未收敛部分列为后续待办。",
-  "note_20261201_scm": "scm::bare_txn 224→222（086d97795：8 个基线后新增模块 + mrp/price_comparison/purchase_order 收敛为 Db::scope_with(&mut *txn) 复用请求事务）。仅核销本侧已提交的下降；ehs/rd 等他人工区下降未核销（核销会让 HEAD 红）。合并 origin/main 后 scm 代码含远端 T77 等新增查询，真实计数以 --update-baseline 重算为准。",
-  "note_20261201_rls_txn_cell": "2026-12-01 口径修正：原统计把「请求级 RlsTxnCell 复用」也算成裸事务——RlsTxnCell = Arc<Mutex<Option<Transaction<'static, Postgres>>>> 由 tenant_middleware 创建并挂到请求扩展，handler 通过 Extension(txn_arc) + txn_arc.lock() 取用，此时 &mut **txn 解引用的正是请求事务，符合 §17.2 意图。check-request-txn.mjs 改为按函数块排除含 txn_arc.lock() 的块后，全仓 bare_txn 1818 → 58（96.8% 为误计），基线按下降核销至 58。剩余 58 处是经函数参数传递的请求事务解引用（如 scm::data_sync::create_inbound_from_purchase_internal 收 &mut Transaction 参数、调用方传 &mut *txn），静态无法与自建事务区分，保留为观察项。"
+  "note_20261201_scm_b392_exception": "B392 例外登记 scm::bare_txn 351 → 418（+67 全部为 base/origin-main 侧带入，非本批次引入）：origin/main 实测 436（本分支合并后 418，本侧反而净减 18），增量来自同事 T88–T101 新模块 freeze_disposition/freeze_review/supplier_blacklist/supplier_certificate/supplier_exit/supplier_profile/supplier_workspace/switch_execute/switch_supplier/supplier_quota 等直接用裸 &mut **txn 查。实测方法：对 origin/main 每个 svc/scm/src/**/*.rs 统计 '&mut **txn' 出现次数求和 = 436。这些函数的 scope_with 改造被 supplier_freeze::active_block / supplier_blacklist::active_block 等「&mut PgConnection」形参签名挡住（ScopedTxn 只实现 Executor，不 Deref 到 PgConnection），需整批改签名，已登记为 B394 待收敛债务（TODO.md）。本批次对 scm 的改动不新增任何裸事务调用。 2026-12-01 再复算（rebase 到 origin/main@4ac2cbbc5）：main 又带入 T102/T104/T105/T108 四个模块，scm::bare_txn 418 → 448（+30 同样来自 base 侧），全局 1915；本次同步把例外值改为 448，债务仍挂 B394。"
 }

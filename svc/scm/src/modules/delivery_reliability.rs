@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 逾期天数到这条线就算「已经影响生产」。
 const SEVERE_OVERDUE_DAYS: i64 = 14;
@@ -65,7 +65,7 @@ pub fn reliability_level(
     if broken_promises > 0 {
         return ReliabilityLevel::Broken;
     }
-    let rate = overdue as f64 / tracked as f64;
+    let rate = crate::shared::cast::ratio_i64(overdue) / crate::shared::cast::ratio_i64(tracked);
     // 样本太小时逾期率没意义（1 单就 100%），只有 3 单以上才按比例判
     if max_overdue_days >= SEVERE_OVERDUE_DAYS || (tracked >= 3 && rate >= RISKY_RATE) {
         return ReliabilityLevel::Risky;
@@ -81,7 +81,9 @@ pub fn overdue_rate(overdue: i64, tracked: i64) -> f64 {
     if tracked <= 0 {
         return 0.0;
     }
-    (overdue as f64 / tracked as f64 * 1000.0).round() / 10.0
+    (crate::shared::cast::ratio_i64(overdue) / crate::shared::cast::ratio_i64(tracked) * 1000.0)
+        .round()
+        / 10.0
 }
 
 #[must_use]
@@ -152,7 +154,7 @@ pub struct ReliabilityQuery {
 }
 
 async fn reliability_board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<ReliabilityQuery>,
@@ -162,8 +164,11 @@ async fn reliability_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

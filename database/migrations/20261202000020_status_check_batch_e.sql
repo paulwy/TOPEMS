@@ -9,7 +9,7 @@
 
 BEGIN;
 
--- bi.reports.status  ← pg-enum（report_status：draft, published, archived, pending, scheduled, cancelled）
+-- bi.reports.status  ← pg-enum（report_status：draft, published, archived）
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM bi.reports) THEN
@@ -18,7 +18,7 @@ BEGIN
 END $$;
 ALTER TABLE bi.reports
     ADD CONSTRAINT ck_reports_status_sc
-    CHECK (status IN ('draft', 'published', 'archived', 'pending', 'scheduled', 'cancelled')) NOT VALID;
+    CHECK (status IN ('draft', 'published', 'archived')) NOT VALID;
 ALTER TABLE bi.reports VALIDATE CONSTRAINT ck_reports_status_sc;
 
 -- finance.finance_v55_reconciliation_results.match_status  ← pg-enum（match_status：unmatched, matched, diff, manual）

@@ -28,7 +28,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/dashboard/kpi-summary", get(kpi_summary))
@@ -132,7 +132,7 @@ pub fn turnover_rate(inventory_value: f64, outbound_value: f64) -> f64 {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:dashboard:read"])),
-    path = "/api/scm/dashboard/kpi-summary",
+    path = "/dashboard/kpi-summary",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -144,6 +144,14 @@ pub async fn kpi_summary(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:dashboard:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -156,10 +164,6 @@ pub async fn kpi_summary(
             return ApiResponse::server_error("rls transaction unavailable");
         }
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -331,8 +335,7 @@ pub async fn kpi_summary(
         "quality": quality,
         "delivery": delivery,
         "inventory": inventory,
-        "supplier": supplier,
-    });
+        "supplier": supplier });
 
     ApiResponse::success(payload, "ok")
 }

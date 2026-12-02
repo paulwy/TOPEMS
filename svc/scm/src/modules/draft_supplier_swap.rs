@@ -5,15 +5,6 @@
 //! 去找一家能下单的、再回订单页改供应商。
 //! 这里就地给出候选（只列当前能下单的），选中即改，并把这笔变更写进备注留痕。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::{get, post},
@@ -30,7 +21,7 @@ use uuid::Uuid;
 
 use super::material_order::block_reason;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -102,18 +93,8 @@ pub struct SwapReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/supplier-options",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /api/scm/purchase-orders/{id}/supplier-options"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn supplier_options(
-    State(state): State<ApiState>,
+async fn supplier_options(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
@@ -123,8 +104,11 @@ pub(crate) async fn supplier_options(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -226,7 +210,8 @@ pub(crate) async fn supplier_options(
     // 报过价的（含冻结的，好让人知道为什么不能选）全留，其余可用供应商只带前 20 家。
     let (mut quoted, others): (Vec<SupplierOption>, Vec<SupplierOption>) =
         options.into_iter().partition(|o| o.quoted);
-    let others_total = others.iter().filter(|o| o.block_reason.is_none()).count() as i64;
+    let others_total =
+        crate::shared::cast::count_i64(others.iter().filter(|o| o.block_reason.is_none()).count());
     let mut others_kept: Vec<SupplierOption> = others
         .into_iter()
         .filter(|o| o.block_reason.is_none())
@@ -276,18 +261,8 @@ pub(crate) async fn supplier_options(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/swap-supplier",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /api/scm/purchase-orders/{id}/swap-supplier"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn swap_supplier(
-    State(state): State<ApiState>,
+async fn swap_supplier(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
@@ -298,9 +273,11 @@ pub(crate) async fn swap_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

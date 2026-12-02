@@ -100,7 +100,10 @@ export default function SupplierMaterialSeedDialog({
   }, [open, supplierNo]);
 
   const checkedCodes = useMemo(
-    () => Object.entries(drafts).filter(([, d]) => d.checked).map(([code]) => code),
+    () =>
+      Object.entries(drafts)
+        .filter(([, d]) => d.checked)
+        .map(([code]) => code),
     [drafts]
   );
 
@@ -153,11 +156,23 @@ export default function SupplierMaterialSeedDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='md' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='md'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Boxes size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.material_seed.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -171,7 +186,10 @@ export default function SupplierMaterialSeedDialog({
             {t('scm.material_seed.k1')}
           </Button>
         </Stack>
-        <Typography variant='caption' color='text.secondary'>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+        >
           {supplierName || board?.supplier.name || ''}
           {board?.supplier.code ? ` · ${board.supplier.code}` : ''}
         </Typography>
@@ -179,7 +197,11 @@ export default function SupplierMaterialSeedDialog({
 
       <DialogContent dividers>
         {!supplierNo ? (
-          <Stack direction='row' spacing={1} sx={{ mb: 2, alignItems: 'center' }}>
+          <Stack
+            direction='row'
+            spacing={1}
+            sx={{ mb: 2, alignItems: 'center' }}
+          >
             <TextField
               size='small'
               fullWidth
@@ -190,7 +212,12 @@ export default function SupplierMaterialSeedDialog({
                 if (e.key === 'Enter') void load();
               }}
             />
-            <Button size='small' variant='outlined' onClick={() => void load()} disabled={!key}>
+            <Button
+              size='small'
+              variant='outlined'
+              onClick={() => void load()}
+              disabled={!key}
+            >
               {t('scm.material_seed.k22')}
             </Button>
           </Stack>
@@ -205,11 +232,16 @@ export default function SupplierMaterialSeedDialog({
             {okText ? <Alert severity='success'>{okText}</Alert> : null}
             {board ? (
               <>
-                <Alert severity={board.pendingCount === 0 ? 'success' : 'info'}>
-                  {board.hint}
-                </Alert>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
-                  <Chip size='small' label={t('scm.material_seed.k2', { n: board.linkedCount })} />
+                <Alert severity={board.pendingCount === 0 ? 'success' : 'info'}>{board.hint}</Alert>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center' }}
+                >
+                  <Chip
+                    size='small'
+                    label={t('scm.material_seed.k2', { n: board.linkedCount })}
+                  />
                   <Chip
                     size='small'
                     color='warning'
@@ -217,12 +249,19 @@ export default function SupplierMaterialSeedDialog({
                     label={t('scm.material_seed.k3', { n: board.pendingCount })}
                   />
                   <Box sx={{ flex: 1 }} />
-                  <Button size='small' onClick={pickSuggested} disabled={board.pendingCount === 0}>
+                  <Button
+                    size='small'
+                    onClick={pickSuggested}
+                    disabled={board.pendingCount === 0}
+                  >
                     {t('scm.material_seed.k4', { n: board.suggestedQuota })}
                   </Button>
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -238,7 +277,10 @@ export default function SupplierMaterialSeedDialog({
                       {board.candidates.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={6}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.material_seed.k13')}
                             </Typography>
                           </TableCell>
@@ -247,7 +289,10 @@ export default function SupplierMaterialSeedDialog({
                         board.candidates.map((c) => {
                           const d = drafts[c.materialCode];
                           return (
-                            <TableRow key={c.materialCode} hover>
+                            <TableRow
+                              key={c.materialCode}
+                              hover
+                            >
                               <TableCell padding='checkbox'>
                                 <Checkbox
                                   size='small'
@@ -257,7 +302,10 @@ export default function SupplierMaterialSeedDialog({
                               </TableCell>
                               <TableCell>
                                 <Typography variant='body2'>{c.materialCode}</Typography>
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {c.materialName}
                                 </Typography>
                               </TableCell>
@@ -334,10 +382,17 @@ export default function SupplierMaterialSeedDialog({
       </DialogContent>
 
       <DialogActions>
-        <Typography variant='caption' color='text.secondary' sx={{ mr: 'auto', ml: 1 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ mr: 'auto', ml: 1 }}
+        >
           {t('scm.material_seed.k16', { n: checkedCodes.length })}
         </Typography>
-        <Button onClick={onClose} disabled={saving}>
+        <Button
+          onClick={onClose}
+          disabled={saving}
+        >
           {t('scm.material_seed.k17')}
         </Button>
         <Button

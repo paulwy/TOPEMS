@@ -24,7 +24,9 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{
+    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
+};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/delivery-appointments/overview", get(delivery_overview))
@@ -98,7 +100,7 @@ pub fn schedule_bucket(days: i64) -> u8 {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/delivery-appointments/overview",
+    path = "/delivery-appointments/overview",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -110,6 +112,10 @@ pub async fn delivery_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");

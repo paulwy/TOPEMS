@@ -8,15 +8,6 @@
 //!
 //! 转单和配额交接在同一个事务里，任一失败整体回滚，不会出现「订单转了配额没转」。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, State},
     routing::get,
@@ -32,7 +23,8 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::{clamp_i32, count_i32, count_i64};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -247,18 +239,8 @@ pub struct ExecuteResult {
 // ===================== 端点 =====================
 
 /// 换供执行记录：冻结台账和复盘都要看到「单转给谁了」。
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-executions",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /suppliers/{id}/switch-executions"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn list(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -268,7 +250,11 @@ pub async fn list(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -348,19 +334,8 @@ pub async fn list(
     )
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-check/{target}",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-        ("target" = String, Path, description = "target"),
-    ),
-    responses((status = 200, description = "get /suppliers/{id}/switch-check/{target}"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn check(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((id, target)): Path<(String, String)>,
@@ -370,7 +345,11 @@ pub async fn check(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -469,14 +448,14 @@ async fn build_check(
         Err(e) => return Err(TopemsError::internal("load gap materials", e)),
     };
     let gap_codes: Vec<String> = gap_row.try_get("codes").ok().unwrap_or_default();
-    if let Some(w) = gap_warning(gap_codes.len() as i64, &gap_codes) {
+    if let Some(w) = gap_warning(count_i64(gap_codes.len()), &gap_codes) {
         warnings.push(w);
     }
 
     let pairs = load_quota_pairs(txn, source, dest)
         .await
         .unwrap_or_default();
-    if let Some(w) = quota_warning(pairs.len() as i64) {
+    if let Some(w) = quota_warning(count_i64(pairs.len())) {
         warnings.push(w);
     }
 
@@ -492,19 +471,8 @@ async fn build_check(
     })
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-plan/{target}",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-        ("target" = String, Path, description = "target"),
-    ),
-    responses((status = 200, description = "get /suppliers/{id}/switch-plan/{target}"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn plan(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path((id, target)): Path<(String, String)>,
@@ -514,7 +482,11 @@ pub async fn plan(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -698,18 +670,8 @@ async fn load_quota_pairs(
         .collect())
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/switch-executions",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/switch-executions"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn execute(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -720,7 +682,11 @@ pub async fn execute(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -869,9 +835,9 @@ pub async fn execute(
     .bind(&board.supplier_name)
     .bind(dest)
     .bind(&board.target_supplier_name)
-    .bind(targets.len() as i32)
+    .bind(count_i32(targets.len()))
     .bind(transferred_amount)
-    .bind(quota_done as i32)
+    .bind(clamp_i32(quota_done))
     .bind(req.handover_quota)
     .bind(req.note.as_deref().map(str::trim).filter(|v| !v.is_empty()))
     .bind(
@@ -913,7 +879,7 @@ pub async fn execute(
     ApiResponse::success(
         ExecuteResult {
             execution_id: execution_id.to_string(),
-            transferred_orders: targets.len() as i64,
+            transferred_orders: count_i64(targets.len()),
             transferred_amount,
             quota_materials: quota_done,
             skipped_orders: skipped,

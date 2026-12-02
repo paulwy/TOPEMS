@@ -9,15 +9,6 @@
 //! - 催办台账：已超期多少天一眼可见，便于每周例会直接过；
 //! - 补齐或放弃都留痕：done 时把新证照挂上去，waived 要写清为什么不催了。
 
-// 计数/长度转换（Vec::len() → i64/f64、序号 → i32 等）：来源都是内存集合长度或行数，
-// 量级远小于 2^53 且非负，不存在截断与符号风险；沿用 delivery_receipt.rs 的既有约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post},
@@ -31,10 +22,12 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
+
+use crate::shared::cast::count_i64;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -237,15 +230,8 @@ async fn load_items(
         .collect())
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/certificate-requests",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/suppliers/certificate-requests"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -255,7 +241,11 @@ pub async fn board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {
@@ -267,12 +257,13 @@ pub async fn board(
         Ok(v) => v,
         Err(e) => return ApiResponse::from(e),
     };
-    let open_count = all.iter().filter(|i| i.status == "open").count() as i64;
-    let overdue_count = all
-        .iter()
-        .filter(|i| i.status == "open" && i.overdue_days > 0)
-        .count() as i64;
-    let done_count = all.iter().filter(|i| i.status == "done").count() as i64;
+    let open_count = count_i64(all.iter().filter(|i| i.status == "open").count());
+    let overdue_count = count_i64(
+        all.iter()
+            .filter(|i| i.status == "open" && i.overdue_days > 0)
+            .count(),
+    );
+    let done_count = count_i64(all.iter().filter(|i| i.status == "done").count());
 
     let status = q
         .status
@@ -299,18 +290,8 @@ pub async fn board(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/{id}/certificate-requests",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/{id}/certificate-requests"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn create_request(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -321,7 +302,11 @@ pub async fn create_request(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -467,18 +452,8 @@ pub async fn create_request(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/suppliers/certificate-requests/{id}/close",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /suppliers/certificate-requests/{id}/close"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn close_request(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -489,7 +464,11 @@ pub async fn close_request(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         return e.0;
     }
     let req = body.map(|b| b.0).unwrap_or(CloseRequest {

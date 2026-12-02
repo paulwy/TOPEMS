@@ -127,16 +127,28 @@ export default function DraftAddLineDialog({
         <ShoppingCart size={18} />
         {t('scm.draft_fill.k0')}
         {orderNo ? (
-          <Typography component='span' variant='body2' color='text.secondary'>
+          <Typography
+            component='span'
+            variant='body2'
+            color='text.secondary'
+          >
             {orderNo}
           </Typography>
         ) : null}
       </DialogTitle>
       <DialogContent dividers>
-        <Typography variant='caption' color='text.secondary' sx={{ display: 'block', mb: 0.75 }}>
+        <Typography
+          variant='caption'
+          color='text.secondary'
+          sx={{ display: 'block', mb: 0.75 }}
+        >
           {t('scm.draft_fill.k1')}
         </Typography>
-        <Stack direction='row' spacing={1} sx={{ mb: 1, alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ mb: 1, alignItems: 'center' }}
+        >
           <TextField
             size='small'
             fullWidth
@@ -161,15 +173,24 @@ export default function DraftAddLineDialog({
         <TableContainer
           sx={{ maxHeight: 300, border: '1px solid', borderColor: 'divider', borderRadius: 1 }}
         >
-          <Table size='small' stickyHeader>
+          <Table
+            size='small'
+            stickyHeader
+          >
             <TableHead>
               <TableRow>
                 <TableCell>{t('scm.draft_fill.k4')}</TableCell>
                 <TableCell sx={{ width: 90 }}>{t('scm.draft_fill.k5')}</TableCell>
-                <TableCell align='right' sx={{ width: 100 }}>
+                <TableCell
+                  align='right'
+                  sx={{ width: 100 }}
+                >
                   {t('scm.draft_fill.k6')}
                 </TableCell>
-                <TableCell align='right' sx={{ width: 110 }}>
+                <TableCell
+                  align='right'
+                  sx={{ width: 110 }}
+                >
                   {t('scm.draft_fill.k7')}
                 </TableCell>
                 <TableCell sx={{ width: 84 }}>{t('scm.draft_fill.k8')}</TableCell>
@@ -178,14 +199,25 @@ export default function DraftAddLineDialog({
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={5} align='center' sx={{ py: 4 }}>
+                  <TableCell
+                    colSpan={5}
+                    align='center'
+                    sx={{ py: 4 }}
+                  >
                     <CircularProgress size={22} />
                   </TableCell>
                 </TableRow>
               ) : rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} align='center' sx={{ py: 4 }}>
-                    <Typography variant='body2' color='text.secondary'>
+                  <TableCell
+                    colSpan={5}
+                    align='center'
+                    sx={{ py: 4 }}
+                  >
+                    <Typography
+                      variant='body2'
+                      color='text.secondary'
+                    >
                       {t('scm.draft_fill.k9')}
                     </Typography>
                   </TableCell>
@@ -200,10 +232,17 @@ export default function DraftAddLineDialog({
                     sx={{ cursor: 'pointer' }}
                   >
                     <TableCell>
-                      <Typography variant='body2' sx={{ fontSize: 13 }}>
+                      <Typography
+                        variant='body2'
+                        sx={{ fontSize: 13 }}
+                      >
                         {r.productName}
                       </Typography>
-                      <Typography variant='caption' color='text.secondary' sx={{ fontSize: 11 }}>
+                      <Typography
+                        variant='caption'
+                        color='text.secondary'
+                        sx={{ fontSize: 11 }}
+                      >
                         {r.productCode}
                       </Typography>
                     </TableCell>
@@ -212,7 +251,7 @@ export default function DraftAddLineDialog({
                     </TableCell>
                     <TableCell align='right'>
                       <Typography variant='caption'>
-                        {r.orderCount ? `${r.orderCount} 单` : '—'}
+                        {r.orderCount ? t('scm.draft_fill.k21', { count: r.orderCount }) : '—'}
                       </Typography>
                     </TableCell>
                     <TableCell align='right'>
@@ -223,7 +262,9 @@ export default function DraftAddLineDialog({
                     <TableCell>
                       <Typography
                         variant='caption'
-                        color={picked?.productCode === r.productCode ? 'primary.main' : 'text.secondary'}
+                        color={
+                          picked?.productCode === r.productCode ? 'primary.main' : 'text.secondary'
+                        }
                         sx={{ fontSize: 11 }}
                       >
                         {picked?.productCode === r.productCode
@@ -240,12 +281,21 @@ export default function DraftAddLineDialog({
 
         {picked ? (
           <Box sx={{ mt: 1.5 }}>
-            <Typography variant='body2' sx={{ fontSize: 13, mb: 0.5 }}>
+            <Typography
+              variant='body2'
+              sx={{ fontSize: 13, mb: 0.5 }}
+            >
               {t('scm.draft_fill.k12', { name: picked.productName })}
             </Typography>
-            <Stack direction='row' spacing={1.5}>
+            <Stack
+              direction='row'
+              spacing={1.5}
+            >
               <Box sx={{ width: 150 }}>
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.draft_fill.k13')}
                 </Typography>
                 <TextField
@@ -256,7 +306,10 @@ export default function DraftAddLineDialog({
                 />
               </Box>
               <Box sx={{ width: 160 }}>
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.draft_fill.k14')}
                 </Typography>
                 <TextField
@@ -268,9 +321,15 @@ export default function DraftAddLineDialog({
                 />
               </Box>
               <Box sx={{ pt: 2.25 }}>
-                <Typography variant='body2' sx={{ fontSize: 13 }}>
+                <Typography
+                  variant='body2'
+                  sx={{ fontSize: 13 }}
+                >
                   {t('scm.draft_fill.k16')}
-                  <Typography component='span' sx={{ fontWeight: 600, fontSize: 13 }}>
+                  <Typography
+                    component='span'
+                    sx={{ fontWeight: 600, fontSize: 13 }}
+                  >
                     {formatMoney(total)}
                   </Typography>
                 </Typography>
@@ -280,18 +339,32 @@ export default function DraftAddLineDialog({
         ) : null}
 
         {errorText ? (
-          <Alert severity='error' sx={{ mt: 1.5, py: 0.25 }}>
-            <Typography variant='body2' sx={{ fontSize: 13 }}>
+          <Alert
+            severity='error'
+            sx={{ mt: 1.5, py: 0.25 }}
+          >
+            <Typography
+              variant='body2'
+              sx={{ fontSize: 13 }}
+            >
               {errorText}
             </Typography>
           </Alert>
         ) : null}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose} size='small'>
+        <Button
+          onClick={onClose}
+          size='small'
+        >
           {t('scm.draft_fill.k17')}
         </Button>
-        <Button variant='contained' size='small' disabled={!picked || saving} onClick={() => void submit()}>
+        <Button
+          variant='contained'
+          size='small'
+          disabled={!picked || saving}
+          onClick={() => void submit()}
+        >
           {saving ? t('scm.draft_fill.k18') : t('scm.draft_fill.k19')}
         </Button>
       </DialogActions>

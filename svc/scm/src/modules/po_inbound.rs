@@ -28,7 +28,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/inbound-overview", get(inbound_overview))
@@ -74,7 +74,7 @@ pub struct PurchaseInboundOverview {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase:read"])),
-    path = "/api/scm/purchase-orders/inbound-overview",
+    path = "/purchase-orders/inbound-overview",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -86,6 +86,14 @@ pub async fn inbound_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -98,10 +106,6 @@ pub async fn inbound_overview(
             return ApiResponse::server_error("rls transaction unavailable");
         }
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

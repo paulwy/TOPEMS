@@ -29,7 +29,8 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/dashboard/supply-summary", get(supply_summary))
@@ -113,7 +114,7 @@ pub fn is_pending_approval_status(status: &str) -> bool {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:dashboard:read"])),
-    path = "/api/scm/dashboard/supply-summary",
+    path = "/dashboard/supply-summary",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -130,14 +131,19 @@ pub async fn supply_summary(
         return ApiResponse::server_error("rls transaction unavailable");
     };
     // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
-    let mut scope = match state.db.scope_with(&mut *txn).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
         Ok(scope) => scope,
         Err(e) => {
-            tracing::error!("复用请求事务失败: {}", e);
-            return ApiResponse::server_error("rls transaction unavailable");
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:dashboard:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

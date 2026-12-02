@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-01T19:58:21.780Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-02T02:41:27.784Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -251,7 +251,7 @@ pending(9)、**completed**(7)、**confirmed**(5)、**received**(5)、**shipped**
 | portal | 12 | 38 | 12（该 schema 无任何 status 约束） |
 | qms | 18 | 48 | 5 |
 | rd | 14 | 49 | 14（该 schema 无任何 status 约束） |
-| scm | 35 | 261 | 28 |
+| scm | 35 | 291 | 28 |
 | server | 3 | 3 | 3（该 schema 无任何 status 约束） |
 | srm | 13 | 67 | 9 |
 | ticket | 6 | 10 | 0 |
@@ -347,7 +347,7 @@ completed(13)、in_progress(10)、pending(5)、**resolved**(3)、**pending_audit
 
 ### scm
 
-**pending**(49)、**active**(27)、draft(23)、**open**(17)、approved(15)、**completed**(13)、**frozen**(13)、**done**(12)、**received**(11)、**failed**(10)、**arrived**(10)、**submitted**(9)、**confirmed**(6)、**inactive**(5)、**rejected**(5)、**passed**(4)、**closed**(4)、**released**(4)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、cancelled(2)、**waived**(2)、declined(2)、**success**(1)、**in_progress**(1)、quoted(1)、invited(1)、calculated(1)、**resolved**(1)、**expired**(1)、**renewed**(1)、**converted**(1)、**healthy**(1)、**degraded**(1)
+**pending**(57)、**active**(29)、draft(26)、approved(22)、**open**(17)、**frozen**(16)、**completed**(15)、**received**(12)、**done**(12)、**submitted**(10)、**failed**(10)、**arrived**(10)、**confirmed**(6)、**inactive**(5)、**rejected**(5)、**passed**(4)、**closed**(4)、**released**(4)、declined(3)、**shortlisted**(3)、**receiving**(2)、**shipped**(2)、quoted(2)、invited(2)、cancelled(2)、**waived**(2)、**success**(1)、**in_progress**(1)、calculated(1)、**resolved**(1)、**expired**(1)、**renewed**(1)、**converted**(1)、**healthy**(1)、**degraded**(1)
 
 ### server
 

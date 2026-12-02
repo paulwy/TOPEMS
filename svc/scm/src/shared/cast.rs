@@ -16,16 +16,34 @@ pub fn count_i64(n: usize) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
+/// 已四舍五入的 `f64` → `i64`（数量/金额展示时去掉小数）。
+///
+/// 饱和而非截断：非有限值与越界值一律落到边界，避免 `as` 的未定义式回绕。
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    clippy::cast_precision_loss,
+    clippy::as_conversions
+)]
+pub fn round_i64(v: f64) -> i64 {
+    if !v.is_finite() {
+        return 0;
+    }
+    let r = v.round();
+    if r >= i64::MAX as f64 {
+        i64::MAX
+    } else if r <= i64::MIN as f64 {
+        i64::MIN
+    } else {
+        r as i64
+    }
+}
+
 /// 计数类 `i64` → `usize`（例如拿库里的计数当切片上限）。
 ///
 /// 负数一律按 0 处理：调用方要么已 clamp，要么语义上「没有」。
 pub fn count_usize(n: i64) -> usize {
     usize::try_from(n).unwrap_or(0)
-}
-
-/// 天数类 `i64` → `i32`（库字段是 `integer`）。超出 `i32` 值域时饱和。
-pub fn days_i32(n: i64) -> i32 {
-    i32::try_from(n).unwrap_or(if n < 0 { i32::MIN } else { i32::MAX })
 }
 
 /// 分页参数 `i64` → `usize`（`truncate` / `take` 的上限）。
@@ -50,6 +68,20 @@ pub fn ratio_usize(n: usize) -> f64 {
     n as f64
 }
 
+/// 列表长度 → `i32`（SQL `int4` 绑定）。
+///
+/// 与 [`count_i64`] 同理饱和处理；真实条数不会触顶。
+pub fn count_i32(n: usize) -> i32 {
+    i32::try_from(n).unwrap_or(i32::MAX)
+}
+
+/// 计数类 `i64` → `i32`（SQL `int4` 绑定）。
+///
+/// 越界饱和而不是回绕，负数按 `i32::MIN` 记——用错方向也不会静默变成反号大数。
+pub fn clamp_i32(n: i64) -> i32 {
+    i32::try_from(n).unwrap_or(if n < 0 { i32::MIN } else { i32::MAX })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -72,5 +104,15 @@ mod tests {
     fn ratio_matches_integer_value() {
         assert!((ratio_i64(3) - 3.0).abs() < f64::EPSILON);
         assert!((ratio_usize(4) - 4.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn count_i32_and_clamp_i32_saturate() {
+        assert_eq!(count_i32(3), 3);
+        assert_eq!(count_i32(usize::MAX), i32::MAX);
+        assert_eq!(clamp_i32(-9), -9);
+        assert_eq!(clamp_i32(i64::MIN), i32::MIN);
+        assert_eq!(clamp_i32(9), 9);
+        assert_eq!(clamp_i32(i64::MAX), i32::MAX);
     }
 }

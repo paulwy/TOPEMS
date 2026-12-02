@@ -23,11 +23,13 @@ use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
+
+use crate::shared::cast::count_i64;
 use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 一次最多转这么多单，防止手滑把历史询价全转成订单。
 const CREATE_LIMIT: usize = 20;
@@ -221,7 +223,7 @@ struct FunnelSourceRow {
 }
 
 async fn funnel(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<FunnelQuery>,
@@ -231,8 +233,11 @@ async fn funnel(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -348,18 +353,24 @@ async fn funnel(
         });
     }
 
-    let awaiting_quotes = items
-        .iter()
-        .filter(|r| r.stage == Stage::AwaitingQuotes)
-        .count() as i64;
-    let ready_to_award = items
-        .iter()
-        .filter(|r| r.stage == Stage::ReadyToAward)
-        .count() as i64;
-    let awarded_no_order = items
-        .iter()
-        .filter(|r| r.stage == Stage::AwardedNoOrder)
-        .count() as i64;
+    let awaiting_quotes = count_i64(
+        items
+            .iter()
+            .filter(|r| r.stage == Stage::AwaitingQuotes)
+            .count(),
+    );
+    let ready_to_award = count_i64(
+        items
+            .iter()
+            .filter(|r| r.stage == Stage::ReadyToAward)
+            .count(),
+    );
+    let awarded_no_order = count_i64(
+        items
+            .iter()
+            .filter(|r| r.stage == Stage::AwardedNoOrder)
+            .count(),
+    );
     let mut awarded_amount: f64 = items
         .iter()
         .filter(|r| r.stage == Stage::AwardedNoOrder)
@@ -369,8 +380,8 @@ async fn funnel(
     if awarded_amount == 0.0 {
         awarded_amount = 0.0;
     }
-    let stuck = items.iter().filter(|r| r.stuck).count() as i64;
-    let total = items.len() as i64;
+    let stuck = count_i64(items.iter().filter(|r| r.stuck).count());
+    let total = count_i64(items.len());
     let hint = board_hint(
         total,
         awaiting_quotes,
@@ -814,9 +825,11 @@ async fn create_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -906,7 +919,7 @@ async fn create_orders(
 
     ApiResponse::success(
         CreateOrdersSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             created,
             skipped,
             dry_run,

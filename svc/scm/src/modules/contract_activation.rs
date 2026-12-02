@@ -26,7 +26,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 还没生效就要到期了，批了也白批。
 const EXPIRY_SOON_DAYS: i64 = 30;
@@ -241,8 +241,8 @@ struct Candidate {
 }
 
 /// 把一份候选合同查成体检行。所有查询都在同一个 RLS 事务里。
-async fn build_row<'c>(
-    txn: &'c mut sqlx::PgConnection,
+async fn build_row(
+    txn: &mut sqlx::PgConnection,
     tenant: Uuid,
     c: &Candidate,
     today: NaiveDate,
@@ -376,7 +376,7 @@ async fn load_candidates(
 }
 
 async fn activation_board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -386,8 +386,11 @@ async fn activation_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -416,20 +419,22 @@ async fn activation_board(
         }
     }
 
-    let submit_ready = rows
-        .iter()
-        .filter(|r| r.can_advance && r.next_action == NextAction::Submit)
-        .count() as i64;
-    let approve_ready = rows
-        .iter()
-        .filter(|r| r.can_advance && r.next_action == NextAction::Approve)
-        .count() as i64;
+    let submit_ready = crate::shared::cast::count_i64(
+        rows.iter()
+            .filter(|r| r.can_advance && r.next_action == NextAction::Submit)
+            .count(),
+    );
+    let approve_ready = crate::shared::cast::count_i64(
+        rows.iter()
+            .filter(|r| r.can_advance && r.next_action == NextAction::Approve)
+            .count(),
+    );
     let blocked_rows: Vec<&ActivationRow> =
         rows.iter().filter(|r| !r.blockers.is_empty()).collect();
-    let blocked = blocked_rows.len() as i64;
+    let blocked = crate::shared::cast::count_i64(blocked_rows.len());
     let amount_blocked: f64 = blocked_rows.iter().map(|r| r.total_amount).sum();
     let hint = board_hint(
-        rows.len() as i64,
+        crate::shared::cast::count_i64(rows.len()),
         submit_ready,
         approve_ready,
         blocked,
@@ -446,7 +451,7 @@ async fn activation_board(
 
     ApiResponse::success(
         ActivationBoard {
-            total: rows.len() as i64,
+            total: crate::shared::cast::count_i64(rows.len()),
             rows,
             submit_ready,
             approve_ready,
@@ -497,7 +502,7 @@ pub struct AdvanceSummary {
 }
 
 async fn advance_activation(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AdvanceRequest>,
@@ -507,9 +512,11 @@ async fn advance_activation(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -709,7 +716,7 @@ async fn advance_activation(
 
     ApiResponse::success(
         AdvanceSummary {
-            requested: results.len() as i64,
+            requested: crate::shared::cast::count_i64(results.len()),
             submitted,
             approved,
             skipped,

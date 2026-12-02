@@ -25,7 +25,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 结算方式：退款 / 换货 / 折让扣款 / 核销。
 pub const SETTLE_MODES: [&str; 4] = ["refund", "replace", "deduct", "writeoff"];
@@ -136,15 +136,8 @@ pub struct SettleBoard {
     pub hint: String,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-returns/settlement-board",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/incoming-returns/settlement-board"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn settlement_board(
-    State(state): State<ApiState>,
+async fn settlement_board(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SettleBoard> {
@@ -153,8 +146,11 @@ pub(crate) async fn settlement_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -302,18 +298,8 @@ pub struct SettleReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/incoming-returns/{id}/settle",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /api/scm/incoming-returns/{id}/settle"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn settle(
-    State(state): State<ApiState>,
+async fn settle(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
@@ -324,9 +310,11 @@ pub(crate) async fn settle(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -361,6 +349,9 @@ pub(crate) async fn settle(
         .is_some();
     let mode = req.mode.trim().to_ascii_lowercase();
     if let Some(msg) = settle_error(&mode, req.amount, &status, already) {
+        if let Some(t) = guard.take() {
+            let _ = t.rollback().await;
+        }
         return ApiResponse::from(TopemsError::ValidationFailed(msg));
     }
 
@@ -392,9 +383,12 @@ pub(crate) async fn settle(
     .await;
     match updated {
         Ok(r) if r.rows_affected() == 0 => {
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
             return ApiResponse::from(TopemsError::ValidationFailed(
                 "这张退货单刚被别人结算了，刷新看看".to_string(),
-            ))
+            ));
         }
         Ok(_) => {}
         Err(e) => {

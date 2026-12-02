@@ -9,14 +9,6 @@
 //!
 //! 挂之前三道校验：合同已批准、没过期、供应商对得上 —— 挂错合同比不挂更难查。
 
-// 计数/长度转换：来源都是内存集合长度，量级远小于 2^53 且非负；沿用 delivery_receipt.rs 约定。
-#![allow(
-    clippy::as_conversions,
-    clippy::cast_precision_loss,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 use axum::{
     extract::{Extension, State},
     routing::{get, post},
@@ -33,7 +25,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 建议签年度框架的门槛：单数多且金额够大。
 const FRAMEWORK_ORDER_MIN: i64 = 3;
@@ -130,15 +122,8 @@ pub struct CoverageBoard {
     pub hint: String,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/contract-coverage",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/purchase-orders/contract-coverage"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn coverage(
-    State(state): State<ApiState>,
+async fn coverage(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<CoverageBoard> {
@@ -147,8 +132,11 @@ pub(crate) async fn coverage(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -316,15 +304,8 @@ pub struct AttachReceipt {
     pub hint: String,
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/attach-contract",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "post /api/scm/purchase-orders/attach-contract"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn attach_contract(
-    State(state): State<ApiState>,
+async fn attach_contract(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AttachRequest>,
@@ -334,9 +315,11 @@ pub(crate) async fn attach_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -461,7 +444,7 @@ pub(crate) async fn attach_contract(
         Ok(rows) => rows,
         Err(e) => return ApiResponse::from(TopemsError::internal("挂合同失败", e)),
     };
-    let attached = rows.len() as i64;
+    let attached = crate::shared::cast::count_i64(rows.len());
     let ids: Vec<Uuid> = rows
         .iter()
         .filter_map(|r| r.try_get::<Uuid, _>("id").ok())

@@ -16,6 +16,13 @@
 //! - 承诺日 = expected_date，空则回退 delivery_date，再空回退 order_date；
 //! - 未交量 = 订单明细合计 - 采购入库流水合计（与 T86 履约台账同一口径）。
 
+// 与既有存量模块同口径：交期统计用数值聚合，转换经 round3 收敛（B392 合并时 main 侧带入）。
+#![allow(
+    clippy::as_conversions,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation
+)]
+
 use axum::{
     extract::{Extension, Path, Query, State},
     routing::{get, post},
@@ -32,8 +39,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::cast::{days_i32, ratio_i64};
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 const QTY_EPSILON: f64 = 0.0005;
 
@@ -171,15 +177,8 @@ pub struct DelayLedger {
     pub items: Vec<DelayRow>,
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/delay-watch",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /purchase-orders/delay-watch"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn delay_ledger(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<DelayQuery>,
@@ -189,9 +188,13 @@ pub async fn delay_ledger(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        Ok(_) => {}
+        Err(e) => return e.0,
     }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
@@ -355,7 +358,7 @@ pub async fn delay_ledger(
         .sum();
     if out.summary.overdue_orders > 0 {
         out.summary.avg_overdue_days =
-            (ratio_i64(overdue_sum) / ratio_i64(out.summary.overdue_orders)).round();
+            (overdue_sum as f64 / out.summary.overdue_orders as f64).round();
     }
     out.summary.overdue_quantity = round3(out.summary.overdue_quantity);
 
@@ -510,18 +513,8 @@ async fn load_order_facts(
     }))
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/delay/urge",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /purchase-orders/{id}/delay/urge"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn urge(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -532,10 +525,13 @@ pub async fn urge(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        Ok(_) => {}
+        Err(e) => return e.0,
     }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
@@ -593,7 +589,7 @@ pub async fn urge(
     .bind(facts.supplier_id)
     .bind(&facts.supplier_name)
     .bind(delay_level(days))
-    .bind(days_i32(days))
+    .bind(days as i32)
     .bind(remaining)
     .bind(&channel)
     .bind(&req.owner)
@@ -648,18 +644,8 @@ pub async fn urge(
     )
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/delay/promise",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "post /purchase-orders/{id}/delay/promise"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn promise(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -670,10 +656,13 @@ pub async fn promise(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        Ok(_) => {}
+        Err(e) => return e.0,
     }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
@@ -746,7 +735,7 @@ pub async fn promise(
     .bind(facts.supplier_id)
     .bind(&facts.supplier_name)
     .bind(delay_level(new_days))
-    .bind(days_i32(new_days))
+    .bind(new_days as i32)
     .bind(remaining)
     .bind(new_date)
     .bind(&req.owner)
@@ -786,18 +775,8 @@ pub async fn promise(
     )
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/{id}/delay/followups",
-    tag = "Auto-Backfill",
-    params(
-        ("id" = String, Path, description = "id"),
-    ),
-    responses((status = 200, description = "get /purchase-orders/{id}/delay/followups"), (status = 500, description = "服务内部错误")),
-)]
 pub async fn followups(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
@@ -807,9 +786,13 @@ pub async fn followups(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
+    match check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        Ok(_) => {}
+        Err(e) => return e.0,
     }
     let _tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,

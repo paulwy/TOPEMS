@@ -3945,3 +3945,10 @@ pending_forward_patches:
     effect: "scm.suppliers 增列 mdm_supplier_id（MDM 供应商 id，NULL 表示未推成）/ mdm_pushed_at（最近补推成功时间）+ 1 部分索引（tenant_id，mdm_supplier_id IS NULL 且未删除）；T130 SCM→MDM 供应商补推链路可判断推没推过、推的是哪一条"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
     note: "2026-12-02 补登记：T130 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000072"
+    file: "database/migrations/20261202000072_scm_declared_permission_codes.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261202000065）"
+    effect: "待人工补写：说明本迁移建/改了什么"
+    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "regen-assets 自动补登 2026-12-02；effect/destructive_scan 需人工补齐后再 apply-forward"

@@ -20,7 +20,7 @@
         "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "bi.analytics_datasources.status",
@@ -31,8 +31,8 @@
       "ui": "apps/web/src/components/__tests__/BIDataSourcePage.test.tsx",
       "ui_column_shown": false,
       "owner": "analytics",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 4,
+      "nonnull": 4,
       "writes": [
         "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
       ],
@@ -41,7 +41,7 @@
         "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "bi.reports.status",
@@ -66,10 +66,7 @@
         "values": [
           "draft",
           "published",
-          "archived",
-          "pending",
-          "scheduled",
-          "cancelled"
+          "archived"
         ]
       },
       "verdict": "landed"
@@ -93,7 +90,7 @@
         "svc/ai/src/modules/ai_knowledge/service.rs:75 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "gis.devices.status",
@@ -104,8 +101,8 @@
       "ui": "apps/web/src/components/__tests__/DevicePage.test.tsx",
       "ui_column_shown": false,
       "owner": "gis",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 1,
+      "nonnull": 1,
       "writes": [
         "svc/gis/src/modules/device.rs:322 SET(param)"
       ],
@@ -116,7 +113,7 @@
         "svc/gis/src/services/tenant_service.rs:261 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "hrm.employees.marital_status",
@@ -127,7 +124,7 @@
       "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
       "ui_column_shown": false,
       "owner": "hrm",
-      "rows": 3,
+      "rows": 20,
       "nonnull": 0,
       "writes": [],
       "fe": [],
@@ -150,7 +147,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "table_wired_column_unused"
     },
     {
       "key": "lims.inspection_tasks.status",
@@ -167,7 +164,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "dead"
     },
     {
       "key": "lims.instruments.status",
@@ -184,7 +181,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "dead"
     },
     {
       "key": "lims.qa_lab_instruments.status",
@@ -195,8 +192,8 @@
       "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 3,
+      "nonnull": 3,
       "writes": [
         "svc/lims/src/modules/instrument.rs:412 SET(param)"
       ],
@@ -205,7 +202,7 @@
         "svc/lims/src/modules/instrument.rs:124 SELECT"
       ],
       "enum": null,
-      "verdict": "code_ready_param"
+      "verdict": "live_data"
     },
     {
       "key": "lims.qa_lab_processes.status",
@@ -216,13 +213,13 @@
       "ui": "apps/web/src/components/lims/LimsProcessPage.tsx",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 1,
+      "nonnull": 1,
       "writes": [],
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "table_wired_column_unused"
+      "verdict": "live_data"
     },
     {
       "key": "lims.qa_lab_reagents.status",
@@ -233,8 +230,8 @@
       "ui": "apps/web/src/components/lims/ReagentPage.tsx",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 3,
+      "nonnull": 3,
       "writes": [
         "svc/lims/src/modules/reagent.rs:605 SET(param)"
       ],
@@ -243,7 +240,7 @@
         "svc/lims/src/modules/reagent.rs:141 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "lims.qa_lims_analytes.status",
@@ -283,7 +280,7 @@
         "svc/lims/src/modules/audit.rs:125 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "dead_but_read"
     },
     {
       "key": "lims.qa_lims_method_categories.status",
@@ -304,7 +301,7 @@
         "svc/lims/src/modules/test_method.rs:803 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "code_ready_param"
     },
     {
       "key": "lims.qa_lims_pt_plans.status",
@@ -315,8 +312,8 @@
       "ui": "apps/web/src/schemas/lims/ptPlan.ts",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 3,
+      "nonnull": 3,
       "writes": [
         "svc/lims/src/modules/proficiency_testing.rs:919 SET(param)"
       ],
@@ -325,7 +322,7 @@
         "svc/lims/src/modules/proficiency_testing.rs:271 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "lims.qa_lims_test_methods.status",
@@ -336,8 +333,8 @@
       "ui": "apps/web/src/components/lims/LimsTestMethodPage.tsx",
       "ui_column_shown": false,
       "owner": "",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 2,
+      "nonnull": 2,
       "writes": [
         "svc/lims/src/modules/test_method.rs:369 INSERT"
       ],
@@ -346,7 +343,7 @@
         "svc/lims/src/modules/test_method.rs:247 SELECT"
       ],
       "enum": null,
-      "verdict": "landed"
+      "verdict": "live_data"
     },
     {
       "key": "lims.samples.status",
@@ -357,13 +354,13 @@
       "ui": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
       "ui_column_shown": false,
       "owner": "lims",
-      "rows": 0,
-      "nonnull": 0,
+      "rows": 28,
+      "nonnull": 28,
       "writes": [],
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "archived"
+      "verdict": "live_data"
     },
     {
       "key": "plugin_finance.accounting_subjects.status",
@@ -380,7 +377,7 @@
       "fe": [],
       "reads": [],
       "enum": null,
-      "verdict": "dead"
+      "verdict": "archived"
     },
     {
       "key": "wms.inbound_orders.inspection_status",
@@ -391,17 +388,17 @@
       "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
       "ui_column_shown": false,
       "owner": "wms",
-      "rows": 0,
+      "rows": 22,
       "nonnull": 0,
       "writes": [],
       "fe": [
         "apps/web/src/api/wms/types.ts"
       ],
       "reads": [
-        "svc/wms/src/modules/inbound_order.rs:183 SELECT"
+        "svc/wms/src/modules/inbound_order.rs:182 SELECT"
       ],
       "enum": null,
-      "verdict": "fe_only"
+      "verdict": "table_live_column_empty"
     }
   ]
 }

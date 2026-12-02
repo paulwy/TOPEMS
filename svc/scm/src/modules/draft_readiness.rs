@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use super::material_order::block_reason;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-orders/draft-readiness", get(draft_readiness))
@@ -152,15 +152,8 @@ fn money_cn(v: f64) -> String {
     format!("{v:.2}")
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/purchase-orders/draft-readiness",
-    tag = "Auto-Backfill",
-    responses((status = 200, description = "get /api/scm/purchase-orders/draft-readiness"), (status = 500, description = "服务内部错误")),
-)]
-pub(crate) async fn draft_readiness(
-    State(state): State<ApiState>,
+async fn draft_readiness(
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DraftBoard> {
@@ -169,8 +162,11 @@ pub(crate) async fn draft_readiness(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

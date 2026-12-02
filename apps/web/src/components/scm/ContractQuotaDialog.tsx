@@ -65,21 +65,18 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const load = useCallback(
-    async (risk: boolean) => {
-      setLoading(true);
-      setErrorText(null);
-      try {
-        const res = await contractQuotaApi.board(risk ? 'risk' : 'all');
-        setBoard(res.data ?? null);
-      } catch (e) {
-        setErrorText(e instanceof Error ? e.message : String(e));
-      } finally {
-        setLoading(false);
-      }
-    },
-    []
-  );
+  const load = useCallback(async (risk: boolean) => {
+    setLoading(true);
+    setErrorText(null);
+    try {
+      const res = await contractQuotaApi.board(risk ? 'risk' : 'all');
+      setBoard(res.data ?? null);
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (open) {
@@ -134,9 +131,16 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
       sx={{ '& .MuiDialog-paper': { width: 'min(1180px, 96vw)', maxWidth: 'none' } }}
     >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Gauge size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.contract_quota.k0')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -171,11 +175,23 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
             {result ? <Alert severity='success'>{result}</Alert> : null}
             {board ? (
               <>
-                <Alert severity={board.overCount > 0 ? 'error' : board.watchCount > 0 ? 'warning' : 'success'}>
+                <Alert
+                  severity={
+                    board.overCount > 0 ? 'error' : board.watchCount > 0 ? 'warning' : 'success'
+                  }
+                >
                   {board.hint}
                 </Alert>
-                <Stack direction='row' spacing={1} sx={{ flexWrap: 'wrap' }}>
-                  <Chip size='small' variant='outlined' label={t('scm.contract_quota.k4', { n: board.totalContracts })} />
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ flexWrap: 'wrap' }}
+                >
+                  <Chip
+                    size='small'
+                    variant='outlined'
+                    label={t('scm.contract_quota.k4', { n: board.totalContracts })}
+                  />
                   <Chip
                     size='small'
                     variant='outlined'
@@ -200,8 +216,14 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                   />
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
-                  <Table size='small' sx={{ minWidth: 920 }}>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
+                  <Table
+                    size='small'
+                    sx={{ minWidth: 920 }}
+                  >
                     <TableHead>
                       <TableRow>
                         <TableCell sx={{ minWidth: 195 }}>{t('scm.contract_quota.k9')}</TableCell>
@@ -218,7 +240,10 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                       {board.contracts.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={8}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.contract_quota.k17')}
                             </Typography>
                           </TableCell>
@@ -229,7 +254,10 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                             <TableRow hover>
                               <TableCell>
                                 <Typography variant='body2'>{c.contractNo}</Typography>
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {c.title}
                                 </Typography>
                               </TableCell>
@@ -257,13 +285,19 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                                     label={t(`scm.contract_quota.level_${c.level}`)}
                                     sx={{ width: 'fit-content' }}
                                   />
-                                  <Typography variant='caption' color='text.secondary'>
+                                  <Typography
+                                    variant='caption'
+                                    color='text.secondary'
+                                  >
                                     {c.orderCount} {t('scm.contract_quota.k18')}
                                   </Typography>
                                 </Stack>
                               </TableCell>
                               <TableCell>
-                                <Button size='small' onClick={() => void openOrders(c.contractId)}>
+                                <Button
+                                  size='small'
+                                  onClick={() => void openOrders(c.contractId)}
+                                >
                                   {expandedId === c.contractId
                                     ? t('scm.contract_quota.k19')
                                     : t('scm.contract_quota.k20')}
@@ -271,13 +305,24 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                               </TableCell>
                             </TableRow>
                             <TableRow>
-                              <TableCell colSpan={8} sx={{ py: 0, bgcolor: 'action.hover' }}>
-                                <Collapse in={expandedId === c.contractId} unmountOnExit>
+                              <TableCell
+                                colSpan={8}
+                                sx={{ py: 0, bgcolor: 'action.hover' }}
+                              >
+                                <Collapse
+                                  in={expandedId === c.contractId}
+                                  unmountOnExit
+                                >
                                   <Box sx={{ py: 1.5 }}>
                                     {ordersLoading ? (
-                                      <Typography variant='caption'>{t('scm.contract_quota.k21')}</Typography>
+                                      <Typography variant='caption'>
+                                        {t('scm.contract_quota.k21')}
+                                      </Typography>
                                     ) : orders.length === 0 ? (
-                                      <Typography variant='caption' color='text.secondary'>
+                                      <Typography
+                                        variant='caption'
+                                        color='text.secondary'
+                                      >
                                         {t('scm.contract_quota.k22')}
                                       </Typography>
                                     ) : (
@@ -285,7 +330,9 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                                         <TableHead>
                                           <TableRow>
                                             <TableCell>{t('scm.contract_quota.k23')}</TableCell>
-                                            <TableCell align='right'>{t('scm.contract_quota.k11')}</TableCell>
+                                            <TableCell align='right'>
+                                              {t('scm.contract_quota.k11')}
+                                            </TableCell>
                                             <TableCell>{t('scm.contract_quota.k24')}</TableCell>
                                             <TableCell>{t('scm.contract_quota.k25')}</TableCell>
                                             <TableCell>{t('scm.contract_quota.k16')}</TableCell>
@@ -295,7 +342,9 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                                           {orders.map((o) => (
                                             <TableRow key={o.orderId}>
                                               <TableCell>{o.poNo}</TableCell>
-                                              <TableCell align='right'>{o.amount.toFixed(2)}</TableCell>
+                                              <TableCell align='right'>
+                                                {o.amount.toFixed(2)}
+                                              </TableCell>
                                               <TableCell>{o.status}</TableCell>
                                               <TableCell>{o.orderDay ?? '-'}</TableCell>
                                               <TableCell>
@@ -305,14 +354,19 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                                                     color='warning'
                                                     startIcon={<XCircle size={14} />}
                                                     disabled={busyId !== null}
-                                                    onClick={() => void detach(o.orderId, c.contractId)}
+                                                    onClick={() =>
+                                                      void detach(o.orderId, c.contractId)
+                                                    }
                                                   >
                                                     {busyId === o.orderId
                                                       ? t('scm.contract_quota.k26')
                                                       : t('scm.contract_quota.k27')}
                                                   </Button>
                                                 ) : (
-                                                  <Typography variant='caption' color='text.secondary'>
+                                                  <Typography
+                                                    variant='caption'
+                                                    color='text.secondary'
+                                                  >
                                                     {o.blockReason}
                                                   </Typography>
                                                 )}
@@ -332,7 +386,10 @@ export default function ContractQuotaDialog({ open, onClose }: ContractQuotaDial
                     </TableBody>
                   </Table>
                 </TableContainer>
-                <Typography variant='caption' color='text.secondary'>
+                <Typography
+                  variant='caption'
+                  color='text.secondary'
+                >
                   {t('scm.contract_quota.k28')}
                 </Typography>
               </>

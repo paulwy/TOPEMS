@@ -24,7 +24,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 用到这个比例就该盯了。
 const WATCH_PCT: f64 = 80.0;
@@ -187,7 +187,7 @@ pub fn board_hint(
 }
 
 async fn quota_board(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(q): Query<BoardQuery>,
@@ -197,8 +197,11 @@ async fn quota_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -246,7 +249,7 @@ async fn quota_board(
     let mut contracts: Vec<QuotaRow> = Vec::new();
     let (mut over_count, mut watch_count, mut expired_count) = (0_i64, 0_i64, 0_i64);
     let (mut total_amount, mut used_amount) = (0.0_f64, 0.0_f64);
-    let total_contracts = i64::try_from(rows.len()).unwrap_or(i64::MAX);
+    let total_contracts = crate::shared::cast::count_i64(rows.len());
 
     for r in rows {
         let total: f64 = r.try_get("total_amount").unwrap_or(0.0);
@@ -331,7 +334,7 @@ pub struct AttachedOrders {
 }
 
 async fn attached_orders(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(contract_id): Path<String>,
@@ -341,8 +344,11 @@ async fn attached_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -438,7 +444,7 @@ pub struct DetachReceipt {
 }
 
 async fn detach_contract(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DetachRequest>,
@@ -448,9 +454,11 @@ async fn detach_contract(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -526,7 +534,7 @@ async fn detach_contract(
         Ok(rows) => rows,
         Err(e) => return ApiResponse::from(TopemsError::internal("解挂失败", e)),
     };
-    let detached = i64::try_from(updated.len()).unwrap_or(i64::MAX);
+    let detached = crate::shared::cast::count_i64(updated.len());
     let amount: f64 = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
         "scm",
         "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM scm.purchase_orders WHERE id = ANY($1)"

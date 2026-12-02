@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::mrp_suggestion_status::MrpSuggestionStatus;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -251,8 +251,7 @@ pub(crate) fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_j
         "source_order_id": row.try_get::<Option<Uuid>, _>("source_order_id").ok(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
-        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
-    })
+        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok() })
 }
 
 /// 执行一次 MRP 运算并把结果落成建议。
@@ -434,20 +433,24 @@ pub(crate) async fn compute_into(
     tag = "SCM/mrp"
 )]
 pub async fn list_suggestions(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -546,20 +549,24 @@ pub async fn list_suggestions(
     tag = "SCM/mrp"
 )]
 pub async fn get_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -593,8 +600,8 @@ pub async fn get_suggestion(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions/{id}",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -606,7 +613,7 @@ pub async fn get_suggestion(
 )]
 
 pub async fn update_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -617,7 +624,11 @@ pub async fn update_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -684,8 +695,8 @@ pub async fn update_suggestion(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions/{id}",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -697,7 +708,7 @@ pub async fn update_suggestion(
 )]
 
 pub async fn delete_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -707,7 +718,11 @@ pub async fn delete_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -747,8 +762,8 @@ pub async fn delete_suggestion(
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -768,7 +783,11 @@ pub async fn compute_mrp(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -906,8 +925,8 @@ pub struct ConfirmSuggestionRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions/{id}/confirm",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/confirm",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -931,7 +950,11 @@ pub async fn confirm_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1068,8 +1091,8 @@ pub struct RejectSuggestionRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions/{id}/reject",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/reject",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1093,7 +1116,11 @@ pub async fn reject_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1259,8 +1286,8 @@ async fn resolve_supplier_for_material(
 /// 这里只负责把建议转成一张带明细的草稿申请，并回写建议状态）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/mrp/suggestions/{id}/to-requisition",
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/to-requisition",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1283,7 +1310,11 @@ pub async fn suggestion_to_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1537,20 +1568,24 @@ pub async fn suggestion_to_requisition(
     tag = "SCM/mrp"
 )]
 pub async fn material_requirement_summary(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:mrp:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1686,12 +1721,24 @@ pub async fn import_demand_forecasts(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DemandForecastImportRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase_order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:mrp:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

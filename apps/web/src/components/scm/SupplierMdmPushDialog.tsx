@@ -160,11 +160,23 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth='lg' fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth='lg'
+      fullWidth
+    >
       <DialogTitle>
-        <Stack direction='row' spacing={1} sx={{ alignItems: 'center' }}>
+        <Stack
+          direction='row'
+          spacing={1}
+          sx={{ alignItems: 'center' }}
+        >
           <Layers size={18} />
-          <Typography variant='h6' sx={{ fontWeight: 600 }}>
+          <Typography
+            variant='h6'
+            sx={{ fontWeight: 600 }}
+          >
             {t('scm.mdm_push.k19')}
           </Typography>
           <Box sx={{ flex: 1 }} />
@@ -192,7 +204,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
               <Alert severity={result.failed.length > 0 ? 'warning' : 'success'}>
                 <Typography variant='body2'>{result.hint}</Typography>
                 {result.failed.length > 0 ? (
-                  <Box component='ul' sx={{ m: 0, pl: 2.5 }}>
+                  <Box
+                    component='ul'
+                    sx={{ m: 0, pl: 2.5 }}
+                  >
                     {result.failed.map((f) => (
                       <li key={`${f.supplierNo}-${f.supplierName}`}>
                         <Typography variant='caption'>
@@ -208,7 +223,11 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
             {board ? (
               <>
                 <Alert severity={board.total > 0 ? 'warning' : 'success'}>{board.hint}</Alert>
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                >
                   <Chip
                     size='small'
                     color='warning'
@@ -237,7 +256,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                   </Button>
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -261,14 +283,20 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                       {rows.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={6}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.mdm_push.k11')}
                             </Typography>
                           </TableCell>
                         </TableRow>
                       ) : (
                         rows.map((r) => (
-                          <TableRow key={r.supplierId} hover>
+                          <TableRow
+                            key={r.supplierId}
+                            hover
+                          >
                             <TableCell padding='checkbox'>
                               <Checkbox
                                 size='small'
@@ -279,7 +307,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                             </TableCell>
                             <TableCell>
                               <Typography variant='body2'>{r.supplierName}</Typography>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.supplierNo || t('scm.mdm_push.k12')}
                                 {r.fromAdmission ? ` · ${t('scm.mdm_push.k13')}` : ''}
                               </Typography>
@@ -296,7 +327,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                                   sx={{ width: 'fit-content' }}
                                 />
                               ) : r.lastError ? (
-                                <Typography variant='caption' color='error'>
+                                <Typography
+                                  variant='caption'
+                                  color='error'
+                                >
                                   {t('scm.mdm_push.k14', { n: r.retryCount })}：{r.lastError}
                                 </Typography>
                               ) : r.autoSkip ? (
@@ -307,7 +341,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                                   sx={{ width: 'fit-content' }}
                                 />
                               ) : (
-                                <Typography variant='caption' color='text.secondary'>
+                                <Typography
+                                  variant='caption'
+                                  color='text.secondary'
+                                >
                                   {t('scm.mdm_push.k16')}
                                 </Typography>
                               )}
@@ -336,8 +373,15 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
               <>
                 <Alert severity={drift.drifted > 0 ? 'warning' : 'success'}>{drift.hint}</Alert>
                 {alignMsg ? <Alert severity='info'>{alignMsg}</Alert> : null}
-                <Stack direction='row' spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-                  <Typography variant='subtitle2' sx={{ fontWeight: 600 }}>
+                <Stack
+                  direction='row'
+                  spacing={1}
+                  sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+                >
+                  <Typography
+                    variant='subtitle2'
+                    sx={{ fontWeight: 600 }}
+                  >
                     {t('scm.mdm_align.k0')}
                   </Typography>
                   <Chip
@@ -362,7 +406,10 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                   </Button>
                 </Stack>
 
-                <TableContainer component={Paper} variant='outlined'>
+                <TableContainer
+                  component={Paper}
+                  variant='outlined'
+                >
                   <Table size='small'>
                     <TableHead>
                       <TableRow>
@@ -377,17 +424,26 @@ export default function SupplierMdmPushDialog({ open, onClose }: SupplierMdmPush
                       {drift.rows.length === 0 ? (
                         <TableRow>
                           <TableCell colSpan={5}>
-                            <Typography variant='body2' color='text.secondary'>
+                            <Typography
+                              variant='body2'
+                              color='text.secondary'
+                            >
                               {t('scm.mdm_align.k10')}
                             </Typography>
                           </TableCell>
                         </TableRow>
                       ) : (
                         drift.rows.map((r) => (
-                          <TableRow key={r.supplierId} hover>
+                          <TableRow
+                            key={r.supplierId}
+                            hover
+                          >
                             <TableCell>
                               <Typography variant='body2'>{r.supplierName}</Typography>
-                              <Typography variant='caption' color='text.secondary'>
+                              <Typography
+                                variant='caption'
+                                color='text.secondary'
+                              >
                                 {r.supplierNo || t('scm.mdm_push.k12')}
                               </Typography>
                             </TableCell>

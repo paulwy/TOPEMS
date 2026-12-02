@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use super::sourcing_rules::{count_submitted_suppliers, load_min_suppliers_for_rfq};
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/sourcing/inquiry-quotes/{id}/gap", get(gap_view))
@@ -71,8 +71,8 @@ pub struct QuoteGap {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/sourcing/inquiry-quotes/{id}/gap",
+    security(("BearerAuth" = ["scm:comparison:read"])),
+    path = "/sourcing/inquiry-quotes/{id}/gap",
     params(("id" = uuid::Uuid, Path, description = "询价单 ID")),
     responses(
         (status = 200, description = "报价缺口视图", body = serde_json::Value),
@@ -81,7 +81,7 @@ pub struct QuoteGap {
     tag = "SCM/sourcing"
 )]
 pub async fn gap_view(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -91,9 +91,11 @@ pub async fn gap_view(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

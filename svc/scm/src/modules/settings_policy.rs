@@ -31,7 +31,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 pub const SCOPE_SOURCING: &str = "sourcing_strategy";
 pub const SCOPE_QUOTA: &str = "quota_template";
@@ -659,8 +659,8 @@ async fn count_impact(
 /// 四组策略 + 影响面。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
-    path = "/api/scm/settings/policy",
+    security(("BearerAuth" = ["scm:settings:read"])),
+    path = "/settings/policy",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -668,19 +668,23 @@ async fn count_impact(
     tag = "SCM/settings-policy"
 )]
 pub async fn get_policy(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PolicyBundle> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:settings:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -748,8 +752,8 @@ pub async fn get_policy(
 /// 保存一组策略（整组校验，任一不合法整组不落库）。
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["scm:purchase:write"])),
-    path = "/api/scm/settings/policy/{scope}",
+    security(("BearerAuth" = ["scm:settings:write"])),
+    path = "/settings/policy/{scope}",
     params(
         ("scope" = String, Path, description = "策略范围"),
     ),
@@ -767,16 +771,19 @@ pub async fn update_policy(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdatePolicyRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:settings:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -987,8 +994,8 @@ pub async fn confirm_block_reason(
 /// 按当前分级分数线列出供应商档位。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:supplier:read"])),
-    path = "/api/scm/settings/policy/supplier-tiers",
+    security(("BearerAuth" = ["scm:settings:read"])),
+    path = "/settings/policy/supplier-tiers",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -996,18 +1003,23 @@ pub async fn confirm_block_reason(
     tag = "SCM/settings-policy"
 )]
 pub async fn list_supplier_tiers(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<SupplierTierRow>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:settings:read",
+        &ModulePermission::SupplierRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

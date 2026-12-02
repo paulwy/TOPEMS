@@ -24,7 +24,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 退货单状态：待发运 / 已发运 / 已办结。
 pub const RETURN_STATUSES: [&str; 3] = ["pending", "shipped", "completed"];
@@ -268,7 +268,7 @@ fn row_to_json(row: &sqlx::postgres::PgRow) -> ReturnOrderRow {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:purchase-order:read"])),
-    path = "/api/scm/incoming-returns",
+    path = "/incoming-returns",
     responses(
         (status = 200, description = "来料退货单列表", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -281,15 +281,19 @@ pub async fn list_return_orders(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<ReturnOrderQuery>,
 ) -> ApiResponse<ReturnOrderList> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -532,7 +536,7 @@ async fn advance_status(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-returns/{id}/ship",
+    path = "/incoming-returns/{id}/ship",
     params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -548,13 +552,21 @@ pub async fn ship_return_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ReturnActionRequest>,
 ) -> ApiResponse<ReturnActionResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     handle_return_action(state, claims, txn_arc, id, "shipped", req.remark).await
 }
 
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["scm:purchase-order:write"])),
-    path = "/api/scm/incoming-returns/{id}/complete",
+    path = "/incoming-returns/{id}/complete",
     params(("id" = uuid::Uuid, Path, description = "退货单 ID")),
     request_body = serde_json::Value,
     responses(
@@ -570,6 +582,14 @@ pub async fn complete_return_order(
     Path(id): Path<Uuid>,
     Json(req): Json<ReturnActionRequest>,
 ) -> ApiResponse<ReturnActionResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
+
     handle_return_action(state, claims, txn_arc, id, "completed", req.remark).await
 }
 
@@ -586,11 +606,6 @@ async fn handle_return_action(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
-    {
-        return e.0;
-    }
     let tenant = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

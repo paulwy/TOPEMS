@@ -31,7 +31,8 @@ use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 /// 一次最多批这么多张，审批是放行真金白银，手滑代价大。
 const APPROVE_LIMIT: usize = 50;
@@ -230,7 +231,7 @@ pub fn evaluate(
     }
     if let Some(d) = expected_date {
         let left = (d - today).num_days();
-        if left >= 0 && left < TIGHT_LEAD_DAYS {
+        if (0..TIGHT_LEAD_DAYS).contains(&left) {
             warnings.push(format!("离交期只剩 {left} 天，供应商可能来不及"));
         }
     }
@@ -428,9 +429,11 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -455,19 +458,22 @@ async fn board(
         }
     };
 
-    let total = rows.len() as i64;
-    let ready = rows
-        .iter()
-        .filter(|r| r.next_action == ApprovalAction::Approve)
-        .count() as i64;
-    let review = rows
-        .iter()
-        .filter(|r| r.next_action == ApprovalAction::Review)
-        .count() as i64;
-    let blocked = rows
-        .iter()
-        .filter(|r| r.next_action == ApprovalAction::Fix)
-        .count() as i64;
+    let total = count_i64(rows.len());
+    let ready = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ApprovalAction::Approve)
+            .count(),
+    );
+    let review = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ApprovalAction::Review)
+            .count(),
+    );
+    let blocked = count_i64(
+        rows.iter()
+            .filter(|r| r.next_action == ApprovalAction::Fix)
+            .count(),
+    );
     let ready_amount = round2(
         rows.iter()
             .filter(|r| r.can_approve)
@@ -543,9 +549,11 @@ async fn approve_batch(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderApprove).await
-    {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:purchase-order:approve",
+        &ModulePermission::PurchaseOrderApprove,
+    ) {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -732,7 +740,7 @@ async fn approve_batch(
 
     ApiResponse::success(
         ApproveSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             approved,
             skipped,
             dry_run,

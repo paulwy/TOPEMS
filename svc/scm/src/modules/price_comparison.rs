@@ -20,7 +20,7 @@ use crate::models::price_comparison::{
     CreatePriceComparisonRequest, CreateQuoteItemRequest, CreateSupplierQuoteRequest,
     UpdatePriceComparisonRequest,
 };
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -475,7 +475,19 @@ pub async fn list_quotes(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -528,7 +540,7 @@ pub async fn list_quotes(
     .bind(tenant_bind)
     .bind(locale)
     .bind(params.inquiry_id)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -552,7 +564,7 @@ pub async fn list_quotes(
             .bind(status_filter)
             .bind(tenant_bind)
             .bind(params.inquiry_id)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await;
 
             let total = count_result.unwrap_or(0);
@@ -689,8 +701,8 @@ async fn next_quote_no(txn: &mut ScopedTxn<'_>, tenant_id: Uuid) -> Result<Strin
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/quotes",
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/quotes",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -709,7 +721,11 @@ pub async fn create_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -865,7 +881,19 @@ pub async fn get_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:quote:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -891,7 +919,7 @@ pub async fn get_quote(
     .bind(id)
     .bind(tenant_bind)
     .bind(locale)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     match result {
@@ -910,7 +938,7 @@ pub async fn get_quote(
             ))
             .bind(id)
             .bind(tenant_bind)
-            .fetch_all(&mut **txn)
+            .fetch_all(&mut scope)
             .await
             .unwrap_or_default();
 
@@ -929,8 +957,8 @@ pub async fn get_quote(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/quotes/{id}",
+    security(("BearerAuth" = ["scm:quote:write"])),
+    path = "/quotes/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -953,7 +981,11 @@ pub async fn update_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1128,7 +1160,11 @@ pub async fn submit_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1222,7 +1258,11 @@ pub async fn delete_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:quote:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1331,7 +1371,19 @@ pub async fn list_comparison_candidates(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1351,7 +1403,7 @@ pub async fn list_comparison_candidates(
     ))
     .bind(params.inquiry_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     let (inquiry_no, inquiry_title) = match inquiry {
@@ -1381,7 +1433,7 @@ pub async fn list_comparison_candidates(
     .bind(tenant_bind)
     .bind(SupplierQuoteStatus::DB_VALUES.to_vec())
     .bind(locale)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     let rows = match rows {
@@ -1455,7 +1507,19 @@ pub async fn list_comparisons(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await {
+
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("建立 SCM 请求事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
+        }
+    };
+    match check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1493,7 +1557,7 @@ pub async fn list_comparisons(
     .bind(offset)
     .bind(tenant_bind)
     .bind(locale)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -1511,7 +1575,7 @@ pub async fn list_comparisons(
             ))
             .bind(&search_pattern)
             .bind(tenant_bind)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await;
 
             let total = count_result.unwrap_or(0);
@@ -1534,8 +1598,8 @@ pub async fn list_comparisons(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/comparisons",
+    security(("BearerAuth" = ["scm:comparison:write"])),
+    path = "/comparisons",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -1544,7 +1608,7 @@ pub async fn list_comparisons(
 )]
 
 pub async fn create_comparison(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreatePriceComparisonRequest>,
@@ -1554,7 +1618,11 @@ pub async fn create_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1692,7 +1760,7 @@ pub async fn create_comparison(
     tag = "SCM/comparison"
 )]
 pub async fn get_comparison(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
@@ -1703,7 +1771,11 @@ pub async fn get_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:comparison:read",
+        &ModulePermission::PriceComparisonRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1735,7 +1807,7 @@ pub async fn get_comparison(
     tag = "SCM/comparison"
 )]
 pub async fn approve_comparison(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1745,7 +1817,11 @@ pub async fn approve_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1815,8 +1891,8 @@ pub async fn approve_comparison(
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/comparisons/{id}",
+    security(("BearerAuth" = ["scm:comparison:write"])),
+    path = "/comparisons/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1828,7 +1904,7 @@ pub async fn approve_comparison(
 )]
 
 pub async fn update_comparison(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1839,7 +1915,11 @@ pub async fn update_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1922,8 +2002,8 @@ pub async fn update_comparison(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = [])),
-    path = "/api/scm/comparisons/{id}",
+    security(("BearerAuth" = ["scm:comparison:write"])),
+    path = "/comparisons/{id}",
     params(
         ("id" = String, Path, description = "id")
     ),
@@ -1935,7 +2015,7 @@ pub async fn update_comparison(
 )]
 
 pub async fn delete_comparison(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1945,7 +2025,11 @@ pub async fn delete_comparison(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PriceComparisonWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:comparison:write",
+        &ModulePermission::PriceComparisonWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

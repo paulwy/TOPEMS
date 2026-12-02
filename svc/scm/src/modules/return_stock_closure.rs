@@ -29,7 +29,8 @@ use uuid::Uuid;
 
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 
 const POST_LIMIT: usize = 50;
 const GAP_EPS: f64 = 0.01;
@@ -309,7 +310,7 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read", &ModulePermission::PurchaseOrderRead)
     {
         return e.0;
     }
@@ -337,24 +338,24 @@ async fn board(
         let _ = t.commit().await;
     }
 
-    let total = rows.len() as i64;
-    let matched = rows
+    let total = count_i64(rows.len());
+    let matched = count_i64(rows
         .iter()
         .filter(|r| r.next_action == ClosureAction::Ok)
-        .count() as i64;
-    let missing = rows
+        .count());
+    let missing = count_i64(rows
         .iter()
         .filter(|r| r.next_action == ClosureAction::Post)
-        .count() as i64;
-    let over = rows
+        .count());
+    let over = count_i64(rows
         .iter()
         .filter(|r| r.next_action == ClosureAction::Reverse)
-        .count() as i64;
-    let unsettled = rows.iter().filter(|r| r.settlement_mode.is_none()).count() as i64;
-    let stale = rows
+        .count());
+    let unsettled = count_i64(rows.iter().filter(|r| r.settlement_mode.is_none()).count());
+    let stale = count_i64(rows
         .iter()
         .filter(|r| r.status == "shipped" && r.days_since.is_some_and(|d| d >= STALE_DAYS))
-        .count() as i64;
+        .count());
     let total_quantity = round3(rows.iter().map(|r| r.quantity).sum());
     let hint = board_hint(total, matched, missing, over, unsettled);
 
@@ -416,7 +417,7 @@ async fn post_batch(
     Json(req): Json<PostRequest>,
 ) -> ApiResponse<PostSummary> {
     if let Err(e) =
-        check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await
+        check_scm_code(&claims, "scm:purchase-order:write", &ModulePermission::PurchaseOrderWrite)
     {
         return e.0;
     }
@@ -573,7 +574,7 @@ async fn post_batch(
 
     ApiResponse::success(
         PostSummary {
-            requested: results.len() as i64,
+            requested: count_i64(results.len()),
             posted,
             skipped,
             dry_run,
