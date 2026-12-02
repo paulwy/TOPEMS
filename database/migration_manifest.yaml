@@ -1220,6 +1220,12 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000600"
+    file: "database/migrations/20261202000600_platform_tenant_alerts.sql"
+    status: to_apply
+    effect: "monitor_thresholds.tenant_id 由可空改为 NOT NULL：原 NULL 全局阈值回填平台租户（全零 UUID，同 shared-db PLATFORM_TENANT_ID）；阈值表在既有 rls_tenant_isolation 之上补 select/insert/update/delete 四条细粒度策略（读放行本租户 + 平台，写仅本租户或系统通道，平台阈值只能走超管/系统通道维护）；public.alerts 追加 alerts_platform_read SELECT 策略，平台级告警对所有租户只读可见，写策略保持 rls_tenant_isolation 不变"
+    destructive_scan: "含 UPDATE（仅回填 tenant_id IS NULL 的全局阈值，幂等）与 ALTER COLUMN SET NOT NULL；无 DELETE/TRUNCATE/DROP TABLE；策略均为 DROP POLICY IF EXISTS 后重建；无 CREATE SCHEMA"
+    note: "2026-12-02 新增：全局阈值/平台告警归属收口（rule_engine 对全局阈值由「跳过」改为落平台告警；alerts 列表/详情带 scope，平台告警仅平台/超管 ack/resolve）；本地 dev 库已应用并端到端验证（平台阈值命中→平台告警、租户列表 scope=platform 可见、租户直写平台行 0 行、超管批量 ack processed=1），RLS 快照同批更新（alerts +1 条、thresholds +4 条），生产待 apply-forward"
   - version: "20261202000500"
     file: "database/migrations/20261202000500_restore_public_alerts.sql"
     status: applied

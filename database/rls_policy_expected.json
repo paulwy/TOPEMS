@@ -11761,6 +11761,16 @@
       "force_rls": true,
       "policies": [
         {
+          "name": "alerts_platform_read",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "(tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)",
+          "with_check": ""
+        },
+        {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
           "permissive": true,
@@ -12996,6 +13006,46 @@
       "rls_enabled": true,
       "force_rls": true,
       "policies": [
+        {
+          "name": "monitor_thresholds_delete",
+          "cmd": "DELETE",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": ""
+        },
+        {
+          "name": "monitor_thresholds_insert",
+          "cmd": "INSERT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        },
+        {
+          "name": "monitor_thresholds_select",
+          "cmd": "SELECT",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid) OR (tenant_id = '00000000-0000-0000-0000-000000000000'::uuid))",
+          "with_check": ""
+        },
+        {
+          "name": "monitor_thresholds_update",
+          "cmd": "UPDATE",
+          "permissive": true,
+          "roles": [
+            "public"
+          ],
+          "using": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))",
+          "with_check": "((COALESCE(current_setting('app.rls_system'::text, true), 'off'::text) = 'on'::text) OR (tenant_id = (NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid))"
+        },
         {
           "name": "rls_tenant_isolation",
           "cmd": "ALL",
