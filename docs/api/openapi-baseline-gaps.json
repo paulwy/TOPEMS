@@ -1,8 +1,8 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-12-02T14:44:41.914Z",
+  "generated_at": "2026-12-02T15:03:42.601Z",
   "live_routes_count": 5895,
-  "openapi_paths_count": 5449,
+  "openapi_paths_count": 5451,
   "gaps": {
     "missing_in_openapi": [
       "DELETE /api/ai/dify/conversations/{p}/{p}",
@@ -481,7 +481,6 @@
       "GET /api/mes/kanban/order-progress/{p}",
       "GET /api/mes/kanban/quality-trend/{p}",
       "GET /api/mes/maintenances/{p}",
-      "GET /api/mes/production/orders",
       "GET /api/mes/schedules/gantt/{p}",
       "GET /api/mes/traceability/chain/{p}",
       "GET /api/mes/traceability/quality-records/{p}",
@@ -838,7 +837,6 @@
       "POST /api/master-data/workflow/step/{p}/reject",
       "POST /api/master-data/workflow/{p}/advance",
       "POST /api/master-data/workflow/{p}/start",
-      "POST /api/mes/production/orders",
       "POST /api/migrations/services/{p}/apply",
       "POST /api/migrations/services/{p}/rollback",
       "POST /api/notifications/bulk-archive",

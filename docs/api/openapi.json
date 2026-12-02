@@ -171147,6 +171147,54 @@
           }
         ]
       }
+    },
+    "/api/mes/production/orders": {
+      "get": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：/production/orders（GET）— v1.85 别名，权威路径 /orders",
+        "operationId": "_doc_production_orders_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MES"
+        ],
+        "summary": "文档用：/production/orders（POST）— v1.85 别名，权威路径 /orders",
+        "operationId": "_doc_production_orders_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

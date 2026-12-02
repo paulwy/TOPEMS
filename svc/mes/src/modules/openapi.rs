@@ -328,7 +328,9 @@ fn _home() {}
         crate::modules::material_bom::return_handlers::list_material_returns,
         crate::modules::material_bom::return_handlers::get_material_return,
         crate::modules::material_bom::return_handlers::update_material_return,
-        crate::modules::material_bom::return_handlers::delete_material_return,),
+        crate::modules::material_bom::return_handlers::delete_material_return,
+        crate::modules::openapi::_doc_production_orders_get,
+        crate::modules::openapi::_doc_production_orders_post,),
     components(
         schemas(
             // Work Order
@@ -403,6 +405,36 @@ fn _home() {}
     )
 )]
 pub struct MesApiDoc;
+
+/// 文档用：/production/orders（GET）— v1.85 别名，权威路径 /orders
+#[utoipa::path(
+    get,
+    path = "/production/orders",
+    tag = "MES",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_production_orders_get() {}
+
+/// 文档用：/production/orders（POST）— v1.85 别名，权威路径 /orders
+#[utoipa::path(
+    post,
+    path = "/production/orders",
+    tag = "MES",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_production_orders_post() {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
