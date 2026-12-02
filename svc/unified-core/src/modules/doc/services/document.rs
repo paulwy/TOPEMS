@@ -308,15 +308,39 @@ impl DocumentService {
 
     pub async fn delete_document(&self, tenant_id: Uuid, document_id: Uuid) -> Result<bool> {
         let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-        let result = sqlx::query(
-            r#"UPDATE public.core_doc_documents SET deleted_at = NOW() WHERE tenant_id = $1 AND id = $2"#,
+        // 文档与协作者在同一事务、同一时间戳软删。
+        //
+        // 此前只软删文档：协作者行留在表里，列表查询靠 join `d.deleted_at IS NULL`
+        // 过滤所以看不见，但行会一直累积；将来做回收站恢复时，也无法区分
+        // 「删除时一起失效的协作者」和「删除后又单独加的」。
+        // 用文档的 deleted_at 作为协作者的 deleted_at，恢复时按同一时间戳回滚即可。
+        let deleted: Option<(DateTime<Utc>,)> = sqlx::query_as(
+            r#"UPDATE public.core_doc_documents
+                  SET deleted_at = NOW()
+                WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+            RETURNING deleted_at"#,
         )
         .bind(tenant_id)
         .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((deleted_at,)) = deleted else {
+            // 不存在或已删除：不再重复打时间戳（旧实现会覆盖已删记录的 deleted_at）
+            tx.commit().await?;
+            return Ok(false);
+        };
+        sqlx::query(
+            r#"UPDATE public.core_doc_document_collaborators
+                  SET deleted_at = $3
+                WHERE document_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#,
+        )
+        .bind(document_id)
+        .bind(tenant_id)
+        .bind(deleted_at)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(result.rows_affected() > 0)
+        Ok(true)
     }
 
     /// 恢复指定版本（C 类写路径：只允许租户内用户，缺失租户在 handler 即 400）。
