@@ -1,0 +1,4768 @@
+{
+  "gate": "silent-fallback",
+  "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
+  "generated_at": "2026-12-02",
+  "count": 680,
+  "entries": [
+    {
+      "fp": "0f9bb0058e52cb67",
+      "file": "lib/shared-db/src/schema.rs",
+      "line": 773,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0e29906a241bf276",
+      "file": "lib/shared-db/tests/connection_budget_it.rs",
+      "line": 101,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4297e22bd9161fb2",
+      "file": "svc/ai/src/handlers/business_copilot_handlers.rs",
+      "line": 381,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f23ae8a159e27796",
+      "file": "svc/ai/src/handlers/business_copilot_handlers.rs",
+      "line": 687,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e4dfe268d81609fc",
+      "file": "svc/analytics/src/main.rs",
+      "line": 345,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f5dcd51dfadf4a1c",
+      "file": "svc/analytics/src/main.rs",
+      "line": 413,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "59edb8022ba5cc88",
+      "file": "svc/analytics/src/main.rs",
+      "line": 460,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "095be069233f8ece",
+      "file": "svc/analytics/src/main.rs",
+      "line": 491,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b74f9200d6fe128a",
+      "file": "svc/analytics/src/modules/bi/comparison_analysis.rs",
+      "line": 1112,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "19c3786df155a85f",
+      "file": "svc/analytics/src/modules/bi/dashboard/crud.rs",
+      "line": 25,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d1014eda3339adb2",
+      "file": "svc/analytics/src/modules/bi/dashboard/share.rs",
+      "line": 68,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8528f410605a3caf",
+      "file": "svc/analytics/src/modules/report/report.rs",
+      "line": 82,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "89760f22220b5d53",
+      "file": "svc/analytics/src/modules/report/template.rs",
+      "line": 164,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f1d8d34998126385",
+      "file": "svc/analytics/src/routes.rs",
+      "line": 966,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "303840c8b6c48778",
+      "file": "svc/analytics/src/routes.rs",
+      "line": 1033,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b0a24035080a701a",
+      "file": "svc/analytics/src/routes.rs",
+      "line": 1080,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f7318f925e23a1a7",
+      "file": "svc/analytics/src/routes.rs",
+      "line": 1111,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "36750675abde03ed",
+      "file": "svc/communication/src/mail.rs",
+      "line": 631,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9d8c1bcb6c35abd0",
+      "file": "svc/communication/src/mail.rs",
+      "line": 760,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "41bdd2a82b305c36",
+      "file": "svc/communication/src/mail.rs",
+      "line": 1393,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "25428adf07e3e864",
+      "file": "svc/communication/src/mail.rs",
+      "line": 1400,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "028edc3a85e6456d",
+      "file": "svc/communication/src/mail.rs",
+      "line": 1407,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "692988e1d7c7c5df",
+      "file": "svc/communication/src/mail.rs",
+      "line": 1411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "72b3e03fed3b0d30",
+      "file": "svc/communication/src/mail.rs",
+      "line": 1418,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f82e68c863523bbe",
+      "file": "svc/communication/src/notification.rs",
+      "line": 369,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1e2da674adb46bab",
+      "file": "svc/communication/src/notification.rs",
+      "line": 702,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a115a029ea096ba5",
+      "file": "svc/communication/src/notification.rs",
+      "line": 1147,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "da14e17cb993a485",
+      "file": "svc/communication/src/notification.rs",
+      "line": 1444,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6339494d8e1c57a6",
+      "file": "svc/communication/src/notification.rs",
+      "line": 1777,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5018234c89b8f43a",
+      "file": "svc/communication/src/notification.rs",
+      "line": 1876,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "476f806f2284ddfe",
+      "file": "svc/communication/src/notification.rs",
+      "line": 1990,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3277c963c1528e3d",
+      "file": "svc/communication/src/notification.rs",
+      "line": 2303,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "246b4ab4b85b052b",
+      "file": "svc/communication/src/notification.rs",
+      "line": 4243,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4a5b9719039257d9",
+      "file": "svc/communication/src/notification.rs",
+      "line": 4397,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "300c970b36819989",
+      "file": "svc/communication/src/notification.rs",
+      "line": 4715,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "09b244f95e2254f7",
+      "file": "svc/crm/src/modules/aftersales.rs",
+      "line": 103,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5e3318d9c2b0c1c6",
+      "file": "svc/crm/src/modules/aftersales.rs",
+      "line": 1537,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bb8603f7a9cf8cda",
+      "file": "svc/crm/src/modules/aftersales.rs",
+      "line": 1851,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7c1fd98946d3e519",
+      "file": "svc/crm/src/modules/aftersales.rs",
+      "line": 1943,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "dfa4c2f9da8f34ee",
+      "file": "svc/crm/src/modules/billing.rs",
+      "line": 240,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "80aea36b88ef5422",
+      "file": "svc/crm/src/modules/billing.rs",
+      "line": 673,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b7fd74ab9b4fe0a8",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 248,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "12905cfdc37e48d4",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 601,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "17c4c534ae6a2e86",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 613,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "990dce5c2062fc24",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 622,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7117e8a768472878",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 631,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a93345732a749d6b",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 640,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "93b2bbcaad78cef1",
+      "file": "svc/crm/src/modules/customer_scoring.rs",
+      "line": 666,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c5a388b08ffde547",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1012,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5e017199c0f90cba",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1020,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "74bdb7cb9bd28af2",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1028,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8dd8141e13c0d99b",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1072,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9b72e5d7614c33a1",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1079,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "099071025c0796b7",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1086,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d158dd990f88b1bc",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1093,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "66e5fdffeeba1f48",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1100,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b28bc17494dead25",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1107,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f975c605a27d2b8b",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1114,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "87d30e06aff526e5",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1189,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6fef108cf2e81ca9",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1203,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "336ac06b4f89af5d",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1217,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b2c83b49bebfe023",
+      "file": "svc/crm/src/modules/opportunity.rs",
+      "line": 1267,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4ce817e03aab4be3",
+      "file": "svc/crm/src/modules/tag.rs",
+      "line": 628,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3db5b7564aeb6fee",
+      "file": "svc/ehs/src/modules/dashboard.rs",
+      "line": 40,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "daf7bf014183a2ee",
+      "file": "svc/ehs/src/modules/emergency_drill.rs",
+      "line": 1440,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "329e901ab41c953f",
+      "file": "svc/ehs/src/modules/emergency_drill.rs",
+      "line": 1452,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2f8fcd2b3d01f96d",
+      "file": "svc/ehs/src/modules/environmental_compliance.rs",
+      "line": 31,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1fd8f9da66628a86",
+      "file": "svc/ehs/src/modules/environmental_compliance.rs",
+      "line": 43,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fe90ea15ee8c65d0",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 32,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1051dd51100f5e87",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 1207,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4e386d64886715fc",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 1227,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a9c4cea2bdb545fe",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 1468,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2dc4e67389c7a1f9",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 1662,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ca12f835ca1c108f",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 1904,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0d5a0d455c6cbdad",
+      "file": "svc/ehs/src/modules/hazardous_material.rs",
+      "line": 2454,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "283a6c4684f8e1d1",
+      "file": "svc/ehs/src/modules/health.rs",
+      "line": 26,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f3866bcbb5695ea6",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 939,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9852692e040c482e",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2104,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f5032cbb9ced78dc",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2111,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1c2797925a0f14de",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2119,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3d8296a00b744728",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2125,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "716888f8345403e7",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2133,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "db9cc2d0a85e75ad",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2141,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4cdd52bc7c6a4043",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2260,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "13c22b9ea7bcc14f",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2282,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5bf2a5ed4a6cfff3",
+      "file": "svc/ehs/src/modules/occupational_disease.rs",
+      "line": 2469,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "784906069d833b8d",
+      "file": "svc/ehs/src/modules/occupational_health.rs",
+      "line": 32,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bc8c16d562950603",
+      "file": "svc/ehs/src/modules/occupational_health.rs",
+      "line": 61,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "96661a9badbd907a",
+      "file": "svc/ehs/src/modules/occupational_health.rs",
+      "line": 1014,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "69dde293a786d928",
+      "file": "svc/ehs/src/modules/training.rs",
+      "line": 32,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a1e4b97ed28b3787",
+      "file": "svc/erp/src/commit_error_visibility_ratchet.rs",
+      "line": 13,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c46ed89a7d60b3f8",
+      "file": "svc/erp/src/modules/addressbook_graph.rs",
+      "line": 877,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d69b25d4c38f95d2",
+      "file": "svc/erp/src/modules/consolidation/company_relations.rs",
+      "line": 127,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6043151260cd41ab",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 996,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "79cf1c2ce4a181b4",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1003,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0c37cfcfe8ef5093",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1010,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e6bf016beff19ec6",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1017,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f09c71c69909f0e6",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1019,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e0b56b4b56ae9296",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1057,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce4b4bc9ed99f720",
+      "file": "svc/erp/src/modules/customer.rs",
+      "line": 1063,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "dd0645ec57d83667",
+      "file": "svc/erp/src/modules/dashboard.rs",
+      "line": 130,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "968c5c68551df51e",
+      "file": "svc/erp/src/modules/dashboard.rs",
+      "line": 138,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8b9ab19932c3857d",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 64,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "edfbab51a3cde55d",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 72,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5bedd1dbe32fd066",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 80,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "98f44efb7519da98",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 88,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "95ecc49656de1a34",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 96,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "84d84f623bb9fcca",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 104,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d702e8bf50269677",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 111,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9ef3a7d6db6457d9",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 147,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "27b8e6901d4457e0",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 154,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0f0f1bb77d8034b0",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 162,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "56eb9624c0369143",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 172,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7efd17c93dfd72a9",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 180,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9d0748ceb0c9a891",
+      "file": "svc/erp/src/modules/master_data_governance.rs",
+      "line": 121,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "701dc8a72a3912a3",
+      "file": "svc/erp/src/modules/master_data_quality_rules.rs",
+      "line": 1101,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "93909ae3b00ca4a3",
+      "file": "svc/erp/src/modules/master_data_version.rs",
+      "line": 97,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3390f538e8396006",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 499,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f0605a17443b8de1",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1363,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c9811d744c29d90e",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1365,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f87270701f500785",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1366,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a57d260d23f75352",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1370,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f184c4c19afe237c",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1375,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "665cc26eec438ad5",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 1380,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a9071593ca917fb4",
+      "file": "svc/erp/src/modules/sales_order.rs",
+      "line": 964,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "46004982ad8ab4a7",
+      "file": "svc/erp/src/modules/search.rs",
+      "line": 127,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fbedda20a05a83ae",
+      "file": "svc/erp/src/modules/search.rs",
+      "line": 160,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e9cc78e1caa4c822",
+      "file": "svc/erp/src/modules/search.rs",
+      "line": 196,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5232a1d560f3e658",
+      "file": "svc/erp/src/modules/settings.rs",
+      "line": 1099,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a3883a8075f67494",
+      "file": "svc/finance/src/modules/accounting_subjects.rs",
+      "line": 554,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e2421a94bdd6f92e",
+      "file": "svc/finance/src/modules/audit_v52.rs",
+      "line": 1007,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0416308476944e57",
+      "file": "svc/finance/src/modules/decision_v60.rs",
+      "line": 743,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e80f0f9742c4f1b6",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 2829,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "14e1199c842e4ffd",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 2890,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4963355d9eb30dc9",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 2950,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "608cf84c109420aa",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 3009,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "567162f94b0e6f85",
+      "file": "svc/finance/src/modules/financial_reports.rs",
+      "line": 3068,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ff0512d9e220e0af",
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 7773,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "70b976771c93871e",
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 7784,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6f5f275d8e15b2ed",
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 7906,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b941e56ad7c4c770",
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 7917,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8b3cf756e5a19578",
+      "file": "svc/finance/src/modules/mod.rs",
+      "line": 8001,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d315bd1fe8619b61",
+      "file": "svc/finance/src/modules/risk_v59.rs",
+      "line": 360,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "97bba317778eb7d5",
+      "file": "svc/finance/src/modules/risk_v59.rs",
+      "line": 404,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "42394de33d3ed2e8",
+      "file": "svc/finance/src/modules/risk_v59.rs",
+      "line": 1200,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "98284d4f928d24b6",
+      "file": "svc/finance/src/modules/risk_v59.rs",
+      "line": 1338,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "177fbb7cae2ee2e6",
+      "file": "svc/finance/src/modules/sales_invoice.rs",
+      "line": 1203,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6c479314664a398e",
+      "file": "svc/finance/src/modules/tax_v56.rs",
+      "line": 1518,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a8d65a8e26a94d80",
+      "file": "svc/finance/src/services/finance/collection.rs",
+      "line": 82,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3cb72e3a1b7367ec",
+      "file": "svc/finance/src/services/finance/collection.rs",
+      "line": 226,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d089179773903f8b",
+      "file": "svc/finance/src/services/finance/payable.rs",
+      "line": 82,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1a18e5d02a7f5bd9",
+      "file": "svc/finance/src/services/finance/payment_record.rs",
+      "line": 138,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1a4321381ed54bfb",
+      "file": "svc/finance/src/services/finance/receivable.rs",
+      "line": 82,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b23d780ee5478efc",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 91,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b97908e8e1448583",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 185,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "75e1b3e9b9ec7338",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 750,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e9c1fe870933bb39",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 759,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "cda0a02b14852dbb",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 768,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "87274e21dc97e52a",
+      "file": "svc/finance/src/services/finance/reconciliation.rs",
+      "line": 1144,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d25cab6d755a8ac4",
+      "file": "svc/finance/src/services/finance/voucher_generation.rs",
+      "line": 475,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "67bb78db572c2e45",
+      "file": "svc/gis/src/modules/websocket.rs",
+      "line": 323,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a2b3163602adc56c",
+      "file": "svc/gis/src/modules/websocket.rs",
+      "line": 491,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f96c15335e066e7b",
+      "file": "svc/hrm/src/modules/payroll.rs",
+      "line": 672,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b258dc3f87505a69",
+      "file": "svc/hrm/src/modules/payroll.rs",
+      "line": 1013,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fb4125b61d276a41",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 1572,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d0f8421c3eb7cb71",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 1580,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d3254c9aca86a7ba",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 1589,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "19c17af7047db65a",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 1598,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4765d5edda4cc98e",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 2170,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5d80b6e22fc62f96",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 2178,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d808d0bc27ddd106",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 2187,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c15a3822b9986bc7",
+      "file": "svc/integration/src/external_erp.rs",
+      "line": 1056,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "70ef860496d8d211",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 77,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d66f6c08f204849a",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 85,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "338236c0337ab516",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 93,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6cf91b7528278632",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 102,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce11f2b4a80deed8",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 110,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "22ce8078c0662c45",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 118,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bdcd062516965f4b",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 126,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ab61b93b81baedc2",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 134,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1b8f9fbda0c0bae4",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 142,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c8741491b85a0a1c",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 150,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9defda28037e320c",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 158,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "275a3bcb56f87bae",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 166,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f75f657f270cef90",
+      "file": "svc/lims/src/modules/dashboard.rs",
+      "line": 173,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "77fd1549030929d4",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 46,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f13e55898bb268db",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 53,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "744dcf905408a2a6",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 60,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8237f2c154d5fe04",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 67,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5f87192c98a12d76",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 72,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6f22cd11d575582c",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 79,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0f001fc427519ec8",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 84,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "89f6ede06561a046",
+      "file": "svc/lims/src/modules/instrument_data/statistics.rs",
+      "line": 96,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "31df0eecbce760e5",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 73,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "eb656364676f7ad1",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 81,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "23132359c2d7b287",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 89,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "90a3d7587eef75d3",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 97,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b3e5b791b4a24c8f",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 104,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "cf7ea59ab7ca8dda",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 112,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7ed0c8136838e45c",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 120,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "98ff4776fb4af418",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 128,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a945d1d1c988c59d",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 135,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7e21c2d8378381fa",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 142,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "04389d92bfb3c70c",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 150,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1bcb168594962790",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 158,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a1ec03e071fb76fa",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 166,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "937f30e915d1cf02",
+      "file": "svc/lims/src/modules/statistics.rs",
+      "line": 174,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e595500100b8b6ee",
+      "file": "svc/master-data/src/modules/commercial_v55.rs",
+      "line": 644,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "522e4f686dddaecb",
+      "file": "svc/master-data/src/modules/commercial_v55.rs",
+      "line": 689,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "afa7b739dde78840",
+      "file": "svc/master-data/src/modules/commercial_v55.rs",
+      "line": 739,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "db5277be815b324a",
+      "file": "svc/master-data/src/modules/commercial_v55.rs",
+      "line": 828,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "12408148db027967",
+      "file": "svc/master-data/src/modules/commercial_v55.rs",
+      "line": 874,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b82179b9ad57a207",
+      "file": "svc/master-data/src/modules/knowledge_v53.rs",
+      "line": 383,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "98f37420fbaeabe7",
+      "file": "svc/master-data/src/modules/knowledge_v53.rs",
+      "line": 1322,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fe3e7b7f882bd938",
+      "file": "svc/master-data/src/modules/lineage_v52.rs",
+      "line": 599,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d1a3ccdcc320ed34",
+      "file": "svc/master-data/src/modules/lineage_v52.rs",
+      "line": 472,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "607040579c76e5f3",
+      "file": "svc/master-data/src/modules/lineage_v52.rs",
+      "line": 1441,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4338853f0b848dff",
+      "file": "svc/master-data/src/modules/lineage_v52.rs",
+      "line": 1491,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "151927c9fd97d2c0",
+      "file": "svc/master-data/src/modules/master_plugin.rs",
+      "line": 173,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c43f4f7ff59e35d2",
+      "file": "svc/master-data/src/modules/master_plugin.rs",
+      "line": 232,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "68c164873462c9d0",
+      "file": "svc/master-data/src/modules/metadata_v60.rs",
+      "line": 652,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "446a2487769a0491",
+      "file": "svc/master-data/src/modules/metadata_v60.rs",
+      "line": 695,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "474112aaf426c1d1",
+      "file": "svc/master-data/src/modules/metadata_v60.rs",
+      "line": 848,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "08632abcf3436232",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 556,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "49c7c4697fbef153",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 694,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce7a58e637687eec",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 711,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "df47408a8528472d",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 766,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b4ad94fd1d73b18d",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1063,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "413f7a6b6140946a",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1147,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "51ac8c7558339d00",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1155,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "be0708aa1cacff2e",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1163,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "12236c48a2d9e492",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1172,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "11646286c6612f53",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1358,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d445edcc359de5ab",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1373,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "282f0bd2e720d5a0",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1450,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4e4e0d408346ae57",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1492,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ee0ba213c96f3254",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1754,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f9046ffd31e1c79a",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1770,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f6579c5432f9c61e",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1842,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "eb6b6fcb157d8fd2",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1910,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "02d1609d956c6110",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 1951,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "50effa286a801ad8",
+      "file": "svc/master-data/src/modules/quality_v51.rs",
+      "line": 2042,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c07f22f987950415",
+      "file": "svc/master-data/src/modules/schema_registry.rs",
+      "line": 424,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "29cb0003ad2d1964",
+      "file": "svc/master-data/src/modules/schema_registry.rs",
+      "line": 842,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "504d73c3ba517603",
+      "file": "svc/master-data/src/modules/semantic_v57.rs",
+      "line": 222,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "85ccb9ab18854f72",
+      "file": "svc/master-data/src/modules/supplier_master.rs",
+      "line": 550,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "aeb23c6cbcf85439",
+      "file": "svc/master-data/src/modules/supplier_master.rs",
+      "line": 702,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "00fbf904feac5413",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 641,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bbe4809ac80c23e1",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 756,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4821b6414f1e01c5",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 767,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5ec0619bb9eacd3f",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 876,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "676fe80354f6bbe6",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 886,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d5bec6e10a9288ab",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 943,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d84de658d011002b",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 958,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6b2697e60ceb524d",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1082,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7d3fb1dfc0eed994",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1092,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b19a58e228752832",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1234,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "730af3bc2276f05e",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1302,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "57fa0bf26ecf4c0d",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1320,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ea5506ffea2ed891",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1387,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "20479ee1813f7ea0",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1397,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a1792a832c42b36d",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1466,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "65d3f15fd47fd248",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1477,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d45bd2d710d2cde9",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1536,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ab4a70589ede4afd",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1605,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "df778fa1e86c36ac",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1800,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c27c8964f10778f5",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1812,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6400572346f701e5",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1829,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c6af1d6ffa03428a",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1902,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c27c8964f10778f5",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1914,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "19511e065e282d57",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1931,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2c7ab6efdd346e4f",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 1997,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce950ca5ad1c2c06",
+      "file": "svc/master-data/src/modules/versioning_v54.rs",
+      "line": 2027,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5f501ca906a407f8",
+      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
+      "line": 281,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5bbd6880d91ebb8f",
+      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
+      "line": 305,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5afd47ef94f71e26",
+      "file": "svc/mes/src/modules/material_bom/bom_handlers.rs",
+      "line": 663,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3346d1be433fae14",
+      "file": "svc/mes/src/modules/production_scheduling.rs",
+      "line": 550,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6d710dfeb7887bc9",
+      "file": "svc/mes/src/modules/production_scheduling.rs",
+      "line": 567,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "11754dfa9ce6a590",
+      "file": "svc/mes/src/modules/quality_traceability.rs",
+      "line": 232,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a7831ffec9189bc7",
+      "file": "svc/mes/src/modules/wip.rs",
+      "line": 540,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c9c0b3c3beef2c80",
+      "file": "svc/mes/src/modules/wip.rs",
+      "line": 557,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "474725c2c0c54031",
+      "file": "svc/mes/src/modules/wip.rs",
+      "line": 1206,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c00fb091389fca18",
+      "file": "svc/mes/src/modules/wip.rs",
+      "line": 1220,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "89c10adcc6fb707d",
+      "file": "svc/mes/src/modules/wip.rs",
+      "line": 1234,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ad8ca35c1ee372d2",
+      "file": "svc/mobile/src/modules/oa.rs",
+      "line": 1281,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f4c98fe58a01af3f",
+      "file": "svc/mobile/src/modules/oa.rs",
+      "line": 1649,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6023ceb7835526fa",
+      "file": "svc/mobile/src/modules/oa.rs",
+      "line": 1809,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7e9f8188b18a1140",
+      "file": "svc/mobile/src/modules/oa.rs",
+      "line": 1816,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d3f4f9650497ceea",
+      "file": "svc/pdm/src/modules/dashboard.rs",
+      "line": 98,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9697e4041f9f64b0",
+      "file": "svc/pdm/src/modules/dashboard.rs",
+      "line": 105,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8d550d2173667348",
+      "file": "svc/pdm/src/modules/dashboard.rs",
+      "line": 178,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ea631ed64977c28a",
+      "file": "svc/pdm/src/modules/document_version.rs",
+      "line": 989,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "87090e52a85459c7",
+      "file": "svc/pdm/src/modules/document_version.rs",
+      "line": 972,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "db1ffb9be6bb6114",
+      "file": "svc/pdm/tests/w7_b4_superadmin_tenant.rs",
+      "line": 75,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4ddbda545589b92b",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 85,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "441d6e062f0c3c25",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 92,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9ed9d0e4473428b5",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 100,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "15d756f980b2456e",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 108,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "498bb0d505668d61",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 116,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "821a331257dfe067",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 163,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "96a6e9ab8992f269",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 237,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7169fce4b31759d5",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 317,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0e4f05f11134552a",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 361,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0858e11c1596aa2d",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/marketplace.rs",
+      "line": 405,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "432a3111bd2e9cf9",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
+      "line": 338,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "339acd168e895379",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
+      "line": 447,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f3673a3d1f67b68b",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
+      "line": 517,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1892512590ba5b79",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs",
+      "line": 531,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ca569eeccec2114b",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 66,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "60c2348315700365",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 115,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fde6842f5d72da39",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 207,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "870148b7e80ee74b",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 327,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "66f6485338ecc3ea",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 353,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "687fcf3df57d1c55",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 555,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d13fb3e8a53325a5",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 628,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ad5e360b6e971daa",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/simple_api.rs",
+      "line": 708,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e3e6bd160aca233f",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 163,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a97d208243514414",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 231,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6e357aff7af76b03",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 504,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4bdaa77c45dae7ba",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 528,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "40c8a7c707406c3b",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 552,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ea120ecdc73c1be5",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 829,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "df18b4ac6cd77114",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 948,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d115e51f036aea39",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 1101,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "206f90b3db135008",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 1113,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c21b1b70f5acd79e",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 1276,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ab75b50c5a723b09",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 1733,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ee9e7a43ab7bec80",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/tenant_plugins.rs",
+      "line": 312,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7d06419d8c52fe80",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs",
+      "line": 112,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1625bf49020f3c8f",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs",
+      "line": 135,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6fa58ea8f68b09cc",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs",
+      "line": 327,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "401e088e4f6cd839",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/upgrade_workflow.rs",
+      "line": 361,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5290af61f7b51329",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/versioning.rs",
+      "line": 182,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6647ee049b729894",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/versioning.rs",
+      "line": 200,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ec8d02aa7b9e62a2",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/versioning.rs",
+      "line": 295,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b6ba7612e75e06eb",
+      "file": "svc/plugin-registry/src/modules/plugin/handlers/versioning.rs",
+      "line": 426,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e34ec88887f6092a",
+      "file": "svc/pm/src/modules/analytics.rs",
+      "line": 143,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "63b4c072846cf9df",
+      "file": "svc/pm/src/modules/analytics.rs",
+      "line": 155,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4bf2a7837018292c",
+      "file": "svc/pm/src/modules/settlement.rs",
+      "line": 455,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "194961da86e859ab",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 775,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9bf266836477177d",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 788,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "96f34bf9d7354f8c",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 799,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "286cb44d9b2e14ab",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 849,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7294cdd1fa95f186",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 863,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ab30a14c687e3f53",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 887,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "03b31fd496b055a4",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 895,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "747c94a4582c6940",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 903,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "eccdced7bc414e84",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 917,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0d2e5e54d4723788",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 949,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c7178162557a59fc",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 959,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "167785896eebfd15",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 994,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "04221744739b82ac",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 1313,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "70cd4b8595c6510a",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 1320,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "db0d5373236460c1",
+      "file": "svc/pm/src/modules/statistics.rs",
+      "line": 1327,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e3a3ff1cfa64a34b",
+      "file": "svc/qms/src/modules/dashboard.rs",
+      "line": 75,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9950079531bdf697",
+      "file": "svc/rd/src/modules/research_cost.rs",
+      "line": 244,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "dd64fa8605f15ba4",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 58,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bb72334edc58249d",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 65,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "cac3f7714f053bec",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 72,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "84ee326e8f232208",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 79,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "137eb13306d7ad52",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 86,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fe93a29c10bc5296",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 91,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "10b9a5d0249633f6",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 97,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "70cb7d1be25220e0",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 103,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a6857d0c54ad51bc",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 109,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d21bd69cd1cfce51",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 114,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "aa92223264e2d8c2",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 120,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fbb5bc5a829c769d",
+      "file": "svc/rd/src/modules/statistics.rs",
+      "line": 126,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "42a08a9b30bea113",
+      "file": "svc/scm/src/modules/award_readiness.rs",
+      "line": 678,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6bc6d3e46bdd076e",
+      "file": "svc/scm/src/modules/contract_coverage.rs",
+      "line": 411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "52d0f97bc3872387",
+      "file": "svc/scm/src/modules/contract_coverage.rs",
+      "line": 368,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1c71d78d48e1e509",
+      "file": "svc/scm/src/modules/contract_draft_from_coverage.rs",
+      "line": 411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "02ecde43b687bf54",
+      "file": "svc/scm/src/modules/contract_draft_from_coverage.rs",
+      "line": 423,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fed084953a638b62",
+      "file": "svc/scm/src/modules/contract_draft_from_coverage.rs",
+      "line": 358,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "040c8b488d96e403",
+      "file": "svc/scm/src/modules/contract_draft_from_coverage.rs",
+      "line": 435,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bb814f0ce28bf658",
+      "file": "svc/scm/src/modules/contract_quota_guard.rs",
+      "line": 392,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c1c580802a84d769",
+      "file": "svc/scm/src/modules/contract_quota_guard.rs",
+      "line": 413,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "847e2b5fa7a959fc",
+      "file": "svc/scm/src/modules/contract_quota_guard.rs",
+      "line": 579,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1fc453947c70b17e",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 483,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5403c12244cc70a6",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1732,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c10440e694e2c10c",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1741,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5250656d06613d50",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1750,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "23d1ce6d615cc1ce",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1759,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "71c967e9a3e2b08d",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1768,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bdbd6715f2856ab9",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1781,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "da4ce34b53bf2ba5",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 445,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "88dddecabb20d8d1",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 585,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "da407a579641faad",
+      "file": "svc/scm/src/modules/data_sync.rs",
+      "line": 1867,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "75c522f49ef9f553",
+      "file": "svc/scm/src/modules/delivery_overview.rs",
+      "line": 222,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e243f1ca3ba98ba5",
+      "file": "svc/scm/src/modules/draft_fix.rs",
+      "line": 153,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d7f734d8f7a95474",
+      "file": "svc/scm/src/modules/draft_fix.rs",
+      "line": 162,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bf8ab5af40d7ccf0",
+      "file": "svc/scm/src/modules/draft_fix.rs",
+      "line": 177,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e7f75d590ba88056",
+      "file": "svc/scm/src/modules/draft_line_fill.rs",
+      "line": 169,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7b080fd592cdfae3",
+      "file": "svc/scm/src/modules/draft_line_fill.rs",
+      "line": 363,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bf3b57bceddd9c34",
+      "file": "svc/scm/src/modules/inbound_receipt.rs",
+      "line": 177,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "16c56d3d3d71e7f0",
+      "file": "svc/scm/src/modules/incoming_notice_closure.rs",
+      "line": 440,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "01a4c01e4fbec952",
+      "file": "svc/scm/src/modules/incoming_return_followup.rs",
+      "line": 595,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b5eb29f5eafdf677",
+      "file": "svc/scm/src/modules/incoming_return_followup.rs",
+      "line": 632,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0d963eaa1611aa8a",
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "line": 336,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4a29502ae3a3f784",
+      "file": "svc/scm/src/modules/inquiry_award.rs",
+      "line": 558,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c9c0bd23c91a867d",
+      "file": "svc/scm/src/modules/inquiry_funnel.rs",
+      "line": 592,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "924618ed056cc964",
+      "file": "svc/scm/src/modules/inquiry_funnel.rs",
+      "line": 574,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "689751bdc1103281",
+      "file": "svc/scm/src/modules/inquiry_funnel.rs",
+      "line": 617,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5ac3190c2111c5c9",
+      "file": "svc/scm/src/modules/inquiry_funnel.rs",
+      "line": 674,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8edffa982cdf4061",
+      "file": "svc/scm/src/modules/inquiry_order.rs",
+      "line": 105,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ac44dfcfbd5db427",
+      "file": "svc/scm/src/modules/inquiry_order.rs",
+      "line": 196,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "231b0d59be18a6b8",
+      "file": "svc/scm/src/modules/inquiry_order.rs",
+      "line": 230,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "273a9685396bb317",
+      "file": "svc/scm/src/modules/inquiry_quick_quote.rs",
+      "line": 254,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a66f0325131c9b7b",
+      "file": "svc/scm/src/modules/inquiry_quick_quote.rs",
+      "line": 277,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6304ad3f61d94844",
+      "file": "svc/scm/src/modules/inquiry_supplier.rs",
+      "line": 458,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "adc3f255d3d9e539",
+      "file": "svc/scm/src/modules/inventory_ledger.rs",
+      "line": 405,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6d7d6ad76820a6e8",
+      "file": "svc/scm/src/modules/mrp_plan.rs",
+      "line": 501,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "914cfdf232f37655",
+      "file": "svc/scm/src/modules/mrp_suggestion_coverage.rs",
+      "line": 245,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a7f4d1019aa69a08",
+      "file": "svc/scm/src/modules/mrp_suggestion_order.rs",
+      "line": 431,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9c76d2d6cdfac9c4",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 844,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4146799627163e72",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 853,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "189a3cd3ed352cdd",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 862,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ed0f10c1aca37b2d",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 1255,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "dbb6af3ac555be6f",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 1280,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f6d69474f8ed00f8",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 1399,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3111f12bf72dacf9",
+      "file": "svc/scm/src/modules/mrp.rs",
+      "line": 1418,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "57bb6d9c4493cd6e",
+      "file": "svc/scm/src/modules/order_fulfillment.rs",
+      "line": 426,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b1c15fca041511d0",
+      "file": "svc/scm/src/modules/order_fulfillment.rs",
+      "line": 631,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e351f313e0d821ef",
+      "file": "svc/scm/src/modules/order_fulfillment.rs",
+      "line": 646,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1012b8f9a0099a88",
+      "file": "svc/scm/src/modules/price_comparison.rs",
+      "line": 942,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e1e3e6e0b2dd9b84",
+      "file": "svc/scm/src/modules/purchase_contract.rs",
+      "line": 268,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "26c379667dafaa1a",
+      "file": "svc/scm/src/modules/purchase_inquiry.rs",
+      "line": 485,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c9b212b5c9a4b894",
+      "file": "svc/scm/src/modules/purchase_inquiry.rs",
+      "line": 505,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "93c36f5bbc2c5d76",
+      "file": "svc/scm/src/modules/purchase_inquiry.rs",
+      "line": 523,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2113fe195539255a",
+      "file": "svc/scm/src/modules/purchase_inquiry.rs",
+      "line": 669,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0dc2e71ffcdd03e2",
+      "file": "svc/scm/src/modules/purchase_inquiry.rs",
+      "line": 679,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e611abe0364c0f5a",
+      "file": "svc/scm/src/modules/purchase_order_integrity.rs",
+      "line": 344,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a8176571b6028bc4",
+      "file": "svc/scm/src/modules/purchase_order_integrity.rs",
+      "line": 495,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0b10ae9d8379f067",
+      "file": "svc/scm/src/modules/purchase_requisition.rs",
+      "line": 1015,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0bddf01c63a4c7b8",
+      "file": "svc/scm/src/modules/purchase_requisition.rs",
+      "line": 1902,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "61c374f6f2e7ff90",
+      "file": "svc/scm/src/modules/quota_allocation.rs",
+      "line": 255,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce4d15a5e2b8dd6b",
+      "file": "svc/scm/src/modules/requisition_integrity.rs",
+      "line": 202,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "eb3d237bfedf6c63",
+      "file": "svc/scm/src/modules/requisition_integrity.rs",
+      "line": 787,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "691b6682f4a9f016",
+      "file": "svc/scm/src/modules/requisition_integrity.rs",
+      "line": 478,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f3013e0bc0fa88c1",
+      "file": "svc/scm/src/modules/requisition_integrity.rs",
+      "line": 503,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1b5180c81b63ea6d",
+      "file": "svc/scm/src/modules/requisition_integrity.rs",
+      "line": 525,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1dd14957ad26440b",
+      "file": "svc/scm/src/modules/return_stock_closure.rs",
+      "line": 731,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d3ac43e37da8aa73",
+      "file": "svc/scm/src/modules/return_stock_closure.rs",
+      "line": 747,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7fa78a429abb09a4",
+      "file": "svc/scm/src/modules/supplier_admission.rs",
+      "line": 124,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "af99e5bf49b6a789",
+      "file": "svc/scm/src/modules/supplier_blacklist.rs",
+      "line": 842,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9a0f1dbccdb11546",
+      "file": "svc/scm/src/modules/supplier_certificate.rs",
+      "line": 230,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "23c87fe0a86c472b",
+      "file": "svc/scm/src/modules/supplier_delivery_appointment.rs",
+      "line": 1737,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6d4564e35790fd76",
+      "file": "svc/scm/src/modules/supplier_delivery_appointment.rs",
+      "line": 1752,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "10063f1037c933bb",
+      "file": "svc/scm/src/modules/supplier_delivery_appointment.rs",
+      "line": 1766,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e7487249dcfa7b21",
+      "file": "svc/scm/src/modules/supplier_exit.rs",
+      "line": 400,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8c826f98f9b2d8a8",
+      "file": "svc/scm/src/modules/supplier_material_seed.rs",
+      "line": 433,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e2064ae714bed484",
+      "file": "svc/scm/src/modules/supplier_mdm_status_sync.rs",
+      "line": 398,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2470358fa492af01",
+      "file": "svc/scm/src/modules/supplier_mdm_status_sync.rs",
+      "line": 603,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4079684097e1a6d2",
+      "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
+      "line": 354,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f142aba49580bed5",
+      "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
+      "line": 461,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b3335ddd00a37e52",
+      "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
+      "line": 568,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "59efce6961171ccc",
+      "file": "svc/scm/src/modules/supplier_onboarding.rs",
+      "line": 377,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "18f67e2f532b5b07",
+      "file": "svc/scm/src/modules/supplier_onboarding.rs",
+      "line": 539,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "82c44ce008f13966",
+      "file": "svc/scm/src/modules/supplier_product.rs",
+      "line": 274,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "99735c8efb0992e6",
+      "file": "svc/scm/src/modules/supplier_product.rs",
+      "line": 298,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b999972b40d4712c",
+      "file": "svc/scm/src/modules/supplier_product.rs",
+      "line": 518,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ad4281bf2bfacc45",
+      "file": "svc/scm/src/modules/supplier_product.rs",
+      "line": 547,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9c37f4d316b6a46d",
+      "file": "svc/scm/src/modules/supplier_profile.rs",
+      "line": 693,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8808cb8dde3d4716",
+      "file": "svc/scm/src/modules/supplier.rs",
+      "line": 202,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e9a11c6c6e2521da",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 653,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "88d002f7861127ee",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 669,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8307961410a17de1",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 685,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c0af438829c917b1",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 700,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4de4d563b7a613d6",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 710,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f88f0b03c1cee88b",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 722,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4f7aa4936c09334c",
+      "file": "svc/scm/src/modules/supply_chain_dashboard.rs",
+      "line": 732,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "17df631f82cf91e8",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 402,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4e15939f0c8e2470",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 456,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9d1b74e5f1009a80",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 543,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9e783e1056611d4e",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 591,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a249ef6211334d6c",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 394,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e95a8872ebc2bfcf",
+      "file": "svc/scm/src/modules/switch_execute.rs",
+      "line": 545,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "169e5938d66a7bf6",
+      "file": "svc/scm/src/modules/switch_supplier.rs",
+      "line": 359,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2995b48d707c3fcf",
+      "file": "svc/scm/src/modules/switch_supplier.rs",
+      "line": 360,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "578fbe615b6b432f",
+      "file": "svc/scm/src/modules/switch_supplier.rs",
+      "line": 658,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7172cfb59c4d9d11",
+      "file": "svc/search/src/handlers.rs",
+      "line": 585,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b5f80da8fbab72e6",
+      "file": "svc/srm/src/modules/bidding.rs",
+      "line": 183,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "115fb678286b1cff",
+      "file": "svc/srm/src/modules/bidding.rs",
+      "line": 652,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b1f259529174ac49",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 201,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "86db4ff7fba59f89",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 210,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "00ebed3d0c705116",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 219,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c7229b9a86a00178",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 228,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9133dd6cc9934918",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 238,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "364eaa5e7b0e410d",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 247,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d8d1671f0de178b6",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 256,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b1f259529174ac49",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 300,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "86db4ff7fba59f89",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 309,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "00ebed3d0c705116",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 318,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c7229b9a86a00178",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 327,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9133dd6cc9934918",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 337,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5d0c5322186cf6dc",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 346,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7be2bc33254d43f8",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 355,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a2bb1c178080871e",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 364,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5a8395c5a8999044",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 371,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "13082d03c850d1f8",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 381,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "06d9c648639a0e6e",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 390,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c0b4c54d414c30d6",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 399,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1c07cb941ac6a595",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1d3509528798f1ef",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 423,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "46cb2ac035fe9a91",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 435,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "026f8da6ce0d3e27",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 459,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d837f4221b506714",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 478,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "112794efecaca473",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 555,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3f39ef258d81a993",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 565,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9165653f52ff60ba",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 575,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d86a1d1d2c7b2221",
+      "file": "svc/srm/src/modules/statistics.rs",
+      "line": 583,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bb732dae56346972",
+      "file": "svc/srm/src/modules/supplier_evaluation.rs",
+      "line": 291,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8434bcf57aa9c0e3",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 413,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ad885d24f83c14f9",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 430,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d8f95bbe5cacdf88",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 757,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2b35adc93cc517f4",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 798,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5dce1d3870c565f5",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 988,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "82c2e56d00778464",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1057,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7861ec2785098aa0",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1066,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "364c56ff2a1f944c",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1075,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "99707167f6604a31",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1093,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e1cd4c1914ded93f",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1110,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b2f0a29c5ccfb42c",
+      "file": "svc/srm/src/modules/supplier_performance.rs",
+      "line": 1125,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e0fb43f59800eca0",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 108,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2c88eadb3b2fa4cd",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 118,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "dd9b8b2d8cd41f2a",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 128,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "fea0d05ff6b9b24b",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 136,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "96d5366a0ac3c9db",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 145,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "04b469a526122319",
+      "file": "svc/srm/src/modules/supplier_portal.rs",
+      "line": 157,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "17c6550804fc8364",
+      "file": "svc/srm/src/modules/supplier.rs",
+      "line": 222,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b665fc9762639f91",
+      "file": "svc/ticket/src/feedback_compat.rs",
+      "line": 342,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f834cfa1d8325891",
+      "file": "svc/tms/src/modules/analytics.rs",
+      "line": 266,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e2a5b99d44c40ead",
+      "file": "svc/tms/src/modules/analytics.rs",
+      "line": 678,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a68ff1b2fa429c20",
+      "file": "svc/unified-core/src/handlers.rs",
+      "line": 49,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "16ec5cdda651f3eb",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 769,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "044c6c5c9a9ecf2b",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 775,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e3efb80cb77ad27b",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 782,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "08f0e8bc83d43d55",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 788,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f85072929b25e5c3",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 807,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e0b37a4d6a1aea9e",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 814,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "63c27c0131c9ad22",
+      "file": "svc/unified-core/src/middleware/versioning.rs",
+      "line": 854,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "88517ff993ba9ebd",
+      "file": "svc/unified-core/src/modules/flow/instance.rs",
+      "line": 130,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8d0d187e7ccf6127",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 390,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c1e7ceea35ce5fd1",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 397,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b3434d5bfbe9b17b",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 404,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0cf9e80e19c74c11",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5d29fb8164c2de07",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 418,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ce7da58e58938a4b",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 426,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "282e72d4fed594bc",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 440,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "63f5d6f5c65989de",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 450,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4f0812765a93f79e",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 511,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0ee27aa1c965322e",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 519,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1d66bc2cfb50dfbd",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 527,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "94eba4942082fdba",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 536,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ec6ad805dcbfb235",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 556,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ec084497fb931d99",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 732,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e10984d4c7eac8ef",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 737,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d8601c2a631ec468",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 744,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "cc2f20a26805a37c",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 765,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a9dfc06996d1ea0f",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 916,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "bfdabbb1f71fbf1a",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 970,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ffe35c76272b17b9",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 993,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ef98022a3053e140",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1125,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5594191099939f02",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1149,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a6768962f454713a",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1211,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a9064c83673f6d91",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1235,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "91d1647801082ba4",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1299,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "053dd55dc3a6fa92",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1324,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7a9d0dbe9c7c64db",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1384,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "57fbd51e0e670000",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1408,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f1d05bde39ee07b8",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1460,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "86bdb9f607e63330",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1469,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "07d31b129870e11c",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1478,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b1c502d32387e9bc",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1487,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6a2c79321ee9e5ae",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1547,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1f61495c73bbb5d0",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1555,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0ebcba958ce1f68f",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1563,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5bd1787f628f2264",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1571,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d60fca3c49aceab0",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1579,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "96e43aabeea5d114",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1587,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d4f6f8002a8d30c2",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1597,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ba5a4b709209462b",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1612,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4d4f7b052c571aa0",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1626,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "13e066424219bbe3",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1639,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d9a13f1fe8595ea4",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1648,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7377383a84f6db23",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1657,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5872469423e3431a",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1739,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1fcaf4d60a012c83",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1749,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7d8a073605136ac1",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1758,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a5847e3c49c91a97",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1767,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2673bd9b10c3ca9c",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1792,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8640faea15432683",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1853,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "33d6d9a39f6fc2ec",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1862,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "244a47b436aa3dbc",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1871,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5493a03917cc1077",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1880,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "cd32acb1954182cf",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1906,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e167a2b790bf753a",
+      "file": "svc/unified-core/src/modules/flow/monitor.rs",
+      "line": 1915,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ed8a4a66c336c78a",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 41,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a7ef52c36bbad59f",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 47,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f0abfaffc4c18a57",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 54,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "60afdd0ac1f66bba",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 61,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3bf64c4bc2547c11",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 68,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "075d0fdf5db29513",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 74,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "27551756307bd130",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 81,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6c6408d02e301a28",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 88,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8d11f10c504c65e2",
+      "file": "svc/unified-core/src/modules/flow/statistics.rs",
+      "line": 95,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6832f3bf454ef827",
+      "file": "svc/unified-core/src/modules/flow/task.rs",
+      "line": 93,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d231b8f246e51cd5",
+      "file": "svc/unified-core/src/modules/iam/auth.rs",
+      "line": 1892,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1b88078aa908a594",
+      "file": "svc/unified-core/src/modules/iam/permission_verify.rs",
+      "line": 225,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b5bd1e1807d0c4a9",
+      "file": "svc/unified-core/src/modules/iam/permission_verify.rs",
+      "line": 448,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2dfc9d50729469c0",
+      "file": "svc/unified-core/src/modules/iam/permission_verify.rs",
+      "line": 464,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "87ad122fcfa97c51",
+      "file": "svc/unified-core/src/modules/iam/permission_verify.rs",
+      "line": 202,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "238b7ac031eacae9",
+      "file": "svc/unified-core/src/modules/iam/user_position.rs",
+      "line": 309,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "556cb9e48b382c52",
+      "file": "svc/unified-core/src/modules/iam/user/batch.rs",
+      "line": 120,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2882c9f32a80b39c",
+      "file": "svc/unified-core/src/modules/iam/user/batch.rs",
+      "line": 135,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "90f5d7e030e227de",
+      "file": "svc/unified-core/src/modules/iam/user/crud.rs",
+      "line": 159,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "0a600830f84cdfb7",
+      "file": "svc/unified-core/src/modules/iam/user/crud.rs",
+      "line": 177,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "119df5119e0b6083",
+      "file": "svc/unified-core/src/modules/iam/user/crud.rs",
+      "line": 691,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "80fa59d71c93398e",
+      "file": "svc/unified-core/src/modules/iam/user/models.rs",
+      "line": 167,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ef74d583926062a2",
+      "file": "svc/unified-core/src/modules/iam/user/models.rs",
+      "line": 184,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "087e99471665fec1",
+      "file": "svc/unified-core/src/modules/iam/user/profile_ext.rs",
+      "line": 330,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ffb7a868375b98d1",
+      "file": "svc/unified-core/src/modules/iam/user/profile_ext.rs",
+      "line": 696,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c8beaa67cdbfeab6",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 175,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9ab91c77f5fb13ce",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 387,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "be46bf508220a8b4",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 398,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d05fe9139f314845",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 411,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "439fd87bd6a32a2e",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 422,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "66ae2247ea50f482",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 434,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "56f503b024aa6fc8",
+      "file": "svc/unified-core/src/modules/system_audit/mod.rs",
+      "line": 445,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "aa70aa9799312045",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 806,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e5891fa7047eeb4a",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 989,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "58badae469d70129",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1328,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "058ae6518214dd5f",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1341,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "38c306dc60b100e5",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1354,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "9b424c1f606f2663",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1367,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "12a1c2e08322e94d",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1379,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "7894aee254a0d78d",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1391,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3396f40f02d27c3a",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1403,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d73ba8618711f7a3",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1414,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a14fca07cf753c32",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1424,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "025a7de7eaa62540",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1677,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b620afca378e454d",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1685,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f72fce674df1ec3c",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1697,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3ac7bf6a21c4bdaa",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1709,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6f21dac82d796e1b",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1770,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d55639e02be18fce",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1782,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b4ee7972a3154c4b",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 1794,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d8aefb18e36d1a43",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 2102,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "ad5a3e1c9854fcad",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 4390,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8e14dba8082fb6b1",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 4457,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1c88530f97f33f5b",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 4606,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f0441b42a55b50e0",
+      "file": "svc/unified-core/src/modules/tenant/handlers.rs",
+      "line": 4709,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "a9c3251d2c754df1",
+      "file": "svc/unified-core/tests/master_redis_consumer_e2e.rs",
+      "line": 237,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1f2be3f581ffc66c",
+      "file": "svc/unified-core/tests/tenant_admin_scope_test.rs",
+      "line": 90,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8907256d59be8128",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1162,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1d8b87b8d4b1e834",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1171,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "db807b6d4bbbb2ba",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1180,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8c338fd7ad50694f",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1189,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "f942a64e0f178b92",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1198,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "82853ac702f0e587",
+      "file": "svc/wms/src/modules/analytics.rs",
+      "line": 1362,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "c02d493672890210",
+      "file": "svc/wms/src/modules/data_sync.rs",
+      "line": 223,
+      "rule": "silent-db-ok-swallow",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e2fa484d7b426d6f",
+      "file": "svc/wms/src/modules/inventory_alert.rs",
+      "line": 944,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "6e0234677ceca62d",
+      "file": "svc/wms/src/modules/inventory_alert.rs",
+      "line": 1494,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d1b92b000b4eb140",
+      "file": "svc/wms/src/modules/inventory_movement.rs",
+      "line": 41,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "3bec97eb2b81046e",
+      "file": "svc/wms/src/modules/inventory.rs",
+      "line": 113,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "1cb79fd3b4a3d24e",
+      "file": "svc/wms/src/modules/inventory.rs",
+      "line": 121,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e94af3a9f337ba26",
+      "file": "svc/wms/src/modules/inventory.rs",
+      "line": 129,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8ab2c59b70bef6c4",
+      "file": "svc/wms/src/modules/inventory.rs",
+      "line": 156,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2996b6f4436195cc",
+      "file": "svc/wms/src/modules/inventory.rs",
+      "line": 177,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "aa5fbba2bcf2d3fb",
+      "file": "svc/wms/src/modules/labor.rs",
+      "line": 469,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "e79647656cb70ab6",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 114,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "270d0ff0dd14c016",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 197,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "2b0a2718c35c1daa",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 251,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "5f445de5e215d7bf",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 260,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4dc4794560fc3b20",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 268,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "d9126bac5f3b629c",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 276,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "b6cb62a30c5677cd",
+      "file": "svc/wms/src/modules/picking.rs",
+      "line": 287,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "95c72e50f01c8d2e",
+      "file": "svc/wms/src/modules/slotting.rs",
+      "line": 265,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "8f098cb83787415a",
+      "file": "svc/wms/src/modules/smart_replenishment/orders.rs",
+      "line": 106,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    },
+    {
+      "fp": "4e73f3cbe67bba86",
+      "file": "svc/wms/src/modules/smart_replenishment/safety_stock.rs",
+      "line": 66,
+      "rule": "silent-db-default",
+      "since": "2026-12-02"
+    }
+  ]
+}

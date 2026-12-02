@@ -623,6 +623,18 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/ci/check-pool-acquire.mjs --changed-only
 
+    # [Gate SZ] 查询失败静默归零（2026-12-02 public.alerts 误删事故）：
+    # sqlx 查询 .await 之后接 unwrap_or(0)/unwrap_or_default()（或 ok().flatten()）
+    # 会把 42P01 这类错误吞成 0——指标「恒为 0」不报错，误删藏了 13 天才由端点 500 暴露。
+    # 存量按 scripts/ci/silent-fallback-baseline.json 放行（只减不增），
+    # 新增命中必须显式 warn!/error! 一次（match 的 Err 分支或 unwrap_or_else(|e| …)）。
+    silent-fallback:
+      tags: database rust errors
+      run: |
+        STAGED=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^svc/.*\.rs$|^lib/.*\.rs$|^scripts/ci/check-silent-fallback\.mjs$|^scripts/ci/silent-fallback-baseline\.json$' || true)
+        [ -z "$STAGED" ] && exit 0
+        node scripts/ci/check-silent-fallback.mjs --staged
+
     # [Gate RT] 请求事务门禁（§17.2）：bare_txn / own_txn 按服务只减不增
     request-txn:
       tags: database rust transaction

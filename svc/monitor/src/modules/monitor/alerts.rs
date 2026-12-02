@@ -414,7 +414,9 @@ pub async fn list_alerts(
         Err(e) => return ApiResponse::from(TopemsError::internal("查询告警列表失败", e)),
     };
 
-    let total: i64 = sqlx::query_scalar(assert_sql(format!(
+    // 计数失败必须出声：42P01（表不存在）曾被 unwrap_or(0) 吞成「0 条告警」，
+    // 使 public.alerts 被误删后 13 天无任何报错（2026-12-02 复盘）。
+    let total: i64 = match sqlx::query_scalar(assert_sql(format!(
         "SELECT COUNT(*)::bigint FROM public.alerts WHERE {ALERT_FILTER_SQL}"
     )))
     .bind(tenant_id)
@@ -423,7 +425,13 @@ pub async fn list_alerts(
     .bind(&service_name)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(total) => total,
+        Err(e) => {
+            tracing::warn!(error = %e, tenant_id = %tenant_id, "统计告警总数失败");
+            return ApiResponse::from(TopemsError::internal("统计告警总数失败", e));
+        }
+    };
 
     let rows = sqlx::query(assert_sql(format!(
         "SELECT {ALERT_ITEM_JSON} AS item FROM public.alerts WHERE {ALERT_FILTER_SQL} \

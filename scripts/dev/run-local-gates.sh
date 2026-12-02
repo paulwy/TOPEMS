@@ -164,6 +164,7 @@ stage_fast() {
   # Rust 静态（不编译）
   need_file scripts/ci/check-axum-layer-order.cjs && run_gate "Axum Layer 顺序" "node scripts/ci/check-axum-layer-order.cjs"
   need_file scripts/ci/check-error-handling.cjs && run_gate "统一错误出口" "node scripts/ci/check-error-handling.cjs"
+  need_file scripts/ci/check-silent-fallback.mjs && run_gate "查询失败静默归零" "node scripts/ci/check-silent-fallback.mjs --gate"
   need_file scripts/ci/check-bridge-coverage.cjs && run_gate "错误桥接覆盖" "node scripts/ci/check-bridge-coverage.cjs --changed-only"
   need_file scripts/ci/check-txn-write-non2xx.py && run_gate "事务内写后非2xx" "python3 scripts/ci/check-txn-write-non2xx.py --changed-only"
   need_file scripts/ci/check-pool-direct-system-scope.py && run_gate "池直连+系统身份" "python3 scripts/ci/check-pool-direct-system-scope.py --changed-only"

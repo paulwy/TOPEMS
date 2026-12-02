@@ -2555,6 +2555,42 @@ jobs:
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
         run: node scripts/ci/check-error-handling.cjs --changed-only
 
+  # ──────────────────────────────────────────────────────────────────────────
+  # Gate SZ · 查询失败静默归零
+  #
+  # 背景：2026-11-19 batch2 把 public.alerts 当死表 DROP，而 svc/monitor 有 38 处
+  #       代码仍在读写它。告警计数走
+  #         sqlx::query_scalar(..).fetch_one(..).await.unwrap_or(0)
+  #       42P01 被吞成 0，于是「告警数恒为 0」这个信号 13 天没有任何报错，
+  #       直到 /api/monitor/alerts 直接 500 才被发现。
+  #
+  # 规则：DB 查询结果被 unwrap_or(默认值)/unwrap_or_default()/ok().flatten()
+  #       压平，且语句窗口内没有 warn!/error! → 拦截。
+  # 存量按基线放行（只减不增），不阻塞既有 PR。
+  # 基线文件：scripts/ci/silent-fallback-baseline.json
+  # 本地自查等价命令：node scripts/ci/check-silent-fallback.mjs
+  # ──────────────────────────────────────────────────────────────────────────
+  silent-fallback-gate:
+    name: Gate SZ · 查询失败静默归零
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 必须完整历史：--changed-only 依赖 origin/main 定位基线
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: 自检判定规则
+        run: node scripts/ci/check-silent-fallback.mjs --selftest
+
+      - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
+        run: node scripts/ci/check-silent-fallback.mjs --changed-only
+
   quality-gate:
     name: Quality Gate
     runs-on: ubuntu-latest
@@ -2586,6 +2622,7 @@ jobs:
       - desktop-build
       - changelog-gate
       - error-handling-gate
+      - silent-fallback-gate
     if: always()
     steps:
       # ────────────────────────────────────────────────────────────────────
@@ -2650,6 +2687,7 @@ jobs:
           echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate T · 统一错误出口 (错误泄露 / 业务层 anyhow · V517) | ${{ needs.error-handling-gate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gate SZ · 查询失败静默归零 (静默 unwrap_or 兜底) | ${{ needs.silent-fallback-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
@@ -2673,7 +2711,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do
