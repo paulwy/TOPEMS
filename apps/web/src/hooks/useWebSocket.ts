@@ -117,7 +117,8 @@ function getSuperuserTenantId(): string | null {
       is_superuser?: boolean;
     } | null;
     if (user?.is_superuser !== true) return null;
-    return localStorage.getItem('current_tenant_id');
+    // 切换租户写 `current_tenant_id`；dev 注入/部分登录态只写 `tenant_id`，两者回落兼容。
+    return localStorage.getItem('current_tenant_id') || localStorage.getItem('tenant_id');
   } catch {
     return null;
   }
@@ -173,8 +174,10 @@ class WebSocketService {
   }
 
   private getWsUrl(): string {
-    if (!this.authToken) return WS_URL;
-    const params = new URLSearchParams({ token: this.authToken });
+    // 显式 setAuthToken 优先；否则回退 localStorage 当前登录态，保证单例握手也携带鉴权。
+    const token = this.authToken || localStorage.getItem('token');
+    if (!token) return WS_URL;
+    const params = new URLSearchParams({ token });
     // W7 P0：超管 token 不含租户，连接必须显式指定当前租户，否则服务端拒绝握手（403）。
     // 普通用户的租户以 token claims 为准，不能由前端覆盖。
     const tenantId = getSuperuserTenantId();
