@@ -55,7 +55,11 @@ use utoipa::OpenApi;
         crate::modules::settings::reset_user_settings,
         crate::modules::settings::get_available_themes,
         crate::modules::settings::get_available_languages,
-    ),
+    
+        _doc_portal_announcements_pinned,
+        _doc_portal_announcements_pin,
+        _doc_portal_navigation_pinned_reorder,
+        _doc_portal_monitoring_logs,),
     tags(
         (name = "Portal", description = "门户"),
         (name = "Dashboard", description = "仪表盘"),
@@ -77,3 +81,43 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
+
+
+// ==================== portal 4 条端点文档补齐（2026-12-02）====================
+// announcements/pinned、announcements/{id}/pin、navigation/pinned/reorder、monitoring/logs
+// 均为 embedded.rs 挂载的真实端点，实测 200 存活。graphiql 为 GraphQL 调试页（同 swagger UI）豁免。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/announcements/pinned",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/announcements/pinned"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_announcements_pinned() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/announcements/{id}/pin",
+    tag = "Portal",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/portal/announcements/{id}/pin"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_announcements_pin() {}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/navigation/pinned/reorder",
+    tag = "Portal",
+    responses((status = 200, description = "put /api/portal/navigation/pinned/reorder"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_navigation_pinned_reorder() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/portal/monitoring/logs",
+    tag = "Portal",
+    responses((status = 200, description = "get /api/portal/monitoring/logs"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_portal_monitoring_logs() {}

@@ -180,7 +180,13 @@ fn _detailed_health() {}
         crate::modules::uncertainty::create_project,
         crate::modules::uncertainty::update_project,
         crate::modules::uncertainty::delete_project,
-    ),
+            _doc_lims_reports_list,
+        _doc_lims_reports_generate,
+        _doc_lims_reports_get,
+        _doc_lims_reports_approve,
+        _doc_lims_reports_export_pdf,
+        _doc_lims_samples_lifecycle_event,
+),
     components(
         schemas(
             Sample,
@@ -219,3 +225,65 @@ fn _detailed_health() {}
     )
 )]
 pub struct LimsApiDoc;
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:sample:write"])),
+    path = "/api/lims/samples/lifecycle-event",
+    tag = "sample",
+    responses((status = 200, description = "post /api/lims/samples/lifecycle-event"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_samples_lifecycle_event() {}
+
+
+// ==================== 检测报告文档补齐（2026-12-02）====================
+// report.rs 的 5 个 handler 无注解；generate_report 另挂 GET /uncertainty-projects/{id}/report。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports",
+    tag = "report",
+    responses((status = 200, description = "get /api/lims/reports"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_reports_list() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/generate",
+    tag = "report",
+    responses((status = 200, description = "post /api/lims/reports/generate"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_reports_generate() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/lims/reports/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_reports_get() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}/approve",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/lims/reports/{id}/approve"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_reports_approve() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["lims:report:read"])),
+    path = "/api/lims/reports/{id}/export-pdf",
+    tag = "report",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/lims/reports/{id}/export-pdf"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_lims_reports_export_pdf() {}

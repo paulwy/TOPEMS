@@ -154,7 +154,7 @@ pub(crate) async fn resolve_user_grants(
         }
     };
 
-    let roles: Vec<String> = sqlx::query(
+    let roles: Vec<String> = match sqlx::query(
         r#"
         SELECT COALESCE(ARRAY_AGG(DISTINCT r.name), '{}') AS roles
         FROM public.core_user_roles ur
@@ -165,12 +165,17 @@ pub(crate) async fn resolve_user_grants(
     .bind(user_id)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten()
-    .and_then(|row| row.try_get::<Vec<String>, _>("roles").ok())
-    .unwrap_or_default();
+    {
+        Ok(row) => row
+            .and_then(|row| row.try_get::<Vec<String>, _>("roles").ok())
+            .unwrap_or_default(),
+        Err(e) => {
+            tracing::warn!(error = %e, %user_id, "读取用户角色授权失败，回显降级为空");
+            Vec::new()
+        }
+    };
 
-    let permissions: Vec<String> = sqlx::query(
+    let permissions: Vec<String> = match sqlx::query(
         r#"
         SELECT COALESCE(ARRAY_AGG(DISTINCT p.code), '{}') AS permissions
         FROM public.core_user_roles ur
@@ -182,10 +187,15 @@ pub(crate) async fn resolve_user_grants(
     .bind(user_id)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten()
-    .and_then(|row| row.try_get::<Vec<String>, _>("permissions").ok())
-    .unwrap_or_default();
+    {
+        Ok(row) => row
+            .and_then(|row| row.try_get::<Vec<String>, _>("permissions").ok())
+            .unwrap_or_default(),
+        Err(e) => {
+            tracing::warn!(error = %e, %user_id, "读取用户权限授权失败，回显降级为空");
+            Vec::new()
+        }
+    };
 
     let _ = scope.commit().await;
 

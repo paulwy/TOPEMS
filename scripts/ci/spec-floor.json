@@ -1,6 +1,6 @@
 {
-  "paths": 4018,
-  "operations": 5484,
+  "paths": 4032,
+  "operations": 5504,
   "note": "spec 路径/操作数地板线：低于此值视为被覆盖回退（见 scripts/ci/spec-floor-check.mjs 注释）。补路径后用 --update 抬线。 | 2026-11-30: 手工下调 3904→3903 / 5276→5275，原因是并集里混入了 probe 占位路径 /api/scm/mrp/suggestions/{p}/reject 与 /to-requisition（真实路径是 {id}，两条 {id} 均保留），属清理垃圾路径，不是回退。 | 2026-12-02: 手工下调 4021→3749 / 5397→5102，删除 271 条 OPTIONS 实测 404 的陈旧路径（portal 退役 267 + plugins 4），非回退；logs/node/{id} 修正为 /node/{workflow_id}/{node_id}。 | 2026-12-02: 手改 3794/5204→3792/5202，erp 五条把 handler 名当 path 的坏注解修正后与原路径合并（少 2 条路径），非回退。",
   "updated_at": "2026-12-02"
 }

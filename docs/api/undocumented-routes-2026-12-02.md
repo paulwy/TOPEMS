@@ -25,10 +25,13 @@
 | master-data | 29 | 29 | 0 | 32 个影子函数补扁平契约别名，b44 上线 |
 | gis | 27 | 26 | 0 | 1 条 WebSocket upgrade 豁免，b45 上线 |
 | mes | 18 | 1 | 0 | 17 条「模板带可选段」兜底豁免，b46 上线 |
-| finance | 15 | 0 | 15 | 下一批 |
-| 其他 | 46 | 0 | 46 | hrm 8、ai 6、lims 6、crm 5、portal 5 等 |
+| finance | 15 | 15 | 0 | 15 个影子函数（15 条全实测 405 存活），b47 上线 |
+| 其他 | 46 | 5 | 41 | hrm /roles 5 操作已补（6 条 summary 尾段豁免）；ai 6 条全豁免 |
 
-累计补齐 195 条，剩余 61 条（其中 master-data/gis/mes 的豁免共 23 条已在括号内标注）。
+累计补齐 200 条（含 hrm roles 5 个操作），剩余 40 条待甄别。
+
+ai 6 条豁免说明：`/api/ai/dashboard/activity-trend/{tail}`、`/models/usage/{tail}`、`/dify/parameters/{tail}`、`/dify/messages/{tail}`、`/dify/conversations/{id}/{tail}`、`/conversations/{id}/messages/{tail}`
+全部是主端点已存在、冒烟脚本把查询串 `${qs}` 折叠成尾段后多探的一段，源码注释逐条写明「折叠产物 / smoke 会探测」，豁免。
 
 erp 的 5 条豁免说明：`svc/erp/src/modules/mod.rs` 的 `smoke_false_positive_stub_routes()` 为
 `/db/changes/{id}`、`/master-data-refs/archived/{id}`、`/master-data-refs/pending-destruction/{id}`、

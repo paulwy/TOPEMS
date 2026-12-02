@@ -454,7 +454,7 @@ async fn backfill_inner(
         let mut price: Option<f64> = None;
         let mut source = "skipped";
         if let Some(sid) = supplier_id {
-            price = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
                 "scm",
                 r#"
                 SELECT unit_price::float8 FROM scm.supplier_products
@@ -472,15 +472,20 @@ async fn backfill_inner(
             .bind(&item_name)
             .fetch_optional(&mut *conn)
             .await
-            .ok()
-            .flatten();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, item_name = %item_name, "读取报价失败，按无报价处理");
+                    None
+                }
+            };
             if line_priced(price) {
                 source = "supplier_product";
             }
         }
         // 二级：任意供应商对这条物料的报价（配额高的优先）
         if !line_priced(price) {
-            price = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
                 "scm",
                 r#"
                 SELECT unit_price::float8 FROM scm.supplier_products
@@ -497,15 +502,20 @@ async fn backfill_inner(
             .bind(&item_name)
             .fetch_optional(&mut *conn)
             .await
-            .ok()
-            .flatten();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, item_name = %item_name, "读取报价失败，按无报价处理");
+                    None
+                }
+            };
             if line_priced(price) {
                 source = "any_quote";
             }
         }
-        // 三级：同名物料最近一次采购成交价
+        // 三级：同名物料最近一次采购成交价（读失败不能当成「没有历史价」静默跳过）
         if !line_priced(price) {
-            price = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+            price = match sqlx::query_scalar::<_, f64>(only_own_schema_query!(
                 "scm",
                 r#"
                 SELECT unit_price::float8 FROM scm.purchase_order_items
@@ -519,8 +529,13 @@ async fn backfill_inner(
             .bind(&item_name)
             .fetch_optional(&mut *conn)
             .await
-            .ok()
-            .flatten();
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::warn!(error = %e, item_name = %item_name, "读取同名物料最近成交价失败，按无历史价处理");
+                    None
+                }
+            };
             if line_priced(price) {
                 source = "last_purchase";
             }
