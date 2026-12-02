@@ -1,6 +1,6 @@
 # 状态词表候选清单（代码反推）
 
-> 生成时间：2026-12-02T02:41:27.784Z；脚本：`scripts/audit-status-vocabulary.mjs`
+> 生成时间：2026-12-02T08:17:39.944Z；脚本：`scripts/audit-status-vocabulary.mjs`
 >
 > 用途：库内 status CHECK 约束只保留有实测依据的部分（B1 批次1 borrowed 档已撤回）。
 > 本清单给业务确认各域真实状态值，确认后重跑 `scripts/gen-status-check-constraints.py` 生成有依据的约束。
@@ -9,8 +9,8 @@
 ## 汇总
 
 - 前端：41 个域、497 个不同值
-- 后端：28 个服务、453 个不同值
-- 代码用到但库内无任何约束覆盖的值：752 个（前端+后端合计）
+- 后端：28 个服务、456 个不同值
+- 代码用到但库内无任何约束覆盖的值：755 个（前端+后端合计）
 
 ## 前端词表
 
@@ -243,8 +243,8 @@ pending(9)、**completed**(7)、**confirmed**(5)、**received**(5)、**shipped**
 | lims | 24 | 44 | 24（该 schema 无任何 status 约束） |
 | master-data | 14 | 28 | 14（该 schema 无任何 status 约束） |
 | mes | 34 | 112 | 24 |
-| mobile | 16 | 50 | 8 |
-| monitor | 7 | 21 | 7（该 schema 无任何 status 约束） |
+| mobile | 17 | 54 | 9 |
+| monitor | 9 | 21 | 9（该 schema 无任何 status 约束） |
 | pdm | 8 | 37 | 6 |
 | plugin-registry | 4 | 7 | 4（该 schema 无任何 status 约束） |
 | pm | 19 | 80 | 18 |
@@ -315,11 +315,11 @@ active(18)、in_progress(13)、completed(11)、**detected**(9)、inactive(7)、*
 
 ### mobile
 
-completed(11)、pending(9)、**open**(4)、sent(4)、**synced**(4)、active(3)、**done**(3)、failed(3)、in_progress(2)、expired(1)、revoked(1)、**normal**(1)、**approved**(1)、**ok**(1)、**syncing**(1)、**uploading**(1)
+completed(11)、pending(10)、**open**(4)、sent(4)、active(4)、**synced**(4)、**done**(3)、failed(3)、**approved**(2)、in_progress(2)、**rejected**(1)、expired(1)、revoked(1)、**normal**(1)、**ok**(1)、**syncing**(1)、**uploading**(1)
 
 ### monitor
 
-**healthy**(7)、**active**(5)、**down**(2)、**degraded**(2)、**warning**(2)、**critical**(2)、**resolved**(1)
+**healthy**(7)、**active**(2)、**resolved**(2)、**down**(2)、**degraded**(2)、**warning**(2)、**critical**(2)、**acknowledged**(1)、**suppressed**(1)
 
 ### pdm
 
