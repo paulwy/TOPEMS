@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1001
-    ledger_rows_14digit: 987
+    ledger_rows: 1002
+    ledger_rows_14digit: 988
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000700"
+    anchor: "20261202000800"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -1231,8 +1231,8 @@ entries:
 pending_forward_patches:
   - version: "20261202000800"
     file: "database/migrations/20261202000800_crm_menu_permission_alias_reenforce.sql"
-    status: to_apply
-    ledger_evidence: ""
+    status: applied
+    ledger_evidence: "2026-12-02 20:40 生产 topems_prod 经 apply-forward（本机模式 --db topems_prod --anchor 20261202000700 --only 20261202000800 --prod）应用成功：应用 1 条、无失败；账本 1002 行 / max 20261202000800 / failed 0 / 14 位 988 / 旧 3 位 14；生产三行菜单本已为正确码（UPDATE 命中 0 行），登记本条使重建库路径与账本一致；应用后 check-menu-permission-codes PASS（343 个菜单权限码均存在）"
     effect: "补跑 CRM 菜单权限码别名改写（20261120100000 的语义）：crm-sales-funnel / crm-customer-scoring / crm-customer-segmentation 三行 core_menus 由 crm:funnel:read / crm:scoring:read / crm:segmentation:read 改为后端真实码 crm:sales_funnel:read / crm:customer_scoring:read / crm:customer_segmentation:read；只替换 permissions->>'permission'，保留其他键；不新增权限码、不动角色绑定"
     destructive_scan: "含 UPDATE（仅 code + 旧权限码精确匹配的三行，事务内 set_config('app.rls_system','on') 打开系统通道后执行；无 DELETE/TRUNCATE/DROP）"
     note: "2026-12-02 修复：20261120100000 在 public.core_menus（ENABLE+FORCE RLS）下没有系统通道上下文，UPDATE 被 RLS 静默过滤为 0 行、success 照记，updated_at 停在 seed 时间。生产三行早在 2026-10-26 即为正确码故表现正常；dev 及任何 seed→迁移 重建的库停在旧码，check-menu-permission-codes 报缺 crm:funnel:read 等（这些码从未入典）。dev 已应用：首次 3 行、二次 0 行（幂等），闸门 CRM 三项清零，仅剩既有 iam:resource_acl:read"
