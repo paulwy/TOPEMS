@@ -38,7 +38,7 @@ fn redis_client() -> Option<redis::Client> {
 
 async fn zadd(service_name: &str, member: &str, attempts: u32) {
     let Some(client) = redis_client() else { return };
-    let Ok(mut con) = client.get_multiplexed_async_connection().await else {
+    let Ok(mut con) = crate::event::redis_conn(&client).await else {
         tracing::error!("[{}] 重试队列：无法连接 Redis，丢弃失败事件", service_name);
         return;
     };
@@ -103,7 +103,7 @@ pub async fn run_relay<F, Fut>(
     Fut: Future<Output = Option<serde_json::Value>> + Send,
 {
     let Some(client) = redis_client() else { return };
-    let Ok(mut con) = client.get_multiplexed_async_connection().await else {
+    let Ok(mut con) = crate::event::redis_conn(&client).await else {
         return;
     };
     let now = Utc::now().timestamp();

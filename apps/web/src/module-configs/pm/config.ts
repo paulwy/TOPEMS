@@ -59,7 +59,9 @@ const pmDashboardRoute: RouteConfigV2<PmDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/pm/DashboardPage'), 'DashboardPage'),
   module: 'pm',
   code: 'pm-dashboard',
-  title: i18n.t('pm.nav.pm-dashboard'),
+  get title() {
+    return i18n.t('pm.nav.pm-dashboard');
+  },
   titleKey: 'pm.nav.pm-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -72,7 +74,9 @@ const pmProjectListRoute: RouteConfigV2<PmProjectListPageProps> = {
   element: lazyWithRetry(() => import('@/components/pm/PmProjectListPage'), 'PmProjectListPage'),
   module: 'pm',
   code: 'pm-projects',
-  title: i18n.t('pm.nav.pm-projects'),
+  get title() {
+    return i18n.t('pm.nav.pm-projects');
+  },
   titleKey: 'pm.nav.pm-projects',
   template: 'list',
   group: 'business',
@@ -88,7 +92,9 @@ const pmProjectDetailRoute: RouteConfigV2<PmProjectDetailPageProps> = {
   ),
   module: 'pm',
   code: 'pm-project-detail',
-  title: i18n.t('pm.nav.pm-project-detail'),
+  get title() {
+    return i18n.t('pm.nav.pm-project-detail');
+  },
   titleKey: 'pm.nav.pm-project-detail',
   template: 'detail',
   group: 'business',
@@ -104,7 +110,9 @@ const taskKanbanRoute: RouteConfigV2<TaskBoardProps> = {
   ),
   module: 'pm',
   code: 'pm-task-kanban',
-  title: i18n.t('pm.nav.pm-task-kanban'),
+  get title() {
+    return i18n.t('pm.nav.pm-task-kanban');
+  },
   titleKey: 'pm.nav.pm-task-kanban',
   template: 'kanban',
   group: 'business',
@@ -117,7 +125,9 @@ const pmContractListRoute: RouteConfigV2<PmContractListPageProps> = {
   element: lazyWithRetry(() => import('@/components/pm/PmContractListPage'), 'PmContractListPage'),
   module: 'pm',
   code: 'pm-contracts',
-  title: i18n.t('pm.nav.pm-contracts'),
+  get title() {
+    return i18n.t('pm.nav.pm-contracts');
+  },
   titleKey: 'pm.nav.pm-contracts',
   template: 'list',
   group: 'business',
@@ -133,7 +143,9 @@ const pmContractDetailRoute: RouteConfigV2<PmContractDetailPageProps> = {
   ),
   module: 'pm',
   code: 'pm-contract-detail',
-  title: i18n.t('pm.nav.pm-contract-detail'),
+  get title() {
+    return i18n.t('pm.nav.pm-contract-detail');
+  },
   titleKey: 'pm.nav.pm-contract-detail',
   template: 'detail',
   group: 'business',
@@ -149,7 +161,9 @@ const projectTimelineRoute: RouteConfigV2<ProjectTimelinePageProps> = {
   ),
   module: 'pm',
   code: 'pm-timeline',
-  title: i18n.t('pm.nav.pm-timeline'),
+  get title() {
+    return i18n.t('pm.nav.pm-timeline');
+  },
   titleKey: 'pm.nav.pm-timeline',
   template: 'timeline',
   group: 'analytics',
@@ -168,7 +182,9 @@ const pmRoutes: RouteConfigV2[] = [
     ),
     module: 'pm',
     code: 'pm-project-create',
-    title: i18n.t('pm.nav.pm-project-create'),
+    get title() {
+      return i18n.t('pm.nav.pm-project-create');
+    },
     titleKey: 'pm.nav.pm-project-create',
     template: 'form',
     group: 'business',
@@ -181,7 +197,9 @@ const pmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/pm/PmProjectEditPage'), 'PmProjectEditPage'),
     module: 'pm',
     code: 'pm-project-edit',
-    title: i18n.t('pm.nav.pm-project-detail'),
+    get title() {
+      return i18n.t('pm.nav.pm-project-detail');
+    },
     titleKey: 'pm.nav.pm-project-detail',
     template: 'form',
     group: 'business',
@@ -197,7 +215,9 @@ const pmRoutes: RouteConfigV2[] = [
     ),
     module: 'pm',
     code: 'pm-contract-create',
-    title: i18n.t('pm.nav.pm-contract-create'),
+    get title() {
+      return i18n.t('pm.nav.pm-contract-create');
+    },
     titleKey: 'pm.nav.pm-contract-create',
     template: 'form',
     group: 'business',
@@ -210,7 +230,9 @@ const pmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/pm/PmResourcePage'), 'PmResourcePage'),
     module: 'pm',
     code: 'pm-resources',
-    title: i18n.t('pm.nav.pm-resources'),
+    get title() {
+      return i18n.t('pm.nav.pm-resources');
+    },
     titleKey: 'pm.nav.pm-resources',
     template: 'list',
     group: 'process',
@@ -222,7 +244,9 @@ const pmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/pm/PmTemplatePage'), 'PmTemplatePage'),
     module: 'pm',
     code: 'pm-templates',
-    title: i18n.t('pm.nav.pm-templates'),
+    get title() {
+      return i18n.t('pm.nav.pm-templates');
+    },
     titleKey: 'pm.nav.pm-templates',
     template: 'list',
     group: 'process',
@@ -234,7 +258,9 @@ const pmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/pm/PmReportPage'), 'PmReportPage'),
     module: 'pm',
     code: 'pm-reports',
-    title: i18n.t('pm.nav.pm-reports'),
+    get title() {
+      return i18n.t('pm.nav.pm-reports');
+    },
     titleKey: 'pm.nav.pm-reports',
     template: 'stats',
     group: 'analytics',
@@ -250,7 +276,9 @@ const pmRoutes: RouteConfigV2[] = [
     ),
     module: 'pm',
     code: 'pm-project-wizard',
-    title: i18n.t('pm.nav.pm-project-wizard'),
+    get title() {
+      return i18n.t('pm.nav.pm-project-wizard');
+    },
     titleKey: 'pm.nav.pm-project-wizard',
     template: 'wizard',
     group: 'business',
@@ -266,7 +294,9 @@ const pmRoutes: RouteConfigV2[] = [
     ),
     module: 'pm',
     code: 'pm-project-list',
-    title: i18n.t('pm.nav.pm-project-list'),
+    get title() {
+      return i18n.t('pm.nav.pm-project-list');
+    },
     titleKey: 'pm.nav.pm-project-list',
     template: 'master-detail',
     group: 'business',
@@ -281,7 +311,9 @@ const pmRoutes: RouteConfigV2[] = [
     ),
     module: 'pm',
     code: 'pm-project-type-config',
-    title: i18n.t('pm.project_type_config.title'),
+    get title() {
+      return i18n.t('pm.project_type_config.title');
+    },
     titleKey: 'pm.project_type_config.title',
     template: 'list',
     group: 'business',
@@ -292,7 +324,9 @@ const pmRoutes: RouteConfigV2[] = [
 
 export const pmModuleConfig: RouteModuleConfig = {
   code: 'pm',
-  name: i18n.t('shared.config.pm_name'),
+  get name() {
+    return i18n.t('shared.config.pm_name');
+  },
   nameKey: 'shared.config.pm_name',
   icon: 'FolderKanban',
   path: PM_PATHS.root,
@@ -300,7 +334,9 @@ export const pmModuleConfig: RouteModuleConfig = {
   suite: 'project',
   status: 'online',
   order: 13,
-  description: i18n.t('pm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('pm.nav.module_name_desc');
+  },
   permission: 'pm:dashboard:read',
   routes: pmRoutes,
 };
@@ -308,7 +344,9 @@ export const pmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const pmNavConfig: ModuleNavConfig = {
   code: 'pm',
-  name: i18n.t('pm.nav.module_name'),
+  get name() {
+    return i18n.t('pm.nav.module_name');
+  },
   nameKey: 'pm.nav.module_name',
   icon: 'FolderKanban',
   path: PM_PATHS.root,
@@ -317,11 +355,15 @@ export const pmNavConfig: ModuleNavConfig = {
   suite: 'project',
   status: 'online',
   order: 13,
-  description: i18n.t('pm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('pm.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'pm-dashboard',
-      label: i18n.t('pm.nav.pm-dashboard'),
+      get label() {
+        return i18n.t('pm.nav.pm-dashboard');
+      },
       labelKey: 'pm.nav.pm-dashboard',
       icon: 'LayoutDashboard',
       path: PM_PATHS.dashboard,
@@ -329,11 +371,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('pm.nav.pm-dashboard_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-dashboard_desc');
+      },
     },
     {
       code: 'pm-projects',
-      label: i18n.t('pm.nav.pm-projects'),
+      get label() {
+        return i18n.t('pm.nav.pm-projects');
+      },
       labelKey: 'pm.nav.pm-projects',
       icon: 'FolderKanban',
       path: PM_PATHS.projects,
@@ -341,11 +387,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('pm.nav.pm-projects_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-projects_desc');
+      },
     },
     {
       code: 'pm-project-list',
-      label: i18n.t('pm.nav.pm-project-list'),
+      get label() {
+        return i18n.t('pm.nav.pm-project-list');
+      },
       labelKey: 'pm.nav.pm-project-list',
       icon: 'ListTree',
       path: PM_PATHS.projectList,
@@ -353,11 +403,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('pm.nav.pm-project-list_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-project-list_desc');
+      },
     },
     {
       code: 'pm-task-kanban',
-      label: i18n.t('pm.nav.pm-task-kanban'),
+      get label() {
+        return i18n.t('pm.nav.pm-task-kanban');
+      },
       labelKey: 'pm.nav.pm-task-kanban',
       icon: 'SquareKanban',
       path: PM_PATHS.taskKanban,
@@ -365,11 +419,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('pm.nav.pm-task-kanban_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-task-kanban_desc');
+      },
     },
     {
       code: 'pm-project-wizard',
-      label: i18n.t('pm.nav.pm-project-wizard'),
+      get label() {
+        return i18n.t('pm.nav.pm-project-wizard');
+      },
       labelKey: 'pm.nav.pm-project-wizard',
       icon: 'Wand2',
       path: PM_PATHS.projectWizard,
@@ -377,22 +435,30 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('pm.nav.pm-project-wizard_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-project-wizard_desc');
+      },
     },
     {
       code: 'pm-contracts',
-      label: i18n.t('pm.nav.pm-contracts'),
+      get label() {
+        return i18n.t('pm.nav.pm-contracts');
+      },
       labelKey: 'pm.nav.pm-contracts',
       icon: 'FileText',
       path: PM_PATHS.contracts,
       permission: 'pm:contract:read',
       order: 5,
       group: 'business',
-      description: i18n.t('pm.nav.pm-contracts_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-contracts_desc');
+      },
     },
     {
       code: 'pm-resources',
-      label: i18n.t('pm.nav.pm-resources'),
+      get label() {
+        return i18n.t('pm.nav.pm-resources');
+      },
       labelKey: 'pm.nav.pm-resources',
       icon: 'Users',
       path: PM_PATHS.resources,
@@ -400,11 +466,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('pm.nav.pm-resources_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-resources_desc');
+      },
     },
     {
       code: 'pm-templates',
-      label: i18n.t('pm.nav.pm-templates'),
+      get label() {
+        return i18n.t('pm.nav.pm-templates');
+      },
       labelKey: 'pm.nav.pm-templates',
       icon: 'LayoutTemplate',
       path: PM_PATHS.templates,
@@ -412,11 +482,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('pm.nav.pm-templates_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-templates_desc');
+      },
     },
     {
       code: 'pm-project-type-config',
-      label: i18n.t('pm.project_type_config.title'),
+      get label() {
+        return i18n.t('pm.project_type_config.title');
+      },
       labelKey: 'pm.project_type_config.title',
       icon: 'ClipboardList',
       path: PM_PATHS.projectTypeConfig,
@@ -424,11 +498,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('pm.project_type_config.desc'),
+      get description() {
+        return i18n.t('pm.project_type_config.desc');
+      },
     },
     {
       code: 'pm-reports',
-      label: i18n.t('pm.nav.pm-reports'),
+      get label() {
+        return i18n.t('pm.nav.pm-reports');
+      },
       labelKey: 'pm.nav.pm-reports',
       icon: 'BarChart3',
       path: PM_PATHS.reports,
@@ -436,11 +514,15 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('pm.nav.pm-reports_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-reports_desc');
+      },
     },
     {
       code: 'pm-timeline',
-      label: i18n.t('pm.nav.pm-timeline'),
+      get label() {
+        return i18n.t('pm.nav.pm-timeline');
+      },
       labelKey: 'pm.nav.pm-timeline',
       icon: 'Clock',
       path: PM_PATHS.timeline,
@@ -448,7 +530,9 @@ export const pmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('pm.nav.pm-timeline_desc'),
+      get description() {
+        return i18n.t('pm.nav.pm-timeline_desc');
+      },
     },
   ],
 };

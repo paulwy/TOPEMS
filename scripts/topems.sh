@@ -17,6 +17,20 @@ if [ -z "$PROJECT_ROOT" ] || [ ! -f "$PROJECT_ROOT/Cargo.toml" ]; then
     exit 1
 fi
 
+# rustup 工具链兜底（2026-11-29）
+# 背景：Homebrew rust 已卸载，唯一工具链在 ~/.cargo/bin；但非交互 shell（cron / launchd /
+# 自动化代理）默认 PATH 里没有它，会出现 "cargo: command not found" 导致构建静默失败。
+if ! command -v cargo >/dev/null 2>&1; then
+    for _cargo_dir in "$HOME/.cargo/bin" /usr/local/bin; do
+        if [ -x "$_cargo_dir/cargo" ]; then
+            PATH="$_cargo_dir:$PATH"
+            export PATH
+            break
+        fi
+    done
+    unset _cargo_dir
+fi
+
 # 颜色定义
 
 MAX_RETRIES=${MAX_RETRIES:-3}
@@ -56,6 +70,78 @@ _parse_force_flag() {  # 用法: _parse_force_flag "${@:3}"（输出到 _topems_
     [ "$_a" = "--force" ] && _topems_force_flag=true
   done
   return 0
+}
+
+# ── 二进制来源门禁（2026-11-30）──
+# 背景：运行栈被别的 checkout / 旧提交构建出的二进制顶替过——服务能起、日志干净，
+#   但网关 /api/search 搜不到供应商（二进制里根本没有本分支的检索代码）。只比 mtime
+#   会被「从别处拷来的新文件」骗过，必须查内嵌符号。
+# 语义：
+#   - 只在 start / restart 拉起关键服务前，校验该服务在 target/release 下的产物
+#   - 缺标记或源码比产物新 → 直接中止，提示先重建
+#   - BIN_GUARD_SKIP=1 可跳过（排障用）
+_assert_binaries_origin() {  # 用法: _assert_binaries_origin <svc>
+  local svc="$1"
+  case "$svc" in
+    server|search|master-data|erp) ;;
+    *) return 0 ;;
+  esac
+  if [ "${BIN_GUARD_SKIP:-0}" = "1" ]; then
+    warn "已跳过二进制来源校验（BIN_GUARD_SKIP=1）: $svc"
+    return 0
+  fi
+  local verifier="$PROJECT_ROOT/scripts/ops/verify-binaries.sh"
+  [ -f "$verifier" ] || return 0
+  bash "$verifier" --static "$svc" || {
+    error "二进制来源校验失败（$svc）：target/release 下的产物不是从本分支构建的，或源码改动未编译"
+    echo "  处理: SQLX_CHECK_SKIP=1 cargo build --release --bin topems-$svc  然后重试"
+    return 1
+  }
+}
+
+# ── 构建互斥锁（2026-11-29）──
+# 背景：air 上多次出现并发 cargo build 抢同一个 target/release/.cargo-lock，
+#   fingerprint 互相打穿，增量构建退化为反复全量重编（实测一次 20 分钟仍未完成，
+#   伴随 target/ 从 103GiB 涨到 116GiB）。锁覆盖所有可能触发编译的入口。
+# 语义：
+#   - 锁文件默认 target/.topems-build.lock，可用 TOPEMS_BUILD_LOCK 覆盖
+#   - 已被本进程持有则直接返回（防重入，嵌套调用安全）
+#   - 拿不到锁时打印排队提示并阻塞等待，Ctrl-C 可放弃
+#   - 显式排障时 TOPEMS_SKIP_BUILD_LOCK=1 可跳过（会打印警告）
+# 实现：macOS 无 flock(1)，用 perl 的 flock，锁绑定在 fd 9 的 open file description 上，
+#   perl 退出后 fd 9 仍由本 shell 持有 → 锁持续有效，进程退出时由内核释放（无残留锁）。
+_topems_build_lock_acquire() {
+  # 用法: _topems_build_lock_acquire [soft]
+  #   soft=1 → 非阻塞：锁被占用时打印提示并直接继续（用于 start / restart，
+  #            因为拉起已存在的二进制不需要编译；死等会让服务长时间起不来）
+  local _mode="${1:-hard}"
+  [ "${TOPEMS_BUILD_LOCK_HELD:-0}" = "1" ] && return 0
+  if [ "${TOPEMS_SKIP_BUILD_LOCK:-0}" = "1" ]; then
+    warn "已跳过构建锁（TOPEMS_SKIP_BUILD_LOCK=1），并发构建风险自负"
+    return 0
+  fi
+  local lockf="${TOPEMS_BUILD_LOCK:-$PROJECT_ROOT/target/.topems-build.lock}"
+  mkdir -p "$(dirname "$lockf")" 2>/dev/null || true
+  if ! exec 9>>"$lockf"; then
+    warn "无法创建构建锁文件 ${lockf}，继续执行（未加锁）"
+    return 0
+  fi
+  if perl -e 'use Fcntl qw(:flock); open(my $fh, ">&=", 9) or exit 1; flock($fh, LOCK_EX|LOCK_NB) or exit 2; exit 0;' 9>&9; then
+    export TOPEMS_BUILD_LOCK_HELD=1
+    return 0
+  fi
+  if [ "$_mode" = "soft" ]; then
+    warn "另一构建正在进行，本次以软锁继续（未排队。若需排队请用 build / build-all）"
+    return 0
+  fi
+  warn "另一个构建正在进行，排队等待构建锁..."
+  if perl -e 'use Fcntl qw(:flock); open(my $fh, ">&=", 9) or exit 1; flock($fh, LOCK_EX); exit 0;' 9>&9; then
+    info "已获得构建锁，继续执行"
+    export TOPEMS_BUILD_LOCK_HELD=1
+    return 0
+  fi
+  error "获取构建锁失败（perl flock 不可用？可用 TOPEMS_SKIP_BUILD_LOCK=1 跳过）"
+  return 1
 }
 
 show_help() {
@@ -319,7 +405,9 @@ case "${1:-help}" in
                 ;;
             *)
                 # V3xx SQLx 缓存新鲜度门禁（--skip-sqlx-check 可跳过）；--force 归一化
+                _topems_build_lock_acquire soft
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
+                _assert_binaries_origin "$2" || exit 1
                 if [ "${3:-}" = "--force" ]; then
                     start_service "$2" true
                 else
@@ -350,6 +438,7 @@ case "${1:-help}" in
                 stop_frontend && start_frontend
                 ;;
             mes)
+                _topems_build_lock_acquire soft
                 # V3xx SQLx 缓存新鲜度门禁（--skip-sqlx-check 可跳过）
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
                 # mes 重启前编译守卫：防启动坏/旧版本（MES_GUARD_SKIP=1 跳过）
@@ -367,7 +456,9 @@ case "${1:-help}" in
                 _require_service "$2"
                 ;;
             *)
+                _topems_build_lock_acquire soft
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
+                _assert_binaries_origin "$2" || exit 1
                 _parse_force_flag "${@:3}"
                 stop_service "$2" && sleep 1 && start_service "$2" "$_topems_force_flag"
                 ;;
@@ -396,6 +487,7 @@ case "${1:-help}" in
         ;;
     build)
         _require_service "$2"
+        _topems_build_lock_acquire || exit 1
         # V3xx SQLx 缓存新鲜度门禁（--skip-sqlx-check 可跳过）
         _check_sqlx_cache_freshness "${@:3}" || exit 1
         build_service "$2" "${@:3}"
@@ -428,6 +520,14 @@ case "${1:-help}" in
         ;;
     start-all)
         _assert_known_args start-all "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=*" "${@:2}" || exit $?
+        _topems_build_lock_acquire || exit 1
+        # 拉起全栈前校验关键服务二进制来源（BIN_GUARD_SKIP=1 可跳过）
+        if [ "${BIN_GUARD_SKIP:-0}" != "1" ] && [ -f "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" --static || {
+                error "关键服务二进制来源校验失败，已中止 start-all（BIN_GUARD_SKIP=1 可跳过）"
+                exit 1
+            }
+        fi
         start_all_services "${@:2}"
         show_all_status
         ;;
@@ -441,6 +541,14 @@ case "${1:-help}" in
         ;;
     restart-all)
         _assert_known_args restart-all "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=*" "${@:2}" || exit $?
+        _topems_build_lock_acquire || exit 1
+        # 拉起全栈前校验关键服务二进制来源（BIN_GUARD_SKIP=1 可跳过）
+        if [ "${BIN_GUARD_SKIP:-0}" != "1" ] && [ -f "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" --static || {
+                error "关键服务二进制来源校验失败，已中止 start-all（BIN_GUARD_SKIP=1 可跳过）"
+                exit 1
+            }
+        fi
         restart_all "${@:2}"
         ;;
     check)
@@ -470,6 +578,7 @@ case "${1:-help}" in
         ;;
     run)
         _assert_known_args run "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=* --auto-build" "${@:2}" || exit $?
+        _topems_build_lock_acquire || exit 1
         run_all "${@:2}"
         ;;
     run-stop)
@@ -527,6 +636,7 @@ case "${1:-help}" in
         esac
         ;;
     dev)
+        _topems_build_lock_acquire || exit 1
         start_dev_macos
         ;;
     install-deps)

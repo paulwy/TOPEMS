@@ -83,7 +83,9 @@ const aiDashboardRoute: RouteConfigV2<AiDashboardPageProps> = {
   ),
   module: 'ai',
   code: 'ai-dashboard',
-  title: i18n.t('ai.nav.ai-dashboard'),
+  get title() {
+    return i18n.t('ai.nav.ai-dashboard');
+  },
   titleKey: 'ai.nav.ai-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -96,7 +98,9 @@ const aiChatRoute: RouteConfigV2<AiChatPageProps> = {
   element: lazyWithRetry(() => import('@/components/ai/AiChatPage'), '@/components/ai/AiChatPage'),
   module: 'ai',
   code: 'ai-chat',
-  title: i18n.t('ai.nav.ai-chat'),
+  get title() {
+    return i18n.t('ai.nav.ai-chat');
+  },
   titleKey: 'ai.nav.ai-chat',
   template: 'form',
   group: 'process',
@@ -112,7 +116,9 @@ const aiCodeAssistantRoute: RouteConfigV2<AiCodeAssistantPageProps> = {
   ),
   module: 'ai',
   code: 'ai-code',
-  title: i18n.t('ai.nav.ai-code'),
+  get title() {
+    return i18n.t('ai.nav.ai-code');
+  },
   titleKey: 'ai.nav.ai-code',
   template: 'form',
   group: 'process',
@@ -128,7 +134,9 @@ const aiDocumentAnalysisRoute: RouteConfigV2<AiDocumentAnalysisPageProps> = {
   ),
   module: 'ai',
   code: 'ai-document',
-  title: i18n.t('ai.nav.ai-document'),
+  get title() {
+    return i18n.t('ai.nav.ai-document');
+  },
   titleKey: 'ai.nav.ai-document',
   template: 'form',
   group: 'business',
@@ -144,7 +152,9 @@ const aiKnowledgeBaseRoute: RouteConfigV2<AiKnowledgeBasePageProps> = {
   ),
   module: 'ai',
   code: 'ai-knowledge',
-  title: i18n.t('ai.nav.ai-knowledge'),
+  get title() {
+    return i18n.t('ai.nav.ai-knowledge');
+  },
   titleKey: 'ai.nav.ai-knowledge',
   template: 'list',
   group: 'business',
@@ -160,7 +170,9 @@ const aiPromptLibraryRoute: RouteConfigV2<AiPromptLibraryPageProps> = {
   ),
   module: 'ai',
   code: 'ai-prompts',
-  title: i18n.t('ai.nav.ai-prompts'),
+  get title() {
+    return i18n.t('ai.nav.ai-prompts');
+  },
   titleKey: 'ai.nav.ai-prompts',
   template: 'list',
   group: 'setting',
@@ -176,7 +188,9 @@ const aiModelSettingsRoute: RouteConfigV2<AiModelSettingsPageProps> = {
   ),
   module: 'ai',
   code: 'ai-settings',
-  title: i18n.t('ai.nav.ai-settings'),
+  get title() {
+    return i18n.t('ai.nav.ai-settings');
+  },
   titleKey: 'ai.nav.ai-settings',
   template: 'settings',
   group: 'setting',
@@ -192,7 +206,9 @@ const aiAssistantRoute: RouteConfigV2<AiAssistantPageProps> = {
   ),
   module: 'ai',
   code: 'ai-assistant',
-  title: i18n.t('ai.nav.ai-assistant'),
+  get title() {
+    return i18n.t('ai.nav.ai-assistant');
+  },
   titleKey: 'ai.nav.ai-assistant',
   template: 'form',
   group: 'process',
@@ -208,7 +224,9 @@ const difyChatRoute: RouteConfigV2<DifyChatPageProps> = {
   ),
   module: 'ai',
   code: 'ai-dify-chat',
-  title: i18n.t('ai.nav.ai-dify-chat'),
+  get title() {
+    return i18n.t('ai.nav.ai-dify-chat');
+  },
   titleKey: 'ai.nav.ai-dify-chat',
   template: 'form',
   group: 'process',
@@ -224,7 +242,9 @@ const businessCopilotRoute: RouteConfigV2<BusinessCopilotPageProps> = {
   ),
   module: 'ai',
   code: 'ai-businessCopilot',
-  title: i18n.t('ai.nav.ai-businessCopilot'),
+  get title() {
+    return i18n.t('ai.nav.ai-businessCopilot');
+  },
   titleKey: 'ai.nav.ai-businessCopilot',
   template: 'form',
   group: 'business',
@@ -237,7 +257,9 @@ const dshRagRoute: RouteConfigV2<DshRagPageProps> = {
   element: lazyWithRetry(() => import('@/components/ai/DshRagPage'), '@/components/ai/DshRagPage'),
   module: 'ai',
   code: 'ai-dsh-rag',
-  title: i18n.t('ai.nav.ai-dshRag'),
+  get title() {
+    return i18n.t('ai.nav.ai-dshRag');
+  },
   titleKey: 'ai.nav.ai-dshRag',
   template: 'dashboard',
   group: 'business',
@@ -253,7 +275,9 @@ const dshKnowledgeRoute: RouteConfigV2<DshKnowledgePageProps> = {
   ),
   module: 'ai',
   code: 'ai-dsh-knowledge',
-  title: i18n.t('ai.nav.ai-dshKnowledge'),
+  get title() {
+    return i18n.t('ai.nav.ai-dshKnowledge');
+  },
   titleKey: 'ai.nav.ai-dshKnowledge',
   template: 'dashboard',
   group: 'business',
@@ -269,7 +293,9 @@ const governanceDashboardRoute: RouteConfigV2<GovernanceDashboardPageProps> = {
   ),
   module: 'ai',
   code: 'ai-governanceDashboard',
-  title: i18n.t('ai.nav.ai-governanceDashboard'),
+  get title() {
+    return i18n.t('ai.nav.ai-governanceDashboard');
+  },
   titleKey: 'ai.nav.ai-governanceDashboard',
   template: 'dashboard',
   group: 'overview',
@@ -280,7 +306,9 @@ const governanceDashboardRoute: RouteConfigV2<GovernanceDashboardPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const aiModuleConfig: RouteModuleConfig = {
   code: 'ai',
-  name: i18n.t('shared.config.ai_name'),
+  get name() {
+    return i18n.t('shared.config.ai_name');
+  },
   nameKey: 'shared.config.ai_name',
   icon: 'Sparkles',
   path: AI_PATHS.root,
@@ -288,7 +316,9 @@ export const aiModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 7,
-  description: i18n.t('ai.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ai.nav.module_name_desc');
+  },
   permission: 'ai:dashboard:read',
   routes: [
     aiDashboardRoute,
@@ -310,7 +340,9 @@ export const aiModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const aiNavConfig: ModuleNavConfig = {
   code: 'ai',
-  name: i18n.t('ai.nav.module_name'),
+  get name() {
+    return i18n.t('ai.nav.module_name');
+  },
   nameKey: 'ai.nav.module_name',
   icon: 'Sparkles',
   path: AI_PATHS.root,
@@ -319,11 +351,15 @@ export const aiNavConfig: ModuleNavConfig = {
   suite: 'platform',
   status: 'online',
   order: 7,
-  description: i18n.t('ai.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ai.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'ai-dashboard',
-      label: i18n.t('ai.nav.ai-dashboard'),
+      get label() {
+        return i18n.t('ai.nav.ai-dashboard');
+      },
       labelKey: 'ai.nav.ai-dashboard',
       icon: 'LayoutDashboard',
       path: AI_PATHS.dashboard,
@@ -331,11 +367,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('ai.nav.ai-dashboard_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-dashboard_desc');
+      },
     },
     {
       code: 'ai-chat',
-      label: i18n.t('ai.nav.ai-chat'),
+      get label() {
+        return i18n.t('ai.nav.ai-chat');
+      },
       labelKey: 'ai.nav.ai-chat',
       icon: 'MessageSquare',
       path: AI_PATHS.chat,
@@ -343,22 +383,30 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('ai.nav.ai-chat_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-chat_desc');
+      },
     },
     {
       code: 'ai-code',
-      label: i18n.t('ai.nav.ai-code'),
+      get label() {
+        return i18n.t('ai.nav.ai-code');
+      },
       labelKey: 'ai.nav.ai-code',
       icon: 'Code',
       path: AI_PATHS.code,
       permission: 'ai:code:read',
       order: 2,
       group: 'process',
-      description: i18n.t('ai.nav.ai-code_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-code_desc');
+      },
     },
     {
       code: 'ai-document',
-      label: i18n.t('ai.nav.ai-document'),
+      get label() {
+        return i18n.t('ai.nav.ai-document');
+      },
       labelKey: 'ai.nav.ai-document',
       icon: 'FileText',
       path: AI_PATHS.document,
@@ -366,11 +414,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('ai.nav.ai-document_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-document_desc');
+      },
     },
     {
       code: 'ai-knowledge',
-      label: i18n.t('ai.nav.ai-knowledge'),
+      get label() {
+        return i18n.t('ai.nav.ai-knowledge');
+      },
       labelKey: 'ai.nav.ai-knowledge',
       icon: 'BookOpen',
       path: AI_PATHS.knowledge,
@@ -378,11 +430,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('ai.nav.ai-knowledge_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-knowledge_desc');
+      },
     },
     {
       code: 'ai-prompts',
-      label: i18n.t('ai.nav.ai-prompts'),
+      get label() {
+        return i18n.t('ai.nav.ai-prompts');
+      },
       labelKey: 'ai.nav.ai-prompts',
       icon: 'Library',
       path: AI_PATHS.prompts,
@@ -390,11 +446,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-prompts_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-prompts_desc');
+      },
     },
     {
       code: 'ai-settings',
-      label: i18n.t('ai.nav.ai-settings'),
+      get label() {
+        return i18n.t('ai.nav.ai-settings');
+      },
       labelKey: 'ai.nav.ai-settings',
       icon: 'Settings',
       path: AI_PATHS.settings,
@@ -402,11 +462,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-settings_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-settings_desc');
+      },
     },
     {
       code: 'ai-assistant',
-      label: i18n.t('ai.nav.ai-assistant'),
+      get label() {
+        return i18n.t('ai.nav.ai-assistant');
+      },
       labelKey: 'ai.nav.ai-assistant',
       icon: 'Sparkles',
       path: AI_PATHS.assistant,
@@ -414,11 +478,15 @@ export const aiNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('ai.nav.ai-assistant_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-assistant_desc');
+      },
     },
     {
       code: 'ai-dify-chat',
-      label: i18n.t('ai.nav.ai-dify-chat'),
+      get label() {
+        return i18n.t('ai.nav.ai-dify-chat');
+      },
       labelKey: 'ai.nav.ai-dify-chat',
       icon: 'Bot',
       path: AI_PATHS.difyChat,
@@ -427,11 +495,15 @@ export const aiNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-dify-chat_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-dify-chat_desc');
+      },
     },
     {
       code: 'ai-businessCopilot',
-      label: i18n.t('ai.nav.ai-businessCopilot'),
+      get label() {
+        return i18n.t('ai.nav.ai-businessCopilot');
+      },
       labelKey: 'ai.nav.ai-businessCopilot',
       icon: 'Briefcase',
       path: AI_PATHS.businessCopilot,
@@ -440,11 +512,15 @@ export const aiNavConfig: ModuleNavConfig = {
       group: 'business',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-businessCopilot_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-businessCopilot_desc');
+      },
     },
     {
       code: 'ai-governanceDashboard',
-      label: i18n.t('ai.nav.ai-governanceDashboard'),
+      get label() {
+        return i18n.t('ai.nav.ai-governanceDashboard');
+      },
       labelKey: 'ai.nav.ai-governanceDashboard',
       icon: 'Shield',
       path: AI_PATHS.governanceDashboard,
@@ -453,11 +529,15 @@ export const aiNavConfig: ModuleNavConfig = {
       group: 'overview',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-governanceDashboard_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-governanceDashboard_desc');
+      },
     },
     {
       code: 'ai-dsh-knowledge',
-      label: i18n.t('ai.nav.ai-dshKnowledge'),
+      get label() {
+        return i18n.t('ai.nav.ai-dshKnowledge');
+      },
       labelKey: 'ai.nav.ai-dshKnowledge',
       icon: 'Network',
       path: AI_PATHS.dshKnowledge,
@@ -466,11 +546,15 @@ export const aiNavConfig: ModuleNavConfig = {
       group: 'business',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-dshKnowledge_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-dshKnowledge_desc');
+      },
     },
     {
       code: 'ai-dsh-rag',
-      label: i18n.t('ai.nav.ai-dshRag'),
+      get label() {
+        return i18n.t('ai.nav.ai-dshRag');
+      },
       labelKey: 'ai.nav.ai-dshRag',
       icon: 'Search',
       path: AI_PATHS.dshRag,
@@ -479,7 +563,9 @@ export const aiNavConfig: ModuleNavConfig = {
       group: 'business',
       showInTabs: true,
       showInSidebar: false,
-      description: i18n.t('ai.nav.ai-dshRag_desc'),
+      get description() {
+        return i18n.t('ai.nav.ai-dshRag_desc');
+      },
     },
   ],
 };

@@ -29,6 +29,18 @@ use super::models::{
 const MENU_GROUP_COLUMNS: &str =
     "id, tenant_id, name, code, icon, sort_order, status, created_at, updated_at";
 
+/// 唯一约束冲突（SQLSTATE 23505）。
+///
+/// `core_menus` 上有两个相关约束：
+/// - `core_menus_tenant_id_code_key`：UNIQUE(tenant_id, code)
+/// - `uq_core_menus_global_code`：全局行（tenant_id IS NULL）的 code 唯一
+///
+/// 全局行口径自 2026-12 起由库层兜底（迁移 20261202000001），撞约束只会在写入时
+/// 暴露为 23505，必须映射为 409 而不是 500。
+fn is_unique_violation(err: &sqlx::Error) -> bool {
+    matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
+}
+
 const MENU_COLUMNS: &str =
     "id, tenant_id, group_id, parent_id, name, code, path, icon, sort_order, status, permissions, created_at, updated_at";
 
@@ -630,16 +642,6 @@ pub async fn get_menu(
         Some(m) => api_success(m),
         None => ApiResponse::from(TopemsError::ResourceNotFound("菜单项不存在".to_string())),
     }
-}
-
-/// 唯一约束冲突（SQLSTATE 23505）判定。
-///
-/// 菜单 code 自 2026-11-30 起有全局唯一索引 `uq_core_menus_global_code`
-/// （谓词 `tenant_id IS NULL AND deleted_at IS NULL`），同一全局 code 第二次写入必然撞 23505。
-/// 不映射的话，前端只会拿到 500 "服务器错误"，用户看不出是"编码重复"。
-/// 与 `modules/iam/role.rs::is_unique_violation` 同一口径。
-fn is_unique_violation(err: &sqlx::Error) -> bool {
-    matches!(err, sqlx::Error::Database(db) if db.code().as_deref() == Some("23505"))
 }
 
 /// 菜单 code 撞全局唯一索引时的响应（409）。

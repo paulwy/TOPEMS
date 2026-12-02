@@ -59,8 +59,10 @@ const DICTIONARY_LOADERS: Record<string, DictionaryLoader> = {
  */
 const dictionaryCache = new Map<string, DictionaryItem[]>();
 
-/** 登记未映射的 code（用于回归报告，不影响渲染） */
-const unmappedCodes = new Map<string, Set<string>>();
+/** 登记未映射的 code（用于回归报告，不影响渲染） */ const unmappedCodes = new Map<
+  string,
+  Set<string>
+>();
 
 function recordUnmapped(resourceKey: string, value: string): void {
   let set = unmappedCodes.get(resourceKey);
@@ -116,6 +118,30 @@ export function fromSourceValueSync(resourceKey: string, sourceValue: unknown): 
     if (sv && Object.values(sv).includes(v)) return it.code;
   }
   return undefined;
+}
+
+/**
+ * 用动态选项（{value,label}）预热字典缓存。
+ *
+ * 场景：列表页只在 dynamicOptions 里拉了下拉选项、没有调用 useDictionary，
+ * 此时 renderCell 里的 getNameZhSync 读不到中文名，列表会显示原始 code。
+ * 由 useDynamicOptions 在选项到达后调用本函数，把 value/label 并入缓存
+ * （已存在的条目保留，避免丢掉 source_values 反查能力）。
+ */
+export function primeDictionaryFromOptions(
+  resourceKey: string,
+  options: { value: string; label: string }[]
+): void {
+  if (!resourceKey || !options || options.length === 0) return;
+  const next = new Map<string, DictionaryItem>();
+  const existing = dictionaryCache.get(resourceKey);
+  if (existing) for (const it of existing) next.set(it.code, it);
+  for (const opt of options) {
+    if (!opt || opt.value === null || opt.value === undefined || opt.value === '') continue;
+    if (next.has(opt.value)) continue;
+    next.set(opt.value, { code: opt.value, name_zh: opt.label ?? opt.value });
+  }
+  dictionaryCache.set(resourceKey, [...next.values()]);
 }
 
 // ============ React Hook ============
@@ -205,6 +231,11 @@ export function useDictionary<T extends DictionaryItem = DictionaryItem>(
     getNameZh,
     fromSourceValue,
   };
+}
+
+/** 仅测试用：清空模块级同步缓存，避免用例间互相污染 */
+export function clearDictionaryCacheForTest(): void {
+  dictionaryCache.clear();
 }
 
 export default useDictionary;

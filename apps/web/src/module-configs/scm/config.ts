@@ -231,7 +231,9 @@ export const SCM_PATHS = {
 // ---- 路由配置（供路由系统使用） ----
 export const scmModuleConfig: RouteModuleConfig = {
   code: 'scm',
-  name: i18n.t('shared.config.scm_name'),
+  get name() {
+    return i18n.t('shared.config.scm_name');
+  },
   nameKey: 'shared.config.scm_name',
   icon: 'Truck',
   path: SCM_PATHS.root,
@@ -239,7 +241,9 @@ export const scmModuleConfig: RouteModuleConfig = {
   suite: 'supply',
   status: 'online',
   order: 10,
-  description: i18n.t('scm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('scm.nav.module_name_desc');
+  },
   permission: 'scm:module:read',
   routes: [
     {
@@ -247,7 +251,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/scm/DashboardPage'), 'DashboardPage'),
       module: 'scm',
       code: 'scm-dashboard',
-      title: i18n.t('scm.nav.scm-dashboard'),
+      get title() {
+        return i18n.t('scm.nav.scm-dashboard');
+      },
       titleKey: 'scm.nav.scm-dashboard',
       template: 'dashboard',
       group: 'overview',
@@ -277,7 +283,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-purchase-orders',
-      title: i18n.t('scm.nav.scm-purchase-orders'),
+      get title() {
+        return i18n.t('scm.nav.scm-purchase-orders');
+      },
       titleKey: 'scm.nav.scm-purchase-orders',
       template: 'list',
       group: 'business',
@@ -292,7 +300,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-purchase-requisition',
-      title: i18n.t('scm.nav.scm-purchase-requisition'),
+      get title() {
+        return i18n.t('scm.nav.scm-purchase-requisition');
+      },
       titleKey: 'scm.nav.scm-purchase-requisition',
       template: 'list',
       group: 'business',
@@ -337,7 +347,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-purchase-items',
-      title: i18n.t('scm.nav.scm-purchase-items'),
+      get title() {
+        return i18n.t('scm.nav.scm-purchase-items');
+      },
       titleKey: 'scm.nav.scm-purchase-items',
       template: 'list',
       group: 'business',
@@ -349,7 +361,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/scm/ScmSupplierPage'), 'ScmSupplierPage'),
       module: 'scm',
       code: 'scm-suppliers',
-      title: i18n.t('scm.nav.scm-suppliers'),
+      get title() {
+        return i18n.t('scm.nav.scm-suppliers');
+      },
       titleKey: 'scm.nav.scm-suppliers',
       template: 'list',
       group: 'master',
@@ -379,7 +393,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-supplier-admission',
-      title: i18n.t('scm.nav.scm-supplier-admission'),
+      get title() {
+        return i18n.t('scm.nav.scm-supplier-admission');
+      },
       titleKey: 'scm.nav.scm-supplier-admission',
       template: 'list',
       group: 'master',
@@ -394,7 +410,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-supplier-evaluation',
-      title: i18n.t('scm.nav.scm-supplier-evaluation'),
+      get title() {
+        return i18n.t('scm.nav.scm-supplier-evaluation');
+      },
       titleKey: 'scm.nav.scm-supplier-evaluation',
       template: 'list',
       group: 'process',
@@ -409,7 +427,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-delivery-appointment',
-      title: i18n.t('scm.nav.scm-delivery-appointment'),
+      get title() {
+        return i18n.t('scm.nav.scm-delivery-appointment');
+      },
       titleKey: 'scm.nav.scm-delivery-appointment',
       template: 'list',
       group: 'process',
@@ -421,7 +441,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/scm/MrpPlanPage'), 'MrpPlanPage'),
       module: 'scm',
       code: 'scm-mrp-plan',
-      title: i18n.t('scm.nav.scm-mrp-plan'),
+      get title() {
+        return i18n.t('scm.nav.scm-mrp-plan');
+      },
       titleKey: 'scm.nav.scm-mrp-plan',
       template: 'list',
       group: 'process',
@@ -436,7 +458,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-mrp-suggestion',
-      title: i18n.t('scm.nav.scm-mrp-suggestion'),
+      get title() {
+        return i18n.t('scm.nav.scm-mrp-suggestion');
+      },
       titleKey: 'scm.nav.scm-mrp-suggestion',
       template: 'list',
       group: 'process',
@@ -448,7 +472,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/scm/ScmOverviewPage'), 'ScmOverviewPage'),
       module: 'scm',
       code: 'scm-overview',
-      title: i18n.t('scm.nav.scm-overview'),
+      get title() {
+        return i18n.t('scm.nav.scm-overview');
+      },
       titleKey: 'scm.nav.scm-overview',
       template: 'dashboard',
       group: 'analytics',
@@ -463,7 +489,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-inventory-turnover',
-      title: i18n.t('scm.nav.scm-inventory-turnover'),
+      get title() {
+        return i18n.t('scm.nav.scm-inventory-turnover');
+      },
       titleKey: 'scm.nav.scm-inventory-turnover',
       template: 'stats',
       group: 'analytics',
@@ -493,7 +521,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-price-comparison',
-      title: i18n.t('scm.nav.scm-price-comparison'),
+      get title() {
+        return i18n.t('scm.nav.scm-price-comparison');
+      },
       titleKey: 'scm.nav.scm-price-comparison',
       template: 'stats',
       group: 'analytics',
@@ -508,7 +538,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-purchase-contract',
-      title: i18n.t('scm.nav.scm-purchase-contract'),
+      get title() {
+        return i18n.t('scm.nav.scm-purchase-contract');
+      },
       titleKey: 'scm.nav.scm-purchase-contract',
       template: 'list',
       group: 'process',
@@ -523,7 +555,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-incoming-notices',
-      title: i18n.t('scm.nav.scm-incoming-notices'),
+      get title() {
+        return i18n.t('scm.nav.scm-incoming-notices');
+      },
       titleKey: 'scm.nav.scm-incoming-notices',
       template: 'list',
       group: 'process',
@@ -538,7 +572,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-incoming-inspections',
-      title: i18n.t('scm.nav.scm-incoming-inspections'),
+      get title() {
+        return i18n.t('scm.nav.scm-incoming-inspections');
+      },
       titleKey: 'scm.nav.scm-incoming-inspections',
       template: 'list',
       group: 'process',
@@ -598,7 +634,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-sourcing-strategy',
-      title: i18n.t('scm.nav.scm-sourcing-strategy'),
+      get title() {
+        return i18n.t('scm.nav.scm-sourcing-strategy');
+      },
       titleKey: 'scm.nav.scm-sourcing-strategy',
       template: 'settings',
       group: 'setting',
@@ -613,7 +651,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-quota-template',
-      title: i18n.t('scm.nav.scm-quota-template'),
+      get title() {
+        return i18n.t('scm.nav.scm-quota-template');
+      },
       titleKey: 'scm.nav.scm-quota-template',
       template: 'settings',
       group: 'setting',
@@ -628,7 +668,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-purchase-threshold',
-      title: i18n.t('scm.nav.scm-purchase-threshold'),
+      get title() {
+        return i18n.t('scm.nav.scm-purchase-threshold');
+      },
       titleKey: 'scm.nav.scm-purchase-threshold',
       template: 'settings',
       group: 'setting',
@@ -643,7 +685,9 @@ export const scmModuleConfig: RouteModuleConfig = {
       ),
       module: 'scm',
       code: 'scm-supplier-tier',
-      title: i18n.t('scm.nav.scm-supplier-tier'),
+      get title() {
+        return i18n.t('scm.nav.scm-supplier-tier');
+      },
       titleKey: 'scm.nav.scm-supplier-tier',
       template: 'settings',
       group: 'setting',
@@ -656,7 +700,9 @@ export const scmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const scmNavConfig: ModuleNavConfig = {
   code: 'scm',
-  name: i18n.t('scm.nav.module_name'),
+  get name() {
+    return i18n.t('scm.nav.module_name');
+  },
   nameKey: 'scm.nav.module_name',
   icon: 'Truck',
   path: SCM_PATHS.root,
@@ -665,11 +711,15 @@ export const scmNavConfig: ModuleNavConfig = {
   suite: 'supply',
   status: 'online',
   order: 10,
-  description: i18n.t('scm.nav.module_name_desc'),
+  get description() {
+    return i18n.t('scm.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'scm-dashboard',
-      label: i18n.t('scm.nav.scm-dashboard'),
+      get label() {
+        return i18n.t('scm.nav.scm-dashboard');
+      },
       labelKey: 'scm.nav.scm-dashboard',
       icon: 'LayoutDashboard',
       path: SCM_PATHS.dashboard,
@@ -677,7 +727,9 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('scm.nav.scm-dashboard_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-dashboard_desc');
+      },
     },
     {
       code: 'scm-purchase-anomalies',
@@ -693,7 +745,9 @@ export const scmNavConfig: ModuleNavConfig = {
     },
     {
       code: 'scm-purchase-orders',
-      label: i18n.t('scm.nav.scm-purchase-orders'),
+      get label() {
+        return i18n.t('scm.nav.scm-purchase-orders');
+      },
       labelKey: 'scm.nav.scm-purchase-orders',
       icon: 'ClipboardList',
       path: SCM_PATHS.purchaseOrders,
@@ -701,18 +755,24 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('scm.nav.scm-purchase-orders_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-purchase-orders_desc');
+      },
     },
     {
       code: 'scm-purchase-requisition',
-      label: i18n.t('scm.nav.scm-purchase-requisition'),
+      get label() {
+        return i18n.t('scm.nav.scm-purchase-requisition');
+      },
       labelKey: 'scm.nav.scm-purchase-requisition',
       icon: 'FileText',
       path: SCM_PATHS.purchaseRequisition,
       permission: 'scm:purchase_requisition:read',
       order: 2,
       group: 'business',
-      description: i18n.t('scm.nav.scm-purchase-requisition_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-purchase-requisition_desc');
+      },
     },
     {
       code: 'scm-purchase-inquiry',
@@ -738,7 +798,9 @@ export const scmNavConfig: ModuleNavConfig = {
     },
     {
       code: 'scm-purchase-items',
-      label: i18n.t('scm.nav.scm-purchase-items'),
+      get label() {
+        return i18n.t('scm.nav.scm-purchase-items');
+      },
       labelKey: 'scm.nav.scm-purchase-items',
       icon: 'List',
       path: SCM_PATHS.purchaseItems,
@@ -746,11 +808,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'business',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-purchase-items_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-purchase-items_desc');
+      },
     },
     {
       code: 'scm-suppliers',
-      label: i18n.t('scm.nav.scm-suppliers'),
+      get label() {
+        return i18n.t('scm.nav.scm-suppliers');
+      },
       labelKey: 'scm.nav.scm-suppliers',
       icon: 'Building',
       path: SCM_PATHS.suppliers,
@@ -761,7 +827,9 @@ export const scmNavConfig: ModuleNavConfig = {
       // scm 保留采购流程特有功能（准入 scm-supplier-admission/评估 scm-supplier-evaluation/分级 scm-supplier-tier），
       // 供应商主数据入口侧边栏隐藏（路由/权限保留可直达）；后端数据整合见 TODO P4/P5。
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-suppliers_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-suppliers_desc');
+      },
     },
     {
       code: 'scm-supplier-products',
@@ -776,18 +844,24 @@ export const scmNavConfig: ModuleNavConfig = {
     },
     {
       code: 'scm-supplier-admission',
-      label: i18n.t('scm.nav.scm-supplier-admission'),
+      get label() {
+        return i18n.t('scm.nav.scm-supplier-admission');
+      },
       labelKey: 'scm.nav.scm-supplier-admission',
       icon: 'UserPlus',
       path: SCM_PATHS.supplierAdmission,
       permission: 'scm:supplier_admission:read',
       order: 5,
       group: 'master',
-      description: i18n.t('scm.nav.scm-supplier-admission_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-supplier-admission_desc');
+      },
     },
     {
       code: 'scm-supplier-evaluation',
-      label: i18n.t('scm.nav.scm-supplier-evaluation'),
+      get label() {
+        return i18n.t('scm.nav.scm-supplier-evaluation');
+      },
       labelKey: 'scm.nav.scm-supplier-evaluation',
       icon: 'Award',
       path: SCM_PATHS.supplierEvaluation,
@@ -795,11 +869,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-supplier-evaluation_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-supplier-evaluation_desc');
+      },
     },
     {
       code: 'scm-delivery-appointment',
-      label: i18n.t('scm.nav.scm-delivery-appointment'),
+      get label() {
+        return i18n.t('scm.nav.scm-delivery-appointment');
+      },
       labelKey: 'scm.nav.scm-delivery-appointment',
       icon: 'Calendar',
       path: SCM_PATHS.deliveryAppointment,
@@ -807,22 +885,30 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-delivery-appointment_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-delivery-appointment_desc');
+      },
     },
     {
       code: 'scm-mrp-plan',
-      label: i18n.t('scm.nav.scm-mrp-plan'),
+      get label() {
+        return i18n.t('scm.nav.scm-mrp-plan');
+      },
       labelKey: 'scm.nav.scm-mrp-plan',
       icon: 'LayoutGrid',
       path: SCM_PATHS.mrpPlan,
       permission: 'scm:mrp_plan:read',
       order: 4,
       group: 'process',
-      description: i18n.t('scm.nav.scm-mrp-plan_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-mrp-plan_desc');
+      },
     },
     {
       code: 'scm-mrp-suggestion',
-      label: i18n.t('scm.nav.scm-mrp-suggestion'),
+      get label() {
+        return i18n.t('scm.nav.scm-mrp-suggestion');
+      },
       labelKey: 'scm.nav.scm-mrp-suggestion',
       icon: 'Lightbulb',
       path: SCM_PATHS.mrpSuggestion,
@@ -830,11 +916,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-mrp-suggestion_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-mrp-suggestion_desc');
+      },
     },
     {
       code: 'scm-overview',
-      label: i18n.t('scm.nav.scm-overview'),
+      get label() {
+        return i18n.t('scm.nav.scm-overview');
+      },
       labelKey: 'scm.nav.scm-overview',
       icon: 'PieChart',
       path: SCM_PATHS.overview,
@@ -842,11 +932,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('scm.nav.scm-overview_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-overview_desc');
+      },
     },
     {
       code: 'scm-inventory-turnover',
-      label: i18n.t('scm.nav.scm-inventory-turnover'),
+      get label() {
+        return i18n.t('scm.nav.scm-inventory-turnover');
+      },
       labelKey: 'scm.nav.scm-inventory-turnover',
       icon: 'TrendingUp',
       path: SCM_PATHS.inventoryTurnover,
@@ -854,7 +948,9 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-inventory-turnover_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-inventory-turnover_desc');
+      },
     },
     {
       code: 'scm-inventory-ledger',
@@ -870,7 +966,9 @@ export const scmNavConfig: ModuleNavConfig = {
     },
     {
       code: 'scm-price-comparison',
-      label: i18n.t('scm.nav.scm-price-comparison'),
+      get label() {
+        return i18n.t('scm.nav.scm-price-comparison');
+      },
       labelKey: 'scm.nav.scm-price-comparison',
       icon: 'BarChart3',
       path: SCM_PATHS.priceComparison,
@@ -878,33 +976,45 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-price-comparison_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-price-comparison_desc');
+      },
     },
     {
       code: 'scm-purchase-contract',
-      label: i18n.t('scm.nav.scm-purchase-contract'),
+      get label() {
+        return i18n.t('scm.nav.scm-purchase-contract');
+      },
       labelKey: 'scm.nav.scm-purchase-contract',
       icon: 'FileText',
       path: SCM_PATHS.purchaseContract,
       permission: 'scm:contract:read',
       order: 6,
       group: 'process',
-      description: i18n.t('scm.nav.scm-purchase-contract_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-purchase-contract_desc');
+      },
     },
     {
       code: 'scm-incoming-notices',
-      label: i18n.t('scm.nav.scm-incoming-notices'),
+      get label() {
+        return i18n.t('scm.nav.scm-incoming-notices');
+      },
       labelKey: 'scm.nav.scm-incoming-notices',
       icon: 'Truck',
       path: SCM_PATHS.incomingNotices,
       permission: 'scm:purchase_order:read',
       order: 7,
       group: 'process',
-      description: i18n.t('scm.nav.scm-incoming-notices_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-incoming-notices_desc');
+      },
     },
     {
       code: 'scm-incoming-inspections',
-      label: i18n.t('scm.nav.scm-incoming-inspections'),
+      get label() {
+        return i18n.t('scm.nav.scm-incoming-inspections');
+      },
       labelKey: 'scm.nav.scm-incoming-inspections',
       icon: 'ClipboardCheck',
       path: SCM_PATHS.incomingInspections,
@@ -948,7 +1058,9 @@ export const scmNavConfig: ModuleNavConfig = {
     },
     {
       code: 'scm-sourcing-strategy',
-      label: i18n.t('scm.nav.scm-sourcing-strategy'),
+      get label() {
+        return i18n.t('scm.nav.scm-sourcing-strategy');
+      },
       labelKey: 'scm.nav.scm-sourcing-strategy',
       icon: 'Search',
       path: SCM_PATHS.settingSourcingStrategy,
@@ -956,11 +1068,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-sourcing-strategy_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-sourcing-strategy_desc');
+      },
     },
     {
       code: 'scm-quota-template',
-      label: i18n.t('scm.nav.scm-quota-template'),
+      get label() {
+        return i18n.t('scm.nav.scm-quota-template');
+      },
       labelKey: 'scm.nav.scm-quota-template',
       icon: 'PieChart',
       path: SCM_PATHS.settingQuotaTemplate,
@@ -968,11 +1084,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-quota-template_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-quota-template_desc');
+      },
     },
     {
       code: 'scm-purchase-threshold',
-      label: i18n.t('scm.nav.scm-purchase-threshold'),
+      get label() {
+        return i18n.t('scm.nav.scm-purchase-threshold');
+      },
       labelKey: 'scm.nav.scm-purchase-threshold',
       icon: 'AlertTriangle',
       path: SCM_PATHS.settingPurchaseThreshold,
@@ -980,11 +1100,15 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-purchase-threshold_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-purchase-threshold_desc');
+      },
     },
     {
       code: 'scm-supplier-tier',
-      label: i18n.t('scm.nav.scm-supplier-tier'),
+      get label() {
+        return i18n.t('scm.nav.scm-supplier-tier');
+      },
       labelKey: 'scm.nav.scm-supplier-tier',
       icon: 'Award',
       path: SCM_PATHS.settingSupplierTier,
@@ -992,7 +1116,9 @@ export const scmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('scm.nav.scm-supplier-tier_desc'),
+      get description() {
+        return i18n.t('scm.nav.scm-supplier-tier_desc');
+      },
     },
   ],
 };

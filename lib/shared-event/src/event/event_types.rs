@@ -293,6 +293,12 @@ pub struct SearchableEntityChangedPayload {
     /// 状态/备注（订单）
     pub status: Option<String>,
     pub remark: Option<String>,
+    /// 业务分类（供应商：分类名称/分类编码）；其余实体缺省 None
+    #[serde(default)]
+    pub category: Option<String>,
+    /// 信用等级（供应商：AAA/AA/A/BBB/BB）；其余实体缺省 None
+    #[serde(default)]
+    pub credit_rating: Option<String>,
     /// 源行 updated_at（投影排序/乱序收敛参考）
     pub source_updated_at: Option<DateTime<Utc>>,
 }

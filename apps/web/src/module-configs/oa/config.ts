@@ -40,7 +40,9 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: OA_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/oa/DashboardPage'), 'DashboardPage'),
   module: 'oa',
-  title: i18n.t('oa.nav.oa-dashboard'),
+  get title() {
+    return i18n.t('oa.nav.oa-dashboard');
+  },
   titleKey: 'oa.nav.oa-dashboard',
   code: 'oa-dashboard',
   requiredPermissions: ['oa:dashboard:read'],
@@ -57,7 +59,9 @@ const documentManagementRoute: RouteConfigV2<DocumentManagementPageProps> = {
   ),
   module: 'oa',
   code: 'oa-documents',
-  title: i18n.t('oa.nav.oa-documents'),
+  get title() {
+    return i18n.t('oa.nav.oa-documents');
+  },
   titleKey: 'oa.nav.oa-documents',
   template: 'list',
   group: 'business',
@@ -70,7 +74,9 @@ const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
   element: lazyWithRetry(() => import('@/components/oa/AnnouncementPage'), 'AnnouncementPage'),
   module: 'oa',
   code: 'oa-announcements',
-  title: i18n.t('oa.nav.oa-announcements'),
+  get title() {
+    return i18n.t('oa.nav.oa-announcements');
+  },
   titleKey: 'oa.nav.oa-announcements',
   template: 'list',
   group: 'master',
@@ -86,7 +92,9 @@ const meetingManagementRoute: RouteConfigV2<MeetingManagementPageProps> = {
   ),
   module: 'oa',
   code: 'oa-meetings',
-  title: i18n.t('oa.nav.oa-meetings'),
+  get title() {
+    return i18n.t('oa.nav.oa-meetings');
+  },
   titleKey: 'oa.nav.oa-meetings',
   template: 'form',
   group: 'process',
@@ -102,7 +110,9 @@ const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
   ),
   module: 'oa',
   code: 'oa-vehicles',
-  title: i18n.t('oa.nav.oa-vehicles'),
+  get title() {
+    return i18n.t('oa.nav.oa-vehicles');
+  },
   titleKey: 'oa.nav.oa-vehicles',
   template: 'list',
   group: 'business',
@@ -112,7 +122,9 @@ const vehicleManagementRoute: RouteConfigV2<VehicleManagementPageProps> = {
 
 export const oaModuleConfig: RouteModuleConfig = {
   code: 'oa',
-  name: i18n.t('shared.config.oa_name'),
+  get name() {
+    return i18n.t('shared.config.oa_name');
+  },
   nameKey: 'shared.config.oa_name',
   icon: 'FileText',
   path: OA_PATHS.root,
@@ -120,7 +132,9 @@ export const oaModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 92,
-  description: i18n.t('oa.nav.module_name_desc'),
+  get description() {
+    return i18n.t('oa.nav.module_name_desc');
+  },
   permission: 'oa:documents:read',
   routes: [
     dashboardRoute,
@@ -133,7 +147,9 @@ export const oaModuleConfig: RouteModuleConfig = {
 
 export const oaNavConfig: ModuleNavConfig = {
   code: 'oa',
-  name: i18n.t('oa.nav.module_name'),
+  get name() {
+    return i18n.t('oa.nav.module_name');
+  },
   nameKey: 'oa.nav.module_name',
   icon: 'FileText',
   path: OA_PATHS.root,
@@ -143,7 +159,9 @@ export const oaNavConfig: ModuleNavConfig = {
   navItems: [
     {
       code: 'oa-dashboard',
-      label: i18n.t('oa.nav.oa-dashboard'),
+      get label() {
+        return i18n.t('oa.nav.oa-dashboard');
+      },
       labelKey: 'oa.nav.oa-dashboard',
       icon: 'LayoutDashboard',
       path: OA_PATHS.dashboard,
@@ -151,11 +169,15 @@ export const oaNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('oa.nav.oa-dashboard_desc'),
+      get description() {
+        return i18n.t('oa.nav.oa-dashboard_desc');
+      },
     },
     {
       code: 'oa-documents',
-      label: i18n.t('oa.nav.oa-documents'),
+      get label() {
+        return i18n.t('oa.nav.oa-documents');
+      },
       labelKey: 'oa.nav.oa-documents',
       path: OA_PATHS.documents,
       permission: 'oa:document:read',
@@ -164,7 +186,9 @@ export const oaNavConfig: ModuleNavConfig = {
     },
     {
       code: 'oa-announcements',
-      label: i18n.t('oa.nav.oa-announcements'),
+      get label() {
+        return i18n.t('oa.nav.oa-announcements');
+      },
       labelKey: 'oa.nav.oa-announcements',
       path: OA_PATHS.announcements,
       permission: 'oa:announcement:read',
@@ -173,7 +197,9 @@ export const oaNavConfig: ModuleNavConfig = {
     },
     {
       code: 'oa-meetings',
-      label: i18n.t('oa.nav.oa-meetings'),
+      get label() {
+        return i18n.t('oa.nav.oa-meetings');
+      },
       labelKey: 'oa.nav.oa-meetings',
       path: OA_PATHS.meetings,
       permission: 'oa:meeting:read',
@@ -182,7 +208,9 @@ export const oaNavConfig: ModuleNavConfig = {
     },
     {
       code: 'oa-vehicles',
-      label: i18n.t('oa.nav.oa-vehicles'),
+      get label() {
+        return i18n.t('oa.nav.oa-vehicles');
+      },
       labelKey: 'oa.nav.oa-vehicles',
       path: OA_PATHS.vehicles,
       permission: 'oa:vehicle:read',

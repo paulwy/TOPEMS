@@ -60,6 +60,8 @@ impl MasterDataRealModule {
             auth_state: ctx.auth_state.clone(),
             metrics: ctx.metrics.clone(),
             start_time: ctx.start_time,
+            system_pool: ctx.db.clone(),
+            event_publisher: ctx.event_publisher.clone(),
         };
 
         // 3. 业务路由（权限中间件 + 开发验证模拟认证）

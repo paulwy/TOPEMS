@@ -108,7 +108,9 @@ const apsDashboardRoute: RouteConfigV2<ApsDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/ApsDashboardPage'), 'ApsDashboardPage'),
   module: 'aps',
   code: 'aps-dashboard',
-  title: i18n.t('aps.nav.aps-dashboard'),
+  get title() {
+    return i18n.t('aps.nav.aps-dashboard');
+  },
   titleKey: 'aps.nav.aps-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -121,7 +123,9 @@ const productionPlanRoute: RouteConfigV2<ProductionPlanPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/ProductionPlanPage'), 'ProductionPlanPage'),
   module: 'aps',
   code: 'aps-production-plans',
-  title: i18n.t('aps.nav.aps-production-plans'),
+  get title() {
+    return i18n.t('aps.nav.aps-production-plans');
+  },
   titleKey: 'aps.nav.aps-production-plans',
   template: 'list',
   group: 'business',
@@ -137,7 +141,9 @@ const scheduleManagementRoute: RouteConfigV2<ScheduleManagementPageProps> = {
   ),
   module: 'aps',
   code: 'aps-schedules',
-  title: i18n.t('aps.nav.aps-schedules'),
+  get title() {
+    return i18n.t('aps.nav.aps-schedules');
+  },
   titleKey: 'aps.nav.aps-schedules',
   template: 'list',
   group: 'business',
@@ -153,7 +159,9 @@ const capacityManagementRoute: RouteConfigV2<CapacityManagementPageProps> = {
   ),
   module: 'aps',
   code: 'aps-capacities',
-  title: i18n.t('aps.nav.aps-capacities'),
+  get title() {
+    return i18n.t('aps.nav.aps-capacities');
+  },
   titleKey: 'aps.nav.aps-capacities',
   template: 'list',
   group: 'business',
@@ -166,7 +174,9 @@ const materialPlanRoute: RouteConfigV2<MaterialPlanPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/MaterialPlanPage'), 'MaterialPlanPage'),
   module: 'aps',
   code: 'aps-material-plans',
-  title: i18n.t('aps.nav.aps-material-plans'),
+  get title() {
+    return i18n.t('aps.nav.aps-material-plans');
+  },
   titleKey: 'aps.nav.aps-material-plans',
   template: 'list',
   group: 'business',
@@ -182,7 +192,9 @@ const forecastManagementRoute: RouteConfigV2<ForecastManagementPageProps> = {
   ),
   module: 'aps',
   code: 'aps-forecasts',
-  title: i18n.t('aps.nav.aps-forecasts'),
+  get title() {
+    return i18n.t('aps.nav.aps-forecasts');
+  },
   titleKey: 'aps.nav.aps-forecasts',
   template: 'list',
   group: 'analytics',
@@ -198,7 +210,9 @@ const productionPlanDetailRoute: RouteConfigV2<ProductionPlanDetailPageProps> = 
   ),
   module: 'aps',
   code: 'aps-production-plan-detail',
-  title: i18n.t('aps.nav.aps-production-plan-detail'),
+  get title() {
+    return i18n.t('aps.nav.aps-production-plan-detail');
+  },
   titleKey: 'aps.nav.aps-production-plan-detail',
   template: 'detail',
   group: 'business',
@@ -211,7 +225,9 @@ const scheduleDetailRoute: RouteConfigV2<ScheduleDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/ScheduleDetailPage'), 'ScheduleDetailPage'),
   module: 'aps',
   code: 'aps-schedule-detail',
-  title: i18n.t('aps.nav.aps-schedule-detail'),
+  get title() {
+    return i18n.t('aps.nav.aps-schedule-detail');
+  },
   titleKey: 'aps.nav.aps-schedule-detail',
   template: 'detail',
   group: 'business',
@@ -224,7 +240,9 @@ const capacityDetailRoute: RouteConfigV2<CapacityDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/CapacityDetailPage'), 'CapacityDetailPage'),
   module: 'aps',
   code: 'aps-capacity-detail',
-  title: i18n.t('aps.nav.aps-capacity-detail'),
+  get title() {
+    return i18n.t('aps.nav.aps-capacity-detail');
+  },
   titleKey: 'aps.nav.aps-capacity-detail',
   template: 'detail',
   group: 'business',
@@ -240,7 +258,9 @@ const materialPlanDetailRoute: RouteConfigV2<MaterialPlanDetailPageProps> = {
   ),
   module: 'aps',
   code: 'aps-material-plan-detail',
-  title: i18n.t('aps.nav.aps-material-plan-detail'),
+  get title() {
+    return i18n.t('aps.nav.aps-material-plan-detail');
+  },
   titleKey: 'aps.nav.aps-material-plan-detail',
   template: 'detail',
   group: 'business',
@@ -253,7 +273,9 @@ const forecastDetailRoute: RouteConfigV2<ForecastDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/aps/ForecastDetailPage'), 'ForecastDetailPage'),
   module: 'aps',
   code: 'aps-forecast-detail',
-  title: i18n.t('aps.nav.aps-forecast-detail'),
+  get title() {
+    return i18n.t('aps.nav.aps-forecast-detail');
+  },
   titleKey: 'aps.nav.aps-forecast-detail',
   template: 'detail',
   group: 'analytics',
@@ -269,7 +291,9 @@ const planComparisonDetailRoute: RouteConfigV2<PlanComparisonDetailPageProps> = 
   ),
   module: 'aps',
   code: 'aps-plan-comparison',
-  title: i18n.t('aps.nav.aps-plan-comparison'),
+  get title() {
+    return i18n.t('aps.nav.aps-plan-comparison');
+  },
   titleKey: 'aps.nav.aps-plan-comparison',
   template: 'detail',
   group: 'business',
@@ -285,7 +309,9 @@ const planAdherenceRoute: RouteConfigV2<PlanAdherencePageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-plan-adherence',
-  title: i18n.t('aps.nav.aps-analytics-plan-adherence'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-plan-adherence');
+  },
   titleKey: 'aps.nav.aps-analytics-plan-adherence',
   template: 'stats',
   group: 'analytics',
@@ -301,7 +327,9 @@ const scheduleGanttRoute: RouteConfigV2<ScheduleGanttPageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-schedule-gantt',
-  title: i18n.t('aps.nav.aps-analytics-schedule-gantt'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-schedule-gantt');
+  },
   titleKey: 'aps.nav.aps-analytics-schedule-gantt',
   template: 'stats',
   group: 'analytics',
@@ -317,7 +345,9 @@ const capacityUtilizationRoute: RouteConfigV2<CapacityUtilizationPageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-capacity-utilization',
-  title: i18n.t('aps.nav.aps-analytics-capacity-utilization'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-capacity-utilization');
+  },
   titleKey: 'aps.nav.aps-analytics-capacity-utilization',
   template: 'stats',
   group: 'analytics',
@@ -333,7 +363,9 @@ const materialShortageRoute: RouteConfigV2<MaterialShortagePageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-material-shortage',
-  title: i18n.t('aps.nav.aps-analytics-material-shortage'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-material-shortage');
+  },
   titleKey: 'aps.nav.aps-analytics-material-shortage',
   template: 'stats',
   group: 'analytics',
@@ -349,7 +381,9 @@ const forecastAccuracyRoute: RouteConfigV2<ForecastAccuracyPageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-forecast-accuracy',
-  title: i18n.t('aps.nav.aps-analytics-forecast-accuracy'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-forecast-accuracy');
+  },
   titleKey: 'aps.nav.aps-analytics-forecast-accuracy',
   template: 'stats',
   group: 'analytics',
@@ -365,7 +399,9 @@ const oeeDashboardRoute: RouteConfigV2<OeeDashboardPageProps> = {
   ),
   module: 'aps',
   code: 'aps-analytics-oee-dashboard',
-  title: i18n.t('aps.nav.aps-analytics-oee-dashboard'),
+  get title() {
+    return i18n.t('aps.nav.aps-analytics-oee-dashboard');
+  },
   titleKey: 'aps.nav.aps-analytics-oee-dashboard',
   template: 'stats',
   group: 'analytics',
@@ -376,7 +412,9 @@ const oeeDashboardRoute: RouteConfigV2<OeeDashboardPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const apsModuleConfig: RouteModuleConfig = {
   code: 'aps',
-  name: i18n.t('shared.config.aps_name'),
+  get name() {
+    return i18n.t('shared.config.aps_name');
+  },
   nameKey: 'shared.config.aps_name',
   icon: 'CalendarCheck',
   path: APS_PATHS.root,
@@ -384,7 +422,9 @@ export const apsModuleConfig: RouteModuleConfig = {
   suite: 'manufacturing',
   status: 'online',
   order: 12,
-  description: i18n.t('aps.nav.module_name_desc'),
+  get description() {
+    return i18n.t('aps.nav.module_name_desc');
+  },
   permission: 'aps:module:read',
   routes: [
     apsDashboardRoute,
@@ -411,7 +451,9 @@ export const apsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const apsNavConfig: ModuleNavConfig = {
   code: 'aps',
-  name: i18n.t('aps.nav.module_name'),
+  get name() {
+    return i18n.t('aps.nav.module_name');
+  },
   nameKey: 'aps.nav.module_name',
   icon: 'CalendarCheck',
   path: APS_PATHS.root,
@@ -420,11 +462,15 @@ export const apsNavConfig: ModuleNavConfig = {
   suite: 'manufacturing',
   status: 'online',
   order: 12,
-  description: i18n.t('aps.nav.module_name_desc'),
+  get description() {
+    return i18n.t('aps.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'aps-dashboard',
-      label: i18n.t('aps.nav.aps-dashboard'),
+      get label() {
+        return i18n.t('aps.nav.aps-dashboard');
+      },
       labelKey: 'aps.nav.aps-dashboard',
       icon: 'LayoutDashboard',
       path: APS_PATHS.dashboard,
@@ -432,11 +478,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-dashboard_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-dashboard_desc');
+      },
     },
     {
       code: 'aps-production-plans',
-      label: i18n.t('aps.nav.aps-production-plans'),
+      get label() {
+        return i18n.t('aps.nav.aps-production-plans');
+      },
       labelKey: 'aps.nav.aps-production-plans',
       icon: 'ClipboardList',
       path: APS_PATHS.productionPlans,
@@ -444,11 +494,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-production-plans_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-production-plans_desc');
+      },
     },
     {
       code: 'aps-schedules',
-      label: i18n.t('aps.nav.aps-schedules'),
+      get label() {
+        return i18n.t('aps.nav.aps-schedules');
+      },
       labelKey: 'aps.nav.aps-schedules',
       icon: 'CalendarCheck',
       path: APS_PATHS.schedules,
@@ -456,11 +510,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-schedules_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-schedules_desc');
+      },
     },
     {
       code: 'aps-capacities',
-      label: i18n.t('aps.nav.aps-capacities'),
+      get label() {
+        return i18n.t('aps.nav.aps-capacities');
+      },
       labelKey: 'aps.nav.aps-capacities',
       icon: 'Gauge',
       path: APS_PATHS.capacities,
@@ -468,11 +526,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-capacities_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-capacities_desc');
+      },
     },
     {
       code: 'aps-material-plans',
-      label: i18n.t('aps.nav.aps-material-plans'),
+      get label() {
+        return i18n.t('aps.nav.aps-material-plans');
+      },
       labelKey: 'aps.nav.aps-material-plans',
       icon: 'Package',
       path: APS_PATHS.materialPlans,
@@ -480,11 +542,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-material-plans_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-material-plans_desc');
+      },
     },
     {
       code: 'aps-forecasts',
-      label: i18n.t('aps.nav.aps-forecasts'),
+      get label() {
+        return i18n.t('aps.nav.aps-forecasts');
+      },
       labelKey: 'aps.nav.aps-forecasts',
       icon: 'TrendingUp',
       path: APS_PATHS.forecasts,
@@ -492,11 +558,15 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('aps.nav.aps-forecasts_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-forecasts_desc');
+      },
     },
     {
       code: 'aps-analytics-plan-adherence',
-      label: i18n.t('aps.nav.aps-analytics-plan-adherence'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-plan-adherence');
+      },
       labelKey: 'aps.nav.aps-analytics-plan-adherence',
       icon: 'BarChart3',
       path: APS_PATHS.analytics.planAdherence,
@@ -505,11 +575,15 @@ export const apsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-plan-adherence_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-plan-adherence_desc');
+      },
     },
     {
       code: 'aps-analytics-schedule-gantt',
-      label: i18n.t('aps.nav.aps-analytics-schedule-gantt'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-schedule-gantt');
+      },
       labelKey: 'aps.nav.aps-analytics-schedule-gantt',
       icon: 'GanttChart',
       path: APS_PATHS.analytics.scheduleGantt,
@@ -518,11 +592,15 @@ export const apsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-schedule-gantt_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-schedule-gantt_desc');
+      },
     },
     {
       code: 'aps-analytics-capacity-utilization',
-      label: i18n.t('aps.nav.aps-analytics-capacity-utilization'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-capacity-utilization');
+      },
       labelKey: 'aps.nav.aps-analytics-capacity-utilization',
       icon: 'Gauge',
       path: APS_PATHS.analytics.capacityUtilization,
@@ -531,11 +609,15 @@ export const apsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-capacity-utilization_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-capacity-utilization_desc');
+      },
     },
     {
       code: 'aps-analytics-material-shortage',
-      label: i18n.t('aps.nav.aps-analytics-material-shortage'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-material-shortage');
+      },
       labelKey: 'aps.nav.aps-analytics-material-shortage',
       icon: 'AlertTriangle',
       path: APS_PATHS.analytics.materialShortage,
@@ -544,11 +626,15 @@ export const apsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-material-shortage_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-material-shortage_desc');
+      },
     },
     {
       code: 'aps-analytics-forecast-accuracy',
-      label: i18n.t('aps.nav.aps-analytics-forecast-accuracy'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-forecast-accuracy');
+      },
       labelKey: 'aps.nav.aps-analytics-forecast-accuracy',
       icon: 'Target',
       path: APS_PATHS.analytics.forecastAccuracy,
@@ -557,11 +643,15 @@ export const apsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-forecast-accuracy_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-forecast-accuracy_desc');
+      },
     },
     {
       code: 'aps-analytics-oee-dashboard',
-      label: i18n.t('aps.nav.aps-analytics-oee-dashboard'),
+      get label() {
+        return i18n.t('aps.nav.aps-analytics-oee-dashboard');
+      },
       labelKey: 'aps.nav.aps-analytics-oee-dashboard',
       icon: 'Activity',
       path: APS_PATHS.analytics.oeeDashboard,
@@ -569,7 +659,9 @@ export const apsNavConfig: ModuleNavConfig = {
       order: 15,
       group: 'analytics',
       showInTabs: false,
-      description: i18n.t('aps.nav.aps-analytics-oee-dashboard_desc'),
+      get description() {
+        return i18n.t('aps.nav.aps-analytics-oee-dashboard_desc');
+      },
     },
   ],
 };

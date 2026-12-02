@@ -50,6 +50,9 @@ async fn main() -> anyhow::Result<()> {
     }
     // B1 启动时差距对账：从 erp 快照拉全量补投影（best-effort，erp 不可达不阻塞）
     projection::backfill_projections(&db).await;
+    // 周期对账：直改源库/丢事件造成的投影滞后，靠 source_updated_at 差异重发收敛
+    // （默认 600s，SEARCH_SUPPLIER_RECONCILE_SECS=0 关闭）。
+    projection::spawn_supplier_reconcile(db.clone());
 
     // ── public_routes（无状态） ──────────────────────────────────────
     let public_routes = Router::new()

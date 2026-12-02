@@ -338,8 +338,12 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         python3 scripts/check-schema-defense-drift.py || echo "WARN: schema_defense 双写疑似漂移（暂不阻断，见上方明细；稳定后转硬阻断）"
 
-    # [Gate MIG] 迁移静态校验（命名/顺序/幂等/checksums 自举）
-    # 注意：validate.sh 每次运行会重写 database/checksums.txt——命中时请随提交一并 git add
+    # [Gate MIG] 迁移静态校验（命名/顺序/幂等/checksums 只读比对）
+    # [2026-11-29] 改用 validate.sh --check：只比对不写文件。
+    #   旧行为是「运行即重写 database/checksums.txt」，等于替所有已改动/新增迁移做背书，
+    #   在多人并行改迁移的工作区里会把别人的未提交改动静默"洗白"成合法 checksum。
+    #   现在漂移/未登记会直接失败：确认改动无误后手工跑一次 `bash scripts/migration/validate.sh`
+    #   （写模式）登记新 checksum，再把 database/checksums.txt 一起 git add。
     # [2026-10-23 Phase D] 补入 CI 同款静态两步（ci.yml migration-test job 前置）：
     #   validate.sh 的版本顺序校验在非 STRICT 下仅 WARN，重复版本号本地漏拦（P1-26 即只在 CI 炸）。
     #   check-migrations.mjs 硬拦截重复版本号/非 .sql/改历史文件；check-migration-names.mjs --strict 管命名。
@@ -351,7 +355,7 @@ pre-commit:
         [ -z "$STAGED" ] && exit 0
         node scripts/check-migration-names.mjs --strict
         node scripts/check-migrations.mjs
-        bash scripts/migration/validate.sh
+        bash scripts/migration/validate.sh --check
 
     # [Gate MIG-PROD] 定向迁移命名 + 破坏性语句守卫（prod 误跑防线，2026-11-05）
     # 触发：迁移文件 / 本组校验脚本 / 基线变更；无变更秒级跳过。

@@ -33,6 +33,10 @@ struct Snapshot {
     address: Option<String>,
     status: Option<String>,
     remark: Option<String>,
+    /// 供应商分类（erp 侧无权威分类，恒 None；MDM 供应商快照才填）
+    category: Option<String>,
+    /// 供应商信用等级（同上）
+    credit_rating: Option<String>,
     updated_at: Option<DateTime<Utc>>,
 }
 
@@ -63,6 +67,8 @@ async fn fetch_snapshot_with_tenant(
                         address: r.try_get::<String, _>("address").ok(),
                         status: r.try_get::<String, _>("status").ok(),
                         remark: None,
+                        category: None,
+                        credit_rating: None,
                         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
                     };
                     (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
@@ -96,6 +102,40 @@ async fn fetch_snapshot_with_tenant(
                         address: None,
                         status: r.try_get::<String, _>("status").ok(),
                         remark: r.try_get::<String, _>("remark").ok(),
+                        category: None,
+                        credit_rating: None,
+                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+                    };
+                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
+                }
+                None => (None, None),
+            })
+        }
+        "material" => {
+            // 物料主数据（erp.materials）：投影列复用约定——
+            // contact_person 存物料编码、address 存规格型号、remark 存描述。
+            // 超管创建的公共物料 tenant_id 为 NULL，由消费端归一为公共租户。
+            let row = sqlx::query(
+                "SELECT id, tenant_id, code, name, specification, status, description, updated_at
+                 FROM erp.materials WHERE id = $1 AND deleted_at IS NULL",
+            )
+            .bind(entity_id)
+            .fetch_optional(&mut *scope)
+            .await
+            .map_err(|e| format!("读取 material 快照失败 id={}: {}", entity_id, e))?;
+            Ok(match row {
+                Some(r) => {
+                    let snap = Snapshot {
+                        company_id: None,
+                        name: r.try_get::<String, _>("name").ok(),
+                        contact_person: r.try_get::<String, _>("code").ok(),
+                        contact_phone: None,
+                        email: None,
+                        address: r.try_get::<String, _>("specification").ok(),
+                        status: r.try_get::<String, _>("status").ok(),
+                        remark: r.try_get::<String, _>("description").ok(),
+                        category: None,
+                        credit_rating: None,
                         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
                     };
                     (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
@@ -137,6 +177,8 @@ async fn build_payload_from_pool(
             address: s.address,
             status: s.status,
             remark: s.remark,
+            category: s.category,
+            credit_rating: s.credit_rating,
             source_updated_at: s.updated_at,
         },
         None => SearchableEntityChangedPayload {
@@ -152,6 +194,8 @@ async fn build_payload_from_pool(
             address: None,
             status: None,
             remark: None,
+            category: None,
+            credit_rating: None,
             source_updated_at: None,
         },
     })
@@ -275,6 +319,8 @@ pub async fn searchable_snapshot(
             address: r.try_get::<String, _>("address").ok(),
             status: r.try_get::<String, _>("status").ok(),
             remark: None,
+            category: None,
+            credit_rating: None,
             source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
         });
     }
@@ -311,6 +357,8 @@ pub async fn searchable_snapshot(
             address: None,
             status: r.try_get::<String, _>("status").ok(),
             remark: r.try_get::<String, _>("remark").ok(),
+            category: None,
+            credit_rating: None,
             source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
         });
     }
@@ -347,6 +395,46 @@ pub async fn searchable_snapshot(
             address: None,
             status: r.try_get::<String, _>("status").ok(),
             remark: r.try_get::<String, _>("remark").ok(),
+            category: None,
+            credit_rating: None,
+            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        });
+    }
+
+    // materials
+    let rows = match sqlx::query(
+        "SELECT id, tenant_id, code, name, specification, status, description, updated_at
+         FROM erp.materials WHERE deleted_at IS NULL",
+    )
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp] searchable-snapshot 读取 material 失败: {}", e);
+            return ApiResponse::server_error("搜索快照读取失败");
+        }
+    };
+    for r in rows {
+        let Ok(entity_id) = r.try_get::<Uuid, _>("id") else {
+            tracing::warn!("[erp] searchable-snapshot 跳过无法解码 id 的 material 行");
+            continue;
+        };
+        out.push(SearchableEntityChangedPayload {
+            entity_type: "material".to_string(),
+            entity_id,
+            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+            company_id: None,
+            op: "upsert".to_string(),
+            name: r.try_get::<String, _>("name").ok(),
+            contact_person: r.try_get::<String, _>("code").ok(),
+            contact_phone: None,
+            email: None,
+            address: r.try_get::<String, _>("specification").ok(),
+            status: r.try_get::<String, _>("status").ok(),
+            remark: r.try_get::<String, _>("description").ok(),
+            category: None,
+            credit_rating: None,
             source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
         });
     }

@@ -4,8 +4,12 @@ import i18n from '@/i18n';
 export const CORE_MODULES_CONFIG: ModuleConfig[] = [
   {
     id: 'topems_core',
-    name: i18n.t('shared.core-modules.k0'),
-    description: i18n.t('shared.core-modules.k0'),
+    get name() {
+      return i18n.t('shared.core-modules.k0');
+    },
+    get description() {
+      return i18n.t('shared.core-modules.k0');
+    },
     category: 'core',
     version: '1.0.0',
     entry: 'topems_core',
@@ -15,7 +19,9 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
     routes: [
       {
         path: '/core/users',
-        name: i18n.t('shared.core-modules.k1'),
+        get name() {
+          return i18n.t('shared.core-modules.k1');
+        },
         component: () => import('@/components/iam/UserManagementPage'),
         componentPath: './components/iam/UserManagementPage',
         icon: 'Users',
@@ -23,7 +29,9 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
       },
       {
         path: '/core/roles',
-        name: i18n.t('shared.core-modules.k2'),
+        get name() {
+          return i18n.t('shared.core-modules.k2');
+        },
         component: () => import('@/components/iam/RoleManagementPage'),
         componentPath: './components/iam/RoleManagementPage',
         icon: 'Shield',
@@ -33,8 +41,12 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
   },
   {
     id: 'topems_finance',
-    name: i18n.t('shared.core-modules.k26'),
-    description: i18n.t('shared.core-modules.k27'),
+    get name() {
+      return i18n.t('shared.core-modules.k26');
+    },
+    get description() {
+      return i18n.t('shared.core-modules.k27');
+    },
     category: 'business',
     version: '1.0.0',
     entry: 'topems_finance',
@@ -44,7 +56,9 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
     routes: [
       {
         path: '/finance/accounts',
-        name: i18n.t('shared.core-modules.k29'),
+        get name() {
+          return i18n.t('shared.core-modules.k29');
+        },
         component: () => import('@/components/finance/FinanceLedgerPage'),
         componentPath: './components/finance/FinanceLedgerPage',
         icon: 'BookOpen',
@@ -54,8 +68,12 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
   },
   {
     id: 'topems_mes',
-    name: i18n.t('shared.core-modules.k53'),
-    description: i18n.t('shared.core-modules.k54'),
+    get name() {
+      return i18n.t('shared.core-modules.k53');
+    },
+    get description() {
+      return i18n.t('shared.core-modules.k54');
+    },
     category: 'business',
     version: '1.0.0',
     entry: 'topems_mes',
@@ -65,7 +83,9 @@ export const CORE_MODULES_CONFIG: ModuleConfig[] = [
     routes: [
       {
         path: '/mes/workstations',
-        name: i18n.t('shared.core-modules.k58'),
+        get name() {
+          return i18n.t('shared.core-modules.k58');
+        },
         component: () => import('@/components/mes/WorkStationPage'),
         componentPath: './components/mes/WorkStationPage',
         icon: 'Monitor',

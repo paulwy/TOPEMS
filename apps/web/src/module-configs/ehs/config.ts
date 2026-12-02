@@ -110,7 +110,9 @@ const ehsCheckRoute: RouteConfigV2<EhsCheckPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsCheckPage'), 'EhsCheckPage'),
   module: 'ehs',
   code: 'ehs-check',
-  title: i18n.t('ehs.nav.ehs-check'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-check');
+  },
   titleKey: 'ehs.nav.ehs-check',
   template: 'list',
   group: 'process',
@@ -123,7 +125,9 @@ const ehsHazardRoute: RouteConfigV2<EhsHazardPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsHazardPage'), 'EhsHazardPage'),
   module: 'ehs',
   code: 'ehs-hazard',
-  title: i18n.t('ehs.nav.ehs-hazard'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-hazard');
+  },
   titleKey: 'ehs.nav.ehs-hazard',
   template: 'list',
   group: 'process',
@@ -139,7 +143,9 @@ const ehsHazardDetailRoute: RouteConfigV2<EhsHazardDetailPageProps> = {
   ),
   module: 'ehs',
   code: 'ehs-hazard-detail',
-  title: i18n.t('ehs.nav.ehs-hazard-detail'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-hazard-detail');
+  },
   titleKey: 'ehs.nav.ehs-hazard-detail',
   template: 'detail',
   group: 'business',
@@ -152,7 +158,9 @@ const ehsAccidentRoute: RouteConfigV2<EhsAccidentPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsAccidentPage'), 'EhsAccidentPage'),
   module: 'ehs',
   code: 'ehs-accident',
-  title: i18n.t('ehs.nav.ehs-accident'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-accident');
+  },
   titleKey: 'ehs.nav.ehs-accident',
   template: 'list',
   group: 'process',
@@ -165,7 +173,9 @@ const ehsPlanRoute: RouteConfigV2<EhsPlanPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsPlanPage'), 'EhsPlanPage'),
   module: 'ehs',
   code: 'ehs-plan',
-  title: i18n.t('ehs.nav.ehs-plan'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-plan');
+  },
   titleKey: 'ehs.nav.ehs-plan',
   template: 'list',
   group: 'process',
@@ -178,7 +188,9 @@ const complianceRoute: RouteConfigV2<CompliancePageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/CompliancePage'), 'CompliancePage'),
   module: 'ehs',
   code: 'ehs-compliance',
-  title: i18n.t('ehs.nav.ehs-compliance'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-compliance');
+  },
   titleKey: 'ehs.nav.ehs-compliance',
   template: 'list',
   group: 'process',
@@ -191,7 +203,9 @@ const environmentRoute: RouteConfigV2<EnvironmentPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EnvironmentPage'), 'EnvironmentPage'),
   module: 'ehs',
   code: 'ehs-environment',
-  title: i18n.t('ehs.nav.ehs-environment'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-environment');
+  },
   titleKey: 'ehs.nav.ehs-environment',
   template: 'stats',
   group: 'analytics',
@@ -204,7 +218,9 @@ const trainingRoute: RouteConfigV2<TrainingPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/TrainingPage'), 'TrainingPage'),
   module: 'ehs',
   code: 'ehs-training',
-  title: i18n.t('ehs.nav.ehs-training'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-training');
+  },
   titleKey: 'ehs.nav.ehs-training',
   template: 'list',
   group: 'process',
@@ -220,7 +236,9 @@ const ehsOccupationalDiseaseRoute: RouteConfigV2<EhsOccupationalDiseasePageProps
   ),
   module: 'ehs',
   code: 'ehs-occupational-disease',
-  title: i18n.t('ehs.nav.ehs-occupational-disease'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-occupational-disease');
+  },
   titleKey: 'ehs.nav.ehs-occupational-disease',
   template: 'list',
   group: 'process',
@@ -236,7 +254,9 @@ const healthManagementRoute: RouteConfigV2<HealthManagementPageProps> = {
   ),
   module: 'ehs',
   code: 'ehs-health-management',
-  title: i18n.t('ehs.nav.ehs-health-management'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-health-management');
+  },
   titleKey: 'ehs.nav.ehs-health-management',
   template: 'list',
   group: 'process',
@@ -252,7 +272,9 @@ const ehsHazardousMaterialRoute: RouteConfigV2<EhsHazardousMaterialPageProps> = 
   ),
   module: 'ehs',
   code: 'ehs-hazardous-material',
-  title: i18n.t('ehs.nav.ehs-hazardous-material'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-hazardous-material');
+  },
   titleKey: 'ehs.nav.ehs-hazardous-material',
   template: 'list',
   group: 'process',
@@ -278,7 +300,9 @@ const emergencyRoute: RouteConfigV2<EmergencyPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EmergencyPage'), 'EmergencyPage'),
   module: 'ehs',
   code: 'ehs-emergency',
-  title: i18n.t('ehs.nav.ehs-emergency'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-emergency');
+  },
   titleKey: 'ehs.nav.ehs-emergency',
   template: 'list',
   group: 'process',
@@ -291,7 +315,9 @@ const ehsDrillRoute: RouteConfigV2<EhsDrillPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsDrillPage'), 'EhsDrillPage'),
   module: 'ehs',
   code: 'ehs-drill',
-  title: i18n.t('ehs.nav.ehs-drill'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-drill');
+  },
   titleKey: 'ehs.nav.ehs-drill',
   template: 'list',
   group: 'process',
@@ -307,7 +333,9 @@ const ehsIncidentReportRoute: RouteConfigV2<EhsIncidentReportPageProps> = {
   ),
   module: 'ehs',
   code: 'ehs-incident-report',
-  title: i18n.t('ehs.nav.ehs-incident-report'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-incident-report');
+  },
   titleKey: 'ehs.nav.ehs-incident-report',
   template: 'form',
   group: 'process',
@@ -320,7 +348,9 @@ const ehsDashboardRoute: RouteConfigV2<EhsDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/ehs/EhsDashboardPage'), 'EhsDashboardPage'),
   module: 'ehs',
   code: 'ehs-dashboard',
-  title: i18n.t('ehs.nav.ehs-dashboard'),
+  get title() {
+    return i18n.t('ehs.nav.ehs-dashboard');
+  },
   titleKey: 'ehs.nav.ehs-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -331,7 +361,9 @@ const ehsDashboardRoute: RouteConfigV2<EhsDashboardPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const ehsModuleConfig: RouteModuleConfig = {
   code: 'ehs',
-  name: i18n.t('shared.config.ehs_name'),
+  get name() {
+    return i18n.t('shared.config.ehs_name');
+  },
   nameKey: 'shared.config.ehs_name',
   icon: 'ShieldCheck',
   path: EHS_PATHS.root,
@@ -339,7 +371,9 @@ export const ehsModuleConfig: RouteModuleConfig = {
   suite: 'manufacturing',
   status: 'online',
   order: 10,
-  description: i18n.t('ehs.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ehs.nav.module_name_desc');
+  },
   permission: 'ehs:dashboard:read',
   routes: [
     ehsCheckRoute,
@@ -364,7 +398,9 @@ export const ehsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const ehsNavConfig: ModuleNavConfig = {
   code: 'ehs',
-  name: i18n.t('ehs.nav.module_name'),
+  get name() {
+    return i18n.t('ehs.nav.module_name');
+  },
   nameKey: 'ehs.nav.module_name',
   icon: 'ShieldCheck',
   path: EHS_PATHS.root,
@@ -373,11 +409,15 @@ export const ehsNavConfig: ModuleNavConfig = {
   suite: 'manufacturing',
   status: 'online',
   order: 10,
-  description: i18n.t('ehs.nav.module_name_desc'),
+  get description() {
+    return i18n.t('ehs.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'ehs-dashboard',
-      label: i18n.t('ehs.nav.ehs-dashboard'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-dashboard');
+      },
       labelKey: 'ehs.nav.ehs-dashboard',
       icon: 'LayoutDashboard',
       path: EHS_PATHS.dashboard,
@@ -385,11 +425,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('ehs.nav.ehs-dashboard_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-dashboard_desc');
+      },
     },
     {
       code: 'ehs-check',
-      label: i18n.t('ehs.nav.ehs-check'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-check');
+      },
       labelKey: 'ehs.nav.ehs-check',
       icon: 'ClipboardCheck',
       path: EHS_PATHS.check,
@@ -397,11 +441,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('ehs.nav.ehs-check_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-check_desc');
+      },
     },
     {
       code: 'ehs-hazard',
-      label: i18n.t('ehs.nav.ehs-hazard'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-hazard');
+      },
       labelKey: 'ehs.nav.ehs-hazard',
       icon: 'AlertTriangle',
       path: EHS_PATHS.hazard,
@@ -409,11 +457,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('ehs.nav.ehs-hazard_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-hazard_desc');
+      },
     },
     {
       code: 'ehs-accident',
-      label: i18n.t('ehs.nav.ehs-accident'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-accident');
+      },
       labelKey: 'ehs.nav.ehs-accident',
       icon: 'AlertCircle',
       path: EHS_PATHS.accident,
@@ -421,11 +473,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('ehs.nav.ehs-accident_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-accident_desc');
+      },
     },
     {
       code: 'ehs-plan',
-      label: i18n.t('ehs.nav.ehs-plan'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-plan');
+      },
       labelKey: 'ehs.nav.ehs-plan',
       icon: 'Calendar',
       path: EHS_PATHS.plan,
@@ -433,11 +489,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-plan_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-plan_desc');
+      },
     },
     {
       code: 'ehs-compliance',
-      label: i18n.t('ehs.nav.ehs-compliance'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-compliance');
+      },
       labelKey: 'ehs.nav.ehs-compliance',
       icon: 'FileCheck',
       path: EHS_PATHS.compliance,
@@ -445,11 +505,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-compliance_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-compliance_desc');
+      },
     },
     {
       code: 'ehs-environment',
-      label: i18n.t('ehs.nav.ehs-environment'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-environment');
+      },
       labelKey: 'ehs.nav.ehs-environment',
       icon: 'Leaf',
       path: EHS_PATHS.environment,
@@ -457,22 +521,30 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-environment_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-environment_desc');
+      },
     },
     {
       code: 'ehs-training',
-      label: i18n.t('ehs.nav.ehs-training'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-training');
+      },
       labelKey: 'ehs.nav.ehs-training',
       icon: 'GraduationCap',
       path: EHS_PATHS.training,
       permission: 'ehs:training:read',
       order: 6,
       group: 'process',
-      description: i18n.t('ehs.nav.ehs-training_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-training_desc');
+      },
     },
     {
       code: 'ehs-occupational-disease',
-      label: i18n.t('ehs.nav.ehs-occupational-disease'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-occupational-disease');
+      },
       labelKey: 'ehs.nav.ehs-occupational-disease',
       icon: 'Heart',
       path: EHS_PATHS.occupationalDisease,
@@ -480,11 +552,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-occupational-disease_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-occupational-disease_desc');
+      },
     },
     {
       code: 'ehs-health-management',
-      label: i18n.t('ehs.nav.ehs-health-management'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-health-management');
+      },
       labelKey: 'ehs.nav.ehs-health-management',
       icon: 'Activity',
       path: EHS_PATHS.healthManagement,
@@ -492,11 +568,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-health-management_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-health-management_desc');
+      },
     },
     {
       code: 'ehs-hazardous-material',
-      label: i18n.t('ehs.nav.ehs-hazardous-material'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-hazardous-material');
+      },
       labelKey: 'ehs.nav.ehs-hazardous-material',
       icon: 'FlaskConical',
       path: EHS_PATHS.hazardousMaterial,
@@ -504,7 +584,9 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-hazardous-material_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-hazardous-material_desc');
+      },
     },
     {
       code: 'ehs-dict',
@@ -520,18 +602,24 @@ export const ehsNavConfig: ModuleNavConfig = {
     },
     {
       code: 'ehs-emergency',
-      label: i18n.t('ehs.nav.ehs-emergency'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-emergency');
+      },
       labelKey: 'ehs.nav.ehs-emergency',
       icon: 'Zap',
       path: EHS_PATHS.emergency,
       permission: 'ehs:emergency:read',
       order: 10,
       group: 'process',
-      description: i18n.t('ehs.nav.ehs-emergency_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-emergency_desc');
+      },
     },
     {
       code: 'ehs-drill',
-      label: i18n.t('ehs.nav.ehs-drill'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-drill');
+      },
       labelKey: 'ehs.nav.ehs-drill',
       icon: 'LifeBuoy',
       path: EHS_PATHS.drill,
@@ -539,11 +627,15 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-drill_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-drill_desc');
+      },
     },
     {
       code: 'ehs-incident-report',
-      label: i18n.t('ehs.nav.ehs-incident-report'),
+      get label() {
+        return i18n.t('ehs.nav.ehs-incident-report');
+      },
       labelKey: 'ehs.nav.ehs-incident-report',
       icon: 'FileText',
       path: EHS_PATHS.incidentReport,
@@ -551,7 +643,9 @@ export const ehsNavConfig: ModuleNavConfig = {
       order: 12,
       group: 'process',
       showInSidebar: false,
-      description: i18n.t('ehs.nav.ehs-incident-report_desc'),
+      get description() {
+        return i18n.t('ehs.nav.ehs-incident-report_desc');
+      },
     },
   ],
 };

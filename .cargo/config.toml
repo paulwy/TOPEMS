@@ -16,10 +16,12 @@
 # /Users/xingzhai/TOPEMS/target，导致本机构建目标目录失效（cargo metadata 解析到
 # 不存在的路径，target/ 不再更新）。相对路径自动随机器/仓库位置解析，跨机器可移植。
 target-dir = "target"
-# [2026-10-02] rustc-wrapper=sccache 已移除：sccache 0.16/0.17 与 rustc 1.95.0 不兼容
-# （spawn/编译 exit 254，全 workspace 构建失败）。本机改为直编（稍慢但稳定）；
-# 恢复前请先验证 sccache 与当前工具链兼容再重新启用。pre-push 门禁脚本仍会
-# 自行设置 RUSTC_WRAPPER=sccache，其行为不受本配置影响。
+# [2026-11-29] 重新启用 sccache：实测 sccache 0.18.0 + rustup nightly-2026-07-01（rustc
+# 1.98.0-nightly）兼容，hello 探针与全 workspace 构建均通过。此前 2026-10-02 移除的原因是
+# sccache 0.16/0.17 与 Homebrew rust 1.95.0 spawn 失败（exit 254），该组合已整体废弃。
+# 如再遇到全量构建 exit 254，先 `sccache --stop-server && sccache --show-stats` 排查，
+# 并临时以 `RUSTC_WRAPPER=` 直编验证，确认是 sccache 问题再注释掉本行。
+rustc-wrapper = "sccache"
 # 抑制第三方依赖（zookeeper v0.8.0）的未来兼容性警告
 # zookeeper 0.8.0 为最新版本，使用了未来 Rust 将拒绝的语法，无法通过升级解决
 rustflags = ["-A", "future_incompatible"]
@@ -39,10 +41,11 @@ retry = 3
 # - 覆盖方式：需要连库（如 `cargo sqlx prepare` 更新离线缓存）时，显式 `SQLX_OFFLINE=false cargo ...`
 #   必须显式 force=false，否则 shell 的显式环境变量会被本项覆盖（实测简写行为）。
 SQLX_OFFLINE = { value = "true", force = false }
-# [2026-10-24] Homebrew rust 1.95.0 的 std 为 macOS 26 构建，而 rustc 默认部署目标
-# 为 11.0 → test 二进制链接报 "ld: symbol(s) not found for architecture arm64"。
-# 对齐本机运行时（macOS 26）；Linux 构建不受影响，CI 为 Linux 无此语义。
-MACOSX_DEPLOYMENT_TARGET = "26.0"
+# [2026-11-29] MACOSX_DEPLOYMENT_TARGET="26.0" 已移除：该设置是为 Homebrew rust 1.95.0
+# 的 macOS-26 std 做的临时对齐，副作用是交付二进制被写死 minos 26.0（20261112 交付包实测
+# 如此），生产机低于 macOS 26 无法启动。工具链现已统一到 rustup 的 nightly-2026-07-01
+# （由 rust-toolchain.toml 锁定），std 支持更低部署目标，无需再覆盖。
+# 如需重新指定部署目标，请显式评估生产机最低系统版本后再设置。
 
 [test]
 # cargo-nextest：2–5× 测试执行速度，测试报告友好

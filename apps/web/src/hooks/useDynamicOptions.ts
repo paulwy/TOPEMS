@@ -15,9 +15,10 @@
  * ```
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import type { DynamicOptionConfig } from '@/schema-dsl';
+import { primeDictionaryFromOptions } from './useDictionary';
 
 interface DynamicOptionsResult {
   [fieldName: string]: {
@@ -63,6 +64,17 @@ export function useDynamicOptions(
   }, [configs, dependencies]);
 
   const results: UseQueryResult<unknown>[] = useQueries({ queries: queryConfigs });
+
+  // 声明了 dictionaryKey 的字段，选项数据到达后预热字典同步缓存，
+  // 让同名字段的 renderCell（getNameZhSync）能显示中文名而不是原始 code。
+  useEffect(() => {
+    if (!configs) return;
+    for (let i = 0; i < configs.length; i++) {
+      const key = configs[i].dictionaryKey;
+      const data = results[i]?.data as { value: string; label: string }[] | undefined;
+      if (key && data && data.length > 0) primeDictionaryFromOptions(key, data);
+    }
+  }, [configs, results]);
 
   const result = useMemo<DynamicOptionsResult>(() => {
     const obj: DynamicOptionsResult = {};

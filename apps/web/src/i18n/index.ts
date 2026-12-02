@@ -157,6 +157,11 @@ export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
   'schemas', // schema 层翻译（表单字段标签等）
   'ehs', // EHS（schema 顶层 t() 需启动即注入，避免 key 固化）
   'services', // 服务层公共文案
+  // 全局导航标题字典：由 apps/web/scripts/build-nav-labels.mjs 从 module-configs
+  // 实际引用到的 title/titleKey 抽取、只取导航所需的一小撮文案（约 500 条）。
+  // 侧边栏/面包屑会展示所有模块的路由标题，业务命名空间却是按路由懒加载的，
+  // 不预置这一份就会在未访问的模块上直接暴露原始 key。
+  'nav',
   // 静态路由页面（routes/common.ts 的 redesign 页不走 DynamicRoutes）所需的业务 ns，
   // 必须在 i18nReady 前同步注入，避免 useTranslation 首次渲染返回 rawkey
   'crm', // 客户管理（/crm/* 静态路由）
@@ -249,9 +254,14 @@ function installNamespaceResources(
   nsHint: string
 ): void {
   const knownNamespaces = new Set(ALL_NAMESPACES);
+  // nav 是"跨命名空间"的导航标题字典（结构为 { scm: { nav: {...} }, mes: {...} }），
+  // 顶层 key 本身就叫已知命名空间名，不能按"跳过其他命名空间"的规则过滤掉。
+  const isNavBundle = nsHint === 'nav';
   const filtered: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rootOrNsObject)) {
-    if (nsHint !== '__root__' && key !== nsHint && knownNamespaces.has(key)) continue;
+    if (!isNavBundle && nsHint !== '__root__' && key !== nsHint && knownNamespaces.has(key)) {
+      continue;
+    }
     filtered[key] = value;
   }
   i18n.addResourceBundle(lang, 'translation', filtered, true, true);
@@ -647,8 +657,12 @@ if (typeof window !== 'undefined') {
 // 语言切换时：确保骨架已加载 + 触发全局重渲染（i18n.t() 直接调用的组件也能拿到新语言）
 i18n.on('languageChanged', (lng: string) => {
   updateDocumentDirection(lng);
+  // 语言变化也算一次资源版本变化：让 useMemo(…, [resourceVersion]) 的
+  // 缓存（导航分组标题、侧边栏 label 等）重新计算，否则切语言后仍显示旧文案
+  bumpResourceVersion();
   ensureLanguageLoaded(lng)
     .then(() => {
+      bumpResourceVersion();
       if (forceUpdate) {
         forceUpdate();
       }

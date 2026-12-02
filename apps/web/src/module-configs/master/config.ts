@@ -48,7 +48,9 @@ const dataAssetCatalogRoute: RouteConfigV2<DataAssetCatalogPageProps> = {
   ),
   module: 'master',
   code: 'master-data-asset-catalog',
-  title: i18n.t('master.dataAssetCatalog'),
+  get title() {
+    return i18n.t('master.dataAssetCatalog');
+  },
   titleKey: 'master.dataAssetCatalog',
   template: 'list',
   group: 'master',
@@ -240,7 +242,9 @@ const versioningRoute: RouteConfigV2<Record<string, never>> = {
 
 export const masterModuleConfig: RouteModuleConfig = {
   code: 'master',
-  name: i18n.t('master.moduleName'),
+  get name() {
+    return i18n.t('master.moduleName');
+  },
   nameKey: 'master.moduleName',
   icon: 'Database',
   path: MASTER_PATHS.root,
@@ -248,7 +252,9 @@ export const masterModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 95,
-  description: i18n.t('master.module_desc'),
+  get description() {
+    return i18n.t('master.module_desc');
+  },
   permission: 'master-data:data-asset:read',
   routes: [
     dataAssetCatalogRoute,
@@ -270,7 +276,9 @@ export const masterModuleConfig: RouteModuleConfig = {
 // ---- 导航菜单配置 ----
 export const masterNavConfig: ModuleNavConfig = {
   code: 'master',
-  name: i18n.t('master.moduleName'),
+  get name() {
+    return i18n.t('master.moduleName');
+  },
   nameKey: 'master.moduleName',
   icon: 'Database',
   path: MASTER_PATHS.root,
@@ -280,7 +288,9 @@ export const masterNavConfig: ModuleNavConfig = {
   navItems: [
     {
       code: 'master-data-asset-catalog',
-      label: i18n.t('master.dataAssetCatalog'),
+      get label() {
+        return i18n.t('master.dataAssetCatalog');
+      },
       labelKey: 'master.dataAssetCatalog',
       icon: 'Database',
       path: MASTER_PATHS.dataAssetCatalog,
@@ -288,7 +298,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.data_asset_catalog.desc'),
+      get description() {
+        return i18n.t('master.data_asset_catalog.desc');
+      },
     },
     {
       code: 'master-data-schema-registry',
@@ -300,7 +312,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.schema_registry.desc'),
+      get description() {
+        return i18n.t('master.schema_registry.desc');
+      },
     },
     {
       code: 'master-data-lineage-analytics',
@@ -312,7 +326,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.lineage_analytics.desc'),
+      get description() {
+        return i18n.t('master.lineage_analytics.desc');
+      },
     },
     {
       code: 'master-data-ai-governance',
@@ -324,7 +340,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.ai_governance.desc'),
+      get description() {
+        return i18n.t('master.ai_governance.desc');
+      },
     },
     {
       code: 'master-data-commercial',
@@ -336,7 +354,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.commercial.desc'),
+      get description() {
+        return i18n.t('master.commercial.desc');
+      },
     },
     {
       code: 'master-data-public',
@@ -348,7 +368,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.public_master_data.desc'),
+      get description() {
+        return i18n.t('master.public_master_data.desc');
+      },
     },
     {
       code: 'master-data-versioning',
@@ -360,7 +382,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.versioning.desc'),
+      get description() {
+        return i18n.t('master.versioning.desc');
+      },
     },
     {
       code: 'master-data-governance',
@@ -372,7 +396,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.governance.desc'),
+      get description() {
+        return i18n.t('master.governance.desc');
+      },
     },
     {
       code: 'master-data-quality',
@@ -384,7 +410,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.quality.desc'),
+      get description() {
+        return i18n.t('master.quality.desc');
+      },
     },
     {
       code: 'master-data-closed-loop',
@@ -396,7 +424,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: true,
-      description: i18n.t('master.closedLoop.subtitle'),
+      get description() {
+        return i18n.t('master.closedLoop.subtitle');
+      },
     },
     {
       code: 'master-data-knowledge-graph',
@@ -408,7 +438,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.knowledgeGraph.desc'),
+      get description() {
+        return i18n.t('master.knowledgeGraph.desc');
+      },
     },
     {
       code: 'master-data-semantic-search',
@@ -420,7 +452,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.semanticSearch.desc'),
+      get description() {
+        return i18n.t('master.semanticSearch.desc');
+      },
     },
     {
       code: 'master-data-disaster-recovery',
@@ -432,7 +466,9 @@ export const masterNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('master.disasterRecovery.desc'),
+      get description() {
+        return i18n.t('master.disasterRecovery.desc');
+      },
     },
   ],
 };

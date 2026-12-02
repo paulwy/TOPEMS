@@ -356,6 +356,30 @@ pub struct UpdateSupplierRequest {
     pub lead_time_days: Option<i32>,
 }
 
+/// 信用等级取值域（与前端 credit_rating options、DB CHECK 约束三处对齐）。
+const CREDIT_RATING_VALUES: [&str; 5] = ["AAA", "AA", "A", "BBB", "BB"];
+
+/// 新建时未填信用等级的默认档位。选 A 而不是最高档：默认值只是「未评级」的占位，
+/// 给 AAA 会让新建供应商看起来都已过最高评级，与实际不符。
+const CREDIT_RATING_DEFAULT: &str = "A";
+
+/// 规范化并校验信用等级：去空白、大写；缺失/空串返回 None。
+/// 非法取值直接 400，不落库（避免出现 'aa'、'AAA ' 这类脏值）。
+fn normalize_credit_rating(input: Option<&str>) -> Result<Option<String>, TopemsError> {
+    let raw = match input {
+        Some(v) if !v.trim().is_empty() => v.trim().to_ascii_uppercase(),
+        _ => return Ok(None),
+    };
+    if !CREDIT_RATING_VALUES.contains(&raw.as_str()) {
+        return Err(TopemsError::ValidationFailed(format!(
+            "无效的信用等级 '{}'，可选值：{}",
+            raw,
+            CREDIT_RATING_VALUES.join(" / ")
+        )));
+    }
+    Ok(Some(raw))
+}
+
 /// 校验 category_code 在字典表中存在且启用；不存在则返回 400。
 /// 若 category_code 为 None（请求没给），直接放行——允许写入但留 NULL，不在 Rust 里硬编码中英文映射。
 async fn validate_category_code(
@@ -450,6 +474,13 @@ pub async fn create_supplier(
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "low".to_string());
 
+    // 信用等级：非法值 400；未填落默认档，避免新建供应商的「信用等级」列长期为空
+    let credit_rating = match normalize_credit_rating(req.credit_rating.as_deref()) {
+        Ok(Some(v)) => v,
+        Ok(None) => CREDIT_RATING_DEFAULT.to_string(),
+        Err(e) => return ApiResponse::from(e),
+    };
+
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         return ApiResponse::from(TopemsError::Internal("缺少请求事务上下文".to_string()));
@@ -503,7 +534,7 @@ pub async fn create_supplier(
     .bind(&req.phone)
     .bind(&req.email)
     .bind(&req.website)
-    .bind(&req.credit_rating)
+    .bind(&credit_rating)
     .bind(&req.bank_name)
     .bind(&req.bank_account)
     .bind(&req.remarks)
@@ -554,6 +585,9 @@ pub async fn create_supplier(
             let mut payload = payload;
             payload.tenant_id = tenant_id;
             spawn_mdm_to_downstream(db, payload, SyncOp::Create);
+            if let Ok(uid) = Uuid::parse_str(&s.id) {
+                defer_searchable_emit(&state, uid);
+            }
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::Internal("创建供应商失败".to_string())),
@@ -614,6 +648,11 @@ pub async fn update_supplier(
             ));
         }
     }
+    // 信用等级：给了就校验（非法 400）；没给/空串表示不改，SQL 侧 COALESCE 保留原值
+    let credit_rating = match normalize_credit_rating(req.credit_rating.as_deref()) {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(e),
+    };
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -651,7 +690,7 @@ pub async fn update_supplier(
              phone = COALESCE($11, phone),
              email = COALESCE($12, email),
              website = COALESCE($13, website),
-             credit_rating = COALESCE($14, credit_rating),
+             credit_rating = COALESCE($14, credit_rating, 'A'),
              bank_name = COALESCE($15, bank_name),
              bank_account = COALESCE($16, bank_account),
              remarks = COALESCE($17, remarks),
@@ -679,7 +718,7 @@ pub async fn update_supplier(
     .bind(req.phone)
     .bind(req.email)
     .bind(req.website)
-    .bind(req.credit_rating)
+    .bind(&credit_rating)
     .bind(req.bank_name)
     .bind(req.bank_account)
     .bind(req.remarks)
@@ -726,11 +765,31 @@ pub async fn update_supplier(
                 tenant_id,
             };
             spawn_mdm_to_downstream(db, payload, SyncOp::Update);
+            if let Ok(uid) = Uuid::parse_str(&s.id) {
+                defer_searchable_emit(&state, uid);
+            }
             api_success(s)
         }
         Ok(None) => ApiResponse::from(TopemsError::NotFound("供应商不存在".to_string())),
         Err(e) => ApiResponse::from(map_write_error(e, "更新供应商")),
     }
+}
+
+
+/// 登记「请求事务提交后」发布供应商可搜索快照事件。
+///
+/// MDM 写路径复用请求级 RLS 事务（中间件在 2xx 后统一提交），因此不能在 handler 内
+/// 直接读快照（此时未提交，读到的是旧行）；用 `defer_post_commit` 把发布推迟到提交成功之后，
+/// 事务回滚/非 2xx 时整队丢弃，不会产生幻影事件。
+fn defer_searchable_emit(state: &AppState, supplier_id: Uuid) {
+    let db = state.system_pool.clone();
+    let publisher = state.event_publisher.clone();
+    topems_shared_auth::middleware::tenant::defer_post_commit(Box::new(move || {
+        Box::pin(async move {
+            crate::modules::searchable_projection::emit_after_commit(&db, &publisher, supplier_id)
+                .await;
+        })
+    }));
 }
 
 /// DELETE /api/master-data/suppliers/:id —— 软删（只置 deleted_at，绝不物理删除）。
@@ -810,12 +869,67 @@ pub async fn delete_supplier(
                 tenant_id,
             };
             spawn_mdm_to_downstream(db, payload, SyncOp::Delete);
+            defer_searchable_emit(&state, id);
             api_success("删除成功".to_string())
         }
         Ok(None) => ApiResponse::from(TopemsError::NotFound("供应商不存在".to_string())),
         Err(e) => {
             tracing::error!("删除供应商失败: {}", e);
             ApiResponse::from(TopemsError::Internal("删除供应商失败".to_string()))
+        }
+    }
+}
+
+#[cfg(test)]
+mod credit_rating_tests {
+    use super::*;
+
+    #[test]
+    fn default_is_a_member_of_values() {
+        assert!(CREDIT_RATING_VALUES.contains(&CREDIT_RATING_DEFAULT));
+        // 默认值必须是中性档：给 AAA 会让未评级供应商看起来已过最高评级
+        assert_eq!(CREDIT_RATING_DEFAULT, "A");
+    }
+
+    #[test]
+    fn missing_or_blank_returns_none() {
+        assert!(normalize_credit_rating(None).unwrap().is_none());
+        assert!(normalize_credit_rating(Some("")).unwrap().is_none());
+        assert!(normalize_credit_rating(Some("   ")).unwrap().is_none());
+    }
+
+    #[test]
+    fn trims_and_upcases_valid_values() {
+        for v in CREDIT_RATING_VALUES {
+            assert_eq!(
+                normalize_credit_rating(Some(v)).unwrap().as_deref(),
+                Some(v)
+            );
+        }
+        assert_eq!(
+            normalize_credit_rating(Some("aaa")).unwrap().as_deref(),
+            Some("AAA")
+        );
+        assert_eq!(
+            normalize_credit_rating(Some(" bb ")).unwrap().as_deref(),
+            Some("BB")
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_values_with_actionable_message() {
+        for bad in ["XYZ", "a+", "AA-", "aaa a"] {
+            let err = normalize_credit_rating(Some(bad)).unwrap_err();
+            match err {
+                TopemsError::ValidationFailed(msg) => {
+                    assert!(msg.contains("无效的信用等级"), "msg={msg}");
+                    // 回显可选值，前端/调用方无需查文档
+                    for v in CREDIT_RATING_VALUES {
+                        assert!(msg.contains(v), "msg 缺少可选值 {v}: {msg}");
+                    }
+                }
+                other => panic!("期望 ValidationFailed，实际 {other:?}"),
+            }
         }
     }
 }

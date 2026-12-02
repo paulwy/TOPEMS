@@ -75,7 +75,9 @@ const bIDashboardRoute: RouteConfigV2<BIDashboardPageProps> = {
   path: BI_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/bi/BIDashboardPage'), 'BIDashboardPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-dashboard'),
+  get title() {
+    return i18n.t('bi.nav.bi-dashboard');
+  },
   titleKey: 'bi.nav.bi-dashboard',
   code: 'bi-dashboard',
   requiredPermissions: ['bi:dashboard:read'],
@@ -88,7 +90,9 @@ const bIAnalyticsRoute: RouteConfigV2<BIAnalyticsPageProps> = {
   path: BI_PATHS.analytics,
   element: lazyWithRetry(() => import('@/components/bi/BIAnalyticsPage'), 'BIAnalyticsPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-analytics'),
+  get title() {
+    return i18n.t('bi.nav.bi-analytics');
+  },
   titleKey: 'bi.nav.bi-analytics',
   code: 'bi-analytics',
   requiredPermissions: ['bi:analytics:read', 'bi:dashboard:read'],
@@ -101,7 +105,9 @@ const bIComparisonRoute: RouteConfigV2<BIComparisonPageProps> = {
   path: BI_PATHS.comparison,
   element: lazyWithRetry(() => import('@/components/bi/BIComparisonPage'), 'BIComparisonPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-comparison'),
+  get title() {
+    return i18n.t('bi.nav.bi-comparison');
+  },
   titleKey: 'bi.nav.bi-comparison',
   code: 'bi-comparison',
   requiredPermissions: ['bi:comparison:read', 'bi:dashboard:read'],
@@ -114,7 +120,9 @@ const bIDataSourceRoute: RouteConfigV2<BIDataSourcePageProps> = {
   path: BI_PATHS.dataSource,
   element: lazyWithRetry(() => import('@/components/bi/BIDataSourcePage'), 'BIDataSourcePage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-data-source'),
+  get title() {
+    return i18n.t('bi.nav.bi-data-source');
+  },
   titleKey: 'bi.nav.bi-data-source',
   code: 'bi-data-source',
   requiredPermissions: ['bi:data_source:read', 'bi:dashboard:read'],
@@ -127,7 +135,9 @@ const datasetRoute: RouteConfigV2<DatasetPageProps> = {
   path: BI_PATHS.dataset,
   element: lazyWithRetry(() => import('@/components/bi/DatasetPage'), 'DatasetPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-dataset'),
+  get title() {
+    return i18n.t('bi.nav.bi-dataset');
+  },
   titleKey: 'bi.nav.bi-dataset',
   code: 'bi-dataset',
   requiredPermissions: ['bi:dataset:read', 'bi:dashboard:read'],
@@ -140,7 +150,9 @@ const bIReportRoute: RouteConfigV2<BIReportPageProps> = {
   path: BI_PATHS.report,
   element: lazyWithRetry(() => import('@/components/bi/BIReportPage'), 'BIReportPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-report'),
+  get title() {
+    return i18n.t('bi.nav.bi-report');
+  },
   titleKey: 'bi.nav.bi-report',
   code: 'bi-report',
   requiredPermissions: ['bi:report:read', 'bi:dashboard:read'],
@@ -156,7 +168,9 @@ const bIVisualizationRoute: RouteConfigV2<BIVisualizationPageProps> = {
     'BIVisualizationPage'
   ),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-visualization'),
+  get title() {
+    return i18n.t('bi.nav.bi-visualization');
+  },
   titleKey: 'bi.nav.bi-visualization',
   code: 'bi-visualization',
   requiredPermissions: ['bi:visualization:read', 'bi:dashboard:read'],
@@ -169,7 +183,9 @@ const reportBuilderRoute: RouteConfigV2<ReportBuilderPageProps> = {
   path: BI_PATHS.reportBuilder,
   element: lazyWithRetry(() => import('@/components/bi/ReportBuilderPage'), 'ReportBuilderPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-report-builder'),
+  get title() {
+    return i18n.t('bi.nav.bi-report-builder');
+  },
   titleKey: 'bi.nav.bi-report-builder',
   code: 'bi-report-builder',
   requiredPermissions: ['bi:report:write'],
@@ -182,7 +198,9 @@ const biPermissionRoute: RouteConfigV2<BiPermissionPageProps> = {
   path: BI_PATHS.permission,
   element: lazyWithRetry(() => import('@/components/bi/BiPermissionPage'), 'BiPermissionPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-permission'),
+  get title() {
+    return i18n.t('bi.nav.bi-permission');
+  },
   titleKey: 'bi.nav.bi-permission',
   code: 'bi-permission',
   requiredPermissions: ['bi:dashboard:admin'],
@@ -195,7 +213,9 @@ const biIndexRoute: RouteConfigV2<BiIndexPageProps> = {
   path: BI_PATHS.index,
   element: lazyWithRetry(() => import('@/components/bi/BiIndexPage'), 'BiIndexPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-index'),
+  get title() {
+    return i18n.t('bi.nav.bi-index');
+  },
   titleKey: 'bi.nav.bi-index',
   code: 'bi-index',
   requiredPermissions: ['bi:index:read', 'bi:dashboard:read'],
@@ -208,7 +228,9 @@ const bIModuleDetailRoute: RouteConfigV2<BIModuleDetailPageProps> = {
   path: BI_PATHS.moduleDetail,
   element: lazyWithRetry(() => import('@/components/bi/BIModuleDetailPage'), 'BIModuleDetailPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-module-detail'),
+  get title() {
+    return i18n.t('bi.nav.bi-module-detail');
+  },
   titleKey: 'bi.nav.bi-module-detail',
   code: 'bi-module-detail',
   requiredPermissions: ['bi:dashboard:read'],
@@ -221,7 +243,9 @@ const dataAnalysisRoute: RouteConfigV2<DataAnalysisPageProps> = {
   path: BI_PATHS.dataAnalysis,
   element: lazyWithRetry(() => import('@/components/bi/DataAnalysisPage'), 'DataAnalysisPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-data-analysis'),
+  get title() {
+    return i18n.t('bi.nav.bi-data-analysis');
+  },
   titleKey: 'bi.nav.bi-data-analysis',
   code: 'bi-data-analysis',
   requiredPermissions: ['bi:analytics:read', 'bi:dashboard:read'],
@@ -234,7 +258,9 @@ const gisRoute: RouteConfigV2<GisPageProps> = {
   path: BI_PATHS.gis,
   element: lazyWithRetry(() => import('@/components/bi/GisPage'), 'GisPage'),
   module: 'bi',
-  title: i18n.t('bi.nav.bi-gis'),
+  get title() {
+    return i18n.t('bi.nav.bi-gis');
+  },
   titleKey: 'bi.nav.bi-gis',
   code: 'bi-gis',
   requiredPermissions: ['bi:gis:read', 'bi:dashboard:read'],
@@ -246,7 +272,9 @@ const gisRoute: RouteConfigV2<GisPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const biModuleConfig: RouteModuleConfig = {
   code: 'bi',
-  name: i18n.t('shared.config.bi_name'),
+  get name() {
+    return i18n.t('shared.config.bi_name');
+  },
   nameKey: 'shared.config.bi_name',
   icon: 'BarChart3',
   path: BI_PATHS.root,
@@ -256,7 +284,9 @@ export const biModuleConfig: RouteModuleConfig = {
   // 审计 P2 PARTIAL(bi L99) 核销：后端存在（svc/analytics 152 端点），frontendOnly 过时修正为 false
   frontendOnly: false,
   order: 9,
-  description: i18n.t('bi.nav.module_name_desc'),
+  get description() {
+    return i18n.t('bi.nav.module_name_desc');
+  },
   permission: 'bi:dashboard:read',
   routes: [
     bIDashboardRoute,
@@ -278,7 +308,9 @@ export const biModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const biNavConfig: ModuleNavConfig = {
   code: 'bi',
-  name: i18n.t('bi.nav.module_name'),
+  get name() {
+    return i18n.t('bi.nav.module_name');
+  },
   nameKey: 'bi.nav.module_name',
   icon: 'BarChart3',
   path: BI_PATHS.root,
@@ -287,11 +319,15 @@ export const biNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 9,
-  description: i18n.t('bi.nav.module_name_desc'),
+  get description() {
+    return i18n.t('bi.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'bi-dashboard',
-      label: i18n.t('bi.nav.bi-dashboard'),
+      get label() {
+        return i18n.t('bi.nav.bi-dashboard');
+      },
       labelKey: 'bi.nav.bi-dashboard',
       icon: 'LayoutDashboard',
       path: BI_PATHS.dashboard,
@@ -299,11 +335,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('bi.nav.bi-dashboard_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-dashboard_desc');
+      },
     },
     {
       code: 'bi-analytics',
-      label: i18n.t('bi.nav.bi-analytics'),
+      get label() {
+        return i18n.t('bi.nav.bi-analytics');
+      },
       labelKey: 'bi.nav.bi-analytics',
       icon: 'TrendingUp',
       path: BI_PATHS.analytics,
@@ -311,11 +351,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('bi.nav.bi-analytics_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-analytics_desc');
+      },
     },
     {
       code: 'bi-comparison',
-      label: i18n.t('bi.nav.bi-comparison'),
+      get label() {
+        return i18n.t('bi.nav.bi-comparison');
+      },
       labelKey: 'bi.nav.bi-comparison',
       icon: 'GitCompare',
       path: BI_PATHS.comparison,
@@ -323,11 +367,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-comparison_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-comparison_desc');
+      },
     },
     {
       code: 'bi-data-source',
-      label: i18n.t('bi.nav.bi-data-source'),
+      get label() {
+        return i18n.t('bi.nav.bi-data-source');
+      },
       labelKey: 'bi.nav.bi-data-source',
       icon: 'Database',
       path: BI_PATHS.dataSource,
@@ -335,11 +383,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-data-source_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-data-source_desc');
+      },
     },
     {
       code: 'bi-dataset',
-      label: i18n.t('bi.nav.bi-dataset'),
+      get label() {
+        return i18n.t('bi.nav.bi-dataset');
+      },
       labelKey: 'bi.nav.bi-dataset',
       icon: 'Table',
       path: BI_PATHS.dataset,
@@ -347,11 +399,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-dataset_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-dataset_desc');
+      },
     },
     {
       code: 'bi-report',
-      label: i18n.t('bi.nav.bi-report'),
+      get label() {
+        return i18n.t('bi.nav.bi-report');
+      },
       labelKey: 'bi.nav.bi-report',
       icon: 'FileSpreadsheet',
       path: BI_PATHS.report,
@@ -359,22 +415,30 @@ export const biNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInTabs: true,
-      description: i18n.t('bi.nav.bi-report_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-report_desc');
+      },
     },
     {
       code: 'bi-visualization',
-      label: i18n.t('bi.nav.bi-visualization'),
+      get label() {
+        return i18n.t('bi.nav.bi-visualization');
+      },
       labelKey: 'bi.nav.bi-visualization',
       icon: 'PieChart',
       path: BI_PATHS.visualization,
       permission: 'bi:visualization:read',
       order: 4,
       group: 'analytics',
-      description: i18n.t('bi.nav.bi-visualization_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-visualization_desc');
+      },
     },
     {
       code: 'bi-report-builder',
-      label: i18n.t('bi.nav.bi-report-builder'),
+      get label() {
+        return i18n.t('bi.nav.bi-report-builder');
+      },
       labelKey: 'bi.nav.bi-report-builder',
       icon: 'Wand2',
       path: BI_PATHS.reportBuilder,
@@ -382,11 +446,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-report-builder_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-report-builder_desc');
+      },
     },
     {
       code: 'bi-permission',
-      label: i18n.t('bi.nav.bi-permission'),
+      get label() {
+        return i18n.t('bi.nav.bi-permission');
+      },
       labelKey: 'bi.nav.bi-permission',
       icon: 'Lock',
       path: BI_PATHS.permission,
@@ -394,11 +462,15 @@ export const biNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-permission_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-permission_desc');
+      },
     },
     {
       code: 'bi-index',
-      label: i18n.t('bi.nav.bi-index'),
+      get label() {
+        return i18n.t('bi.nav.bi-index');
+      },
       labelKey: 'bi.nav.bi-index',
       icon: 'Target',
       path: BI_PATHS.index,
@@ -406,29 +478,39 @@ export const biNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('bi.nav.bi-index_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-index_desc');
+      },
     },
     {
       code: 'bi-gis',
-      label: i18n.t('bi.nav.bi-gis'),
+      get label() {
+        return i18n.t('bi.nav.bi-gis');
+      },
       labelKey: 'bi.nav.bi-gis',
       icon: 'Map',
       path: BI_PATHS.gis,
       permission: 'bi:gis:read',
       order: 6,
       group: 'analytics',
-      description: i18n.t('bi.nav.bi-gis_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-gis_desc');
+      },
     },
     {
       code: 'bi-data-analysis',
-      label: i18n.t('bi.nav.bi-data-analysis'),
+      get label() {
+        return i18n.t('bi.nav.bi-data-analysis');
+      },
       labelKey: 'bi.nav.bi-data-analysis',
       icon: 'LineChart',
       path: BI_PATHS.dataAnalysis,
       permission: 'bi:analytics:read',
       order: 7,
       group: 'analytics',
-      description: i18n.t('bi.nav.bi-data-analysis_desc'),
+      get description() {
+        return i18n.t('bi.nav.bi-data-analysis_desc');
+      },
     },
   ],
 };

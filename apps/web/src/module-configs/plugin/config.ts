@@ -35,7 +35,9 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: PLUGIN_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/plugin/DashboardPage'), 'DashboardPage'),
   module: 'plugin',
-  title: i18n.t('plugin.nav.plugin-dashboard'),
+  get title() {
+    return i18n.t('plugin.nav.plugin-dashboard');
+  },
   titleKey: 'plugin.nav.plugin-dashboard',
   code: 'plugin-registry-dashboard',
   requiredPermissions: ['plugin-registry:dashboard:read'],
@@ -51,7 +53,9 @@ const pluginMarketplaceRoute: RouteConfigV2<PluginMarketplacePageProps> = {
     'PluginMarketplacePage'
   ),
   module: 'plugin',
-  title: i18n.t('plugin.nav.plugin-marketplace'),
+  get title() {
+    return i18n.t('plugin.nav.plugin-marketplace');
+  },
   titleKey: 'plugin.nav.plugin-marketplace',
   code: 'plugin-registry-marketplace',
   // P4-D: 浏览市场无需权限
@@ -65,7 +69,9 @@ const pluginUploadRoute: RouteConfigV2<PluginUploadPageProps> = {
   path: PLUGIN_PATHS.upload,
   element: lazyWithRetry(() => import('@/components/plugin/PluginUploadPage'), 'PluginUploadPage'),
   module: 'plugin',
-  title: i18n.t('plugin.nav.plugin-upload'),
+  get title() {
+    return i18n.t('plugin.nav.plugin-upload');
+  },
   titleKey: 'plugin.nav.plugin-upload',
   code: 'plugin-registry-upload',
   // 写操作保留 admin 权限
@@ -79,7 +85,9 @@ const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
   path: PLUGIN_PATHS.detail,
   element: lazyWithRetry(() => import('@/components/plugin/PluginDetailPage'), 'PluginDetailPage'),
   module: 'plugin',
-  title: i18n.t('plugin.nav.plugin-detail'),
+  get title() {
+    return i18n.t('plugin.nav.plugin-detail');
+  },
   titleKey: 'plugin.nav.plugin-detail',
   code: 'plugin-registry-detail',
   requiredPermissions: [],
@@ -91,7 +99,9 @@ const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const pluginModuleConfig: RouteModuleConfig = {
   code: 'plugin',
-  name: i18n.t('shared.config.plugin_name'),
+  get name() {
+    return i18n.t('shared.config.plugin_name');
+  },
   nameKey: 'shared.config.plugin_name',
   icon: 'Puzzle',
   path: PLUGIN_PATHS.root,
@@ -99,7 +109,9 @@ export const pluginModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 21,
-  description: i18n.t('plugin.nav.module_name_desc'),
+  get description() {
+    return i18n.t('plugin.nav.module_name_desc');
+  },
   // P4-D: 权限降级 — 扩展市场对所有已登录用户可见
   // 仅管理操作（上传/发布）仍需 admin 权限
   permission: undefined,
@@ -109,7 +121,9 @@ export const pluginModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const pluginNavConfig: ModuleNavConfig = {
   code: 'plugin',
-  name: i18n.t('plugin.nav.module_name'),
+  get name() {
+    return i18n.t('plugin.nav.module_name');
+  },
   nameKey: 'plugin.nav.module_name',
   icon: 'Puzzle',
   path: PLUGIN_PATHS.root,
@@ -119,7 +133,9 @@ export const pluginNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 21,
-  description: i18n.t('plugin.nav.module_name_desc'),
+  get description() {
+    return i18n.t('plugin.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'plugin-registry-dashboard',
@@ -131,7 +147,9 @@ export const pluginNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('plugin.nav.plugin-dashboard_desc'),
+      get description() {
+        return i18n.t('plugin.nav.plugin-dashboard_desc');
+      },
     },
     {
       code: 'plugin-registry-marketplace',
@@ -143,7 +161,9 @@ export const pluginNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInTabs: true,
-      description: i18n.t('plugin.nav.plugin-marketplace_desc'),
+      get description() {
+        return i18n.t('plugin.nav.plugin-marketplace_desc');
+      },
     },
     {
       code: 'plugin-registry-upload',
@@ -156,7 +176,9 @@ export const pluginNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInTabs: true,
-      description: i18n.t('plugin.nav.plugin-upload_desc'),
+      get description() {
+        return i18n.t('plugin.nav.plugin-upload_desc');
+      },
     },
   ],
 };

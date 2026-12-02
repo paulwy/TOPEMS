@@ -51,7 +51,9 @@ const notificationDashboardRoute: RouteConfigV2<NotificationDashboardPageProps> 
   ),
   module: 'notification',
   code: 'notification-dashboard',
-  title: i18n.t('notification.nav.notification-dashboard'),
+  get title() {
+    return i18n.t('notification.nav.notification-dashboard');
+  },
   titleKey: 'notification.nav.notification-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -67,7 +69,9 @@ const notificationListRoute: RouteConfigV2<NotificationListPageProps> = {
   ),
   module: 'notification',
   code: 'notification-list',
-  title: i18n.t('notification.nav.notification-list'),
+  get title() {
+    return i18n.t('notification.nav.notification-list');
+  },
   titleKey: 'notification.nav.notification-list',
   template: 'list',
   group: 'setting',
@@ -83,7 +87,9 @@ const notificationArchiveRoute: RouteConfigV2<NotificationArchivePageProps> = {
   ),
   module: 'notification',
   code: 'notification-archive',
-  title: i18n.t('notification.nav.notification-archive'),
+  get title() {
+    return i18n.t('notification.nav.notification-archive');
+  },
   titleKey: 'notification.nav.notification-archive',
   template: 'list',
   group: 'setting',
@@ -99,7 +105,9 @@ const notificationDetailRoute: RouteConfigV2<NotificationDetailPageProps> = {
   ),
   module: 'notification',
   code: 'notification-detail',
-  title: i18n.t('notification.nav.notification-detail'),
+  get title() {
+    return i18n.t('notification.nav.notification-detail');
+  },
   titleKey: 'notification.nav.notification-detail',
   template: 'detail',
   group: 'business',
@@ -140,7 +148,9 @@ const notificationCenterRoute: RouteConfigV2<NotificationCenterPageProps> = {
   ),
   module: 'notification',
   code: 'notification-center',
-  title: i18n.t('notification.nav.notification-center'),
+  get title() {
+    return i18n.t('notification.nav.notification-center');
+  },
   titleKey: 'notification.nav.notification-center',
   template: 'list',
   group: 'setting',
@@ -156,7 +166,9 @@ const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
   ),
   module: 'notification',
   code: 'notification-statistics',
-  title: i18n.t('notification.nav.notification-statistics'),
+  get title() {
+    return i18n.t('notification.nav.notification-statistics');
+  },
   titleKey: 'notification.nav.notification-statistics',
   template: 'stats',
   group: 'analytics',
@@ -173,7 +185,9 @@ const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
 // ---- 第二部分：路由配置 ----
 export const notificationModuleConfig: RouteModuleConfig = {
   code: 'notification',
-  name: i18n.t('shared.config.notification_name'),
+  get name() {
+    return i18n.t('shared.config.notification_name');
+  },
   nameKey: 'shared.config.notification_name',
   icon: 'Bell',
   path: NOTIFICATION_PATHS.root,
@@ -181,7 +195,9 @@ export const notificationModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 3,
-  description: i18n.t('notification.nav.module_name_desc'),
+  get description() {
+    return i18n.t('notification.nav.module_name_desc');
+  },
   permission: 'notification:dashboard:read',
   routes: [
     notificationDashboardRoute,
@@ -198,7 +214,9 @@ export const notificationModuleConfig: RouteModuleConfig = {
 // ---- 第三部分：导航配置 ----
 export const notificationNavConfig: ModuleNavConfig = {
   code: 'notification',
-  name: i18n.t('notification.nav.module_name'),
+  get name() {
+    return i18n.t('notification.nav.module_name');
+  },
   nameKey: 'notification.nav.module_name',
   icon: 'Bell',
   path: NOTIFICATION_PATHS.root,
@@ -207,11 +225,15 @@ export const notificationNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 3,
-  description: i18n.t('notification.nav.module_name_desc'),
+  get description() {
+    return i18n.t('notification.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'notification-dashboard',
-      label: i18n.t('notification.nav.notification-dashboard'),
+      get label() {
+        return i18n.t('notification.nav.notification-dashboard');
+      },
       labelKey: 'notification.nav.notification-dashboard',
       icon: 'LayoutDashboard',
       path: NOTIFICATION_PATHS.dashboard,
@@ -219,11 +241,15 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('notification.nav.notification-dashboard_desc'),
+      get description() {
+        return i18n.t('notification.nav.notification-dashboard_desc');
+      },
     },
     {
       code: 'notification-list',
-      label: i18n.t('notification.nav.notification-list'),
+      get label() {
+        return i18n.t('notification.nav.notification-list');
+      },
       labelKey: 'notification.nav.notification-list',
       icon: 'ScrollText',
       path: NOTIFICATION_PATHS.list,
@@ -231,11 +257,15 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInTabs: true,
-      description: i18n.t('notification.nav.notification-list_desc'),
+      get description() {
+        return i18n.t('notification.nav.notification-list_desc');
+      },
     },
     {
       code: 'notification-archive',
-      label: i18n.t('notification.nav.notification-archive'),
+      get label() {
+        return i18n.t('notification.nav.notification-archive');
+      },
       labelKey: 'notification.nav.notification-archive',
       icon: 'Archive',
       path: NOTIFICATION_PATHS.archive,
@@ -243,22 +273,30 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      description: i18n.t('notification.nav.notification-archive_desc'),
+      get description() {
+        return i18n.t('notification.nav.notification-archive_desc');
+      },
     },
     {
       code: 'notification-center',
-      label: i18n.t('notification.nav.notification-center'),
+      get label() {
+        return i18n.t('notification.nav.notification-center');
+      },
       labelKey: 'notification.nav.notification-center',
       icon: 'Bell',
       path: NOTIFICATION_PATHS.center,
       permission: 'notification:dashboard:read',
       order: 3,
       group: 'setting',
-      description: i18n.t('notification.nav.notification-center_desc'),
+      get description() {
+        return i18n.t('notification.nav.notification-center_desc');
+      },
     },
     {
       code: 'notification-statistics',
-      label: i18n.t('notification.nav.notification-statistics'),
+      get label() {
+        return i18n.t('notification.nav.notification-statistics');
+      },
       labelKey: 'notification.nav.notification-statistics',
       icon: 'BarChart3',
       path: NOTIFICATION_PATHS.statistics,
@@ -266,7 +304,9 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      description: i18n.t('notification.nav.notification-statistics_desc'),
+      get description() {
+        return i18n.t('notification.nav.notification-statistics_desc');
+      },
     },
   ],
 };

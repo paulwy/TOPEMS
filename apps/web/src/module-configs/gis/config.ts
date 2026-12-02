@@ -30,7 +30,9 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: GIS_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/gis/DashboardPage'), 'DashboardPage'),
   module: 'gis',
-  title: i18n.t('gis.nav.gis-dashboard'),
+  get title() {
+    return i18n.t('gis.nav.gis-dashboard');
+  },
   titleKey: 'gis.nav.gis-dashboard',
   code: 'gis-dashboard',
   requiredPermissions: ['gis:dashboard:read'],
@@ -43,7 +45,9 @@ const gisMapRoute: RouteConfigV2<GisMapPageProps> = {
   path: GIS_PATHS.map,
   element: lazyWithRetry(() => import('@/components/gis/index'), 'GisMapPage'),
   module: 'gis',
-  title: i18n.t('gis.nav.gis-map'),
+  get title() {
+    return i18n.t('gis.nav.gis-map');
+  },
   titleKey: 'gis.nav.gis-map',
   code: 'gis-map',
   requiredPermissions: ['gis:map:read', 'gis:dashboard:read'],
@@ -56,7 +60,9 @@ const gisTrackingRoute: RouteConfigV2<GisTrackingPageProps> = {
   path: GIS_PATHS.tracking,
   element: lazyWithRetry(() => import('@/components/gis/GisTrackingPage'), 'GisTrackingPage'),
   module: 'gis',
-  title: i18n.t('gis.nav.gis-tracking'),
+  get title() {
+    return i18n.t('gis.nav.gis-tracking');
+  },
   titleKey: 'gis.nav.gis-tracking',
   code: 'gis-tracking',
   requiredPermissions: ['gis:tracking:read', 'gis:dashboard:read'],
@@ -69,7 +75,9 @@ const gisFenceRoute: RouteConfigV2<GisFencePageProps> = {
   path: GIS_PATHS.fence,
   element: lazyWithRetry(() => import('@/components/gis/GisFencePage'), 'GisFencePage'),
   module: 'gis',
-  title: i18n.t('gis.nav.gis-fence'),
+  get title() {
+    return i18n.t('gis.nav.gis-fence');
+  },
   titleKey: 'gis.nav.gis-fence',
   code: 'gis-fence',
   requiredPermissions: ['gis:fence:read', 'gis:dashboard:read'],
@@ -81,7 +89,9 @@ const gisFenceRoute: RouteConfigV2<GisFencePageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const gisModuleConfig: RouteModuleConfig = {
   code: 'gis',
-  name: i18n.t('shared.config.gis_name'),
+  get name() {
+    return i18n.t('shared.config.gis_name');
+  },
   nameKey: 'shared.config.gis_name',
   icon: 'Map',
   path: GIS_PATHS.root,
@@ -89,7 +99,9 @@ export const gisModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 12,
-  description: i18n.t('gis.nav.module_name_desc'),
+  get description() {
+    return i18n.t('gis.nav.module_name_desc');
+  },
   permission: 'gis:dashboard:read',
   routes: [
     dashboardRoute,
@@ -101,7 +113,9 @@ export const gisModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/gis/DevicePage'), 'DevicePage'),
       module: 'gis',
       code: 'gis-devices',
-      title: i18n.t('gis.nav.gis-devices'),
+      get title() {
+        return i18n.t('gis.nav.gis-devices');
+      },
       titleKey: 'gis.nav.gis-devices',
       template: 'list',
       group: 'master',
@@ -114,7 +128,9 @@ export const gisModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const gisNavConfig: ModuleNavConfig = {
   code: 'gis',
-  name: i18n.t('gis.nav.module_name'),
+  get name() {
+    return i18n.t('gis.nav.module_name');
+  },
   nameKey: 'gis.nav.module_name',
   icon: 'Map',
   path: GIS_PATHS.root,
@@ -123,11 +139,15 @@ export const gisNavConfig: ModuleNavConfig = {
   suite: 'platform',
   status: 'online',
   order: 12,
-  description: i18n.t('gis.nav.module_name_desc'),
+  get description() {
+    return i18n.t('gis.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'gis-dashboard',
-      label: i18n.t('gis.nav.gis-dashboard'),
+      get label() {
+        return i18n.t('gis.nav.gis-dashboard');
+      },
       labelKey: 'gis.nav.gis-dashboard',
       icon: 'LayoutDashboard',
       path: GIS_PATHS.dashboard,
@@ -135,11 +155,15 @@ export const gisNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('gis.nav.gis-dashboard_desc'),
+      get description() {
+        return i18n.t('gis.nav.gis-dashboard_desc');
+      },
     },
     {
       code: 'gis-map',
-      label: i18n.t('gis.nav.gis-map'),
+      get label() {
+        return i18n.t('gis.nav.gis-map');
+      },
       labelKey: 'gis.nav.gis-map',
       icon: 'MapPin',
       path: GIS_PATHS.map,
@@ -147,11 +171,15 @@ export const gisNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('gis.nav.gis-map_desc'),
+      get description() {
+        return i18n.t('gis.nav.gis-map_desc');
+      },
     },
     {
       code: 'gis-tracking',
-      label: i18n.t('gis.nav.gis-tracking'),
+      get label() {
+        return i18n.t('gis.nav.gis-tracking');
+      },
       labelKey: 'gis.nav.gis-tracking',
       icon: 'Navigation',
       path: GIS_PATHS.tracking,
@@ -159,22 +187,30 @@ export const gisNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('gis.nav.gis-tracking_desc'),
+      get description() {
+        return i18n.t('gis.nav.gis-tracking_desc');
+      },
     },
     {
       code: 'gis-fence',
-      label: i18n.t('gis.nav.gis-fence'),
+      get label() {
+        return i18n.t('gis.nav.gis-fence');
+      },
       labelKey: 'gis.nav.gis-fence',
       icon: 'MapPin',
       path: GIS_PATHS.fence,
       permission: 'gis:fence:read',
       order: 3,
       group: 'process',
-      description: i18n.t('gis.nav.gis-fence_desc'),
+      get description() {
+        return i18n.t('gis.nav.gis-fence_desc');
+      },
     },
     {
       code: 'gis-devices',
-      label: i18n.t('gis.nav.gis-devices'),
+      get label() {
+        return i18n.t('gis.nav.gis-devices');
+      },
       labelKey: 'gis.nav.gis-devices',
       icon: 'MapPin',
       path: GIS_PATHS.devices,
@@ -182,7 +218,9 @@ export const gisNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'master',
       showInSidebar: false,
-      description: i18n.t('gis.nav.gis-devices_desc'),
+      get description() {
+        return i18n.t('gis.nav.gis-devices_desc');
+      },
     },
   ],
 };

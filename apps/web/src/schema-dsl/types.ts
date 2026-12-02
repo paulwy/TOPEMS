@@ -48,6 +48,13 @@ export interface DynamicOptionConfig {
   queryKey?: string[];
   /** 依赖项（依赖变化时自动重新加载） */
   dependencies?: string[];
+  /**
+   * 选项来源的字典 key（如 'supplierCategory'）。
+   * 配置后，选项加载完成会自动写入 useDictionary 的同步缓存，
+   * 使同名字段的 renderCell 里 getNameZhSync 能拿到中文名，
+   * 否则列表只会显示原始 code。
+   */
+  dictionaryKey?: string;
 }
 
 /** 字段级格式化器 */

@@ -29,6 +29,7 @@ pub mod dict;
 // P2-11: 公共主数据域（物料目录 / UOM / 样品）
 pub mod master_data;
 // 供应商权威主数据（master_data.mdm_suppliers，scm/srm 汇入去重后的权威表，本批起完整 CRUD）
+pub mod searchable_projection;
 pub mod supplier_master;
 // 供应商双向同步管道 —— mdm → scm/srm 下游写（后台异步，失败落死信）
 pub mod supplier_sync;
@@ -811,6 +812,11 @@ pub fn create_routes() -> Router<AppState> {
         .route(
             "/suppliers",
             get(supplier_master::list_suppliers).post(supplier_master::create_supplier),
+        )
+        // 内部检索回填入口：全量供应商快照（供 search 启动对账，需普通认证 + 零租户头）
+        .route(
+            "/internal/searchable-snapshot",
+            get(searchable_projection::searchable_snapshot),
         )
         .route(
             "/suppliers/{id}",

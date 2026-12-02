@@ -24,7 +24,9 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: IM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/im/DashboardPage'), 'DashboardPage'),
   module: 'im',
-  title: i18n.t('im.nav.im-dashboard'),
+  get title() {
+    return i18n.t('im.nav.im-dashboard');
+  },
   titleKey: 'im.nav.im-dashboard',
   code: 'im-dashboard',
   requiredPermissions: ['im:dashboard:read'],
@@ -50,7 +52,9 @@ const mailRoute: RouteConfigV2<MailPageProps> = {
   path: IM_PATHS.mail,
   element: lazyWithRetry(() => import('@/components/im/MailPage'), 'MailPage'),
   module: 'im',
-  title: i18n.t('im.nav.im-mail'),
+  get title() {
+    return i18n.t('im.nav.im-mail');
+  },
   titleKey: 'im.nav.im-mail',
   code: 'im-mail',
   requiredPermissions: ['im:mail:read', 'im:mail:read'],
@@ -62,7 +66,9 @@ const mailRoute: RouteConfigV2<MailPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const imModuleConfig: RouteModuleConfig = {
   code: 'im',
-  name: i18n.t('shared.config.im_name'),
+  get name() {
+    return i18n.t('shared.config.im_name');
+  },
   nameKey: 'shared.config.im_name',
   icon: 'MessageSquare',
   path: IM_PATHS.root,
@@ -75,7 +81,9 @@ export const imModuleConfig: RouteModuleConfig = {
   // 聊天界面未做——这是页面覆盖问题，不是"无后端"。
   frontendOnly: false,
   order: 22,
-  description: i18n.t('im.nav.module_name_desc'),
+  get description() {
+    return i18n.t('im.nav.module_name_desc');
+  },
   permission: 'im:mail:read',
   routes: [dashboardRoute, chatRoute, mailRoute],
 };
@@ -83,7 +91,9 @@ export const imModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const imNavConfig: ModuleNavConfig = {
   code: 'im',
-  name: i18n.t('im.nav.module_name'),
+  get name() {
+    return i18n.t('im.nav.module_name');
+  },
   nameKey: 'im.nav.module_name',
   icon: 'MessageSquare',
   path: IM_PATHS.root,
@@ -92,11 +102,15 @@ export const imNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 22,
-  description: i18n.t('im.nav.module_name_desc'),
+  get description() {
+    return i18n.t('im.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'im-dashboard',
-      label: i18n.t('im.nav.im-dashboard'),
+      get label() {
+        return i18n.t('im.nav.im-dashboard');
+      },
       labelKey: 'im.nav.im-dashboard',
       icon: 'LayoutDashboard',
       path: IM_PATHS.dashboard,
@@ -104,7 +118,9 @@ export const imNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      description: i18n.t('im.nav.im-dashboard_desc'),
+      get description() {
+        return i18n.t('im.nav.im-dashboard_desc');
+      },
     },
     {
       code: 'im-chat',
@@ -120,7 +136,9 @@ export const imNavConfig: ModuleNavConfig = {
     },
     {
       code: 'im-mail',
-      label: i18n.t('im.nav.im-mail'),
+      get label() {
+        return i18n.t('im.nav.im-mail');
+      },
       labelKey: 'im.nav.im-mail',
       icon: 'Mail',
       path: IM_PATHS.mail,
@@ -128,7 +146,9 @@ export const imNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'business',
       showInTabs: true,
-      description: i18n.t('im.nav.im-mail_desc'),
+      get description() {
+        return i18n.t('im.nav.im-mail_desc');
+      },
     },
   ],
 };

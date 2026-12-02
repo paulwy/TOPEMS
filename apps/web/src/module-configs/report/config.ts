@@ -38,7 +38,9 @@ const reportDashboardRoute: RouteConfigV2<ReportDashboardPageProps> = {
   path: REPORT_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/report/ReportPage'), 'ReportPage'),
   module: 'report',
-  title: i18n.t('report.nav.report-dashboard'),
+  get title() {
+    return i18n.t('report.nav.report-dashboard');
+  },
   titleKey: 'report.nav.report-dashboard',
   code: 'report-dashboard',
   requiredPermissions: ['report:dashboard:read'],
@@ -51,7 +53,9 @@ const reportListRoute: RouteConfigV2<ReportListPageProps> = {
   path: REPORT_PATHS.list,
   element: lazyWithRetry(() => import('@/components/report/ReportListPage'), 'ReportListPage'),
   module: 'report',
-  title: i18n.t('report.nav.report-list'),
+  get title() {
+    return i18n.t('report.nav.report-list');
+  },
   titleKey: 'report.nav.report-list',
   code: 'report-list',
   requiredPermissions: ['report:dashboard:read'],
@@ -64,7 +68,9 @@ const reportViewerRoute = {
   path: REPORT_PATHS.viewer,
   element: lazyWithRetry(() => import('@/components/report/ReportViewer'), 'ReportViewer'),
   module: 'report',
-  title: i18n.t('report.nav.report-viewer'),
+  get title() {
+    return i18n.t('report.nav.report-viewer');
+  },
   titleKey: 'report.nav.report-viewer',
   code: 'report-viewer',
   requiredPermissions: ['report:dashboard:read'],
@@ -84,7 +90,9 @@ const reportRoutes: RouteConfigV2[] = [
       'ReportDesignPage'
     ),
     module: 'report',
-    title: i18n.t('report.nav.report-design'),
+    get title() {
+      return i18n.t('report.nav.report-design');
+    },
     titleKey: 'report.nav.report-design',
     code: 'report-design',
     requiredPermissions: ['report:design:write'],
@@ -99,7 +107,9 @@ const reportRoutes: RouteConfigV2[] = [
       'ReportBuilderPage'
     ),
     module: 'report',
-    title: i18n.t('report.nav.report-builder'),
+    get title() {
+      return i18n.t('report.nav.report-builder');
+    },
     titleKey: 'report.nav.report-builder',
     code: 'report-builder',
     requiredPermissions: ['report:builder:write'],
@@ -114,7 +124,9 @@ const reportRoutes: RouteConfigV2[] = [
       'ReportSchedulePage'
     ),
     module: 'report',
-    title: i18n.t('report.nav.report-schedule'),
+    get title() {
+      return i18n.t('report.nav.report-schedule');
+    },
     titleKey: 'report.nav.report-schedule',
     code: 'report-schedule',
     requiredPermissions: ['report:schedule:read', 'report:dashboard:read'],
@@ -129,7 +141,9 @@ const reportRoutes: RouteConfigV2[] = [
       'ReportSubscriptionPage'
     ),
     module: 'report',
-    title: i18n.t('report.nav.report-subscription'),
+    get title() {
+      return i18n.t('report.nav.report-subscription');
+    },
     titleKey: 'report.nav.report-subscription',
     code: 'report-subscription',
     requiredPermissions: ['report:subscription:read', 'report:dashboard:read'],
@@ -144,7 +158,9 @@ const reportRoutes: RouteConfigV2[] = [
       'TemplateManagementPage'
     ),
     module: 'report',
-    title: i18n.t('report.nav.report-template'),
+    get title() {
+      return i18n.t('report.nav.report-template');
+    },
     titleKey: 'report.nav.report-template',
     code: 'report-template',
     requiredPermissions: ['report:template:read', 'report:dashboard:read'],
@@ -163,7 +179,9 @@ const reportRoutes: RouteConfigV2[] = [
     path: REPORT_PATHS.report,
     element: createElement(Navigate, { to: '/bi/report', replace: true }),
     module: 'report',
-    title: i18n.t('report.nav.report-report'),
+    get title() {
+      return i18n.t('report.nav.report-report');
+    },
     titleKey: 'report.nav.report-report',
     code: 'report-report',
     requiredPermissions: ['report:dashboard:read'],
@@ -175,7 +193,9 @@ const reportRoutes: RouteConfigV2[] = [
 
 export const reportModuleConfig: RouteModuleConfig = {
   code: 'report',
-  name: i18n.t('shared.config.report_name'),
+  get name() {
+    return i18n.t('shared.config.report_name');
+  },
   nameKey: 'shared.config.report_name',
   icon: 'FileSpreadsheet',
   path: REPORT_PATHS.root,
@@ -183,7 +203,9 @@ export const reportModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 6,
-  description: i18n.t('report.nav.module_name_desc'),
+  get description() {
+    return i18n.t('report.nav.module_name_desc');
+  },
   permission: 'report:dashboard:read',
   routes: reportRoutes,
 };
@@ -191,7 +213,9 @@ export const reportModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const reportNavConfig: ModuleNavConfig = {
   code: 'report',
-  name: i18n.t('report.nav.module_name'),
+  get name() {
+    return i18n.t('report.nav.module_name');
+  },
   nameKey: 'report.nav.module_name',
   icon: 'FileSpreadsheet',
   path: REPORT_PATHS.root,
@@ -200,11 +224,15 @@ export const reportNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 6,
-  description: i18n.t('report.nav.module_name_desc'),
+  get description() {
+    return i18n.t('report.nav.module_name_desc');
+  },
   navItems: [
     {
       code: 'report-dashboard',
-      label: i18n.t('report.nav.report-dashboard'),
+      get label() {
+        return i18n.t('report.nav.report-dashboard');
+      },
       labelKey: 'report.nav.report-dashboard',
       icon: 'LayoutDashboard',
       path: REPORT_PATHS.dashboard,
@@ -215,11 +243,15 @@ export const reportNavConfig: ModuleNavConfig = {
       // P3 批4：报表域唯一归属 bi（report 前端复用 bi 后端 /api/bi，同一 analytics 服务）。
       // report-dashboard 与 bi-dashboard 重复入口，侧边栏隐藏（路由/权限/页签保留）。
       showInSidebar: false,
-      description: i18n.t('report.nav.report-dashboard_desc'),
+      get description() {
+        return i18n.t('report.nav.report-dashboard_desc');
+      },
     },
     {
       code: 'report-list',
-      label: i18n.t('report.nav.report-list'),
+      get label() {
+        return i18n.t('report.nav.report-list');
+      },
       labelKey: 'report.nav.report-list',
       icon: 'List',
       path: REPORT_PATHS.list,
@@ -229,11 +261,15 @@ export const reportNavConfig: ModuleNavConfig = {
       showInTabs: true,
       // P3 批4：报表域唯一归属 bi（report-list 与 bi-report 重复入口，同一后端）。
       showInSidebar: false,
-      description: i18n.t('report.nav.report-list_desc'),
+      get description() {
+        return i18n.t('report.nav.report-list_desc');
+      },
     },
     {
       code: 'report-design',
-      label: i18n.t('report.nav.report-design'),
+      get label() {
+        return i18n.t('report.nav.report-design');
+      },
       labelKey: 'report.nav.report-design',
       icon: 'Wand2',
       path: REPORT_PATHS.design,
@@ -242,11 +278,15 @@ export const reportNavConfig: ModuleNavConfig = {
       group: 'report',
       // P3 批4：报表域唯一归属 bi（report-design 与 bi-visualization 重复入口，同一后端）。
       showInSidebar: false,
-      description: i18n.t('report.nav.report-design_desc'),
+      get description() {
+        return i18n.t('report.nav.report-design_desc');
+      },
     },
     {
       code: 'report-builder',
-      label: i18n.t('report.nav.report-builder'),
+      get label() {
+        return i18n.t('report.nav.report-builder');
+      },
       labelKey: 'report.nav.report-builder',
       icon: 'Blocks',
       path: REPORT_PATHS.builder,
@@ -255,11 +295,15 @@ export const reportNavConfig: ModuleNavConfig = {
       group: 'report',
       // P3 批4：报表域唯一归属 bi（report-builder 与 bi-report-builder 重复入口，同一后端）。
       showInSidebar: false,
-      description: i18n.t('report.nav.report-builder_desc'),
+      get description() {
+        return i18n.t('report.nav.report-builder_desc');
+      },
     },
     {
       code: 'report-schedule',
-      label: i18n.t('report.nav.report-schedule'),
+      get label() {
+        return i18n.t('report.nav.report-schedule');
+      },
       labelKey: 'report.nav.report-schedule',
       icon: 'Clock',
       path: REPORT_PATHS.schedule,
@@ -267,11 +311,15 @@ export const reportNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('report.nav.report-schedule_desc'),
+      get description() {
+        return i18n.t('report.nav.report-schedule_desc');
+      },
     },
     {
       code: 'report-subscription',
-      label: i18n.t('report.nav.report-subscription'),
+      get label() {
+        return i18n.t('report.nav.report-subscription');
+      },
       labelKey: 'report.nav.report-subscription',
       icon: 'Bell',
       path: REPORT_PATHS.subscription,
@@ -279,22 +327,30 @@ export const reportNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      description: i18n.t('report.nav.report-subscription_desc'),
+      get description() {
+        return i18n.t('report.nav.report-subscription_desc');
+      },
     },
     {
       code: 'report-template',
-      label: i18n.t('report.nav.report-template'),
+      get label() {
+        return i18n.t('report.nav.report-template');
+      },
       labelKey: 'report.nav.report-template',
       icon: 'FolderKanban',
       path: REPORT_PATHS.template,
       permission: 'report:template:read',
       order: 1,
       group: 'setting',
-      description: i18n.t('report.nav.report-template_desc'),
+      get description() {
+        return i18n.t('report.nav.report-template_desc');
+      },
     },
     {
       code: 'report-report',
-      label: i18n.t('report.nav.report-report'),
+      get label() {
+        return i18n.t('report.nav.report-report');
+      },
       labelKey: 'report.nav.report-report',
       icon: 'FileSpreadsheet',
       path: REPORT_PATHS.report,
@@ -303,18 +359,24 @@ export const reportNavConfig: ModuleNavConfig = {
       group: 'report',
       // P3 批4：报表域唯一归属 bi（report-report 与 bi-report 重复入口，同一后端）。
       showInSidebar: false,
-      description: i18n.t('report.nav.report-report_desc'),
+      get description() {
+        return i18n.t('report.nav.report-report_desc');
+      },
     },
     {
       code: 'report-viewer',
-      label: i18n.t('report.nav.report-viewer'),
+      get label() {
+        return i18n.t('report.nav.report-viewer');
+      },
       labelKey: 'report.nav.report-viewer',
       icon: 'Eye',
       path: REPORT_PATHS.viewer,
       permission: 'report:dashboard:read',
       order: 5,
       group: 'report',
-      description: i18n.t('report.nav.report-viewer_desc'),
+      get description() {
+        return i18n.t('report.nav.report-viewer_desc');
+      },
     },
   ],
 };
