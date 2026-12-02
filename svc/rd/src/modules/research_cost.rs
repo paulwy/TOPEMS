@@ -192,7 +192,14 @@ pub async fn list_costs(
 
     match result {
         Ok(costs) => {
-            let total = count_costs(&mut **txn, &params).await;
+            // 计数失败不得静默归零：total=0 配非空 costs 自相矛盾，前端分页也会算错
+            let total = match count_costs(&mut **txn, &params).await {
+                Ok(total) => total,
+                Err(e) => {
+                    tracing::error!("统计研发费用总数失败: {}", e);
+                    return ApiResponse::server_error("统计研发费用总数失败");
+                }
+            };
             ApiResponse::success(
                 serde_json::json!({
                     "costs": costs,
@@ -210,7 +217,10 @@ pub async fn list_costs(
     }
 }
 
-pub async fn count_costs(db: &mut sqlx::PgConnection, params: &ListParams) -> i64 {
+pub async fn count_costs(
+    db: &mut sqlx::PgConnection,
+    params: &ListParams,
+) -> Result<i64, sqlx::Error> {
     let mut query =
         String::from("SELECT COUNT(*) FROM rs.research_costs WHERE deleted_at IS NULL AND 1=1");
 
@@ -242,7 +252,6 @@ pub async fn count_costs(db: &mut sqlx::PgConnection, params: &ListParams) -> i6
         .bind(search_like(&params.search))
         .fetch_one(&mut *db)
         .await
-        .unwrap_or(0)
 }
 
 fn search_like(search: &Option<String>) -> Option<String> {
