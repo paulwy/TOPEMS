@@ -107,6 +107,18 @@ for spec in "${SPECS[@]}"; do
     continue
   fi
 
+  # 进程启动时间 vs 产物 mtime：二进制在进程启动后被重新链接时，进程跑的是旧 inode，
+  # 只看文件内容会把「文件是新的、跑的是旧的」判成 PASS（2026-12-02 实测踩到）。
+  started="$(ps -o lstart= -p "$pid" 2>/dev/null | sed 's/ *$//')"
+  start_epoch="$(date -j -f '%a %b %e %T %Y' "$started" +%s 2>/dev/null || echo 0)"
+  bin_epoch="$(stat -f '%m' "$bin" 2>/dev/null || echo 0)"
+  if [[ "$start_epoch" != "0" && "$bin_epoch" -gt "$start_epoch" ]]; then
+    echo "FAIL  $svc:$port 进程跑的是旧产物（二进制 $(date -r "$bin" '+%m-%d %H:%M:%S') 晚于进程启动 $started），需 restart"
+    (( VERBOSE )) && echo "      bin=$bin"
+    FAIL=$((FAIL + 1))
+    continue
+  fi
+
   if has_marker "$bin" "$marker"; then
     line="PASS  $svc:$port 含标记「${marker}」"
     # 源比二进制新 → 跑的不是当前工作区代码（不判失败，只提示）
