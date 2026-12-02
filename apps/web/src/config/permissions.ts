@@ -1748,6 +1748,7 @@ export const CORE_PERMISSION_CODES: string[] = [
   'qms:audit:read',
   'qms:audit:update',
   'qms:dashboard:read',
+  'qms:defect:read',
   'qms:defect:write',
   'qms:delete',
   'qms:eightd:create',
