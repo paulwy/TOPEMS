@@ -169451,6 +169451,896 @@
           }
         ]
       }
+    },
+    "/api/master-data/ai/predict": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/ai/predict（POST）",
+        "operationId": "_doc_ai_predict_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/continuity/plans": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/continuity/plans（GET）",
+        "operationId": "_doc_continuity_plans_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/continuity/tests": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/continuity/tests（GET）",
+        "operationId": "_doc_continuity_tests_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/dashboard/recent": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/dashboard/recent（GET）",
+        "operationId": "_doc_dashboard_recent_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/dashboard/recent/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/dashboard/recent/{id}（GET）",
+        "operationId": "_doc_dashboard_recent_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/data-product": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/data-product（POST）",
+        "operationId": "_doc_data_product_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/data-products": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/data-products（GET）",
+        "operationId": "_doc_data_products_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/dict-types": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/dict-types（GET）",
+        "operationId": "_doc_dict_types_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/dict-types/{dict_type_id}/items": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/dict-types/{dict_type_id}/items（GET）",
+        "operationId": "_doc_dict_types_dict_type_id_items_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/export": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/export（POST）",
+        "operationId": "_doc_export_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/lifecycle/policies": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/lifecycle/policies（GET）",
+        "operationId": "_doc_lifecycle_policies_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/lifecycle/policies/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/lifecycle/policies/{id}（GET）",
+        "operationId": "_doc_lifecycle_policies_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/lineage/export": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/lineage/export（POST）",
+        "operationId": "_doc_lineage_export_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/lineage/refresh": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/lineage/refresh（POST）",
+        "operationId": "_doc_lineage_refresh_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/lineage/refresh/{id}": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/lineage/refresh/{id}（POST）",
+        "operationId": "_doc_lineage_refresh_id_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/metadata": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/metadata（POST）",
+        "operationId": "_doc_metadata_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/metadata/search": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/metadata/search（GET）",
+        "operationId": "_doc_metadata_search_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/metadata/search/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/metadata/search/{id}（GET）",
+        "operationId": "_doc_metadata_search_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/permissions/resource": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/permissions/resource（GET）",
+        "operationId": "_doc_permissions_resource_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/permissions/resource/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/permissions/resource/{id}（GET）",
+        "operationId": "_doc_permissions_resource_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/recovery/points": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/recovery/points（GET）",
+        "operationId": "_doc_recovery_points_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/recovery/points/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/recovery/points/{id}（GET）",
+        "operationId": "_doc_recovery_points_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/samples/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/samples/{id}（GET）",
+        "operationId": "_doc_samples_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/score": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/score（GET）",
+        "operationId": "_doc_score_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/search/reindex": {
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/search/reindex（POST）",
+        "operationId": "_doc_search_reindex_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/trending": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/trending（GET）",
+        "operationId": "_doc_trending_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/uoms": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/uoms（GET）",
+        "operationId": "_doc_uoms_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/uoms（POST）",
+        "operationId": "_doc_uoms_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/uoms/{id}": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/uoms/{id}（GET）",
+        "operationId": "_doc_uoms_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/uoms/{id}（PUT）",
+        "operationId": "_doc_uoms_id_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/uoms/{id}（DELETE）",
+        "operationId": "_doc_uoms_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/version/diff": {
+      "get": {
+        "tags": [
+          "MasterData"
+        ],
+        "summary": "文档用：/api/master-data/version/diff（GET）",
+        "operationId": "_doc_version_diff_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

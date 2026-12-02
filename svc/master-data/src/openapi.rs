@@ -425,7 +425,39 @@ fn _detailed_health() {}
         crate::modules::supplier_master::get_supplier,
         crate::modules::supplier_master::create_supplier,
         crate::modules::supplier_master::update_supplier,
-        crate::modules::supplier_master::delete_supplier,),
+        crate::modules::supplier_master::delete_supplier,
+        crate::openapi::_doc_ai_predict_post,
+        crate::openapi::_doc_continuity_plans_get,
+        crate::openapi::_doc_continuity_tests_get,
+        crate::openapi::_doc_dashboard_recent_get,
+        crate::openapi::_doc_dashboard_recent_id_get,
+        crate::openapi::_doc_data_product_post,
+        crate::openapi::_doc_data_products_get,
+        crate::openapi::_doc_dict_types_get,
+        crate::openapi::_doc_dict_types_dict_type_id_items_get,
+        crate::openapi::_doc_export_post,
+        crate::openapi::_doc_lifecycle_policies_get,
+        crate::openapi::_doc_lifecycle_policies_id_get,
+        crate::openapi::_doc_lineage_export_post,
+        crate::openapi::_doc_lineage_refresh_post,
+        crate::openapi::_doc_lineage_refresh_id_post,
+        crate::openapi::_doc_metadata_post,
+        crate::openapi::_doc_metadata_search_get,
+        crate::openapi::_doc_metadata_search_id_get,
+        crate::openapi::_doc_permissions_resource_get,
+        crate::openapi::_doc_permissions_resource_id_get,
+        crate::openapi::_doc_recovery_points_get,
+        crate::openapi::_doc_recovery_points_id_get,
+        crate::openapi::_doc_samples_id_get,
+        crate::openapi::_doc_score_get,
+        crate::openapi::_doc_search_reindex_post,
+        crate::openapi::_doc_trending_get,
+        crate::openapi::_doc_uoms_get,
+        crate::openapi::_doc_uoms_post,
+        crate::openapi::_doc_uoms_id_get,
+        crate::openapi::_doc_uoms_id_put,
+        crate::openapi::_doc_uoms_id_delete,
+        crate::openapi::_doc_version_diff_get,),
     tags(
         (name = "quality_v51", description = "数据质量闭环 + 自动修复 + AI 治理 API"),
         (name = "lineage_v52", description = "数据血缘 + 影响分析 API"),
@@ -447,6 +479,518 @@ fn _detailed_health() {}
     )
 )]
 pub struct MasterDataApiDoc;
+
+/// 文档用：/api/master-data/ai/predict（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/ai/predict",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_ai_predict_post() {}
+
+/// 文档用：/api/master-data/continuity/plans（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/continuity/plans",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_continuity_plans_get() {}
+
+/// 文档用：/api/master-data/continuity/tests（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/continuity/tests",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_continuity_tests_get() {}
+
+/// 文档用：/api/master-data/dashboard/recent（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/dashboard/recent",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_dashboard_recent_get() {}
+
+/// 文档用：/api/master-data/dashboard/recent/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/dashboard/recent/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_dashboard_recent_id_get() {}
+
+/// 文档用：/api/master-data/data-product（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/data-product",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_data_product_post() {}
+
+/// 文档用：/api/master-data/data-products（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/data-products",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_data_products_get() {}
+
+/// 文档用：/api/master-data/dict-types（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/dict-types",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_dict_types_get() {}
+
+/// 文档用：/api/master-data/dict-types/{dict_type_id}/items（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/dict-types/{dict_type_id}/items",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_dict_types_dict_type_id_items_get() {}
+
+/// 文档用：/api/master-data/export（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/export",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_export_post() {}
+
+/// 文档用：/api/master-data/lifecycle/policies（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/lifecycle/policies",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_lifecycle_policies_get() {}
+
+/// 文档用：/api/master-data/lifecycle/policies/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/lifecycle/policies/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_lifecycle_policies_id_get() {}
+
+/// 文档用：/api/master-data/lineage/export（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/lineage/export",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_lineage_export_post() {}
+
+/// 文档用：/api/master-data/lineage/refresh（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/lineage/refresh",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_lineage_refresh_post() {}
+
+/// 文档用：/api/master-data/lineage/refresh/{id}（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/lineage/refresh/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_lineage_refresh_id_post() {}
+
+/// 文档用：/api/master-data/metadata（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/metadata",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_metadata_post() {}
+
+/// 文档用：/api/master-data/metadata/search（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/metadata/search",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_metadata_search_get() {}
+
+/// 文档用：/api/master-data/metadata/search/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/metadata/search/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_metadata_search_id_get() {}
+
+/// 文档用：/api/master-data/permissions/resource（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/permissions/resource",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_permissions_resource_get() {}
+
+/// 文档用：/api/master-data/permissions/resource/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/permissions/resource/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_permissions_resource_id_get() {}
+
+/// 文档用：/api/master-data/recovery/points（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/recovery/points",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_recovery_points_get() {}
+
+/// 文档用：/api/master-data/recovery/points/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/recovery/points/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_recovery_points_id_get() {}
+
+/// 文档用：/api/master-data/samples/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/samples/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_samples_id_get() {}
+
+/// 文档用：/api/master-data/score（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/score",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_score_get() {}
+
+/// 文档用：/api/master-data/search/reindex（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/search/reindex",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_search_reindex_post() {}
+
+/// 文档用：/api/master-data/trending（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/trending",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_trending_get() {}
+
+/// 文档用：/api/master-data/uoms（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/uoms",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_uoms_get() {}
+
+/// 文档用：/api/master-data/uoms（POST）
+#[utoipa::path(
+    post,
+    path = "/api/master-data/uoms",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_uoms_post() {}
+
+/// 文档用：/api/master-data/uoms/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/uoms/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_uoms_id_get() {}
+
+/// 文档用：/api/master-data/uoms/{id}（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/master-data/uoms/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_uoms_id_put() {}
+
+/// 文档用：/api/master-data/uoms/{id}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/master-data/uoms/{id}",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_uoms_id_delete() {}
+
+/// 文档用：/api/master-data/version/diff（GET）
+#[utoipa::path(
+    get,
+    path = "/api/master-data/version/diff",
+    tag = "MasterData",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_version_diff_get() {}
 
 #[cfg(test)]
 mod tests {
