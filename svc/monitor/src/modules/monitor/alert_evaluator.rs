@@ -173,7 +173,9 @@ fn row_to_threshold(row: &sqlx::postgres::PgRow) -> Option<AlertThreshold> {
 }
 
 /// 租户过滤 + 软删除的 WHERE 片段（与 monitor_settings / alerts 模块同一约定）。
-const TENANT_SOFT_DELETED: &str = "deleted_at IS NULL AND (tenant_id IS NULL OR tenant_id = $1)";
+/// 可见范围：本租户 + 平台全局阈值（全零租户，迁移 20261202000500 起取代原 NULL 语义）。
+const TENANT_SOFT_DELETED: &str =
+    "deleted_at IS NULL AND (tenant_id = $1 OR tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)";
 
 const THRESHOLD_COLUMNS: &str = "id, name, metric_type, operator, threshold_value, severity, service_name, enabled, description, created_at, updated_at";
 

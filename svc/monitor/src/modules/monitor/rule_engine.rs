@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use crate::modules::monitor::sys_sampler;
 use crate::shared::AppState;
+use topems_shared_db::PLATFORM_TENANT_ID;
 
 /// 默认评估间隔（秒）
 const DEFAULT_INTERVAL_SECS: u64 = 60;
@@ -296,11 +297,12 @@ async fn evaluate_threshold_row(
     values: &HashMap<&'static str, f64>,
     snapshot_service: &str,
 ) -> anyhow::Result<()> {
-    // 阈值 tenant_id 可空；NULL 是全局配置，没有租户就无法落到 public.alerts（该表 tenant_id NOT NULL）。
-    let Some(tenant_id) = threshold.tenant_id else {
-        debug!(threshold_id = %threshold.id, "全局阈值没有 tenant_id，无法落告警，跳过");
-        return Ok(());
-    };
+    // 全量阈值已统一归属租户（迁移 20261202000500）：tenant_id 为平台租户即全局阈值，
+    // 命中后落平台级告警，所有租户只读可见。NULL 仅为防御旧数据，同样按平台处理。
+    let tenant_id = threshold.tenant_id.unwrap_or(PLATFORM_TENANT_ID);
+    if tenant_id.is_nil() {
+        debug!(threshold_id = %threshold.id, "全局阈值命中，将写入平台租户告警");
+    }
     if let Some(svc) = &threshold.service_name {
         if svc != snapshot_service {
             return Ok(());
@@ -353,7 +355,13 @@ async fn insert_alert_if_absent(
     message: &str,
     window_minutes: i32,
 ) -> anyhow::Result<Option<Uuid>> {
-    let mut scope = state.db.scope_for_tenant(tenant_id).await?;
+    // 平台行（全零租户）不在任何租户作用域内：写平台告警必须走系统通道，
+    // 否则 scope_for_tenant(nil) 会按「缺少租户上下文」报 Protocol。
+    let mut scope = if tenant_id.is_nil() {
+        state.db.scope_system().await?
+    } else {
+        state.db.scope_for_tenant(tenant_id).await?
+    };
 
     let existing = sqlx::query(
         "SELECT 1 FROM public.alerts \

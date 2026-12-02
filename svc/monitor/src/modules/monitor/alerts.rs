@@ -340,9 +340,17 @@ pub fn create_routes() -> Router<AppState> {
 }
 
 /// public.alerts 行的统一 JSON 投影（与 Alert 结构字段一一对应，timestamp 取 created_at）
-const ALERT_ITEM_JSON: &str = "jsonb_build_object('id', id, 'tenant_id', tenant_id, 'service_name', service_name, 'severity', severity, 'status', status, 'title', title, 'message', message, 'timestamp', created_at, 'acknowledged_at', acknowledged_at, 'acknowledged_by', acknowledged_by, 'resolved_at', resolved_at, 'resolved_by', resolved_by)";
+/// 平台租户（全零 UUID），与 `topems_shared_db::PLATFORM_TENANT_ID` 一致。
+/// 常量字符串便于拼入 SQL；`platform_tenant_constants_match` 单测保证两者同步。
+const PLATFORM_TENANT_UUID_SQL: &str = "00000000-0000-0000-0000-000000000000";
 
-const ALERT_FILTER_SQL: &str = "tenant_id = $1 AND deleted_at IS NULL \
+const ALERT_ITEM_JSON: &str = "jsonb_build_object('id', id, 'tenant_id', tenant_id, 'service_name', service_name, 'severity', severity, 'status', status, 'title', title, 'message', message, 'scope', CASE WHEN tenant_id = '00000000-0000-0000-0000-000000000000'::uuid THEN 'platform' ELSE 'tenant' END, 'timestamp', created_at, 'acknowledged_at', acknowledged_at, 'acknowledged_by', acknowledged_by, 'resolved_at', resolved_at, 'resolved_by', resolved_by)";
+
+/// 列表可见范围：本租户 + 平台级全局告警（平台行只读，写仍受 RLS 写策略限制）。
+/// 统计口径不适用本过滤器——/alerts/statistics 仍只统计本租户。
+const ALERT_FILTER_SQL: &str =
+    "(tenant_id = $1 OR tenant_id = '00000000-0000-0000-0000-000000000000'::uuid) \
+     AND deleted_at IS NULL \
      AND ($2::text IS NULL OR severity = ANY(string_to_array($2, ','))) \
      AND ($3::text IS NULL OR status = ANY(string_to_array($3, ','))) \
      AND ($4::text IS NULL OR service_name = $4)";
@@ -547,7 +555,13 @@ pub async fn update_alert(
     let Some(txn) = guard.as_mut() else {
         return empty_scope_error();
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    // 平台级告警（全零租户）只有平台/超管能操作：超管走系统通道，普通租户仍限本租户。
+    let is_super = claims.is_superuser;
+    let mut scope = match if is_super {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("更新告警失败", e)),
     };
@@ -563,7 +577,7 @@ pub async fn update_alert(
            resolved_at = CASE WHEN $3::text = 'resolved' AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
            resolved_by = CASE WHEN $3::text = 'resolved' AND resolved_by IS NULL THEN $7::text ELSE resolved_by END, \
            updated_at = NOW() \
-         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         WHERE id = $1 AND ($8::bool OR tenant_id = $2) AND deleted_at IS NULL \
          RETURNING {ALERT_ITEM_JSON} AS item"
     )))
     .bind(id)
@@ -573,6 +587,7 @@ pub async fn update_alert(
     .bind(&message)
     .bind(&severity)
     .bind(&actor)
+    .bind(is_super)
     .fetch_optional(&mut scope)
     .await;
 
@@ -679,7 +694,13 @@ async fn batch_set_alert_status(
     let Some(txn) = guard.as_mut() else {
         return empty_scope_error();
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    // 同 update_alert：超管可批量处置平台告警，普通租户只能动本租户告警。
+    let is_super = claims.is_superuser;
+    let mut scope = match if is_super {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("批量处理告警失败", e)),
     };
@@ -692,7 +713,7 @@ async fn batch_set_alert_status(
            resolved_at = CASE WHEN $6::bool AND resolved_at IS NULL THEN NOW() ELSE resolved_at END, \
            resolved_by = CASE WHEN $6::bool AND resolved_by IS NULL THEN $5::text ELSE resolved_by END, \
            updated_at = NOW() \
-         WHERE tenant_id = $1 AND id = ANY($2) AND deleted_at IS NULL \
+         WHERE ($7::bool OR tenant_id = $1) AND id = ANY($2) AND deleted_at IS NULL \
          RETURNING id",
     )
     .bind(tenant_id)
@@ -701,6 +722,7 @@ async fn batch_set_alert_status(
     .bind(stamp_ack)
     .bind(&claims.username)
     .bind(stamp_resolve)
+    .bind(is_super)
     .fetch_all(&mut scope)
     .await;
 
@@ -2580,6 +2602,18 @@ pub async fn update_advanced_rule(
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    // ---- 平台租户常量 ----
+
+    #[test]
+    fn platform_tenant_constants_match() {
+        // SQL 里拼的是字面量，必须与 shared-db 的常量严格一致
+        assert_eq!(
+            PLATFORM_TENANT_UUID_SQL,
+            topems_shared_db::PLATFORM_TENANT_ID.to_string()
+        );
+        assert!(PLATFORM_TENANT_UUID_SQL.ends_with("0000"));
+    }
 
     // ---- alert_dedup_key ----
 

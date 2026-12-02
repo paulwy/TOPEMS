@@ -31,6 +31,8 @@ export interface Alert {
   title: string;
   message: string;
   timestamp: string;
+  /** platform = 平台级全局告警（所有租户只读可见），tenant = 本租户告警 */
+  scope?: 'tenant' | 'platform';
   acknowledged_at?: string | null;
   acknowledged_by?: string | null;
 }
