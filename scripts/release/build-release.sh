@@ -53,6 +53,21 @@ case "$toolchain_line" in
 esac
 pin=$(grep -E '^channel' "$DEV_REPO/rust-toolchain.toml" 2>/dev/null | sed -E 's/.*"(.*)".*/\1/')
 log "[2/7] 工具链: ${toolchain_line}（钉版: ${pin:-未声明}）"
+
+# A0：用户级 ~/.cargo/config.toml 的 [profile.release] 优先级高于项目配置，
+# 若其为 strip=true 会生成 -C strip=symbols，把 proc-macro 的 dylib 剥成非法 Mach-O，
+# 构建必炸且报错是误导性的 E0463 can't find crate for *_derive（2026-12-02 实锤）。
+ucfg="${CARGO_HOME:-$HOME/.cargo}/config.toml"
+if [ -f "$ucfg" ]; then
+  urelease=$(awk '
+    /^\[/ { inrel = ($0 ~ /\[profile\.release\]/) ; next }
+    inrel && $0 ~ /^[[:space:]]*strip[[:space:]]*=/ {
+      sub(/[[:space:]]*#.*$/, ""); sub(/^[^=]*=[[:space:]]*/, ""); gsub(/"/, ""); print; exit
+    }' "$ucfg")
+  if [ -n "$urelease" ] && [ "$urelease" != "none" ]; then
+    die "用户级 ${ucfg} 的 [profile.release] strip=${urelease} 会破坏 proc-macro dylib，请改为 \"none\"（优先级高于项目配置，改仓库无效）"
+  fi
+fi
 rustc_line=$("$CARGO" --version >/dev/null 2>&1; "$CARGO" rustc --version 2>/dev/null || true)
 
 # ---------- 解析目标 sha ----------
