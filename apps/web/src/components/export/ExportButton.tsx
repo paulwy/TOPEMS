@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTheme } from '@mui/material';
 import { Download, Loader2, CheckCircle } from 'lucide-react';
-import type { ExportFormat } from '@/api/report';
+import type { ExportFormat } from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';

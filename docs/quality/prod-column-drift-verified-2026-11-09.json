@@ -4293,6 +4293,6 @@
    "resolution": "实时快照中对象存在（11-05 基线滞后或抽取误判），已消解"
   }
  ],
- "report": "docs/quality/prod-column-drift-verified-2026-11-09.md",
- "baseline_report": "docs/quality/prod-column-drift-full-2026-11-09.md"
+ "report": "docs/audit/2026-11/prod-column-drift-verified-2026-11-09.md",
+ "baseline_report": "docs/audit/2026-11/prod-column-drift-full-2026-11-09.md"
 }

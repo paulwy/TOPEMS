@@ -2,6 +2,7 @@
  * 银行账户管理页面 — Schema 驱动的 CRUD 页面
  */
 import React from 'react';
+import { formatMoney } from '@/utils/format';
 import CrudPage from '@/components/templates/CrudPage';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
 import { bankAccountSchema } from '@/schemas/erp/bankAccount';
@@ -36,8 +37,8 @@ const BankAccountStats: React.FC = () => {
     },
     {
       label: i18n.t('erp.bank_account_page.k2'),
-      value: `¥${totalBalance.toFixed(2)}`,
-      color: 'success.lighter',
+      value: formatMoney(totalBalance),
+      color: 'success.700',
       textColor: 'success.700',
     },
     {
@@ -49,7 +50,7 @@ const BankAccountStats: React.FC = () => {
     {
       label: i18n.t('erp.bank_account_page.k4'),
       value: frozen,
-      color: 'error.lighter',
+      color: 'error.main',
       textColor: 'error.dark',
     },
   ];

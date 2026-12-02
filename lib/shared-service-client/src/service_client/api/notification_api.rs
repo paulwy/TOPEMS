@@ -50,17 +50,20 @@ impl TypedServiceClient<NotificationApi> {
         if let Some(nt) = notification_type {
             path.push_str(&format!("&notification_type={}", nt));
         }
-        self.get(&self.build_path(&path)).await
+        // 上游返回 `{code,success,message,data:{notifications,total,…}}`，必须解包 data，
+        // 否则调用方按 `resp["notifications"]` 取值永远为空（且 `get` 会因类型不符报 decode error）。
+        self.get_and_unwrap(&self.build_path(&path)).await
     }
 
     /// 获取未读通知
     pub async fn get_unread(&self) -> ServiceClientResult<Vec<serde_json::Value>> {
-        self.get(&self.build_path("/notifications/unread")).await
+        self.get_items(&self.build_path("/notifications/unread"))
+            .await
     }
 
     /// 获取未读数
     pub async fn get_unread_count(&self) -> ServiceClientResult<i32> {
-        self.get(&self.build_path("/notifications/unread-count"))
+        self.get_and_unwrap(&self.build_path("/notifications/unread-count"))
             .await
     }
 

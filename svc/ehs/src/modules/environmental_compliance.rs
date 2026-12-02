@@ -50,7 +50,11 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/environmental-compliance/regulations/categories",
-            get(list_regulation_categories),
+            get(list_regulation_categories).post(create_regulation_category),
+        )
+        .route(
+            "/environmental-compliance/regulations/categories/{id}",
+            put(update_regulation_category).delete(delete_regulation_category),
         )
         .route(
             "/environmental-compliance/regulations/{id}",
@@ -60,7 +64,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/environmental-compliance/evaluations",
-            get(list_evaluations).post(create_evaluation),
+            get(list_assessments).post(create_evaluation),
         )
         .route(
             "/environmental-compliance/assessments",
@@ -84,7 +88,11 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/environmental-compliance/monitoring/types",
-            get(list_monitor_types),
+            get(list_monitor_types).post(create_monitor_type),
+        )
+        .route(
+            "/environmental-compliance/monitoring/types/{id}",
+            put(update_monitor_type).delete(delete_monitor_type),
         )
         .route(
             "/environmental-compliance/monitoring/{id}",
@@ -1272,6 +1280,23 @@ pub struct AssessmentQuery {
     pub assessment_type: Option<String>,
     pub result: Option<String>,
     pub status: Option<String>,
+}
+
+/// GET /environmental-compliance/assessments —— 前端合规评估列表入口（与 /evaluations 同源）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_assessments(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Query(q): Query<AssessmentQuery>,
+) -> ApiResponse<Vec<ComplianceAssessment>> {
+    list_evaluations(State(state), Extension(claims), headers, Query(q)).await
 }
 
 #[utoipa::path(
@@ -2687,12 +2712,86 @@ pub async fn get_compliance_statistics(
     responses((status = 200, description = "OK")),
 )]
 pub async fn list_regulation_categories(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    tracing::warn!("Environmental regulation categories data source not yet enabled");
-    ApiResponse::not_implemented("法规分类数据源尚未启用")
+    crate::shared::dict::list(
+        &state,
+        &claims,
+        crate::shared::dict::REGULATION_CATEGORIES,
+        "ehs.environmental_compliance.list_regulation_categories",
+    )
+    .await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/regulations/categories",
+    tag = "ehs",
+    request_body = crate::shared::dict::CreateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_regulation_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<crate::shared::dict::CreateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::create(
+        &state,
+        &claims,
+        crate::shared::dict::REGULATION_CATEGORIES,
+        req,
+    )
+    .await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/regulations/categories/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "分类ID")),
+    request_body = crate::shared::dict::UpdateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_regulation_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<crate::shared::dict::UpdateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::update(
+        &state,
+        &claims,
+        crate::shared::dict::REGULATION_CATEGORIES,
+        &id,
+        req,
+    )
+    .await
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/regulations/categories/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "分类ID")),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_regulation_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    crate::shared::dict::delete(
+        &state,
+        &claims,
+        crate::shared::dict::REGULATION_CATEGORIES,
+        &id,
+    )
+    .await
 }
 
 #[utoipa::path(
@@ -2703,12 +2802,74 @@ pub async fn list_regulation_categories(
     responses((status = 200, description = "OK")),
 )]
 pub async fn list_monitor_types(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    tracing::warn!("Environmental monitor types data source not yet enabled");
-    ApiResponse::not_implemented("监测类型数据源尚未启用")
+    crate::shared::dict::list(
+        &state,
+        &claims,
+        crate::shared::dict::MONITOR_TYPES,
+        "ehs.environmental_compliance.list_monitor_types",
+    )
+    .await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/monitoring/types",
+    tag = "ehs",
+    request_body = crate::shared::dict::CreateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_monitor_type(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<crate::shared::dict::CreateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::create(&state, &claims, crate::shared::dict::MONITOR_TYPES, req).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/monitoring/types/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "类型ID")),
+    request_body = crate::shared::dict::UpdateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_monitor_type(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<crate::shared::dict::UpdateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::update(
+        &state,
+        &claims,
+        crate::shared::dict::MONITOR_TYPES,
+        &id,
+        req,
+    )
+    .await
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/environmental-compliance/monitoring/types/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "类型ID")),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_monitor_type(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    crate::shared::dict::delete(&state, &claims, crate::shared::dict::MONITOR_TYPES, &id).await
 }
 
 /// qa_ehs_environmental_regulations 行 → EnvironmentalRegulation（SELECT 列别名对齐本函数字段）

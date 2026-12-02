@@ -11,7 +11,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -50,7 +50,7 @@ pub struct DashboardQueryParams {
     tag = "SCM/dashboard"
 )]
 pub async fn overview(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<DashboardQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -60,7 +60,7 @@ pub async fn overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -115,8 +115,8 @@ pub async fn overview(
         only_own_schema_query!("scm", r#"
         SELECT 
             COUNT(*) as total_skus,
-            COALESCE(SUM(quantity), 0) as total_quantity,
-            COALESCE(SUM(total_value), 0) as total_value,
+            COALESCE(SUM(quantity)::float8, 0) as total_quantity,
+            COALESCE(SUM(total_value)::float8, 0) as total_value,
             COUNT(*) FILTER (WHERE available_quantity < COALESCE(min_quantity, 0)) as low_stock_count
         FROM scm.wms_inventory_snapshots
         WHERE ($1::uuid IS NULL OR warehouse_id = $1)
@@ -238,7 +238,7 @@ pub async fn overview(
     tag = "SCM/dashboard"
 )]
 pub async fn purchase_inbound_outbound_stats(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<DashboardQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -248,7 +248,7 @@ pub async fn purchase_inbound_outbound_stats(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -406,27 +406,21 @@ pub struct SupplierPerformanceItem {
     tag = "SCM/dashboard"
 )]
 pub async fn supplier_performance(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<DashboardQueryParams>,
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:dashboard:read") {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -614,7 +608,7 @@ pub async fn supplier_performance(
     tag = "SCM/dashboard"
 )]
 pub async fn real_time_status(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<DashboardQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -624,7 +618,7 @@ pub async fn real_time_status(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -757,7 +751,7 @@ pub async fn generate_replenishment_snapshots(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:dashboard:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

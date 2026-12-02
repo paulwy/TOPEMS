@@ -58,16 +58,19 @@ export const projectSchema: EntitySchema = {
       type: 'select',
       options: {
         type: 'static',
+        // 后端 rd ProjectType 是 SCREAMING_SNAKE 枚举（R_D/PRODUCTION/DESIGN/
+        // CONSTRUCTION/SERVICE）；原来 value 塞的是中文标签，serde 直接
+        // `unknown variant 新产品研发` → 新建必 422
         options: [
-          { value: i18n.t('rd.project.k10'), label: i18n.t('rd.project.k11') },
-          { value: i18n.t('rd.project.k12'), label: i18n.t('rd.project.k13') },
-          { value: i18n.t('rd.project.k14'), label: i18n.t('rd.project.k15') },
-          { value: i18n.t('rd.project.k16'), label: i18n.t('rd.project.k17') },
-          { value: i18n.t('rd.project.k18'), label: i18n.t('rd.project.k19') },
+          { value: 'R_D', label: i18n.t('rd.project.type_rd') },
+          { value: 'PRODUCTION', label: i18n.t('rd.project.type_production') },
+          { value: 'DESIGN', label: i18n.t('rd.project.type_design') },
+          { value: 'CONSTRUCTION', label: i18n.t('rd.project.type_construction') },
+          { value: 'SERVICE', label: i18n.t('rd.project.type_service') },
         ],
       },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.project_type ?? '');
         if (!val) return '-';
         return React.createElement(Chip, {
@@ -109,7 +112,7 @@ export const projectSchema: EntitySchema = {
       type: 'number',
       defaultValue: 0,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = Number(row.progress ?? 0);
         return React.createElement(
           Stack,
@@ -141,7 +144,7 @@ export const projectSchema: EntitySchema = {
       label: i18n.t('rd.project.k30'),
       type: 'number',
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.budget;
         if (val == null) return '-';
         return (Number(val) / 10000).toFixed(1);

@@ -284,7 +284,7 @@ pub async fn batch_update_settings(
                 return ApiResponse::from(e);
             }
         };
-        let old_value: Option<JsonValue> = sqlx::query_scalar(
+        let old_value: Option<JsonValue> = match sqlx::query_scalar(
             "SELECT value FROM public.monitor_settings
               WHERE tenant_id = $1 AND company_id = $2 AND key = $3 AND deleted_at IS NULL",
         )
@@ -293,7 +293,15 @@ pub async fn batch_update_settings(
         .bind(key)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        {
+            Ok(v) => v,
+            // 「原值」读失败不得静默成 None——那会把「没读到」记成「原来为空」，
+            // 审计轨迹从此失真（2026-12-02 静默归零复盘的同类问题）
+            Err(e) => {
+                tracing::warn!(error = %e, tenant_id = %tenant_id, "读取 monitor_settings 原值失败，审计按未知处理");
+                None
+            }
+        };
         let override_policy = if has_parent {
             "company_overridable"
         } else {
@@ -480,7 +488,7 @@ pub async fn update_setting(
             return ApiResponse::from(e);
         }
     };
-    let old_value: Option<JsonValue> = sqlx::query_scalar(
+    let old_value: Option<JsonValue> = match sqlx::query_scalar(
         "SELECT value FROM public.monitor_settings
           WHERE tenant_id = $1 AND company_id = $2 AND key = $3 AND deleted_at IS NULL",
     )
@@ -489,7 +497,15 @@ pub async fn update_setting(
     .bind(&key)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        // 「原值」读失败不得静默成 None——那会把「没读到」记成「原来为空」，
+        // 审计轨迹从此失真（2026-12-02 静默归零复盘的同类问题）
+        Err(e) => {
+            tracing::warn!(error = %e, tenant_id = %tenant_id, "读取 monitor_settings 原值失败，审计按未知处理");
+            None
+        }
+    };
     let override_policy = if has_parent {
         "company_overridable"
     } else {

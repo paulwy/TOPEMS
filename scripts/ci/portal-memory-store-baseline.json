@@ -1,0 +1,114 @@
+{
+  "deleted": {
+    "adaptive_execution": {
+      "deleted_on": "2026-12-01",
+      "lines": 1655,
+      "locks": 7
+    },
+    "ai_ops": {
+      "deleted_on": "2026-12-01",
+      "lines": 2203,
+      "locks": 4
+    },
+    "deep_federation": {
+      "deleted_on": "2026-12-01",
+      "lines": 2092,
+      "locks": 4
+    },
+    "deployment_manager": {
+      "deleted_on": "2026-12-01",
+      "lines": 2338,
+      "locks": 2
+    },
+    "edge_computing": {
+      "deleted_on": "2026-12-01",
+      "lines": 1442,
+      "locks": 5
+    },
+    "gateway_monitoring": {
+      "deleted_on": "2026-12-01",
+      "lines": 2032,
+      "locks": 11
+    },
+    "gateway_security": {
+      "deleted_on": "2026-12-01",
+      "lines": 1988,
+      "locks": 9
+    },
+    "intelligent_gateway": {
+      "deleted_on": "2026-12-01",
+      "lines": 1858,
+      "locks": 1
+    },
+    "orchestration": {
+      "deleted_on": "2026-12-01",
+      "lines": 1595,
+      "locks": 3
+    },
+    "persisted_query": {
+      "deleted_on": "2026-12-01",
+      "lines": 1589,
+      "locks": 5
+    },
+    "query_optimizer": {
+      "deleted_on": "2026-12-01",
+      "lines": 1544,
+      "locks": 4
+    },
+    "realtime_processing": {
+      "deleted_on": "2026-12-01",
+      "lines": 1766,
+      "locks": 7
+    },
+    "security_v1": {
+      "deleted_on": "2026-12-01",
+      "lines": 1608,
+      "locks": 2
+    },
+    "streaming_processing": {
+      "deleted_on": "2026-12-01",
+      "lines": 1914,
+      "locks": 9
+    },
+    "subscription_manager": {
+      "deleted_on": "2026-12-01",
+      "lines": 1203,
+      "locks": 3
+    },
+    "version_control": {
+      "deleted_on": "2026-12-01",
+      "lines": 1812,
+      "locks": 4
+    }
+  },
+  "deleted_count": 16,
+  "module_count": 6,
+  "modules": {
+    "graphql_ai_assist": {
+      "lines": 1751,
+      "locks": 4
+    },
+    "graphql_enterprise_security": {
+      "lines": 866,
+      "locks": 4
+    },
+    "graphql_federation": {
+      "lines": 2793,
+      "locks": 4
+    },
+    "graphql_federation_runtime": {
+      "lines": 344,
+      "locks": 1
+    },
+    "graphql_security": {
+      "lines": 1285,
+      "locks": 4
+    },
+    "graphql_subscription_enhanced": {
+      "lines": 804,
+      "locks": 2
+    }
+  },
+  "total_lines": 7843,
+  "total_locks": 19
+}

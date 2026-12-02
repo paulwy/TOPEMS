@@ -1,0 +1,119 @@
+{
+  "updated_at": "2026-11-30",
+  "generated_total": 338,
+  "redesign_total": 167,
+  "shared_total": 44,
+  "conflict_total": 22,
+  "conflicts": [
+    {
+      "name": "--color-background",
+      "generated": "#f8fafc",
+      "redesign": "var(--bg-primary)"
+    },
+    {
+      "name": "--color-background-elevated",
+      "generated": "#ffffff",
+      "redesign": "var(--bg-elevated)"
+    },
+    {
+      "name": "--color-background-paper",
+      "generated": "#ffffff",
+      "redesign": "var(--bg-elevated)"
+    },
+    {
+      "name": "--color-border",
+      "generated": "#e2e8f0",
+      "redesign": "var(--border-default)"
+    },
+    {
+      "name": "--color-border-light",
+      "generated": "#f1f5f9",
+      "redesign": "var(--border-hover)"
+    },
+    {
+      "name": "--color-text-disabled",
+      "generated": "#cbd5e1",
+      "redesign": "var(--text-disabled)"
+    },
+    {
+      "name": "--color-text-muted",
+      "generated": "#94a3b8",
+      "redesign": "var(--text-tertiary)"
+    },
+    {
+      "name": "--color-text-primary",
+      "generated": "#0f172a",
+      "redesign": "var(--text-primary)"
+    },
+    {
+      "name": "--color-text-secondary",
+      "generated": "#64748b",
+      "redesign": "var(--text-secondary)"
+    },
+    {
+      "name": "--duration-instant",
+      "generated": "0ms",
+      "redesign": "80ms"
+    },
+    {
+      "name": "--duration-slow",
+      "generated": "300ms",
+      "redesign": "400ms"
+    },
+    {
+      "name": "--font-mono",
+      "generated": "undefined",
+      "redesign": "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    },
+    {
+      "name": "--radius-none",
+      "generated": "0px",
+      "redesign": "0"
+    },
+    {
+      "name": "--radius-sm",
+      "generated": "6px",
+      "redesign": "4px"
+    },
+    {
+      "name": "--shadow-lg",
+      "generated": "var( --elevation-lg, 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04) )",
+      "redesign": "0 12px 32px rgba(0, 0, 0, 0.45)"
+    },
+    {
+      "name": "--shadow-md",
+      "generated": "var( --elevation-md, 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04) )",
+      "redesign": "0 4px 12px rgba(0, 0, 0, 0.35)"
+    },
+    {
+      "name": "--shadow-sm",
+      "generated": "var( --elevation-sm, 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04) )",
+      "redesign": "0 1px 2px rgba(0, 0, 0, 0.25)"
+    },
+    {
+      "name": "--shadow-xl",
+      "generated": "var( --elevation-xl, 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04) )",
+      "redesign": "0 24px 64px rgba(0, 0, 0, 0.55)"
+    },
+    {
+      "name": "--space-0",
+      "generated": "0px",
+      "redesign": "0"
+    },
+    {
+      "name": "--z-modal",
+      "generated": "1500",
+      "redesign": "700"
+    },
+    {
+      "name": "--z-popover",
+      "generated": "1600",
+      "redesign": "400"
+    },
+    {
+      "name": "--z-tooltip",
+      "generated": "1200",
+      "redesign": "500"
+    }
+  ]
+}

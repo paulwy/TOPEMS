@@ -284,6 +284,16 @@ pub async fn list_by_experiment(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn create_material_test(
     State(state): State<super::ApiState>,
     headers: HeaderMap,
@@ -320,7 +330,7 @@ pub async fn create_material_test(
         INSERT INTO rs.material_tests (
             id, project_id, experiment_id, material_name, supplier, batch_number,
             test_results, conclusion, tested_by, tested_at, created_at, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::uuid, $10, $11, $12)
         RETURNING id, project_id, experiment_id, material_name, supplier, batch_number,
                   test_results, conclusion, tested_by, tested_at, created_at
         "#,
@@ -432,6 +442,17 @@ pub async fn get_material_test(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn update_material_test(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -532,6 +553,17 @@ pub async fn update_material_test(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/material-tests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn delete_material_test(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,

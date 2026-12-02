@@ -8,7 +8,7 @@ import type {
   StandardRevision,
   QmsPaginatedResponse,
 } from './types';
-import { adaptStandardToFrontend, adaptStandardToBackend } from './adapters';
+import { adaptStandardToFrontend, adaptStandardToBackend, normalizeAdapterInput } from './adapters';
 
 export const standardApi = {
   listStandards: async (): Promise<ApiResponse<QualityStandard[]>> => {
@@ -29,7 +29,7 @@ export const standardApi = {
   createStandard: async (
     data: CreateQualityStandardRequest
   ): Promise<ApiResponse<QualityStandard | undefined>> => {
-    const backendData = adaptStandardToBackend(data);
+    const backendData = adaptStandardToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<QualityStandardBackend>('/standards', backendData);
     return {
       ...response,

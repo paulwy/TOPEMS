@@ -22,6 +22,9 @@ pub struct SupplierQuote {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateSupplierQuoteRequest {
+    /// 报价挂到哪张询价单（比价页可只选供应商，故可空）
+    #[serde(default)]
+    pub inquiry_id: Option<Uuid>,
     pub supplier_id: Uuid,
     pub delivery_days: Option<i32>,
     pub valid_until: Option<DateTime<Utc>>,
@@ -61,12 +64,17 @@ pub struct PriceComparison {
 pub struct CreatePriceComparisonRequest {
     pub inquiry_id: Option<Uuid>,
     pub recommended_supplier_id: Uuid,
-    pub recommended_quote_id: Uuid,
+    // 报价单（scm.supplier_quotes）在系统里没有独立录入页面，
+    // 比价允许只选供应商 + 打分，不强制挂具体报价
+    #[serde(default)]
+    pub recommended_quote_id: Option<Uuid>,
     pub quality_score: Option<f64>,
     pub price_score: Option<f64>,
     pub delivery_score: Option<f64>,
     pub service_score: Option<f64>,
     pub remarks: Option<String>,
+    // 前端比价表单暂无逐供应商打分子表，缺省按空数组处理
+    #[serde(default)]
     pub supplier_scores: Vec<SupplierScoreItem>,
 }
 
@@ -180,6 +188,7 @@ mod tests {
     #[test]
     fn create_supplier_quote_request_serde_roundtrip() {
         let req = CreateSupplierQuoteRequest {
+            inquiry_id: None,
             supplier_id: fixed_uuid(),
             delivery_days: Some(5),
             valid_until: Some(fixed_dt()),
@@ -255,7 +264,7 @@ mod tests {
         let req = CreatePriceComparisonRequest {
             inquiry_id: None,
             recommended_supplier_id: fixed_uuid(),
-            recommended_quote_id: fixed_uuid(),
+            recommended_quote_id: Some(fixed_uuid()),
             quality_score: Some(90.0),
             price_score: Some(95.0),
             delivery_score: Some(80.0),
@@ -279,7 +288,7 @@ mod tests {
         let req = CreatePriceComparisonRequest {
             inquiry_id: None,
             recommended_supplier_id: fixed_uuid(),
-            recommended_quote_id: fixed_uuid(),
+            recommended_quote_id: Some(fixed_uuid()),
             quality_score: None,
             price_score: None,
             delivery_score: None,

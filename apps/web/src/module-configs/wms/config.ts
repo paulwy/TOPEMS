@@ -103,10 +103,8 @@ const warehouseManagementRoute: RouteConfigV2<WarehouseManagementPageProps> = {
   ),
   module: 'wms',
   code: 'wms-warehouses',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
-  titleKey: 'wms.nav.wms-dashboard',
+  title: i18n.t('wms.nav.wms-warehouses'),
+  titleKey: 'wms.nav.wms-warehouses',
   template: 'list',
   group: 'master',
   requiredPermissions: ['wms:warehouse:read'],

@@ -54,13 +54,22 @@ _require_service() {
   return 0
 }
 _unknown_subcmd() {  # 用法: _unknown_subcmd <子命令> <顶层命令> <可用列表>
-  error "未知 $2 命令: $1"
+  if [ -z "${1:-}" ]; then
+    error "请指定 $2 的子命令"
+  else
+    error "未知 $2 命令: $1"
+  fi
   echo "可用命令: $3"
-  exit 1
+  exit 2
 }
-_parse_force_flag() {  # 用法: _parse_force_flag "${3:-}"（输出到 _topems_force_flag）
+_parse_force_flag() {  # 用法: _parse_force_flag "${@:3}"（输出到 _topems_force_flag）
+  # 必须始终返回 0：脚本启用 set -e，末句条件判断为假时返回 1 会静默中止整个脚本
+  #（历史 bug：restart 未带 --force 时直接 exit 1，服务既不停止也不启动）
   _topems_force_flag=false
-  [ "$1" = "--force" ] && _topems_force_flag=true
+  for _a in "$@"; do
+    [ "$_a" = "--force" ] && _topems_force_flag=true
+  done
+  return 0
 }
 
 # ── 二进制来源门禁（2026-11-30）──
@@ -334,6 +343,52 @@ SQLx 离线缓存新鲜度门禁 (V3xx):
 EOF
 }
 
+# =============================================
+# 参数守卫（TASK-03，2026-11-27）
+# 写操作命令只接受白名单参数；未知参数一律报错退出，避免被当成业务参数执行
+# （历史事故：stop-all --help 忽略参数直接停掉全部服务）
+# 允许列表用空格分隔，支持前缀通配 --skip=*
+# =============================================
+
+_assert_known_args() {
+  local _cmd=$1 _allowed=$2
+  shift 2
+  local _a _tok _ok
+  for _a in "$@"; do
+    [ -z "$_a" ] && continue
+    _ok=0
+    for _tok in $_allowed; do
+      case "$_tok" in
+        *"*") case "$_a" in ${_tok%\*}*) _ok=1 ;; esac ;;
+        *)    [ "$_a" = "$_tok" ] && _ok=1 ;;
+      esac
+      [ "$_ok" -eq 1 ] && break
+    done
+    if [ "$_ok" -eq 0 ]; then
+      error "命令 $_cmd 不支持参数: $_a"
+      echo "允许的参数: $(echo "$_allowed" | tr '|' ' ')"
+      return 2
+    fi
+  done
+  return 0
+}
+
+# 全局默认：非强制模式（stop_service 读取此变量判定是否放行非脚本托管进程）
+_topems_force_flag=false
+
+# 统一 --help：任何命令后紧跟 --help/-h 都输出帮助，避免被当作业务参数执行
+case "${2:-}" in
+  --help|-h) show_help; exit 0 ;;
+esac
+# 服务名别名归一（TASK-05）：把文档/习惯叫法映射到 services.conf 主名，未知名保持不变
+if [ -n "${2:-}" ]; then
+  _canon_name=$(_resolve_service_name "$2")
+  if [ -n "$_canon_name" ] && [ "$_canon_name" != "$2" ]; then
+    detail "服务名 '$2' 归一为 '$_canon_name'"
+    set -- "$1" "$_canon_name" "${@:3}"
+  fi
+fi
+
 # 主命令处理
 
 case "${1:-help}" in
@@ -362,6 +417,8 @@ case "${1:-help}" in
         esac
         ;;
     stop)
+        _assert_known_args stop "--force" "${@:3}" || exit $?
+        _parse_force_flag "${@:3}"
         case "${2:-}" in
             web|frontend)
                 stop_frontend
@@ -375,6 +432,7 @@ case "${1:-help}" in
         esac
         ;;
     restart)
+        _assert_known_args restart "--force --skip-sqlx-check --online" "${@:3}" || exit $?
         case "${2:-}" in
             web|frontend)
                 stop_frontend && start_frontend
@@ -391,7 +449,7 @@ case "${1:-help}" in
                         exit 1
                     }
                 fi
-                _parse_force_flag "${3:-}"
+                _parse_force_flag "${@:3}"
                 stop_service mes && sleep 1 && start_service mes "$_topems_force_flag"
                 ;;
             "")
@@ -401,14 +459,31 @@ case "${1:-help}" in
                 _topems_build_lock_acquire soft
                 _check_sqlx_cache_freshness "${@:3}" || exit 1
                 _assert_binaries_origin "$2" || exit 1
-                _parse_force_flag "${3:-}"
+                _parse_force_flag "${@:3}"
                 stop_service "$2" && sleep 1 && start_service "$2" "$_topems_force_flag"
                 ;;
         esac
         ;;
     logs)
-        _require_service "$2"
-        logs_service "$2" "${3:-50}"
+        # 服务名校验（TASK-13）：区分"服务不存在"与"日志文件缺失"
+        _svc_name=${2:-}
+        case "$_svc_name" in
+            web|frontend) _svc_name=frontend ;;
+            "") error "请指定服务名，例如: topems logs mes"; exit 2 ;;
+        esac
+        if [ "$_svc_name" != "frontend" ] && [ -z "$(get_service_port "$_svc_name")" ]; then
+            error "服务不存在: ${_svc_name}（可用 'topems status' 查看服务列表）"
+            exit 2
+        fi
+        # 前端由 nginx 托管，脚本侧无日志文件（TASK-13）
+        if [ "$_svc_name" = "frontend" ] && [ ! -f /tmp/topems-frontend.log ]; then
+            case "$(detect_os)" in
+                macos) error "前端由 nginx 静态托管，脚本侧无日志；请查看: tail -n 50 /opt/homebrew/var/log/nginx/error.log" ;;
+                *)     error "前端由 nginx 静态托管，脚本侧无日志；请查看: journalctl -u nginx -n 50 或 /var/log/nginx/error.log" ;;
+            esac
+            exit 1
+        fi
+        logs_service "$_svc_name" "${3:-50}"
         ;;
     build)
         _require_service "$2"
@@ -444,6 +519,7 @@ case "${1:-help}" in
         test_frontend "${@:2}"
         ;;
     start-all)
+        _assert_known_args start-all "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=*" "${@:2}" || exit $?
         _topems_build_lock_acquire || exit 1
         # 拉起全栈前校验关键服务二进制来源（BIN_GUARD_SKIP=1 可跳过）
         if [ "${BIN_GUARD_SKIP:-0}" != "1" ] && [ -f "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" ]; then
@@ -456,6 +532,7 @@ case "${1:-help}" in
         show_all_status
         ;;
     stop-all)
+        _assert_known_args stop-all "--with-db" "${@:2}" || exit $?
         if [ "${2:-}" = "--with-db" ]; then
             stop_everything
         else
@@ -463,14 +540,26 @@ case "${1:-help}" in
         fi
         ;;
     restart-all)
+        _assert_known_args restart-all "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=*" "${@:2}" || exit $?
         _topems_build_lock_acquire || exit 1
+        # 拉起全栈前校验关键服务二进制来源（BIN_GUARD_SKIP=1 可跳过）
+        if [ "${BIN_GUARD_SKIP:-0}" != "1" ] && [ -f "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" ]; then
+            bash "$PROJECT_ROOT/scripts/ops/verify-binaries.sh" --static || {
+                error "关键服务二进制来源校验失败，已中止 start-all（BIN_GUARD_SKIP=1 可跳过）"
+                exit 1
+            }
+        fi
         restart_all "${@:2}"
         ;;
     check)
         check_and_restart_services
         ;;
     sqlx)
-        case "${2:-prepare}" in
+        # 裸调用不再默认执行 prepare（会直接连库刷缓存），改为提示用法（TASK-10）
+        case "${2:-}" in
+            "")
+                _unknown_subcmd "" sqlx "prepare, check-offline, merge"
+                ;;
             prepare)
                 shift 2 || true
                 "$SCRIPT_DIR/dev/sqlx-prepare.sh" "$@"
@@ -488,6 +577,7 @@ case "${1:-help}" in
         esac
         ;;
     run)
+        _assert_known_args run "--skip-sqlx-check --online --force --only-core --no-frontend --no-register --skip-preflight --skip=* --auto-build" "${@:2}" || exit $?
         _topems_build_lock_acquire || exit 1
         run_all "${@:2}"
         ;;
@@ -556,10 +646,17 @@ case "${1:-help}" in
     ai)
         case "$2" in
             start|stop|status|pull)
+                # status 在 Ollama 缺失时不再以失败退出（TASK-12）
+                if [ "$2" = "status" ] && ! "$SCRIPT_DIR/dev/ai-models.sh" status >/dev/null 2>&1; then
+                    warn "AI 服务未就绪（Ollama 未安装或未启动），AI 相关能力不可用"
+                    exit 0
+                fi
                 "$SCRIPT_DIR/dev/ai-models.sh" "$2" "${3:-}"
                 ;;
             *)
-                "$SCRIPT_DIR/dev/ai-models.sh"
+                # 裸 ai 只打印帮助，返回 0（TASK-12）
+                "$SCRIPT_DIR/dev/ai-models.sh" || true
+                exit 0
                 ;;
         esac
         ;;

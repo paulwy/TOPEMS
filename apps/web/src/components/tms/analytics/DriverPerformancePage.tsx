@@ -12,6 +12,7 @@ import { tmsAnalyticsApi } from '@/api/tms';
 import type { DriverPerformanceItem } from '@/api/tms';
 import { StatsPageTemplate } from '@/components/templates';
 import type { StatCard } from '@/components/templates/StatsPageTemplate';
+import { formatNumber } from '@/utils/format';
 import { Box, Paper, Typography, CircularProgress, useTheme } from '@mui/material';
 import { Truck, CheckCircle, User, Award } from 'lucide-react';
 import {
@@ -85,7 +86,7 @@ export default function DriverPerformancePage() {
     {
       id: 'topPerformerRate',
       title: t('tms.driver_performance_page.k15'),
-      value: `${topPerformer?.completionRate ?? 0}%`,
+      value: topPerformer ? `${formatNumber(topPerformer.completionRate, 1)}%` : '-',
       icon: <CheckCircle size={24} />,
       color: 'info',
     },

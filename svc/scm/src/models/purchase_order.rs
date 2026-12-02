@@ -17,6 +17,24 @@ pub struct PurchaseOrder {
     pub remarks: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// 供应商编码/名称（list/get 通过 LEFT JOIN scm.suppliers 带出，非表列）
+    #[sqlx(default)]
+    pub supplier_no: Option<String>,
+    #[sqlx(default)]
+    pub supplier_name: Option<String>,
+    /// 关联采购合同（T50）：订单出自哪份合同的履约
+    pub contract_id: Option<Uuid>,
+    /// 合同编号（list/get 通过 LEFT JOIN scm.purchase_contracts 带出，非表列）
+    #[sqlx(default)]
+    pub contract_no: Option<String>,
+    /// 已生成的入库单（T57）：转单成功后由 data_sync 回写
+    #[sqlx(default)]
+    pub inbound_order_id: Option<Uuid>,
+    #[sqlx(default)]
+    pub inbound_order_number: Option<String>,
+    /// 是否已同步到 WMS（与 inbound_order_id 同批回写）
+    #[sqlx(default)]
+    pub is_synced_to_wms: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -27,6 +45,8 @@ pub struct CreatePurchaseOrderRequest {
     pub delivery_date: Option<DateTime<Utc>>,
     pub total_amount: Option<Decimal>,
     pub remarks: Option<String>,
+    /// 关联采购合同（可选）；创建时校验合同存在且未删除
+    pub contract_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, ToSchema)]
@@ -36,6 +56,8 @@ pub struct UpdatePurchaseOrderRequest {
     pub total_amount: Option<Decimal>,
     pub status: Option<String>,
     pub remarks: Option<String>,
+    /// 关联采购合同（可选，传值即改关联；置空需走专门接口，避免误清）
+    pub contract_id: Option<Uuid>,
 }
 
 #[cfg(test)]
@@ -71,6 +93,13 @@ mod tests {
             id: fixed_uuid(),
             order_number: "PO-2026-001".to_string(),
             supplier_id: Some(fixed_uuid()),
+            supplier_no: None,
+            supplier_name: None,
+            contract_id: None,
+            contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(12345.67),
@@ -88,6 +117,13 @@ mod tests {
             id: fixed_uuid(),
             order_number: "PO-001".to_string(),
             supplier_id: None,
+            supplier_no: None,
+            supplier_name: None,
+            contract_id: None,
+            contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: None,
             total_amount: None,
@@ -131,6 +167,13 @@ mod tests {
             id: fixed_uuid(),
             order_number: "CL".to_string(),
             supplier_id: Some(fixed_uuid()),
+            supplier_no: None,
+            supplier_name: None,
+            contract_id: None,
+            contract_no: None,
+            inbound_order_id: None,
+            inbound_order_number: None,
+            is_synced_to_wms: None,
             order_date: fixed_dt(),
             delivery_date: Some(fixed_dt()),
             total_amount: d(100.0),
@@ -154,6 +197,7 @@ mod tests {
             delivery_date: Some(fixed_dt()),
             total_amount: d(500.0),
             remarks: Some("new order".to_string()),
+            contract_id: None,
         };
         roundtrip(&req);
     }
@@ -167,6 +211,7 @@ mod tests {
             delivery_date: None,
             total_amount: None,
             remarks: None,
+            contract_id: None,
         };
         let json = serde_json::to_string(&req).unwrap();
         let back: CreatePurchaseOrderRequest = serde_json::from_str(&json).unwrap();
@@ -182,6 +227,7 @@ mod tests {
             total_amount: None,
             status: None,
             remarks: None,
+            contract_id: None,
         };
         roundtrip(&req);
     }
@@ -194,6 +240,7 @@ mod tests {
             total_amount: d(999.0),
             status: Some("approved".to_string()),
             remarks: None,
+            contract_id: None,
         };
         let json = serde_json::to_string(&req).unwrap();
         let back: UpdatePurchaseOrderRequest = serde_json::from_str(&json).unwrap();

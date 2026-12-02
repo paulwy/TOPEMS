@@ -4,6 +4,7 @@ import { StatsChart } from '@/components/bi/StatsChart';
 import { srmApi } from '@/api/srm';
 import type { SrmDetailedStatistics } from '@/api/srm';
 import { DashboardTemplate, type StatCard, type ChartCard } from '@/components/templates';
+import { formatNumber } from '@/utils/format';
 import { PageContainer } from '@/components/common';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -55,7 +56,7 @@ const SrmDashboardPage: React.FC = () => {
       {
         id: 'avg-score',
         title: t('srm.average_rating'),
-        value: (statistics.basic.avg_score ?? 0).toFixed(1),
+        value: formatNumber(statistics.basic.avg_score, 1),
         icon: <Award size={24} />,
         subtitle: t('srm.total_evaluations_count', {
           count: statistics.basic.total_evaluations ?? 0,

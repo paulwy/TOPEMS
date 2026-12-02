@@ -163,7 +163,6 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   group: 'overview',
   requiredPermissions: ['erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const voucherRoute: RouteConfigV2<VoucherPageProps> = {
@@ -188,7 +187,6 @@ const voucherRoute: RouteConfigV2<VoucherPageProps> = {
   // 不消费 dashboard 数据，多余要求会挡住仅有 voucher:read 的角色（如 erp_manager）。
   requiredPermissions: ['finance:voucher:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
@@ -207,7 +205,6 @@ const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:customer:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
@@ -226,7 +223,6 @@ const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:supplier:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
@@ -245,7 +241,6 @@ const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:inventory:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
@@ -264,7 +259,6 @@ const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:material:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
@@ -280,7 +274,6 @@ const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
   group: 'process',
   requiredPermissions: ['erp:purchase_order:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const financialReportRoute: RouteConfigV2<FinancialReportPageProps> = {
@@ -299,7 +292,6 @@ const financialReportRoute: RouteConfigV2<FinancialReportPageProps> = {
   group: 'analytics',
   requiredPermissions: ['erp:financial_statement:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
@@ -315,7 +307,6 @@ const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
   group: 'setting',
   requiredPermissions: ['erp:dictionary:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
@@ -334,7 +325,6 @@ const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
   group: 'setting',
   requiredPermissions: ['erp:database:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
@@ -350,7 +340,6 @@ const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
   group: 'setting',
   requiredPermissions: ['erp:audit:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
@@ -366,7 +355,6 @@ const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:office_supply:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
@@ -382,7 +370,6 @@ const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
   group: 'master',
   requiredPermissions: ['erp:vehicle:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
@@ -401,7 +388,6 @@ const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
   group: 'business',
   requiredPermissions: ['erp:receivable_payable:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
@@ -420,7 +406,6 @@ const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:asset:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
@@ -439,7 +424,6 @@ const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
   group: 'business',
   requiredPermissions: ['erp:budget:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
@@ -455,7 +439,6 @@ const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:bank_account:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = {
@@ -474,7 +457,6 @@ const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = 
   group: 'master',
   requiredPermissions: ['erp:accounting_subject:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
@@ -490,7 +472,6 @@ const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:meeting_room:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
@@ -506,7 +487,6 @@ const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
   group: 'master',
   requiredPermissions: ['erp:announcement:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
@@ -522,7 +502,6 @@ const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
   group: 'business',
   requiredPermissions: ['erp:vehicle_request:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const financialAnalysisRoute: RouteConfigV2<FinancialAnalysisPageProps> = {
@@ -541,7 +520,6 @@ const financialAnalysisRoute: RouteConfigV2<FinancialAnalysisPageProps> = {
   group: 'analytics',
   requiredPermissions: ['erp:financial_analysis:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
@@ -599,7 +577,6 @@ export const erpModuleConfig: RouteModuleConfig = {
     return i18n.t('erp.nav.module_name_desc');
   },
   permission: 'erp:dashboard:read',
-  tier: 'basic',
   routes: [
     dashboardRoute,
     voucherRoute,

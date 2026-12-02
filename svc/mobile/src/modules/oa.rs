@@ -275,6 +275,18 @@ pub async fn get_meeting(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/meetings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_meeting(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -336,6 +348,18 @@ pub async fn create_meeting(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/meetings/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_meeting(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -397,6 +421,18 @@ pub async fn update_meeting(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/meetings/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_meeting(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -613,6 +649,17 @@ async fn fetch_events_in_range(
 }
 
 /// 事件详情（前端 GET /schedule/events/{id}）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_schedule_event(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -650,6 +697,17 @@ pub async fn get_schedule_event(
 }
 
 /// 今日事件（前端 GET /schedule/events/today）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/today",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_today_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -686,6 +744,17 @@ pub async fn list_today_events(
 }
 
 /// 本周事件（前端 GET /schedule/events/week）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/week",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_week_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -729,6 +798,17 @@ pub struct MonthEventParams {
 }
 
 /// 本月事件（前端 GET /schedule/events/month?year=&month=）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/month",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_month_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -803,6 +883,17 @@ pub struct MyEventsParams {
 }
 
 /// 我的事件（前端 GET /schedule/events/my → 查表全量分页）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/my",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_my_events(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -859,11 +950,33 @@ pub async fn list_my_events(
 }
 
 /// 我参与的事件（前端 GET /schedule/events/attending → 空列表占位，需 attendees 表）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events/attending",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_attending_events() -> ApiResponse<Vec<OaCalendarEvent>> {
     ApiResponse::success(Vec::new(), "ok")
 }
 
 /// 更新事件状态（前端 PUT /schedule/events/{id}/status → 占位兜底）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}/status",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_event_status(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -913,6 +1026,17 @@ pub async fn update_event_status(
 }
 
 /// 添加参与者（前端 POST /schedule/events/{id}/attendees → 占位兜底）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}/attendees",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn add_event_attendee(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -955,6 +1079,17 @@ pub async fn add_event_attendee(
 }
 
 /// 移除参与者（前端 DELETE /schedule/events/{id}/attendees/{userId} → 占位兜底）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events/{id}/attendees/{userId}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn remove_event_attendee(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -995,6 +1130,18 @@ pub async fn remove_event_attendee(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/calendar/events",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_calendar_event(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1123,6 +1270,18 @@ pub async fn update_calendar_event(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/calendar/events/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_calendar_event(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1282,6 +1441,18 @@ pub async fn get_oa_task(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_oa_task(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1341,6 +1512,18 @@ pub async fn create_oa_task(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_oa_task(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1402,6 +1585,18 @@ pub async fn update_oa_task(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_oa_task(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,

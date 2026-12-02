@@ -16,6 +16,7 @@ use topems_shared_service_client::service_client::{
 };
 
 pub mod addressbook;
+pub mod addressbook_graph;
 pub mod announcement;
 pub mod asset;
 pub mod asset_category;

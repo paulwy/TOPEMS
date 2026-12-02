@@ -39,8 +39,8 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
     return i18n.t('plugin.nav.plugin-dashboard');
   },
   titleKey: 'plugin.nav.plugin-dashboard',
-  code: 'plugin-dashboard',
-  requiredPermissions: ['plugin:dashboard:read'],
+  code: 'plugin-registry-dashboard',
+  requiredPermissions: ['plugin-registry:dashboard:read'],
   action: 'read',
   template: 'dashboard',
   group: 'overview',
@@ -57,7 +57,7 @@ const pluginMarketplaceRoute: RouteConfigV2<PluginMarketplacePageProps> = {
     return i18n.t('plugin.nav.plugin-marketplace');
   },
   titleKey: 'plugin.nav.plugin-marketplace',
-  code: 'plugin-marketplace',
+  code: 'plugin-registry-marketplace',
   // P4-D: 浏览市场无需权限
   requiredPermissions: [],
   action: 'read',
@@ -73,7 +73,7 @@ const pluginUploadRoute: RouteConfigV2<PluginUploadPageProps> = {
     return i18n.t('plugin.nav.plugin-upload');
   },
   titleKey: 'plugin.nav.plugin-upload',
-  code: 'plugin-upload',
+  code: 'plugin-registry-upload',
   // 写操作保留 admin 权限
   requiredPermissions: ['admin:plugin:write'],
   action: 'write',
@@ -89,7 +89,7 @@ const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
     return i18n.t('plugin.nav.plugin-detail');
   },
   titleKey: 'plugin.nav.plugin-detail',
-  code: 'plugin-detail',
+  code: 'plugin-registry-detail',
   requiredPermissions: [],
   action: 'read',
   template: 'detail',
@@ -138,14 +138,12 @@ export const pluginNavConfig: ModuleNavConfig = {
   },
   navItems: [
     {
-      code: 'plugin-dashboard',
-      get label() {
-        return i18n.t('plugin.nav.plugin-dashboard');
-      },
+      code: 'plugin-registry-dashboard',
+      label: i18n.t('plugin.nav.plugin-dashboard'),
       labelKey: 'plugin.nav.plugin-dashboard',
       icon: 'LayoutDashboard',
       path: PLUGIN_PATHS.dashboard,
-      permission: 'plugin:dashboard:read',
+      permission: 'plugin-registry:dashboard:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
@@ -154,14 +152,12 @@ export const pluginNavConfig: ModuleNavConfig = {
       },
     },
     {
-      code: 'plugin-marketplace',
-      get label() {
-        return i18n.t('plugin.nav.plugin-marketplace');
-      },
+      code: 'plugin-registry-marketplace',
+      label: i18n.t('plugin.nav.plugin-marketplace'),
       labelKey: 'plugin.nav.plugin-marketplace',
       icon: 'ShoppingCart',
       path: PLUGIN_PATHS.marketplace,
-      permission: 'plugin:marketplace:read',
+      permission: 'plugin-registry:marketplace:read',
       order: 1,
       group: 'setting',
       showInTabs: true,
@@ -170,10 +166,8 @@ export const pluginNavConfig: ModuleNavConfig = {
       },
     },
     {
-      code: 'plugin-upload',
-      get label() {
-        return i18n.t('plugin.nav.plugin-upload');
-      },
+      code: 'plugin-registry-upload',
+      label: i18n.t('plugin.nav.plugin-upload'),
       labelKey: 'plugin.nav.plugin-upload',
       icon: 'Upload',
       path: PLUGIN_PATHS.upload,

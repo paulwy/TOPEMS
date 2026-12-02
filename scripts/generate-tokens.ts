@@ -1,6 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
+import * as prettier from 'prettier';
 import { designTokens, semanticTokens } from '../packages/tokens/src/tokens';
+
+// 根 package.json 是 "type": "module"，没有 __dirname；用 import.meta.url 还原
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const outputPath = path.resolve(__dirname, '../apps/web/src/theme/generated-tokens.css');
 
@@ -10,23 +15,6 @@ function toKebab(str: string): string {
     .replace(/([A-Z])([A-Z][a-z])/g, '$1-$2')
     .toLowerCase();
 }
-
-function flatten(obj: Record<string, unknown>, prefix = ''): Record<string, string | number> {
-  const result: Record<string, string | number> = {};
-  for (const [key, value] of Object.entries(obj)) {
-    const newKey = prefix ? `${prefix}-${toKebab(key)}` : toKebab(key);
-    if (value === null || value === undefined) continue;
-    if (typeof value === 'object' && !Array.isArray(value)) {
-      Object.assign(result, flatten(value as Record<string, unknown>, newKey));
-    } else if (typeof value === 'string' || typeof value === 'number') {
-      result[newKey] = value;
-    }
-  }
-  return result;
-}
-
-const designFlat = flatten(designTokens as Record<string, unknown>);
-const semanticFlat = flatten(semanticTokens as Record<string, unknown>);
 
 const cssVars: string[] = [];
 
@@ -208,5 +196,11 @@ cssVars.push(`  --focus-ring-dark: ${semanticTokens.brand.focusRingDark};`);
 
 const output = `/* Auto-generated from tokens.ts — do not edit manually */\n:root {\n${cssVars.join('\n')}\n}\n`;
 
-fs.writeFileSync(outputPath, output);
+// 生成后按仓库 prettier 配置格式化：保证产物与提交历史同格式，
+// 否则每次重生成都会产出引号/换行等纯格式 diff，掩盖真实 token 变更。
+// prettier.format 不会自动读配置文件，必须显式 resolveConfig（沿文件路径向上找
+// apps/web/.prettierrc.json，否则会退回默认值，产出 CLI --check 不通过的文件）
+const prettierOptions = (await prettier.resolveConfig(outputPath)) ?? {};
+const formatted = await prettier.format(output, { ...prettierOptions, filepath: outputPath });
+fs.writeFileSync(outputPath, formatted);
 console.log(`Generated ${outputPath}`);

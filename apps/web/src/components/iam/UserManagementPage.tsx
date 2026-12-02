@@ -16,8 +16,8 @@ import {
   Pagination,
   Select,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { authApi } from '@/api/iam';
 import type { User } from '@/api/iam';
 import { IAM_PATHS } from '@/module-configs/iam/config';

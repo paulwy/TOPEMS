@@ -14,14 +14,13 @@ use crate::models::transfer_order::*;
 use crate::modules::transfer_status::{TransferItemStatus, TransferOrderStatus};
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{
-    arm_short_txn, movement_no, release_request_txn, tenant_of, wms_db, ShortTxnTimer,
-};
+use crate::shared::publish::publish_all_after_commit;
+use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::require_tenant;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
-use topems_shared_event::event::{commit_retry, EventType, WmsWarehouseTransferCompletedPayload};
+use topems_shared_event::event::{EventType, WmsWarehouseTransferCompletedPayload};
 
 pub fn create_routes<S>() -> Router<S>
 where
@@ -685,18 +684,17 @@ pub async fn ship_transfer(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：写路径并入请求事务，行锁持有期延长到请求收尾。
     let txn_timer = ShortTxnTimer::start("transfer.ship");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-08 调拨发货独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启调拨发货事务失败: {}", e);
+            tracing::error!("开启调拨发货作用域失败: {}", e);
             return ApiResponse::server_error("开启事务失败");
         }
     };
@@ -972,17 +970,15 @@ pub async fn ship_transfer(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("调拨发货事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("发货失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // wms-short-txn-exempt: R-05 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与写入同一请求事务，读自己刚写未提交的行，无「提交后空窗」。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启调拨只读作用域失败: {}", e);
+            tracing::error!("开启调拨回读作用域失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("发货失败".to_string()));
         }
     };
@@ -1039,18 +1035,17 @@ pub async fn receive_transfer(
     };
     let now = Utc::now();
 
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // B 路线（DEC-WMS-B-01 窗口已开）：写路径并入请求事务，行锁持有期延长到请求收尾。
     let txn_timer = ShortTxnTimer::start("transfer.receive");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-09 调拨收货独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启调拨收货事务失败: {}", e);
+            tracing::error!("开启调拨收货作用域失败: {}", e);
             return ApiResponse::server_error("开启事务失败");
         }
     };
@@ -1343,17 +1338,15 @@ pub async fn receive_transfer(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("调拨收货事务提交失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("收货失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // wms-short-txn-exempt: R-06 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与写入同一请求事务，读自己刚写未提交的行，无「提交后空窗」。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启调拨只读作用域失败: {}", e);
+            tracing::error!("开启调拨回读作用域失败: {}", e);
             return ApiResponse::from(TopemsError::Internal("收货失败".to_string()));
         }
     };
@@ -1456,57 +1449,31 @@ pub async fn complete_transfer(
             // P3 事件驱动规范化：调拨完成时发布 WmsWarehouseTransferCompleted 事件，
             // 通知 SCM（库存可见性）/Finance（仓间成本结转）。
             if let Some(ref publisher) = state.event_publisher {
-                let publisher = publisher.clone();
-                let transfer_id_evt = transfer.id;
-                let transfer_no = transfer.order_number.clone();
-                let from_warehouse_id = Some(transfer.from_warehouse_id);
-                let from_warehouse_name = transfer.from_warehouse_name.clone();
-                let to_warehouse_id = Some(transfer.to_warehouse_id);
-                let to_warehouse_name = transfer.to_warehouse_name.clone();
-                let quantity = transfer.total_quantity.unwrap_or(0) as f64;
-                let status = transfer.status.clone();
-                let completed_at = Some(now);
-                let transferred_by = transfer
-                    .created_by
-                    .as_deref()
-                    .and_then(|s| Uuid::parse_str(s).ok());
-                tokio::spawn(async move {
-                    let payload = WmsWarehouseTransferCompletedPayload {
-                        transfer_id: transfer_id_evt,
-                        transfer_no,
-                        from_warehouse_id: from_warehouse_id.unwrap_or_else(Uuid::nil),
-                        from_warehouse_name,
-                        to_warehouse_id: to_warehouse_id.unwrap_or_else(Uuid::nil),
-                        to_warehouse_name,
-                        material_code: String::new(),
-                        material_name: "汇总调拨".to_string(),
-                        quantity,
-                        unit: None,
-                        status,
-                        transferred_by,
-                        completed_at,
-                    };
-                    if let Err(e) = publisher
-                        .publish_event(EventType::WmsWarehouseTransferCompleted, payload.clone())
-                        .await
-                    {
-                        tracing::warn!(
-                            "[wms] WmsWarehouseTransferCompleted 事件发布失败: {}，入重试队列",
-                            e
-                        );
-                        commit_retry::push_retry_typed(
-                            "wms",
-                            EventType::WmsWarehouseTransferCompleted,
-                            &payload,
-                        )
-                        .await;
-                    } else {
-                        tracing::info!(
-                            "[wms] WmsWarehouseTransferCompleted 事件发布成功 - transfer_id={}",
-                            transfer_id_evt
-                        );
-                    }
-                });
+                // B 路线：写已并入请求事务（提交在 handler 返回之后），事件改挂提交后发布。
+                let payload = WmsWarehouseTransferCompletedPayload {
+                    transfer_id: transfer.id,
+                    transfer_no: transfer.order_number.clone(),
+                    from_warehouse_id: transfer.from_warehouse_id,
+                    from_warehouse_name: transfer.from_warehouse_name.clone(),
+                    to_warehouse_id: transfer.to_warehouse_id,
+                    to_warehouse_name: transfer.to_warehouse_name.clone(),
+                    material_code: String::new(),
+                    material_name: "汇总调拨".to_string(),
+                    quantity: transfer.total_quantity.unwrap_or(0) as f64,
+                    unit: None,
+                    status: transfer.status.clone(),
+                    transferred_by: transfer
+                        .created_by
+                        .as_deref()
+                        .and_then(|s| Uuid::parse_str(s).ok()),
+                    completed_at: Some(now),
+                };
+                publish_all_after_commit(
+                    publisher,
+                    EventType::WmsWarehouseTransferCompleted,
+                    vec![payload],
+                )
+                .await;
             }
 
             ApiResponse::success(transfer, "完成调拨单成功")

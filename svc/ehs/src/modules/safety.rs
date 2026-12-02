@@ -3,7 +3,7 @@
 use axum::{
     extract::{Query, State},
     http::HeaderMap,
-    routing::{delete, get, post},
+    routing::{delete, get},
     Extension, Json, Router,
 };
 use chrono::{DateTime, Utc};
@@ -23,7 +23,10 @@ pub fn create_routes() -> Router<AppState> {
             "/checks/plans/{id}",
             get(get_plan_db).put(update_plan_db).delete(delete_plan_db),
         )
-        .route("/checks/plans/{plan_id}/items", post(create_plan_item))
+        .route(
+            "/checks/plans/{plan_id}/items",
+            get(list_plan_items).post(create_plan_item),
+        )
         .route(
             "/checks/plans/{plan_id}/items/{item_id}",
             delete(delete_plan_item),
@@ -167,6 +170,8 @@ pub struct CreateInspectionRecordRequest {
     pub inspector: Option<String>,
     pub inspected_at: Option<String>,
     pub issues: Option<Vec<String>>,
+    // 前端巡检记录表单暂无逐项检查子表，缺省按空数组处理
+    #[serde(default)]
     pub items: Vec<CreateRecordItemRequest>,
 }
 
@@ -186,6 +191,95 @@ pub struct UpdateInspectionRecordRequest {
     pub issues: Option<Vec<String>>,
 }
 
+/// GET /checks/plans/{plan_id}/items —— 列出指定检查计划的检查项（真表 ehs.qa_ehs_inspection_items）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/checks/plans/{plan_id}/items",
+    params(
+        ("plan_id" = String, Path, description = "检查计划 ID")
+    ),
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_plan_items(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(plan_id_str): axum::extract::Path<String>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.inspection.list_plan_items",
+        "ehs.qa_ehs_inspection_items",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open inspection items scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let plan_id = match Uuid::parse_str(&plan_id_str) {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::bad_request("plan_id 格式无效"),
+    };
+    let sql = if tenant_scope.tenant_id().is_some() {
+        "SELECT id::text AS id, plan_id::text AS plan_id, item_no, title, category, description, \
+                standard, order_num, created_at, updated_at \
+         FROM ehs.qa_ehs_inspection_items \
+         WHERE plan_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL \
+         ORDER BY order_num ASC, created_at ASC"
+    } else {
+        "SELECT id::text AS id, plan_id::text AS plan_id, item_no, title, category, description, \
+                standard, order_num, created_at, updated_at \
+         FROM ehs.qa_ehs_inspection_items \
+         WHERE plan_id = $1 AND deleted_at IS NULL \
+         ORDER BY order_num ASC, created_at ASC"
+    };
+    let query = sqlx::query(sql).bind(plan_id);
+    let query = match tenant_scope.tenant_id() {
+        Some(t) => query.bind(t),
+        None => query,
+    };
+    match query.fetch_all(&mut scope).await {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .into_iter()
+                .map(|row| {
+                    serde_json::json!({
+                        "id": row.try_get::<String, _>("id").unwrap_or_default(),
+                        "plan_id": row.try_get::<String, _>("plan_id").unwrap_or_default(),
+                        "item_no": row.try_get::<String, _>("item_no").unwrap_or_default(),
+                        "title": row.try_get::<String, _>("title").unwrap_or_default(),
+                        "category": row.try_get::<Option<String>, _>("category").unwrap_or_default(),
+                        "description": row.try_get::<Option<String>, _>("description").unwrap_or_default(),
+                        "standard": row.try_get::<Option<String>, _>("standard").unwrap_or_default(),
+                        "order_num": row.try_get::<i32, _>("order_num").unwrap_or(0),
+                        "created_at": row.try_get::<Option<DateTime<Utc>>, _>("created_at").unwrap_or_default(),
+                        "updated_at": row.try_get::<Option<DateTime<Utc>>, _>("updated_at").unwrap_or_default(),
+                    })
+                })
+                .collect();
+            ApiResponse::success(items, "获取检查项列表成功")
+        }
+        Err(e) => {
+            tracing::error!("Failed to list inspection plan items: {}", e);
+            ApiResponse::server_error("获取检查项列表失败")
+        }
+    }
+}
+
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/checks/plans/{plan_id}/items",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_plan_item(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -294,6 +388,14 @@ pub async fn create_plan_item(
     }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    delete,
+    path = "/checks/plans/{plan_id}/items/{item_id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_plan_item(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -379,6 +481,14 @@ pub struct CreateSafetyCheckRequest {
     pub status: String,
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/checks",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_safety_check(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

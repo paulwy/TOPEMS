@@ -25,8 +25,9 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { qualityApi } from '@/api/master/quality';
+import { qualityApi } from '@/api/master-data/quality';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -48,11 +49,11 @@ const MasterQualityPage: React.FC = () => {
     enabled: true,
   });
 
-  const { data: dashResp } = useQuery({
+  const dashQuery = useQuery({
     queryKey: ['master-quality-dashboard'],
     queryFn: () => qualityApi.getDashboard(),
   });
-  const dash = dashResp?.data as
+  const dash = dashQuery.data?.data as
     | {
         total_entities?: number;
         passed_checks?: number;
@@ -68,11 +69,11 @@ const MasterQualityPage: React.FC = () => {
       }
     | undefined;
 
-  const { data: scoreResp } = useQuery({
+  const scoreQuery = useQuery({
     queryKey: ['master-quality-score'],
     queryFn: () => qualityApi.getScore(),
   });
-  const score = scoreResp?.data as
+  const score = scoreQuery.data?.data as
     | {
         overall_score?: number;
         total_checks?: number;
@@ -223,7 +224,18 @@ const MasterQualityPage: React.FC = () => {
     </Card>
   );
 
-  const renderDashboard = () => (
+  const renderDashboard = () => {
+    if (dashQuery.isError || scoreQuery.isError) {
+      return (
+        <ErrorState
+          onRetry={() => {
+            void dashQuery.refetch();
+            void scoreQuery.refetch();
+          }}
+        />
+      );
+    }
+    return (
     <Stack spacing={2}>
       <Stack
         direction='row'
@@ -279,6 +291,7 @@ const MasterQualityPage: React.FC = () => {
       )}
     </Stack>
   );
+};
 
   const renderChecks = () => (
     <Stack spacing={2}>

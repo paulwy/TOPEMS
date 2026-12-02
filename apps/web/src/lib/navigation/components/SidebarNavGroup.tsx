@@ -1,5 +1,12 @@
 import { designTokens } from '@topems/tokens';
-import { useState, useCallback, useMemo, type ComponentType, type ReactNode } from 'react';
+import {
+  useState,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import {
   Box,
   List,
@@ -21,7 +28,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import i18n from '@/i18n';
+import i18n, { subscribeResourceVersion, getResourceVersion } from '@/i18n';
 import type { NavItem, NavGroup } from '../types';
 import { NAV_GROUPS } from '../types';
 import { LazyIcon } from '@/components/icons/LazyIcon';
@@ -213,6 +220,9 @@ export default function SidebarNavGroup({ grouped, collapsed }: SidebarNavGroupP
     });
   }, []);
 
+  // 文案会随命名空间异步注入 / 语言切换变化，需订阅 i18n 资源版本
+  const resourceVersion = useSyncExternalStore(subscribeResourceVersion, getResourceVersion);
+
   const translatedNavGroups = useMemo(() => {
     const result: Record<string, { label: string; icon: string; order: number }> = {};
     for (const [key, info] of Object.entries(NAV_GROUPS)) {
@@ -222,7 +232,7 @@ export default function SidebarNavGroup({ grouped, collapsed }: SidebarNavGroupP
       };
     }
     return result;
-  }, []);
+  }, [resourceVersion]);
 
   const sortedGroups = Object.entries(translatedNavGroups)
     .filter(([key]) => grouped[key as NavGroup]?.length > 0)

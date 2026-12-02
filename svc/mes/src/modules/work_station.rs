@@ -278,7 +278,10 @@ pub async fn list_work_stations(
     let fetch_sql = format!(
         r#"
         SELECT 
-            ws.id, ws.station_no, ws.station_name, ws.workshop_id, ws.location,
+            ws.id,
+            COALESCE(NULLIF(ws.station_no, ''), ws.station_code) AS station_no,
+            ws.station_name AS name,
+            ws.workshop_id, ws.location,
             ws.status, ws.capacity, ws.equipment_id, ws.process_id,
             ws.description, ws.created_at, ws.updated_at,
             e.equipment_name as equipment_name,
@@ -328,6 +331,13 @@ pub async fn list_work_stations(
     )
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/workstations",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_work_station(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -464,7 +474,10 @@ pub async fn get_work_station(
     let result = sqlx::query(
         r#"
         SELECT 
-            ws.id, ws.station_no, ws.station_name, ws.workshop_id, ws.location,
+            ws.id,
+            COALESCE(NULLIF(ws.station_no, ''), ws.station_code) AS station_no,
+            ws.station_name AS name,
+            ws.workshop_id, ws.location,
             ws.status, ws.capacity, ws.equipment_id, ws.process_id,
             ws.description, ws.created_at, ws.updated_at,
             e.equipment_name as equipment_name,
@@ -494,6 +507,13 @@ pub async fn get_work_station(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/workstations/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_work_station(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -632,6 +652,13 @@ pub async fn update_work_station(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/workstations/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_work_station(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

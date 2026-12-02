@@ -37,6 +37,9 @@ async fn main() -> anyhow::Result<()> {
 
     tracing::info!("🚀 TOPEMS Monitor Service (拆分自 unified-core / V68.1 A2.1) starting...");
 
+    // 系统指标真实采集（sysinfo）：每 5s 采样，供 /metrics/system 与 /metrics/history 使用
+    modules::monitor::sys_sampler::spawn_sampler();
+
     let start_time = Instant::now();
     let app_state = AppState {
         // 沿用模块原有 SEARCH_PATH：public。
@@ -50,6 +53,12 @@ async fn main() -> anyhow::Result<()> {
         bff_url: std::env::var("MONITOR_BFF_URL")
             .unwrap_or_else(|_| "http://localhost:8099".to_string()),
     };
+
+    // 性能采样：每 60s 记录本服务累计请求/错误数，供 /performance/trend|summary 差分
+    modules::monitor::metrics::spawn_perf_sampler(app_state.metrics.clone());
+
+    // 告警规则执行引擎：周期评估 monitor.alert_rules / monitor_thresholds 并落 public.alerts
+    modules::monitor::rule_engine::spawn_rule_engine(app_state.clone());
 
     let public_routes = Router::new().route("/", get(home));
 

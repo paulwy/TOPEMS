@@ -28,6 +28,39 @@ const changedOnly = args.includes('--changed-only');
 const rootIdx = args.indexOf('--root');
 const scanRoot = rootIdx >= 0 && args[rootIdx + 1] ? path.resolve(args[rootIdx + 1]) : repoRoot;
 
+// ---- --selftest：双分支反证。只证明「会红」不够，写死 return 1 也能红；
+// 必须同时断言干净输入 rc=0，否则判据一偏就把整片用例判成违规。
+if (args.includes('--selftest')) {
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const self = fileURLToPath(import.meta.url);
+  const run = (dir) => {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [self, '--root', dir], { encoding: 'utf8', stdio: 'pipe' }) };
+    } catch (e) {
+      return { code: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+    }
+  };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ign-'));
+  const mk = (name, body) => {
+    const d = path.join(tmp, name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 't.rs'), body);
+    return d;
+  };
+  const bad = mk('bad', '#[ignore]\nfn t() {}\n');
+  const good = mk('good', '#[ignore = "需要数据库"]\nfn t() {}\n');
+  const r1 = run(bad);
+  const r2 = run(good);
+  const ok = r1.code === 1 && /裸 #\[ignore\]/.test(r1.out) && r2.code === 0;
+  console.log(
+    `[selftest] 红分支 rc=${r1.code}（期望 1）/ 绿分支 rc=${r2.code}（期望 0）：` +
+      (ok ? '双分支正确' : '判据失灵'),
+  );
+  fs.rmSync(tmp, { recursive: true, force: true });
+  process.exit(ok ? 0 : 1);
+}
+
 const SKIP_DIRS = new Set(['target', 'node_modules', '.git', 'vendor', 'dist', 'build']);
 const BARE = /^\s*#\[ignore\]\s*$/;
 

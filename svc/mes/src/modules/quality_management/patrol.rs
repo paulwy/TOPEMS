@@ -362,6 +362,13 @@ pub async fn get_patrol(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/quality/patrols",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_patrol(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -490,6 +497,13 @@ struct PatrolUpdateRow {
     updated_at: Option<DateTime<Utc>>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/quality/patrols/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_patrol(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -623,6 +637,13 @@ pub async fn update_patrol(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/quality/patrols/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_patrol(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -808,6 +829,13 @@ pub async fn list_patrol_items(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/quality/patrols/{patrol_id}/items",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn add_patrol_item(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1059,6 +1087,13 @@ pub async fn update_patrol_item(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/quality/patrol-items/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_patrol_item(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

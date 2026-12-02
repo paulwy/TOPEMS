@@ -30,8 +30,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { performanceReviewApi } from '@/api/hrm/performance';
 import type { PerformanceReview as ApiPerformanceReview } from '@/api/hrm/types';
 
@@ -528,24 +528,28 @@ const HrmPerformanceRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('hrm.performance_redesign_page.k10')}
               value={stats.total}
               icon={Target}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.performance_redesign_page.k11')}
               value={stats.completed}
               icon={Award}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.performance_redesign_page.k12')}
               value={`${stats.avgScore} ${t('hrm.performance_redesign_page.k30')}`}
               icon={TrendingUp}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.performance_redesign_page.k13')}
               value={stats.sCount}
               icon={Star}

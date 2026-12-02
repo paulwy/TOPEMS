@@ -34,7 +34,7 @@ const getTypeLabels = (): Record<LogType, string> => ({
 const LEVEL_COLORS: Record<LogLevel, { bg: string; color: string; border: string }> = {
   error: { bg: 'error.100', color: 'var(--error-text)', border: ct.error.light },
   warn: { bg: ct.orange[100], color: 'warning.600', border: ct.orange[300] },
-  info: { bg: 'primary.100', color: 'primary.dark', border: ct.primary[300] },
+  info: { bg: 'primary.100', color: 'primary.700', border: ct.primary[300] },
   debug: { bg: 'grey.100', color: 'text.secondary', border: ct.grey[300] },
 };
 
@@ -95,7 +95,7 @@ const highlightText = (text: string, keyword: string): React.ReactNode => {
       {text.slice(0, index)}
       <Box
         component='span'
-        sx={{ bgcolor: 'warning.light', px: 0.25, borderRadius: 0.5 }}
+        sx={{ bgcolor: 'warning.50', px: 0.25, borderRadius: 0.5 }}
       >
         {text.slice(index, index + keyword.length)}
       </Box>
@@ -111,7 +111,7 @@ const getLogFields = (): SchemaField[] => [
     type: 'datetime',
     sortable: true,
     listWidth: 180,
-    renderCell: (row: Record<string, unknown>) => {
+    renderCell: (row: Record<string, unknown>, _index: number) => {
       const ts = row.timestamp as string;
       return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -138,21 +138,22 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('shared.logs.k17'),
     type: 'select',
     listWidth: 100,
-    renderCell: (row: Record<string, unknown>) => getLevelChip(row.level as LogLevel),
+    renderCell: (row: Record<string, unknown>, _index: number) =>
+      getLevelChip(row.level as LogLevel),
   },
   {
     name: 'service',
     label: i18n.t('shared.logs.k18'),
     type: 'text',
     listWidth: 140,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Box
           sx={{
             width: 24,
             height: 24,
             borderRadius: '50%',
-            bgcolor: 'primary.light',
+            bgcolor: 'primary.50',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -177,7 +178,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('shared.logs.k19'),
     type: 'textarea',
     listWidth: 400,
-    renderCell: (row: Record<string, unknown>) => {
+    renderCell: (row: Record<string, unknown>, _index: number) => {
       const msg = row.message as string;
       const keyword = (row._searchQuery as string) || '';
       return (
@@ -205,7 +206,7 @@ const getLogFields = (): SchemaField[] => [
     label: 'Trace ID',
     type: 'text',
     listWidth: 160,
-    renderCell: (row: Record<string, unknown>) => (
+    renderCell: (row: Record<string, unknown>, _index: number) => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography
           variant='body2'
@@ -225,7 +226,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('shared.logs.k20'),
     type: 'number',
     listWidth: 80,
-    renderCell: (row: Record<string, unknown>) => {
+    renderCell: (row: Record<string, unknown>, _index: number) => {
       const dur = row.duration_ms as number | undefined;
       if (!dur)
         return (
@@ -252,7 +253,7 @@ const getLogFields = (): SchemaField[] => [
     label: i18n.t('shared.logs.k21'),
     type: 'select',
     listWidth: 110,
-    renderCell: (row: Record<string, unknown>) => {
+    renderCell: (row: Record<string, unknown>, _index: number) => {
       const t = row.type as LogType;
       return (
         <Chip
@@ -447,7 +448,7 @@ export const getLogSchema = (): EntitySchema => {
                           width: 20,
                           height: 20,
                           borderRadius: '50%',
-                          bgcolor: 'primary.light',
+                          bgcolor: 'primary.50',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',

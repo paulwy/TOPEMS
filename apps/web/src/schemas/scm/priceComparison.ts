@@ -1,19 +1,15 @@
-import React from 'react';
-import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadScmInquiryOptions, loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 
-const statusConfig: Record<
-  string,
-  { label: string; color: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info' }
-> = {
-  pending: { label: i18n.t('scm.price_comparison.k0'), color: 'warning' },
-  quoted: { label: i18n.t('scm.price_comparison.k1'), color: 'primary' },
-  comparing: { label: i18n.t('scm.price_comparison.k2'), color: 'info' },
-  completed: { label: i18n.t('scm.price_comparison.k3'), color: 'success' },
-  cancelled: { label: i18n.t('scm.price_comparison.k4'), color: 'default' },
-};
-
+/**
+ * 比价分析（scm.price_comparisons）。
+ *
+ * 表单字段严格对齐后端 CreatePriceComparisonRequest：
+ *   recommended_supplier_id（必填）+ 四项评分 + remarks。
+ * 询价单（scm.purchase_inquiries）与报价单（scm.supplier_quotes）在系统里
+ * 都没有录入入口，后端已允许为空，因此这里只做只读展示、不进表单。
+ */
 export const priceComparisonSchema: EntitySchema = {
   entity: 'priceComparison',
   title: i18n.t('scm.price_comparison.k5'),
@@ -27,107 +23,144 @@ export const priceComparisonSchema: EntitySchema = {
   // 批 16：写权限资源前缀（DB 实查存在三动作码）
   permissionResource: 'scm:price_comparison',
 
+  dynamicOptions: [
+    {
+      field: 'inquiry_id',
+      queryKey: ['scm', 'purchaseInquiries', 'forPriceComparison'],
+      loader: loadScmInquiryOptions,
+    },
+    {
+      field: 'recommended_supplier_id',
+      queryKey: ['scm', 'suppliers', 'forPriceComparison'],
+      loader: loadScmSupplierOptions,
+    },
+  ],
+
   fields: [
     {
+      name: 'inquiry_id',
+      label: i18n.t('scm.price_comparison.k51'),
+      type: 'select',
+      required: true,
+      showInList: false,
+      listWidth: 160,
+    },
+    {
       name: 'comparison_no',
-      label: i18n.t('scm.price_comparison.k7'),
+      label: i18n.t('scm.price_comparison.k37'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
-      sortable: true,
-      listWidth: 140,
-      validation: [{ type: 'maxLength', value: 50 }],
+      listWidth: 160,
+      showInList: true,
     },
     {
-      name: 'title',
-      label: i18n.t('scm.price_comparison.k8'),
+      name: 'inquiry_title',
+      label: i18n.t('scm.price_comparison.k38'),
       type: 'text',
-      required: true,
-      listWidth: 180,
+      hideInForm: true,
+      showInList: true,
+      listWidth: 160,
     },
     {
-      name: 'product_name',
-      label: i18n.t('scm.price_comparison.k9'),
-      type: 'text',
+      name: 'recommended_supplier_id',
+      label: i18n.t('scm.price_comparison.k39'),
+      type: 'select',
       required: true,
       listWidth: 160,
     },
     {
-      name: 'quantity',
-      label: i18n.t('scm.price_comparison.k10'),
+      name: 'recommended_supplier_name',
+      label: i18n.t('scm.price_comparison.k39'),
+      type: 'text',
+      hideInForm: true,
+      showInList: true,
+      listWidth: 160,
+    },
+    {
+      name: 'quality_score',
+      label: i18n.t('scm.price_comparison.k41'),
       type: 'number',
-      required: true,
+      validation: [
+        { type: 'min', value: 0, message: i18n.t('scm.price_comparison.k50') },
+        { type: 'max', value: 100, message: i18n.t('scm.price_comparison.k50') },
+      ],
       listWidth: 100,
     },
     {
-      name: 'result_supplier_name',
-      label: i18n.t('scm.price_comparison.k11'),
-      type: 'text',
-      hideInForm: true,
-      listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => (row.result_supplier_name as string) || '-',
+      name: 'price_score',
+      label: i18n.t('scm.price_comparison.k42'),
+      type: 'number',
+      validation: [
+        { type: 'min', value: 0, message: i18n.t('scm.price_comparison.k50') },
+        { type: 'max', value: 100, message: i18n.t('scm.price_comparison.k50') },
+      ],
+      listWidth: 100,
     },
     {
-      name: 'result_price',
-      label: i18n.t('scm.price_comparison.k12'),
+      name: 'delivery_score',
+      label: i18n.t('scm.price_comparison.k43'),
       type: 'number',
-      hideInForm: true,
-      align: 'right',
-      listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
-        const val = row.result_price as number | undefined;
-        return val != null ? val.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : '-';
-      },
+      validation: [
+        { type: 'min', value: 0, message: i18n.t('scm.price_comparison.k50') },
+        { type: 'max', value: 100, message: i18n.t('scm.price_comparison.k50') },
+      ],
+      showInList: false,
     },
     {
-      name: 'result_amount',
-      label: i18n.t('scm.price_comparison.k13'),
+      name: 'service_score',
+      label: i18n.t('scm.price_comparison.k44'),
+      type: 'number',
+      validation: [
+        { type: 'min', value: 0, message: i18n.t('scm.price_comparison.k50') },
+        { type: 'max', value: 100, message: i18n.t('scm.price_comparison.k50') },
+      ],
+      showInList: false,
+    },
+    {
+      name: 'total_score',
+      label: i18n.t('scm.price_comparison.k40'),
       type: 'number',
       hideInForm: true,
-      align: 'right',
-      listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
-        const val = row.result_amount as number | undefined;
-        return val != null ? val.toLocaleString('zh-CN', { minimumFractionDigits: 2 }) : '-';
+      showInList: true,
+      listWidth: 100,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const v = row.total_score as number | null | undefined;
+        return v != null ? Number(v).toFixed(2) : '-';
       },
     },
     {
       name: 'status',
-      label: i18n.t('scm.price_comparison.k14'),
+      label: i18n.t('scm.price_comparison.k52'),
       type: 'select',
-      hideInForm: true,
-      defaultValue: 'pending',
+      defaultValue: 'draft',
+      listWidth: 100,
+      // 后端创建时固定 draft，通过 approve 端点置 approved，不能在表单里改
+      readonly: true,
       options: {
         type: 'static',
         options: [
-          { value: 'pending', label: i18n.t('scm.price_comparison.k15') },
-          { value: 'quoted', label: i18n.t('scm.price_comparison.k16') },
-          { value: 'comparing', label: i18n.t('scm.price_comparison.k17') },
-          { value: 'completed', label: i18n.t('scm.price_comparison.k18') },
-          { value: 'cancelled', label: i18n.t('scm.price_comparison.k19') },
+          { label: i18n.t('scm.price_comparison.k53'), value: 'draft' },
+          { label: i18n.t('scm.price_comparison.k54'), value: 'approved' },
         ],
-      },
-      listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
-        const value = String(row.status ?? '');
-        const config = statusConfig[value];
-        return React.createElement(Chip, {
-          label: config?.label ?? value,
-          size: 'small',
-          color: config?.color ?? 'default',
-          variant: 'outlined',
-        });
       },
     },
     {
-      name: 'deadline',
-      label: i18n.t('scm.price_comparison.k20'),
-      type: 'date',
+      name: 'remarks',
+      label: i18n.t('scm.price_comparison.k45'),
+      type: 'textarea',
+      showInList: false,
+    },
+    {
+      name: 'compared_at',
+      label: i18n.t('scm.price_comparison.k46'),
+      type: 'datetime',
+      hideInForm: true,
+      showInList: true,
       sortable: true,
-      listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
-        const val = row.deadline as string | undefined;
-        return val ? new Date(val).toLocaleDateString('zh-CN') : '-';
+      listWidth: 160,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const v = row.compared_at as string | undefined;
+        return v ? new Date(v).toLocaleString('zh-CN') : '-';
       },
     },
   ],
@@ -135,48 +168,16 @@ export const priceComparisonSchema: EntitySchema = {
   list: {
     columns: [
       'comparison_no',
-      'title',
-      'product_name',
-      'result_supplier_name',
-      'result_price',
-      'result_amount',
+      'inquiry_title',
+      'recommended_supplier_name',
+      'quality_score',
+      'price_score',
+      'total_score',
       'status',
-      'deadline',
+      'compared_at',
     ],
-    searchFields: ['comparison_no', 'title', 'product_name'],
+    searchFields: ['comparison_no'],
     pageSize: 10,
-    statusBadge: {
-      field: 'status',
-      colorMap: {
-        pending: 'warning',
-        quoted: 'primary',
-        comparing: 'info',
-        completed: 'success',
-        cancelled: 'default',
-      },
-      labelMap: {
-        pending: i18n.t('scm.price_comparison.k21'),
-        quoted: i18n.t('scm.price_comparison.k22'),
-        comparing: i18n.t('scm.price_comparison.k23'),
-        completed: i18n.t('scm.price_comparison.k24'),
-        cancelled: i18n.t('scm.price_comparison.k25'),
-      },
-    },
-    filters: [
-      {
-        id: 'status',
-        label: i18n.t('scm.price_comparison.k26'),
-        type: 'select',
-        options: [
-          { label: i18n.t('scm.price_comparison.k27'), value: 'all' },
-          { label: i18n.t('scm.price_comparison.k28'), value: 'pending' },
-          { label: i18n.t('scm.price_comparison.k29'), value: 'quoted' },
-          { label: i18n.t('scm.price_comparison.k30'), value: 'comparing' },
-          { label: i18n.t('scm.price_comparison.k31'), value: 'completed' },
-          { label: i18n.t('scm.price_comparison.k32'), value: 'cancelled' },
-        ],
-      },
-    ],
   },
 
   actions: ['create', 'edit', 'detail', 'delete'],
@@ -184,12 +185,20 @@ export const priceComparisonSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.price_comparison.k33'),
-      fields: ['comparison_no', 'title', 'product_name', 'quantity', 'deadline'],
+      fields: ['inquiry_id', 'recommended_supplier_id'],
+    },
+    {
+      title: i18n.t('scm.price_comparison.k50'),
+      fields: ['quality_score', 'price_score', 'delivery_score', 'service_score'],
+    },
+    {
+      title: i18n.t('scm.price_comparison.k45'),
+      fields: ['remarks'],
     },
   ],
 
   formColCount: 2,
-  createTitle: i18n.t('scm.price_comparison.k34'),
-  editTitle: i18n.t('scm.price_comparison.k35'),
-  detailTitle: i18n.t('scm.price_comparison.k36'),
+  createTitle: i18n.t('scm.price_comparison.k47'),
+  editTitle: i18n.t('scm.price_comparison.k48'),
+  detailTitle: i18n.t('scm.price_comparison.k49'),
 };

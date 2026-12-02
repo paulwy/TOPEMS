@@ -49,9 +49,21 @@ async fn seed_grant_tables(pool: &PgPool) {
         "CREATE TABLE core_permissions (id uuid PRIMARY KEY, code text NOT NULL)",
         "CREATE TABLE core_user_roles (user_id uuid NOT NULL, role_id uuid NOT NULL, tenant_id uuid)",
         "CREATE TABLE core_role_permissions (role_id uuid NOT NULL, permission_id uuid NOT NULL, tenant_id uuid)",
+        "CREATE TABLE core_sessions (token_hash text PRIMARY KEY, deleted_at timestamptz, expires_at timestamptz NOT NULL)",
     ] {
         sqlx::query(ddl).execute(pool).await.unwrap();
     }
+}
+
+/// 为测试 token 登记一条有效会话（中间件已启用 core_sessions 校验）。
+async fn allow_session(pool: &PgPool, token: &str) {
+    sqlx::query(
+        "INSERT INTO core_sessions (token_hash, expires_at) VALUES ($1, NOW() + INTERVAL '1 hour')",
+    )
+    .bind(topems_shared_auth::auth::hash_session_token(token))
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 /// 写入用户授权：一个角色 + 若干权限码，授权行归属指定租户。
@@ -184,6 +196,7 @@ async fn auth_middleware_backfills_permissions_and_keeps_tenant(pool: PgPool) {
     // 紧凑 token 内 roles/permissions 均为旧快照，必须被服务端解析覆盖。
     let claims = make_claims(user_id, tenant);
     let token = claims.encode_compact(TEST_SECRET).unwrap();
+    allow_session(&pool, &token).await;
     assert!(topems_shared_auth::token_permission_version(&token).is_some());
 
     let (status, body) = call(&build_app(auth_state(pool)), &token).await;
@@ -216,13 +229,15 @@ async fn auth_middleware_rejects_cross_tenant_context_swap(pool: PgPool) {
     grant_user(&pool, user_a, "employee", &["crm:customer:read"], tenant_a).await;
     grant_user(&pool, user_b, "employee", &["pm:project:read"], tenant_b).await;
 
-    let app = build_app(auth_state(pool));
+    let app = build_app(auth_state(pool.clone()));
     let token_a = make_claims(user_a, tenant_a)
         .encode_compact(TEST_SECRET)
         .unwrap();
     let token_b = make_claims(user_b, tenant_b)
         .encode_compact(TEST_SECRET)
         .unwrap();
+    allow_session(&pool, &token_a).await;
+    allow_session(&pool, &token_b).await;
 
     let (status_a, body_a) = call(&app, &token_a).await;
     let (status_b, body_b) = call(&app, &token_b).await;
@@ -298,6 +313,7 @@ async fn auth_middleware_fails_closed_when_resolver_errors(pool: PgPool) {
     let token = make_claims(user_id, tenant)
         .encode_compact(TEST_SECRET)
         .unwrap();
+    allow_session(&pool, &token).await;
     let (status, body) = call(&build_app(auth_state(pool)), &token).await;
 
     assert_eq!(
@@ -315,6 +331,7 @@ async fn auth_middleware_superuser_stays_in_tenant_scope(pool: PgPool) {
     claims.is_superuser = true;
 
     let token = claims.encode_compact(TEST_SECRET).unwrap();
+    allow_session(&pool, &token).await;
     let (status, body) = call(&build_app(auth_state(pool)), &token).await;
 
     assert_eq!(status, StatusCode::OK);
@@ -339,6 +356,7 @@ async fn auth_middleware_superuser_without_tenant_fails_closed(pool: PgPool) {
     claims.tenant_id = None;
 
     let token = claims.encode_compact(TEST_SECRET).unwrap();
+    allow_session(&pool, &token).await;
     let (status, body) = call(&build_app(auth_state(pool)), &token).await;
 
     assert_eq!(status, StatusCode::OK);

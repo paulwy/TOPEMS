@@ -276,6 +276,47 @@ function isDrift(a, value) {
   return value !== "present";
 }
 
+// ---- 自测：isDrift / actualLabel 是这条门禁唯一的判据，判错就静默放过 -------------
+function selftest() {
+  const bad = [];
+  const cases = [
+    // [说明, 断言, 实际值, 期望是否漂移]
+    ["column_type 一致", { kind: "column_type", table: "t", column: "c", expected: "character varying(20)" }, "character varying(20)", false],
+    ["column_type 类型不同", { kind: "column_type", table: "t", column: "c", expected: "character varying(20)" }, "text", true],
+    ["column_type 表不存在", { kind: "column_type", table: "t", column: "c", expected: "text" }, "TABLE_MISSING", true],
+    ["column_type 列不存在", { kind: "column_type", table: "t", column: "c", expected: "text" }, "COLUMN_MISSING", true],
+    ["constraint_absent 已删", { kind: "constraint_absent", table: "t", constraint: "ck_x" }, "absent", false],
+    ["constraint_absent 仍在", { kind: "constraint_absent", table: "t", constraint: "ck_x" }, "present", true],
+    ["constraint_absent 表没了", { kind: "constraint_absent", table: "t", constraint: "ck_x" }, "TABLE_MISSING", true],
+    ["index_exists 存在", { kind: "index_exists", schema: "s", index: "i" }, "present", false],
+    ["index_exists 缺失", { kind: "index_exists", schema: "s", index: "i" }, "absent", true],
+    ["data_rows 相符", { kind: "data_rows", sql: "SELECT 1", expected: 5 }, "5", false],
+    ["data_rows 不符", { kind: "data_rows", sql: "SELECT 1", expected: 5 }, "6", true],
+    ["data_rows 返回空", { kind: "data_rows", sql: "SELECT 1", expected: 0 }, "-1", true],
+  ];
+  for (const [name, a, value, want] of cases) {
+    const got = isDrift(a, value);
+    if (got !== want) bad.push(`${name}：isDrift=${got}，期望 ${want}`);
+  }
+
+  if (actualLabel({ kind: "data_rows", sql: "SELECT 1", expected: 0 }, "-1") !== "断言 SQL 返回空") {
+    bad.push("data_rows 的 -1 未显示为「断言 SQL 返回空」（会让人以为行数真的是 -1）");
+  }
+  if (actualLabel({ kind: "constraint_absent", table: "t", constraint: "ck_x" }, "present") !== "约束仍存在（应已删除）") {
+    bad.push("constraint_absent 的 present 未给出可行动的说明");
+  }
+  if (actualLabel({ kind: "column_type", table: "t", column: "c", expected: "text" }, "TABLE_MISSING") !== "表不存在") {
+    bad.push("column_type 的 TABLE_MISSING 未显示为「表不存在」");
+  }
+
+  if (bad.length) {
+    console.error(`${TAG} SELFTEST FAIL`);
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log(`${TAG} SELFTEST PASS：四种 kind × 相符/漂移/缺对象 共 ${cases.length} 态，标签可读`);
+}
+
 function main() {
   const assertions = loadManifest();
   assertManifestAgainstMigrations(assertions);
@@ -489,6 +530,11 @@ function main() {
   }
   const ms = Date.now() - startedAt;
   console.log(`${TAG} PASS 断言 ${assertions.length} 项，记账校验 ${enforced} 项，耗时 ${ms} ms`);
+}
+
+if (process.argv.includes("--selftest")) {
+  selftest();
+  process.exit(0);
 }
 
 main();

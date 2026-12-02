@@ -52,6 +52,253 @@ pub struct MobileTask {
 )]
 fn _health_check() {}
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/barcode/scan",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_scan_barcode_post() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/approval/tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_list_approval_tasks_get() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/approval/tasks/pending",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_get_pending_approval_tasks_get() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/approval/history",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_get_approval_history_get() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/approval/tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_get_approval_task_get() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/approval/tasks/{id}/approve",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_approve_approval_task_post() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/approval/tasks/{id}/reject",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_reject_approval_task_post() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/approval/tasks/{id}/delegate",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_delegate_approval_task_post() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_get_all_tasks_get() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_create_task_post() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_get_task_get() {}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_update_task_put() {}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_delete_task_delete() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/register",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_register_device_post() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/device/my",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_list_my_devices_get() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/schedule/events",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_list_calendar_events_get() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/schedule/events",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_create_calendar_event_post() {}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/announcements",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_list_announcements_get() {}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/dashboard/announcements/{id}/read",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_mark_announcement_read_post() {}
+
 #[derive(OpenApi)]
 #[openapi(
     paths(
@@ -64,7 +311,10 @@ fn _health_check() {}
         crate::modules::offline::get_offline_status,
         crate::modules::missing_endpoints::list_inspection_tasks,
         crate::modules::missing_endpoints::get_usage_stats,
-        crate::modules::missing_endpoints::get_user_settings,
+        crate::modules::user::get_user_settings,
+        crate::modules::user::update_user_settings,
+        crate::modules::app_settings::get_app_settings,
+        crate::modules::app_settings::update_app_settings,
         crate::modules::missing_endpoints::get_push_config,
         crate::modules::missing_endpoints::update_push_template,
         crate::modules::attendance::get_attendance_overview,
@@ -102,6 +352,7 @@ fn _health_check() {}
         crate::modules::inventory::list_inventory_items,
         crate::modules::inventory::get_inventory_item,
         crate::modules::inventory::list_stocktake_tasks,
+        crate::modules::inventory::create_stocktake_task,
         crate::modules::inventory::create_stocktake_record,
         crate::modules::inventory::list_inbound_orders,
         crate::modules::inventory::list_outbound_orders,
@@ -135,6 +386,20 @@ fn _health_check() {}
         crate::modules::approval::reject_approval_task,
         crate::modules::approval::delegate_approval_task,
         crate::modules::approval::get_approval_history,
+        crate::modules::approval_enhanced::list_approval_templates,
+        crate::modules::approval::list_my_approvals,
+        crate::modules::approval::list_my_requests,
+        crate::modules::approval::get_approval_stats,
+        crate::modules::approval::batch_approve_approvals,
+        crate::modules::approval::batch_reject_approvals,
+        crate::modules::approval_enhanced::create_approval_template,
+        crate::modules::approval_enhanced::get_approval_template,
+        crate::modules::approval_enhanced::update_approval_template,
+        crate::modules::approval_enhanced::delete_approval_template,
+        crate::modules::approval_enhanced::list_approval_delegations,
+        crate::modules::approval_enhanced::create_approval_delegation,
+        crate::modules::approval_enhanced::update_approval_delegation,
+        crate::modules::approval_enhanced::delete_approval_delegation,
         crate::modules::barcode_scanner::get_scan_history,
         crate::modules::barcode_scanner::get_scan_by_id,
         crate::modules::barcode_scanner::get_supported_barcode_types,
@@ -147,7 +412,133 @@ fn _health_check() {}
         crate::modules::scan::scan_qrcode,
         crate::modules::mobile_plugin::get_plugin_info,
         crate::modules::mobile_plugin::plugin_health_check,
-        _health_check),
+        _health_check,
+        crate::shared::create_scan_record,
+        crate::shared::list_scan_records,
+        crate::shared::list_photo_evidences,
+        crate::shared::list_audio_recordings,
+        crate::shared::list_video_recordings,
+        crate::shared::create_photo_evidence,
+        crate::shared::create_audio_recording,
+        crate::shared::create_video_recording,
+        crate::modules::attendance::get_attendance_statistics,
+        crate::modules::attendance::list_attendance_shifts,
+        crate::modules::attendance::apply_leave,
+        crate::modules::customer::list_customers,
+        crate::modules::customer::get_customer,
+        crate::modules::customer::create_customer,
+        crate::modules::customer::update_customer,
+        crate::modules::customer::delete_customer,
+        crate::modules::document::list_documents,
+        crate::modules::document::get_document,
+        crate::modules::document::create_document,
+        crate::modules::document::update_document,
+        crate::modules::document::delete_document,
+        crate::modules::inventory::create_inventory_item,
+        crate::modules::missing_endpoints::update_push_config,
+        crate::modules::oa::create_meeting,
+        crate::modules::oa::update_meeting,
+        crate::modules::oa::delete_meeting,
+        crate::modules::oa::create_calendar_event,
+        crate::modules::oa::delete_calendar_event,
+        crate::modules::oa::create_oa_task,
+        crate::modules::oa::update_oa_task,
+        crate::modules::oa::delete_oa_task,
+        crate::modules::offline_sync::update_sync_policy,
+        crate::modules::photo_upload::delete_photo,
+        crate::modules::production::start_production_order,
+        crate::modules::production::complete_production_order,
+        crate::modules::production::pause_production_order,
+        crate::modules::production::submit_work_report,
+        crate::modules::push_notification::register_device,
+        crate::modules::push_notification::get_notification_list,
+        crate::modules::push_notification::create_template,
+        crate::modules::quality::report_defect,
+        crate::modules::shortcut::create_shortcut,
+        crate::modules::task::get_all_tasks,
+        crate::modules::task::create_task,
+        crate::modules::task::update_task_status,
+        crate::modules::user::update_profile,
+        crate::services::openapi::_health_check,
+        crate::modules::document::get_document_stats,
+        crate::services::openapi::_alias_scan_barcode_post,
+        crate::services::openapi::_alias_list_approval_tasks_get,
+        crate::services::openapi::_alias_get_pending_approval_tasks_get,
+        crate::services::openapi::_alias_get_approval_history_get,
+        crate::services::openapi::_alias_get_approval_task_get,
+        crate::services::openapi::_alias_approve_approval_task_post,
+        crate::services::openapi::_alias_reject_approval_task_post,
+        crate::services::openapi::_alias_delegate_approval_task_post,
+        crate::services::openapi::_alias_get_all_tasks_get,
+        crate::services::openapi::_alias_create_task_post,
+        crate::services::openapi::_alias_get_task_get,
+        crate::services::openapi::_alias_update_task_put,
+        crate::services::openapi::_alias_delete_task_delete,
+        crate::services::openapi::_alias_register_device_post,
+        crate::services::openapi::_alias_list_my_devices_get,
+        crate::services::openapi::_alias_list_calendar_events_get,
+        crate::services::openapi::_alias_create_calendar_event_post,
+        crate::services::openapi::_alias_list_announcements_get,
+        crate::services::openapi::_alias_mark_announcement_read_post,
+        crate::modules::task::get_task,
+        crate::modules::task::update_task,
+        crate::modules::task::delete_task,
+        crate::modules::attendance::get_attendance_record_by_id,
+        crate::modules::attendance::update_attendance_record,
+        crate::modules::attendance::delete_attendance_record,
+        crate::modules::production::get_equipment,
+        crate::modules::task::get_my_tasks,
+        crate::modules::task::get_pending_tasks,
+        crate::modules::task::get_overdue_tasks,
+        crate::modules::task::complete_task,
+        crate::modules::task::reopen_task,
+        crate::modules::task::search_tasks,
+        crate::modules::task::batch_update_status,
+        crate::modules::device::list_my_devices,
+        crate::modules::device::get_device_stats,
+        crate::modules::device::get_device_by_id,
+        crate::modules::device::update_device,
+        crate::modules::device::unregister_device,
+        crate::modules::device::activate_device,
+        crate::modules::device::disable_device,
+        crate::modules::device::test_push_device,
+        crate::modules::stats::get_recent_activities,
+        crate::modules::production::get_today_production_orders,
+        crate::modules::production::get_workstation_orders,
+        crate::modules::attendance::get_today_attendance,
+        crate::modules::user::change_password,
+        crate::modules::user::list_users,
+        crate::modules::user::get_user_by_id,
+        crate::modules::user::get_department_members,
+        crate::modules::user::update_user_status,
+        crate::modules::user::get_permissions,
+        crate::modules::document::get_document_categories,
+        crate::modules::oa::get_schedule_event,
+        crate::modules::oa::list_today_events,
+        crate::modules::oa::list_week_events,
+        crate::modules::oa::list_month_events,
+        crate::modules::oa::list_my_events,
+        crate::modules::oa::list_attending_events,
+        crate::modules::oa::update_event_status,
+        crate::modules::oa::add_event_attendee,
+        crate::modules::oa::remove_event_attendee,
+        crate::modules::stats::get_quick_actions,
+        crate::modules::stats::get_dashboard_kpis,
+        crate::modules::stats::get_dashboard_charts,
+        crate::modules::stats::get_dashboard_alerts,
+        crate::modules::stats::acknowledge_alert,
+        crate::modules::inventory::update_inventory_item,
+        crate::modules::inventory::delete_inventory_item,
+        crate::modules::inventory::list_low_stock_items,
+        crate::modules::inventory::scan_inventory,
+        crate::modules::notifications::list_notifications,
+        crate::modules::notifications::get_unread_count,
+        crate::modules::notifications::get_notification,
+        crate::modules::notifications::delete_notification,
+        crate::modules::notifications::mark_notification_read,
+        crate::modules::notifications::mark_all_notifications_read,
+        crate::modules::notifications::delete_read_notifications,
+    ),
     components(schemas(PatrolRecord, ScanRecord, MobileTask)),
     tags(
         (name = "patrol", description = "巡检管理 API"),

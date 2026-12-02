@@ -1,0 +1,330 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  MenuItem,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { scmApi } from '@/api/scm';
+import type { MaterialQuota, QuotaOverview } from '@/api/scm';
+
+/**
+ * 物料配额（T63）。
+ *
+ * 配额模板页的后半段：同一个物料往往有多家供应商报价，到底各给多少份额，
+ * 之前没有任何地方能配、也没有校验。这里按物料列出供应商，配额按配额模板
+ * 里的「最低配额比例」「自动平衡」校验，并能一键按单价与优先级平衡。
+ */
+export default function SupplierQuotaPanel() {
+  const [overview, setOverview] = useState<QuotaOverview | null>(null);
+  const [materialCode, setMaterialCode] = useState<string>('');
+  const [draft, setDraft] = useState<Record<string, string>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const [notice, setNotice] = useState<string | undefined>();
+
+  const load = async (keepMaterial?: string) => {
+    setLoading(true);
+    setError(undefined);
+    try {
+      const res = await scmApi.supplierQuota.materials(true);
+      if (!res?.success || !res.data) {
+        setError(res?.message || '读取物料配额失败');
+        return;
+      }
+      setOverview(res.data);
+      const list = res.data.materials;
+      const next =
+        (keepMaterial && list.some((m) => m.materialCode === keepMaterial) && keepMaterial) ||
+        list[0]?.materialCode ||
+        '';
+      setMaterialCode(next);
+      applyDraft(list.find((m) => m.materialCode === next));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const applyDraft = (material?: MaterialQuota) => {
+    const next: Record<string, string> = {};
+    material?.suppliers.forEach((s) => {
+      next[s.id] = s.quotaPercentage === null || s.quotaPercentage === undefined
+        ? ''
+        : String(s.quotaPercentage);
+    });
+    setDraft(next);
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const current = useMemo(
+    () => overview?.materials.find((m) => m.materialCode === materialCode),
+    [overview, materialCode]
+  );
+
+  const total = useMemo(() => {
+    if (!current) return 0;
+    return current.suppliers.reduce((acc, s) => {
+      const n = Number(draft[s.id]);
+      return acc + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }, [current, draft]);
+
+  const minPct = overview?.policy.minQuotaPercentage ?? 0;
+  const autoBalanceOn = overview?.policy.autoBalanceQuota ?? false;
+  const positiveCount = current
+    ? current.suppliers.filter((s) => Number(draft[s.id]) > 0).length
+    : 0;
+  const belowMin =
+    positiveCount > 1 &&
+    current?.suppliers.some((s) => {
+      const n = Number(draft[s.id]);
+      return n > 0 && n + 1e-6 < minPct;
+    });
+
+  const handleSelect = (code: string) => {
+    setMaterialCode(code);
+    setNotice(undefined);
+    setError(undefined);
+    applyDraft(overview?.materials.find((m) => m.materialCode === code));
+  };
+
+  const handleSave = async () => {
+    if (!current) return;
+    setSaving(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const allocations = current.suppliers.map((s) => ({
+        id: s.id,
+        percentage: Number(draft[s.id]) || 0,
+      }));
+      const res = await scmApi.supplierQuota.save(current.materialCode, allocations);
+      if (res?.success) {
+        setNotice(res.message || '配额已保存');
+        await load(current.materialCode);
+      } else {
+        setError(res?.message || '保存配额失败');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAutoBalance = async () => {
+    if (!current) return;
+    setSaving(true);
+    setError(undefined);
+    setNotice(undefined);
+    try {
+      const res = await scmApi.supplierQuota.autoBalance(current.materialCode);
+      if (res?.success) {
+        setNotice(res.message || '已自动平衡');
+        await load(current.materialCode);
+      } else {
+        setError(res?.message || '自动平衡失败');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+        <CircularProgress size={24} />
+      </Box>
+    );
+  }
+  if (error && !overview) return <Alert severity="error">{error}</Alert>;
+  if (!overview || overview.materials.length === 0) {
+    return (
+      <Alert severity="info">
+        暂无可分配配额的物料：只有同一物料存在多家供应商报价时才需要分配配额。
+      </Alert>
+    );
+  }
+
+  return (
+    <Box>
+      <Stack direction="row" spacing={2} sx={{ mb: 2, flexWrap: 'wrap' }}>
+        <SummaryCell label="参与分配物料" value={overview.summary.materialsTotal} />
+        <SummaryCell label="多家供应商" value={overview.summary.multiSupplier} />
+        <SummaryCell
+          label="已分配满 100%"
+          value={overview.summary.balanced}
+          tone={overview.summary.balanced > 0 ? 'success.main' : 'text.primary'}
+        />
+        <SummaryCell
+          label="未分配"
+          value={overview.summary.unallocated}
+          tone={overview.summary.unallocated > 0 ? 'warning.main' : 'text.primary'}
+        />
+        <SummaryCell
+          label="低于最低比例"
+          value={overview.summary.belowMin}
+          tone={overview.summary.belowMin > 0 ? 'error.main' : 'text.primary'}
+        />
+      </Stack>
+
+      <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
+        <TextField
+          select
+          size="small"
+          label="物料"
+          value={materialCode}
+          onChange={(e) => handleSelect(e.target.value)}
+          sx={{ minWidth: 280 }}
+        >
+          {overview.materials.map((m) => (
+            <MenuItem key={m.materialCode} value={m.materialCode}>
+              {m.materialCode} · {m.supplierCount} 家供应商
+              {m.unallocated ? ' · 未分配' : ''}
+            </MenuItem>
+          ))}
+        </TextField>
+        <Chip
+          size="small"
+          variant="outlined"
+          label={`最低配额 ${minPct}%`}
+          color={belowMin ? 'error' : 'default'}
+        />
+        <Chip
+          size="small"
+          variant="outlined"
+          label={autoBalanceOn ? '自动平衡：开启' : '自动平衡：关闭'}
+          color={autoBalanceOn ? 'success' : 'default'}
+        />
+        <Box sx={{ flex: 1 }} />
+        <Button
+          size="small"
+          variant="outlined"
+          onClick={handleAutoBalance}
+          disabled={saving || !autoBalanceOn}
+        >
+          按单价/优先级平衡
+        </Button>
+        <Button size="small" variant="contained" onClick={handleSave} disabled={saving}>
+          保存配额
+        </Button>
+      </Stack>
+
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(undefined)}>
+          {error}
+        </Alert>
+      )}
+      {notice && (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice(undefined)}>
+          {notice}
+        </Alert>
+      )}
+      {belowMin && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          存在低于最低配额比例（{minPct}%）的供应商；合计≠100% 时
+          {autoBalanceOn ? '保存会按比例自动补齐。' : '请手工调整到 100% 再保存。'}
+        </Alert>
+      )}
+
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>供应商</TableCell>
+            <TableCell>编码</TableCell>
+            <TableCell align="right">单价</TableCell>
+            <TableCell align="right">优先级</TableCell>
+            <TableCell align="right" sx={{ width: 140 }}>
+              配额（%）
+            </TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {current?.suppliers.map((s) => (
+            <TableRow key={s.id}>
+              <TableCell>{s.supplierName}</TableCell>
+              <TableCell>{s.supplierCode || '-'}</TableCell>
+              <TableCell align="right">
+                {typeof s.unitPrice === 'number' ? s.unitPrice.toFixed(2) : '-'}
+              </TableCell>
+              <TableCell align="right">{s.priority}</TableCell>
+              <TableCell align="right">
+                <TextField
+                  size="small"
+                  type="number"
+                  value={draft[s.id] ?? ''}
+                  onChange={(e) => setDraft((p) => ({ ...p, [s.id]: e.target.value }))}
+                  sx={{ width: 110, '& input': { textAlign: 'right' } }}
+                />
+              </TableCell>
+            </TableRow>
+          ))}
+          <TableRow>
+            <TableCell colSpan={4} align="right">
+              合计
+            </TableCell>
+            <TableCell align="right">
+              <Typography
+                component="span"
+                sx={{
+                  fontWeight: 600,
+                  color: Math.abs(total - 100) <= 0.01 ? 'success.main' : 'error.main',
+                }}
+              >
+                {total.toFixed(2)}%
+              </Typography>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+        同一物料的多家供应商配额合计需为 100%；给 0 表示本物料不向该供应商采购。
+      </Typography>
+    </Box>
+  );
+}
+
+function SummaryCell({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone?: string;
+}) {
+  return (
+    <Box
+      sx={{
+        flex: '1 1 150px',
+        minWidth: 140,
+        p: 1.5,
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: 2,
+      }}
+    >
+      <Box sx={{ color: 'text.secondary', fontSize: 13 }}>{label}</Box>
+      <Box sx={{ fontSize: 22, fontWeight: 600, color: tone ?? 'text.primary' }}>{value}</Box>
+    </Box>
+  );
+}

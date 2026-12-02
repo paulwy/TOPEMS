@@ -20,6 +20,9 @@
   /* 强调色背景上的文字（amber 上深色字，对比度 ≥7:1） */
   --text-on-accent: #18181b;
 
+  /* 实体/品牌色块上的字（明暗两式都保持纯白，不随主题翻转） */
+  --on-solid: #ffffff;
+
   /* 阴影扩展 */
   --shadow-side: 2px 0 8px rgba(0, 0, 0, 0.3);
   --shadow-topbar: 0 4px 12px rgba(0, 0, 0, 0.15);
@@ -49,6 +52,13 @@
   --border-hover: #3f3f46;
   --border-active: #52525b;
   --divider: rgba(255, 255, 255, 0.08);
+  /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
+  --color-primary-lighter: #121e3f;
+  --color-secondary-lighter: #1d1841;
+  --color-success-lighter: #0d2927;
+  --color-warning-lighter: #2c221c;
+  --color-error-lighter: #2c1521;
+  --color-info-lighter: #0a243b;
 
   /* Accent — 琥珀（能量、主行动） */
   --amber-50: #fffbeb;
@@ -121,6 +131,17 @@
   --elevation-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.35);
   --elevation-card-hover: 0 4px 12px rgba(0, 0, 0, 0.45), 0 12px 32px rgba(0, 0, 0, 0.5);
   --elevation-dialog: 0 12px 32px rgba(0, 0, 0, 0.55), 0 24px 64px rgba(0, 0, 0, 0.6);
+  /* 阴影阶梯：暗色下黑投影在 #09090b 上几乎不可见，必须提高 alpha */
+  --elevation-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --elevation-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
+  --elevation-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --elevation-lg: 0 10px 20px -3px rgba(0, 0, 0, 0.4), 0 4px 8px -4px rgba(0, 0, 0, 0.3);
+  --elevation-xl: 0 20px 32px -5px rgba(0, 0, 0, 0.45), 0 8px 12px -6px rgba(0, 0, 0, 0.35);
+  --elevation-2xl: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --elevation-float: 0 25px 50px -12px rgba(0, 0, 0, 0.6);
+  --elevation-3xl: 0 35px 60px -15px rgba(0, 0, 0, 0.65);
+  --elevation-inner: inset 0 2px 4px 0 rgba(0, 0, 0, 0.35);
+  --elevation-glow: 0 0 24px rgba(118, 156, 245, 0.35);
 
   /* 旧版令牌桥接：generated-tokens.css 的 --color-* 是亮色静态值，统一映射到模式感知令牌 */
   --color-background: var(--bg-primary);
@@ -141,15 +162,15 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* 字号 */
-  --text-xs: 0.6875rem;   /* 11px */
-  --text-sm: 0.75rem;     /* 12px */
-  --text-base: 0.875rem;  /* 14px */
-  --text-md: 1rem;        /* 16px */
-  --text-lg: 1.125rem;    /* 18px */
-  --text-xl: 1.25rem;     /* 20px */
-  --text-2xl: 1.5rem;     /* 24px */
-  --text-3xl: 2rem;       /* 32px */
-  --text-4xl: 3rem;       /* 48px */
+  --text-xs: 0.6875rem; /* 11px */
+  --text-sm: 0.75rem; /* 12px */
+  --text-base: 0.875rem; /* 14px */
+  --text-md: 1rem; /* 16px */
+  --text-lg: 1.125rem; /* 18px */
+  --text-xl: 1.25rem; /* 20px */
+  --text-2xl: 1.5rem; /* 24px */
+  --text-3xl: 2rem; /* 32px */
+  --text-4xl: 3rem; /* 48px */
 
   /* 字重 */
   --font-normal: 400;
@@ -251,6 +272,13 @@
   --border-hover: #d4d4d8;
   --border-active: #a1a1aa;
   --divider: rgba(0, 0, 0, 0.08);
+  /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
+  --color-primary-lighter: #eef4ff;
+  --color-secondary-lighter: #f5f3ff;
+  --color-success-lighter: #f0fdf4;
+  --color-warning-lighter: #fffbeb;
+  --color-error-lighter: #fef2f2;
+  --color-info-lighter: #f0f9ff;
 
   --accent-primary-text: var(--amber-700);
   --accent-secondary-text: var(--cyan-700);
@@ -268,6 +296,16 @@
   --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
   --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
   --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
+  --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
+  --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
+  --elevation-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);
+  --elevation-lg: 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04);
+  --elevation-xl: 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04);
+  --elevation-2xl: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+  --elevation-float: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+  --elevation-3xl: 0 35px 60px -15px rgba(2, 6, 23, 0.12);
+  --elevation-inner: inset 0 2px 4px 0 rgba(2, 6, 23, 0.04);
+  --elevation-glow: 0 0 20px rgba(79, 120, 237, 0.15);
 }
 
 /* 兜底：html 上没有 data-theme 时（首屏脚本未执行、微前端内嵌、单测环境），
@@ -295,6 +333,13 @@
     --border-hover: #d4d4d8;
     --border-active: #a1a1aa;
     --divider: rgba(0, 0, 0, 0.08);
+    /* 语义色浅底（对应 palette.X.50，暗色下为深底） */
+    --color-primary-lighter: #eef4ff;
+    --color-secondary-lighter: #f5f3ff;
+    --color-success-lighter: #f0fdf4;
+    --color-warning-lighter: #fffbeb;
+    --color-error-lighter: #fef2f2;
+    --color-info-lighter: #f0f9ff;
 
     --accent-primary-text: var(--amber-700);
     --accent-secondary-text: var(--cyan-700);
@@ -307,5 +352,15 @@
     --elevation-card: 0 1px 2px rgba(2, 6, 23, 0.06), 0 4px 12px rgba(2, 6, 23, 0.05);
     --elevation-card-hover: 0 4px 12px rgba(2, 6, 23, 0.1), 0 12px 32px rgba(2, 6, 23, 0.08);
     --elevation-dialog: 0 12px 32px rgba(2, 6, 23, 0.14), 0 24px 64px rgba(2, 6, 23, 0.12);
+    --elevation-xs: 0 1px 2px 0 rgba(2, 6, 23, 0.04);
+    --elevation-sm: 0 1px 3px 0 rgba(2, 6, 23, 0.04), 0 1px 2px -1px rgba(2, 6, 23, 0.04);
+    --elevation-md: 0 4px 6px -1px rgba(2, 6, 23, 0.04), 0 2px 4px -2px rgba(2, 6, 23, 0.04);
+    --elevation-lg: 0 10px 15px -3px rgba(2, 6, 23, 0.04), 0 4px 6px -4px rgba(2, 6, 23, 0.04);
+    --elevation-xl: 0 20px 25px -5px rgba(2, 6, 23, 0.04), 0 8px 10px -6px rgba(2, 6, 23, 0.04);
+    --elevation-2xl: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+    --elevation-float: 0 25px 50px -12px rgba(2, 6, 23, 0.08);
+    --elevation-3xl: 0 35px 60px -15px rgba(2, 6, 23, 0.12);
+    --elevation-inner: inset 0 2px 4px 0 rgba(2, 6, 23, 0.04);
+    --elevation-glow: 0 0 20px rgba(79, 120, 237, 0.15);
   }
 }

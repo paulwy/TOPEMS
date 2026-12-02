@@ -280,6 +280,13 @@ pub async fn get_material_plan(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/material-plans",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_material_plan(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -366,6 +373,13 @@ pub async fn create_material_plan(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/material-plans/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_material_plan(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -459,6 +473,13 @@ pub async fn update_material_plan(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/material-plans/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_material_plan(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

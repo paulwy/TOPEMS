@@ -457,7 +457,7 @@ const ProfilePage: React.FC = () => {
         <Box sx={{ textAlign: 'center' }}>
           <AlertCircle
             size={48}
-            style={{ color: theme.palette.error.main, marginBottom: 12 }}
+            style={{ color: theme.palette.error.main, marginBottom: 'var(--space-3)' }}
           />
           <Typography color='error'>{error || t('pages.profile_page.k35')}</Typography>
           <Button

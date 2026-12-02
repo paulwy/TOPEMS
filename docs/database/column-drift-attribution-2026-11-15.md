@@ -247,7 +247,7 @@
 | `integration.integration_sync_logs.created_at` | timestamp with time zone default now() | `svc/integration/src/event_handlers/mod.rs:159/184/209` → `record_sync_log` 落库 | `20261007140000` | 缺 | 写入路径显式引用该列，dev 缺列会在写日志/落快照时报错 |
 | `integration.integration_sync_logs.updated_at` | timestamp with time zone default now() | `svc/integration/src/event_handlers/mod.rs:159/184/209` → `record_sync_log` 落库 | `20261007140000` | 缺 | 写入路径显式引用该列，dev 缺列会在写日志/落快照时报错 |
 
-> `integration.integration_sync_logs` 在本次自动扫描中未命中，原因是 SQL 位于 `record_sync_log` 辅助函数内、表名出现在 `status约束清单-2026-11-14.md` 与约束脚本中的次数多于业务代码；已人工核实写入路径存在。
+> `integration.integration_sync_logs` 在本次自动扫描中未命中，原因是 SQL 位于 `record_sync_log` 辅助函数内、表名出现在 `docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/status约束清单-2026-11-14.md` 与约束脚本中的次数多于业务代码；已人工核实写入路径存在。
 
 #### 4.1.2 自动判定 A 类（复核后保留 4 列）
 

@@ -484,9 +484,10 @@ pub async fn login(
         .execute(&mut *tx)
         .await?;
 
-        sqlx::query(
+        let session_id: Uuid = sqlx::query_scalar(
             "INSERT INTO public.core_sessions (user_id, tenant_id, token_hash, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4::inet, $5, $6)",
+             VALUES ($1, $2, $3, $4::inet, $5, $6)
+             RETURNING id",
         )
         .bind(user.id)
         .bind(tenant_uuid)
@@ -494,12 +495,13 @@ pub async fn login(
         .bind(ip_addr_opt)
         .bind(user_agent.as_deref())
         .bind(access_expires_at)
-        .execute(&mut *tx)
+        .fetch_one(&mut *tx)
         .await?;
 
+        // refresh token 归属到本会话，注销该会话时可按 session_id 级联吊销
         sqlx::query(
-            "INSERT INTO public.core_refresh_tokens (user_id, tenant_id, token_hash, ip_address, user_agent, expires_at)
-             VALUES ($1, $2, $3, $4::inet, $5, $6)",
+            "INSERT INTO public.core_refresh_tokens (user_id, tenant_id, token_hash, ip_address, user_agent, expires_at, session_id)
+             VALUES ($1, $2, $3, $4::inet, $5, $6, $7)",
         )
         .bind(user.id)
         .bind(tenant_uuid)
@@ -507,6 +509,7 @@ pub async fn login(
         .bind(ip_addr_opt)
         .bind(user_agent.as_deref())
         .bind(refresh_expires_at)
+        .bind(session_id)
         .execute(&mut *tx)
         .await?;
 
@@ -867,7 +870,7 @@ pub async fn refresh_token(
                COALESCE((SELECT ARRAY_AGG(DISTINCT p.code) FROM public.core_user_roles ur
                          JOIN public.core_role_permissions rp ON rp.role_id = ur.role_id
                          JOIN public.core_permissions p ON p.id = rp.permission_id WHERE ur.user_id = u.id), '{}') AS permissions,
-               rt.id as refresh_token_id
+               rt.id as refresh_token_id, rt.session_id as refresh_session_id
              FROM public.core_refresh_tokens rt
              JOIN iam.users u ON rt.user_id = u.id
              WHERE rt.token_hash = $1 AND rt.expires_at > NOW() AND rt.revoked_at IS NULL",
@@ -1074,43 +1077,64 @@ pub async fn refresh_token(
             .into_response();
     }
 
+    // 续期沿用原会话（session_id 不为空时）；空值（历史 token）则新建会话行
+    let refresh_session_id: Option<Uuid> = row.get("refresh_session_id");
+    let session_id_res: Result<Uuid, sqlx::Error> = match refresh_session_id {
+        Some(sid) => sqlx::query(
+            "UPDATE public.core_sessions
+                 SET token_hash = $2, expires_at = $3, last_active_at = NOW()
+                 WHERE id = $1 AND user_id = $4 AND deleted_at IS NULL",
+        )
+        .bind(sid)
+        .bind(&access_token_hash)
+        .bind(access_expires_at)
+        .bind(user_id)
+        .execute(&mut *tx)
+        .await
+        .map(|_| sid),
+        None => {
+            sqlx::query_scalar(
+                "INSERT INTO public.core_sessions (user_id, tenant_id, token_hash, expires_at)
+             VALUES ($1, $2, $3, $4) RETURNING id",
+            )
+            .bind(user_id)
+            .bind(tenant_uuid)
+            .bind(&access_token_hash)
+            .bind(access_expires_at)
+            .fetch_one(&mut *tx)
+            .await
+        }
+    };
+    let session_id: Uuid = match session_id_res {
+        Ok(sid) => sid,
+        Err(e) => {
+            tracing::error!("维护会话行失败: {}", e);
+            let _ = tx.rollback().await;
+            return (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                Json(topems_shared_core::response::error_value(
+                    500,
+                    "维护会话失败",
+                )),
+            )
+                .into_response();
+        }
+    };
+
     let insert_result = sqlx::query(
-        "INSERT INTO public.core_refresh_tokens (user_id, tenant_id, token_hash, expires_at)
-         VALUES ($1, $2, $3, $4)",
+        "INSERT INTO public.core_refresh_tokens (user_id, tenant_id, token_hash, expires_at, session_id)
+         VALUES ($1, $2, $3, $4, $5)",
     )
     .bind(user_id)
     .bind(tenant_uuid)
     .bind(&new_refresh_token_hash)
     .bind(refresh_expires_at)
+    .bind(session_id)
     .execute(&mut *tx)
     .await;
 
     if let Err(e) = insert_result {
         tracing::error!("插入新 refresh token 失败: {}", e);
-        let _ = tx.rollback().await;
-        return (
-            axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            Json(topems_shared_core::response::error_value(
-                500,
-                "内部服务器错误",
-            )),
-        )
-            .into_response();
-    }
-
-    let session_result = sqlx::query(
-        "INSERT INTO public.core_sessions (user_id, tenant_id, token_hash, expires_at)
-         VALUES ($1, $2, $3, $4)",
-    )
-    .bind(user_id)
-    .bind(tenant_uuid)
-    .bind(&access_token_hash)
-    .bind(access_expires_at)
-    .execute(&mut *tx)
-    .await;
-
-    if let Err(e) = session_result {
-        tracing::error!("插入新 session 失败: {}", e);
         let _ = tx.rollback().await;
         return (
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
@@ -1756,9 +1780,17 @@ struct SessionInfo {
 }
 
 /// GET /iam/auth/sessions —— 当前用户活动会话列表
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/sessions",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/auth/sessions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_sessions(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
 ) -> Json<serde_json::Value> {
     let Ok(user_id) = claims.user_id() else {
         return Json(serde_json::json!({
@@ -1781,10 +1813,12 @@ pub async fn list_sessions(
                 }));
             }
         };
-        if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-            .bind(&tenant_ctx)
-            .execute(&mut *ctx_tx)
-            .await
+        if let Err(e) = sqlx::query(
+            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
+        )
+        .bind(&tenant_ctx)
+        .execute(&mut *ctx_tx)
+        .await
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
@@ -1792,13 +1826,28 @@ pub async fn list_sessions(
                 "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
             }));
         }
-        let r = sqlx::query_as::<_, (Uuid, Option<String>, Option<String>, Option<serde_json::Value>, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>, chrono::DateTime<chrono::Utc>)>(
-            "SELECT id, ip_address::text, user_agent, device_info, created_at, last_active_at, expires_at \
+        let r = sqlx::query_as::<
+            _,
+            (
+                Uuid,
+                Option<String>,
+                Option<String>,
+                Option<serde_json::Value>,
+                chrono::DateTime<chrono::Utc>,
+                chrono::DateTime<chrono::Utc>,
+                chrono::DateTime<chrono::Utc>,
+            ),
+        >(
+            "SELECT id, ip_address::text, user_agent, device_info, created_at, \
+                    COALESCE(last_active_at, created_at) AS last_active_at, \
+                    COALESCE(expires_at, created_at + interval \'30 days\') AS expires_at \
              FROM public.core_sessions \
-             WHERE user_id = $1 AND deleted_at IS NULL AND expires_at > now() \
+             WHERE user_id = $1 AND tenant_id = $2::uuid \
+               AND deleted_at IS NULL AND expires_at > now() \
              ORDER BY created_at DESC",
         )
         .bind(user_id)
+        .bind(&tenant_ctx)
         .fetch_all(&mut *ctx_tx)
         .await;
         match ctx_tx.commit().await {
@@ -1810,11 +1859,52 @@ pub async fn list_sessions(
         }
     };
 
+    // is_current：本次请求 token 的会话行（token_hash 唯一）
+    let current_session_id: Option<Uuid> = {
+        let token = headers
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|h| h.to_str().ok())
+            .map(|h| h.strip_prefix("Bearer ").unwrap_or(h).to_string());
+        match token {
+            Some(t) => {
+                let hash = hash_token(&t);
+                let mut tx = match state.pool.begin().await {
+                    Ok(tx) => tx,
+                    Err(_) => {
+                        return Json(serde_json::json!({
+                            "code": 500, "success": false, "data": null, "message": "获取会话列表失败"
+                        }))
+                    }
+                };
+                let _ = sqlx::query(
+                    "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
+                )
+                .bind(&tenant_ctx)
+                .execute(&mut *tx)
+                .await;
+                let r = sqlx::query_scalar::<_, Uuid>(
+                    "SELECT id FROM public.core_sessions \
+                     WHERE token_hash = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
+                )
+                .bind(hash)
+                .bind(&tenant_ctx)
+                .fetch_optional(&mut *tx)
+                .await
+                .ok()
+                .flatten();
+                let _ = tx.rollback().await;
+                r
+            }
+            None => None,
+        }
+    };
+
     match rows {
         Ok(rows) => {
             let data: Vec<SessionInfo> = rows
                 .into_iter()
                 .map(|(id, ip, ua, dev, created, last, exp)| SessionInfo {
+                    is_current: current_session_id == Some(id),
                     id,
                     ip_address: ip,
                     user_agent: ua,
@@ -1822,7 +1912,6 @@ pub async fn list_sessions(
                     created_at: created,
                     last_active_at: last,
                     expires_at: exp,
-                    is_current: false,
                 })
                 .collect();
             Json(serde_json::json!({
@@ -1839,6 +1928,16 @@ pub async fn list_sessions(
 }
 
 /// DELETE /iam/auth/sessions/{id} —— 注销指定会话（仅本人）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/sessions/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /iam/auth/sessions/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_session(
     State(state): State<crate::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1864,10 +1963,12 @@ pub async fn delete_session(
                 }));
             }
         };
-        if let Err(e) = sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
-            .bind(&tenant_ctx)
-            .execute(&mut *ctx_tx)
-            .await
+        if let Err(e) = sqlx::query(
+            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
+        )
+        .bind(&tenant_ctx)
+        .execute(&mut *ctx_tx)
+        .await
         {
             tracing::error!("设置租户上下文失败: {}", e);
             let _ = ctx_tx.rollback().await;
@@ -1875,14 +1976,42 @@ pub async fn delete_session(
                 "code": 500, "success": false, "data": null, "message": "注销会话失败"
             }));
         }
-        let r = sqlx::query(
-            "UPDATE public.core_sessions SET deleted_at = now() \
-             WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL",
+        // 先记下该会话的 access token 哈希，便于本进程立即失效缓存
+        let token_hash: Option<String> = sqlx::query_scalar(
+            "SELECT token_hash FROM public.core_sessions \
+             WHERE id = $1 AND user_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL",
         )
         .bind(id)
         .bind(user_id)
+        .bind(&tenant_ctx)
+        .fetch_optional(&mut *ctx_tx)
+        .await
+        .ok()
+        .flatten();
+
+        let r = sqlx::query(
+            "UPDATE public.core_sessions SET deleted_at = now() \
+             WHERE id = $1 AND user_id = $2 AND tenant_id = $3::uuid AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .bind(user_id)
+        .bind(&tenant_ctx)
         .execute(&mut *ctx_tx)
         .await;
+
+        // 级联：该会话签发的 refresh token 一并吊销，避免换发新 access token 复活
+        let _ = sqlx::query(
+            "UPDATE public.core_refresh_tokens SET revoked_at = NOW(), revoked_reason = 'session_revoked' \
+             WHERE user_id = $1 AND session_id = $2 AND revoked_at IS NULL",
+        )
+        .bind(user_id)
+        .bind(id)
+        .execute(&mut *ctx_tx)
+        .await;
+
+        if let Some(hash) = token_hash.as_deref() {
+            topems_shared_auth::auth::invalidate_session_cache(hash);
+        }
         match ctx_tx.commit().await {
             Ok(()) => r,
             Err(e) => {
@@ -1908,7 +2037,123 @@ pub async fn delete_session(
     }
 }
 
+/// POST /iam/auth/sessions/revoke-all —— 注销除当前会话以外的全部会话
+///
+/// 前端语义「注销其他设备」：
+/// - access token 侧：把其它 `core_sessions` 行软删，鉴权中间件 30s 内即拒绝这些 token；
+/// - refresh 侧：按 `session_id` 级联吊销其它会话的 refresh token（含无归属的历史 token），
+///   防止对方用 refresh 换发新 token 复活；
+/// - 当前会话保留不动，返回实际注销的会话数与 refresh token 数，不虚报。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/sessions/revoke-all",
+    tag = "IAM-Auth",
+    responses((status = 200, description = "注销成功"), (status = 401, description = "未授权")),
+)]
+pub async fn revoke_all_sessions(
+    State(state): State<crate::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+) -> Json<serde_json::Value> {
+    let Ok(user_id) = claims.user_id() else {
+        return Json(serde_json::json!({
+            "code": 400, "success": false, "data": null, "message": "无效的用户ID"
+        }));
+    };
+    let Some(raw_token) = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .map(|h| h.strip_prefix("Bearer ").unwrap_or(h).to_string())
+    else {
+        return Json(serde_json::json!({
+            "code": 401, "success": false, "data": null, "message": "未授权：缺少认证令牌"
+        }));
+    };
+    let current_hash = hash_token(&raw_token);
+    let tenant_ctx = claims
+        .tenant_id
+        .clone()
+        .unwrap_or_else(|| DEFAULT_TENANT_ID.to_string());
+
+    let result: Result<(Option<Uuid>, u64, u64), sqlx::Error> = async {
+        let mut tx = state.pool.begin().await?;
+        sqlx::query(
+            "SELECT set_config('app.tenant_id', $1, true), set_config('app.rls_system', 'on', true)",
+        )
+        .bind(&tenant_ctx)
+        .execute(&mut *tx)
+        .await?;
+
+        // 当前会话（按 token_hash 定位）；找不到说明 token 已不在会话表，按「无当前会话」处理
+        let current_session_id: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM public.core_sessions \
+             WHERE token_hash = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL",
+        )
+        .bind(&current_hash)
+        .bind(&tenant_ctx)
+        .fetch_optional(&mut *tx)
+        .await?;
+
+        let revoked_sessions = sqlx::query(
+            "UPDATE public.core_sessions SET deleted_at = NOW() \
+             WHERE user_id = $1 AND tenant_id = $3::uuid AND deleted_at IS NULL \
+               AND ($2::uuid IS NULL OR id <> $2)",
+        )
+        .bind(user_id)
+        .bind(current_session_id)
+        .bind(&tenant_ctx)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+
+        let revoked_refresh = sqlx::query(
+            "UPDATE public.core_refresh_tokens SET revoked_at = NOW(), revoked_reason = 'revoke_all' \
+             WHERE user_id = $1 AND revoked_at IS NULL \
+               AND ($2::uuid IS NULL OR session_id IS NULL OR session_id <> $2)",
+        )
+        .bind(user_id)
+        .bind(current_session_id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+
+        tx.commit().await?;
+        Ok((current_session_id, revoked_sessions, revoked_refresh))
+    }
+    .await;
+
+    match result {
+        Ok((_, sessions, refresh)) => {
+            // 当前会话的缓存保持有效；其它会话的哈希未知，靠 30s TTL 过期收敛
+            topems_shared_auth::auth::invalidate_session_cache(&current_hash);
+            Json(serde_json::json!({
+                "code": 200, "success": true,
+                "data": {
+                    "revoked_count": sessions + refresh,
+                    "revoked_sessions": sessions,
+                    "revoked_refresh_tokens": refresh,
+                },
+                "message": "已注销其他会话"
+            }))
+        }
+        Err(e) => {
+            tracing::error!("注销其他会话失败: {}", e);
+            Json(serde_json::json!({
+                "code": 500, "success": false, "data": null, "message": "注销其他会话失败"
+            }))
+        }
+    }
+}
+
 /// GET /iam/auth/password-policy —— 密码策略
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/password-policy",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/auth/password-policy"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_password_policy() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "code": 200, "success": true,
@@ -1927,6 +2172,13 @@ pub async fn get_password_policy() -> Json<serde_json::Value> {
 }
 
 /// GET /iam/auth/security-settings —— 安全设置
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/auth/security-settings",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /iam/auth/security-settings"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_security_settings() -> Json<serde_json::Value> {
     Json(serde_json::json!({
         "code": 200, "success": true,

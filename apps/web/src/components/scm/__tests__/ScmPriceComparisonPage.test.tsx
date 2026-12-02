@@ -33,10 +33,6 @@ vi.mock('@/store/notificationStore', () => ({
   useNotificationStore: () => ({ addNotification: vi.fn() }),
 }));
 
-vi.mock('lucide-react', () => ({
-  CheckCircle: () => <div>icon</div>,
-}));
-
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));

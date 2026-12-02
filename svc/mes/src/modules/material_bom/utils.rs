@@ -16,6 +16,51 @@ pub(crate) fn opt_datetime_to_string(dt: Option<DateTime<Utc>>) -> Option<String
     dt.map(|d| d.to_rfc3339())
 }
 
+/// 按 BOM 版本策略推导下一个版本号。
+///
+/// - `sequential`：取现有版本整数部分最大值 +1，输出 `"{n}.0"`；
+/// - `major_minor`：取现有 (主,次) 最大值，次版本 +1；
+/// - 没有任何可解析版本时从 `1.0` 起。
+pub(crate) fn next_bom_version(existing: &[String], scheme: &str) -> String {
+    let mut max_major: u32 = 0;
+    let mut max_pair: (u32, u32) = (0, 0);
+    for raw in existing {
+        let (major, minor) = parse_version(raw);
+        max_major = max_major.max(major);
+        max_pair = max_pair.max((major, minor));
+    }
+    match scheme {
+        "major_minor" => {
+            if max_pair == (0, 0) {
+                "1.0".to_string()
+            } else {
+                format!("{}.{}", max_pair.0, max_pair.1 + 1)
+            }
+        }
+        _ => {
+            if max_major == 0 {
+                "1.0".to_string()
+            } else {
+                format!("{}.0", max_major + 1)
+            }
+        }
+    }
+}
+
+fn parse_version(raw: &str) -> (u32, u32) {
+    let trimmed = raw.trim();
+    let mut parts = trimmed.split('.');
+    let major = parts
+        .next()
+        .and_then(|p| p.trim().parse::<u32>().ok())
+        .unwrap_or(0);
+    let minor = parts
+        .next()
+        .and_then(|p| p.trim().parse::<u32>().ok())
+        .unwrap_or(0);
+    (major, minor)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]
 mod tests {
@@ -23,6 +68,24 @@ mod tests {
     use chrono::{Datelike, TimeZone, Timelike};
     use sqlx::types::BigDecimal;
     use topems_shared_db::decimal::big_decimal_to_f64;
+
+    #[test]
+    fn next_version_sequential() {
+        assert_eq!(next_bom_version(&[], "sequential"), "1.0");
+        assert_eq!(
+            next_bom_version(&["1.0".into(), "3.0".into()], "sequential"),
+            "4.0"
+        );
+    }
+
+    #[test]
+    fn next_version_major_minor() {
+        assert_eq!(next_bom_version(&[], "major_minor"), "1.0");
+        assert_eq!(
+            next_bom_version(&["1.0".into(), "1.2".into()], "major_minor"),
+            "1.3"
+        );
+    }
 
     #[test]
     fn naive_to_utc_some_keeps_value() {

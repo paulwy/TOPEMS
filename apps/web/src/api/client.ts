@@ -7,8 +7,10 @@ import type {
 import i18n from '@/i18n';
 import axios from 'axios';
 import config, { isProduction, isDevelopment } from '../config/runtime';
+import { EDGE_TOLERANT_TIMEOUT_MS, isNavigationEndpoint } from '../config/edgeTimeout';
 import { deploymentConfig } from '../config/deployment';
 import { createLogger, apiLogger } from '../utils/logger';
+import { useNotificationStore } from '@/store/notificationStore';
 import { API_TIMEOUT } from '@topems/tokens';
 import type {
   ApiResponse as SharedApiResponse,
@@ -357,6 +359,35 @@ const createAxiosClient = ({
     },
   });
 
+  // F-21：超时/网络最终失败后，弹一次带“重试”按钮的 toast（同接口 30s 内只提示一次，避免刷屏）
+  const TIMEOUT_TOAST_WINDOW = 30_000;
+  const recentTimeoutToastAt = new Map<string, number>();
+  const notifyTimeoutRetry = (failedConfig: AxiosRequestConfig | undefined, key: string): void => {
+    if (!failedConfig) return;
+    const last = recentTimeoutToastAt.get(key) ?? 0;
+    if (Date.now() - last < TIMEOUT_TOAST_WINDOW) return;
+    recentTimeoutToastAt.set(key, Date.now());
+
+    const timeoutMs = Number(failedConfig.timeout) || 15_000;
+    useNotificationStore.getState().addNotification({
+      type: 'warning',
+      title: '请求超时',
+      message: `接口 ${Math.round(timeoutMs / 1000)}s 未返回，已自动重试仍失败。可手动重试，或稍后再试。`,
+      duration: 10_000,
+      action: {
+        label: '重试',
+        onClick: () => {
+          const retryConfig: AxiosRequestConfig = {
+            ...failedConfig,
+            headers: { ...(failedConfig.headers || {}), 'X-Retry-Count': 0 },
+            timeout: timeoutMs,
+          };
+          void client.request(retryConfig).catch(() => undefined);
+        },
+      },
+    });
+  };
+
   client.interceptors.request.use(
     (requestConfig: InternalAxiosRequestConfig) => {
       const token = localStorage.getItem('token');
@@ -401,6 +432,12 @@ const createAxiosClient = ({
               : requestConfig.data
             : undefined,
         });
+      }
+
+      // 导航类端点（/menus、/tenant/*/modules 等）走边缘链路尾部可达 5s+，
+      // 沿用全局 5s 会把整页打成 `加载中`，这里统一放宽到 15s。
+      if (isNavigationEndpoint(url)) {
+        requestConfig.timeout = EDGE_TOLERANT_TIMEOUT_MS;
       }
 
       if (effectiveToken && !requestConfig.headers['Authorization'] && !isPublicPath(url)) {
@@ -680,6 +717,31 @@ const createAxiosClient = ({
         apiLogger.warn(`[API 422] ${fullUrl} validation failed: ${detail || error.message}`);
       }
 
+      // 404 / 403 / 400 可读化：详情页等直接把 error.message 渲染给用户，此前会露出
+      // axios 原文 "Request failed with status code 404"。优先后端 message
+      //（如「记录不存在」「请填写到货数量…」），缺失时给中文兜底。
+      // 400 是后端业务校验（ValidationFailed）的常用状态码，透出后端文案后
+      // 用户能看到"到底哪条规则没过"，而不是一句英文技术错误。
+      const httpStatus = error.response?.status;
+      if (httpStatus === 404 || httpStatus === 403 || httpStatus === 400 || httpStatus === 409) {
+        const body = error.response?.data as { message?: string; error?: string } | undefined;
+        const backendMsg = String(body?.message || body?.error || '').trim();
+        // F-04：唯一约束冲突此前只露 "Request failed with status code 409"，
+        // 用户看不出是编码/编号重复；后端未给文案时用中文兜底。
+        const fallbackMsg =
+          httpStatus === 404
+            ? '记录不存在或已被删除'
+            : httpStatus === 403
+              ? '无权访问该记录'
+              : httpStatus === 409
+                ? '数据重复：编码/编号已存在，请更换后重试'
+                : '请求未通过校验，请检查填写内容';
+        (error as unknown as { originalMessage?: string }).originalMessage =
+          (error as unknown as { originalMessage?: string }).originalMessage || error.message;
+        error.message = backendMsg || fallbackMsg;
+        apiLogger.warn(`[API ${httpStatus}] ${fullUrl} → ${error.message}`);
+      }
+
       const startTime = Number(error.config?.headers?.['X-Request-Start']) || Date.now();
 
       if (shouldRetry(error, retries, startTime)) {
@@ -698,6 +760,14 @@ const createAxiosClient = ({
         };
 
         return client(newConfig);
+      }
+
+      // F-21：自动重试也失败且是超时 → 给一次带“重试”的提示
+      if (isTimeoutError(error)) {
+        notifyTimeoutRetry(
+          error.config,
+          `${(error.config?.method || 'get').toUpperCase()} ${error.config?.url || ''}`
+        );
       }
 
       const isHealthCheck = url.includes('/health');
@@ -813,7 +883,6 @@ class ApiClient {
       'search',
       'integration',
       'master-data',
-      'master', // master-data 别名
       'mail',
       'im',
       'notification', // svc/communication NotificationQuery/ChannelQuery 均 page_size
@@ -904,9 +973,6 @@ class ApiClient {
   get tms() {
     return this.clients.tms;
   }
-  get aps() {
-    return this.clients.aps;
-  }
   get hrm() {
     return this.clients.hrm;
   }
@@ -943,8 +1009,9 @@ class ApiClient {
   get monitor() {
     return this.clients.monitor;
   }
-  get master() {
-    return this.clients.master;
+  /** 主数据域唯一访问点（键名带连字符，getter 提供点号访问） */
+  get masterData() {
+    return this.clients['master-data'];
   }
   get portal() {
     return this.clients.portal;
@@ -963,6 +1030,19 @@ class ApiClient {
   }
   get automation() {
     return this.clients.automation;
+  }
+
+  /**
+   * 插件注册与市场（键名带连字符，getter 提供点号访问）。
+   *
+   * P0/A2：`api/plugin/marketplace.ts` 此前用 createBaseAxiosClient 工厂自建实例（空基址），
+   * 基址为空 → 依赖浏览器同源，跨环境（本地 3000 / nginx 8080 / 网关）行为不一致，
+   * 且绕开 runtime 服务表，`check-api-domain-uniqueness` 只能 WARN。
+   * 改为走统一客户端后：baseURL = `/api/plugin`（runtime.ts），CSRF / 401 语义 / 超时
+   * 全部由同一工厂提供。调用方改用相对路径（`/marketplace`），拼接结果不变。
+   */
+  get pluginRegistry() {
+    return this.clients['plugin-registry'];
   }
 
   async get<T = unknown>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {

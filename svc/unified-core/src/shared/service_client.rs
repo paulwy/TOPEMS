@@ -1188,10 +1188,8 @@ impl ServiceClient {
                 config.connection_pool.idle_timeout_secs,
             ));
 
-        if let Some(max_lifetime) = config.connection_pool.max_lifetime_secs {
-            // Note: pool_max_lifetime is not available in this reqwest version
-            let _ = max_lifetime;
-        }
+        // reqwest 当前版本不提供 pool_max_lifetime，max_lifetime_secs 暂不生效；
+        // 若要支持需升级 reqwest 或改用 hyper 连接池配置。
 
         if config.connection_pool.tcp_keepalive {
             client_builder = client_builder.tcp_keepalive(Duration::from_secs(

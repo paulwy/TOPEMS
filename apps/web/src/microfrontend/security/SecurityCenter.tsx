@@ -68,7 +68,7 @@ interface SecurityCenterProps {
 }
 
 const severityColors: Record<SecurityIssueSeverity, string> = {
-  info: 'colors.grey.500',
+  info: designTokens.colors.grey[500],
   low: designTokens.colors.success.dark,
   medium: designTokens.colors.warning.main,
   high: designTokens.colors.error.main,
@@ -754,7 +754,7 @@ const SecurityCenter: React.FC<SecurityCenterProps> = () => {
               <Paper sx={{ p: 4, textAlign: 'center' }}>
                 <CheckCircleIcon
                   size={48}
-                  style={{ color: 'var(--teal-500)', marginBottom: 16 }}
+                  style={{ color: 'var(--teal-500)', marginBottom: 'var(--space-4)' }}
                 />
                 <Typography
                   variant='h6'

@@ -1086,6 +1086,15 @@ vi.mock('@/components/templates/CrudPage', () => {
 });
 
 const __templateStub = ({ children }: any) => React.createElement('div', null, children);
+// CardListTemplate 真实模板把 title 渲染为 h5 标题（见 components/templates/CardListTemplate.tsx），
+// 桩需保留该标题契约，供页面测试断言页头 heading；其余模板沿用 children-only 桩。
+const __cardListStub = ({ children, title }: any) =>
+  React.createElement(
+    'div',
+    null,
+    title != null ? React.createElement('h5', null, title) : null,
+    children
+  );
 const __dashboardTemplate = ({ children, statCards, stats, title }: any) => {
   const cards = statCards ?? stats ?? [];
   const nodes: React.ReactNode[] = [];
@@ -1353,7 +1362,7 @@ vi.mock('@/components/templates', () => ({
   MasterDetailPageTemplate: __templateStub,
   FormPageTemplate: __templateStub,
   TreePageTemplate: __templateStub,
-  CardListTemplate: __templateStub,
+  CardListTemplate: __cardListStub,
   GisMapTemplate: __templateStub,
   ChatPageTemplate: __templateStub,
   AiToolPageTemplate: __templateStub,

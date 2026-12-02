@@ -8,7 +8,19 @@
  */
 
 import apiClient from '../client';
-import type { ApiResponse, PaginatedResponse } from '../client';
+import type { ApiResponse } from '../client';
+
+/** 后端 monitor 列表统一返回 { items, total }，不带 page/total_pages 等字段 */
+export interface MonitorList<T> {
+  items: T[];
+  total: number;
+}
+
+/** 违规列表额外带当前分页参数 */
+export interface MonitorPagedList<T> extends MonitorList<T> {
+  page: number;
+  page_size: number;
+}
 
 // ==================== 业务指标类型 ====================
 
@@ -219,8 +231,8 @@ const metricsApi = {
   // 业务指标
   listBusinessMetrics: (
     params?: BusinessMetricQuery
-  ): Promise<ApiResponse<PaginatedResponse<BusinessMetric>>> =>
-    apiClient.monitor.get<PaginatedResponse<BusinessMetric>>('/business-metrics', { params }),
+  ): Promise<ApiResponse<MonitorList<BusinessMetric>>> =>
+    apiClient.monitor.get<MonitorList<BusinessMetric>>('/business-metrics', { params }),
 
   getBusinessMetric: (id: string): Promise<ApiResponse<BusinessMetric>> =>
     apiClient.monitor.get<BusinessMetric>(`/business-metrics/${id}`),
@@ -260,8 +272,8 @@ const metricsApi = {
     }),
 
   // SLO / SLA
-  listSlos: (params?: SloQuery): Promise<ApiResponse<PaginatedResponse<Slo>>> =>
-    apiClient.monitor.get<PaginatedResponse<Slo>>('/slos', { params }),
+  listSlos: (params?: SloQuery): Promise<ApiResponse<MonitorList<Slo>>> =>
+    apiClient.monitor.get<MonitorList<Slo>>('/slos', { params }),
 
   getSlo: (id: string): Promise<ApiResponse<Slo>> => apiClient.monitor.get<Slo>(`/slos/${id}`),
 
@@ -291,8 +303,8 @@ const metricsApi = {
     resolved?: boolean;
     page?: number;
     page_size?: number;
-  }): Promise<ApiResponse<PaginatedResponse<SloViolation>>> =>
-    apiClient.monitor.get<PaginatedResponse<SloViolation>>('/slos/violations', { params }),
+  }): Promise<ApiResponse<MonitorPagedList<SloViolation>>> =>
+    apiClient.monitor.get<MonitorPagedList<SloViolation>>('/slos/violations', { params }),
 
   resolveSloViolation: (
     id: string

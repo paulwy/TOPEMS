@@ -175,6 +175,7 @@ pub fn is_platform_code(code: &str) -> bool {
         || code.starts_with("admin:")
         || code.starts_with("system:")
         || code.starts_with("migration:")
+        || code.starts_with("plugin-registry:")
         || code.starts_with("plugin:")
         || code.starts_with("subscription:")
         || code.starts_with("monitor:")

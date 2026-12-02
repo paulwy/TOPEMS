@@ -557,7 +557,7 @@ async fn get_popular_entries(limit: usize) -> Vec<CatalogEntry> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/search-catalog-handler",
+    path = "/master-data-refs/catalog/search",
     tag = "MasterDataRefs",
     operation_id = "search_catalog_handler",
     responses(
@@ -675,7 +675,7 @@ pub async fn get_catalog_stats_handler(State(state): State<ApiState>) -> ApiResp
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-popular-entries-handler",
+    path = "/erp/master-data-refs/catalog/popular",
     tag = "MasterDataRefs",
     operation_id = "get_popular_entries_handler",
     responses(

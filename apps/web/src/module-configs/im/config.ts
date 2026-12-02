@@ -9,6 +9,7 @@ import i18n from '@/i18n';
 export const IM_PATHS = {
   root: '/im',
   dashboard: '/im/dashboard',
+  chat: '/im/chat',
   mail: '/im/mail',
 } as const;
 export interface DashboardPageProps {}
@@ -32,6 +33,19 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   action: 'read',
   template: 'dashboard',
   group: 'overview',
+};
+
+const chatRoute: RouteConfigV2<DashboardPageProps> = {
+  path: IM_PATHS.chat,
+  element: lazyWithRetry(() => import('@/components/im/ChatPage'), 'ChatPage'),
+  module: 'im',
+  title: i18n.t('im.nav.im-chat'),
+  titleKey: 'im.nav.im-chat',
+  code: 'im-chat',
+  requiredPermissions: ['im:read'],
+  action: 'read',
+  template: 'list',
+  group: 'business',
 };
 
 const mailRoute: RouteConfigV2<MailPageProps> = {
@@ -61,13 +75,17 @@ export const imModuleConfig: RouteModuleConfig = {
   source: 'plugin',
   suite: 'collaboration',
   status: 'online',
-  frontendOnly: true,
+  // 审计 P0-3 核销：后端 communication 已提供 82 条路由（/im/rooms、/im/contacts、
+  // /im/messages…，见 svc/communication/src/main.rs），api/im 也在真实调用，
+  // 原 frontendOnly:true 是过时标记。真实缺口是**前端只接了 dashboard + mail 两页**，
+  // 聊天界面未做——这是页面覆盖问题，不是"无后端"。
+  frontendOnly: false,
   order: 22,
   get description() {
     return i18n.t('im.nav.module_name_desc');
   },
   permission: 'im:mail:read',
-  routes: [dashboardRoute, mailRoute],
+  routes: [dashboardRoute, chatRoute, mailRoute],
 };
 
 // ---- 导航配置（供导航注册表使用） ----
@@ -105,6 +123,18 @@ export const imNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'im-chat',
+      label: i18n.t('im.nav.im-chat'),
+      labelKey: 'im.nav.im-chat',
+      icon: 'MessagesSquare',
+      path: IM_PATHS.chat,
+      permission: 'im:read',
+      order: 1,
+      group: 'business',
+      showInTabs: true,
+      description: i18n.t('im.nav.im-chat_desc'),
+    },
+    {
       code: 'im-mail',
       get label() {
         return i18n.t('im.nav.im-mail');
@@ -113,7 +143,7 @@ export const imNavConfig: ModuleNavConfig = {
       icon: 'Mail',
       path: IM_PATHS.mail,
       permission: 'im:mail:read',
-      order: 1,
+      order: 2,
       group: 'business',
       showInTabs: true,
       get description() {

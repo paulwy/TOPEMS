@@ -1,7 +1,7 @@
 # B43-09 非 HTTP 入口租户上下文评估（2026-11-20）
 
 - 状态：**评估完成；18 个事件消费入口的租户上下文与 DB 错误降级已全部收口，DEC-04 留余清零**
-- 口径来源：[w7-cross-request-tenant-context-2026-11-10.md](../quality/w7-cross-request-tenant-context-2026-11-10.md)
+- 口径来源：[w7-cross-request-tenant-context-2026-11-10.md](../audit/2026-11/w7-cross-request-tenant-context-2026-11-10.md)
 - 扫描基线：`1ce4e5d03` + 本轮修复（静态扫描，不连生产）
 - 结论：定时任务、消息消费、WebSocket、CLI、启动预热五类入口均有租户上下文或书面豁免；事件消费类发现并修复 SRM 零 UUID 兜底、ERP 缺租户 ACK、ERP 全局指标裸池三处问题。
 

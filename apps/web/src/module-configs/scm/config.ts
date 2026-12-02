@@ -53,6 +53,12 @@ interface ScmSupplierPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** ScmSupplierProductPage 路由 Props · 模板=list */
+interface ScmSupplierProductPageProps {
+  /** 预留 */
+  section?: string;
+}
+
 /** SupplierAdmissionPage 路由 Props · 模板=list */
 interface SupplierAdmissionPageProps {
   /** 分页页码，默认 1 */
@@ -111,12 +117,26 @@ interface ScmOverviewPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** ScmPurchaseAnomaliesPage 路由 Props · 模板=dashboard */
+interface ScmPurchaseAnomaliesPageProps {
+  /** 总览视图类型 */
+  variant?: 'overview' | 'executive';
+  /** 全局筛选条件（天数等） */
+  filters?: Record<string, unknown>;
+}
+
 /** ScmInventoryTurnoverPage 路由 Props · 模板=stats */
 interface ScmInventoryTurnoverPageProps {
   /** 统计面板展示的指标列表 */
   metrics?: string[];
   /** 统计起止时间 ISO 字符串 */
   timeRange?: [string, string];
+}
+
+/** ScmInventoryLedgerPage 路由 Props · 模板=stats */
+interface ScmInventoryLedgerPageProps {
+  /** 默认展示的页签：0=库存快照 1=流水 */
+  defaultTab?: number;
 }
 
 /** ScmPriceComparisonPage 路由 Props · 模板=stats */
@@ -162,6 +182,14 @@ interface PurchaseThresholdPageProps {
 }
 
 /** SupplierTierPage 路由 Props · 模板=settings */
+interface ScmPurchaseInquiryPageProps {
+  /** 预留：询价单页暂无外部入参 */
+  section?: string;
+}
+interface ScmSupplierQuotePageProps {
+  /** 预留：报价页暂无外部入参 */
+  section?: string;
+}
 interface SupplierTierPageProps {
   /** 当前定位的设置分组 key */
   section?: string;
@@ -172,9 +200,13 @@ export const SCM_PATHS = {
   root: '/scm',
   dashboard: '/scm/dashboard',
   purchaseOrders: '/scm/purchase-orders',
+  purchaseAnomalies: '/scm/purchase-anomalies',
   purchaseRequisition: '/scm/purchase-requisition',
+  purchaseInquiry: '/scm/purchase-inquiry',
+  supplierQuote: '/scm/supplier-quote',
   purchaseItems: '/scm/purchase-items',
   suppliers: '/scm/suppliers',
+  supplierProducts: '/scm/supplier-products',
   supplierAdmission: '/scm/supplier-admission',
   supplierEvaluation: '/scm/supplier-evaluation',
   deliveryAppointment: '/scm/delivery-appointment',
@@ -182,10 +214,14 @@ export const SCM_PATHS = {
   mrpSuggestion: '/scm/mrp-suggestion',
   overview: '/scm/overview',
   inventoryTurnover: '/scm/inventory-turnover',
+  inventoryLedger: '/scm/inventory-ledger',
   priceComparison: '/scm/price-comparison',
   purchaseContract: '/scm/purchase-contract',
   incomingNotices: '/scm/incoming-notices',
   incomingInspections: '/scm/incoming-inspections',
+  incomingReturns: '/scm/incoming-returns',
+  qualityLoss: '/scm/quality-loss',
+  supplierQualityAlerts: '/scm/supplier-quality-alerts',
   settingSourcingStrategy: '/scm/setting/sourcing-strategy',
   settingQuotaTemplate: '/scm/setting/quota-template',
   settingPurchaseThreshold: '/scm/setting/purchase-threshold',
@@ -225,6 +261,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<DashboardPageProps>,
     {
+      path: SCM_PATHS.purchaseAnomalies,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmPurchaseAnomaliesPage'),
+        'ScmPurchaseAnomaliesPage'
+      ),
+      module: 'scm',
+      code: 'scm-purchase-anomalies',
+      title: i18n.t('scm.nav.scm-purchase-anomalies'),
+      titleKey: 'scm.nav.scm-purchase-anomalies',
+      template: 'dashboard',
+      group: 'business',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseAnomaliesPageProps>,
+    {
       path: SCM_PATHS.purchaseOrders,
       element: lazyWithRetry(
         () => import('@/components/scm/ScmPurchaseOrderPage'),
@@ -259,6 +310,36 @@ export const scmModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<PurchaseRequisitionPageProps>,
     {
+      path: SCM_PATHS.purchaseInquiry,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmPurchaseInquiryPage'),
+        'ScmPurchaseInquiryPage'
+      ),
+      module: 'scm',
+      code: 'scm-purchase-inquiry',
+      title: i18n.t('scm.nav.scm-purchase-inquiry'),
+      titleKey: 'scm.nav.scm-purchase-inquiry',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseInquiryPageProps>,
+    {
+      path: SCM_PATHS.supplierQuote,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierQuotePage'),
+        'ScmSupplierQuotePage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-quote',
+      title: i18n.t('scm.nav.scm-supplier-quote'),
+      titleKey: 'scm.nav.scm-supplier-quote',
+      template: 'list',
+      group: 'business',
+      requiredPermissions: ['scm:price_comparison:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmSupplierQuotePageProps>,
+    {
       path: SCM_PATHS.purchaseItems,
       element: lazyWithRetry(
         () => import('@/components/scm/ScmPurchaseItemPage'),
@@ -289,6 +370,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['scm:supplier:read'],
       action: 'read',
     } satisfies RouteConfigV2<ScmSupplierPageProps>,
+    {
+      path: SCM_PATHS.supplierProducts,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierProductPage'),
+        'ScmSupplierProductPage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-products',
+      title: i18n.t('scm.nav.scm-supplier-products'),
+      titleKey: 'scm.nav.scm-supplier-products',
+      template: 'list',
+      group: 'master',
+      requiredPermissions: ['scm:supplier:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmSupplierProductPageProps>,
     {
       path: SCM_PATHS.supplierAdmission,
       element: lazyWithRetry(
@@ -403,6 +499,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       action: 'read',
     } satisfies RouteConfigV2<ScmInventoryTurnoverPageProps>,
     {
+      path: SCM_PATHS.inventoryLedger,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmInventoryLedgerPage'),
+        'ScmInventoryLedgerPage'
+      ),
+      module: 'scm',
+      code: 'scm-inventory-ledger',
+      title: i18n.t('scm.nav.scm-inventory-ledger'),
+      titleKey: 'scm.nav.scm-inventory-ledger',
+      template: 'stats',
+      group: 'analytics',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmInventoryLedgerPageProps>,
+    {
       path: SCM_PATHS.priceComparison,
       element: lazyWithRetry(
         () => import('@/components/scm/ScmPriceComparisonPage'),
@@ -465,6 +576,51 @@ export const scmModuleConfig: RouteModuleConfig = {
         return i18n.t('scm.nav.scm-incoming-inspections');
       },
       titleKey: 'scm.nav.scm-incoming-inspections',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    {
+      path: SCM_PATHS.incomingReturns,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmIncomingReturnPage'),
+        'ScmIncomingReturnPage'
+      ),
+      module: 'scm',
+      code: 'scm-incoming-returns',
+      title: i18n.t('scm.nav.scm-incoming-returns'),
+      titleKey: 'scm.nav.scm-incoming-returns',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    {
+      path: SCM_PATHS.qualityLoss,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmQualityLossPage'),
+        'ScmQualityLossPage'
+      ),
+      module: 'scm',
+      code: 'scm-quality-loss',
+      title: i18n.t('scm.nav.scm-quality-loss'),
+      titleKey: 'scm.nav.scm-quality-loss',
+      template: 'list',
+      group: 'process',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseContractPageProps>,
+    {
+      path: SCM_PATHS.supplierQualityAlerts,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmSupplierQualityAlertPage'),
+        'ScmSupplierQualityAlertPage'
+      ),
+      module: 'scm',
+      code: 'scm-supplier-quality-alerts',
+      title: i18n.t('scm.nav.scm-supplier-quality-alerts'),
+      titleKey: 'scm.nav.scm-supplier-quality-alerts',
       template: 'list',
       group: 'process',
       requiredPermissions: ['scm:purchase_order:read'],
@@ -576,6 +732,18 @@ export const scmNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'scm-purchase-anomalies',
+      label: i18n.t('scm.nav.scm-purchase-anomalies'),
+      labelKey: 'scm.nav.scm-purchase-anomalies',
+      icon: 'ShieldAlert',
+      path: SCM_PATHS.purchaseAnomalies,
+      permission: 'scm:purchase_order:read',
+      order: 0,
+      group: 'business',
+      showInTabs: true,
+      description: i18n.t('scm.nav.scm-purchase-anomalies_desc'),
+    },
+    {
       code: 'scm-purchase-orders',
       get label() {
         return i18n.t('scm.nav.scm-purchase-orders');
@@ -605,6 +773,28 @@ export const scmNavConfig: ModuleNavConfig = {
       get description() {
         return i18n.t('scm.nav.scm-purchase-requisition_desc');
       },
+    },
+    {
+      code: 'scm-purchase-inquiry',
+      label: i18n.t('scm.nav.scm-purchase-inquiry'),
+      labelKey: 'scm.nav.scm-purchase-inquiry',
+      icon: 'FileSearch',
+      path: SCM_PATHS.purchaseInquiry,
+      permission: 'scm:purchase_order:read',
+      order: 2,
+      group: 'business',
+      description: i18n.t('scm.nav.scm-purchase-inquiry_desc'),
+    },
+    {
+      code: 'scm-supplier-quote',
+      label: i18n.t('scm.nav.scm-supplier-quote'),
+      labelKey: 'scm.nav.scm-supplier-quote',
+      icon: 'Receipt',
+      path: SCM_PATHS.supplierQuote,
+      permission: 'scm:price_comparison:read',
+      order: 3,
+      group: 'business',
+      description: i18n.t('scm.nav.scm-supplier-quote_desc'),
     },
     {
       code: 'scm-purchase-items',
@@ -640,6 +830,17 @@ export const scmNavConfig: ModuleNavConfig = {
       get description() {
         return i18n.t('scm.nav.scm-suppliers_desc');
       },
+    },
+    {
+      code: 'scm-supplier-products',
+      label: i18n.t('scm.nav.scm-supplier-products'),
+      labelKey: 'scm.nav.scm-supplier-products',
+      icon: 'Boxes',
+      path: SCM_PATHS.supplierProducts,
+      permission: 'scm:supplier:read',
+      order: 4.5,
+      group: 'master',
+      description: i18n.t('scm.nav.scm-supplier-products_desc'),
     },
     {
       code: 'scm-supplier-admission',
@@ -752,6 +953,18 @@ export const scmNavConfig: ModuleNavConfig = {
       },
     },
     {
+      code: 'scm-inventory-ledger',
+      label: i18n.t('scm.nav.scm-inventory-ledger'),
+      labelKey: 'scm.nav.scm-inventory-ledger',
+      icon: 'Warehouse',
+      path: SCM_PATHS.inventoryLedger,
+      permission: 'scm:purchase_order:read',
+      order: 3,
+      group: 'analytics',
+      showInSidebar: true,
+      description: i18n.t('scm.nav.scm-inventory-ledger_desc'),
+    },
+    {
       code: 'scm-price-comparison',
       get label() {
         return i18n.t('scm.nav.scm-price-comparison');
@@ -808,10 +1021,40 @@ export const scmNavConfig: ModuleNavConfig = {
       permission: 'scm:purchase_order:read',
       order: 8,
       group: 'process',
-      showInSidebar: false,
-      get description() {
-        return i18n.t('scm.nav.scm-incoming-inspections_desc');
-      },
+      description: i18n.t('scm.nav.scm-incoming-inspections_desc'),
+    },
+    {
+      code: 'scm-incoming-returns',
+      label: i18n.t('scm.nav.scm-incoming-returns'),
+      labelKey: 'scm.nav.scm-incoming-returns',
+      icon: 'Undo2',
+      path: SCM_PATHS.incomingReturns,
+      permission: 'scm:purchase_order:read',
+      order: 9,
+      group: 'process',
+      description: i18n.t('scm.nav.scm-incoming-returns_desc'),
+    },
+    {
+      code: 'scm-quality-loss',
+      label: i18n.t('scm.nav.scm-quality-loss'),
+      labelKey: 'scm.nav.scm-quality-loss',
+      icon: 'TrendingDown',
+      path: SCM_PATHS.qualityLoss,
+      permission: 'scm:purchase_order:read',
+      order: 10,
+      group: 'process',
+      description: i18n.t('scm.nav.scm-quality-loss_desc'),
+    },
+    {
+      code: 'scm-supplier-quality-alerts',
+      label: i18n.t('scm.nav.scm-supplier-quality-alerts'),
+      labelKey: 'scm.nav.scm-supplier-quality-alerts',
+      icon: 'ShieldAlert',
+      path: SCM_PATHS.supplierQualityAlerts,
+      permission: 'scm:purchase_order:read',
+      order: 11,
+      group: 'process',
+      description: i18n.t('scm.nav.scm-supplier-quality-alerts_desc'),
     },
     {
       code: 'scm-sourcing-strategy',

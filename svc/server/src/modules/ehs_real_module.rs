@@ -106,6 +106,7 @@ impl EhsRealModule {
         };
 
         // 8. 业务路由（权限中间件 + 开发验证模拟认证）
+        let internal_state = state.clone();
         let protected_routes = modules::create_api_routes()
             .layer(axum::middleware::from_fn_with_state(
                 ctx.db.clone(),
@@ -114,8 +115,22 @@ impl EhsRealModule {
             .layer(axum::middleware::from_fn(require_module_write("ehs")))
             .layer(axum::middleware::from_fn(require_module_access("ehs")))
             .with_state(state);
+        // 服务间集成端点（/api/internal/ehs/*）：integration_routes 里写的是带
+        // `/api/internal/...` 的绝对路径，若跟着业务路由一起 nest 到 /api/ehs 会变成
+        // `/api/ehs/api/internal/ehs/...`，而 integration crate 调的是
+        // `{ehs_base}/api/internal/ehs/...` —— 生产实测 404。这里在根级再挂一份。
+        // 安全：这份根级副本必须自己套认证中间件。实测直接 merge 进业务路由再做
+        // `.layer(auth)` 时，根级副本没有生效（无令牌 POST 也能建隐患，200 返回 id），
+        // 因此在这里显式上锁，不依赖外层 layer 的覆盖顺序。
+        let internal_routes = topems_ehs::modules::integration::integration_routes()
+            .with_state(internal_state)
+            .layer(axum::middleware::from_fn_with_state(
+                ctx.auth_state.clone(),
+                topems_shared_auth::auth::auth_middleware,
+            ));
         let routes = axum::Router::new()
             .nest(config.api_prefix, protected_routes)
+            .merge(internal_routes)
             .layer(axum::middleware::from_fn_with_state(
                 ctx.auth_state.clone(),
                 topems_shared_auth::auth::auth_middleware,

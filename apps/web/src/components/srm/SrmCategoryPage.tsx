@@ -100,20 +100,20 @@ const CategoryStats: React.FC<{ rows: SupplierCategory[] }> = ({ rows }) => {
     {
       label: i18n.t('pages.srm_category_page.k18'),
       value: stats.active,
-      color: 'success.dark',
-      bgColor: 'success.lighter',
+      color: 'success.700',
+      bgColor: 'success.50',
     },
     {
       label: i18n.t('pages.srm_category_page.k19'),
       value: stats.withSuppliers,
-      color: 'info.dark',
-      bgColor: 'info.lighter',
+      color: 'info.700',
+      bgColor: 'info.50',
     },
     {
       label: i18n.t('pages.srm_category_page.k20'),
       value: stats.totalSuppliers,
-      color: 'primary.dark',
-      bgColor: 'primary.lighter',
+      color: 'primary.700',
+      bgColor: 'primary.50',
     },
   ];
 

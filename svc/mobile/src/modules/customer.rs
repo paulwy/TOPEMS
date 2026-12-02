@@ -8,6 +8,17 @@ use topems_shared_core::response::ApiResponse;
 use topems_shared_service_client::service_client::{api::crm_api::CrmApi, TypedServiceClient};
 
 /// 客户列表（前端 GET /customer）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:customer:read"])),
+    path = "/api/mobile/customers",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_customers(
     State(client): State<TypedServiceClient<CrmApi>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -25,6 +36,17 @@ pub async fn list_customers(
 }
 
 /// 客户详情（前端 GET /customer/{id}）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:customer:read"])),
+    path = "/api/mobile/customers/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_customer(
     State(client): State<TypedServiceClient<CrmApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -42,6 +64,18 @@ pub async fn get_customer(
 }
 
 /// 新建客户（前端 POST /customer）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/customers",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_customer(
     State(client): State<TypedServiceClient<CrmApi>>,
     Json(payload): Json<serde_json::Value>,
@@ -62,6 +96,18 @@ pub async fn create_customer(
 }
 
 /// 更新客户（前端 PUT /customer/{id}）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/customers/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_customer(
     State(client): State<TypedServiceClient<CrmApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -82,6 +128,18 @@ pub async fn update_customer(
 }
 
 /// 删除客户（前端 DELETE /customer/{id}）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/customers/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_customer(
     State(client): State<TypedServiceClient<CrmApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,

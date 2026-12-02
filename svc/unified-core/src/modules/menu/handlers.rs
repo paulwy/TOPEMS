@@ -127,7 +127,13 @@ pub async fn list_groups(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单分组列表失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单分组列表失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(MenuGroupListResponse {
         items,
@@ -184,7 +190,13 @@ pub async fn get_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match group {
         Some(g) => api_success(g),
@@ -253,7 +265,13 @@ pub async fn create_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "创建菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(group)
 }
@@ -377,7 +395,13 @@ pub async fn update_group(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "更新菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match group {
         Some(g) => api_success(g),
@@ -430,7 +454,13 @@ pub async fn delete_group(
         .execute(&mut scope)
         .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除菜单分组失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "删除菜单分组失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => api_success("菜单分组删除成功".to_string()),
@@ -537,7 +567,13 @@ pub async fn list_menus(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单列表失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单列表失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(MenuListResponse {
         items,
@@ -594,7 +630,13 @@ pub async fn get_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("查询菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "查询菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match menu {
         Some(m) => api_success(m),
@@ -602,12 +644,19 @@ pub async fn get_menu(
     }
 }
 
+/// 菜单 code 撞全局唯一索引时的响应（409）。
+fn menu_code_conflict() -> ApiResponse<Menu> {
+    ApiResponse::from(TopemsError::ResourceAlreadyExists(
+        "菜单编码已存在（全局菜单的 code 唯一；租户菜单与已删除项不受此约束）".to_string(),
+    ))
+}
+
 #[utoipa::path(
     post,
     security(("BearerAuth" = [])),
     path = "/menu/menus",
     tag = "Core-Menu",
-    responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单项编码已存在"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "Core menu/menus POST"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn create_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -662,10 +711,8 @@ pub async fn create_menu(
     {
         Ok(v) => v,
         Err(e) if is_unique_violation(&e) => {
-            tracing::warn!("创建菜单项撞唯一约束: {}", e);
-            return ApiResponse::from(TopemsError::ResourceAlreadyExists(
-                "菜单项编码已存在：同租户内或全局菜单中已有相同 code".to_string(),
-            ));
+            tracing::warn!("创建菜单项命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
         }
         Err(e) => {
             tracing::error!("创建菜单项失败: {}", e);
@@ -673,7 +720,17 @@ pub async fn create_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        if is_unique_violation(&e) {
+            tracing::warn!("创建菜单提交时命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
+        }
+        tracing::error!("创建菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "创建菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     api_success(menu)
 }
@@ -686,7 +743,7 @@ pub async fn create_menu(
     params(
         ("id" = String, Path, description = "id"),
     ),
-    responses((status = 200, description = "Core menu/menus/{id} PUT"), (status = 409, description = "菜单项编码已存在"), (status = 500, description = "服务内部错误")),
+    responses((status = 200, description = "Core menu/menus/{id} PUT"), (status = 409, description = "菜单 code 全局唯一冲突"), (status = 500, description = "服务内部错误")),
 )]
 pub async fn update_menu(
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -800,10 +857,8 @@ pub async fn update_menu(
     {
         Ok(v) => v,
         Err(e) if is_unique_violation(&e) => {
-            tracing::warn!("更新菜单项撞唯一约束: {}", e);
-            return ApiResponse::from(TopemsError::ResourceAlreadyExists(
-                "菜单项编码与同租户或全局菜单冲突".to_string(),
-            ));
+            tracing::warn!("更新菜单项命中唯一约束（改成已存在的 code）: {}", e);
+            return menu_code_conflict();
         }
         Err(e) => {
             tracing::error!("更新菜单项失败: {}", e);
@@ -811,7 +866,17 @@ pub async fn update_menu(
         }
     };
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        if is_unique_violation(&e) {
+            tracing::warn!("更新菜单提交时命中唯一约束（code 重复）: {}", e);
+            return menu_code_conflict();
+        }
+        tracing::error!("更新菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "更新菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match menu {
         Some(m) => api_success(m),
@@ -864,7 +929,13 @@ pub async fn delete_menu(
         .execute(&mut scope)
         .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除菜单失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::Internal(format!(
+            "删除菜单失败（提交事务失败）: {}",
+            e
+        )));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => api_success("菜单项删除成功".to_string()),
@@ -1063,7 +1134,13 @@ pub async fn my_menu_tree(
                 .await
             {
                 Ok(rows) => {
-                    scope.commit().await.ok();
+                    if let Err(e) = scope.commit().await {
+                        tracing::error!("查询我的菜单失败（提交事务失败）: {}", e);
+                        return ApiResponse::<MenuTreeResponse>::from(TopemsError::Internal(
+                            format!("查询我的菜单失败（提交事务失败）: {}", e),
+                        ))
+                        .into_response();
+                    }
                     let rows = std::sync::Arc::new(rows);
                     state.menu_cache.put(cache_key, rows.as_ref().clone());
                     rows

@@ -23,6 +23,7 @@ import { designTokens } from '@/theme/tokens';
 import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatMoney } from '@/utils/format';
 
 const getContractStatusLabels = (): Record<string, string> => ({
   draft: i18n.t('pm.pm_contract_detail_page.k0'),
@@ -86,17 +87,9 @@ const PmContractDetailPage: React.FC = () => {
     if (!dateStr) return '-';
     return new Date(dateStr).toLocaleDateString('zh-CN');
   };
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
   const getMilestoneStatusSx = (status?: string) => {
     if (status === 'completed') {
-      return { bgcolor: 'success.lighter', color: theme.palette.success[800] };
+      return { bgcolor: 'success.50', color: theme.palette.success[800] };
     }
     if (status === 'pending') {
       return { bgcolor: 'warning.100', color: theme.palette.yellow[700] };
@@ -105,13 +98,13 @@ const PmContractDetailPage: React.FC = () => {
   };
   const getPaymentStatusSx = (status?: string) => {
     if (status === 'paid') {
-      return { bgcolor: 'success.lighter', color: theme.palette.success[800] };
+      return { bgcolor: 'success.50', color: theme.palette.success[800] };
     }
     if (status === 'pending') {
       return { bgcolor: 'warning.100', color: theme.palette.yellow[700] };
     }
     if (status === 'overdue') {
-      return { bgcolor: 'error.lighter', color: theme.palette.error[800] };
+      return { bgcolor: 'error.50', color: theme.palette.error[800] };
     }
     return { bgcolor: 'grey.100', color: 'grey.700' };
   };
@@ -183,7 +176,7 @@ const PmContractDetailPage: React.FC = () => {
                 {i18n.t('pm.pm_contract_detail_page.k12')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatCurrency(contract.amount)}
+                {formatMoney(contract.amount)}
               </Typography>
             </Box>
             <Box
@@ -332,7 +325,7 @@ const PmContractDetailPage: React.FC = () => {
                 <Box
                   key={milestone.id}
                   sx={{
-                    border: '1px solid grey.100',
+                    border: '1px solid var(--divider)',
                     borderRadius: 3,
                     p: 2,
                     transition: 'border-color 0.2s',
@@ -378,9 +371,9 @@ const PmContractDetailPage: React.FC = () => {
                       </Typography>
                       <Typography
                         variant='body2'
-                        sx={{ color: 'secondary.dark', mt: 0.5 }}
+                        sx={{ color: 'secondary.700', mt: 0.5 }}
                       >
-                        {formatCurrency(milestone.payment_amount)}
+                        {formatMoney(milestone.payment_amount)}
                       </Typography>
                     </Box>
                   </Box>
@@ -435,7 +428,7 @@ const PmContractDetailPage: React.FC = () => {
                         {formatDate(payment.due_date)}
                       </TableCell>
                       <TableCell sx={{ fontWeight: 500 }}>
-                        {formatCurrency(payment.payment_amount)}
+                        {formatMoney(payment.payment_amount)}
                       </TableCell>
                       <TableCell sx={{ color: 'grey.600' }}>
                         {payment.payment_percent || 0}%
@@ -494,7 +487,7 @@ const PmContractDetailPage: React.FC = () => {
         getContractTypeLabels()[contract.contract_type] || contract.contract_type,
       ],
       stats: [
-        { label: i18n.t('pm.pm_contract_detail_page.k33'), value: formatCurrency(contract.amount) },
+        { label: i18n.t('pm.pm_contract_detail_page.k33'), value: formatMoney(contract.amount) },
         { label: i18n.t('pm.pm_contract_detail_page.k34'), value: contract.party_a || '-' },
         { label: i18n.t('pm.pm_contract_detail_page.k35'), value: contract.party_b || '-' },
         { label: i18n.t('pm.pm_contract_detail_page.k36'), value: formatDate(contract.sign_date) },

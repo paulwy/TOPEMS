@@ -1,0 +1,591 @@
+{
+ "rows": [
+  {
+   "key": "bi.analytics_comparison_results.status",
+   "schema": "bi",
+   "table": "analytics_comparison_results",
+   "column": "status",
+   "owner": "analytics",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "communication.notification_channels.status",
+   "schema": "communication",
+   "table": "notification_channels",
+   "column": "status",
+   "owner": "master-data",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "ehs.qa_ehs_disease_cases.compensation_status",
+   "schema": "ehs",
+   "table": "qa_ehs_disease_cases",
+   "column": "compensation_status",
+   "owner": "ehs",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.business_locations.status",
+   "schema": "gis",
+   "table": "business_locations",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.device_locations.status",
+   "schema": "gis",
+   "table": "device_locations",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.geodata.status",
+   "schema": "gis",
+   "table": "geodata",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.geofences.status",
+   "schema": "gis",
+   "table": "geofences",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.maps.status",
+   "schema": "gis",
+   "table": "maps",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.pipelines.status",
+   "schema": "gis",
+   "table": "pipelines",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "gis.warehouse_locations.status",
+   "schema": "gis",
+   "table": "warehouse_locations",
+   "column": "status",
+   "owner": "gis",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.inspection_processes.status",
+   "schema": "lims",
+   "table": "inspection_processes",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.lims_inspection_records.status",
+   "schema": "lims",
+   "table": "lims_inspection_records",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lab_inspection_reports.status",
+   "schema": "lims",
+   "table": "qa_lab_inspection_reports",
+   "column": "status",
+   "owner": null,
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_collection_tasks.status",
+   "schema": "lims",
+   "table": "qa_lims_collection_tasks",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_instrument_data.status",
+   "schema": "lims",
+   "table": "qa_lims_instrument_data",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_method_validations.status",
+   "schema": "lims",
+   "table": "qa_lims_method_validations",
+   "column": "status",
+   "owner": null,
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_parse_rules.status",
+   "schema": "lims",
+   "table": "qa_lims_parse_rules",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_pt_corrective_actions.status",
+   "schema": "lims",
+   "table": "qa_lims_pt_corrective_actions",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_pt_samples.sample_status",
+   "schema": "lims",
+   "table": "qa_lims_pt_samples",
+   "column": "sample_status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_sample_barcodes.status",
+   "schema": "lims",
+   "table": "qa_lims_sample_barcodes",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_sync_records.status",
+   "schema": "lims",
+   "table": "qa_lims_sync_records",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.qa_lims_uncertainty_projects.status",
+   "schema": "lims",
+   "table": "qa_lims_uncertainty_projects",
+   "column": "status",
+   "owner": "lims",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "mobile.offline_operations.sync_status",
+   "schema": "mobile",
+   "table": "offline_operations",
+   "column": "sync_status",
+   "owner": "mobile",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "pm.contract_milestones.payment_status",
+   "schema": "pm",
+   "table": "contract_milestones",
+   "column": "payment_status",
+   "owner": "pm",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "public.approval_records.new_status",
+   "schema": "public",
+   "table": "approval_records",
+   "column": "new_status",
+   "owner": "unified-core",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "public.approval_records.previous_status",
+   "schema": "public",
+   "table": "approval_records",
+   "column": "previous_status",
+   "owner": "unified-core",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "qms.qa_fmea_items.action_status",
+   "schema": "qms",
+   "table": "qa_fmea_items",
+   "column": "action_status",
+   "owner": "qms",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "rs.project_milestones.acceptance_status",
+   "schema": "rs",
+   "table": "project_milestones",
+   "column": "acceptance_status",
+   "owner": "rd",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "unified_core.inter_module_sync.status",
+   "schema": "unified_core",
+   "table": "inter_module_sync",
+   "column": "status",
+   "owner": "wms",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "wms.inbound_order_items.inspection_status",
+   "schema": "wms",
+   "table": "inbound_order_items",
+   "column": "inspection_status",
+   "owner": "wms",
+   "tier": "internal",
+   "why": "既没有被代码读取比较，也没有出现在任何页面",
+   "read_values": [],
+   "ui": "",
+   "ui_column_shown": false
+  },
+  {
+   "key": "hrm.employees.marital_status",
+   "schema": "hrm",
+   "table": "employees",
+   "column": "marital_status",
+   "owner": "hrm",
+   "tier": "page_pending",
+   "why": "表有页面 apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx，但该列没在页面上出现",
+   "read_values": [],
+   "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
+   "ui_column_shown": false
+  },
+  {
+   "key": "lims.samples.status",
+   "schema": "lims",
+   "table": "samples",
+   "column": "status",
+   "owner": "lims",
+   "tier": "page_pending",
+   "why": "表有页面 apps/web/src/components/lims/LimsSampleDetailPage.tsx，但该列没在页面上出现",
+   "read_values": [],
+   "ui": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
+   "ui_column_shown": false
+  },
+  {
+   "key": "plugin_finance.accounting_subjects.status",
+   "schema": "plugin_finance",
+   "table": "accounting_subjects",
+   "column": "status",
+   "owner": null,
+   "tier": "page_pending",
+   "why": "表有页面 apps/web/src/schemas/finance/accountingSubject.ts，但该列没在页面上出现",
+   "read_values": [],
+   "ui": "apps/web/src/schemas/finance/accountingSubject.ts",
+   "ui_column_shown": false
+  },
+  {
+   "key": "wms.inbound_orders.inspection_status",
+   "schema": "wms",
+   "table": "inbound_orders",
+   "column": "inspection_status",
+   "owner": "wms",
+   "tier": "page_pending",
+   "why": "表有页面 apps/web/src/components/wms/InboundOrderPage.tsx，但该列没在页面上出现",
+   "read_values": [],
+   "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
+   "ui_column_shown": false
+  }
+ ],
+ "settled": [
+  {
+   "key": "ai.document_chunks.embedding_status",
+   "schema": "ai",
+   "table": "document_chunks",
+   "column": "embedding_status",
+   "kind": "transient",
+   "note": "不是终点态，加 `CHECK` 会锁死流转，待补流转代码"
+  },
+  {
+   "key": "bi.analytics_sync_records.status",
+   "schema": "bi",
+   "table": "analytics_sync_records",
+   "column": "status",
+   "kind": "transient",
+   "note": "不是终点态，加 `CHECK` 会锁死流转，待补流转代码"
+  },
+  {
+   "key": "communication.core_notification_deliveries.status",
+   "schema": "communication",
+   "table": "core_notification_deliveries",
+   "column": "status",
+   "kind": "closure",
+   "note": "生产代码写读闭合，已进候选迁移，不必再问业务值集"
+  },
+  {
+   "key": "finance.core_finance_payment_items.write_off_status",
+   "schema": "finance",
+   "table": "core_finance_payment_items",
+   "column": "write_off_status",
+   "kind": "transient",
+   "note": "不是终点态，加 `CHECK` 会锁死流转，待补流转代码"
+  },
+  {
+   "key": "gis.factory_maps.status",
+   "schema": "gis",
+   "table": "factory_maps",
+   "column": "status",
+   "kind": "terminal",
+   "note": "已冻结并应用（`20261202000015`），状态集不可再增"
+  },
+  {
+   "key": "gis.spatial_analysis.status",
+   "schema": "gis",
+   "table": "spatial_analysis",
+   "column": "status",
+   "kind": "misdefault",
+   "note": "默认值本身是错的（默认已完成），待改起点值"
+  },
+  {
+   "key": "lims.inspection_records.status",
+   "schema": "lims",
+   "table": "inspection_records",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "lims.maintenance_records.status",
+   "schema": "lims",
+   "table": "maintenance_records",
+   "column": "status",
+   "kind": "transient",
+   "note": "不是终点态，加 `CHECK` 会锁死流转，待补流转代码"
+  },
+  {
+   "key": "mobile.photo_uploads.upload_status",
+   "schema": "mobile",
+   "table": "photo_uploads",
+   "column": "upload_status",
+   "kind": "transient",
+   "note": "不是终点态，加 `CHECK` 会锁死流转，待补流转代码"
+  },
+  {
+   "key": "rd.test_cases.status",
+   "schema": "rd",
+   "table": "test_cases",
+   "column": "status",
+   "kind": "terminal",
+   "note": "已冻结并应用（`20261202000015`），状态集不可再增"
+  },
+  {
+   "key": "wms.inbound_order_items.quality_status",
+   "schema": "wms",
+   "table": "inbound_order_items",
+   "column": "quality_status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "bi.analytics_datasets.status",
+   "schema": "bi",
+   "table": "analytics_datasets",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "bi.analytics_datasources.status",
+   "schema": "bi",
+   "table": "analytics_datasources",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "core.knowledge_bases.status",
+   "schema": "core",
+   "table": "knowledge_bases",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "gis.devices.status",
+   "schema": "gis",
+   "table": "devices",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "hrm.salary_adjustments.approval_status",
+   "schema": "hrm",
+   "table": "salary_adjustments",
+   "column": "approval_status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "lims.qa_lab_processes.status",
+   "schema": "lims",
+   "table": "qa_lab_processes",
+   "column": "status",
+   "kind": "terminal",
+   "note": "已冻结并应用（`20261202000015`），状态集不可再增"
+  },
+  {
+   "key": "lims.qa_lab_reagents.status",
+   "schema": "lims",
+   "table": "qa_lab_reagents",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "lims.qa_lims_analytes.status",
+   "schema": "lims",
+   "table": "qa_lims_analytes",
+   "column": "status",
+   "kind": "terminal",
+   "note": "已冻结并应用（`20261202000015`），状态集不可再增"
+  },
+  {
+   "key": "lims.qa_lims_audit_logs.status",
+   "schema": "lims",
+   "table": "qa_lims_audit_logs",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "lims.qa_lims_method_categories.status",
+   "schema": "lims",
+   "table": "qa_lims_method_categories",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  },
+  {
+   "key": "lims.qa_lims_test_methods.status",
+   "schema": "lims",
+   "table": "qa_lims_test_methods",
+   "column": "status",
+   "kind": "landed",
+   "note": "已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项"
+  }
+ ],
+ "md": "# 剩余列按「谁看得见」分层（2026-11-30）\n\n第六轮之后有 56 列找不到任何词表参照。它们值都来自接口入参，所以不是「值不知道」，而是「该允许哪些值」没人定义过。\n\n其中 22 列后来已经被冻结候选/候选迁移定掉了（见末节），这里只谈剩下 34 列。\n\n但还有另一半问题没问：**这一列的值有谁在看**。没人读的列，DB 层加 `CHECK` 只是把没人校验的东西换个地方锁死；该治的是接口入参。\n\n## 一、逻辑依赖（logic_read）：0 列\n\n代码里确实拿这个值和常量做过比较。值不对会直接导致分支走错。\n\n本轮无此类列。\n\n## 二、用户可见（user_visible）：0 列\n\n页面真的渲染了这一列。这类必须由业务定义词表——用户会直接看到错值。\n\n本轮无此类列。\n\n## 三、页面待定（page_pending）：4 列\n\n表有页面，但这一列没在页面上出现。它不是「内部字段」，也不是「已经展示」。这属于产品要回答的问题：这个状态要不要给用户看。\n\n- 要展示 → 按业务词表定义，再补 UI\n- 不展示 → 降级成内部字段，按下节处理\n\n| 列 | 页面 | 建议 |\n| --- | --- | --- |\n| `hrm.employees.marital_status` | `apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx` | 产品确认是否展示 |\n| `lims.samples.status` | `apps/web/src/components/lims/LimsSampleDetailPage.tsx` | 产品确认是否展示 |\n| `plugin_finance.accounting_subjects.status` | `apps/web/src/schemas/finance/accountingSubject.ts` | 产品确认是否展示 |\n| `wms.inbound_orders.inspection_status` | `apps/web/src/components/wms/InboundOrderPage.tsx` | 产品确认是否展示 |\n\n## 四、纯内部（internal）：30 列\n\n既没有被代码读取比较，也没有出现在任何页面。只有写入、没有读取。\n\n**这 30 列不需要业务从零给词表**。正确的治理位置是接口入参校验：在写这一列的那个 handler 里限定允许值，而不是在 DB 加 `CHECK`。DB 层加约束只能拦住「代码写了错值」，拦不住「调用方传了错值」——而后者才是真实风险，因为这一列没有别的消费者会暴露问题。\n\n| 列 | 归属服务 |\n| --- | --- |\n| `bi.analytics_comparison_results.status` | `analytics` |\n| `communication.notification_channels.status` | `master-data` |\n| `ehs.qa_ehs_disease_cases.compensation_status` | `ehs` |\n| `gis.business_locations.status` | `gis` |\n| `gis.device_locations.status` | `gis` |\n| `gis.geodata.status` | `gis` |\n| `gis.geofences.status` | `gis` |\n| `gis.maps.status` | `gis` |\n| `gis.pipelines.status` | `gis` |\n| `gis.warehouse_locations.status` | `gis` |\n| `lims.inspection_processes.status` | `lims` |\n| `lims.lims_inspection_records.status` | `lims` |\n| `lims.qa_lab_inspection_reports.status` | `—` |\n| `lims.qa_lims_collection_tasks.status` | `lims` |\n| `lims.qa_lims_instrument_data.status` | `lims` |\n| `lims.qa_lims_method_validations.status` | `—` |\n| `lims.qa_lims_parse_rules.status` | `lims` |\n| `lims.qa_lims_pt_corrective_actions.status` | `lims` |\n| `lims.qa_lims_pt_samples.sample_status` | `lims` |\n| `lims.qa_lims_sample_barcodes.status` | `lims` |\n| `lims.qa_lims_sync_records.status` | `lims` |\n| `lims.qa_lims_uncertainty_projects.status` | `lims` |\n| `mobile.offline_operations.sync_status` | `mobile` |\n| `pm.contract_milestones.payment_status` | `pm` |\n| `public.approval_records.new_status` | `unified-core` |\n| `public.approval_records.previous_status` | `unified-core` |\n| `qms.qa_fmea_items.action_status` | `qms` |\n| `rs.project_milestones.acceptance_status` | `rd` |\n| `unified_core.inter_module_sync.status` | `wms` |\n| `wms.inbound_order_items.inspection_status` | `wms` |\n\n## 五、已定，不再询问（22 列）\n\n这几列在本轮分层之后又被冻结候选与候选迁移处理过。列在这里是为了让这份文档与`status-frozen-candidates` / `status-check-candidates` 对得上——同一列不该在两份清单里给出相反的结论。\n\n| 列 | 归入 | 说明 |\n| --- | --- | --- |\n| `ai.document_chunks.embedding_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |\n| `bi.analytics_sync_records.status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |\n| `communication.core_notification_deliveries.status` | closure | 生产代码写读闭合，已进候选迁移，不必再问业务值集 |\n| `finance.core_finance_payment_items.write_off_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |\n| `gis.factory_maps.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |\n| `gis.spatial_analysis.status` | misdefault | 默认值本身是错的（默认已完成），待改起点值 |\n| `lims.inspection_records.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `lims.maintenance_records.status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |\n| `mobile.photo_uploads.upload_status` | transient | 不是终点态，加 `CHECK` 会锁死流转，待补流转代码 |\n| `rd.test_cases.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |\n| `wms.inbound_order_items.quality_status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `bi.analytics_datasets.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `bi.analytics_datasources.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `core.knowledge_bases.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `gis.devices.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `hrm.salary_adjustments.approval_status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `lims.qa_lab_processes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |\n| `lims.qa_lab_reagents.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `lims.qa_lims_analytes.status` | terminal | 已冻结并应用（`20261202000015`），状态集不可再增 |\n| `lims.qa_lims_audit_logs.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `lims.qa_lims_method_categories.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n| `lims.qa_lims_test_methods.status` | landed | 已落地 CHECK 约束（空表 NOT VALID + VALIDATE），不再是待签项 |\n\n## 口径\n\n56 列 = 已定 22 + 待分层 34（逻辑依赖 0 + 用户可见 0 + 页面待定 4 + 纯内部 30）。\n\n**需要业务给口径的只有 4 列**（逻辑依赖 + 用户可见 + 页面待定），其余编入开发侧的入参校验任务。\n\n## 复跑\n\n```bash\npython3 scripts/gen-status-confirm-scope.py --write\npython3 scripts/gen-status-confirm-scope.py --check\n```\n"
+}

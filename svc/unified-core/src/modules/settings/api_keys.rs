@@ -107,7 +107,13 @@ pub async fn list_api_keys(
     .fetch_all(&mut scope)
     .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("获取 API Key 列表失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "获取 API Key 列表失败（提交事务失败）",
+            e,
+        ));
+    }
 
     match result {
         Ok(rows) => {
@@ -229,7 +235,13 @@ pub async fn create_api_key(
         return ApiResponse::from(TopemsError::internal("创建 API Key 失败", e));
     }
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("创建 API Key 失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "创建 API Key 失败（提交事务失败）",
+            e,
+        ));
+    }
 
     // Return the entry with a masked secret (mask the plaintext, not the
     // ciphertext that was persisted).
@@ -281,7 +293,13 @@ pub async fn delete_api_key(
             .execute(&mut scope)
             .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("删除 API Key 失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "删除 API Key 失败（提交事务失败）",
+            e,
+        ));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {
@@ -339,7 +357,13 @@ pub async fn get_api_key(
     .fetch_one(&mut scope)
     .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("获取 API Key 失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "获取 API Key 失败（提交事务失败）",
+            e,
+        ));
+    }
 
     match result {
         Ok(row) => {
@@ -481,7 +505,13 @@ pub async fn update_api_key(
     .execute(&mut scope)
     .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("更新 API Key 失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "更新 API Key 失败（提交事务失败）",
+            e,
+        ));
+    }
 
     match result {
         Ok(r) if r.rows_affected() > 0 => {

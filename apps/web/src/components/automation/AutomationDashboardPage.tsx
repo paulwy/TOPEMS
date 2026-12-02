@@ -8,6 +8,7 @@ import {
   type StatCard,
   type DataTable,
 } from '@/components/templates/StatsPageTemplate';
+import { formatNumber } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
 
@@ -99,7 +100,7 @@ export const AutomationDashboardPage: React.FC = () => {
     {
       id: 'success-rate-24h',
       title: t('automation.automation_dashboard_page.m2'),
-      value: stats?.success_rate_24h ?? 0,
+      value: stats?.success_rate_24h != null ? formatNumber(stats.success_rate_24h, 0) : '-',
       suffix: '%',
       icon: <TrendingUp size={24} />,
       color: Number(stats?.success_rate_24h ?? 0) >= 90 ? 'success' : 'warning',
@@ -155,7 +156,7 @@ export const AutomationDashboardPage: React.FC = () => {
           render: (value) => (
             <Box
               component='span'
-              sx={{ color: 'success.main' }}
+              sx={{ color: 'success.700' }}
             >
               {String(value ?? '')}
             </Box>

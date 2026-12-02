@@ -50,11 +50,29 @@ export const ledgerSchema: EntitySchema = {
       listWidth: 120,
     },
     {
+      name: 'currency',
+      label: i18n.t('finance.payment.currency'),
+      type: 'select',
+      required: true,
+      defaultValue: 'CNY',
+      options: {
+        type: 'static',
+        options: [
+          { value: 'CNY', label: 'CNY' },
+          { value: 'USD', label: 'USD' },
+          { value: 'EUR', label: 'EUR' },
+          { value: 'HKD', label: 'HKD' },
+        ],
+      },
+      listWidth: 100,
+    },
+    {
       name: 'level',
       label: i18n.t('finance.ledger.k11'),
       type: 'select',
       required: true,
       defaultValue: 1,
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -67,9 +85,9 @@ export const ledgerSchema: EntitySchema = {
       listWidth: 100,
     },
     {
-      name: 'parent_code',
+      name: 'parent_id',
       label: i18n.t('finance.ledger.k16'),
-      type: 'text',
+      type: 'select',
       listWidth: 140,
       showInList: false,
     },
@@ -78,6 +96,7 @@ export const ledgerSchema: EntitySchema = {
       label: i18n.t('finance.ledger.k17'),
       type: 'select',
       defaultValue: false,
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -94,6 +113,7 @@ export const ledgerSchema: EntitySchema = {
       type: 'select',
       required: true,
       defaultValue: 'active',
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -130,7 +150,7 @@ export const ledgerSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['code', 'name', 'category', 'level', 'parent_code', 'status'],
+    columns: ['code', 'name', 'category', 'currency', 'level', 'status'],
     searchFields: ['code', 'name'],
     pageSize: 10,
     statusBadge: {
@@ -177,19 +197,31 @@ export const ledgerSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('finance.ledger.k40'),
-      fields: ['code', 'name', 'category', 'level', 'status'],
+      fields: ['code', 'name', 'category', 'currency', 'parent_id'],
     },
     {
       title: i18n.t('finance.ledger.k41'),
-      fields: ['parent_code', 'is_cash_flow'],
-    },
-    {
-      title: i18n.t('finance.ledger.k42'),
       fields: ['description'],
     },
   ],
 
   formColCount: 2,
+
+  dynamicOptions: [
+    {
+      field: 'parent_id',
+      queryKey: ['finance', 'accounts', 'parent-options'],
+      loader: async () => {
+        const { accountApi } = await import('@/api/finance');
+        const res = await accountApi.list({ page: 1, page_size: 200 });
+        const items = res.data?.items ?? [];
+        return items.map((item) => ({
+          value: item.id,
+          label: `${item.code} ${item.name}`,
+        }));
+      },
+    },
+  ],
   createTitle: i18n.t('finance.ledger.k43'),
   editTitle: i18n.t('finance.ledger.k44'),
   detailTitle: i18n.t('finance.ledger.k45'),

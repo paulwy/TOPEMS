@@ -1,0 +1,1331 @@
+{
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。",
+  "allow": [
+    {
+      "path": "/api/communication/notification/channels",
+      "reason": "实测 404：notification_router 真实挂载在 /api/communication/notification 下，channels CRUD 实际路径是 /api/communication/notification/notification/channels，裸 /channels 不存在"
+    },
+    {
+      "path": "/api/communication/notify/list",
+      "reason": "实测 404：list_notifications 真实路径是 /api/communication/notification/notify/list（多一层 notification）"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/stock-records",
+      "reason": "实测 404：真实路由是 /api/ehs/hazardous-materials/movements（list_stock_records 挂在 movements）"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-plans",
+      "reason": "实测 404：occupational_health.rs 只挂 contraindications/statistics/check-plans/check-records/records，没有 exam-plans"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-records",
+      "reason": "实测 404：同上，exam-records 从未挂载"
+    },
+    {
+      "path": "/api/core/users/me",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/avatar",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/password",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/permissions",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/permissions/check",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/preferences",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/stats",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/events",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/receivable-aging",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/commands/post-voucher/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/commands/reverse-voucher/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/voucher-summary/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/rebuild",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/replay/{view_name}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/monitor/metrics/history",
+      "reason": "注解路径与真实挂载不符：真实为 GET /api/monitor/metrics（实测 200，/metrics/history 实测 404），属他轮遗留幻影"
+    },
+    {
+      "path": "/api/erp/production-orders/{id}/status",
+      "method": "put",
+      "reason": "实测 405：production_order.rs 只挂 post(update_production_status)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/retirement/plans/{plan_id}/rollback",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(rollback_retirement_plan)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/retirement/plans/{plan_id}/cancel",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(cancel_retirement_plan)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/archive/records/{record_id}/restore",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(restore_archive_record)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/db/columns/preview",
+      "method": "get",
+      "reason": "实测 405：db_structure.rs 只挂 post(preview_add_column)，GET 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}",
+      "reason": "实测 404：channels CRUD 真实挂载在 /api/communication/notification/push-config/channels/{id}（该路径实测 405=存在），旧注解少 push-config 一层"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/metrics",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/metrics（注解已改，旧路径为幻影）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/test",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/test"
+    },
+    {
+      "path": "/api/core/users",
+      "reason": "实测 404：IAM 挂载在 /api/core/iam 下，/api/core/iam/users 实测 200；/api/core/users 从未挂载"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/stock-records/{id}",
+      "reason": "实测 404：EHS 只有 movements 列表（list_stock_records 挂在 movements），没有按 id 的库存流水详情"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-plans/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-plans/{id}（实测 404「体检计划不存在」= 路由存在、资源不存在），exam-plans 是旧命名"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-records/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-records/{id}，exam-records 是旧命名"
+    },
+    {
+      "path": "/api/erp-plugin/register-to-core",
+      "reason": "实测 404：ERP 插件路由挂在 /api/erp/erp-plugin/register-to-core（实测 405 = 路由存在、方法不匹配），/api/erp-plugin 前缀不存在"
+    },
+    {
+      "path": "/api/erp-plugin/auto-register-to-core",
+      "reason": "实测 404：真实为 /api/erp/erp-plugin/auto-register-to-core"
+    },
+    {
+      "path": "/api/lims/samples/lifecycle-event",
+      "reason": "实测 405：真实为 /api/lims/samples/lifecycle（实测 405 = 路由存在、只收 POST）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/reject",
+      "reason": "031da1b46 手改 spec 塞入的占位符条目（未登记 openapi.rs，参数名写成了 {p}）；本轮按真实注解 /api/scm/mrp/suggestions/{id}/reject 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/to-requisition",
+      "reason": "同上：031da1b46 手塞 {p} 占位符；本轮按真实注解 /api/scm/mrp/suggestions/{id}/to-requisition 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/supplier-materials",
+      "reason": "实测 404「接口不存在」：base spec 里手塞的名字，真实路由是 /api/scm/supplier-products（实测 200，list_supplier_products 注解 /api/scm/supplier-products），本轮登记后由真实路径取代"
+    },
+    {
+      "path": "/api/scm/supplier-materials/{id}",
+      "reason": "实测 404：同上的幻影路径，真实是 /api/scm/supplier-products/{id}（get/update/delete 注解均为该路径）"
+    },
+    {
+      "path": "/api/plugins/{plugin_code}/disable",
+      "reason": "实测 404（2026-12-02 OPTIONS）：源码只有 /api/plugins/info 与 /api/plugins/health，无 {plugin_code} 生命周期路由"
+    },
+    {
+      "path": "/api/plugins/{plugin_code}/enable",
+      "reason": "实测 404（2026-12-02 OPTIONS）：源码只有 /api/plugins/info 与 /api/plugins/health，无 {plugin_code} 生命周期路由"
+    },
+    {
+      "path": "/api/plugins/{plugin_code}/install",
+      "reason": "实测 404（2026-12-02 OPTIONS）：源码只有 /api/plugins/info 与 /api/plugins/health，无 {plugin_code} 生命周期路由"
+    },
+    {
+      "path": "/api/plugins/{plugin_code}/uninstall",
+      "reason": "实测 404（2026-12-02 OPTIONS）：源码只有 /api/plugins/info 与 /api/plugins/health，无 {plugin_code} 生命周期路由"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/analyze",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execution/metrics",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/execution/profile/{hash}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimization/batch",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimization/suggestions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/optimize",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/streams/metrics",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/adaptive-execution/streams/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/cleanup",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/entry/{key}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/evict",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/hit-rate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/cache/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/healing/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/healing/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/check",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/checks",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/run",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/health/summary",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/recovery/plan",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/recovery/status/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/load/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/loads",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/rule",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/rules",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/simulate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/ai-ops/routing/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/authenticate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/identity/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/policy/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/propagate/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/auth/verify",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/check",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/detect",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/model",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/report",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/resolve/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/consistency/vector/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/validate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/cancel",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deep-federation/distributed/query/{id}/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/activate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/diff",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/config/{id}/rollback",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/configs",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/cancel",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/rollback",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/start",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployment/{id}/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/deployments",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/environment",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/auto",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/disable",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/deployment-manager/rollback/{id}/test",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/accel-stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/accelerate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/coalesce",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/config/sync",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/functions/deploy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/latency-budget",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/latency-stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/optimal-location",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/optimize",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/precompute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/render",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/render-history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/edge-computing/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomalies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/detect",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/model/{id}/train",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/models",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/anomaly/summary",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/dashboard",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/metric",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/metric/{metric_name}/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/performance",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/slow-queries",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/threshold",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/thresholds",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/end",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/resolver",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/start",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/trace/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/traces",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-monitoring/traces/export",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/evaluate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/grant",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/simulate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/access/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/actor/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/export",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/query",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/resource/{type}/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/summary",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/audit/write",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/authenticate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/incidents",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/permissions/user/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/policies/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/gateway-security/validate-token",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/affinity/{service_id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/routing/table",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/routing/warmup",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/conflicts",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/discover",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/plan",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/rollback",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/status/{plan_id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/intelligent-gateway/stitch/validate/{plan_id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/health/check/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/plan",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/cancel",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/plan/{id}/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/registry/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/route",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/routing/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/rules",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/rules/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/service/register",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/service/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/services",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/orchestration/services/capability/{cap}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/get/{key}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/invalidate/{version}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/purge",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/set",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/version",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/cache/versions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/invalidate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/read/{key}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/replication-stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/store",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/edge/sync",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/list",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/register",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}/execute",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/persisted-query/{hash}/versions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/accelerate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/acceleration/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compilation/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compilation/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/compile",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/improvement",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/performance/profile",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/compare",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/cost",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/plan/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/planner/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/query-optimizer/strategy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/result",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/start",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregation/{id}/stop",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/aggregations",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/events/range/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/execute/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/request",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/{id}/cancel",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/replay/{id}/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/pause",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/pending",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscription/{id}/resume",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/realtime-processing/subscriptions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/negotiate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/compare",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/current",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/detect-breaking",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions/{version}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/schema/versions/{version}/rollback",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/schema-versioning/versions/supported",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/events",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/identity/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/field-rules",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/mask",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/preview",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/rules",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/masking/rules/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/policies",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/policies/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/session/{id}/trust",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/trust/evaluate",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/trust/score/{identity}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/security-v1/validate-query",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/apply/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/config/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/drain/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/dropped",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/reset/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/state/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/backpressure/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/check",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/history",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule/{id}/disable",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rule/{id}/enable",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/rules",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/dedup/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}/events",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/streaming-processing/stream/{id}/publish",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/channels",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/dlq",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/publish",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/batch-window",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/queue-length",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/push/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/create",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/publish",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/purge",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/queue/stats",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribe",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribe/{subscriber_id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/subscription-manager/subscribers",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canaries",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/results",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/rollback",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/start",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/canary/{id}/stop",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/check",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/migration-path",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/policy",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/report",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/compatibility/status",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/versions",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/versions/{version}",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/portal/version-control/versions/{version}/sunset",
+      "reason": "实测 404（2026-12-02 OPTIONS）：portal adaptive-execution 等 4 个模块已于 2026-12-01 C2 第三阶段退役，源码仅存 svc/portal/tests/retired_routes.rs 清单，路由不再挂载"
+    },
+    {
+      "path": "/api/core/flow/monitor/logs/node/{id}",
+      "reason": "路径修正：真实路由是 /monitor/logs/node/{workflow_id}/{node_id}（svc/unified-core/src/routes/flow.rs:148），spec 旧写法少一段；已按真实路径重写"
+    },
+    {
+      "path": "/api/erp/consolidation/reports/generate-report",
+      "reason": "空壳清理：spec 只声明 POST，实测 allow 头为 GET/HEAD/DELETE 无 POST；删方法后 path 为空壳一并移除，生成走 /reports POST"
+    },
+    {
+      "path": "/api/communication/notification/push-config/channels/{id}",
+      "method": "GET",
+      "reason": "实测 allow 头无 GET（2026-12-02 OPTIONS，allow=PUT,DELETE）"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/{id}/msds",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=GET,HEAD,POST）"
+    },
+    {
+      "path": "/api/erp/consolidation/reports/generate-report",
+      "method": "POST",
+      "reason": "实测 allow 头无 POST（2026-12-02 OPTIONS，allow=GET,HEAD,DELETE）"
+    },
+    {
+      "path": "/api/erp/consolidation/reports/{reportId}",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=GET,HEAD,DELETE）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/cancel-retirement-plan",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=GET,HEAD）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/restore-archive-record",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=POST）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/rollback-retirement-plan",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=POST）"
+    },
+    {
+      "path": "/api/finance/finance-v54/compliance/report",
+      "method": "POST",
+      "reason": "实测 allow 头无 POST（2026-12-02 OPTIONS，allow=GET,HEAD）"
+    },
+    {
+      "path": "/api/mes/anomaly/rules",
+      "method": "PUT",
+      "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=GET,HEAD）"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-popular-entries-handler",
+      "reason": "注解把 handler 名当成了路径；真实路由是 /api/erp/master-data-refs/catalog/popular（master_data_refs.rs:569 挂载 get_popular_entries_handler）。2026-12-02 修正注解并验证新路径已进 spec，旧幻影路径删除。判定依据为路由注册代码一致性，未做 curl 实测"
+    },
+    {
+      "path": "/api/erp/consolidation/reports/export-report",
+      "reason": "实测 405 且 Allow=GET/HEAD/DELETE：该字面量路径被 /api/erp/consolidation/reports/{reportId} 的 GET/DELETE 吞掉，不存在独立的 export-report 端点；源码无对应 .route()。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-audit-findings-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-audit-scorecard-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-lineage-graph-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-relations-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/erp/master-data-refs/list-schemas-handler",
+      "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    }
+  ]
+}

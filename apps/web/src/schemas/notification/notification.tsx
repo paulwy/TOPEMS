@@ -34,13 +34,13 @@ const TYPE_COLORS: Record<
 
 const TYPE_BG_COLORS: Record<string, { bg: string; color: string }> = {
   system: { bg: 'glass.line', color: 'primary.main' },
-  workflow: { bg: designTokens.colors.warning[100], color: 'warning.main' },
-  reminder: { bg: designTokens.colors.warning[100], color: 'warning.main' },
+  workflow: { bg: designTokens.colors.warning[100], color: 'warning.700' },
+  reminder: { bg: designTokens.colors.warning[100], color: 'warning.700' },
   alert: { bg: designTokens.colors.error[100], color: 'error.main' },
-  message: { bg: designTokens.colors.info[100], color: 'info.main' },
-  info: { bg: designTokens.colors.info[100], color: 'info.main' },
-  success: { bg: designTokens.colors.success[100], color: 'success.main' },
-  warning: { bg: designTokens.colors.warning[100], color: 'warning.main' },
+  message: { bg: designTokens.colors.info[100], color: 'info.700' },
+  info: { bg: designTokens.colors.info[100], color: 'info.700' },
+  success: { bg: designTokens.colors.success[100], color: 'success.700' },
+  warning: { bg: designTokens.colors.warning[100], color: 'warning.700' },
   error: { bg: designTokens.colors.error[100], color: 'error.main' },
 };
 
@@ -80,10 +80,10 @@ export const getNotificationSchema = (): EntitySchema => ({
   fields: [
     {
       name: 'title',
-      label: i18n.t('shared.notification.k11'),
+      label: i18n.t('shared.notification.k6'),
       type: 'text',
       listWidth: 280,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const n = row as unknown as NotificationRow;
         const type = n.notification_type || 'info';
         const bgColor = TYPE_BG_COLORS[type]?.bg || designTokens.colors.info[100];
@@ -140,7 +140,7 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'notification_type',
-      label: i18n.t('shared.notification.k12'),
+      label: i18n.t('shared.notification.k8'),
       type: 'select',
       listWidth: 120,
       options: {
@@ -157,7 +157,7 @@ export const getNotificationSchema = (): EntitySchema => ({
           { value: 'error', label: i18n.t('shared.notification.k21') },
         ],
       },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const type = (row as unknown as NotificationRow).notification_type || 'info';
         const color = TYPE_COLORS[type] || 'default';
         const label = getTypeLabels()[type] || type;
@@ -174,16 +174,16 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'is_read',
-      label: i18n.t('shared.notification.k22'),
+      label: i18n.t('shared.notification.k28'),
       type: 'switch',
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => (
+      renderCell: (row: Record<string, unknown>, _index: number) => (
         <Chip
           size='small'
           label={
             (row as unknown as NotificationRow).is_read
-              ? i18n.t('shared.notification.k24')
-              : i18n.t('shared.notification.k23')
+              ? i18n.t('shared.notification.k20')
+              : i18n.t('shared.notification.k21')
           }
           color={(row as unknown as NotificationRow).is_read ? 'default' : 'primary'}
           variant='outlined'
@@ -192,18 +192,18 @@ export const getNotificationSchema = (): EntitySchema => ({
     },
     {
       name: 'priority',
-      label: i18n.t('shared.notification.k25'),
+      label: i18n.t('shared.notification.k14'),
       type: 'number',
       listWidth: 80,
       showInList: false,
     },
     {
       name: 'created_at',
-      label: i18n.t('shared.notification.k26'),
+      label: i18n.t('shared.notification.k19'),
       type: 'datetime',
       listWidth: 160,
       hideInForm: true,
-      renderCell: (row: Record<string, unknown>) => (
+      renderCell: (row: Record<string, unknown>, _index: number) => (
         <Typography
           variant='body2'
           color='text.secondary'
@@ -221,10 +221,10 @@ export const getNotificationSchema = (): EntitySchema => ({
     filters: [
       {
         id: 'notification_type',
-        label: i18n.t('shared.notification.k27'),
+        label: i18n.t('shared.notification.k8'),
         type: 'select',
         options: [
-          { label: i18n.t('shared.notification.k28'), value: 'all' },
+          { label: i18n.t('shared.notification.k29'), value: 'all' },
           { label: i18n.t('shared.notification.k29'), value: 'system' },
           { label: i18n.t('shared.notification.k30'), value: 'workflow' },
           { label: i18n.t('shared.notification.k31'), value: 'reminder' },

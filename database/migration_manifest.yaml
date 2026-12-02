@@ -12,7 +12,7 @@
 # 证据口径（重要）：
 #   1) 生产账本现状（607 行 / 14 位 593 / anchor 20261108141500 / failed 0）与
 #      逐版本生产结构/数据结论，来自只读审计：
-#      docs/quality/prod-schema-drift-2026-11-09.md（2026-11-09，全程 SELECT/pg_dump）。
+#      docs/audit/2026-11/prod-schema-drift-2026-11-09.md（2026-11-09，全程 SELECT/pg_dump）。
 #   2) 历史基线结构/账本，来自：
 #      database/baseline/prod_schema_20261105235700.sql.gz（1349 表，2026-11-05）
 #      database/baseline/prod_ledger_20261105235700.sql（576 行，max 20261105235700）
@@ -30,16 +30,48 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 718
-    ledger_rows_14digit: 718
-    ledger_rows_legacy_3digit: 0
+    ledger_rows: 1002
+    ledger_rows_14digit: 988
+    ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261118150000"
+    anchor: "20261202000800"
     source: >-
-      docs/quality/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
+      docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
       （topems_prod 718 行 / max 20261118150000 / failed 0 / 14 位 718 / 旧 3 位 0；
-      见 docs/database/window-rls-strict-20261118-execution-log.md §6.7–§8）
+      见 docs/database/window-rls-strict-20261118-execution-log.md §6.7–§8）；
+      2026-12-01 只读复核（topems_prod 949 行 / max 20261202000026 / failed 0 /
+      14 位 935 / 旧 3 位 14；六分类对账 A 935 / B 0 / C 3 / D 0 / L 14 / F 0，
+      脚本 scripts/audit-migration-ledger-vs-disk.py）；
+      20261202000027（im-chat 菜单登记）应用后复核：950 行 / max 20261202000027 / failed 0 / 14 位 936；
+      2026-12-01 合并 origin 后统一改号并应用 22 条（20261202000031–52）复核：
+      974 行 / max 20261202000054 / failed 0 / 14 位 960 / 旧 3 位 14（含 SCM 菜单 global 收敛 + po_change_logs RLS）；
+      20261202000055（T88 议价任务表，原号 20261201180000 插队改号）应用后复核：
+      975 行 / max 20261202000055 / failed 0 / 14 位 961 / 旧 3 位 14
+      20261202000056（T89 交期延误催办表，原号 20261201200000 插队改号）应用后复核：
+      976 行 / max 20261202000056 / failed 0 / 14 位 962 / 旧 3 位 14
+      2026-12-02 18:04 apply-forward 窗口（--only 20261202000072,073,100,101,200；--defer 20261202000300,20261202000400）应用后复核：
+      996 行 / max 20261202000200 / failed 0 / 14 位 982 / 旧 3 位 14；
+      本窗口新建 doc.document_shares / doc.document_checkouts（RLS 开启 + FORCE + topems_app 四授权已核），
+      B-07 演示数据清退生效（HT-DEMO-T56 合同与 3 张 PO-INB-T57 采购单已删）
+      2026-12-02 18:36 apply-forward 窗口（--only 20261202000300,400，无 defer）应用后复核：
+      998 行 / max 20261202000400 / failed 0 / 14 位 984 / 旧 3 位 14；
+      本窗口新建 monitor schema 与 8 张 monitor 表（3 告警规则 + 5 指标/SLO），
+      均 RLS 开启 + FORCE + 单条 rls_tenant_isolation 策略 + topems_app 四授权已核；
+      以 topems_app 实测：同租户可见 1 行、跨租户可见 0 行，事务已回滚、残留 0
+      2026-12-02 18:56 apply-forward 窗口（--only 20261202000500）应用后复核：
+      999 行 / max 20261202000500 / failed 0 / 14 位 985 / 旧 3 位 14；
+      恢复被 batch2 误删的 public.alerts（14 列 + RLS FORCE + 1 策略 + topems_app 四授权 + 6 索引），
+      /api/monitor/alerts 与 /alerts/statistics 由 500 转 200
+      2026-12-02 20:1x apply-forward 窗口（--ssh-host xingzhai-mini --only 20261202000600，
+      --allow-destructive 票据 MONITOR-PLATFORM-TENANT-20261202）应用后复核：
+      1000 行 / max 20261202000600 / failed 0 / 14 位 986 / 旧 3 位 14；
+      本窗口把 monitor_thresholds.tenant_id 收紧为 NOT NULL（NULL 全局阈值回填平台租户），
+      thresholds 补 4 条细粒度策略（读放行本租户 + 平台、写仅本租户或系统通道），
+      public.alerts 追加 alerts_platform_read 只读策略；
+      以 SET LOCAL ROLE topems_app 实测（事务回滚、测试行已删、残留 0）：
+      租户 0001 可见平台阈值 1 行、告警 2 行；写平台阈值 / ack 平台告警 / 删平台告警均 0 行；
+      租户 0002 仅见平台告警 1 行、平台阈值 1 行（看不到 0001 行）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -295,7 +327,7 @@ entries:
     basis: "效果已在生产；仅账本未登记。重放会再次写币种数据，无收益"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "CREATE TABLE finance.core_finance_currencies 存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:314", detail: "当前生产表存在（16 行）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:314", detail: "当前生产表存在（16 行）" }
       - { kind: ledger, ref: "database/baseline/prod_ledger_20261105235700.sql", detail: "576 行账本中无该版本；当前 607 行账本仍无" }
       - { kind: doc, ref: "scripts/migration/gen-baseline.sh:52-69", detail: "KNOWN_NOT_APPLIED 白名单第 14 项" }
     precondition: "无；不应用。若需补账本，只能走基线口径评审，禁止手工 INSERT"
@@ -316,9 +348,9 @@ entries:
     basis: "000016 已应用并删除特权函数；000016 在账本（不在 43 条孤儿内）"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "iam_refresh_token_lookup 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:844", detail: "执行前实测 iam_refresh_token_lookup/revoke = 0 个" }
-      - { kind: ledger, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:865-878", detail: "20261107000016 已应用并入账" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:430", detail: "明确列为 defer 未应用" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:844", detail: "执行前实测 iam_refresh_token_lookup/revoke = 0 个" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:865-878", detail: "20261107000016 已应用并入账" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:430", detail: "明确列为 defer 未应用" }
     precondition: "无；永不应用。特权函数路径已回退，重放会重新引入安全面"
 
   - version: "20261106000001"
@@ -335,10 +367,10 @@ entries:
     forward_patch: "20261109100700"
     basis: "残余 3 码由 20261109100700 前向补齐；旧文件的 canonical 部分已在生产"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:316", detail: "canonical 读码已存在；3 个 :write 码缺失" }
-      - { kind: code, ref: "docs/quality/prod-schema-drift-2026-11-09.md:113-116", detail: "mes/bi/wms 写路由强制校验这些码" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:316", detail: "canonical 读码已存在；3 个 :write 码缺失" }
+      - { kind: code, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:113-116", detail: "mes/bi/wms 写路由强制校验这些码" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:49-51", detail: "前向补丁包含 mes:work_order:write / bi:data_source:write / wms:stocktake:write" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:430", detail: "defer 未应用" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:430", detail: "defer 未应用" }
     precondition: "20261109100700 在窗口应用并入账（version > 当前 max）"
 
   - version: "20261107000001"
@@ -355,8 +387,8 @@ entries:
     forward_patch: "20261109100700"
     basis: "3 个缺失写码由 20261109100700 承接；旧文件不重放"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:316-317", detail: "canonical 读码在、写码缺" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:931-935", detail: "000001 保持 defer；4 码中 3 缺、1 已存在" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:316-317", detail: "canonical 读码在、写码缺" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:931-935", detail: "000001 保持 defer；4 码中 3 缺、1 已存在" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:49-51", detail: "前向补丁包含 3 个写码" }
     precondition: "20261109100700 应用并入账"
 
@@ -374,8 +406,8 @@ entries:
     basis: "000014 已应用，且 public 的 tier 已存在；不需要给 iam 影子补列"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "public.core_tenant_modules.tier varchar default 'basic' 存在；iam.core_tenant_modules 无 tier" }
-      - { kind: ledger, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:862-878", detail: "20261107000014 已应用并入账" }
-      - { kind: code, ref: "docs/quality/prod-schema-drift-2026-11-09.md:134", detail: "代码使用未限定名，search_path 落在 public" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:862-878", detail: "20261107000014 已应用并入账" }
+      - { kind: code, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:134", detail: "代码使用未限定名，search_path 落在 public" }
     precondition: "无；永不应用"
 
   - version: "20261107000015"
@@ -391,9 +423,9 @@ entries:
     disposition: excluded
     basis: "放宽 RLS 可见范围属安全决策，未评审前不得自动应用；排除不等于已解决"
     evidence:
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:319", detail: "两表策略缺全 0 分支；owner 绕过 RLS" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:319", detail: "两表策略缺全 0 分支；owner 绕过 RLS" }
       - { kind: code, ref: "database/migrations/20261107000015_auth_rls_system_context_branch.sql:22-28", detail: "文件自述全 0 上下文可见全部租户行，禁止扩散" }
-      - { kind: doc, ref: "docs/quality/prod-window-execution-master-2026-11-06.md:864", detail: "defer 8 条中包含 000015" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-window-execution-master-2026-11-06.md:864", detail: "defer 8 条中包含 000015" }
     precondition: "安全/架构 owner 书面批准 + 仅限两张认证表 + 新版本前向迁移 + 负例测试；批准前保持 excluded"
     owner: "security-owner（待指派）"
     expiry: "2026-12-31"
@@ -410,9 +442,9 @@ entries:
     disposition: obsolete
     basis: "清理目标仍存在但为空且无代码引用；删除非功能必需，可另行新版本清理"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:180", detail: "0 行；代码无引用" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:180", detail: "0 行；代码无引用" }
       - { kind: code, ref: "svc/communication/src/schema_defense.rs:7,117", detail: "断言 core_email_templates 不再创建" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "43 条孤儿之一，未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "43 条孤儿之一，未入账" }
     precondition: "无；不应用。若清理，另发 version > max 的 DROP 迁移（带 IF EXISTS + 0 行守卫）"
 
   - version: "20261107000020"
@@ -431,7 +463,7 @@ entries:
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "created_by varchar(100)；pm.projects.tags jsonb default '{}'" }
       - { kind: code, ref: "database/migrations/20261107000020_align_finance_payments_created_by_and_pm_tags.sql:7-8", detail: "prod 上两条分支均为 no-op，禁止当作 prod 迁移方案" }
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:321", detail: "列类型已一致（diff 为空）" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:321", detail: "列类型已一致（diff 为空）" }
     precondition: "无；不应用"
 
   - version: "20261107000021"
@@ -447,7 +479,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "缺失码由 20261109100700 的前向 INSERT 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:322", detail: "finance:account:read 缺失" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:322", detail: "finance:account:read 缺失" }
       - { kind: code, ref: "svc/finance/src/modules/mod.rs:5373", detail: "路由侧强制校验 finance:account:read" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:48", detail: "前向补丁包含 finance:account:read" }
     precondition: "20261109100700 应用并入账"
@@ -465,9 +497,9 @@ entries:
     disposition: hold
     basis: "无前向补丁创建这些角色；角色命名/职责需产品确认，000023/000042 的授权依赖它"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156", detail: "10 角色全缺；生产仅 16 角色" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156", detail: "10 角色全缺；生产仅 16 角色" }
       - { kind: code, ref: "database/migrations/20261107000022_domain_manager_roles_batch28.sql", detail: "声明 10 个角色 INSERT" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "产品/权限 owner 确认角色清单；新版本创建角色（version > max）；随后 000023/000042 的授权由新版本承接"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -484,9 +516,9 @@ entries:
     disposition: hold
     basis: "必须先有 000022 的角色；直接应用会产生 0 行授权，看似成功实际空转"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156,324", detail: "角色缺失；授权行 0" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156,324", detail: "角色缺失；授权行 0" }
       - { kind: code, ref: "database/migrations/20261107000023_domain_admin_code_grants_batch28.sql", detail: "基于角色名的授权 INSERT" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "000022 角色由新版本创建并核验存在后，再发新版本授权；旧文件不应用"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -504,9 +536,9 @@ entries:
     superseded_by: "20261108141500"
     basis: "效果已由更高版本完成并入账；旧文件不重放"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:325", detail: "finance:admin 已存在（20261108141500 补齐）" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:§2.1", detail: "20261108141500 在账本，是当前锚点" }
-      - { kind: doc, ref: "docs/quality/prod-schema-drift-2026-11-09.md:17", detail: "finance:admin 两次事故同源" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:325", detail: "finance:admin 已存在（20261108141500 补齐）" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1", detail: "20261108141500 在账本，是当前锚点" }
+      - { kind: doc, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:17", detail: "finance:admin 两次事故同源" }
     precondition: "无；永不应用"
 
   - version: "20261107000025"
@@ -521,9 +553,9 @@ entries:
     disposition: hold
     basis: "部分效果在、完整性未知；需与 000025 清单逐项比对后再定 forward/obsolete"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:326", detail: "抽查 4 个菜单组存在；需人工确认完整性" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:326", detail: "抽查 4 个菜单组存在；需人工确认完整性" }
       - { kind: code, ref: "database/migrations/20261107000025_seed_menus_batch29.sql", detail: "声明多组菜单/菜单项种子" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "按菜单 key/路径逐项比对生产；缺口清单确认后发新版本补齐；或确认 000044–000046 已覆盖后改 superseded"
     owner: "前端/菜单 owner（待指派）"
     expiry: "2026-12-15"
@@ -540,7 +572,7 @@ entries:
     disposition: hold
     basis: "种子内容需业务确认；直接重放旧文件会重复写入"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:157,327", detail: "表存在、0 行（B4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:157,327", detail: "表存在、0 行（B4）" }
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "erp.asset_categories 表存在（2026-11-05）" }
       - { kind: code, ref: "database/migrations/20261107000026_seed_asset_categories_batch31.sql", detail: "声明分类种子 INSERT" }
     precondition: "资产域 owner 确认分类清单；新版本 seed（幂等 ON CONFLICT）应用后核对行数"
@@ -563,9 +595,9 @@ entries:
     basis: "剩余 2 张为 0 行 skeleton 表、代码零引用；清理非功能必需，可选新版本"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "erp.core_erp_suppliers / crm.core_crm_customers 存在；crm.customers_tenant_null_backup_20260919 不存在" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:181-182", detail: "两张表 0 行，可安全清理" }
-      - { kind: doc, ref: "docs/audit/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md:276", detail: "备份表本地已 drop；不等于 prod 账本已登记" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:328", detail: "3 张 0 行遗留表仍在（审计表述）；实际备份表已不在基线" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:181-182", detail: "两张表 0 行，可安全清理" }
+      - { kind: doc, ref: "docs/audit/2026-11/P3-21_架构级缺陷收敛实施_批31_执行记录_2026-11-07.md:276", detail: "备份表本地已 drop；不等于 prod 账本已登记" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:328", detail: "3 张 0 行遗留表仍在（审计表述）；实际备份表已不在基线" }
     precondition: "无；不应用。若清理，另发 version > max 的 DROP（to_regclass + 0 行守卫）；与 000019/000035 可合并"
 
   - version: "20261107000028"
@@ -581,9 +613,9 @@ entries:
     basis: "纯 DELETE；生产数据口径需业务/数据 owner 确认；禁止重放旧文件"
     evidence:
       - { kind: code, ref: "database/migrations/20261107000028_cleanup_erp_customers_batch32.sql:34-45", detail: "DELETE ... WHERE id IN (5 个已知 id) AND deleted_at IS NOT NULL AND 无 sales_orders 引用" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:329", detail: "数据清理，需人工确认" }
-      - { kind: doc, ref: "docs/audit/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md:11,287", detail: "本地已执行 DELETE 5；仅为本地证据" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:329", detail: "数据清理，需人工确认" }
+      - { kind: doc, ref: "docs/audit/2026-11/P3-22_供应商权威源建设与遗留清理_批32_执行记录_2026-11-07.md:11,287", detail: "本地已执行 DELETE 5；仅为本地证据" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "数据 owner 核对 5 个 id 在生产是否存在；确认后发新版本前向 DELETE（固定 id + deleted_at + 无 FK 引用 + max_rows=5 标记）；备份 CSV 已存在"
     owner: "ERP/数据 owner（待指派）"
     expiry: "2026-12-15"
@@ -602,7 +634,7 @@ entries:
     basis: "由 20261109100100 前向建表；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "CREATE TABLE master_data.mdm_suppliers 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:129,330", detail: "表缺（A1）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:129,330", detail: "表缺（A1）" }
       - { kind: code, ref: "svc/master-data/src/modules/supplier_master.rs:1,3", detail: "CRUD 直查 master_data.mdm_suppliers" }
       - { kind: code, ref: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql", detail: "前向补丁建表" }
     precondition: "20261109100100 应用并入账；随后供应商写端点可用"
@@ -619,7 +651,7 @@ entries:
     disposition: hold
     basis: "依赖 000029；种子来源/去重口径需确认；新增补丁批次中没有对应的 9100500"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:331", detail: "依赖 A1；种子缺失（B4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:331", detail: "依赖 A1；种子缺失（B4）" }
       - { kind: code, ref: "database/migrations/20261107000030_seed_mdm_supplier_master_batch32.sql", detail: "声明供应商种子写入" }
       - { kind: ledger, ref: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql", detail: "前向补丁仅建表，不含 seed" }
     precondition: "20261109100100 建表完成 + SCM/SRM 来源去重口径确认；新版本 seed（幂等）应用"
@@ -642,7 +674,7 @@ entries:
     basis: "由 20261109100200 前向承接字典与回填；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "master_data.mdm_supplier_categories 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:130,332", detail: "表/列缺（A2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:130,332", detail: "表/列缺（A2）" }
       - { kind: code, ref: "svc/scm/src/modules/supplier.rs:191", detail: "查询 master_data.mdm_supplier_categories" }
       - { kind: code, ref: "database/migrations/20261109100200_p3_drift_mdm_supplier_categories.sql", detail: "前向补丁承接字典与回填" }
     precondition: "20261109100200 应用并入账（依赖 9100100 的 mdm_suppliers）"
@@ -660,8 +692,8 @@ entries:
     basis: "纯 UPDATE 数据口径；需 SCM owner 确认；禁止重放旧文件"
     evidence:
       - { kind: code, ref: "database/migrations/20261107000032_scm_supplier_null_no_soft_delete.sql:41-47", detail: "UPDATE 单行（固定 id + 全零租户 + supplier_no IS NULL + deleted_at IS NULL）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:333", detail: "纯 DML；需人工确认口径" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:333", detail: "纯 DML；需人工确认口径" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "SCM owner 确认该测试行仍存在且可软删；发新版本前向 UPDATE（固定 id + max_rows=1 标记）；旧文件不应用"
     owner: "SCM owner（待指派）"
     expiry: "2026-12-15"
@@ -680,7 +712,7 @@ entries:
     basis: "由 20261109100300 前向建表；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "master_data.mdm_sync_dead_letter 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:131,334", detail: "表缺（A3）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:131,334", detail: "表缺（A3）" }
       - { kind: code, ref: "svc/scm/src/modules/supplier.rs:270", detail: "INSERT INTO master_data.mdm_sync_dead_letter" }
       - { kind: code, ref: "database/migrations/20261109100300_p3_drift_mdm_sync_dead_letter.sql", detail: "前向补丁建表" }
     precondition: "20261109100300 应用并入账"
@@ -699,7 +731,7 @@ entries:
     basis: "由 20261109100400 前向改名（含 0 行守卫）；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "mdm_asset_categories 存在；mdm_data_asset_categories 不存在（2026-11-05）" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:130,335", detail: "新名缺、旧名 0 行（A4）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:130,335", detail: "新名缺、旧名 0 行（A4）" }
       - { kind: code, ref: "svc/master-data/src/modules/knowledge_v53.rs:1224", detail: "查询 master_data.mdm_data_asset_categories" }
       - { kind: code, ref: "database/migrations/20261109100400_p3_drift_mdm_asset_categories_rename.sql", detail: "前向补丁改名（带行数守卫）" }
     precondition: "20261109100400 应用并入账；执行前确认旧表 0 行"
@@ -716,7 +748,7 @@ entries:
     disposition: obsolete
     basis: "纯元数据注释；非功能；可在 9100100 建表后的后续补丁中顺带处理"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:336", detail: "仅 COMMENT；依赖 A1" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:336", detail: "仅 COMMENT；依赖 A1" }
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "mdm_suppliers 不存在" }
       - { kind: code, ref: "database/migrations/20261107000035_mark_mdm_suppliers_category_deprecated.sql", detail: "仅 COMMENT ON COLUMN" }
     precondition: "无；不应用。若需要，新版本在 9100100 建表后 COMMENT"
@@ -738,7 +770,7 @@ entries:
     basis: "按域拆分由两个前向补丁承接（rd 关联列 / rs 类型与约束）；旧文件不重放"
     evidence:
       - { kind: catalog, ref: "database/baseline/prod_schema_20261105235700.sql.gz", detail: "rd.deploys 无 formula_id；rs.formulas/formula_versions.created_by 为 uuid" }
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:337", detail: "列缺、类型不匹配、约束/索引缺（A5/A6/B1/B2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:337", detail: "列缺、类型不匹配、约束/索引缺（A5/A6/B1/B2）" }
       - { kind: code, ref: "svc/rd/src/modules/rd_ci_cd.rs:526,533", detail: "读取/绑定 formula_id" }
       - { kind: code, ref: "svc/rd/src/models/formula.rs", detail: "created_by: String 与库 uuid 不匹配" }
       - { kind: code, ref: "database/migrations/20261109100600_p3_drift_rd_deploy_formula.sql", detail: "rd 域前向承接" }
@@ -758,7 +790,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "缺失码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:338", detail: "finance:budget:write 缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:338", detail: "finance:budget:write 缺（A-2）" }
       - { kind: code, ref: "svc/finance/src/modules/operational.rs:655,1401", detail: "路由强制校验 finance:budget:write" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:34", detail: "前向补丁包含 finance:budget:write" }
     precondition: "20261109100700 应用并入账"
@@ -777,7 +809,7 @@ entries:
     forward_patch: "20261109100700"
     basis: "7 码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:339", detail: "7 个财务细码缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:339", detail: "7 个财务细码缺（A-2）" }
       - { kind: code, ref: "svc/finance/src/modules/sales_invoice.rs", detail: "销售发票路由强制校验对应码" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:35-41", detail: "前向补丁包含 7 码" }
     precondition: "20261109100700 应用并入账"
@@ -794,9 +826,9 @@ entries:
     disposition: hold
     basis: "依赖 000022 的域管理员角色；无前向补丁创建角色"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:156,340", detail: "码存在；角色缺失导致授权空转（B3）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:156,340", detail: "码存在；角色缺失导致授权空转（B3）" }
       - { kind: code, ref: "database/migrations/20261107000042_ai_comm_perm_grants_batch40.sql", detail: "按角色名授权" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "000022 角色由新版本创建后，再发新版本授权；旧文件不应用"
     owner: "IAM/权限 owner（待指派）"
     expiry: "2026-12-15"
@@ -815,9 +847,9 @@ entries:
     forward_patch: "20261109100700"
     basis: "6 码由 20261109100700 承接"
     evidence:
-      - { kind: data, ref: "docs/quality/prod-schema-drift-2026-11-09.md:341", detail: "6 个财务小文件码缺（A-2）" }
+      - { kind: data, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:341", detail: "6 个财务小文件码缺（A-2）" }
       - { kind: code, ref: "database/migrations/20261109100700_p3_drift_rbac_submodule_codes.sql:42-47", detail: "前向补丁包含 6 码" }
-      - { kind: ledger, ref: "docs/quality/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
+      - { kind: ledger, ref: "docs/audit/2026-11/prod-schema-drift-2026-11-09.md:2.2", detail: "未入账" }
     precondition: "20261109100700 应用并入账"
 
   - version: "20261112105000"
@@ -1197,6 +1229,77 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202001100"
+    file: "database/migrations/20261202001100_qms_defect_read_code.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "补 qms:defect:read 权限码并授予 admin/superadmin/qms_manager；配合 svc/qms GET /defect-records 的 security 声明由 qms:quality_task:read 统一为 qms:defect:read"
+    destructive_scan: "仅 INSERT（core_permissions / core_role_permissions，WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP"
+    note: "2026-12-02 新增：干净库跑 audit-resource-read-gaps --gate 报 qms:defect 有写无读（读通路走的是另一个资源名 qms:quality_task:read）。GET/POST 统一到 qms:defect 资源并补齐 read 码。迁移内自带 set_config('app.rls_system','on',true)。"
+  - version: "20261202000910"
+    file: "database/migrations/20261202000910_qms_defect_codes_seed.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "为 svc/qms 的 /defect-records 两个端点补权限码字典：qms:defect:write（POST 上报）、qms:quality_task:read（GET 列表）；并授予既有质量管理角色 admin/superadmin/qms_manager"
+    destructive_scan: "仅 INSERT（core_permissions / core_role_permissions，均 WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP"
+    note: "2026-12-02 新增：quality_task.rs 的 utoipa security 声明 qms:defect:write / qms:quality_task:read，而 core_permissions 两码均不存在（全库核对）。缺失导致网关按声明校验时非超管写入被挡、角色管理无从授予、OpenAPI 与字典不一致。level=1，口径对齐 qms:nonconformance:read 等同域细码。dev 已应用"
+  - version: "20261202000900"
+    file: "database/migrations/20261202000900_status_check_value_set_corrections.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "按代码权威词表重建 7 个 status CHECK：ehs.safety_hazards、crm.crm_master_data_refs、mes.production_orders，以及 wms/scm/mes/srm.audit_logs；ehs 历史 active 归一为 reported"
+    destructive_scan: "含 UPDATE（仅 ehs.safety_hazards WHERE status='active' 归一，幂等）与 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "2026-12-02 新增：修 20261202000007 的 borrowed 策略语义错误。safety_hazards 原约束（active/archived/completed/draft/failed/inactive/ongoing/pending/suspected）与代码 DB_VALUES（reported/pending_approval/rectifying/pending_verification/verified/closed/rejected/resolved）完全不相交，创建默认 reported 会被拒；production_orders 缺 closed/planned 且含代码不存在的 running/scheduled/transferred；crm_master_data_refs 缺 deleted；4 张 audit_logs 被套业务状态集而实际写 success/error/not_found。生成器 scripts/gen-status-check-constraints.py 已同步修复：结果语义表（audit_logs/usage_logs/sync_records 等）固定使用 success/failed/error/pending/unknown/not_found，不再参与 borrowed。dev 已两次执行验证幂等"
+  - version: "20261202000800"
+    file: "database/migrations/20261202000800_crm_menu_permission_alias_reenforce.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 20:40 生产 topems_prod 经 apply-forward（本机模式 --db topems_prod --anchor 20261202000700 --only 20261202000800 --prod）应用成功：应用 1 条、无失败；账本 1002 行 / max 20261202000800 / failed 0 / 14 位 988 / 旧 3 位 14；生产三行菜单本已为正确码（UPDATE 命中 0 行），登记本条使重建库路径与账本一致；应用后 check-menu-permission-codes PASS（343 个菜单权限码均存在）"
+    effect: "补跑 CRM 菜单权限码别名改写（20261120100000 的语义）：crm-sales-funnel / crm-customer-scoring / crm-customer-segmentation 三行 core_menus 由 crm:funnel:read / crm:scoring:read / crm:segmentation:read 改为后端真实码 crm:sales_funnel:read / crm:customer_scoring:read / crm:customer_segmentation:read；只替换 permissions->>'permission'，保留其他键；不新增权限码、不动角色绑定"
+    destructive_scan: "含 UPDATE（仅 code + 旧权限码精确匹配的三行，事务内 set_config('app.rls_system','on') 打开系统通道后执行；无 DELETE/TRUNCATE/DROP）"
+    note: "2026-12-02 修复：20261120100000 在 public.core_menus（ENABLE+FORCE RLS）下没有系统通道上下文，UPDATE 被 RLS 静默过滤为 0 行、success 照记，updated_at 停在 seed 时间。生产三行早在 2026-10-26 即为正确码故表现正常；dev 及任何 seed→迁移 重建的库停在旧码，check-menu-permission-codes 报缺 crm:funnel:read 等（这些码从未入典）。dev 已应用：首次 3 行、二次 0 行（幂等），闸门 CRM 三项清零，仅剩既有 iam:resource_acl:read"
+  - version: "20261202000700"
+    file: "database/migrations/20261202000700_monitor_threshold_permissions.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 20:30 生产 topems_prod 经 apply-forward（本机模式 --db topems_prod --anchor 20261202000600 --only 20261202000700 --prod，无破坏性语句）应用成功：应用 1 条、无失败；账本 1001 行 / max 20261202000700 / failed 0 / 14 位 987 / 旧 3 位 14；复查 core_permissions 两条码入库、admin 与 monitor_manager 各绑定 2 条（生产无 superadmin 角色行）"
+    effect: "monitor:threshold:read / monitor:threshold:admin 两条码入 core_permissions（此前仅存在于 svc/monitor 的 6 处 utoipa security 声明与前端 navItem，字典无码，运维无法授予）；按既有监控管理员口径授予 admin / superadmin / monitor_manager（与 monitor 其余 16 码持有人一致）；前端阈值页 requiredPermissions 由借用 monitor:rule:* 改为 monitor:threshold:read，schema permissionResource 改为 monitor:threshold"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅两条幂等 INSERT（core_permissions 按 code + deleted_at IS NULL 判重，core_role_permissions 按 role+permission 判重）"
+    note: "2026-12-02 新增：平台阈值入口落地后遗留的权限码缺口收口；运行时门不变（svc/server monitor_real_module 仍为模块门 + 写方法 monitor 写门），补码只让细粒度授权/审计可用并修复 navItem 声明码查不到导致 monitor_manager 菜单被挡的问题。dev 已应用（2 码 + 6 条角色绑定），check-no-runtime-permission-insert PASS，menu 权限闸门残留的 crm:funnel/scoring/segmentation:read 三码属既有缺口不在本批"
+  - version: "20261202000600"
+    file: "database/migrations/20261202000600_platform_tenant_alerts.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 20:1x 生产 topems_prod 经 apply-forward（SSH 模式 + --allow-destructive=20261202000600，票据 MONITOR-PLATFORM-TENANT-20261202）应用成功：预演 UPDATE 0 行 / 上限 0，账本 success 行存在，本版本即当前 max 20261202000600"
+
+    effect: "monitor_thresholds.tenant_id 由可空改为 NOT NULL：原 NULL 全局阈值回填平台租户（全零 UUID，同 shared-db PLATFORM_TENANT_ID）；阈值表在既有 rls_tenant_isolation 之上补 select/insert/update/delete 四条细粒度策略（读放行本租户 + 平台，写仅本租户或系统通道，平台阈值只能走超管/系统通道维护）；public.alerts 追加 alerts_platform_read SELECT 策略，平台级告警对所有租户只读可见，写策略保持 rls_tenant_isolation 不变"
+    destructive_scan: "含 UPDATE（仅回填 tenant_id IS NULL 的全局阈值，幂等）与 ALTER COLUMN SET NOT NULL；无 DELETE/TRUNCATE/DROP TABLE；策略均为 DROP POLICY IF EXISTS 后重建；无 CREATE SCHEMA"
+    note: "2026-12-02 新增：全局阈值/平台告警归属收口（rule_engine 对全局阈值由「跳过」改为落平台告警；alerts 列表/详情带 scope，平台告警仅平台/超管 ack/resolve）；本地 dev 库已应用并端到端验证（平台阈值命中→平台告警、租户列表 scope=platform 可见、租户直写平台行 0 行、超管批量 ack processed=1），RLS 快照同批更新（alerts +1 条、thresholds +4 条），生产待 apply-forward"
+  - version: "20261202000500"
+    file: "database/migrations/20261202000500_restore_public_alerts.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:56 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，本版本即当前 max）"
+    effect: "恢复 public.alerts（monitor 告警实例表）：14 列按 HEAD 代码取证（ALERT_ITEM_JSON 投影 + rule_engine INSERT + 抑制窗口查询），RLS 租户隔离 + FORCE + 单策略 + topems_app 四授权 + 6 个部分索引 + updated_at 触发器"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    note: "2026-12-02 补：public.alerts 被 20261119110000_drop_dead_tables_batch2:162 当死表 DROP（归档 0 行、当时仅 5 列）；11-15 的 B 类迁移又误判 title/message/service_name 等 7 列「代码无引用」。本迁移按代码真实读写重建，不改代码"
+  - version: "20261202000400"
+    file: "database/migrations/20261202000400_monitor_metrics_slo.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:36 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，本版本即当前 max）"
+    effect: "新建 monitor.business_metrics（指标定义 + 最近观测值，UNIQUE(tenant_id, code) WHERE deleted_at IS NULL）+ monitor.business_metric_points（趋势点）+ monitor.slos（SLO 配置 + 评估快照，window 保留字改名 time_window）+ monitor.slo_violations（FK→monitor.slos ON DELETE CASCADE）+ monitor.slo_points（趋势点）；五表均带 RLS 租户隔离策略、FORCE RLS、索引，业务指标与 SLO 主表带 updated_at 触发器；支撑 /api/monitor/business-metrics 8 个端点与 /api/monitor/slos 10 个端点由 seed 假数据转真表"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；不含 CREATE SCHEMA（schema 由 bootstrap_schemas.sql 预置，本文件仅 GRANT USAGE）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    note: "2026-12-02 新增：T147 monitor 业务指标 + SLO 落地（metrics CRUD/summary/trend/kpi、slos CRUD/summary/budget/trend/violations/resolve），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
+  - version: "20261202000300"
+    file: "database/migrations/20261202000300_monitor_alert_rules.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:36 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，anchor 20261202000200 → 本版本）；本窗口 --only 300,400、无 defer"
+    effect: "新建 monitor.alert_rules（规则主表，condition/actions + schedule/escalation/routing/template/suppression 四块 jsonb 由列承载）+ monitor.alert_templates + monitor.alert_suppression_rules；三表均带 RLS 租户隔离策略、FORCE RLS、updated_at 触发器与索引；支撑 /api/monitor/rules 全组 21 个端点由 mock 转真表"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE SCHEMA IF NOT EXISTS monitor（幂等，2026-12-02 补：bootstrap_schemas.sql 未预置 monitor，缺此句首次应用会 GRANT USAGE 失败）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    note: "2026-12-02 新增：T146 monitor 规则体系落地（rules CRUD / scheduled-trigger / escalation / routing / templates / suppression / advanced），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
+  - version: "20261202000200"
+    file: "database/migrations/20261202000200_core_doc_shares_checkouts.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "新建 doc.document_shares（文档共享关系）+ doc.document_checkouts（文档签出登记），各带 RLS 租户隔离策略与索引；支撑 GET /api/core/doc/documents/shared-with-me 与 /documents/my-checkouts"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
+    note: "2026-12-02 补登记：T145 契约缺口补齐（doc 共享/签出一对读端点需真实数据模型），status to_apply（本地 dev 库已手工应用验证，生产待 apply-forward）"
   - version: "20261109100100"
     file: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql"
     status: applied
@@ -1469,7 +1572,7 @@ pending_forward_patches:
     ledger_evidence: "implicit（version <= 20261118150000，方案 C 视为已承接）"
     effect: "master_data.mdm_subscriptions.starts_at text -> timestamptz（USING btrim(starts_at)::timestamptz），并 DROP 默认值 ''::text"
     destructive_scan: "ALTER COLUMN TYPE 位于 DO 块且以 information_schema 列类型守卫；存在 NULL/空串/非法格式时 RAISE EXCEPTION 并报计数，整事务中止；不 NULLIF 转 NULL、不回填固定值、不 DROP NOT NULL；无 DELETE/UPDATE/TRUNCATE/DROP"
-    note: "前向补丁 > 20261113100000，不改已推送历史；配 database/rollback/20261114130000_mdm_subscriptions_starts_at_timestamptz.rollback.sql；窗口内先跑 database/scripts/mdm_starts_at_window_stats.sql（只读），判据见 docs/quality/mdm-starts-at-timestamptz-window-2026-11-14.md"
+    note: "前向补丁 > 20261113100000，不改已推送历史；配 database/rollback/20261114130000_mdm_subscriptions_starts_at_timestamptz.rollback.sql；窗口内先跑 database/scripts/mdm_starts_at_window_stats.sql（只读），判据见 docs/audit/2026-11/mdm-starts-at-timestamptz-window-2026-11-14.md"
 
   - version: "20261114140000"
     file: "database/migrations/20261114140000_mes_teams_leader_id_uuid.sql"
@@ -1549,7 +1652,7 @@ pending_forward_patches:
     note: >-
       前向补丁 > 20261114160000，不改已推送历史；文件内无 BEGIN/COMMIT；
       配 database/rollback/20261114190000_forecast_v53_mark_synthetic.rollback.sql；
-      说明文档 docs/quality/forecast-v53-synthetic-data-2026-11-14.md；本任务不删数据、只合 main、不投生产
+      说明文档 docs/audit/2026-11/forecast-v53-synthetic-data-2026-11-14.md；本任务不删数据、只合 main、不投生产
 
   - version: "20261114200000"
     file: "database/migrations/20261114200000_mes_rls_fail_closed_22.sql"
@@ -1638,7 +1741,7 @@ pending_forward_patches:
       约束同名但非 CHECK 时 RAISE EXCEPTION 整笔回滚；后置逐值求值验证全部目标值可接受
     supersedes: [ "20261114100000" ]
     evidence:
-      - { kind: code, ref: "status约束清单-2026-11-14.md + 2026-11-15 六表复核", detail: "六表实际写值逐条 grep 到 INSERT/UPDATE/SET status 字面量，见 docs/database/status-check-widen-forward-20261115.md" }
+      - { kind: code, ref: "docs/audit/2026-11/docs/audit/2026-11/docs/audit/2026-11/status约束清单-2026-11-14.md + 2026-11-15 六表复核", detail: "六表实际写值逐条 grep 到 INSERT/UPDATE/SET status 字面量，见 docs/database/status-check-widen-forward-20261115.md" }
       - { kind: drill, ref: "dev topems", detail: "正向应用、六表逐值接受/非法值拒绝、回滚、再应用均通过；明细见 docs/database/status-check-widen-forward-20261115.md" }
     note: >-
       前向补丁 > 20261114202000，不改已推送历史；文件内无 BEGIN/COMMIT；
@@ -2370,7 +2473,7 @@ pending_forward_patches:
 
   # ===== 2026-11-19 批：207 张删除候选表「先归档后 DROP」（草案，未应用） =====
   # 登记口径：2026-11-19 新写、尚未在任何环境应用（status: to_apply）。
-  # 前置：docs/quality/dead-table-disposal-plan-2026-11-19.md §5 外部消费复核由 DBA 签署，且开窗后方可执行。
+  # 前置：docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md §5 外部消费复核由 DBA 签署，且开窗后方可执行。
   # 归档：archive.<drop_20261119_bN__schema__table>（结构 + 数据，保留 180 天）；归档校验失败即整事务回滚，DROP 不执行。
   # 分两批：第二批须在第一批应用后观察 ≥7 天再放行。
   - version: "20261119100000"
@@ -2458,7 +2561,7 @@ pending_forward_patches:
     note: "回滚 database/rollback/20261119161000_zero_path_retained_tables_policy_fix.rollback.sql（删除新策略、按 archive._rls_policy_snapshot 恢复原策略，清账本行）"
 
   # ===== 2026-11-19 功能半成品收口 =====
-  # 依据：docs/quality/half-finished-closure-2026-11-19.md
+  # 依据：docs/audit/2026-11/half-finished-closure-2026-11-19.md
   - version: "20261119170000"
     file: "database/migrations/20261119170000_seed_core_plugin_categories.sql"
     status: to_apply
@@ -2467,7 +2570,7 @@ pending_forward_patches:
     note: "回滚 database/rollback/20261119170000_seed_core_plugin_categories.rollback.sql（按 code 删除 9 条种子行，清账本行）；不改表结构、不建索引"
 
   # ===== 2026-11-19 批：139 张归档候选中的 108 张历史 schema 副本 =====
-  # 依据：docs/quality/table-disposition-2026-11-19.md、docs/database/legacy-schema-copies-archive-2026-11-19.md
+  # 依据：docs/audit/2026-11/table-disposition-2026-11-19.md、docs/database/legacy-schema-copies-archive-2026-11-19.md
   - version: "20261119180000"
     file: "database/migrations/20261119180000_archive_legacy_schema_copies.sql"
     status: to_apply
@@ -3296,3 +3399,677 @@ pending_forward_patches:
     effect: "DROP CONSTRAINT IF EXISTS 删除 mes.production_lines/shifts/work_calendars/workshops 的 4 条全局 `*_code_key UNIQUE(code)`；末尾断言全局约束已消失且 (tenant_id,code) 唯一索引在位，缺一 RAISE EXCEPTION"
     destructive_scan: "仅 ALTER TABLE ... DROP CONSTRAINT IF EXISTS（pg_constraint 存在性守卫 + to_regclass 表守卫）；无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN"
     note: "决策 A：canonical 20261121160000 的全局 code 唯一与 20261127110000 的租户内唯一并存时全局更严，跨租户不能复用 code；生产四表 0 行，本轮已投放（账本 success=t）。回滚 database/rollback/20261127120000_*.rollback.sql（重建全局唯一，若已有跨租户同 code 会失败，属预期）"
+
+  # ===== 2026-11-27：mes 车间外键收敛 + public.workshops 空壳清除 =====
+  - version: "20261127130000"
+    file: "(无文件：应用后在工作区被撤回，origin 与 checksums/manifest 均无登记)"
+    status: superseded
+    effect: "曾于 2026-11-27 在本机 dev 把 mes.production_lines 的车间外键改为 (workshop_id, tenant_id) 复合外键；文件未提交即撤回，_sqlx_migrations 残留 success 行（description=mes production line workshop tenant fk）"
+    destructive_scan: "无文件可扫描"
+    note: "第二条 orphan；效果由 20261127150000 以幂等 DDL 承接，schema 恢复可重放"
+  - version: "20261127140000"
+    file: "database/migrations/20261127140000_rebind_mes_workshop_fks_and_drop_public_workshops.sql"
+    status: applied
+    effect: "mes.work_stations / mes.production_orders 的车间外键若仍指向 public.workshops → DROP 后重建为 REFERENCES mes.workshops(id) ON DELETE SET NULL；随后 DROP TABLE IF EXISTS public.workshops；末尾断言空壳消失且两条外键均指向 mes"
+    destructive_scan: "DROP TABLE IF EXISTS public.workshops（0 行空壳，destructive 标记 rows-at-review=0 + backup + ticket MES-LEGACY-20261127）；ALTER TABLE ... DROP CONSTRAINT IF EXISTS（有 pg_constraint 守卫）"
+    note: "排查结论：dev 该两条外键未限定 schema，经 search_path 落到空的 public.workshops（无 tenant_id/RLS），真实车间 ID 一写入即 23503；生产无此表→纯空跑。本机/生产均已投放，账本 success=t。回滚 database/rollback/20261127140000_*.rollback.sql"
+  - version: "20261127150000"
+    file: "database/migrations/20261127150000_mes_production_lines_workshop_tenant_fk.sql"
+    status: applied
+    effect: "兜底 workshops_id_tenant_key → ADD CONSTRAINT production_lines_workshop_tenant_fkey (workshop_id, tenant_id) REFERENCES mes.workshops(id, tenant_id)；DROP 单列 production_lines_workshop_id_fkey；末尾双断言"
+    destructive_scan: "CREATE UNIQUE INDEX IF NOT EXISTS + ADD CONSTRAINT + DROP CONSTRAINT IF EXISTS（pg_constraint 守卫）；无 DELETE/UPDATE/TRUNCATE/DROP TABLE/COLUMN"
+    note: "承接 orphan 20261127130000。本机（已有复合外键→空跑）、生产（0 行，原本只有单列外键）均已投放，账本 success=t"
+
+  # ===== 2026-11-27：第三条 orphan（工位/订单车间外键）承接 =====
+  - version: "20261127160000"
+    file: "(无文件：应用后在工作区被撤回；origin 与 checksums/manifest 均无登记)"
+    status: superseded
+    effect: "曾在 dev 建下 mes.work_stations.work_stations_workshop_tenant_fkey 与 mes.production_orders.production_orders_workshop_tenant_fkey（(workshop_id, tenant_id) → mes.workshops(id, tenant_id)）；_sqlx_migrations 残留 success 行（description=mes station order workshop tenant fk）"
+    destructive_scan: "无文件可扫描"
+    note: "orphan（有结构、无来源）：结构只存在于本机 dev，生产侧仍是单列外键 → 两端分叉；效果由 20261127170000 幂等承接，生产据此补齐"
+  - version: "20261127170000"
+    file: "database/migrations/20261127170000_mes_station_order_workshop_tenant_fk.sql"
+    status: applied
+    effect: "承接 orphan 20261127160000：mes.work_stations / mes.production_orders 的车间外键由单列 REFERENCES mes.workshops(id) ON DELETE SET NULL 改为 (workshop_id, tenant_id) → mes.workshops(id, tenant_id)；缺 (id,tenant_id) 唯一索引时补齐 workshops_id_tenant_key；收尾断言三张车间引用表口径一致"
+    destructive_scan: "DROP CONSTRAINT（单列表存在时才删，带指向断言）+ ADD CONSTRAINT 复合外键；无 DELETE/UPDATE/TRUNCATE/DROP TABLE/DROP COLUMN"
+    note: "口径定死为租户内复合外键：复合外键不可用 ON DELETE SET NULL（多列 SET NULL 会连 tenant_id 置空），删除车间前须先处理其下工位/订单；两表 workshop_id 当前全 NULL，建约束零校验冲突；已知遗留：tenant_id 仍可空（production_orders 5 行 NULL），MATCH SIMPLE 下不校验"
+  - version: "20261127180000"
+    file: "database/migrations/20261127180000_drop_undocumented_public_orphan_tables.sql"
+    status: applied
+    effect: "删除 public 层四张「零来源 + 零引用 + 0 行」历史试验残骸：core_feedbacks、hrm_master_data_refs、wms_master_data_refs、qa_lab_samples_merge_backup_20260919；删除前逐张断言 0 行/无入向外键/无视图依赖"
+    destructive_scan: "DROP TABLE IF EXISTS ×4（to_regclass 守卫、destructive 标记 rows-at-review=0 + ticket）；生产无这四张表 → 纯空跑"
+    note: "public 层盘点（217 表/生产 86）证明 public 是在用权威层而非镜像层（运行期 public.* 引用 1,257 处、finance 60 条外键指向 public.core_tenants），故只清零引用孤儿；盘点方法与后续批次规则见 docs/database/public-schema-inventory-2026-11-27.md，脚本 scripts/migration/audit-public-schema.sql；结构由 rollback 按 pg_dump 原样重建"
+  - version: "20261127190000"
+    file: "database/migrations/20261127190000_mes_tenant_id_not_null.sql"
+    status: applied
+    effect: "mes.work_stations / mes.production_orders 的 tenant_id 收紧为 NOT NULL；production_orders 中 5 行 tenant_id 为 NULL 的 MO-TEST 冒烟工单回填默认租户 00000000-0000-0000-0000-000000000001；收尾断言两表 NOT NULL 且 0 行 NULL"
+    destructive_scan: "UPDATE ×2（均带 WHERE tenant_id IS NULL、逐条紧邻豁免标记 max-rows=5/0 + backup）；ALTER COLUMN SET NOT NULL（information_schema 守卫，已 NOT NULL 则跳过）；无 DELETE/TRUNCATE/DROP"
+    note: "20261127170000 的复合外键在 tenant_id 可空时被 MATCH SIMPLE 整条跳过，且 RLS 策略 OR tenant_id IS NULL 对所有租户放行 → 本次收紧让复合外键对任何行都生效；运行期唯一写入路径 svc/mes/src/event_handlers.rs:124 已显式绑定 tenant_id，work_stations 无运行期 INSERT"
+  - version: "20261127210000"
+    file: "database/migrations/20261127210000_drop_iam_position_template_tables.sql"
+    status: applied
+    effect: "下线未投产的岗位模板默认授权预留表 iam.position_roles / iam.position_permissions；授权权威链为 core_user_roles→core_role_permissions→core_permissions，两表不参与令牌聚合；iam.positions 主表与 iam.user_positions 用户-岗位归属线独立保留"
+    destructive_scan: "DROP TABLE IF EXISTS ×2（to_regclass 守卫 + IF EXISTS；每条 DROP 前独立 destructive 标记 gate=allow、kind=DROP TABLE、owner=iam、ticket=IAM-LEGACY-20261126、rows-at-review=0；无 CASCADE；末尾 DO 断言两表 to_regclass 为空）"
+    note: "L6 路径 B（2026-11-27 拍板）：两表双库 0 行，后端仅 unified-core/iam/position.rs 半截 CRUD 已随本专项清除，前端岗位页无角色/权限字段；删除前空表头快照至 backups/db-iam-position-template-tables/（gitignore）；配 database/rollback/20261127210000_drop_iam_position_template_tables.rollback.sql，回滚按 pg_dump 原样重建空骨架（role_id 误指 iam.roles 的 FK 加存在性守卫）。**prod 已落地（2026-11-27，#81）**：apply-forward.sh --prod --apply-deferred 补投，ticket IAM-LEGACY-20261126，两条 DROP 预演 0 行通过，账本 success=t；iam.roles 旧表 FK 依附清零。本机 dev 账本滞后未记账，待 dev 对齐。"
+  # ===== 2026-11-27：public 层死存储簇（EHS / LIMS / finance 凭证 / 配置版本）清除 =====
+  - version: "20261127200000"
+    file: "database/migrations/20261127200000_drop_dead_public_storage_cluster.sql"
+    status: applied
+    effect: "删除 public 层 33 张死表（EHS 12、LIMS 18、其他 3：finance_voucher_templates/core_finance_vouchers/versions/configurations）；先摘簇内 27 条外键（含 qa_lims_method_categories 自引用）再一次性 DROP；预检逐张断言 0 行/簇外零引用/无视图依赖"
+    destructive_scan: "ALTER TABLE DROP CONSTRAINT ×27（簇内，非破坏性判定）+ 单条 DROP TABLE IF EXISTS 33 表（destructive 标记 rows-at-review=0 + backup）；生产 33 张全部不存在 → 空跑"
+    note: "判定升级为依赖闭包四条件（0 行 + 运行期 *.rs 无 public.<表> 引用 + init/migrations 无创建语句 + 引用方同在闭包）；qa_lab_instruments / qa_lab_tasks / core_doc_* / core_flow_variables / automation_rules 因运行期引用全部保留；dev public 表 213→180；结构由 rollback 按 pg_dump 原样重建；详见 docs/database/public-schema-inventory-2026-11-27.md"
+  # ===== 2026-11-27：flow / doc_service 遗留同名副本收口（改名打戳，不删数据） =====
+  - version: "20261127220000"
+    file: "database/migrations/20261127220000_flow_doc_service_shadow_cleanup.sql"
+    status: applied
+    effect: "把 dev 剩余的 20 张同名副本（flow 17 张 + doc_service 3 张）统一 ALTER TABLE RENAME 为 _deprecated_<原名>；不 DROP、不搬数据，rollback 原路改回"
+    destructive_scan: "无 DROP/UPDATE/DELETE；仅 RENAME，check-destructive-sql 命中 0 条"
+    note: "前置每张断言 0 行（有数据即 RAISE）；后置断言 flow 活名只剩 core_comments/core_favorites/core_menu_groups/core_menus + schema_defense_ledger 5 张；生产 20 张全部不存在 → 纯空跑；doc_service.files(9 行)/templates(13 行) 保留；配合 20261118160000 补投与 archive._purge_20261127_flow_shadow_rows 归档清理 40 行残留"
+  # ===== 2026-11-27：RLS 零 NULL 行表收口 tenant_id IS NULL 旁路 =====
+  - version: "20261127230000"
+    file: "database/migrations/20261127230000_rls_tenant_null_bypass_tighten.sql"
+    status: applied
+    effect: "运行时目录发现候选（tenant_id 可空 + 该表 0 行 NULL + 策略名 tenant_isolation_*/rls_tenant_isolation + 标准 app.tenant_id 模板），仅 regexp 删除 ' OR (tenant_id IS NULL)' 片段；dev 收紧 48 条，生产纯空跑"
+    destructive_scan: "无 DROP/UPDATE/DELETE；ALTER POLICY 重写判定表达式，改前快照 archive.rls_policy_before_20261127"
+    note: "刻意豁免 *_public_read / rls_platform_read / rls_global_read / *_platform_maintain 四类平台共享策略；有 NULL 行的 34 张表与 fail-open 方言（current_setting(app.tenant_id,true) IS NULL）另批；rollback 从快照表原样还原"
+  # ===== 2026-11-27：B 组业务表 tenant_id 回填 + NOT NULL + 旁路收紧 =====
+  - version: "20261201000000"
+    file: "database/migrations/20261201000000_rls_catalog_write_guard_and_null_backfill.sql"
+    status: applied
+    effect: "收口最后一类旁路：废弃 erp 5 条 *_public_read；8 张目录表拆为「全局只读 SELECT + 租户严格 FOR ALL」；doc_service.files/templates 空租户行归一化后整条收紧；dev 旁路 23→8"
+    destructive_scan: "DROP POLICY（先断言 0 行匹配）+ CREATE POLICY + UPDATE tenant_id；快照 archive.rls_failclose_before_20261127（batch=WAVE6）"
+    note: "dev 已应用；回滚按快照还原 15 条策略（8→23→8 往返验证）"
+  - version: "20261201001000"
+    file: "database/migrations/20261201001000_public_search_recent_tenant_column.sql"
+    status: applied
+    effect: "结构收敛：public.search_recent 缺 tenant_id 列时补列 + 回填默认租户 + SET NOT NULL（relkind/列存在性双守卫）"
+    destructive_scan: "ALTER TABLE ADD COLUMN / 回填 / SET NOT NULL，均带守卫；无 DROP"
+    note: "dev 已应用；生产此前缺列导致 B 组回填只能跳过"
+  - version: "20261128005700"
+    file: "database/migrations/20261128005700_rls_failclose_wave5_iam_core.sql"
+    status: prepared
+    effect: "RLS fail-closed 第五波（身份底座）：iam / core 两 schema，克隆库演练收紧 52 条、跳过 1 条（表内仍有 NULL 行）、0 失败；登录链路已走 scope_read_system，验收 login/users/health 均正常"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；快照 archive.rls_failclose_before_20261127（batch=WAVE5）；无 DELETE/DROP"
+    note: "必须在新二进制（含 scope_read_system 登录通道）+ TOPEMS_RLS_CTX=1 之后投放；回滚按快照 DROP+CREATE"
+  - version: "20261128005600"
+    file: "database/migrations/20261128005600_rls_failclose_wave4_rest.sql"
+    status: prepared
+    effect: "RLS fail-closed 第四波：master_data/flow/rs/gis/doc/bi/tms/portal/ticket/unified_core/lims/mobile/pdm/doc_service/communication/mail/pm/plugin_*；克隆库演练收紧 143 条、跳过 5 条（3 张表仍有 NULL 行、2 条平台共享策略）、0 失败"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；快照 archive.rls_failclose_before_20261127（batch=WAVE4）；无 DELETE/DROP"
+    note: "iam / core 两个身份底座 schema 不在本波，留待单独评审后再收口"
+  - version: "20261128005500"
+    file: "database/migrations/20261128005500_rls_failclose_wave3_public.sql"
+    status: prepared
+    effect: "RLS fail-closed 第三波（public 层）：与 wave1/2 同规则剥离 4 类全开方言并统一前缀 app.rls_system；克隆库 topems_fc 演练收紧 90 条、跳过 10 条（6 张表仍有 tenant_id 为空行、4 条平台共享策略）、0 失败"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；改前快照 archive.rls_failclose_before_20261127（batch=WAVE3），无 DELETE/DROP"
+    note: "必须排在 B2 归一化之后；回滚按快照 DROP+CREATE 还原（克隆库已验证 90 条往返、public 残留旁路回到 100 条）"
+  - version: "20261128005000"
+    file: "database/migrations/20261128005000_zero_tenant_business_backfill.sql"
+    status: prepared
+    effect: "fail-closed 前的数据归一化（B2）：白名单业务 schema + public 层业务表中 tenant_id 为零 UUID 的行归属默认租户（00000000-…-0001）；平台目录/日志/字典类表按正则排除保持零 UUID。克隆库演练 61 张表 / 26324 行归一化，0 失败；单表唯一键/CHECK 冲突仅 NOTICE 跳过并登记"
+    destructive_scan: "仅 UPDATE tenant_id（零 UUID → 默认租户）；改前整行 jsonb 快照 archive.rls_zero_tenant_backfill_before_20261129；无 DELETE/TRUNCATE/DROP"
+    note: "必须排在 wave1/wave2 投放之前或同批；rollback 按快照做“除 tenant_id 外整行内容比对”回退（快照表保留不删）"
+  - version: "20261127270000"
+    file: "database/migrations/20261127270000_rls_failclose_wave2_crm_qms_finance_hrm.sql"
+    status: prepared
+    effect: "RLS fail-closed 第二波（crm/qms/finance/hrm）：同第一波规则，克隆库演练收紧 140 条、跳过 2 条（finance 2 张表仍有 56 行 tenant_id 为空）、0 失败"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；改前快照 archive.rls_failclose_before_20261127（batch=WAVE2），无 DELETE/DROP"
+    note: "与第一波同一前置条件；回滚按快照 DROP+CREATE 还原"
+  - version: "20261127260000"
+    file: "database/migrations/20261127260000_rls_failclose_wave1_mes_erp.sql"
+    status: prepared
+    effect: "RLS fail-closed 第一波（mes/erp）：运行时发现带 tenant_id IS NULL 方言的策略，剥离 4 类全开分支（GUC IS NULL / 空串 / 零 UUID / tenant_id IS NULL），统一前缀 COALESCE(current_setting('app.rls_system',true),'off')='on'；跳过平台共享策略、无 tenant_id 列、有 NULL 行、非租户模板。dev 演练：收紧 39 条、跳过 5 条、0 失败"
+    destructive_scan: "仅 ALTER POLICY 表达式改写；改前全量快照 archive.rls_failclose_before_20261127（含 polcmd/permissive/roles/qual/with_check），无 DELETE/DROP"
+    note: "前置条件：新二进制已发布且 TOPEMS_RLS_CTX=1（请求级 GUC 贯通），否则收口后请求读 0 行；rollback 按快照 DROP+CREATE 还原"
+  - version: "20261127240000"
+    file: "database/migrations/20261127240000_rls_business_tables_tenant_backfill.sql"
+    status: applied
+    effect: "18 张业务表：NULL 行快照到 archive.rls_backfill_tenant_before_20261127 → 归入默认租户 → ALTER COLUMN tenant_id SET NOT NULL → 同表策略删 OR (tenant_id IS NULL)；dev 处理 417 行、收紧 19 条策略，生产 6 张不存在其余 0 行纯空跑"
+    destructive_scan: "UPDATE 18 次（仅 tenant_id IS NULL 的行，最大单表 62 行，先落 jsonb 快照）；无 DELETE/DROP"
+    note: "配套代码修复：search_recent、core_user_roles（iam roles/user_permission/tenant handlers 三处）写入补 tenant_id 绑定；cargo check -p topems-search -p topems-unified-core --tests 通过"
+  # ===== 2026-11-28：并行批次新增迁移登记（pre-push manifest-drift 放行） =====
+  - version: "20261128010000"
+    file: "database/migrations/20261128010000_hrm_employee_monthly_salary.sql"
+    status: to_apply
+    effect: "hrm.employees 补 monthly_salary NUMERIC(14,2)（ADD COLUMN IF NOT EXISTS）+ 列注释；仅为幂等补列，无数据变更"
+    destructive_scan: "仅 ALTER TABLE ADD COLUMN IF NOT EXISTS + COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "登记依据：main 已存在该文件但 manifest/checksums 未登记，导致 pre-push manifest-drift 对所有分支报 unregistered_pending；待对应批次投放后改 applied"
+  - version: "20261128120000"
+    file: "database/migrations/20261128120000_mobile_user_settings.sql"
+    status: to_apply
+    effect: "新建 mobile.user_settings（tenant_id + user_id 唯一、语言/主题/通知/同步偏好列）并挂 FORCE RLS"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "配套代码：GET /api/mobile/user/settings 由硬编码 JSON 改真实持久化；登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128130000"
+    file: "database/migrations/20261128130000_mobile_app_settings.sql"
+    status: to_apply
+    effect: "新建 mobile.app_settings（tenant_id 唯一、强制更新/自动更新/最低版本/AppKey 列）并挂 FORCE RLS；移动 App 配置由 localStorage 改真实持久化"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE UNIQUE INDEX IF NOT EXISTS / 主键 DO 块 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记依据：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending=2 阻断所有分支 pre-push；待投放后改 applied"
+  - version: "20261128140000"
+    file: "database/migrations/20261128140000_wms_picking_policy.sql"
+    status: to_apply
+    effect: "新建 wms.picking_policy（tenant_id 唯一 + pick_strategy），承接设置页 /wms/setting/fifo-policy 并供出库批次分配消费"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE UNIQUE INDEX IF NOT EXISTS / 主键 DO 块 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128150000"
+    file: "database/migrations/20261128150000_mes_anomaly_rules.sql"
+    status: to_apply
+    effect: "新建 mes.anomaly_rules（tenant_id + rule_id 主键、阈值/窗口/启用/描述列）并挂 FORCE RLS；异常检测阈值由字面量改按租户读取"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 主键 DO 块 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "配套代码：GET/PUT /api/mes/anomaly/rules 与三个检测器读规则；登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128160000"
+    file: "database/migrations/20261128160000_doc_collab_comment_share_lock.sql"
+    status: to_apply
+    effect: "DOC 协作面补齐：新建 core_doc_document_collaborators / core_doc_document_comments / core_doc_document_shares（均带 tenant_id + 软删 + RLS），文档锁与版本发布态落在既有 documents/versions 行上"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / ALTER TABLE ADD COLUMN IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push；待对应批次投放后改 applied"
+  - version: "20261128170000"
+    file: "database/migrations/20261128170000_doc_template_governance_workspaces.sql"
+    status: to_apply
+    effect: "DOC 模板治理 + 工作区：新建 core_doc_template_versions / _approvals / _assignments / _dependencies 与 core_doc_workspaces / core_doc_workspace_items，替换前端 doc 侧 404 stub 与空数组"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261129120000"
+    file: "database/migrations/20261129120000_mobile_status_constraint_drift.sql"
+    status: to_apply
+    effect: "修 mobile 状态约束漂移：归一遗留值（active→pending、inactive/archived→cancelled）后重建 ck_push_notifications_status_standard（pending/sent/failed/cancelled）与 ck_mobile_tasks_status_standard（canonical 五态），解决旧 dump 升级库上 POST /push/notifications、/broadcast、POST /task 稳定 500"
+    destructive_scan: "DO 块 + to_regclass 守护 + UPDATE（带 WHERE）+ WHILE DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "配套棘轮 svc/mobile/src/status_constraint_ratchet.rs；旧库克隆实测冒烟 111/114 → 114/114"
+  - version: "20261129140000"
+    file: "database/migrations/20261129140000_scm_comparison_inquiry_optional.sql"
+    status: to_apply
+    effect: "SCM 比价分析解绑询价单：scm.price_comparisons.inquiry_id 由 NOT NULL 放开为可空（系统内无询价单写入端点/页面，NOT NULL 让「新建比价分析」恒 23502 无法落库）"
+    destructive_scan: "单条 ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL（幂等，重复执行安全）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129160000"
+    file: "database/migrations/20261129160000_ehs_material_categories.sql"
+    status: to_apply
+    effect: "EHS 危险品分类字典：新建 ehs.qa_ehs_material_categories（code/name/description/hazard_level/status/sort_order + tenant_id 软删 + FORCE RLS），给 /api/ehs/hazardous-materials/categories 四个端点提供真实字典源（此前恒 501）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：ehs 危化品批次（0c22825b4）新增该迁移未入 manifest/checksums，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261129180000"
+    file: "database/migrations/20261129180000_ehs_dict_sources.sql"
+    status: to_apply
+    effect: "EHS 三张选项字典：新建 ehs.qa_ehs_env_monitor_types / qa_ehs_env_regulation_categories / qa_ehs_plan_categories（按租户维护 + 默认种子 = 前端原写死选项 + FORCE RLS），把监测类型/法规分类/预案分类三个恒 501 接口改成真实字典读写"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DROP+CREATE（DO 循环内幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：ehs 字典批次（d11aba9f9）新增该迁移未入 manifest/checksums"
+  - version: "20261129190000"
+    file: "database/migrations/20261129190000_menu_seed_ehs_dict.sql"
+    status: to_apply
+    effect: "菜单种子：把「数据字典」入口（code=ehs-dict，/ehs/dict）补进 public.core_menus 的 ehs_business 组，与前端 module-configs/ehs navItems 对齐（未登记 code 的 nav 项会被 DB 菜单过滤）"
+    destructive_scan: "仅 INSERT 菜单行（tenant_id NULL 全局菜单）+ 幂等存在性判断；无 CREATE TABLE / DELETE / TRUNCATE / DROP"
+    note: "B388 顺带登记：ehs 字典维护面批次（41fde999d）新增该迁移未入 manifest/checksums"
+  - version: "20261129200000"
+    file: "database/migrations/20261129200000_scm_inquiry_award.sql"
+    status: to_apply
+    effect: "SCM 询价定标：scm.purchase_inquiries 补 awarded_quote_id / awarded_supplier_id / awarded_at 三列，承载中标报价与时间，打通「询价 → 报价 → 定标 → 采购订单」链；不改状态机枚举"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / 部分唯一索引 IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B389 顺带登记：scm T32 定标批次（b85a94348）新增该迁移未入 manifest/checksums"
+  - version: "20261129193000"
+    file: "database/migrations/20261129193000_scm_inquiry_suppliers.sql"
+    status: to_apply
+    effect: "SCM 询价单受邀供应商：新建 scm 侧邀请表（一行 = 一张询价单邀请一家供应商，supplier_name/code 快照 + status invited/quoted/declined + 软删 + FORCE RLS），支撑「邀请/撤销/报价进度」与「发布需至少 1 家受邀」"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 唯一索引 IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B388 顺带登记：scm 询价受邀批次（b4e95c089）新增该迁移未入 manifest/checksums"
+  - version: "20261129170000"
+    file: "database/migrations/20261129170000_finance_report_subscriptions.sql"
+    status: to_apply
+    effect: "新建 finance.finance_report_subscriptions（tenant_id + 软删 + FORCE RLS 租户隔离），给报表中心订阅配置真实落库：此前 6 个订阅 handler 用写死的中文订阅/伪造 UUID/伪造 last_run_at 回列表，POST/PUT 生成随机 UUID 回「成功」却不落库，DELETE 未删却回 deleted=true，send-now 回 status=sent 但无投递通道，history 每次伪造两条 success 记录"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE / GRANT（幂等，角色不存在跳过）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B387：登记以满足 manifest 覆盖（未登记会 unregistered_pending 阻断 pre-push）"
+  - version: "20261129150000"
+    file: "database/migrations/20261129150000_lims_maintenance_fk_to_qa_lab_instruments.sql"
+    status: to_apply
+    effect: "LIMS 维护记录外键改挂真实主表：lims.maintenance_records.instrument_id 由已废弃、全库无数据的 lims.instruments 改指 lims.qa_lab_instruments（/api/lims/instruments 实际读写的表），否则新建维护记录填任何真实仪器都 23503 永久 500"
+    destructive_scan: "DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（幂等）；仅换外键目标，不动数据；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "原版本 20261129120000 与已合入的 20261129120000_mobile_status_constraint_drift.sql 撞号（账本每版本只允许一条），本批改分配唯一时间戳 20261129150000 并登记（unregistered_pending 阻断 pre-push）"
+  - version: "20261128180000"
+    file: "database/migrations/20261128180000_ehs_sync_record_details.sql"
+    status: to_apply
+    effect: "新建 ehs.qa_ehs_sync_record_details（一次同步里每个实体一行：entity_id/type/operation/status + source/target jsonb 快照 + 失败原因），挂 tenant_id 软删与 RLS，补 GET /sync-records/{id}/details 的真实明细来源（此前只有头表，明细页恒空列表）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由：main 已存在该文件但 manifest/checksums 未登记，unregistered_pending 阻断所有分支 pre-push"
+  - version: "20261128190000"
+    file: "database/migrations/20261128190000_iam_session_revocation.sql"
+    status: to_apply
+    effect: "public.core_refresh_tokens 补 session_id 关系列 + 索引，使 refresh token 归属到签发它的 core_sessions 行，支撑 POST /iam/auth/sessions/revoke-all 精确吊销其它会话（此前 refresh 与 session 无关联，注销实际不生效）"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261128200000"
+    file: "database/migrations/20261128200000_mobile_approval_enhanced.sql"
+    status: to_apply
+    effect: "新建 mobile.approval_templates / mobile.approval_delegations（均带 tenant_id、软删、FORCE RLS 与租户隔离策略），给审批模板/委托的真实持久化模型，修复 POST /approvals/templates、POST /approvals/delegations 长期 404 与 GET 被 /approvals/{id} 通配吞成假匹配"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / DO 块加约束 / 策略 DROP+CREATE（幂等）；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "登记理由同上（unregistered_pending 阻断 pre-push）"
+  - version: "20261129210000"
+    file: "database/migrations/20261129210000_scm_purchase_order_items.sql"
+    status: to_apply
+    effect: "采购订单明细行：新建 scm.purchase_order_items（T33）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 策略幂等重建"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129220000"
+    file: "database/migrations/20261129220000_scm_po_requisition_link.sql"
+    status: to_apply
+    effect: "采购申请→订单回链：purchase_orders 增加 requisition_id（T35）"
+    destructive_scan: "ALTER TABLE ADD COLUMN IF NOT EXISTS + 索引 IF NOT EXISTS"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129230000"
+    file: "database/migrations/20261129230000_scm_purchase_requisition_items.sql"
+    status: to_apply
+    effect: "采购申请明细行：新建 scm.purchase_requisition_items（T36）"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 策略幂等重建"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129260000"
+    file: "database/migrations/20261129260000_finance_audit_risk_write_permissions.sql"
+    status: to_apply
+    effect: "B390 权限细码：建 finance:audit:write / finance:risk:write 两个域级写码，并授权 finance_manager/admin/superadmin；配套 audit_v52 写门从 finance:admin 切到 audit:write、risk_v59 读写分层（读=risk:read，写=risk:write）"
+    destructive_scan: "仅 INSERT core_permissions / core_role_permissions（NOT EXISTS 幂等）；无 DDL / DELETE / TRUNCATE / DROP"
+    note: "B390 新增；幂等，重复执行影响 0 行"
+  - version: "20261129240000"
+    file: "database/migrations/20261129240000_scm_purchase_contract_supplier_name.sql"
+    status: to_apply
+    effect: "采购合同供应商名称回填与派生（T37）"
+    destructive_scan: "一次性 UPDATE 回填（带 NULL 守卫）"
+  - version: "20261130000002"
+    file: "database/migrations/20261130000002_fix_scm_purchase_contracts_contract_no_unique.sql"
+    status: to_apply
+    effect: "采购合同编号唯一约束从全表 UNIQUE(contract_no) 改为仅对未删除记录、按租户唯一：DROP 旧约束 + 建部分唯一索引 uq_scm_purchase_contracts_contract_no_active(tenant_id, contract_no) WHERE deleted_at IS NULL"
+    destructive_scan: "有 DROP CONSTRAINT IF EXISTS（仅约束，不动数据）与 CREATE UNIQUE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B392 登记：base b198d06ea（T48 采购合同审批闭环）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261130000001"
+    file: "database/migrations/20261130000001_seed_scm_supplier_products_menu.sql"
+    status: to_apply
+    effect: "向 core_menus 挂「供应商物料」菜单（code=scm-supplier-products，path=/scm/supplier-products），按 tenant_id=NULL 的 scm_business 分组定位"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT ... ON CONFLICT (tenant_id, code) DO UPDATE（幂等）"
+    note: "B391 登记：base 99b2ae75c（T47 供应商物料关系）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261129250000"
+    file: "database/migrations/20261129250000_ehs_occupational_restore_tables.sql"
+    status: to_apply
+    effect: "恢复 20261119 B2 归档的 EHS 职业病危害因素/检测记录/防护措施三表，补 FORCE RLS/tenant_isolation 策略与 topems_app 授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/ALTER/GRANT"
+    note: "B390 登记：e4e5f66f4 职业病写接口真实依赖已归档表，恢复定义并纳入 RLS 门禁"
+    note: "B389 登记：scm 批次带入，base 未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201010000"
+    file: "database/migrations/20261201010000_mobile_write_permission_split.sql"
+    status: to_apply
+    effect: "B391 移动端写门细码入字典：mobile:approval:write / mobile:device:manage / mobile:settings:write / mobile:write / mobile:read / mobile:delete，授权 admin+superadmin"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT ... WHERE NOT EXISTS core_permissions + core_role_permissions"
+    note: "B391 登记：写门由「非只读即 mobile:admin」拆为按路径细码"
+  - version: "20261202000036"
+    file: "database/migrations/20261202000036_flow_templates_settings_real.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
+    effect: "flow.core_flow_templates / flow.core_flow_settings 接真建表，带 tenant_id + ENABLE/FORCE RLS（系统通道放行，其余按 app.tenant_id fail-closed）；(tenant_id, code) 与 (tenant_id, setting_key) 唯一，jsonb 承载定义与设置"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/索引 IF NOT EXISTS/策略 DO 块判存"
+    note: >-
+      2026-12-01 归属登记：文件为他人 staged 未提交产物，编号 20261201120000 早于当前水位
+      20261202000026。sqlx 按 version 升序执行未应用项，仍可正常应用，但会造成「水位 > 该版本却未应用」
+      的常态：审计对账持续报 C 类顺序漂移，压缩包/基线重建时易被误判为已承接。建议作者改号到
+      20261202000027 之后；改号前此登记仅保证 manifest 与磁盘不再报 unregistered_pending。
+  - version: "20261202000037"
+    file: "database/migrations/20261202000037_communication_im_rooms_real.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
+    effect: "communication.im_rooms / im_room_members / im_messages 三表建成（IM 聊天室接真），含 IF NOT EXISTS 与 pg_policies 判重"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/索引/策略"
+    note: "2026-12-01 归属登记：他人 staged；同 20261201120000 的 C 类漂移说明与改号建议"
+  - version: "20261202000038"
+    file: "database/migrations/20261202000038_erp_addressbook_graph_real.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（审计 C 类：version <= 水位 20261202000026 但未应用）"
+    effect: "ERP 通讯录社交层建表：分组/组内成员/收藏/标签/导入导出任务，contact_id + contact_type 软引用 HRM 不建跨域外键"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS/索引；但文件自带外层 BEGIN;/COMMIT;（迁移校验器报 1 条 Errors）"
+    note: >-
+      2026-12-01 归属登记：他人 staged；C 类漂移同上。另需作者删除外层 BEGIN;/COMMIT;
+      （scripts/migration/validate.sh 明确禁止外层事务块），否则迁移窗口执行时与 sqlx 事务叠加。
+  - version: "20261130000003"
+    file: "database/migrations/20261130000003_add_scm_price_comparison_status.sql"
+    status: to_apply
+    effect: "比价单补状态列 scm.price_comparisons.status（draft/approved + CHECK 约束 + 状态索引），并补按租户+未删的部分唯一索引 uq_scm_price_comparisons_no_active；回填历史 remarks 带「已审批」的 draft 记录为 approved"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / DROP CONSTRAINT IF EXISTS（仅约束）/ CREATE INDEX IF NOT EXISTS；含一条带 WHERE 守卫的幂等 UPDATE 回填，无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B393 登记：base db1e73f5f（T49 价格对比闭环）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261130000004"
+    file: "database/migrations/20261130000004_scm_purchase_order_contract_link.sql"
+    status: to_apply
+    effect: "采购订单挂采购合同：scm.purchase_orders 增加 contract_id（FK → scm.purchase_contracts ON DELETE SET NULL）+ 部分索引；软删重名菜单 /scm/contracts"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / UPDATE core_menus ... SET deleted_at（软删，带 path+deleted_at IS NULL 守卫，不动数据行）"
+    note: "B394 登记：base 60c10380c（T50 采购订单挂合同）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201002000"
+    file: "database/migrations/20261201002000_mes_work_station_status_normalize.sql"
+    status: to_apply
+    effect: "MES 工站状态归一：把 running/maintenance/in_use/idle/free 等历史取值映射到 available/active/inactive，并补 chk_work_stations_status CHECK 约束（表不存在时跳过）"
+    destructive_scan: "一次性 UPDATE 归一（带 to_regclass 守卫）；约束 ADD 前先查 pg_constraint；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B395 登记：base cff028f53（工站状态归一）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201003000"
+    file: "database/migrations/20261201003000_master_data_uoms_seed.sql"
+    status: to_apply
+    effect: "补计量单位字典种子：向 master_data.uoms 写入 PCS/EA/SET/KG 等 20 余条标准单位（租户 000...001，表不存在时跳过）"
+    destructive_scan: "仅 INSERT 种子数据（带 to_regclass 守卫与幂等写法）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B396 登记：base cff028f53（计量单位字典）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201020000"
+    file: "database/migrations/20261201020000_scm_mrp_plans.sql"
+    status: to_apply
+    effect: "T51 MRP 计划实体：新建 scm.mrp_plans（计划号/期间/状态/参数快照/结果计数）并给 scm.mrp_suggestions 加 plan_id 归属"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS"
+    note: "B398 登记：base ae285a360（T51 MRP 计划）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201030000"
+    file: "database/migrations/20261201030000_rs_audit_logs_ip_address_text.sql"
+    status: to_apply
+    effect: "RS 审计日志 ip_address 类型从 inet 对齐为 text（与其它模块一致），修共享审计写入层按 TEXT 绑定导致的静默失败"
+    destructive_scan: "DO 块内仅当当前类型为 inet 时 ALTER COLUMN TYPE（幂等）；无 DELETE/TRUNCATE/DROP"
+    note: "B399 登记：base f90ac0bb4 带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201040000"
+    file: "database/migrations/20261201040000_scm_contract_execution_demo.sql"
+    status: to_apply
+    effect: "采购合同→订单反向关联演示数据（T56）：补 1 条自洽演示合同 HT-DEMO-T56 + 2 行合同明细，并把该供应商两张待审批订单回填 contract_id"
+    destructive_scan: "仅 INSERT 演示数据 + 带 `contract_id IS NULL` 守卫的幂等 UPDATE；无 DELETE/TRUNCATE/DROP"
+    note: "B400 登记：base 8ef 系列（T56 合同执行）带入，未入 manifest/checksums；同批把本轮的库存演示种子从该号后移（见 B397）"
+  - version: "20261201050000"
+    file: "database/migrations/20261201050000_scm_po_inbound_demo.sql"
+    status: to_apply
+    effect: "采购订单转入库单链路演示数据（T57）：补 3 张 approved 状态采购订单（挂 HT-DEMO-T56），不预生成入库单"
+    destructive_scan: "仅 INSERT 演示数据（按 po_no + tenant_id 幂等判重）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B401 登记：base（T57 采购订单转入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261201060000"
+    file: "database/migrations/20261201060000_scm_inbound_receipt_demo.sql"
+    status: to_apply
+    effect: "入库单收货闭环演示数据（T58）：给 T57 的入库单补 detail 行与 total_quantity，并给对应采购单补明细，使收货动作能写真实数量"
+    destructive_scan: "仅 INSERT/带守卫的 UPDATE（按单号 + tenant_id 判重）；无 DELETE/TRUNCATE/DROP"
+    note: "B402 登记：base（T58 入库单收货闭环）带入，未入 manifest/checksums；同批把本轮库存种子再次后移（见 B397）"
+  - version: "20261202000031"
+    file: "database/migrations/20261202000031_scm_inventory_ledger_menu.sql"
+    status: to_apply
+    effect: "库存台账页面菜单落库（T59）：向 public.core_menus 注册 /scm/inventory-ledger（GlobalLayoutV3 会按 code 二次过滤，缺菜单则入口不渲染）"
+    destructive_scan: "仅 INSERT 菜单（幂等判重）；无 DELETE/TRUNCATE/DROP"
+    note: "B403 登记：base（T59 库存台账）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push。**同批修正了它本身的前向缺陷**：原文件把 scm_analytics 分组 id 写死成某个库的 uuid，而 `20260724000005_seed_module_menus.sql` 里分组是 gen_random_uuid() 抽的，全新库必然 `core_menus_group_id_fkey` 违反（drill 实测 FAIL）；另外原语句没写 tenant_id，会插出 `(NULL, code)` 的行、绕开 `(tenant_id, code)` 唯一键。改为按 (tenant_id, code) 现场查分组、并显式写 tenant_id。该迁移在任何库都尚未 applied，改内容安全。"
+  - version: "20261202000032"
+    file: "database/migrations/20261202000032_scm_delivery_receipt_demo.sql"
+    status: to_apply
+    effect: "送货预约到货闭环演示数据（T60）：补一条 confirmed 采购订单 + 已审批送货预约，使「到货入库」有可收货对象"
+    destructive_scan: "仅 INSERT 演示数据（按单号/预约号 + tenant_id 判重）；无 DELETE/TRUNCATE/DROP"
+    note: "B404 登记：base（T60 送货预约到货闭环）带入，未入 manifest/checksums；同批把本轮库存种子第四次后移到 20261201990000（见 B397）"
+  - version: "20261202000033"
+    file: "database/migrations/20261202000033_scm_supplier_admission_link.sql"
+    status: to_apply
+    effect: "供应商准入单增加指向正式供应商档案的字段（T61）：准入「激活」后能真正写进供应商主数据"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS / 带 WHERE 守卫的回填；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "B405 登记：base（T61 准入→档案关联）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261202000034"
+    file: "database/migrations/20261202000034_scm_supplier_quota.sql"
+    status: to_apply
+    effect: "供应商物料配额（T63）：scm.supplier_products 增加 quota_percentage（0–100，同物料合计 100），并按 (tenant_id, material_code) 建部分索引"
+    destructive_scan: "ADD COLUMN IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/TRUNCATE/DROP"
+    note: "B406 登记：base（T63 供应商物料配额）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261202000035"
+    file: "database/migrations/20261202000035_scm_supplier_quota_demo.sql"
+    status: to_apply
+    effect: "配额演示数据（T63）：给 MAT-TEST-001 补两家供应商报价（单价/优先级不同），使配额校验与自动平衡有可操作对象"
+    destructive_scan: "仅 INSERT 演示数据（同物料同供应商判重，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B407 登记：base（T63 配额演示）带入，未入 manifest/checksums"
+  - version: "20261202000039"
+    file: "database/migrations/20261202000039_scm_po_change_logs.sql"
+    status: to_apply
+    effect: "采购订单变更留痕：新建 scm.po_change_logs（订单变更前后值 + 变更人/原因），支撑已审批订单改数量/交期后的追溯"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B411 登记：base 原文件名 20261201120000_scm_po_change_logs.sql 与同批 flow 迁移**版本号重复**（validate: Duplicate migration version 20260120000 ×2），改名到 20261201150000 消重；两文件在任何库都尚未 applied，改名安全"
+  - version: "20261202000040"
+    file: "database/migrations/20261202000040_scm_inspection_inbound.sql"
+    status: to_apply
+    effect: "T72 质检转入库：给 scm.incoming_inspections 增 inbound_order_id / inbound_order_number / inbound_at 三列 + 部分索引，形成检验单→入库单追溯链"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B412 登记：base（T72 来料检验转质检入库）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261202000041"
+    file: "database/migrations/20261202000041_scm_inspection_disposition.sql"
+    status: to_apply
+    effect: "检验不合格品处置：给 scm.incoming_inspections 增加处置方式/处置数量/处置时间等列，支撑让步接收、退货、报废三条处置路径"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / COMMENT ON COLUMN；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B413 登记：base（检验单一致性体检与入库后锁数）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261202000042"
+    file: "database/migrations/20261202000042_scm_incoming_return_orders.sql"
+    status: to_apply
+    effect: "来料退货单：新建 scm.incoming_return_orders（检验不合格退货的发运/办结闭环），随表 RLS"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / 索引 IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B414 登记：base（来料退货单与退货发运/办结闭环）带入，未入 manifest/checksums"
+  - version: "20261202000043"
+    file: "database/migrations/20261202000043_scm_process_menu_entries.sql"
+    status: to_apply
+    effect: "T77 菜单补齐：把来料通知/来料检验/退货管理/质量损失台账四个页面按 scm_process 分组幂等写入 public.core_menus"
+    destructive_scan: "INSERT ... SELECT（幂等，WHERE NOT EXISTS 判存）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B415 登记：base（质量损失台账与评估质量分）带入，未入 manifest/checksums"
+  - version: "20261202000044"
+    file: "database/migrations/20261202000044_scm_supplier_quality_alert_menu.sql"
+    status: to_apply
+    effect: "T78 菜单补齐：把「供应商质量预警」按 scm_process 分组幂等写入 public.core_menus（侧边栏以 DB 为权威）"
+    destructive_scan: "INSERT ... SELECT（WHERE NOT EXISTS 判存，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B416 登记：base（供应商质量预警与质量分回写）带入，未入 manifest/checksums，unregistered_pending 阻塞 pre-push"
+  - version: "20261202000045"
+    file: "database/migrations/20261202000045_scm_return_followups.sql"
+    status: to_apply
+    effect: "T79 退货后续处置：新建 scm.incoming_return_followups（供应商补发/质量扣款），每种处置唯一（部分唯一索引）、随表 RLS"
+    destructive_scan: "CREATE TABLE IF NOT EXISTS / CREATE INDEX IF NOT EXISTS / 策略 DO 块判存；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B417 登记：base（来料退货后续处置闭环）带入，未入 manifest/checksums"
+  - version: "20261202000046"
+    file: "database/migrations/20261202000046_scm_return_followup_closure.sql"
+    status: to_apply
+    effect: "T80 补发到货闭环：给 scm.incoming_return_followups 增 received_quantity / variance_quantity 两列 + 按 notice 的部分索引，检验合格时按到货通知反查并自动闭环"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B418 登记：base（补发到货后自动闭环）带入，未入 manifest/checksums"
+  - version: "20261202000047"
+    file: "database/migrations/20261202000047_scm_quota_allocation.sql"
+    status: to_apply
+    effect: "T82 配额分单：给 scm.purchase_orders 增 allocation_group / allocation_material_code 两列 + 按批次索引，同一次按供应商配额拆分生成的多张订单可回查应下/实下"
+    destructive_scan: "ALTER TABLE ... ADD COLUMN IF NOT EXISTS / COMMENT ON COLUMN / CREATE INDEX IF NOT EXISTS；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "B419 登记：base（供应商配额落地为按配额分单）带入，未入 manifest/checksums"
+  - version: "20261202000049"
+    file: "database/migrations/20261202000049_scm_inventory_demo_seed.sql"
+    status: to_apply
+    effect: "库存周转/ABC/趋势/预警的演示数据集（6 月流水 + 当前快照，租户 000...001，仓库 WH001/WH002）"
+    destructive_scan: "仅 INSERT 演示数据（已有该租户任何库存快照则整体跳过，幂等）；无 DELETE/UPDATE/TRUNCATE/DROP"
+    note: "B397 登记：原文件名为 20261201020000_scm_inventory_demo_seed.sql，与 T51 的 20261201020000_scm_mrp_plans.sql 版本号撞车（base 2b734ddab 改号时撞上 f90ac0bb4 的演示种子），sqlx 只记录一个版本 → 播种从未执行（实测 scm.wms_inventory_snapshots 该租户 0 行）。故把种子改号到空号使其真正生效并登记，未改 mrp_plans（该迁移已在库中 applied）。**改号经历两次**：先改到 20261201040000，随后 base 的 T56 演示合同（20261201040000_scm_contract_execution_demo）又占了该号（`Duplicate migration version` 直接阻塞 validate），再改到 20261201060000，又被 base T58 的 `20261201060000_scm_inbound_receipt_demo.sql` 占掉，随后 20261201080000 又被 base T60 的送货预约演示占掉，**最终固定在 20261201990000**（当日尾部保留号，仍在 20261202000000 之前，不会插到别的日期序列里；语义上演示种子本就该排在所有业务演示数据之后）。三次改号全因 base 同步占号，语义只要求它排在演示合同/订单/入库单之后。"
+  - version: "20261202000050"
+    file: "database/migrations/20261202000050_scm_requisition_pricing_backfill.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：max 20261202000027，无 20261201120000 的 success 行）"
+    effect: "SCM 请购补价回填（原 20261201120000_scm_requisition_pricing_backfill.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：origin 同版本另有 20261201120000_flow_templates_settings_real.sql，
+      sqlx 以 version 唯一、两文件同时存在会让「谁被执行」不确定。SCM 侧未应用、未登记，故改到水位之后
+      20261202000028。改号前须确认各环境账本无 20261201120000 的 success 行（本机 topems_prod 已确认无）。
+  - version: "20261202000051"
+    file: "database/migrations/20261202000051_scm_mrp_suggestion_coverage.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201140000 的 success 行）"
+    effect: "MRP 建议覆盖（原 20261201140000_scm_mrp_suggestion_coverage.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：同版本另有 20261201140000_erp_addressbook_graph_real.sql（该文件自带外层
+      BEGIN;/COMMIT;，是 validate.sh 唯一 1 条 Errors 的来源）。SCM 侧未应用、未登记，改到 20261202000029。
+  - version: "20261202000052"
+    file: "database/migrations/20261202000052_scm_purchase_order_fulfillment.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查：无 20261201160000 的 success 行）"
+    effect: "采购订单履约（原 20261201160000_scm_purchase_order_fulfillment.sql）"
+    destructive_scan: "未新增破坏性语句；原文件内容未改动，仅改版本号"
+    note: >-
+      2026-12-01 撞号改号：同版本另有 20261201160000_scm_inspection_inbound.sql。SCM 侧未履约登记，
+      改到 20261202000030；改号前须确认各环境账本无 20261201160000 的 success 行。
+  - version: "20261202000048"
+    file: "database/migrations/20261202000048_scm_quota_allocation_batches.sql"
+    status: to_apply
+    ledger_evidence: "生产账本无此 version（2026-12-01 核查；原为 20261201233000，与同批 scm 迁移一并改号）"
+    effect: "配额分单批次落库：scm.quota_allocation_batches / quota_allocation_lines，批次号 + 每行计划量可核对"
+    destructive_scan: "仅 CREATE TABLE IF NOT EXISTS/索引；无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    note: "2026-12-01 统一改号登记：origin 带入时漏登记，改号到水位之后 20261202000048"
+  - version: "20261202000053"
+    file: "database/migrations/20261202000053_fix_scm_menu_global.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: >-
+      收敛 SCM 菜单形态：软删与 global 重复的租户副本（incoming-notices / incoming-inspections），
+      把只有租户行的 3 条（incoming-returns / quality-loss / supplier-quality-alerts）提升为 global，
+      并按 scm_analytics 分组补齐 scm-inventory-ledger
+    destructive_scan: "2 条 UPDATE：软删 2 行重复副本 + 改 3 行 tenant_id；无 DELETE/TRUNCATE/DROP"
+    note: "2026-12-01 登记：修 000031（分组 tenant 判重错配导致漏插）与 000043（硬编码 tenant 0001）"
+  - version: "20261202000054"
+    file: "database/migrations/20261202000054_scm_po_change_logs_rls.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.po_change_logs 补 ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ALTER TABLE ... ENABLE/FORCE、CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：rls-coverage 门禁报该表有 tenant_id 却无策略（000039 建表时漏）"
+  - version: "20261202000055"
+    file: "database/migrations/20261202000055_scm_price_negotiation_tasks.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.price_negotiation_tasks 建表（T88 物料价格异常监控与议价任务）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 094b1467e 带入时版本号为 20261201180000（< 账本 max 20261202000054，apply-forward 正常模式永不扫描），改号至 55 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy）"
+  - version: "20261202000056"
+    file: "database/migrations/20261202000056_scm_order_delay_followups.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.order_delay_followups 建表（T89 采购订单交期延误预警与催办）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；含 DROP POLICY IF EXISTS（幂等重建策略）+ CREATE POLICY、CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、GRANT"
+    note: "2026-12-01 登记：同事 5f02037c2 带入时版本号为 20261201200000（< 账本 max 20261202000055），改号至 56 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000057"
+    file: "database/migrations/20261202000057_scm_supplier_freeze_records.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_records 建表（T90 供应商冻结/解冻留痕，冻结期禁止新建采购订单）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201210000（< 账本 max 20261202000056），改号至 57 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy）"
+  - version: "20261202000058"
+    file: "database/migrations/20261202000058_scm_supplier_freeze_dispositions.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_dispositions 建表（T91 冻结后在途订单处置：保留/转单/取消 + 决策留痕）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201230000（< 账本 max 20261202000056），改号至 58 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000059"
+    file: "database/migrations/20261202000059_scm_supplier_freeze_reviews.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_freeze_reviews 建表（T92 冻结供应商历史订单复盘结论）+ 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事 377f5bbb9 带入时版本号为 20261201250000（< 账本 max 20261202000056），改号至 59 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000060"
+    file: "database/migrations/20261202000060_scm_supplier_switch_shortlists.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_switch_shortlists 建表（T93 换供候选锁定：shortlisted/converted/dropped）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201270000（< 账本 max 20261202000059），改号至 60 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第六次同型缺陷）"
+  - version: "20261202000061"
+    file: "database/migrations/20261202000061_scm_supplier_switch_executions.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_switch_executions 建表（T94 换供执行：在途订单批量转单 + 配额交接）+ 2 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201280000（< 账本 max 20261202000059），改号至 61 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000062"
+    file: "database/migrations/20261202000062_scm_supplier_certificates.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_certificates 建表（T95 供应商资质到期预警：valid/expiring/expired/renewed/revoked）+ 4 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201290000（< 账本 max 20261202000061），改号至 62 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第七次同型缺陷）"
+  - version: "20261202000063"
+    file: "database/migrations/20261202000063_scm_supplier_exits.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_exits 建表（T96 供应商退出交接：action=archive/deactivate，blockers>0 不许执行）+ 2 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201300000（< 账本 max 20261202000061），改号至 63 并补 FORCE RLS + topems_app 授权"
+  - version: "20261202000064"
+    file: "database/migrations/20261202000064_scm_suppliers_status_archived.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.suppliers 状态约束 ck_suppliers_status_standard 由 active/inactive/pending 放宽为 +archived（T96 退出归档配套，只增不减）"
+    destructive_scan: "仅 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT（CHECK 放宽）；无数据改写"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201300001（< 账本 max 20261202000061），改号至 64"
+  - version: "20261202000065"
+    file: "database/migrations/20261202000065_scm_supplier_blacklists.sql"
+    status: applied
+    ledger_evidence: "已应用（2026-12-01）：账本 success 行存在，failed 0"
+    effect: "scm.supplier_blacklists 建表（T97 供应商黑名单与恢复：severity hard/soft、status active/released/expired、reason_category 六类）+ 3 索引 + 3 CHECK + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 登记：同事带入时版本号为 20261201310000（< 账本 max 20261202000064），改号至 65 并补 FORCE RLS + topems_app 授权（原迁移只有 ENABLE + policy，第八次同型缺陷）"
+  - version: "20261202000066"
+    file: "database/migrations/20261202000066_scm_supplier_certificate_requests.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T102 前向补丁待 apply-forward"
+    effect: "scm.supplier_certificate_requests 建表（T102 供应商资质催办待办：status open/done/waived、cert_type 五类、due_date 催办期限）+ 3 普通索引 + 1 部分唯一索引（同供应商同类在催唯一）+ ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T102 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000067"
+    file: "database/migrations/20261202000067_scm_supplier_cert_escalations.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T104 前向补丁待 apply-forward"
+    effect: "scm.supplier_certificate_requests 增列 remind_count/last_reminded_at/escalated_level（T104 再催/升级档位）+ scm.supplier_cert_escalations 建表（升级留痕：action remind/escalate、level freeze/exit_review）+ 3 索引 + ENABLE/FORCE RLS + rls_tenant_isolation 策略 + topems_app 四项授权"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、CREATE TABLE/INDEX IF NOT EXISTS、ALTER TABLE ... ENABLE/FORCE、DROP POLICY IF EXISTS + CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T104 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000068"
+    file: "database/migrations/20261202000068_scm_freeze_source.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T105 前向补丁待 apply-forward"
+    effect: "scm.supplier_freeze_records 增列 source（manual/cert_escalation 冻结来源）/ source_ref（来源催办单 id）+ 1 部分索引（source_ref 非空）；T105 冻结来源追溯与在途提示"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、CREATE INDEX IF NOT EXISTS"
+    note: "2026-12-01 补登记：T105 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000069"
+    file: "database/migrations/20261202000069_scm_supplier_block_events.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T108 前向补丁待 apply-forward"
+    effect: "新建 scm.supplier_block_events（冻结/拉黑期间下单拦截留痕：supplier/block_kind/block_level/requester/item_count/total_amount/source_page/occurred_at）+ 2 索引（tenant_id+occurred_at、supplier_id+occurred_at）+ RLS 租户隔离策略；T108 拦截事件事后复盘与解冻优先级评估"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
+    note: "2026-12-01 补登记：T108 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000070"
+    file: "database/migrations/20261202000070_scm_return_settlements.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T127 前向补丁待 apply-forward"
+    effect: "scm.incoming_return_orders 增列 settlement_mode（refund/replace/deduct/writeoff）/ settlement_amount / settlement_note / settled_at / settled_by（退货结算结论留痕）+ 1 部分索引（tenant_id+status，未结算且未删除）；T127 退货敞口可查可汇总"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
+    note: "2026-12-02 补登记：T127 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000071"
+    file: "database/migrations/20261202000071_scm_supplier_mdm_link.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T130 前向补丁待 apply-forward"
+    effect: "scm.suppliers 增列 mdm_supplier_id（MDM 供应商 id，NULL 表示未推成）/ mdm_pushed_at（最近补推成功时间）+ 1 部分索引（tenant_id，mdm_supplier_id IS NULL 且未删除）；T130 SCM→MDM 供应商补推链路可判断推没推过、推的是哪一条"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 ADD COLUMN IF NOT EXISTS、COMMENT ON COLUMN、CREATE INDEX IF NOT EXISTS"
+    note: "2026-12-02 补登记：T130 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
+  - version: "20261202000072"
+    file: "database/migrations/20261202000072_scm_declared_permission_codes.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "SCM 细码一次性入 core_permissions（55 条 scm:* 声明码，INSERT 幂等）+ 按角色批量写 core_role_permissions；消除 utoipa 宣告码与 core_permissions 长期不一致"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT INTO core_permissions / core_role_permissions（幂等）"
+    note: "regen-assets 自动补登 2026-12-02；effect/destructive_scan 需人工补齐后再 apply-forward"
+  - version: "20261202000073"
+    file: "database/migrations/20261202000073_core_dict_types_tenant_scoped_unique.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "core_dict_types 唯一键由 code 全局唯一放宽为 (tenant_id, code) 租户内唯一：删除 code 单列唯一约束（存在则删，幂等跳过）+ 建唯一索引 ux_core_dict_types_tenant_code(tenant_id, code) + 保留普通索引 idx_core_dict_types_code；支持多租户自建同 code 字典，RLS 仍按 tenant 过滤可见性；配套回滚 database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP CONSTRAINT（唯一约束）+ CREATE UNIQUE INDEX / CREATE INDEX IF NOT EXISTS；只放宽约束，不删除数据"
+    note: "2026-12-02 登记：工作区草案原版本号 20261201210000；首次顺延至 72 后与远端 main 合入的 20261202000072_scm_declared_permission_codes.sql 撞号，再次避让改号至 73；与 B-07 purge 20261202000100 错开。Rust 写入点仍用 ON CONFLICT (code) 的冲突项见 seed-governance-decisions-2026-12-01.md D1，待种子批次一并收敛"
+  - version: "20261202000100"
+    file: "database/migrations/20261202000100_scm_purge_demo_seed_data.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "生产库清退 6 批前向演示种子（合同 HT-DEMO-T56 / 采购单 PO-INB-T57-001..003、PO-DEMO-T60 / 预约 DA-DEMO-T60 / 库存快照与流水 / 供应商报价 SP-Q-T63-01/02）：先断挂接（contract_id 置空）→ 子表 → 父表按精确 UUID/单号/日期指纹删除；非生产库 RAISE NOTICE 跳过，保留演示数据供联调截图"
+    destructive_scan: "含 DELETE（合同明细/合同头/预约/入库快照/订单明细/采购单/库存快照/流水/报价），全部带生产守卫 current_database() ~* '(prod|production)'，非生产直接 RETURN；指纹精确（UUID/单号/日期/租户），幂等可重放；不 DROP TABLE/TRUNCATE"
+    note: "2026-12-02 登记：B-07 配套清退迁移；不改动 6 条已应用演示迁移本身（避免触发 sqlx checksum 失败）。生产库名是否命中守卫需在预发/生产 SELECT current_database() 核对"
+  - version: "20261202000101"
+    file: "database/migrations/20261202000101_scm_purchase_anomalies_menu.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "补登 T144 采购异常总览菜单：global 行插入 core_menus（挂 scm_business 组，path /scm/purchase-anomalies，权限 scm:purchase_order:read，icon ShieldAlert，sort_order 7），NOT EXISTS 幂等"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅幂等 INSERT（NOT EXISTS 守卫，可重复执行）"
+    note: "2026-12-02 补登：T144 前端页面/后端端点已入库而 DB 菜单种子漏登；dev 事务内空跑 INSERT 0 1、二次 0 0 幂等、回滚无残留，effect/destructive_scan 已人工补齐"
+  - version: "20261202001000"
+    file: "database/migrations/20261202001000_scm_fine_codes_backfill_grants.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-02 dev 库 topems_web_smoke 经 apply-forward 应用成功（账本 max 20261202001000）；生产尚未应用，按正常窗口 apply-forward 即可（幂等）"
+    effect: "B393 配套：把「原本靠 check_scm_code legacy 兜底生效」的 scm 访问固化成显式授予——持 scm:read/scm:write/scm:approve 的角色，按相同 action 补授同名 scm:* 细码（排除 scm:admin），PK (role_id, permission_id) ON CONFLICT DO NOTHING；smoke 实测新增 55 条，scm 域授予 298→353"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅幂等 INSERT ... SELECT（ON CONFLICT DO NOTHING，排除 deleted_at 非空）"
+    note: "2026-12-02 B393 新增：删掉运行时模块级兜底后，用授予补齐保证既有角色不掉 403；证据 docs/audit/2026-11/scm-permission-contract-2026-11-30.md §15"

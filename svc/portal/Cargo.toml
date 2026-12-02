@@ -36,6 +36,9 @@ hex.workspace = true
 topems-shared-bootstrap = { workspace = true }
 
 [dev-dependencies]
+# C2 退役探针（tests/retired_routes.rs）：用 oneshot 打路由，不起服务
+tower = { workspace = true }
+tokio = { workspace = true, features = ["full", "test-util"] }
 
 [[bin]]
 name = "topems-portal"

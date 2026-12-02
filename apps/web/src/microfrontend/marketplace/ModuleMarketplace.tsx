@@ -387,7 +387,7 @@ const ModuleDetailDialog: React.FC<{
                 >
                   <CheckIcon
                     size={16}
-                    style={{ color: 'var(--teal-500)', marginRight: 8 }}
+                    style={{ color: 'var(--teal-500)', marginRight: 'var(--space-2)' }}
                   />
                   <ListItemText primary={feature} />
                 </ListItem>

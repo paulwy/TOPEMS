@@ -50,10 +50,11 @@ export const qualityCostSchema: EntitySchema = {
       name: 'costNo',
       label: i18n.t('qms.quality_cost.k9'),
       type: 'text',
+      hideInForm: true,
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           { style: { fontWeight: 600, color: 'info.600' } },
@@ -76,7 +77,7 @@ export const qualityCostSchema: EntitySchema = {
         ],
       },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.costType ?? '');
         const color = costTypeColorMap[val] || 'default';
         const label = costTypeLabelMap[val] || val;
@@ -102,7 +103,7 @@ export const qualityCostSchema: EntitySchema = {
       type: 'number',
       required: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const currency = String(row.currency || '¥');
         const amount = Number(row.amount || 0).toLocaleString();
         return React.createElement('span', { style: { fontWeight: 500 } }, `${currency}${amount}`);
@@ -112,6 +113,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'currency',
       label: i18n.t('qms.quality_cost.k18'),
       type: 'select',
+      hideInForm: true,
       defaultValue: 'CNY',
       options: {
         type: 'static',
@@ -148,6 +150,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'responsiblePerson',
       label: i18n.t('qms.quality_cost.k27'),
       type: 'text',
+      hideInForm: true,
       showInList: false,
       placeholder: i18n.t('qms.quality_cost.k28'),
     },
@@ -155,6 +158,8 @@ export const qualityCostSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('qms.quality_cost.k29'),
       type: 'select',
+      hideInForm: true,
+      showInList: false,
       defaultValue: 'pending',
       options: {
         type: 'static',
@@ -166,7 +171,7 @@ export const qualityCostSchema: EntitySchema = {
         ],
       },
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.status ?? '');
         const color = costStatusColorMap[val] || 'default';
         const label = costStatusLabelMap[val] || val;
@@ -190,6 +195,7 @@ export const qualityCostSchema: EntitySchema = {
       name: 'created_at',
       label: i18n.t('qms.quality_cost.k35'),
       type: 'date',
+      hideInForm: true,
       readonly: true,
       showInList: false,
       sortable: true,
@@ -227,21 +233,16 @@ export const qualityCostSchema: EntitySchema = {
         defaultValue: 'all',
       },
     ],
-    statusBadge: {
-      field: 'status',
-      colorMap: costStatusColorMap,
-      labelMap: costStatusLabelMap,
-    },
   },
 
   formSections: [
     {
       title: i18n.t('qms.quality_cost.k48'),
-      fields: ['costNo', 'costType', 'costCategory', 'amount', 'currency'],
+      fields: ['costType', 'costCategory', 'amount'],
     },
     {
       title: i18n.t('qms.quality_cost.k49'),
-      fields: ['occurrenceDate', 'department', 'relatedOrderNo', 'responsiblePerson', 'status'],
+      fields: ['occurrenceDate', 'department', 'relatedOrderNo'],
     },
     {
       title: i18n.t('qms.quality_cost.k50'),

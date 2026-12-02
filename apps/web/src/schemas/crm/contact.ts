@@ -10,15 +10,15 @@ const contactZodSchema = z
   .object({
     id: z.string().uuid(),
     tenantId: z.string().uuid(),
-    customerId: z.string().uuid().optional(),
-    firstName: z.string().min(1).max(100),
-    lastName: z.string().max(100).optional(),
+    customer_id: z.string().uuid().optional(),
+    first_name: z.string().min(1).max(100),
+    last_name: z.string().max(100).optional(),
     email: z.string().email().max(100).optional().or(z.literal('')),
     phone: z.string().max(50).optional(),
     position: z.string().max(100).optional(),
     status: contactStatus.default('active'),
     notes: z.string().optional(),
-    approvalStatus: approvalStatus.default('none'),
+    approval_status: approvalStatus.default('none'),
   })
   .merge(commonAuditSchema);
 
@@ -27,7 +27,7 @@ export type Contact = z.infer<typeof contactZodSchema>;
 const createContactSchema = contactZodSchema.omit({
   id: true,
   tenantId: true,
-  approvalStatus: true,
+  approval_status: true,
   createdAt: true,
   updatedAt: true,
   deletedAt: true,
@@ -55,7 +55,7 @@ export const contactSchema: EntitySchema<Contact> = {
 
   fields: [
     {
-      name: 'firstName',
+      name: 'first_name',
       label: i18n.t('shared.contact.k2'),
       type: 'text',
       required: true,
@@ -63,7 +63,7 @@ export const contactSchema: EntitySchema<Contact> = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'lastName',
+      name: 'last_name',
       label: i18n.t('shared.contact.k3'),
       type: 'text',
       listWidth: 80,
@@ -91,7 +91,7 @@ export const contactSchema: EntitySchema<Contact> = {
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
-      name: 'customerId',
+      name: 'customer_id',
       label: i18n.t('shared.contact.id_7'),
       type: 'text',
       showInList: false,
@@ -114,7 +114,7 @@ export const contactSchema: EntitySchema<Contact> = {
       validation: [{ type: 'maxLength', value: 20 }],
     },
     {
-      name: 'approvalStatus',
+      name: 'approval_status',
       label: i18n.t('shared.contact.k11'),
       type: 'select',
       defaultValue: 'none',
@@ -137,7 +137,7 @@ export const contactSchema: EntitySchema<Contact> = {
       showInList: false,
     },
     {
-      name: 'createdAt',
+      name: 'created_at',
       label: i18n.t('shared.contact.k17'),
       type: 'datetime',
       readonly: true,
@@ -146,8 +146,8 @@ export const contactSchema: EntitySchema<Contact> = {
   ],
 
   list: {
-    columns: ['firstName', 'lastName', 'email', 'phone', 'position', 'status', 'approvalStatus'],
-    searchFields: ['firstName', 'lastName', 'email'],
+    columns: ['first_name', 'last_name', 'email', 'phone', 'position', 'status', 'approval_status'],
+    searchFields: ['first_name', 'last_name', 'email'],
     pageSize: 20,
     statusBadge: {
       field: 'status',
@@ -180,7 +180,7 @@ export const contactSchema: EntitySchema<Contact> = {
   formSections: [
     {
       title: i18n.t('shared.contact.k24'),
-      fields: ['firstName', 'lastName', 'email', 'phone', 'position', 'customerId'],
+      fields: ['first_name', 'last_name', 'email', 'phone', 'position', 'customer_id'],
     },
     {
       title: i18n.t('shared.contact.k25'),

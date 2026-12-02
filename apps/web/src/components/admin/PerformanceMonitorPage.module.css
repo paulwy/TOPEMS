@@ -18,7 +18,7 @@
 .il4 {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .il5 {
@@ -28,7 +28,7 @@
 }
 
 .il6 {
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il7 {
@@ -38,7 +38,7 @@
 }
 
 .il8 {
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il9 {
@@ -48,7 +48,7 @@
 }
 
 .il10 {
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il11 {
@@ -58,7 +58,7 @@
 }
 
 .il12 {
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il13 {
@@ -70,7 +70,7 @@
 .il14 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .il15 {
@@ -81,14 +81,14 @@
 .il16 {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   max-height: 256px;
   overflow: auto;
   margin-top: 16px;
 }
 
 .il17 {
-  font-weight: 500px;
+  font-weight: 500;
   margin: 0;
 }
 
@@ -99,7 +99,7 @@
 .il19 {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--space-4);
   margin-bottom: 12px;
 }
 

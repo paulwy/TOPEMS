@@ -1,4 +1,5 @@
 import type { EntitySchema } from '@/schema-dsl';
+import { formatDateTimeCell } from '@/schema-dsl';
 import i18n from '@/i18n';
 import { localizedName } from '@/utils/i18n';
 import { masterDataSupplierCategoriesApi } from '@/api/master-data/supplierCategories';
@@ -10,7 +11,8 @@ export const supplierSchema: EntitySchema = {
   description: i18n.t('srm.supplier.k1'),
 
   api: {
-    module: 'mdm',
+    // 供应主数据实际挂在 /api/master-data/suppliers（不是 /api/mdm，后者 404）
+    module: 'master-data',
     resource: 'suppliers',
   },
 
@@ -185,6 +187,8 @@ export const supplierSchema: EntitySchema = {
       hideInForm: true,
       sortable: true,
       listWidth: 160,
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatDateTimeCell(row.created_at) || '-',
     },
     {
       name: 'updated_at',
@@ -194,6 +198,8 @@ export const supplierSchema: EntitySchema = {
       hideInForm: true,
       sortable: true,
       listWidth: 160,
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatDateTimeCell(row.updated_at) || '-',
     },
   ],
 

@@ -256,10 +256,21 @@ describe('EHS Module API Tests', () => {
       const data = {
         title: 'Test Issue',
         description: 'Safety issue description',
-        severity: 'high',
+        category: 'safety',
+        level: 'high',
+        source: 'inspection',
       };
       await safetyIssueApi.createSafetyIssue(data as unknown as CreateSafetyIssueRequest);
-      expect(apiClient.ehs.post).toHaveBeenCalledWith('/issues', data);
+      expect(apiClient.ehs.post).toHaveBeenCalledWith('/issues', {
+        hazard_no: undefined,
+        name: 'Test Issue',
+        category: 'safety',
+        level: 'high',
+        description: 'Safety issue description',
+        location: undefined,
+        status: undefined,
+        reported_by: undefined,
+      });
     });
 
     it('updateSafetyIssue should call PUT /issues/:id with data', async () => {

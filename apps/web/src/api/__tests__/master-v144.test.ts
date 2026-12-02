@@ -4,12 +4,13 @@ import {
   knowledgeGraphApi,
   semanticSearchApi,
   versioningApi,
-} from '../master';
+} from '../master-data';
 import apiClient from '../client';
 
 vi.mock('../client', () => ({
   default: {
-    master: {
+    // 2026-11-30：master 别名已移除，统一 masterData（clients['master-data']）
+    masterData: {
       get: vi.fn(),
       post: vi.fn(),
       put: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock('../client', () => ({
 }));
 
 describe('V144 masterData API bindings', () => {
-  const mockClient = apiClient.master as {
+  const mockClient = apiClient.masterData as {
     get: vi.Mock;
     post: vi.Mock;
     put: vi.Mock;

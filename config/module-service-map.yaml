@@ -1,0 +1,543 @@
+# 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
+# 生成器：scripts/generate-module-service-map.mjs --write
+# 生成日期：2026-12-02
+# 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
+#       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
+version: 1
+
+services:
+  - name: ai
+    group: erp
+    port: 8013
+    service_dir: ai
+    schemas: [ai, ai_service, public, shared]
+    api_prefixes: [/api/ai]
+    table_count: 236
+  - name: bi
+    group: analytics
+    port: 8060
+    service_dir: analytics
+    schemas: [bi, public, iam]
+    api_prefixes: [/api/bi]
+    table_count: 270
+  - name: communication
+    group: extension
+    port: 8084
+    service_dir: communication
+    schemas: [communication, public, iam]
+    api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
+    table_count: 261
+  - name: crm
+    group: collaboration
+    port: 8029
+    service_dir: crm
+    schemas: [crm, public, shared]
+    api_prefixes: [/api/crm]
+    table_count: 248
+  - name: ehs
+    group: quality-rd
+    port: 8052
+    service_dir: ehs
+    schemas: [public, ehs]
+    api_prefixes: [/api/ehs]
+    table_count: 285
+  - name: erp
+    group: erp
+    port: 8010
+    service_dir: erp
+    schemas: [erp, public, crm, finance, hrm, master_data]
+    api_prefixes: [/api/erp]
+    table_count: 511
+  - name: finance
+    group: erp
+    port: 8011
+    service_dir: finance
+    schemas: [finance, public, erp, hrm]
+    api_prefixes: [/api/finance]
+    table_count: 395
+  - name: gis
+    group: infrastructure
+    port: 8071
+    service_dir: gis
+    schemas: [gis, public]
+    api_prefixes: [/api/gis]
+    table_count: 245
+  - name: hrm
+    group: collaboration
+    port: 8020
+    service_dir: hrm
+    schemas: [hrm, public, shared, mobile, iam]
+    api_prefixes: [/api/hrm]
+    table_count: 311
+  - name: iam
+    group: core
+    port: 8000
+    service_dir: unified-core
+    schemas: [public, hrm]
+    api_prefixes: [/api/core/iam]
+    table_count: 252
+  - name: integration
+    group: infrastructure
+    port: 8072
+    service_dir: integration
+    schemas: [integration, public]
+    api_prefixes: [/api/integration]
+    table_count: 238
+  - name: lims
+    group: quality-rd
+    port: 8051
+    service_dir: lims
+    schemas: [lims, public]
+    api_prefixes: [/api/lims]
+    table_count: 271
+  - name: master-data
+    group: master-data
+    port: 8090
+    service_dir: master-data
+    schemas: [master_data, public, scm, srm]
+    api_prefixes: [/api/master-data]
+    table_count: 398
+  - name: mes
+    group: manufacturing
+    port: 8030
+    service_dir: mes
+    schemas: [mes, public, erp]
+    api_prefixes: [/api/mes]
+    table_count: 331
+  - name: mobile
+    group: infrastructure
+    port: 8070
+    service_dir: mobile
+    schemas: [mobile, public, iam]
+    api_prefixes: [/api/mobile]
+    table_count: 283
+  - name: monitor
+    group: infrastructure
+    port: 8095
+    service_dir: monitor
+    schemas: [public]
+    api_prefixes: [/api/monitor]
+    table_count: 225
+  - name: pdm
+    group: manufacturing
+    port: 8031
+    service_dir: pdm
+    schemas: [pdm, public]
+    api_prefixes: [/api/pdm]
+    table_count: 246
+  - name: plugin-registry
+    group: infrastructure
+    port: 8096
+    service_dir: plugin-registry
+    schemas: [core, public, iam]
+    api_prefixes: [/api/plugin]
+    table_count: 266
+  - name: pm
+    group: collaboration
+    port: 8023
+    service_dir: pm
+    schemas: [pm, public, shared]
+    api_prefixes: [/api/pm]
+    table_count: 248
+  - name: portal
+    group: analytics
+    port: 8063
+    service_dir: portal
+    schemas: [portal, public]
+    api_prefixes: [/api/portal]
+    table_count: 339
+  - name: qms
+    group: quality-rd
+    port: 8050
+    service_dir: qms
+    schemas: [qms, public]
+    api_prefixes: [/api/qms]
+    table_count: 259
+  - name: rd
+    group: quality-rd
+    port: 8053
+    service_dir: rd
+    schemas: [rs, public]
+    api_prefixes: [/api/rd]
+    table_count: 245
+  - name: scm
+    group: supply-chain
+    port: 8040
+    service_dir: scm
+    schemas: [scm, public, shared, master_data, wms, erp]
+    api_prefixes: [/api/scm]
+    table_count: 464
+  - name: search
+    group: extension
+    port: 8082
+    service_dir: search
+    schemas: [public, iam]
+    api_prefixes: [/api/search]
+    table_count: 250
+  - name: server
+    group: extension
+    port: 8099
+    service_dir: server
+    schemas: []
+    api_prefixes: []
+    table_count: 0
+  - name: srm
+    group: supply-chain
+    port: 8042
+    service_dir: srm
+    schemas: [srm, public, shared, master_data]
+    api_prefixes: [/api/srm]
+    table_count: 341
+  - name: ticket
+    group: extension
+    port: 8086
+    service_dir: ticket
+    schemas: [ticket, public]
+    api_prefixes: [/api/ticket]
+    table_count: 233
+  - name: tms
+    group: logistics
+    port: 8073
+    service_dir: tms
+    schemas: [tms, public, shared]
+    api_prefixes: [/api/tms]
+    table_count: 233
+  - name: unified-core
+    group: core
+    port: 8000
+    service_dir: unified-core
+    schemas: [public, hrm]
+    api_prefixes: [/api/core]
+    table_count: 252
+  - name: wms
+    group: supply-chain
+    port: 8041
+    service_dir: wms
+    schemas: [wms, public, shared]
+    api_prefixes: [/api/wms]
+    table_count: 260
+
+modules:
+  - name: admin
+    route_prefix: /admin
+    api_dirs: [admin, erp, finance, lims, migration, monitor, plugin, rd, system, tenant]
+    clients: [core, crm, erp, finance, lims, migration, monitor, rd]
+    api_prefixes: [/api/core, /api/core/api, /api/crm, /api/erp, /api/finance, /api/lims, /api/monitor, /api/rd]
+    services: [crm, erp, finance, lims, monitor, rd, unified-core]
+    schemas: [crm, erp, finance, hrm, lims, master_data, public, rs, shared]
+    primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.materials, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
+    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, budgets, bugs, builds, business-metrics, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, expense-approvals, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
+  - name: ai
+    route_prefix: /ai
+    api_dirs: [ai]
+    clients: [ai, core]
+    api_prefixes: [/api/ai, /api/core]
+    services: [ai, unified-core]
+    schemas: [ai, ai_service, hrm, public, shared]
+    primary_tables: [ai.documents, ai.vectors, hrm.vectors, ai.analysis_results, ai.document_chunks, ai.qa_history]
+    unmatched_resources: [agent, assistant, chat, code, complete, connectors, conversations, dify, dsh, generate, governance, knowledge, models, multimodal, prompts, recommendations, summarize, templates, validate, workflows]
+  - name: aps
+    route_prefix: /aps
+    api_dirs: [mes]
+    clients: [mes]
+    api_prefixes: [/api/mes]
+    services: [mes]
+    schemas: [erp, mes, public]
+    primary_tables: [mes.capacities, mes.demand_forecasts, mes.equipment_oee, mes.material_issues, mes.material_requirements, mes.material_returns, mes.process_flows, mes.process_routes, mes.production_lines, mes.shifts]
+    unmatched_resources: [cost, energy, kanban, maintenances, orders, processes, records, schedules, traceability, workstations]
+  - name: asset
+    route_prefix: /asset
+    api_dirs: [asset, erp]
+    clients: [erp]
+    api_prefixes: [/api/erp]
+    services: [erp]
+    schemas: [crm, erp, finance, hrm, master_data, public]
+    primary_tables: [crm.audit_logs, crm.customers, erp.assets, erp.audit_logs, erp.bank_accounts, erp.customers, erp.fixed_assets, hrm.audit_logs, crm.customer_finance, crm.customer_orders]
+    unmatched_resources: [erp-plugin, hr, master-data, master-data-refs, mdm-v49, production-orders, system]
+  - name: automation
+    route_prefix: /automation
+    api_dirs: [automation]
+    clients: [automation]
+    api_prefixes: [/api/core/automation]
+    services: [unified-core]
+    schemas: [hrm, public]
+    primary_tables: []
+    unmatched_resources: [designer, rules, runs, variables]
+  - name: bi
+    route_prefix: /bi
+    api_dirs: [bi, erp, gis]
+    clients: [bi, erp, gis]
+    api_prefixes: [/api/bi, /api/erp, /api/gis]
+    services: [bi, erp, gis]
+    schemas: [bi, crm, erp, finance, gis, hrm, iam, master_data, public]
+    primary_tables: [bi.audit_logs, crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, gis.business_locations, gis.devices, gis.factory_maps, gis.location_photos]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, device-tracks, drilldown, erp-plugin, fences, geojson, hr, laboratory, master-data, master-data-refs, mdm-v49, overview, production, production-orders, qms, quality, rs, schedules, srm, subscriptions, summary, sync-records, system, templates, visualization, widget, widgets, ws]
+  - name: crm
+    route_prefix: /crm
+    api_dirs: [crm, finance]
+    clients: [crm, finance]
+    api_prefixes: [/api/crm, /api/finance]
+    services: [crm, finance]
+    schemas: [crm, erp, finance, hrm, public, shared]
+    primary_tables: [crm.audit_logs, crm.contacts, crm.customers, crm.interactions, crm.opportunities, crm.returns, crm.tags, erp.audit_logs, erp.customers, erp.vouchers]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, customer-profiles, customer-scoring, expense-approvals, forecast, forecasting, income-statement, ledger, payment-records, payments, period, periods, receivables, recommendations, sagas, sales-collections, sales-funnel, segments, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+  - name: doc
+    route_prefix: /doc
+    api_dirs: [doc]
+    clients: [doc, file]
+    api_prefixes: [/api/core/doc, /api/core/file]
+    services: [unified-core]
+    schemas: [hrm, public]
+    primary_tables: []
+    unmatched_resources: [documents, folders, workspaces]
+  - name: ehs
+    route_prefix: /ehs
+    api_dirs: [ehs]
+    clients: [ehs]
+    api_prefixes: [/api/ehs]
+    services: [ehs]
+    schemas: [ehs, public]
+    primary_tables: [ehs.hazard_control_measures, ehs.hazard_risk_assessments]
+    unmatched_resources: [accidents, checks, dicts, drills, emergency-plans, environment, environmental-compliance, hazardous-materials, health-monitor, incidents, issues, occupational-diseases, occupational-health, plans, sync, sync-records, training]
+  - name: erp
+    route_prefix: /erp
+    api_dirs: [erp, finance, hrm, master-data, system]
+    clients: [core, crm, erp, finance, hrm]
+    api_prefixes: [/api/core, /api/crm, /api/erp, /api/finance, /api/hrm]
+    services: [crm, erp, finance, hrm, unified-core]
+    schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public, shared]
+    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.suppliers, erp.vouchers, finance.accounting_subjects, finance.expenses]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, erp-plugin, expense-approvals, forecasting, hr, income-statement, kg-v53, ledger, lineage-v52, master-data, master-data-refs, mdm-v49, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, payment-records, payments, payroll-slips, period, periods, production-orders, quality-v51, receivables, sagas, sales-collections, setup, supplier-categories, system, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+  - name: finance
+    route_prefix: /finance
+    api_dirs: [finance, hrm]
+    clients: [crm, finance, hrm]
+    api_prefixes: [/api/crm, /api/finance, /api/hrm]
+    services: [crm, finance, hrm]
+    schemas: [crm, erp, finance, hrm, iam, mobile, public, shared]
+    primary_tables: [crm.audit_logs, crm.contracts, crm.customers, erp.audit_logs, erp.customers, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables, finance.sales_invoices]
+    unmatched_resources: [approval-configs, audit-v52, aux-accounts, balance-sheet, budgets, cash-flow, collections, compliance-v51, counterparty, currencies, expense-approvals, forecasting, income-statement, ledger, payment-records, payments, payroll-slips, period, periods, receivables, sagas, sales-collections, setup, trial-balance, u8-import, voucher-generation-rules, voucher-templates]
+  - name: gis
+    route_prefix: /gis
+    api_dirs: [gis]
+    clients: [gis]
+    api_prefixes: [/api/gis]
+    services: [gis]
+    schemas: [gis, public]
+    primary_tables: [gis.business_locations, gis.devices, gis.factory_maps, gis.location_photos, gis.map_markers, gis.pipelines, gis.warehouse_locations, public.devices, gis.device_location_records, gis.device_locations]
+    unmatched_resources: [device-tracks, fences, geojson, ws]
+  - name: hrm
+    route_prefix: /hrm
+    api_dirs: [hrm, iam]
+    clients: [hrm, iam]
+    api_prefixes: [/api/core/iam, /api/hrm]
+    services: [hrm, iam]
+    schemas: [hrm, iam, mobile, public, shared]
+    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_items, hrm.payroll_runs]
+    unmatched_resources: [access-logs, payroll-slips, setup]
+  - name: iam
+    route_prefix: /iam
+    api_dirs: [hrm, iam]
+    clients: [hrm, iam]
+    api_prefixes: [/api/core/iam, /api/hrm]
+    services: [hrm, iam]
+    schemas: [hrm, iam, mobile, public, shared]
+    primary_tables: [hrm.audit_logs, hrm.candidates, hrm.companies, hrm.contracts, hrm.departments, hrm.employees, hrm.interviews, hrm.job_openings, hrm.payroll_items, hrm.payroll_runs]
+    unmatched_resources: [access-logs, payroll-slips, setup]
+  - name: im
+    route_prefix: /im
+    api_dirs: [im, mail]
+    clients: [im, mail]
+    api_prefixes: [/api/communication/im, /api/communication/mail]
+    services: [communication]
+    schemas: [communication, iam, public]
+    primary_tables: []
+    unmatched_resources: [emails, messages, notifications, online-status, project-groups, rooms]
+  - name: integration
+    route_prefix: /integration
+    api_dirs: [integration]
+    clients: [integration]
+    api_prefixes: [/api/integration]
+    services: [integration]
+    schemas: [integration, public]
+    primary_tables: [integration.conversion_rules, public.conversion_rules, integration.erp_connections, integration.erp_mappings, integration.lims_qms_sync, integration.mes_erp_sync, integration.mes_erp_sync_logs, integration.mes_qms_sync, integration.wms_scm_sync]
+    unmatched_resources: [endpoints, events, rules, sync, sync-stats]
+  - name: lims
+    route_prefix: /lims
+    api_dirs: [lims]
+    clients: [lims]
+    api_prefixes: [/api/lims]
+    services: [lims]
+    schemas: [lims, public]
+    primary_tables: [lims.audit_logs, lims.instruments, lims.reagents, lims.samples, lims.instrument_calibrations, lims.maintenance_records, lims.reagent_usages]
+    unmatched_resources: [analytes, barcodes, collection-tasks, instrument-data, lifecycle-stages, method-categories, method-validations, parse-rules, print-config, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, records, rfid-tags, sync, sync-records, tasks, test-methods, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources]
+  - name: master
+    route_prefix: /master
+    api_dirs: [master-data, unified-core]
+    clients: [core]
+    api_prefixes: [/api/core]
+    services: [unified-core]
+    schemas: [hrm, public]
+    primary_tables: [public.schema_registry, public.tenants]
+    unmatched_resources: [automation, doc, flow, iam, kg-v53, lineage-v52, mdm, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v60, mdm-v66, menu, menus, quality-v51, subscriptions, supplier-categories, suppliers, system]
+  - name: mes
+    route_prefix: /mes
+    api_dirs: [mes]
+    clients: [mes]
+    api_prefixes: [/api/mes]
+    services: [mes]
+    schemas: [erp, mes, public]
+    primary_tables: [mes.capacities, mes.demand_forecasts, mes.equipment_oee, mes.material_issues, mes.material_requirements, mes.material_returns, mes.process_flows, mes.process_routes, mes.production_lines, mes.shifts]
+    unmatched_resources: [cost, energy, kanban, maintenances, orders, processes, records, schedules, traceability, workstations]
+  - name: mobile
+    route_prefix: /mobile
+    api_dirs: [mobile, notification, workflow]
+    clients: [mail, mobile, notification, workflow]
+    api_prefixes: [/api/communication/mail, /api/communication/notification, /api/core/flow, /api/mobile]
+    services: [communication, mobile, unified-core]
+    schemas: [communication, hrm, iam, mobile, public]
+    primary_tables: [mobile.devices, mobile.push_config, mobile.shortcuts, public.approvals, public.devices, public.shortcuts, iam.users, hrm.attendance_records, hrm.performance_goals, hrm.performance_reviews]
+    unmatched_resources: [approval-tasks, categories, delegates, form-definitions, form-instances, history, instances, monitor, notification, notification-templates, notifications, records, rules, tasks, templates, variables, workflows]
+  - name: monitor
+    route_prefix: /monitor
+    api_dirs: [monitor]
+    clients: [monitor]
+    api_prefixes: [/api/monitor]
+    services: [monitor]
+    schemas: [public]
+    primary_tables: [public.alerts, public.reports]
+    unmatched_resources: [business-metrics, performance, plugins, rules, slos, suppression, templates, thresholds]
+  - name: notification
+    route_prefix: /notification
+    api_dirs: [notification]
+    clients: [mail, notification]
+    api_prefixes: [/api/communication/mail, /api/communication/notification]
+    services: [communication]
+    schemas: [communication, iam, public]
+    primary_tables: []
+    unmatched_resources: [notification, notification-templates, notifications, push-config]
+  - name: oa
+    route_prefix: /oa
+    api_dirs: [erp, mobile]
+    clients: [erp, mobile]
+    api_prefixes: [/api/erp, /api/mobile]
+    services: [erp, mobile]
+    schemas: [crm, erp, finance, hrm, iam, master_data, mobile, public]
+    primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, hrm.audit_logs, mobile.devices, mobile.shortcuts, public.approvals, public.devices]
+    unmatched_resources: [erp-plugin, hr, master-data, master-data-refs, mdm-v49, production-orders, system]
+  - name: pdm
+    route_prefix: /pdm
+    api_dirs: [pdm]
+    clients: [pdm]
+    api_prefixes: [/api/pdm]
+    services: [pdm]
+    schemas: [pdm, public]
+    primary_tables: []
+    unmatched_resources: [bom-compare, bom-items, bom-versions, change-notices, configurations, documents, drawings, materials, production-batches, production-formulas, production-processes, production-statistics, production-steps, products, projects, versions, workflow-instances, workflows]
+  - name: plugin
+    route_prefix: /plugin
+    api_dirs: [plugin]
+    clients: []
+    api_prefixes: []
+    services: []
+    schemas: []
+    primary_tables: []
+    unmatched_resources: [marketplace, navigation-config, plugins]
+  - name: pm
+    route_prefix: /pm
+    api_dirs: [pm]
+    clients: [pm]
+    api_prefixes: [/api/pm]
+    services: [pm]
+    schemas: [pm, public, shared]
+    primary_tables: [pm.acceptance_plans, pm.budgets, pm.contracts, pm.documents, pm.projects, pm.quality_checks, pm.risks, pm.settlements, public.report_templates, public.reports]
+    unmatched_resources: [acceptance-items, acceptance-records, contract-templates, defects, folders, notification-settings, notification-types, service-integrations, settlement-items]
+  - name: qms
+    route_prefix: /qms
+    api_dirs: [qms]
+    clients: [qms]
+    api_prefixes: [/api/qms]
+    services: [qms]
+    schemas: [public, qms]
+    primary_tables: []
+    unmatched_resources: [actions, alert-messages, alert-rules, apqp, audit-findings, audit-plans, audit-tasks, checks, defect-records, eightd, fmea, fmea-items, inspection-items, inspection-plans, issues, quality-costs, quality-dashboard, quality-tasks, sampling-plans, spc, standards, sync, sync-records]
+  - name: rd
+    route_prefix: /rd
+    api_dirs: [rd]
+    clients: [erp, rd]
+    api_prefixes: [/api/erp, /api/rd]
+    services: [erp, rd]
+    schemas: [crm, erp, finance, hrm, master_data, public, rs]
+    primary_tables: [crm.audit_logs, erp.audit_logs, erp.materials, hrm.audit_logs, master_data.materials, rs.audit_logs, rs.change_orders, rs.change_requests, rs.experiments, rs.formulas]
+    unmatched_resources: [batch-trace, bugs, builds, deploys, entities, members, milestones, phases, tests]
+  - name: report
+    route_prefix: /report
+    api_dirs: [bi, template]
+    clients: [bi, doc]
+    api_prefixes: [/api/bi, /api/core/doc]
+    services: [bi, unified-core]
+    schemas: [bi, hrm, iam, public]
+    primary_tables: [public.reports, bi.report_execution_records, bi.report_schedules, bi.report_subscriptions, bi.report_templates, bi.reports, iam.ehs_dashboard_snapshots, iam.lims_dashboard_snapshots, iam.pdm_dashboard_snapshots, iam.permission_audit_logs]
+    unmatched_resources: [annotations, comparison-analysis, data-sources, datasets, development, drilldown, laboratory, overview, production, qms, quality, rs, schedules, srm, subscriptions, summary, sync-records, templates, visualization, widget, widgets]
+  - name: scm
+    route_prefix: /scm
+    api_dirs: [master-data, scm]
+    clients: [scm]
+    api_prefixes: [/api/scm]
+    services: [scm]
+    schemas: [erp, master_data, public, scm, shared, wms]
+    primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+  - name: srm
+    route_prefix: /srm
+    api_dirs: [master-data, srm]
+    clients: [srm]
+    api_prefixes: [/api/srm]
+    services: [srm]
+    schemas: [master_data, public, shared, srm]
+    primary_tables: [master_data.schema_registry, public.schema_registry, srm.biddings, srm.bids, srm.inquiries, srm.purchase_orders, srm.quotations, srm.scoring_dimensions, srm.tenders, master_data.mdm_v60_lineage_edges]
+    unmatched_resources: [bid-comparisons, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, performance, quality-v51, supplier-portal]
+  - name: ticket
+    route_prefix: /ticket
+    api_dirs: [ticket]
+    clients: [ticket]
+    api_prefixes: [/api/ticket]
+    services: [ticket]
+    schemas: [public, ticket]
+    primary_tables: [ticket.ticket_attachments, ticket.ticket_automation_rules, ticket.ticket_knowledge_articles]
+    unmatched_resources: [automation-rules, feedbacks, knowledge-articles, sla-policies, ticket-tags, workflows]
+  - name: tms
+    route_prefix: /tms
+    api_dirs: [tms]
+    clients: [tms]
+    api_prefixes: [/api/tms]
+    services: [tms]
+    schemas: [public, shared, tms]
+    primary_tables: [tms.carriers, tms.drivers]
+    unmatched_resources: [assignments, freight, routes, shipments, vehicles]
+  - name: wms
+    route_prefix: /wms
+    api_dirs: [master-data, scm, wms]
+    clients: [scm, wms]
+    api_prefixes: [/api/scm, /api/wms]
+    services: [scm, wms]
+    schemas: [erp, master_data, public, scm, shared, wms]
+    primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.alerts, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+  - name: workflow
+    route_prefix: /workflow
+    api_dirs: [workflow]
+    clients: [workflow]
+    api_prefixes: [/api/core/flow]
+    services: [unified-core]
+    schemas: [hrm, public]
+    primary_tables: [public.approvals, hrm.performance_goals, hrm.performance_reviews]
+    unmatched_resources: [approval-tasks, categories, delegates, form-definitions, form-instances, history, instances, monitor, records, rules, tasks, templates, variables, workflows]
+
+# 兼容/合并关系（人工确认的部分，生成器不会改）
+compat:
+  - { alias: master, target: master-data, note: "runtime.ts 保留的历史别名，路径同为 /api/master-data" }
+  - { alias: workflow, target: flow, note: "runtime.ts 保留的历史别名，路径同为 /api/core/flow" }
+  - { alias: aps, target: mes, note: "aps 无独立服务，前缀 /api/mes" }
+  - { alias: bi, target: analytics, note: "svc 目录名 analytics，路由前缀 /api/bi" }
+  - { alias: plugin-registry, target: plugin-registry, note: "服务名带连字符，前缀 /api/plugin" }

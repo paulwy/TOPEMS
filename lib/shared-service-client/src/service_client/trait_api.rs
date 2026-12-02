@@ -114,6 +114,15 @@ impl<T: ServiceApi> TypedServiceClient<T> {
                 return Self::new(api, url);
             }
         }
+        // 模块化单体：未单独配置上游地址时，统一指向 topems-server 聚合入口，
+        // 否则会回落到各服务历史默认端口（如 hrm 8020），指向一个可能还活着的
+        // 旧独立服务进程，行为随机器状态漂移。独立部署下该 env 不存在，行为不变。
+        if let Ok(url) = std::env::var("MONOLITH_SERVICE_URL") {
+            let url = url.trim();
+            if !url.is_empty() {
+                return Self::new(api, url);
+            }
+        }
         let url = api.fallback_url();
         Self::new(api, url)
     }
@@ -229,7 +238,29 @@ impl<T: ServiceApi> TypedServiceClient<T> {
     // ============ 通用 HTTP 方法 ============
 
     /// GET 请求，直接反序列化为 `R`。
+    /// GET 请求并反序列化为 `R`，**自动拆一层平台统一信封**
+    /// （`{code, success, message, data}` → `data`）。
+    ///
+    /// 背景：`BaseServiceClient::get` 返回原始 JSON。多数上游接口都套
+    /// `ApiResponse` 信封，直接反序列化成领域结构会拿到一个只有
+    /// `code/success/message/data` 的空壳——字段全 none、列表全空，
+    /// 且不报错（IAM 用户、Notification 未读、Monitor 健康数都栽在这里）。
+    ///
+    /// 口径：
+    /// - 响应不是信封（无 `code`+`success` 或没有 `data` 键）→ 原样返回；
+    /// - 是信封且成功（`code == 200` 且 `success == true`）→ 返回 `data`；
+    /// - 是信封但失败 → 保持原样返回并 warn（保持旧行为可观测性，不改变错误面）。
+    ///
+    /// 需要原始信封的调用方用 [`Self::get_raw`]。
     pub async fn get<R: DeserializeOwned>(&self, path: &str) -> ServiceClientResult<R> {
+        let value: serde_json::Value = self.inner.get(path).await?;
+        let payload = unwrap_platform_envelope(value, path);
+        serde_json::from_value(payload).map_err(TopemsError::from)
+    }
+
+    /// GET 请求，返回**未拆信封**的原始 JSON（需要读 `code` / `success` /
+    /// 分页 `data.total` 等信封层字段时使用）。
+    pub async fn get_raw(&self, path: &str) -> ServiceClientResult<serde_json::Value> {
         self.inner.get(path).await
     }
 
@@ -292,7 +323,8 @@ impl<T: ServiceApi> TypedServiceClient<T> {
             .ok_or_else(|| TopemsError::Config("API response missing `data` field".into()))
     }
 
-    /// GET 请求并解包分页列表：优先取 `data.items`，兼容 `data.orders` 与 `data` 直接为数组的形态。
+    /// GET 请求并解包分页列表：优先取 `data.items`，兼容 `data.orders` / `data.warehouses` /
+    /// `data.users` / `data.notifications` 与 `data` 直接为数组的形态。
     pub async fn get_items<R: DeserializeOwned>(&self, path: &str) -> ServiceClientResult<Vec<R>> {
         let resp: ApiResponse<serde_json::Value> = self.inner.get(path).await?;
         let data = resp
@@ -301,10 +333,47 @@ impl<T: ServiceApi> TypedServiceClient<T> {
         let arr = if let Some(a) = data.as_array() {
             a.clone()
         } else {
-            ["items", "orders"]
-                .iter()
-                .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
-                .unwrap_or_default()
+            // 候选键覆盖平台各服务的分页命名；找不到时不静默吞成空数组，
+            // 打一条 warn 并把 data 的键带出来，避免「接口返回 200、列表恒空」无从排查。
+            // 先按已知分页键找；再退一步取 `data` 里**第一个数组字段**——
+            // 各服务列表键命名并不统一（swagger 里已见 stock_takes / equipments /
+            // reports / vouchers ...），逐个补键必然漏，取首个数组最稳。
+            let found = [
+                "items",
+                "orders",
+                "warehouses",
+                "users",
+                "notifications",
+                "list",
+                "records",
+                "rows",
+                "data",
+            ]
+            .iter()
+            .find_map(|k| data.get(k).and_then(|v| v.as_array()).cloned())
+            .or_else(|| {
+                data.as_object().and_then(|o| {
+                    o.values()
+                        .find(|v| v.is_array())
+                        .and_then(|v| v.as_array())
+                        .cloned()
+                })
+            });
+            match found {
+                Some(a) => a,
+                None => {
+                    let keys: Vec<String> = data
+                        .as_object()
+                        .map(|o| o.keys().cloned().collect())
+                        .unwrap_or_default();
+                    tracing::warn!(
+                        path = path,
+                        data_keys = ?keys,
+                        "get_items：响应 data 内既非数组也无已知列表键，已按空列表返回（请核对上游分页字段名）"
+                    );
+                    Vec::new()
+                }
+            }
         };
         arr.into_iter()
             .map(|v| serde_json::from_value::<R>(v).map_err(TopemsError::from))
@@ -433,6 +502,47 @@ macro_rules! define_service_api {
     ($api_name:ident, $service_name:expr, $port:expr) => {
         $crate::define_service_api!($api_name, $service_name, $port, None, "/api/v1");
     };
+}
+
+/// 平台统一信封拆解：`{code, success, message, data}` → `data`。
+///
+/// 非信封原样返回；信封但失败原样返回并告警（不新增错误面）。
+fn unwrap_platform_envelope(value: serde_json::Value, path: &str) -> serde_json::Value {
+    let Some(obj) = value.as_object() else {
+        return value;
+    };
+    if !obj.contains_key("code") || !obj.contains_key("success") {
+        return value;
+    }
+    let code_ok = obj
+        .get("code")
+        .and_then(serde_json::Value::as_i64)
+        .is_none_or(|c| c == 200);
+    let success_ok = obj
+        .get("success")
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(true);
+    match obj.get("data") {
+        Some(data) if code_ok && success_ok => data.clone(),
+        Some(_) => {
+            let code = obj
+                .get("code")
+                .and_then(serde_json::Value::as_i64)
+                .unwrap_or(0);
+            let message = obj
+                .get("message")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            tracing::warn!(
+                path = path,
+                code = code,
+                message = message,
+                "上游返回失败信封，按原样透传（调用方需自行判断）"
+            );
+            value
+        }
+        None => value,
+    }
 }
 
 #[cfg(test)]

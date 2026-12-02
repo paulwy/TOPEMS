@@ -2446,7 +2446,7 @@
         "title": "Title"
       },
       "title": "Title",
-      "subtitle": "Subtitle"
+      "subtitle": "R&D projects, documents and experiments overview"
     },
     "common": {
       "vs_last_period": "Label"
@@ -2575,7 +2575,7 @@
   "rd.dashboard_page.quick_action.write_test_case": "Label",
   "rd.dashboard_page.quick_action.release_new_version": "Label",
   "rd.dashboard_page.title": "Title",
-  "rd.dashboard_page.subtitle": "Subtitle",
+  "rd.dashboard_page.subtitle": "R&D projects, documents and experiments overview",
   "rd.dashboard_page.quick_action.title": "Title",
   "rd.material_list_page.error.import_failed": "Importfailed",
   "rd.material_list_page.notification.import_success_title": "Title",
@@ -2693,5 +2693,16 @@
   "rd.nav.rd-milestone_desc": "Milestones",
   "rd.nav.rd-doc_desc": "Documents",
   "rd.nav.rd-report_desc": "Reports",
-  "rd.nav.rd-settings_desc": "Settings"
+  "rd.nav.rd-settings_desc": "Settings",
+  "rd.rs_overview_page.builds_total": "Total builds",
+  "rd.rs_overview_page.bug_severity": "Bug severity",
+  "rd.rs_overview_page.status_unknown": "Unknown",
+  "rd.project.type_rd": "R&D Project",
+  "rd.project.type_production": "Production Project",
+  "rd.project.type_design": "Design Project",
+  "rd.project.type_construction": "Construction Project",
+  "rd.project.type_service": "Service Project",
+  "rd.material.status_active": "Enabled",
+  "rd.material.status_inactive": "Disabled",
+  "rd.material.status_discontinued": "Discontinued"
 }

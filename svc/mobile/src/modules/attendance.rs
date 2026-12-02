@@ -240,6 +240,17 @@ pub async fn list_attendance_records(
 }
 
 /// 今日考勤（前端 GET /attendance/today → HRM 考勤记录按日期过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/today",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_today_attendance(
     State(auth_state): State<AuthState>,
     State(client): State<TypedServiceClient<HrmApi>>,
@@ -301,6 +312,17 @@ pub async fn get_today_attendance(
 // ===== 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 考勤统计（前端 GET /attendance/statistics → HRM 统计，上游未接入时降级空统计）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:attendance:read"])),
+    path = "/api/mobile/attendance/statistics",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_attendance_statistics(
     State(_auth_state): State<AuthState>,
     State(_client): State<TypedServiceClient<HrmApi>>,
@@ -332,6 +354,17 @@ pub async fn get_attendance_statistics(
 }
 
 /// 班次列表（前端 GET /attendance/shifts → HRM 班次，上游未接入时降级空列表）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:attendance:read"])),
+    path = "/api/mobile/attendance/shifts",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_attendance_shifts(
     State(_auth_state): State<AuthState>,
     State(_client): State<TypedServiceClient<HrmApi>>,
@@ -356,6 +389,17 @@ pub async fn list_attendance_shifts(
 }
 
 /// 考勤记录详情（前端 GET /attendance/{id} → HRM 记录按 id 过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_attendance_record_by_id(
     State(auth_state): State<AuthState>,
     State(client): State<TypedServiceClient<HrmApi>>,
@@ -430,6 +474,17 @@ pub async fn create_attendance_record(
 }
 
 /// 更新考勤记录（前端 PUT /attendance/{id} → 占位兜底）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/attendance/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_attendance_record(
     State(auth_state): State<AuthState>,
     headers: HeaderMap,
@@ -455,6 +510,17 @@ pub async fn update_attendance_record(
 }
 
 /// 删除考勤记录（前端 DELETE /attendance/{id} → 占位兜底）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/attendance/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_attendance_record(
     State(auth_state): State<AuthState>,
     headers: HeaderMap,
@@ -635,6 +701,18 @@ pub async fn list_leave_applications(
     }
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/attendance/leaves",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn apply_leave(
     State(auth_state): State<AuthState>,
     State(client): State<TypedServiceClient<HrmApi>>,

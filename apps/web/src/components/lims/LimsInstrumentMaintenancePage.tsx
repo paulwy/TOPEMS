@@ -44,8 +44,9 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   const apiAdapter: CrudApiAdapter<MaintenanceRecord> = useMemo(
     () => ({
       list: async () => {
-        if (!id) return { data: [], total: 0 };
-        const res = await limsApi.listMaintenanceByInstrument(id);
+        // 该页挂在独立路由 /lims/instrument-maintenance（无 :id），
+        // 原先只有 /instruments/{id}/maintenance 导致列表恒空、新建必抛错
+        const res = await limsApi.listMaintenance(id ? { instrument_id: id } : {});
         if (res.success && res.data) {
           const data = Array.isArray(res.data)
             ? res.data
@@ -55,11 +56,14 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
         return { data: [], total: 0 };
       },
       create: async (data) => {
-        if (!id) throw new Error(i18n.t('lims.lims_instrument_maintenance_page.id_0'));
-        const res = await limsApi.createMaintenance({
+        const payload = {
           ...data,
-          instrument_id: id,
-        } as unknown as CreateMaintenanceRecordRequest);
+          instrument_id: (data as { instrument_id?: string }).instrument_id || id,
+        } as unknown as CreateMaintenanceRecordRequest;
+        if (!payload.instrument_id) {
+          throw new Error(i18n.t('lims.lims_instrument_maintenance_page.id_0'));
+        }
+        const res = await limsApi.createMaintenance(payload);
         if (!res.success || !res.data) {
           throw new Error(res.message || i18n.t('lims.lims_instrument_maintenance_page.k1'));
         }
@@ -87,13 +91,13 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
   const getStatusBadge = (status: string) => {
     const statusMap: Record<string, { bg: string; color: string; label: string }> = {
       normal: {
-        bg: 'success.lighter',
-        color: 'success.dark',
+        bg: 'success.50',
+        color: 'success.700',
         label: i18n.t('lims.lims_instrument_maintenance_page.k4'),
       },
       in_use: {
-        bg: 'success.lighter',
-        color: 'success.dark',
+        bg: 'success.50',
+        color: 'success.700',
         label: i18n.t('lims.lims_instrument_maintenance_page.k5'),
       },
       calibration: {
@@ -103,17 +107,17 @@ const LimsInstrumentMaintenancePage: React.FC = () => {
       },
       calibrated: {
         bg: 'info.100',
-        color: 'info.dark',
+        color: 'info.700',
         label: i18n.t('lims.lims_instrument_maintenance_page.k7'),
       },
       maintenance: {
-        bg: 'error.lighter',
-        color: 'error.dark',
+        bg: 'error.50',
+        color: 'error.700',
         label: i18n.t('lims.lims_instrument_maintenance_page.k8'),
       },
       under_maintenance: {
-        bg: 'warning.light',
-        color: 'warning.dark',
+        bg: 'warning.50',
+        color: 'warning.700',
         label: i18n.t('lims.lims_instrument_maintenance_page.k9'),
       },
       disabled: {
@@ -327,7 +331,7 @@ const MaintenanceStatsCard: React.FC = () => {
         >
           <Box
             component={DollarSign}
-            sx={{ fontSize: 20, color: 'success.dark' }}
+            sx={{ fontSize: 20, color: 'success.700' }}
           />
           {i18n.t('pages.lims_instrument_maintenance_page.k9')}
         </Typography>
@@ -338,19 +342,19 @@ const MaintenanceStatsCard: React.FC = () => {
             sx={{
               textAlign: 'center',
               p: 2,
-              bgcolor: 'success.light',
+              bgcolor: 'success.50',
               borderRadius: 1,
             }}
           >
             <Typography
               variant='body2'
-              color='success.dark'
+              color='success.700'
             >
               {i18n.t('pages.lims_instrument_maintenance_page.k10')}
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'success.dark' }}
+              sx={{ fontWeight: 700, color: 'success.700' }}
             >
               -
             </Typography>
@@ -365,13 +369,13 @@ const MaintenanceStatsCard: React.FC = () => {
           >
             <Typography
               variant='body2'
-              color='primary.dark'
+              color='primary.700'
             >
               {i18n.t('pages.lims_instrument_maintenance_page.k11')}
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'primary.dark' }}
+              sx={{ fontWeight: 700, color: 'primary.700' }}
             >
               ¥-
             </Typography>
@@ -386,13 +390,13 @@ const MaintenanceStatsCard: React.FC = () => {
           >
             <Typography
               variant='body2'
-              color='info.dark'
+              color='info.700'
             >
               {i18n.t('pages.lims_instrument_maintenance_page.k12')}
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'info.dark' }}
+              sx={{ fontWeight: 700, color: 'info.700' }}
             >
               -
             </Typography>
@@ -407,13 +411,13 @@ const MaintenanceStatsCard: React.FC = () => {
           >
             <Typography
               variant='body2'
-              color='warning.dark'
+              color='warning.700'
             >
               {i18n.t('pages.lims_instrument_maintenance_page.k13')}
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'warning.dark' }}
+              sx={{ fontWeight: 700, color: 'warning.700' }}
             >
               -
             </Typography>

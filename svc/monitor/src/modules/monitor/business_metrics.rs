@@ -19,6 +19,8 @@ use prometheus::{GaugeVec, Opts};
 use std::sync::OnceLock;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 // ==================== Prometheus 业务指标注册 ====================
@@ -196,402 +198,6 @@ pub struct BusinessMetricRequest {
 
 // ==================== 辅助函数 ====================
 
-fn seed_business_metrics(tenant_id: Uuid) -> Vec<BusinessMetric> {
-    vec![
-        // 销售
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "订单总数".to_string(),
-            code: "order_total".to_string(),
-            category: "sales".to_string(),
-            unit: "单".to_string(),
-            current_value: 1289.0,
-            target_value: Some(1500.0),
-            previous_value: Some(1102.0),
-            change_percent: Some(16.97),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-crm".to_string()),
-            description: Some("当日累计订单数量".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "订单转化率".to_string(),
-            code: "order_conversion_rate".to_string(),
-            category: "sales".to_string(),
-            unit: "%".to_string(),
-            current_value: 32.5,
-            target_value: Some(35.0),
-            previous_value: Some(30.2),
-            change_percent: Some(7.62),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-crm".to_string()),
-            description: Some("订单转化率 = 订单数 / 线索数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "新增客户数".to_string(),
-            code: "new_customers".to_string(),
-            category: "sales".to_string(),
-            unit: "个".to_string(),
-            current_value: 248.0,
-            target_value: Some(300.0),
-            previous_value: Some(210.0),
-            change_percent: Some(18.10),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-crm".to_string()),
-            description: Some("本月新增签约客户数量".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "销售回款率".to_string(),
-            code: "sales_collection_rate".to_string(),
-            category: "sales".to_string(),
-            unit: "%".to_string(),
-            current_value: 78.5,
-            target_value: Some(85.0),
-            previous_value: Some(80.2),
-            change_percent: Some(-2.12),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-crm".to_string()),
-            description: Some("当月回款金额 / 当月应收金额".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 生产
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "生产完成率".to_string(),
-            code: "production_completion_rate".to_string(),
-            category: "production".to_string(),
-            unit: "%".to_string(),
-            current_value: 88.4,
-            target_value: Some(95.0),
-            previous_value: Some(85.7),
-            change_percent: Some(3.15),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-mes".to_string()),
-            description: Some("生产订单按时完成比例".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "OEE 综合效率".to_string(),
-            code: "oee".to_string(),
-            category: "production".to_string(),
-            unit: "%".to_string(),
-            current_value: 76.8,
-            target_value: Some(80.0),
-            previous_value: Some(74.5),
-            change_percent: Some(3.09),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-mes".to_string()),
-            description: Some("设备综合效率 = 时间开动率 × 性能开动率 × 合格品率".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "在制品数量".to_string(),
-            code: "wip_count".to_string(),
-            category: "production".to_string(),
-            unit: "件".to_string(),
-            current_value: 3240.0,
-            target_value: Some(3000.0),
-            previous_value: Some(2900.0),
-            change_percent: Some(11.72),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-mes".to_string()),
-            description: Some("当前生产线在制品总量".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "设备故障率".to_string(),
-            code: "equipment_failure_rate".to_string(),
-            category: "production".to_string(),
-            unit: "%".to_string(),
-            current_value: 2.8,
-            target_value: Some(3.0),
-            previous_value: Some(3.5),
-            change_percent: Some(-20.0),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-mes".to_string()),
-            description: Some("故障停机时间 / 计划运行时间".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 库存
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "库存周转率".to_string(),
-            code: "inventory_turnover".to_string(),
-            category: "inventory".to_string(),
-            unit: "次".to_string(),
-            current_value: 4.2,
-            target_value: Some(5.0),
-            previous_value: Some(4.5),
-            change_percent: Some(-6.67),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-wms".to_string()),
-            description: Some("单位时间库存周转次数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "库存金额".to_string(),
-            code: "inventory_amount".to_string(),
-            category: "inventory".to_string(),
-            unit: "元".to_string(),
-            current_value: 12_580_000.0,
-            target_value: Some(12_000_000.0),
-            previous_value: Some(11_500_000.0),
-            change_percent: Some(9.39),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-wms".to_string()),
-            description: Some("当前库存商品总价值".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "缺货率".to_string(),
-            code: "stockout_rate".to_string(),
-            category: "inventory".to_string(),
-            unit: "%".to_string(),
-            current_value: 1.2,
-            target_value: Some(2.0),
-            previous_value: Some(1.5),
-            change_percent: Some(-20.0),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-wms".to_string()),
-            description: Some("缺货 SKU 数 / 总 SKU 数".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 财务
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "应收账款周转天数".to_string(),
-            code: "ar_days".to_string(),
-            category: "finance".to_string(),
-            unit: "天".to_string(),
-            current_value: 45.0,
-            target_value: Some(40.0),
-            previous_value: Some(48.0),
-            change_percent: Some(-6.25),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-finance".to_string()),
-            description: Some("应收账款平均回款天数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "应付账款周转天数".to_string(),
-            code: "ap_days".to_string(),
-            category: "finance".to_string(),
-            unit: "天".to_string(),
-            current_value: 38.0,
-            target_value: Some(45.0),
-            previous_value: Some(35.0),
-            change_percent: Some(8.57),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-finance".to_string()),
-            description: Some("应付账款平均付款天数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "营业收入".to_string(),
-            code: "revenue".to_string(),
-            category: "finance".to_string(),
-            unit: "元".to_string(),
-            current_value: 12_580_000.0,
-            target_value: Some(15_000_000.0),
-            previous_value: Some(11_200_000.0),
-            change_percent: Some(12.32),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-finance".to_string()),
-            description: Some("本月累计营业收入".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "经营现金流".to_string(),
-            code: "operating_cash_flow".to_string(),
-            category: "finance".to_string(),
-            unit: "元".to_string(),
-            current_value: 2_340_000.0,
-            target_value: Some(3_000_000.0),
-            previous_value: Some(2_800_000.0),
-            change_percent: Some(-16.43),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-finance".to_string()),
-            description: Some("经营活动产生的现金流量净额".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 人力
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "员工出勤率".to_string(),
-            code: "attendance_rate".to_string(),
-            category: "hr".to_string(),
-            unit: "%".to_string(),
-            current_value: 96.8,
-            target_value: Some(95.0),
-            previous_value: Some(95.5),
-            change_percent: Some(1.36),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-hrm".to_string()),
-            description: Some("当月员工平均出勤率".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "人均产值".to_string(),
-            code: "revenue_per_employee".to_string(),
-            category: "hr".to_string(),
-            unit: "元".to_string(),
-            current_value: 85_640.0,
-            target_value: Some(100_000.0),
-            previous_value: Some(82_000.0),
-            change_percent: Some(4.44),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-hrm".to_string()),
-            description: Some("营业收入 / 在职员工数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "员工离职率".to_string(),
-            code: "turnover_rate".to_string(),
-            category: "hr".to_string(),
-            unit: "%".to_string(),
-            current_value: 3.2,
-            target_value: Some(5.0),
-            previous_value: Some(4.8),
-            change_percent: Some(-33.33),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-hrm".to_string()),
-            description: Some("当月离职人数 / 月初在职人数".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 采购
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "采购及时率".to_string(),
-            code: "purchase_on_time_rate".to_string(),
-            category: "procurement".to_string(),
-            unit: "%".to_string(),
-            current_value: 92.3,
-            target_value: Some(95.0),
-            previous_value: Some(91.8),
-            change_percent: Some(0.54),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-scm".to_string()),
-            description: Some("采购订单按时到货比例".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "采购成本节约率".to_string(),
-            code: "procurement_savings_rate".to_string(),
-            category: "procurement".to_string(),
-            unit: "%".to_string(),
-            current_value: 4.5,
-            target_value: Some(5.0),
-            previous_value: Some(4.2),
-            change_percent: Some(7.14),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-scm".to_string()),
-            description: Some("节约金额 / 预算金额".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "供应商合格率".to_string(),
-            code: "supplier_pass_rate".to_string(),
-            category: "procurement".to_string(),
-            unit: "%".to_string(),
-            current_value: 94.8,
-            target_value: Some(95.0),
-            previous_value: Some(93.5),
-            change_percent: Some(1.39),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-scm".to_string()),
-            description: Some("来料合格批次 / 来料总批次".to_string()),
-            last_updated: Utc::now(),
-        },
-        // 质量
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "质量一次合格率".to_string(),
-            code: "fpq_rate".to_string(),
-            category: "quality".to_string(),
-            unit: "%".to_string(),
-            current_value: 97.6,
-            target_value: Some(98.0),
-            previous_value: Some(96.9),
-            change_percent: Some(0.72),
-            trend_direction: "up".to_string(),
-            service_name: Some("topems-qms".to_string()),
-            description: Some("产品一次通过质量检验的比例".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "客户投诉率".to_string(),
-            code: "customer_complaint_rate".to_string(),
-            category: "quality".to_string(),
-            unit: "%".to_string(),
-            current_value: 0.8,
-            target_value: Some(1.0),
-            previous_value: Some(1.2),
-            change_percent: Some(-33.33),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-qms".to_string()),
-            description: Some("客户投诉订单数 / 总订单数".to_string()),
-            last_updated: Utc::now(),
-        },
-        BusinessMetric {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "退货率".to_string(),
-            code: "return_rate".to_string(),
-            category: "quality".to_string(),
-            unit: "%".to_string(),
-            current_value: 1.5,
-            target_value: Some(2.0),
-            previous_value: Some(1.8),
-            change_percent: Some(-16.67),
-            trend_direction: "down".to_string(),
-            service_name: Some("topems-qms".to_string()),
-            description: Some("退货数量 / 发货数量".to_string()),
-            last_updated: Utc::now(),
-        },
-    ]
-}
-
 fn metric_status(metric: &BusinessMetric) -> &'static str {
     if let Some(target) = metric.target_value {
         if metric.code.contains("rate") || metric.unit == "%" {
@@ -669,6 +275,41 @@ pub fn classify_metric_status(
 
 // ==================== 路由处理器 ====================
 
+const METRIC_COLUMNS: &str = "id, tenant_id, name, code, category, unit, current_value, \
+     target_value, previous_value, change_percent, trend_direction, service_name, description, \
+     last_updated";
+
+fn empty_scope_error() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::internal(
+        "数据库事务上下文缺失：请求事务未注入",
+        sqlx::Error::Protocol("RLS 事务缺失".into()),
+    ))
+}
+
+fn metric_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("业务指标不存在".to_string()))
+}
+
+fn row_to_metric(row: &sqlx::postgres::PgRow) -> Option<BusinessMetric> {
+    use sqlx::Row;
+    Some(BusinessMetric {
+        id: row.try_get("id").ok()?,
+        tenant_id: row.try_get("tenant_id").ok()?,
+        name: row.try_get("name").ok()?,
+        code: row.try_get("code").ok()?,
+        category: row.try_get("category").ok()?,
+        unit: row.try_get("unit").ok()?,
+        current_value: row.try_get("current_value").ok()?,
+        target_value: row.try_get("target_value").ok()?,
+        previous_value: row.try_get("previous_value").ok()?,
+        change_percent: row.try_get("change_percent").ok()?,
+        trend_direction: row.try_get("trend_direction").ok()?,
+        service_name: row.try_get("service_name").ok()?,
+        description: row.try_get("description").ok()?,
+        last_updated: row.try_get("last_updated").ok()?,
+    })
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:business:read"])),
@@ -678,59 +319,63 @@ pub fn classify_metric_status(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_business_metrics(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<BusinessMetricQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let metrics = seed_business_metrics(tenant_id);
 
-    let filtered: Vec<BusinessMetric> = metrics
-        .into_iter()
-        .filter(|m| {
-            if let Some(cat) = &query.category {
-                if cat != "all" && m.category != *cat {
-                    return false;
-                }
-            }
-            if let Some(svc) = &query.service_name {
-                if svc != "all" {
-                    if let Some(sn) = &m.service_name {
-                        if sn != svc {
-                            return false;
-                        }
-                    } else {
-                        return false;
-                    }
-                }
-            }
-            if let Some(status) = &query.status {
-                if status != "all" && metric_status(m) != status {
-                    return false;
-                }
-            }
-            if let Some(kw) = &query.keyword {
-                if !kw.is_empty()
-                    && !m.name.to_lowercase().contains(&kw.to_lowercase())
-                    && !m.code.to_lowercase().contains(&kw.to_lowercase())
-                {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询业务指标失败", e)),
+    };
 
-    let total = filtered.len() as i64;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": filtered,
-            "total": total,
-        }),
-        "获取业务指标列表成功",
-    )
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {METRIC_COLUMNS} FROM monitor.business_metrics
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+           AND ($2::text IS NULL OR ($2 <> 'all' AND category = $2))
+           AND ($3::text IS NULL OR ($3 <> 'all' AND service_name = $3))
+           AND ($4::text IS NULL OR $4 = ''
+                OR lower(name) LIKE '%' || lower($4) || '%'
+                OR lower(code) LIKE '%' || lower($4) || '%')
+         ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .bind(query.category.as_deref())
+    .bind(query.service_name.as_deref())
+    .bind(query.keyword.as_deref())
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询业务指标失败", e));
+    }
+
+    match fetched {
+        Ok(rows) => {
+            let mut metrics: Vec<BusinessMetric> = rows.iter().filter_map(row_to_metric).collect();
+            if let Some(status) = query.status.as_deref() {
+                if status != "all" {
+                    metrics.retain(|m| metric_status(m) == status);
+                }
+            }
+            let total = i64::try_from(metrics.len()).unwrap_or(i64::MAX);
+            ApiResponse::success(
+                serde_json::json!({ "items": metrics, "total": total }),
+                "获取业务指标列表成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("查询业务指标失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询业务指标失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -747,29 +392,49 @@ pub async fn list_business_metrics(
     ),
 )]
 pub async fn get_business_metric(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-) -> ApiResponse<BusinessMetric> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let metric = BusinessMetric {
-        id,
-        tenant_id,
-        name: "订单总数".to_string(),
-        code: "order_total".to_string(),
-        category: "sales".to_string(),
-        unit: "单".to_string(),
-        current_value: 1289.0,
-        target_value: Some(1500.0),
-        previous_value: Some(1102.0),
-        change_percent: Some(16.97),
-        trend_direction: "up".to_string(),
-        service_name: Some("topems-crm".to_string()),
-        description: Some("当日累计订单数量".to_string()),
-        last_updated: Utc::now(),
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询业务指标失败", e)),
     };
 
-    ApiResponse::success(metric, "获取业务指标详情成功")
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {METRIC_COLUMNS} FROM monitor.business_metrics
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询业务指标失败", e));
+    }
+
+    match fetched {
+        Ok(Some(row)) => match row_to_metric(&row) {
+            Some(metric) => ApiResponse::success(serde_json::json!(metric), "获取业务指标详情成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "查询业务指标失败",
+                sqlx::Error::Protocol("指标行字段解析失败".into()),
+            )),
+        },
+        Ok(None) => metric_not_found(),
+        Err(e) => {
+            tracing::error!("查询业务指标失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询业务指标失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -783,29 +448,84 @@ pub async fn get_business_metric(
     ),
 )]
 pub async fn create_business_metric(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<BusinessMetricRequest>,
-) -> ApiResponse<BusinessMetric> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let metric = BusinessMetric {
-        id: Uuid::new_v4(),
-        tenant_id,
-        name: req.name,
-        code: req.code,
-        category: req.category,
-        unit: req.unit,
-        current_value: 0.0,
-        target_value: req.target_value,
-        previous_value: None,
-        change_percent: None,
-        trend_direction: "flat".to_string(),
-        service_name: req.service_name,
-        description: req.description,
-        last_updated: Utc::now(),
+    let name = req.name.trim().to_string();
+    let code = req.code.trim().to_string();
+    let category = req.category.trim().to_string();
+    if name.is_empty() || code.is_empty() || category.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "指标名称、编码、分类均不能为空".to_string(),
+        ));
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建业务指标失败", e)),
     };
 
-    ApiResponse::success(metric, "业务指标创建成功")
+    let duplicated = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM monitor.business_metrics
+         WHERE tenant_id = $1 AND code = $2 AND deleted_at IS NULL",
+    )
+    .bind(tenant_id)
+    .bind(&code)
+    .fetch_one(&mut scope)
+    .await;
+
+    match duplicated {
+        Ok(n) if n > 0 => {
+            let _ = scope.commit().await;
+            return ApiResponse::from(TopemsError::ResourceAlreadyExists(format!(
+                "指标编码 {code} 已存在"
+            )));
+        }
+        Ok(_) => {}
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建业务指标失败", e)),
+    }
+
+    let inserted = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO monitor.business_metrics
+           (tenant_id, name, code, category, unit, target_value, service_name, description, last_updated)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
+         RETURNING {METRIC_COLUMNS}"
+    )))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&code)
+    .bind(&category)
+    .bind(req.unit.trim())
+    .bind(req.target_value)
+    .bind(&req.service_name)
+    .bind(&req.description)
+    .fetch_one(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("创建业务指标失败", e));
+    }
+
+    match inserted {
+        Ok(row) => match row_to_metric(&row) {
+            Some(metric) => ApiResponse::success(serde_json::json!(metric), "业务指标创建成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "创建业务指标失败",
+                sqlx::Error::Protocol("指标行字段解析失败".into()),
+            )),
+        },
+        Err(e) => {
+            tracing::error!("创建业务指标失败: {}", e);
+            ApiResponse::from(TopemsError::internal("创建业务指标失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -823,30 +543,68 @@ pub async fn create_business_metric(
     ),
 )]
 pub async fn update_business_metric(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(req): Json<BusinessMetricRequest>,
-) -> ApiResponse<BusinessMetric> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let metric = BusinessMetric {
-        id,
-        tenant_id,
-        name: req.name,
-        code: req.code,
-        category: req.category,
-        unit: req.unit,
-        current_value: 0.0,
-        target_value: req.target_value,
-        previous_value: None,
-        change_percent: None,
-        trend_direction: "flat".to_string(),
-        service_name: req.service_name,
-        description: req.description,
-        last_updated: Utc::now(),
+    let name = req.name.trim().to_string();
+    let code = req.code.trim().to_string();
+    let category = req.category.trim().to_string();
+    if name.is_empty() || code.is_empty() || category.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "指标名称、编码、分类均不能为空".to_string(),
+        ));
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新业务指标失败", e)),
     };
 
-    ApiResponse::success(metric, "业务指标更新成功")
+    let updated = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE monitor.business_metrics SET
+           name = $3, code = $4, category = $5, unit = $6,
+           target_value = $7, service_name = $8, description = $9, updated_at = now()
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+         RETURNING {METRIC_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&code)
+    .bind(&category)
+    .bind(req.unit.trim())
+    .bind(req.target_value)
+    .bind(&req.service_name)
+    .bind(&req.description)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("更新业务指标失败", e));
+    }
+
+    match updated {
+        Ok(Some(row)) => match row_to_metric(&row) {
+            Some(metric) => ApiResponse::success(serde_json::json!(metric), "业务指标更新成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "更新业务指标失败",
+                sqlx::Error::Protocol("指标行字段解析失败".into()),
+            )),
+        },
+        Ok(None) => metric_not_found(),
+        Err(e) => {
+            tracing::error!("更新业务指标失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新业务指标失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -863,14 +621,46 @@ pub async fn update_business_metric(
     ),
 )]
 pub async fn delete_business_metric(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({ "id": id.to_string() }),
-        "业务指标删除成功",
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("删除业务指标失败", e)),
+    };
+
+    let deleted = sqlx::query(
+        "UPDATE monitor.business_metrics SET deleted_at = now(), updated_at = now()
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL RETURNING id",
     )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("删除业务指标失败", e));
+    }
+
+    match deleted {
+        Ok(Some(_)) => ApiResponse::success(
+            serde_json::json!({ "id": id.to_string() }),
+            "业务指标删除成功",
+        ),
+        Ok(None) => metric_not_found(),
+        Err(e) => {
+            tracing::error!("删除业务指标失败: {}", e);
+            ApiResponse::from(TopemsError::internal("删除业务指标失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -882,13 +672,43 @@ pub async fn delete_business_metric(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_business_metric_summary(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BusinessMetricSummary> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let metrics = seed_business_metrics(tenant_id);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失：请求事务未注入",
+            sqlx::Error::Protocol("RLS 事务缺失".into()),
+        ));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询业务指标摘要失败", e)),
+    };
+
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {METRIC_COLUMNS} FROM monitor.business_metrics
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+         ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询业务指标摘要失败", e));
+    }
+
+    let rows = match fetched {
+        Ok(rows) => rows,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询业务指标摘要失败", e)),
+    };
+    let metrics: Vec<BusinessMetric> = rows.iter().filter_map(row_to_metric).collect();
     update_business_metric_gauges(tenant_id, &metrics);
 
     let mut healthy = 0i64;
@@ -936,8 +756,9 @@ pub async fn get_business_metric_summary(
     });
     top_metrics.truncate(5);
 
+    let total_metrics = i64::try_from(metrics.len()).unwrap_or(i64::MAX);
     let summary = BusinessMetricSummary {
-        total_metrics: metrics.len() as i64,
+        total_metrics,
         healthy_count: healthy,
         warning_count: warning,
         critical_count: critical,
@@ -957,14 +778,15 @@ pub async fn get_business_metric_summary(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions)]
 pub async fn get_business_metric_trend(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<TrendQuery>,
 ) -> ApiResponse<Vec<BusinessMetricTrend>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let period = query.period.unwrap_or_else(|| "7d".to_string());
-    let hours = match period.as_str() {
+    let hours: i32 = match period.as_str() {
         "1h" => 1,
         "6h" => 6,
         "24h" => 24,
@@ -973,25 +795,58 @@ pub async fn get_business_metric_trend(
         _ => 168,
     };
 
-    let base_value: f64 = 1000.0;
-    let now = Utc::now();
-    let mut trends = Vec::new();
-    for i in (0..hours).rev() {
-        let timestamp = now - chrono::Duration::hours(i as i64);
-        let wave = ((i as f64) * 0.4).sin() * 80.0;
-        let drift = (hours as f64 - i as f64) * 0.5;
-        let value = base_value + wave + drift;
-        trends.push(BusinessMetricTrend {
-            metric_code: query.metric_code.clone(),
-            metric_name: query.metric_code.clone(),
-            unit: "单".to_string(),
-            timestamp,
-            value,
-            target_value: Some(base_value * 1.2),
-        });
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失：请求事务未注入",
+            sqlx::Error::Protocol("RLS 事务缺失".into()),
+        ));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询指标趋势失败", e)),
+    };
+
+    let fetched = sqlx::query(
+        "SELECT metric_code, metric_name, unit, value, target_value, recorded_at
+         FROM monitor.business_metric_points
+         WHERE tenant_id = $1 AND metric_code = $2
+           AND recorded_at >= now() - make_interval(hours => $3)
+         ORDER BY recorded_at ASC",
+    )
+    .bind(tenant_id)
+    .bind(&query.metric_code)
+    .bind(hours)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询指标趋势失败", e));
     }
 
-    ApiResponse::success(trends, "获取业务指标趋势成功")
+    match fetched {
+        Ok(rows) => {
+            use sqlx::Row;
+            let trends: Vec<BusinessMetricTrend> = rows
+                .iter()
+                .filter_map(|row| {
+                    Some(BusinessMetricTrend {
+                        metric_code: row.try_get("metric_code").ok()?,
+                        metric_name: row.try_get("metric_name").ok()?,
+                        unit: row.try_get("unit").ok()?,
+                        timestamp: row.try_get("recorded_at").ok()?,
+                        value: row.try_get("value").ok()?,
+                        target_value: row.try_get("target_value").ok()?,
+                    })
+                })
+                .collect();
+            ApiResponse::success(trends, "获取业务指标趋势成功")
+        }
+        Err(e) => {
+            tracing::error!("查询指标趋势失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询指标趋势失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1004,73 +859,67 @@ pub async fn get_business_metric_trend(
     ),
 )]
 pub async fn get_kpi_dashboard(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<KpiRequest>,
 ) -> ApiResponse<Vec<BusinessMetricKpi>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let period = query.period.unwrap_or_else(|| "monthly".to_string());
-    let kpis = vec![
-        BusinessMetricKpi {
-            code: "revenue".to_string(),
-            name: "营业收入".to_string(),
-            value: 12_580_000.0,
-            unit: "元".to_string(),
-            target: 15_000_000.0,
-            achievement_rate: 83.87,
-            period: period.clone(),
-            service_name: Some("topems-finance".to_string()),
-        },
-        BusinessMetricKpi {
-            code: "new_customers".to_string(),
-            name: "新增客户数".to_string(),
-            value: 248.0,
-            unit: "个".to_string(),
-            target: 300.0,
-            achievement_rate: 82.67,
-            period: period.clone(),
-            service_name: Some("topems-crm".to_string()),
-        },
-        BusinessMetricKpi {
-            code: "production_output".to_string(),
-            name: "生产产量".to_string(),
-            value: 85_640.0,
-            unit: "件".to_string(),
-            target: 100_000.0,
-            achievement_rate: 85.64,
-            period: period.clone(),
-            service_name: Some("topems-mes".to_string()),
-        },
-        BusinessMetricKpi {
-            code: "quality_pass_rate".to_string(),
-            name: "质量合格率".to_string(),
-            value: 97.6,
-            unit: "%".to_string(),
-            target: 98.0,
-            achievement_rate: 99.59,
-            period: period.clone(),
-            service_name: Some("topems-qms".to_string()),
-        },
-        BusinessMetricKpi {
-            code: "delivery_on_time".to_string(),
-            name: "交付及时率".to_string(),
-            value: 94.2,
-            unit: "%".to_string(),
-            target: 95.0,
-            achievement_rate: 99.16,
-            period,
-            service_name: Some("topems-scm".to_string()),
-        },
-    ];
 
-    let filtered: Vec<BusinessMetricKpi> = if let Some(svc) = &query.service_name {
-        kpis.into_iter()
-            .filter(|k| k.service_name.as_deref() == Some(svc.as_str()))
-            .collect()
-    } else {
-        kpis
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失：请求事务未注入",
+            sqlx::Error::Protocol("RLS 事务缺失".into()),
+        ));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 KPI 看板失败", e)),
     };
 
-    ApiResponse::success(filtered, "获取KPI看板成功")
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {METRIC_COLUMNS} FROM monitor.business_metrics
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+           AND ($2::text IS NULL OR ($2 <> 'all' AND service_name = $2))
+         ORDER BY category, created_at DESC"
+    )))
+    .bind(tenant_id)
+    .bind(query.service_name.as_deref())
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 KPI 看板失败", e));
+    }
+
+    match fetched {
+        Ok(rows) => {
+            let kpis: Vec<BusinessMetricKpi> = rows
+                .iter()
+                .filter_map(row_to_metric)
+                .map(|m| {
+                    let target = m.target_value.unwrap_or(0.0);
+                    BusinessMetricKpi {
+                        code: m.code,
+                        name: m.name,
+                        value: m.current_value,
+                        unit: m.unit,
+                        target,
+                        achievement_rate: calculate_achievement_rate(m.current_value, target),
+                        period: period.clone(),
+                        service_name: m.service_name,
+                    }
+                })
+                .collect();
+            ApiResponse::success(kpis, "获取KPI看板成功")
+        }
+        Err(e) => {
+            tracing::error!("查询 KPI 看板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询 KPI 看板失败", e))
+        }
+    }
 }
 
 // ==================== /reports/performance ====================

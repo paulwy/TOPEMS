@@ -6,7 +6,7 @@ import DataAssetCatalogPage from '../DataAssetCatalogPage';
 
 // 手写 MUI 页面：直接消费 dataAssetCatalogApiV66（非模板），
 // listAssets 取 res.data.items / res.data.total；getDashboard 取 res.data。
-vi.mock('@/api/master/dataAssetCatalogV66', () => ({
+vi.mock('@/api/master-data/dataAssetCatalogV66', () => ({
   dataAssetCatalogApiV66: {
     listAssets: vi.fn().mockResolvedValue({
       success: true,

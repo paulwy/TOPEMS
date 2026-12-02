@@ -149,6 +149,18 @@ pub async fn get_shortcuts(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:settings:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:settings:write"])),
+    path = "/api/mobile/shortcuts",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_shortcut(
     headers: HeaderMap,
     Extension(claims): Extension<Claims>,

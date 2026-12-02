@@ -103,6 +103,40 @@ export const DocumentManagementPage: React.FC = () => {
     { id: 'created_at', label: t('oa.document_management_page.k5'), width: 160 },
   ];
 
+  const formFields = [
+    {
+      key: 'title',
+      label: t('oa.document_management_page.k2'),
+      type: 'text' as const,
+      required: true,
+      colSpan: 2,
+    },
+    {
+      key: 'type',
+      label: t('oa.document_management_page.k3'),
+      type: 'select' as const,
+      defaultValue: 'other',
+      options: [
+        { value: 'policy', label: t('oa.document_type.policy') },
+        { value: 'contract', label: t('oa.document_type.contract') },
+        { value: 'report', label: t('oa.document_type.report') },
+        { value: 'notice', label: t('oa.document_type.notice') },
+        { value: 'other', label: t('oa.document_type.other') },
+      ],
+    },
+    {
+      key: 'status',
+      label: t('oa.document_management_page.k4'),
+      type: 'select' as const,
+      defaultValue: 'draft',
+      options: [
+        { value: 'draft', label: t('oa.document_status.draft') },
+        { value: 'published', label: t('oa.document_status.published') },
+        { value: 'archived', label: t('oa.document_status.archived') },
+      ],
+    },
+  ];
+
   return (
     <ListPageTemplate<DocumentRecord>
       title={t('oa.document_management_page.k0')}
@@ -110,6 +144,8 @@ export const DocumentManagementPage: React.FC = () => {
       crud={{
         api: crudApi,
         queryKey: 'oa-documents',
+        formFields,
+        formColCount: 2,
       }}
       columns={columns}
       emptyMessage={t('oa.document_management_page.k7')}

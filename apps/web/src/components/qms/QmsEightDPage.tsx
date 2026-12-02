@@ -27,6 +27,7 @@ import type {
   TreeConfig,
 } from '@/schema-dsl/schemaExtensions';
 import type { CreateEightDReportRequest } from '@/api/qms/types';
+import { buildEightDSection } from '@/lib/eightDSections';
 import i18n from '@/i18n';
 import type { SchemaField } from '@/schema-dsl/types';
 
@@ -85,13 +86,13 @@ function EightDStats() {
       label: i18n.t('pages.qms_eight_d_page.k7'),
       value: stats?.inProgress ?? 0,
       icon: Clock,
-      color: 'warning.main',
+      color: 'warning.700',
     },
     {
       label: i18n.t('pages.qms_eight_d_page.k8'),
       value: stats?.completed ?? 0,
       icon: CheckCircle,
-      color: 'success.main',
+      color: 'success.700',
     },
   ];
 
@@ -270,71 +271,147 @@ const eightDAdapter: CrudApiAdapter = {
 
   create: async (data) => {
     const v = data as Record<string, unknown>;
-    const json = (val: unknown) =>
-      Array.isArray(val) ? JSON.stringify(val) : val != null ? String(val) : '';
+    const str = (x: unknown) => (x == null ? '' : String(x).trim());
+    const effective = v.d6_is_effective === true || v.d6_is_effective === 'true';
 
-    // 1) 创建基础记录（后端 CreateEightDRequest 契约：title/severity/d2_problem_description）
+    // 1) 建基础记录（后端 CreateEightDRequest 只收基础字段，初始状态 initiated）
     const created = await eightDApi.createEightDReport({
-      title: String(v.title ?? ''),
-      severity: String(v.severity ?? 'medium'),
-      problemDescription: String(v.problem_description ?? ''),
+      reportNo: '',
+      title: str(v.title),
+      severity: str(v.severity) || 'medium',
+      problemDescription: str(v.problem_description),
+      assignee: str(v.assignee) || undefined,
+      dueDate: str(v.due_date) || undefined,
     } as CreateEightDReportRequest);
     if (!created.success)
       throw new Error(created.message || i18n.t('pages.qms_eight_d_page.8d_17'));
     const rec = created.data;
     if (!rec?.id) throw new Error(i18n.t('pages.qms_eight_d_page.8d_17'));
+    const id = rec.id;
 
-    // 2) 分步字段一次补齐（后端 UpdateEightDRequest 契约：DB 标量列）
-    const updateRes = await eightDApi.updateEightDReport(rec.id, {
-      problemDescription: String(v.problem_description ?? ''),
-      severity: String(v.severity ?? 'medium'),
-      d1Leader: String(v.team_leader ?? ''),
-      d1Team: json(v.team_members),
-      d3ContainmentAction: [String(v.d3_effectiveness_check ?? ''), json(v.containment_actions)]
-        .filter(Boolean)
-        .join('；'),
-      d4RootCause: json(v.root_causes),
-      d4CauseAnalysis: json(v.root_cause_tree),
-      d5PermanentAction: [String(v.d5_validation_standard ?? ''), json(v.permanent_actions)]
-        .filter(Boolean)
-        .join('；'),
-      d6VerificationResult: [
-        String(v.d6_verification_result ?? ''),
-        String(v.d6_data_comparison ?? ''),
-        `${i18n.t('pages.qms_eight_d_page.d6_is_effective')}:${String(v.d6_is_effective ?? '')}`,
-      ]
-        .filter(Boolean)
-        .join('；'),
-      d7PreventiveAction: [
-        String(v.d7_preventive_action ?? ''),
-        String(v.d7_updated_documents ?? ''),
-      ]
-        .filter(Boolean)
-        .join('；'),
-      d8Congratulations: String(v.d8_closure_summary ?? ''),
-    });
-    if (!updateRes.success)
-      throw new Error(updateRes.message || i18n.t('pages.qms_eight_d_page.8d_18'));
+    // 2) 逐段落库：内容写进对应列，同时推进状态机
+    //    initiated → in_progress → containment → root_cause → permanent_action → verified
+    const steps: Array<[string, () => Promise<{ success?: boolean; message?: string }>]> = [
+      [
+        i18n.t('pages.qms_eight_d_page.step_d1'),
+        () =>
+          eightDApi.updateD1Team(id, {
+            content: buildEightDSection(v.team_members, v.team_leader),
+          }),
+      ],
+      [
+        i18n.t('pages.qms_eight_d_page.step_d3'),
+        () =>
+          eightDApi.submitD3Containment(id, {
+            content: buildEightDSection(v.containment_actions, v.d3_effectiveness_check),
+          }),
+      ],
+      [
+        i18n.t('pages.qms_eight_d_page.step_d4'),
+        () =>
+          eightDApi.submitD4RootCause(id, {
+            content: buildEightDSection(v.root_causes, undefined, {
+              tree: v.root_cause_tree ?? null,
+            }),
+          }),
+      ],
+      [
+        i18n.t('pages.qms_eight_d_page.step_d5'),
+        () =>
+          eightDApi.submitD5PermanentAction(id, {
+            content: buildEightDSection(v.permanent_actions, v.d5_validation_standard),
+          }),
+      ],
+      [
+        i18n.t('pages.qms_eight_d_page.step_d6'),
+        () =>
+          eightDApi.verifyD6Effectiveness(id, {
+            content: buildEightDSection([], v.d6_verification_result, {
+              data_comparison: str(v.d6_data_comparison),
+              is_effective: effective,
+            }),
+            isEffective: effective,
+          }),
+      ],
+      [
+        i18n.t('pages.qms_eight_d_page.step_d7'),
+        () =>
+          eightDApi.submitD7Preventive(id, {
+            content: buildEightDSection([], v.d7_preventive_action, {
+              docs: str(v.d7_updated_documents),
+              target_date: str(v.d7_target_date),
+            }),
+          }),
+      ],
+    ];
+    for (const [label, run] of steps) {
+      const res = await run();
+      if (!res.success)
+        throw new Error(
+          i18n
+            .t('pages.qms_eight_d_page.step_failed', {
+              step: label,
+              message: res.message ?? '',
+            })
+            .trim()
+        );
+    }
 
-    // 3) 关闭收尾（d8_closed_at + status='closed'）
-    const closeRes = await eightDApi.closeEightDReport(rec.id, {
-      content: [
-        `${i18n.t('pages.qms_eight_d_page.d8_approver')}：${String(v.d8_approver ?? '')}`,
-        `${i18n.t('pages.qms_eight_d_page.d8_sign_off_date')}：${String(v.d8_sign_off_date ?? '')}`,
-        `${i18n.t('pages.qms_eight_d_page.d8_closure_summary')}：${String(v.d8_closure_summary ?? '')}`,
-      ]
-        .filter(Boolean)
-        .join('；'),
-    });
-    if (!closeRes.success)
-      throw new Error(closeRes.message || i18n.t('pages.qms_eight_d_page.8d_19'));
+    // 3) 只有填了 D8 关闭信息才真正关闭，否则保留在已验证状态等待后续关闭
+    const hasCloseInfo = [v.d8_approver, v.d8_sign_off_date, v.d8_closure_summary].some(
+      (x) => str(x) !== ''
+    );
+    if (hasCloseInfo) {
+      const closed = await eightDApi.closeEightDReport(id, {
+        content: buildEightDSection([], undefined, {
+          approver: str(v.d8_approver),
+          sign_off_date: str(v.d8_sign_off_date),
+          summary: str(v.d8_closure_summary),
+        }),
+      });
+      if (!closed.success)
+        throw new Error(
+          i18n.t('pages.qms_eight_d_page.d8_close_failed', { message: closed.message ?? '' }).trim()
+        );
+    }
 
-    return rec as unknown as Record<string, unknown>;
+    return { ...rec, id } as unknown as Record<string, unknown>;
   },
 
   update: async (id, data) => {
-    const payload = data as Parameters<typeof eightDApi.updateEightDReport>[1];
-    const response = await eightDApi.updateEightDReport(id, payload);
+    const v = data as Record<string, unknown>;
+    const str = (x: unknown) => (x == null ? '' : String(x).trim());
+    const section = (rows: unknown, note?: unknown, extra?: Record<string, unknown>) =>
+      Array.isArray(rows) ? buildEightDSection(rows, note, extra) : undefined;
+
+    // 编辑保存只改内容，不推进状态（状态流转走各阶段提交）
+    const payload = {
+      title: str(v.title) || undefined,
+      severity: str(v.severity) || undefined,
+      problemDescription: str(v.problem_description) || undefined,
+      d1Leader: str(v.team_leader) || undefined,
+      d1Team: section(v.team_members, v.team_leader),
+      d3ContainmentAction: section(v.containment_actions, v.d3_effectiveness_check),
+      d4RootCause: section(v.root_causes, undefined, { tree: v.root_cause_tree ?? null }),
+      d5PermanentAction: section(v.permanent_actions, v.d5_validation_standard),
+      d6VerificationResult: buildEightDSection([], v.d6_verification_result, {
+        data_comparison: str(v.d6_data_comparison),
+        is_effective: v.d6_is_effective === true || v.d6_is_effective === 'true',
+      }),
+      d7PreventiveAction: buildEightDSection([], v.d7_preventive_action, {
+        docs: str(v.d7_updated_documents),
+        target_date: str(v.d7_target_date),
+      }),
+      d8Congratulations: buildEightDSection([], undefined, {
+        approver: str(v.d8_approver),
+        sign_off_date: str(v.d8_sign_off_date),
+        summary: str(v.d8_closure_summary),
+      }),
+    };
+    const response = await eightDApi.updateEightDReport(
+      id,
+      payload as Parameters<typeof eightDApi.updateEightDReport>[1]
+    );
     if (!response.success)
       throw new Error(response.message || i18n.t('pages.qms_eight_d_page.8d_18'));
     return (response.data ?? {}) as Record<string, unknown>;

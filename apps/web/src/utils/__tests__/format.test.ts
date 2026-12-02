@@ -96,8 +96,20 @@ describe('formatNumber', () => {
     expect(result).toContain('1,234');
   });
 
-  it('should handle NaN string', () => {
-    expect(formatNumber('abc')).toBe('0');
+  it('should placeholders for NaN string', () => {
+    expect(formatNumber('abc')).toBe('-');
+  });
+
+  it('should placeholders for null/undefined/empty', () => {
+    expect(formatNumber(null)).toBe('-');
+    expect(formatNumber(undefined)).toBe('-');
+    expect(formatNumber('')).toBe('-');
+  });
+
+  it('should placeholder for non-numeric unknown input', () => {
+    expect(formatNumber({} as unknown)).toBe('-');
+    expect(formatNumber(true as unknown)).toBe('-');
+    expect(formatNumber([] as unknown)).toBe('-');
   });
 
   it('should handle zero', () => {
@@ -130,8 +142,14 @@ describe('formatCurrency', () => {
     expect(result).toContain('€');
   });
 
-  it('should handle NaN', () => {
-    expect(formatCurrency('abc')).toBe('¥0.00');
+  it('should placeholders for NaN/null/undefined', () => {
+    expect(formatCurrency('abc')).toBe('-');
+    expect(formatCurrency(null)).toBe('-');
+    expect(formatCurrency(undefined)).toBe('-');
+  });
+
+  it('should keep real zero currency', () => {
+    expect(formatCurrency(0)).toBe('¥0.00');
   });
 
   it('should default unknown currency to CNY symbol', () => {
@@ -155,6 +173,12 @@ describe('formatDuration', () => {
 
   it('should handle zero', () => {
     expect(formatDuration(0)).toBe('0秒');
+  });
+
+  it('should placeholders for null/undefined/NaN', () => {
+    expect(formatDuration(null)).toBe('-');
+    expect(formatDuration(undefined)).toBe('-');
+    expect(formatDuration(NaN)).toBe('-');
   });
 });
 
@@ -203,8 +227,10 @@ describe('formatPercent', () => {
     expect(formatPercent(0)).toBe('0.0%');
   });
 
-  it('should handle NaN', () => {
-    expect(formatPercent('abc')).toBe('0%');
+  it('should placeholders for NaN/null/undefined', () => {
+    expect(formatPercent('abc')).toBe('-');
+    expect(formatPercent(null)).toBe('-');
+    expect(formatPercent(undefined)).toBe('-');
   });
 
   it('should handle string number', () => {
@@ -235,11 +261,13 @@ describe('formatFileSize', () => {
     expect(formatFileSize(0)).toBe('0 B');
   });
 
-  it('should handle negative number', () => {
-    expect(formatFileSize(-100)).toBe('0 B');
+  it('should placeholders for negative', () => {
+    expect(formatFileSize(-100)).toBe('-');
   });
 
-  it('should handle NaN string', () => {
-    expect(formatFileSize('abc')).toBe('0 B');
+  it('should placeholders for NaN/null/undefined string', () => {
+    expect(formatFileSize('abc')).toBe('-');
+    expect(formatFileSize(null)).toBe('-');
+    expect(formatFileSize(undefined)).toBe('-');
   });
 });

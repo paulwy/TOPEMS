@@ -250,11 +250,11 @@ export const spcSchema: EntitySchema & {
       type: 'select',
       options: {
         type: 'static',
+        // 与 DB 约束 ck_qa_spc_charts_status_standard 对齐（active/inactive/archived）：
+        // 原 draft/in_progress/stable/out_of_control 四个值全部违反约束 → 新建 500
         options: [
-          { label: i18n.t('qms.spc.k46'), value: 'draft' },
-          { label: i18n.t('qms.spc.k47'), value: 'in_progress' },
-          { label: i18n.t('qms.spc.k48'), value: 'stable' },
-          { label: i18n.t('qms.spc.k49'), value: 'out_of_control' },
+          { label: i18n.t('qms.spc.k46'), value: 'active' },
+          { label: i18n.t('qms.spc.k47'), value: 'inactive' },
           { label: i18n.t('qms.spc.k50'), value: 'archived' },
         ],
       },

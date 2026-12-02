@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import SchemaRegistryPage from '../SchemaRegistryPage';
 
-vi.mock('@/api/master/schemaRegistry', () => ({
+vi.mock('@/api/master-data/schemaRegistry', () => ({
   schemaRegistryApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

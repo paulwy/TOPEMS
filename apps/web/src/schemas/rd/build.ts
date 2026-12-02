@@ -4,6 +4,7 @@ import { Box, Chip, Typography } from '@mui/material';
 import { GitBranch, CheckCircle, XCircle, Clock } from 'lucide-react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadRdProjectOptions } from '@/schemas/dynamicLoaders';
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'success' | 'error' | 'warning'> = {
   success: 'success',
@@ -38,6 +39,11 @@ export const buildSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'rd:build',
 
+  // 构建必须挂到真实 RD 项目上（此前只能手填 UUID）
+  dynamicOptions: [
+    { field: 'project_id', queryKey: ['rd', 'projects', 'forBuild'], loader: loadRdProjectOptions },
+  ],
+
   fields: [
     {
       name: 'build_no',
@@ -47,7 +53,7 @@ export const buildSchema: EntitySchema = {
       sortable: true,
       listWidth: 160,
       hideInForm: true,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         return React.createElement(
           Box,
           { sx: { display: 'flex', alignItems: 'center', gap: 1 } },
@@ -66,7 +72,7 @@ export const buildSchema: EntitySchema = {
     {
       name: 'project_id',
       label: i18n.t('rd.build.id_10'),
-      type: 'text',
+      type: 'select',
       required: true,
       showInList: false,
       showInDetail: false,
@@ -84,7 +90,7 @@ export const buildSchema: EntitySchema = {
       type: 'text',
       required: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.branch ?? '');
         if (!val) return '-';
         return React.createElement(Chip, {
@@ -100,7 +106,7 @@ export const buildSchema: EntitySchema = {
       type: 'text',
       required: true,
       listWidth: 130,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.commit_hash ?? '');
         if (!val) return '-';
         return React.createElement(
@@ -130,7 +136,7 @@ export const buildSchema: EntitySchema = {
           { value: 'scheduled', label: i18n.t('rd.build.k17') },
         ],
       },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.build_type ?? '');
         const label = BUILD_TYPE_LABEL_MAP[val] || val;
         return React.createElement(Chip, {
@@ -156,7 +162,7 @@ export const buildSchema: EntitySchema = {
           { value: 'pending', label: i18n.t('rd.build.k22') },
         ],
       },
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.status ?? '');
         const label = STATUS_LABEL_MAP[val] || val;
         const color = STATUS_COLOR_MAP[val] || 'default';
@@ -186,7 +192,7 @@ export const buildSchema: EntitySchema = {
       type: 'text',
       listWidth: 100,
       hideInForm: true,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.duration;
         return val == null ? '-' : String(val);
       },

@@ -40,6 +40,7 @@ use crate::shared::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 // ==================== 辅助函数 ====================
@@ -463,7 +464,7 @@ impl RealTimeRiskMonitor {
         let indicators: Vec<RiskIndicator> = sqlx::query_as(sqlx::AssertSqlSafe(query))
             .fetch_all(&mut scope)
             .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         let mut category_map: HashMap<String, i64> = HashMap::new();
         let mut total_score = 0.0f64;
@@ -512,7 +513,7 @@ impl RealTimeRiskMonitor {
         )
         .fetch_one(&mut scope)
         .await?;
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(RiskDashboard {
             total_indicators: indicators.len() as i64,
@@ -671,7 +672,7 @@ impl RealTimeRiskMonitor {
         .bind(&category)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         alerts
     }
 
@@ -693,7 +694,7 @@ impl RealTimeRiskMonitor {
         .bind(&entity)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         alerts
     }
 }
@@ -727,7 +728,7 @@ impl AntiFraudEngine {
 
             let rule_score = match FraudRuleType::from_str(&rule.rule_type) {
                 FraudRuleType::Velocity => {
-                    Self::check_velocity(db, txn, tenant_id, &tx.account_id, rule.threshold).await
+                    Self::check_velocity(db, txn, tenant_id, &tx.account_id, rule.threshold).await?
                 }
                 FraudRuleType::Amount => {
                     Self::check_amount_anomaly(db, tenant_id, tx.amount, rule.threshold).await
@@ -815,27 +816,23 @@ impl AntiFraudEngine {
         tenant_id: Uuid,
         account_id: &str,
         threshold: f64,
-    ) -> f64 {
+    ) -> Result<f64, sqlx::Error> {
         let _account_uuid = Uuid::parse_str(account_id).unwrap_or_else(|_| Uuid::new_v4());
-        let mut scope = match db.scope_with(txn).await {
-            Ok(s) => s,
-            Err(_) => return 0.0,
-        };
+        let mut scope = db.scope_with(txn).await?;
         let count: i64 = sqlx::query_scalar(
             only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_v54_fraud_scores WHERE tenant_id = $1 AND transaction_id LIKE $2 || '%' AND scored_at > NOW() - INTERVAL '1 hour'"),
         )
         .bind(tenant_id)
         .bind(account_id)
         .fetch_one(&mut scope)
-        .await
-        .unwrap_or(0);
-        let _ = scope.commit().await;
+        .await?;
+        scope.commit().await?;
 
-        if count as f64 > threshold {
+        Ok(if count as f64 > threshold {
             ((count as f64 - threshold) / threshold * 50.0).min(100.0)
         } else {
             0.0
-        }
+        })
     }
 
     async fn check_amount_anomaly(_db: &Db, _tenant_id: Uuid, amount: f64, threshold: f64) -> f64 {
@@ -894,7 +891,7 @@ impl AntiFraudEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rules
     }
 
@@ -955,7 +952,7 @@ impl AntiFraudEngine {
         .bind(&transaction_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         score
     }
 }
@@ -985,7 +982,7 @@ impl AutoComplianceReviewer {
         tenant_id: Uuid,
         req: ReviewEntityRequest,
         reviewer: String,
-    ) -> Result<Vec<ReviewResult>, sqlx::Error> {
+    ) -> Result<Vec<ReviewResult>, TopemsError> {
         let mut scope = db.scope_with(txn).await?;
         let rules: Vec<ReviewRule> = sqlx::query_as(
             only_own_schema_query!("finance", "SELECT id, regulation, category, severity, action FROM finance.finance_v54_review_rules WHERE tenant_id = $1 ORDER BY severity DESC"),
@@ -998,7 +995,7 @@ impl AutoComplianceReviewer {
         let now = Utc::now();
 
         for rule in &rules {
-            let passed = Self::evaluate_rule(rule, &req.entity_type, &req.entity_id);
+            let passed = Self::evaluate_rule(rule, &req.entity_type, &req.entity_id)?;
             let details = serde_json::json!({
                 "rule": rule.id,
                 "severity": rule.severity,
@@ -1040,9 +1037,27 @@ impl AutoComplianceReviewer {
         Ok(results)
     }
 
-    fn evaluate_rule(rule: &ReviewRule, _entity_type: &str, _entity_id: &str) -> bool {
-        let _ = rule;
-        true
+    /// 规则求值：**尚未实现**。
+    ///
+    /// 此前这里恒返回 `true`，于是 `review_entity` 对每一条规则都判定「通过」并写进
+    /// `finance.finance_v54_review_results`——审查记录全绿，等于伪造合规审计轨迹
+    /// （监管抽查时"全部通过"比"没有记录"更难解释）。现在显形为未实现：
+    /// 不写任何审查结果，调用方拿到明确的 503。
+    fn evaluate_rule(
+        rule: &ReviewRule,
+        entity_type: &str,
+        entity_id: &str,
+    ) -> Result<bool, TopemsError> {
+        tracing::warn!(
+            rule_id = %rule.id,
+            regulation = %rule.regulation,
+            entity_type = entity_type,
+            entity_id = entity_id,
+            "合规自动审查规则引擎未实现，拒绝伪造审查结果"
+        );
+        Err(TopemsError::ServiceUnavailable(
+            "合规自动审查规则引擎尚未实现（X-Stub）：未生成任何审查结果，请人工审查".to_string(),
+        ))
     }
 
     pub async fn get_review_results(
@@ -1077,7 +1092,7 @@ impl AutoComplianceReviewer {
         }
 
         let results = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         results
     }
 
@@ -1203,7 +1218,7 @@ impl AutoComplianceReviewer {
         .bind(&entity_id)
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         workflows
     }
 
@@ -1269,7 +1284,7 @@ impl AutoComplianceReviewer {
                 }
             }
         }
-        let _ = scope.commit().await;
+        scope.commit().await?;
 
         Ok(ComplianceReport {
             entity_type: entity_type.unwrap_or_else(|| "all".to_string()),
@@ -1291,6 +1306,13 @@ impl AutoComplianceReviewer {
 
 // --- Risk Dashboard & Alerts ---
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/risk/dashboard",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v54/risk/dashboard"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_risk_dashboard_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1319,6 +1341,13 @@ pub struct AlertQueryParams {
     pub entity: Option<String>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/risk/alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v54/risk/alerts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_risk_alerts_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1356,6 +1385,15 @@ pub async fn get_risk_alerts_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    put,
+    path = "/finance/finance-v54/risk/alerts/{id}/acknowledge",
+    tag = "Finance",
+    params(("id" = Uuid, Path, description = "预警 ID")),
+    responses((status = 200, description = "确认预警成功")),
+)]
 async fn acknowledge_alert_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1375,9 +1413,9 @@ async fn acknowledge_alert_handler(
     }
 }
 #[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
     put,
-    security(("BearerAuth" = ["finance:update"])),
-    path = "/finance-v54/risk/alerts/{id}/resolve",
+    path = "/finance/finance-v54/risk/alerts/{id}/resolve",
     responses(
         (status = 200, description = "成功"),
         (status = 400, description = "请求参数错误"),
@@ -1391,7 +1429,6 @@ async fn acknowledge_alert_handler(
     tag = "Finance Risk V54",
     operation_id = "resolve_alert_handler",
 )]
-
 async fn resolve_alert_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1413,6 +1450,14 @@ async fn resolve_alert_handler(
 
 // --- Fraud ---
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    post,
+    path = "/api/finance/finance-v54/fraud/score",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v54/fraud/score"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn score_transaction_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1432,6 +1477,13 @@ pub async fn score_transaction_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/fraud/rules",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v54/fraud/rules"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_fraud_rules_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1462,6 +1514,17 @@ pub struct UpdateFraudRuleRequest {
     pub enabled: Option<bool>,
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    put,
+    path = "/api/finance/finance-v54/fraud/rules/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/finance-v54/fraud/rules/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_fraud_rule_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1493,6 +1556,16 @@ pub async fn update_fraud_rule_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/fraud/scores/{transaction_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("transaction_id" = String, Path, description = "transaction_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/finance-v54/fraud/scores/{transaction_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_fraud_score_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1514,6 +1587,14 @@ pub async fn get_fraud_score_handler(
 
 // --- Compliance ---
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    post,
+    path = "/api/finance/finance-v54/compliance/review",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v54/compliance/review"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn review_entity_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1540,6 +1621,13 @@ pub struct ReviewResultQueryParams {
     pub entity_id: Option<String>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/compliance/results",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v54/compliance/results"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_review_results_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1571,6 +1659,17 @@ pub async fn get_review_results_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/api/finance/finance-v54/compliance/status/{entity_type}/{entity_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("entity_type" = String, Path, description = "entity_type"),
+        ("entity_id" = String, Path, description = "entity_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/finance-v54/compliance/status/{entity_type}/{entity_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_compliance_status_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1596,6 +1695,14 @@ pub async fn get_compliance_status_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    post,
+    path = "/api/finance/finance-v54/compliance/workflow",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v54/compliance/workflow"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_workflow_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1615,6 +1722,17 @@ pub async fn create_workflow_handler(
     }
 }
 
+// gate: admin-only —— 写端点按 B363 口径仅 finance:admin 可执行（router 层 require_permission("finance:admin") 强制执行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:admin"])),
+    put,
+    path = "/api/finance/finance-v54/compliance/workflow/{id}/advance",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/finance-v54/compliance/workflow/{id}/advance"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn advance_workflow_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1640,6 +1758,13 @@ pub struct ComplianceReportQueryParams {
     pub entity_id: Option<String>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:risk:read"])),
+    get,
+    path = "/finance/finance-v54/compliance/report",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn generate_compliance_report_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1670,7 +1795,12 @@ pub async fn generate_compliance_report_handler(
 // ==================== 路由注册 ====================
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
+    // B375：风险/反欺诈/合规此前整个 Router 只挂 `finance:risk:read`，
+    // `PUT alerts/{id}/acknowledge|resolve`、`PUT fraud/rules/{id}`、`POST fraud/score`、
+    // `POST compliance/review|workflow`、`PUT compliance/workflow/{id}/advance` 这些写端点
+    // 在独立部署（不经网关 `require_finance_write`）时对只读角色敞开。
+    // 按 B363 口径把门槛下沉到服务内：读 = `finance:risk:read`，写 = `finance:admin`。
+    let read_routes = Router::new()
         // Risk Monitoring
         .route(
             "/finance-v54/risk/dashboard",
@@ -1680,36 +1810,16 @@ pub fn create_routes() -> Router<AppState> {
             "/finance-v54/risk/alerts",
             axum::routing::get(get_risk_alerts_handler),
         )
-        .route(
-            "/finance-v54/risk/alerts/{id}/acknowledge",
-            axum::routing::put(acknowledge_alert_handler),
-        )
-        .route(
-            "/finance-v54/risk/alerts/{id}/resolve",
-            axum::routing::put(resolve_alert_handler),
-        )
         // Fraud
-        .route(
-            "/finance-v54/fraud/score",
-            axum::routing::post(score_transaction_handler),
-        )
         .route(
             "/finance-v54/fraud/rules",
             axum::routing::get(get_fraud_rules_handler),
-        )
-        .route(
-            "/finance-v54/fraud/rules/{id}",
-            axum::routing::put(update_fraud_rule_handler),
         )
         .route(
             "/finance-v54/fraud/scores/{transaction_id}",
             axum::routing::get(get_fraud_score_handler),
         )
         // Compliance
-        .route(
-            "/finance-v54/compliance/review",
-            axum::routing::post(review_entity_handler),
-        )
         .route(
             "/finance-v54/compliance/results",
             axum::routing::get(get_review_results_handler),
@@ -1719,6 +1829,35 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_compliance_status_handler),
         )
         .route(
+            "/finance-v54/compliance/report",
+            axum::routing::get(generate_compliance_report_handler),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_permission("finance:risk:read"),
+        ));
+
+    let write_routes = Router::new()
+        .route(
+            "/finance-v54/risk/alerts/{id}/acknowledge",
+            axum::routing::put(acknowledge_alert_handler),
+        )
+        .route(
+            "/finance-v54/risk/alerts/{id}/resolve",
+            axum::routing::put(resolve_alert_handler),
+        )
+        .route(
+            "/finance-v54/fraud/score",
+            axum::routing::post(score_transaction_handler),
+        )
+        .route(
+            "/finance-v54/fraud/rules/{id}",
+            axum::routing::put(update_fraud_rule_handler),
+        )
+        .route(
+            "/finance-v54/compliance/review",
+            axum::routing::post(review_entity_handler),
+        )
+        .route(
             "/finance-v54/compliance/workflow",
             axum::routing::post(create_workflow_handler),
         )
@@ -1726,15 +1865,13 @@ pub fn create_routes() -> Router<AppState> {
             "/finance-v54/compliance/workflow/{id}/advance",
             axum::routing::put(advance_workflow_handler),
         )
-        .route(
-            "/finance-v54/compliance/report",
-            axum::routing::get(generate_compliance_report_handler),
-        )
-        // 批 41：风险监控/反欺诈/合规审查路由统一挂 finance:risk:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
+        // 写 = finance:admin（与 utoipa 注解一致）：此前挂的是模块级 write 门（require_module_write），
+        // 任何 finance 写角色都能确认风险预警、给交易打分、改反欺诈阈值、推进合规工作流。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_permission("finance:risk:read"),
-        ))
+            topems_shared_auth::middleware::require_permission("finance:admin"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 
 #[cfg(test)]
@@ -2154,7 +2291,7 @@ mod tests {
     }
 
     #[test]
-    fn evaluate_rule_always_returns_true() {
+    fn evaluate_rule_refuses_to_fabricate_a_pass() {
         let rule = ReviewRule {
             id: Uuid::new_v4(),
             regulation: "sox".into(),
@@ -2162,12 +2299,9 @@ mod tests {
             severity: "high".into(),
             action: "escalate".into(),
         };
-        assert!(AutoComplianceReviewer::evaluate_rule(
-            &rule,
-            "transaction",
-            "TX-001"
-        ));
-        assert!(AutoComplianceReviewer::evaluate_rule(&rule, "", ""));
+        // 规则引擎未实现时必须显形失败：以前恒返回 true，等于每条规则都“通过”。
+        assert!(AutoComplianceReviewer::evaluate_rule(&rule, "transaction", "TX-001").is_err());
+        assert!(AutoComplianceReviewer::evaluate_rule(&rule, "", "").is_err());
     }
 }
 

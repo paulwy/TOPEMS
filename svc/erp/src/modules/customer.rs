@@ -468,18 +468,18 @@ pub struct BatchCreateRequest {
     customers: Vec<CreateCustomerRequest>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 struct BatchUpdateItem {
     id: Uuid,
     payload: UpdateCustomerRequest,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 struct BatchUpdateRequest {
     updates: Vec<BatchUpdateItem>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 struct BatchDeleteRequest {
     ids: Vec<Uuid>,
 }
@@ -651,6 +651,19 @@ pub async fn batch_create_customers(
     ApiResponse::success(created, "批量创建成功")
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["erp:write"])),
+    path = "/customers/batch",
+    tag = "ERP",
+    request_body = BatchUpdateRequest,
+    responses(
+        (status = 200, description = "OK", body = Vec<Customer>),
+        (status = 400, description = "Bad Request"),
+        (status = 404, description = "Not Found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 async fn batch_update_customers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -700,6 +713,19 @@ async fn batch_update_customers(
     ApiResponse::success(updated, "批量更新成功")
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["erp:write"])),
+    path = "/customers/batch",
+    tag = "ERP",
+    request_body = BatchDeleteRequest,
+    responses(
+        (status = 200, description = "OK", body = String),
+        (status = 400, description = "Bad Request"),
+        (status = 404, description = "Not Found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 async fn batch_delete_customers(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -791,7 +817,12 @@ pub async fn change_customer_status(
     match result {
         Ok(Some(customer)) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("客户状态更新失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "客户状态更新失败".to_string(),
+                    ));
+                }
             }
             crate::modules::searchable_projection::emit_after_commit(
                 &state.system_pool,
@@ -852,7 +883,12 @@ pub async fn batch_change_status(
     match query.fetch_all(&mut **txn).await {
         Ok(customers) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量状态更新失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "批量状态更新失败".to_string(),
+                    ));
+                }
             }
             for c in &customers {
                 crate::modules::searchable_projection::emit_after_commit(
@@ -914,7 +950,12 @@ pub async fn batch_change_category(
     match query.fetch_all(&mut **txn).await {
         Ok(customers) => {
             if let Some(t) = guard.take() {
-                let _ = t.commit().await;
+                if let Err(e) = t.commit().await {
+                    tracing::error!("批量更新客户分类失败: {}", e);
+                    return ApiResponse::from(TopemsError::Internal(
+                        "批量更新客户分类失败".to_string(),
+                    ));
+                }
             }
             ApiResponse::success(customers, "批量分类更新成功")
         }

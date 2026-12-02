@@ -7,9 +7,10 @@ vi.mock('../client', () => {
     put: vi.fn().mockResolvedValue({ data: {} }),
     delete: vi.fn().mockResolvedValue({ data: {} }),
   };
+  // 2026-11-30：aps 客户端键已并入 mes（同 /api/mes），mock 同步为 mes
   return {
-    apiClient: { aps: mockApsClient },
-    default: { aps: mockApsClient },
+    apiClient: { aps: mockApsClient, mes: mockApsClient },
+    default: { aps: mockApsClient, mes: mockApsClient },
   };
 });
 
@@ -20,167 +21,167 @@ describe('APS Module API Tests', () => {
 
   describe('productionPlanApi', () => {
     it('list should call GET /production-plans with params', async () => {
-      const { productionPlanApi } = await import('../aps/productionPlan');
+      const { productionPlanApi } = await import('../mes/aps/productionPlan');
       await productionPlanApi.list({ page: 1, pageSize: 10 });
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/production-plans', {
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/production-plans', {
         params: { page: 1, pageSize: 10 },
       });
     });
 
     it('get should call GET /production-plans/:id', async () => {
-      const { productionPlanApi } = await import('../aps/productionPlan');
+      const { productionPlanApi } = await import('../mes/aps/productionPlan');
       await productionPlanApi.get('plan-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/production-plans/plan-001');
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/production-plans/plan-001');
     });
 
     it('create should call POST /production-plans with data', async () => {
-      const { productionPlanApi } = await import('../aps/productionPlan');
+      const { productionPlanApi } = await import('../mes/aps/productionPlan');
       const data = { plan_no: 'P-001', plan_name: '2026年1月生产计划', plan_type: 'monthly' };
       await productionPlanApi.create(data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/production-plans', data);
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/production-plans', data);
     });
 
     it('update should call PUT /production-plans/:id with data', async () => {
-      const { productionPlanApi } = await import('../aps/productionPlan');
+      const { productionPlanApi } = await import('../mes/aps/productionPlan');
       const data = { plan_name: '更新计划名称' };
       await productionPlanApi.update('plan-001', data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.put).toHaveBeenCalledWith('/production-plans/plan-001', data);
+      expect(apiClient.mes.put).toHaveBeenCalledWith('/production-plans/plan-001', data);
     });
 
     it('delete should call DELETE /production-plans/:id', async () => {
-      const { productionPlanApi } = await import('../aps/productionPlan');
+      const { productionPlanApi } = await import('../mes/aps/productionPlan');
       await productionPlanApi.delete('plan-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.delete).toHaveBeenCalledWith('/production-plans/plan-001');
+      expect(apiClient.mes.delete).toHaveBeenCalledWith('/production-plans/plan-001');
     });
   });
 
   describe('scheduleApi', () => {
     it('list should call GET /schedules with params', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.list({ page: 1, pageSize: 10 });
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/schedules', {
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/schedules', {
         params: { page: 1, pageSize: 10 },
       });
     });
 
     it('get should call GET /schedules/:id', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.get('sch-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/schedules/sch-001');
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/schedules/sch-001');
     });
 
     it('create should call POST /schedules with data', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       const data = { schedule_no: 'SCH-001', plan_id: 'plan-001', product_name: '产品A' };
       await scheduleApi.create(data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/schedules', data);
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/schedules', data);
     });
 
     it('update should call PUT /schedules/:id with data', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       const data = { priority: 10 };
       await scheduleApi.update('sch-001', data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.put).toHaveBeenCalledWith('/schedules/sch-001', data);
+      expect(apiClient.mes.put).toHaveBeenCalledWith('/schedules/sch-001', data);
     });
 
     it('delete should call DELETE /schedules/:id', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.delete('sch-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.delete).toHaveBeenCalledWith('/schedules/sch-001');
+      expect(apiClient.mes.delete).toHaveBeenCalledWith('/schedules/sch-001');
     });
 
     it('start should call POST /schedules/:id/start', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.start('sch-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/schedules/sch-001/start');
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/schedules/sch-001/start');
     });
 
     it('complete should call POST /schedules/:id/complete', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.complete('sch-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/schedules/sch-001/complete');
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/schedules/sch-001/complete');
     });
 
     it('cancel should call POST /schedules/:id/cancel', async () => {
-      const { scheduleApi } = await import('../aps/schedule');
+      const { scheduleApi } = await import('../mes/aps/schedule');
       await scheduleApi.cancel('sch-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/schedules/sch-001/cancel');
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/schedules/sch-001/cancel');
     });
   });
 
   describe('capacityApi', () => {
     it('list should call GET /capacities with params', async () => {
-      const { capacityApi } = await import('../aps/capacity');
+      const { capacityApi } = await import('../mes/aps/capacity');
       await capacityApi.list({ page: 1, pageSize: 10 });
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/capacities', {
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/capacities', {
         params: { page: 1, pageSize: 10 },
       });
     });
 
     it('get should call GET /capacities/:id', async () => {
-      const { capacityApi } = await import('../aps/capacity');
+      const { capacityApi } = await import('../mes/aps/capacity');
       await capacityApi.get('cap-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/capacities/cap-001');
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/capacities/cap-001');
     });
 
     it('create should call POST /capacities with data', async () => {
-      const { capacityApi } = await import('../aps/capacity');
+      const { capacityApi } = await import('../mes/aps/capacity');
       const data = { work_center_id: 'wc-001', work_center_name: '车间A', available_hours: 8 };
       await capacityApi.create(data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/capacities', data);
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/capacities', data);
     });
 
     it('update should call PUT /capacities/:id with data', async () => {
-      const { capacityApi } = await import('../aps/capacity');
+      const { capacityApi } = await import('../mes/aps/capacity');
       const data = { used_hours: 6 };
       await capacityApi.update('cap-001', data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.put).toHaveBeenCalledWith('/capacities/cap-001', data);
+      expect(apiClient.mes.put).toHaveBeenCalledWith('/capacities/cap-001', data);
     });
 
     it('delete should call DELETE /capacities/:id', async () => {
-      const { capacityApi } = await import('../aps/capacity');
+      const { capacityApi } = await import('../mes/aps/capacity');
       await capacityApi.delete('cap-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.delete).toHaveBeenCalledWith('/capacities/cap-001');
+      expect(apiClient.mes.delete).toHaveBeenCalledWith('/capacities/cap-001');
     });
   });
 
   describe('materialPlanApi', () => {
     it('list should call GET /material-plans with params', async () => {
-      const { materialPlanApi } = await import('../aps/materialPlan');
+      const { materialPlanApi } = await import('../mes/aps/materialPlan');
       await materialPlanApi.list({ page: 1, pageSize: 10 });
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/material-plans', {
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/material-plans', {
         params: { page: 1, pageSize: 10 },
       });
     });
 
     it('get should call GET /material-plans/:id', async () => {
-      const { materialPlanApi } = await import('../aps/materialPlan');
+      const { materialPlanApi } = await import('../mes/aps/materialPlan');
       await materialPlanApi.get('mp-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/material-plans/mp-001');
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/material-plans/mp-001');
     });
 
     it('create should call POST /material-plans with data', async () => {
-      const { materialPlanApi } = await import('../aps/materialPlan');
+      const { materialPlanApi } = await import('../mes/aps/materialPlan');
       const data = {
         plan_no: 'MP-001',
         material_code: 'M-001',
@@ -189,44 +190,44 @@ describe('APS Module API Tests', () => {
       };
       await materialPlanApi.create(data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/material-plans', data);
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/material-plans', data);
     });
 
     it('update should call PUT /material-plans/:id with data', async () => {
-      const { materialPlanApi } = await import('../aps/materialPlan');
+      const { materialPlanApi } = await import('../mes/aps/materialPlan');
       const data = { available_quantity: 80 };
       await materialPlanApi.update('mp-001', data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.put).toHaveBeenCalledWith('/material-plans/mp-001', data);
+      expect(apiClient.mes.put).toHaveBeenCalledWith('/material-plans/mp-001', data);
     });
 
     it('delete should call DELETE /material-plans/:id', async () => {
-      const { materialPlanApi } = await import('../aps/materialPlan');
+      const { materialPlanApi } = await import('../mes/aps/materialPlan');
       await materialPlanApi.delete('mp-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.delete).toHaveBeenCalledWith('/material-plans/mp-001');
+      expect(apiClient.mes.delete).toHaveBeenCalledWith('/material-plans/mp-001');
     });
   });
 
   describe('forecastApi', () => {
     it('list should call GET /forecasts with params', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.list({ page: 1, pageSize: 10 });
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/demand-forecasts', {
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/demand-forecasts', {
         params: { page: 1, pageSize: 10 },
       });
     });
 
     it('get should call GET /forecasts/:id', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.get('fc-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.get).toHaveBeenCalledWith('/demand-forecasts/fc-001');
+      expect(apiClient.mes.get).toHaveBeenCalledWith('/demand-forecasts/fc-001');
     });
 
     it('create should call POST /forecasts with data', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       const data = {
         forecast_no: 'F-001',
         product_name: '产品A',
@@ -235,36 +236,36 @@ describe('APS Module API Tests', () => {
       };
       await forecastApi.create(data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/demand-forecasts', data);
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/demand-forecasts', data);
     });
 
     it('update should call PUT /forecasts/:id with data', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       const data = { forecast_quantity: 1200 };
       await forecastApi.update('fc-001', data);
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.put).toHaveBeenCalledWith('/demand-forecasts/fc-001', data);
+      expect(apiClient.mes.put).toHaveBeenCalledWith('/demand-forecasts/fc-001', data);
     });
 
     it('delete should call DELETE /forecasts/:id', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.delete('fc-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.delete).toHaveBeenCalledWith('/demand-forecasts/fc-001');
+      expect(apiClient.mes.delete).toHaveBeenCalledWith('/demand-forecasts/fc-001');
     });
 
     it('calculate should call POST /forecasts/:id/calculate', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.calculate('fc-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/demand-forecasts/fc-001/calculate');
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/demand-forecasts/fc-001/calculate');
     });
 
     it('validate should call POST /forecasts/:id/validate', async () => {
-      const { forecastApi } = await import('../aps/forecast');
+      const { forecastApi } = await import('../mes/aps/forecast');
       await forecastApi.validate('fc-001');
       const { apiClient } = await import('../client');
-      expect(apiClient.aps.post).toHaveBeenCalledWith('/demand-forecasts/fc-001/validate');
+      expect(apiClient.mes.post).toHaveBeenCalledWith('/demand-forecasts/fc-001/validate');
     });
   });
 });

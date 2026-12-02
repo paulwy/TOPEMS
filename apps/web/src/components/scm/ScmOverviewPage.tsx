@@ -1,147 +1,226 @@
+/**
+ * SCM 供应链概览（采购总览）
+ *
+ * 数据来源：
+ *  - GET /api/scm/dashboard/supply-summary：库存结构（按分类/仓库）、供应商覆盖、
+ *    送货预约风险、评估进度（T53 新增）
+ *  - GET /api/scm/dashboard/overview：采购订单状态分布与近 30 天采购量
+ *  - GET /api/scm/mrp/plans：MRP 计划数
+ *  - GET /api/scm/purchase-orders：最近采购订单
+ *
+ * 原先「库存总值」取自 /dashboard/overview 的 inventory.total_value，后端把 NUMERIC
+ * 直接按 f64 解码失败并吞成 0，页面长期显示 0；后端已补 ::float8，前端改用新端点
+ * 的库存结构数据，并补上按分类/按仓库的真实分布图。
+ */
 import React, { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Users, ShoppingCart, Clock, Calculator, Award, Truck, Star } from 'lucide-react';
+import { Users, ShoppingCart, Clock, Calculator, Package, Truck } from 'lucide-react';
 import { DashboardTemplate } from '@/components/templates';
 import type { StatCard, ChartCard, QuickAction, RecentItem } from '@/components/templates';
-import { PageContainer } from '@/components/common';
 import { SCM_PATHS } from '@/module-configs/scm/config';
-import { LazyChart } from '@/components/charts';
-
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
+import { formatMoney, formatNumber } from '@/utils/format';
 import { useTheme } from '@mui/material';
+import { dashboardSummaryApi, mrpPlanApi, purchaseOrderApi, supplyChainDashboardApi } from '@/api/scm';
+import type { PurchaseOrder } from '@/api/scm/types';
 
-const orderTrendData = [
-  { name: i18n.t('scm.scm_overview_page.m2'), value: 32 },
-  { name: i18n.t('scm.scm_overview_page.m3'), value: 28 },
-  { name: i18n.t('scm.scm_overview_page.m4'), value: 45 },
-  { name: i18n.t('scm.scm_overview_page.m5'), value: 38 },
-  { name: i18n.t('scm.scm_overview_page.m6'), value: 52 },
-  { name: i18n.t('scm.scm_overview_page.m7'), value: 56 },
-];
-
-const supplierRatingData = [
-  { name: i18n.t('scm.scm_overview_page.a_9'), value: 45 },
-  { name: i18n.t('scm.scm_overview_page.b_10'), value: 35 },
-  { name: i18n.t('scm.scm_overview_page.c_11'), value: 15 },
-  { name: i18n.t('scm.scm_overview_page.d_12'), value: 5 },
-];
-
-const mrpStatusData = [
-  { name: i18n.t('scm.scm_overview_page.1_13'), value: 5 },
-  { name: i18n.t('scm.scm_overview_page.2_14'), value: 8 },
-  { name: i18n.t('scm.scm_overview_page.3_15'), value: 6 },
-  { name: i18n.t('scm.scm_overview_page.4_16'), value: 10 },
-  { name: i18n.t('scm.scm_overview_page.5_17'), value: 7 },
-  { name: i18n.t('scm.scm_overview_page.6_18'), value: 12 },
-];
+interface ScmOverview {
+  period?: { start_date?: string; end_date?: string };
+  purchase?: {
+    total_orders?: number;
+    pending_orders?: number;
+    approved_orders?: number;
+    rejected_orders?: number;
+    completed_orders?: number;
+    total_amount?: number;
+  };
+  suppliers?: { active_count?: number };
+  inventory?: { total_skus?: number; total_value?: number; low_stock_count?: number };
+}
 
 const ScmOverviewPage: React.FC = () => {
   const theme = useTheme();
   const { t } = useTranslation('scm');
   const navigate = useNavigate();
 
-  const loadingQuery = useQuery<boolean>({
-    queryKey: QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE,
-    queryFn: async () => true,
-    staleTime: Infinity,
+  const summaryQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE, 'supply-summary'],
+    queryFn: async () => {
+      const res = await dashboardSummaryApi.supplySummary();
+      return res.success && res.data ? res.data : null;
+    },
+    staleTime: 60 * 1000,
   });
-  const loading = loadingQuery.isLoading;
+
+  const overviewQuery = useQuery({
+    queryKey: QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE,
+    queryFn: async () => {
+      const res = await supplyChainDashboardApi.overview();
+      return res.success && res.data ? (res.data as unknown as ScmOverview) : null;
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const mrpQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE, 'mrp'],
+    queryFn: async () => {
+      const res = await mrpPlanApi.list({ page: 1, pageSize: 1 });
+      return res.success && res.data ? Number(res.data.total ?? 0) : 0;
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const recentQuery = useQuery({
+    queryKey: [...QUERY_KEYS.AD_HOC.SCM_DASHBOARD_BASE, 'recent-po'],
+    queryFn: async () => {
+      const res = await purchaseOrderApi.list({ page: 1, pageSize: 5 });
+      return res.success && res.data ? (res.data.items ?? []) : [];
+    },
+    staleTime: 60 * 1000,
+  });
+
+  const loading =
+    summaryQuery.isLoading || overviewQuery.isLoading || mrpQuery.isLoading || recentQuery.isLoading;
+  const summary = summaryQuery.data;
+  const inventory = summary?.inventory;
+  const suppliers = summary?.suppliers;
+  const delivery = summary?.delivery;
+  const overview = overviewQuery.data;
+  const purchase = overview?.purchase;
 
   const stats: StatCard[] = useMemo(
     () => [
       {
-        id: 'supplier-total',
-        title: i18n.t('scm.scm_overview_page.k0'),
-        value: '128',
+        id: 'supplier-active',
+        title: i18n.t('scm.scm_overview_page.active_suppliers'),
+        value: String(suppliers?.active ?? overview?.suppliers?.active_count ?? 0),
+        subtitle:
+          suppliers?.with_material_relations != null
+            ? `${i18n.t('scm.scm_overview_page.supplier_with_relation')} ${suppliers.with_material_relations}`
+            : undefined,
         icon: <Users size={24} />,
-        change: 8,
-        changeLabel: i18n.t('scm.scm_overview_page.k1'),
         color: 'primary',
+        onClick: () => navigate(SCM_PATHS.suppliers),
       },
       {
         id: 'purchase-orders',
         title: i18n.t('scm.scm_overview_page.k2'),
-        value: '56',
+        value: String(purchase?.total_orders ?? 0),
         icon: <ShoppingCart size={24} />,
-        change: 12,
-        changeLabel: i18n.t('scm.scm_overview_page.k3'),
         color: 'info',
+        onClick: () => navigate(SCM_PATHS.purchaseOrders),
       },
       {
         id: 'pending-approval',
         title: i18n.t('scm.scm_overview_page.k4'),
-        value: '13',
+        value: String(purchase?.pending_orders ?? 0),
         icon: <Clock size={24} />,
-        change: 5,
-        changeLabel: i18n.t('scm.scm_overview_page.k5'),
         color: 'warning',
+        onClick: () => navigate(SCM_PATHS.purchaseOrders),
       },
       {
         id: 'mrp-plans',
         title: i18n.t('scm.mrp_plan_page.m3'),
-        value: '8',
+        value: String(mrpQuery.data ?? 0),
         icon: <Calculator size={24} />,
-        change: 3,
-        changeLabel: i18n.t('scm.scm_overview_page.k6'),
         color: 'success',
+        onClick: () => navigate(SCM_PATHS.mrpPlan),
       },
       {
-        id: 'supplier-rating',
-        title: i18n.t('scm.scm_overview_page.k7'),
-        value: '92.5',
-        icon: <Award size={24} />,
-        change: 1.2,
-        changeLabel: i18n.t('scm.scm_overview_page.k8'),
+        id: 'inventory-value',
+        title: i18n.t('scm.scm_overview_page.inventory_value'),
+        value: formatNumber(inventory?.total_value, 2),
+        subtitle:
+          inventory != null
+            ? `${inventory.total_skus} SKU · ${i18n.t('scm.scm_overview_page.low_stock')} ${inventory.low_stock_count}`
+            : undefined,
+        icon: <Package size={24} />,
         color: 'primary',
+        onClick: () => navigate(SCM_PATHS.inventoryTurnover),
+      },
+      {
+        id: 'delivery-overdue',
+        title: i18n.t('scm.scm_overview_page.delivery_overdue'),
+        value: String(delivery?.overdue ?? 0),
+        subtitle:
+          delivery != null
+            ? `${i18n.t('scm.scm_overview_page.delivery_pending')} ${delivery.pending_approval} · ${i18n.t('scm.scm_overview_page.delivery_due_7d')} ${delivery.due_next_7_days}`
+            : undefined,
+        icon: <Truck size={24} />,
+        color: 'error',
+        onClick: () => navigate(SCM_PATHS.deliveryAppointment),
       },
     ],
-    []
+    [summary, overview, purchase, inventory, suppliers, delivery, mrpQuery.data, navigate]
+  );
+
+  const categoryData = useMemo(
+    () =>
+      (inventory?.by_category ?? []).map((b) => ({
+        label: b.key,
+        value: Number(b.value.toFixed(2)),
+      })),
+    [inventory]
+  );
+
+  const warehouseData = useMemo(
+    () =>
+      (inventory?.by_warehouse ?? []).map((b) => ({
+        label: b.key,
+        value: Number(b.value.toFixed(2)),
+      })),
+    [inventory]
+  );
+
+  const statusData = useMemo(
+    () => [
+      {
+        label: i18n.t('scm.scm_overview_page.status_pending'),
+        value: purchase?.pending_orders ?? 0,
+      },
+      {
+        label: i18n.t('scm.scm_overview_page.status_approved'),
+        value: purchase?.approved_orders ?? 0,
+      },
+      {
+        label: i18n.t('scm.scm_overview_page.status_rejected'),
+        value: purchase?.rejected_orders ?? 0,
+      },
+      {
+        label: i18n.t('scm.scm_overview_page.status_completed'),
+        value: purchase?.completed_orders ?? 0,
+      },
+    ],
+    [purchase]
   );
 
   const charts: ChartCard[] = useMemo(
     () => [
       {
-        id: 'order-trend',
-        title: i18n.t('scm.scm_overview_page.k19'),
-        chart: (
-          <LazyChart
-            type='bar'
-            data={orderTrendData}
-            xKey='name'
-            yKey='value'
-          />
-        ),
-        height: 300,
+        id: 'inventory-by-category',
+        title: i18n.t('scm.scm_overview_page.inventory_by_category'),
+        subtitle: i18n.t('scm.scm_overview_page.inventory_by_category_hint'),
+        type: 'bar',
+        data: categoryData,
       },
       {
-        id: 'supplier-rating',
-        title: i18n.t('scm.scm_overview_page.k20'),
-        chart: (
-          <LazyChart
-            type='pie'
-            data={supplierRatingData}
-          />
-        ),
-        height: 300,
+        id: 'inventory-by-warehouse',
+        title: i18n.t('scm.scm_overview_page.inventory_by_warehouse'),
+        subtitle: i18n.t('scm.scm_overview_page.inventory_by_warehouse_hint'),
+        type: 'pie',
+        data: warehouseData,
       },
       {
-        id: 'mrp-suggestion',
-        title: i18n.t('scm.scm_overview_page.m8'),
-        chart: (
-          <LazyChart
-            type='line'
-            data={mrpStatusData}
-            xKey='name'
-            yKey='value'
-          />
-        ),
-        height: 300,
+        id: 'po-status',
+        title: i18n.t('scm.scm_overview_page.k39'),
+        type: 'bar',
+        data: statusData,
       },
     ],
-    []
+    [categoryData, warehouseData, statusData]
   );
 
   const quickActions: QuickAction[] = useMemo(
@@ -168,11 +247,11 @@ const ScmOverviewPage: React.FC = () => {
         color: theme.palette.success[700],
       },
       {
-        id: 'supplier-eval',
-        label: i18n.t('scm.scm_overview_page.k23'),
-        icon: <Award size={20} />,
-        onClick: () => navigate(SCM_PATHS.supplierEvaluation),
-        color: theme.palette.warning[700],
+        id: 'inventory-turnover',
+        label: i18n.t('scm.scm_overview_page.k41'),
+        icon: <Package size={20} />,
+        onClick: () => navigate(SCM_PATHS.inventoryTurnover),
+        color: theme.palette.info[700],
       },
       {
         id: 'delivery-appointment',
@@ -182,87 +261,45 @@ const ScmOverviewPage: React.FC = () => {
         color: theme.palette.teal[700],
       },
     ],
-    [navigate]
+    [navigate, theme]
   );
 
-  const recentItems: RecentItem[] = useMemo(
-    () => [
-      {
-        id: 'po1',
-        title: 'PO-2026-0098',
-        description: i18n.t('scm.scm_overview_page.a_25'),
-        time: '2026-06-29 09:00',
-        icon: <ShoppingCart size={18} />,
-        status: 'warning',
-        tags: [{ label: i18n.t('scm.scm_overview_page.k26'), color: theme.palette.warning[700] }],
-        onClick: () => navigate(SCM_PATHS.purchaseOrders),
-      },
-      {
-        id: 'sup1',
-        title: i18n.t('scm.scm_overview_page.b_27'),
-        description: i18n.t('scm.scm_overview_page.m10'),
-        time: '2026-06-28 16:30',
-        icon: <Star size={18} />,
-        status: 'success',
-        onClick: () => navigate(SCM_PATHS.supplierEvaluation),
-      },
-      {
-        id: 'mrp1',
-        title: 'MRP-2026-0012',
-        description: i18n.t('scm.scm_overview_page.m11'),
-        time: '2026-06-28 14:00',
-        icon: <Calculator size={18} />,
-        status: 'info',
-        tags: [{ label: i18n.t('scm.scm_overview_page.k28'), color: theme.palette.primary.dark }],
-        onClick: () => navigate(SCM_PATHS.mrpPlan),
-      },
-      {
-        id: 'po2',
-        title: 'PO-2026-0097',
-        description: i18n.t('scm.scm_overview_page.k29'),
-        time: '2026-06-28 11:20',
-        icon: <ShoppingCart size={18} />,
-        status: 'success',
-        tags: [{ label: i18n.t('scm.scm_overview_page.k30'), color: theme.palette.success[700] }],
-        onClick: () => navigate(SCM_PATHS.purchaseOrders),
-      },
-      {
-        id: 'del1',
-        title: i18n.t('scm.scm_overview_page.dl20260035_31'),
-        description: i18n.t('scm.scm_overview_page.c630_32'),
-        time: '2026-06-27 10:00',
-        icon: <Truck size={18} />,
-        status: 'default',
-        tags: [{ label: i18n.t('scm.scm_overview_page.k33'), color: theme.palette.grey[600] }],
-        onClick: () => navigate(SCM_PATHS.deliveryAppointment),
-      },
-    ],
-    [navigate]
-  );
+  const recentItems: RecentItem[] = useMemo(() => {
+    const rows: PurchaseOrder[] = recentQuery.data ?? [];
+    return rows.map((po) => ({
+      id: po.id,
+      title: po.order_number,
+      description:
+        po.total_amount != null ? formatMoney(po.total_amount) : '',
+      time: po.order_date ? String(po.order_date).slice(0, 10) : '',
+      icon: <ShoppingCart size={18} />,
+      status:
+        po.status === 'completed'
+          ? ('success' as const)
+          : po.status === 'pending'
+            ? ('warning' as const)
+            : po.status === 'rejected'
+              ? ('error' as const)
+              : ('info' as const),
+      onClick: () => navigate(SCM_PATHS.purchaseOrders),
+    }));
+  }, [recentQuery.data, navigate]);
 
   return (
-    <PageContainer
+    <DashboardTemplate
       title={t('scm.scm_overview_page.k34')}
-      padding={false}
-      maxWidth={false}
-    >
-      <DashboardTemplate
-        autoTitle={false}
-        title=''
-        subtitle=''
-        breadcrumbs={[
-          { label: t('scm.scm_overview_page.k36'), href: '/dashboard' },
-          { label: t('scm.scm_overview_page.k35') },
-        ]}
-        stats={stats}
-        charts={charts}
-        recentItems={recentItems}
-        recentTitle={t('scm.scm_overview_page.k37')}
-        quickActions={quickActions}
-        quickActionsTitle={t('scm.scm_overview_page.k38')}
-        loading={loading}
-      />
-    </PageContainer>
+      breadcrumbs={[
+        { label: t('scm.scm_overview_page.k36'), href: '/dashboard' },
+        { label: t('scm.scm_overview_page.k35') },
+      ]}
+      stats={stats}
+      charts={charts}
+      recentItems={recentItems}
+      recentTitle={t('scm.scm_overview_page.k37')}
+      quickActions={quickActions}
+      quickActionsTitle={t('scm.scm_overview_page.k38')}
+      loading={loading}
+    />
   );
 };
 

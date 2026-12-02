@@ -41,7 +41,7 @@ import {
   type ScheduleType,
   type ScheduleStatus,
   type ScheduleExecutionRecord,
-} from '@/api/report';
+} from '@/api/bi/report';
 
 const SCHEDULE_TYPE_OPTIONS: { value: ScheduleType; label: string }[] = [
   { value: 'cron', label: i18n.t('pages.report_schedule_page.cron_0') },

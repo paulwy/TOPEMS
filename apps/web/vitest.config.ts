@@ -292,6 +292,8 @@ export default defineConfig({
             'src/__tests__/**/*.{test,spec}.{ts,tsx}',
             '../../packages/shared-components/src/**/__tests__/**/*.{test,spec}.{ts,tsx}',
           ],
+          // unit 子目录由 unit project 独占（不加载 setup-mocks 桩），避免被 component 桩覆盖
+          exclude: ['src/__tests__/unit/**'],
           isolate: true,
           setupFiles: [setupEnv, setupCore, setupMocks],
           // MUI 内部 Transition.mjs 以目录导入形式引用 react-transition-group 子路径，

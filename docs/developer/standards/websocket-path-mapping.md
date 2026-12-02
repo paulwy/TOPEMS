@@ -171,6 +171,13 @@ location /ws/ {
 | Origin 检查 | ✅ 生产白名单 | `allow-origin: https://topems.example.com`（生产必设） |
 | Cookie CSRF | 同上 P31-5 | WS 握手额外对比 Origin 与 CSRF token（双保险） |
 
+### 6.1 IM 资源级房间频道（D3 落地）
+
+- **频道格式**：`im:room:{room_id}`（`room_id` 为 UUID，拒绝 nil / 额外分隔符 / 超长）；固定裸名频道 `alerts` / `notifications` / `events` / `permissions` 不变。
+- **订阅鉴权（路径 A）**：订阅 `im:room:*` 时由 unified-core 网关经内部回调（`X-Internal-Token` + `X-Tenant-ID`）向 communication 校验成员身份，结果短 TTL（60s）缓存；非成员、回调超时/故障、未配置 token 一律保守拒订（关闭码 4003），不收帧。鉴权收口在网关，事件不下发成员名单。
+- **事件与帧**：事件族 `ImMessageEvent(op: sent | updated | deleted | read)`；出站帧 `type: "im_message"`，payload 走字段白名单（`op / id / room_id / sender_id / sender_name / content / message_type / created_at / is_pinned`），不透传 `tenant_id / reader_id`。
+- **前端纪律**：单连接复用 `webSocketService` 单例；只订阅当前活跃房间，切房退旧订新；断线重连后按当前房间重建订阅；WS 仅做实时加速，离线/断连回退 HTTP 拉取补偿。`typing` 帧类型预留，本期不实装。
+
 ---
 
 ## 七、验收 & 调试

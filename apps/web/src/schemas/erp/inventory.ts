@@ -2,6 +2,7 @@ import React from 'react';
 import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadErpMaterialOptions, loadWmsWarehouseOptions } from '@/schemas/dynamicLoaders';
 
 function renderDateCell(row: Record<string, unknown>, field: string) {
   const val = row[field] as string | null | undefined;
@@ -52,12 +53,27 @@ export const inventorySchema: EntitySchema = {
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'erp:inventory',
 
+  // 批 10：material_id / warehouse_id 为 uuid 外键，改下拉；库存快照字段由后端反查
+  dynamicOptions: [
+    {
+      field: 'material_id',
+      queryKey: ['erp', 'materials', 'forInventory'],
+      loader: loadErpMaterialOptions,
+    },
+    {
+      field: 'warehouse_id',
+      queryKey: ['wms', 'warehouses', 'forErpInventory'],
+      loader: loadWmsWarehouseOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'material_code',
       label: i18n.t('schema:erp.inventory.material_code.label'),
       type: 'text',
-      required: true,
+      required: false,
+      hideInForm: true,
       sortable: true,
       listWidth: 120,
       placeholder: i18n.t('schema:erp.inventory.material_code.placeholder'),
@@ -67,7 +83,8 @@ export const inventorySchema: EntitySchema = {
       name: 'material_name',
       label: i18n.t('schema:erp.inventory.material_name.label'),
       type: 'text',
-      required: true,
+      required: false,
+      hideInForm: true,
       sortable: true,
       listWidth: 160,
       placeholder: i18n.t('schema:erp.inventory.material_name.placeholder'),
@@ -76,7 +93,8 @@ export const inventorySchema: EntitySchema = {
     {
       name: 'material_id',
       label: i18n.t('schema:erp.inventory.material_id.label'),
-      type: 'text',
+      type: 'select',
+      required: true,
       showInList: false,
       showInDetail: false,
     },
@@ -99,6 +117,7 @@ export const inventorySchema: EntitySchema = {
       name: 'warehouse_name',
       label: i18n.t('schema:erp.inventory.warehouse_name.label'),
       type: 'select',
+      hideInForm: true,
       options: {
         type: 'static',
         options: [
@@ -122,12 +141,12 @@ export const inventorySchema: EntitySchema = {
     {
       name: 'warehouse_id',
       label: i18n.t('schema:erp.inventory.warehouse_id.label'),
-      type: 'text',
+      type: 'select',
       showInList: false,
       showInDetail: false,
     },
     {
-      name: 'location_name',
+      name: 'location_code',
       label: i18n.t('schema:erp.inventory.location_name.label'),
       type: 'text',
       listWidth: 100,
@@ -182,12 +201,13 @@ export const inventorySchema: EntitySchema = {
       showInDetail: true,
     },
     {
-      name: 'unit_cost',
+      name: 'unit_price',
       label: i18n.t('schema:erp.inventory.unit_cost.label'),
       type: 'number',
       defaultValue: 0,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => renderCostCell(row, 'unit_cost'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderCostCell(row, 'unit_price'),
     },
     {
       name: 'total_cost',
@@ -195,10 +215,11 @@ export const inventorySchema: EntitySchema = {
       type: 'number',
       readonly: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => renderCostCell(row, 'total_cost'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderCostCell(row, 'total_cost'),
     },
     {
-      name: 'batch_number',
+      name: 'batch_no',
       label: i18n.t('schema:erp.inventory.batch_number.label'),
       type: 'text',
       listWidth: 120,
@@ -206,19 +227,22 @@ export const inventorySchema: EntitySchema = {
     },
     {
       name: 'production_date',
+      hideInForm: true,
       label: i18n.t('schema:erp.inventory.production_date.label'),
       type: 'date',
       showInList: false,
       showInDetail: true,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'production_date'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'production_date'),
     },
     {
-      name: 'expiry_date',
+      name: 'expire_date',
       label: i18n.t('schema:erp.inventory.expiry_date.label'),
       type: 'date',
       showInList: false,
       showInDetail: true,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'expiry_date'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'expire_date'),
     },
     {
       name: 'stock_status',
@@ -234,7 +258,8 @@ export const inventorySchema: EntitySchema = {
       type: 'date',
       readonly: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'created_at'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'created_at'),
     },
     {
       name: 'updated_at',
@@ -243,7 +268,8 @@ export const inventorySchema: EntitySchema = {
       readonly: true,
       showInList: false,
       showInDetail: true,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'updated_at'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'updated_at'),
     },
   ],
 
@@ -269,19 +295,19 @@ export const inventorySchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('schema:erp.inventory.section.0.title'),
-      fields: ['material_code', 'material_name', 'specification', 'unit'],
+      fields: ['material_id', 'specification', 'unit'],
     },
     {
       title: i18n.t('schema:erp.inventory.section.1.title'),
-      fields: ['warehouse_name', 'location_name'],
+      fields: ['warehouse_id', 'location_code'],
     },
     {
       title: i18n.t('schema:erp.inventory.section.2.title'),
-      fields: ['quantity', 'safety_stock', 'max_stock', 'unit_cost'],
+      fields: ['quantity', 'unit_price'],
     },
     {
       title: i18n.t('schema:erp.inventory.section.3.title'),
-      fields: ['batch_number', 'production_date', 'expiry_date'],
+      fields: ['batch_no', 'expire_date'],
     },
   ],
 

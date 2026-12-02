@@ -105,7 +105,7 @@ impl SrmEventHandlers {
 
         let result = sqlx::query_scalar::<_, uuid::Uuid>(
             "INSERT INTO srm.inquiries (inquiry_no, title, description, status, creator, tenant_id, created_at, updated_at)
-             VALUES ($1, $2, $3, 'draft', $4, $7, $5, $6)
+             VALUES ($1, $2, $3, 'draft', $4::uuid, $7, $5, $6)
              RETURNING id",
         )
         .bind(&inquiry_no)

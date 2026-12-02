@@ -1,0 +1,4 @@
+{
+  "$comment": "已知缺口台账。2026-12-02 T145 收口：原 25 条（19 条真实未实现 + 6 条 master-data suppliers 解析器误报）全部落地——19 条补上后端实现与 utoipa 注解（core doc 共享/签出、core flow due-soon、ehs 危化品 search/inventory/movements/msds、erp audit 导出、erp catalog/popular、monitor alerts 导出/测试、mobile 审批 my-approvals/my-requests/stats/batch），6 条随解析器修复后自动命中。当前缺口为 0，此后新增缺口必须逐条登记原因，不允许用别名糊过去。",
+  "knownGaps": []
+}

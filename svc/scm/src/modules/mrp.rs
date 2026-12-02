@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::mrp_suggestion_status::MrpSuggestionStatus;
 use super::ApiState;
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -157,6 +157,11 @@ pub fn create_routes() -> Router<ApiState> {
                 .delete(delete_suggestion),
         )
         .route("/mrp/suggestions/{id}/confirm", post(confirm_suggestion))
+        .route("/mrp/suggestions/{id}/reject", post(reject_suggestion))
+        .route(
+            "/mrp/suggestions/{id}/to-requisition",
+            post(suggestion_to_requisition),
+        )
         .route(
             "/mrp/demand-forecasts/import",
             post(import_demand_forecasts),
@@ -225,7 +230,7 @@ pub struct MaterialRequirementSummary {
     pub suggested_total: f64,
 }
 
-fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
+pub(crate) fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value {
     serde_json::json!({
         "id": row.try_get::<Uuid, _>("id").ok(),
         "suggestion_number": row.try_get::<String, _>("suggestion_number").ok(),
@@ -246,8 +251,175 @@ fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value 
         "source_order_id": row.try_get::<Option<Uuid>, _>("source_order_id").ok(),
         "remarks": row.try_get::<Option<String>, _>("remarks").ok(),
         "created_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("created_at").ok(),
-        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok(),
-    })
+        "updated_at": row.try_get::<chrono::DateTime<chrono::Utc>, _>("updated_at").ok() })
+}
+
+/// 执行一次 MRP 运算并把结果落成建议。
+///
+/// 抽出来是为了让「临时算一次」（compute_mrp）和「计划归档运算」（计划的 calculate）
+/// 走同一套 SQL，口径不会两处漂移。plan_id 为 Some 时本次生成的建议全部归属该计划，
+/// 且清理旧草稿时只清没有归属的那些，不动别的计划已经归档的建议。
+pub(crate) async fn compute_into(
+    txn: &mut topems_shared_db::ScopedTxn<'_>,
+    tenant: Uuid,
+    locale: &str,
+    req: &MrpComputeRequest,
+    plan_id: Option<Uuid>,
+) -> Result<(Vec<serde_json::Value>, String), String> {
+    let forecast_days = req.forecast_days.unwrap_or(30);
+    let safety_factor = req.safety_stock_factor.unwrap_or(1.2);
+    let include_sales = req.include_sales_orders.unwrap_or(true);
+    let include_forecast = req.include_forecast.unwrap_or(true);
+
+    // T45：旧批次清理由 draft 扩到 pending——新建议以 pending 落库（可被确认），
+    // 重新运算时同样视为"未处理草稿"，避免多轮运算把列表越堆越长
+    let clear_result = sqlx::query(only_own_schema_query!(
+        "scm",
+        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status IN ('draft','pending') AND deleted_at IS NULL AND tenant_id = $1::uuid AND ($2::uuid IS NULL OR plan_id IS NULL)"
+    ))
+    .bind(tenant)
+    .bind(plan_id)
+    .execute(&mut *txn)
+    .await;
+
+    if let Err(e) = clear_result {
+        tracing::error!("清理草稿建议失败: {}", e);
+        return Err(format!("清理草稿建议失败: {e}"));
+    }
+
+    let now = Utc::now();
+    let suggestion_number = format!("MRP{}", now.format("%Y%m%d%H%M%S"));
+
+    let insert_result = sqlx::query(
+        only_own_schema_query!("scm", r#"
+        INSERT INTO scm.mrp_suggestions 
+        (id, suggestion_number, material_code, material_name, specification, unit,
+         current_stock, required_quantity, suggested_quantity, 
+         supplier_id, supplier_name, lead_time_days,
+         suggested_order_date, suggested_delivery_date, status, source_type,
+         remarks, created_at, updated_at, tenant_id, plan_id)
+        SELECT 
+            gen_random_uuid(),
+            $1 || '_' || ROW_NUMBER() OVER (),
+            COALESCE(m.material_code, 'UNKNOWN'),
+            COALESCE(CASE WHEN $8 = 'en' THEN COALESCE(m.name_en, m.material_name) ELSE m.material_name END, '未知物料'),
+            m.specification,
+            m.unit,
+            COALESCE(i.quantity, 0) as current_stock,
+            (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) as required_quantity,
+            GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) as suggested_quantity,
+            s.supplier_id as supplier_id,
+            s.name as supplier_name,
+            s.lead_time_days,
+            CASE 
+                WHEN s.lead_time_days IS NOT NULL THEN CURRENT_DATE + (s.lead_time_days * INTERVAL '1 day')
+                ELSE CURRENT_DATE + INTERVAL '7 days'
+            END as suggested_delivery_date,
+            CURRENT_DATE as suggested_order_date,
+            $9 as status,
+            CASE 
+                WHEN COALESCE(sales_orders.total, 0) > 0 AND COALESCE(forecast.total, 0) > 0 THEN 'both'
+                WHEN COALESCE(sales_orders.total, 0) > 0 THEN 'sales_order'
+                ELSE 'forecast'
+            END as source_type,
+            '系统自动生成' as remarks,
+            $3,
+            $3,
+            $7::uuid,
+            $10::uuid
+        FROM master_data.materials m
+        LEFT JOIN (
+            SELECT material_code, SUM(quantity) as total
+            FROM erp.sales_order_items
+            WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
+              AND deleted_at IS NULL
+              AND $4 = true
+              AND tenant_id = $7::uuid
+            GROUP BY material_code
+        ) sales_orders ON m.material_code = sales_orders.material_code
+        LEFT JOIN (
+            SELECT material_code, SUM(quantity) as total
+            FROM scm.demand_forecast
+            WHERE forecast_date >= CURRENT_DATE 
+              AND forecast_date <= CURRENT_DATE + ($5 || ' days')::INTERVAL
+              AND $6 = true
+              AND tenant_id = $7::uuid
+              AND deleted_at IS NULL
+            GROUP BY material_code
+        ) forecast ON m.material_code = forecast.material_code
+        LEFT JOIN (
+            SELECT material_code, SUM(available_quantity) as quantity
+            FROM wms.inventory
+            WHERE tenant_id = $7::uuid
+              AND deleted_at IS NULL
+            GROUP BY material_code
+        ) i ON m.material_code = i.material_code
+        LEFT JOIN (
+            -- T46：优先用供应商-物料维护关系；未维护时回退到该物料最近一次采购的供应商，
+            -- 否则生成的采购建议没有供应商，转采购申请后再也转不出订单。
+            SELECT DISTINCT ON (src.material_code)
+                   src.material_code, src.supplier_id, src.name, src.lead_time_days
+            FROM (
+                SELECT sp.material_code as material_code,
+                       sp.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
+                       s.lead_time_days as lead_time_days,
+                       0 as source_rank
+                FROM scm.supplier_products sp
+                JOIN scm.suppliers s ON sp.supplier_id = s.id
+                WHERE s.status = 'active'
+                  AND s.tenant_id = $7::uuid
+                  AND sp.material_code IS NOT NULL
+                  AND sp.deleted_at IS NULL
+                UNION ALL
+                SELECT pi.product_code as material_code,
+                       po.supplier_id as supplier_id,
+                       CASE WHEN $8='en' THEN COALESCE(s2.name_en, s2.name) ELSE s2.name END as name,
+                       s2.lead_time_days as lead_time_days,
+                       1 as source_rank
+                FROM scm.purchase_items pi
+                JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
+                JOIN scm.suppliers s2 ON s2.id = po.supplier_id
+                WHERE pi.deleted_at IS NULL
+                  AND pi.product_code IS NOT NULL
+                  AND po.tenant_id = $7::uuid
+            ) src
+            ORDER BY src.material_code, src.source_rank
+        ) s ON m.material_code = s.material_code
+        WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
+          -- T45：库存已覆盖需求时建议量为 0，这类建议没有执行价值，不再落库
+          AND GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) > 0
+          AND m.tenant_id = $7::uuid
+          AND m.deleted_at IS NULL
+          AND COALESCE(m.status, 'active') = 'active'
+        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
+                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
+                  source_type, source_order_id, remarks, created_at, updated_at
+        "#, "master_data", "wms", "erp"),
+    )
+    .bind(&suggestion_number)
+    .bind(safety_factor)
+    .bind(now.naive_utc())
+    .bind(include_sales)
+    .bind(forecast_days)
+    .bind(include_forecast)
+    .bind(tenant)
+    .bind(locale)
+    .bind(MrpSuggestionStatus::Pending.as_db_str())
+    .bind(plan_id)
+    .fetch_all(&mut *txn)
+    .await;
+
+    let items = insert_result.map_err(|e| {
+        tracing::error!("MRP计算失败: {}", e);
+        format!("MRP计算失败: {e}")
+    })?;
+
+    Ok((
+        items.iter().map(mrp_suggestion_row_to_json).collect(),
+        suggestion_number,
+    ))
 }
 
 #[utoipa::path(
@@ -261,20 +433,20 @@ fn mrp_suggestion_row_to_json(row: &sqlx::postgres::PgRow) -> serde_json::Value 
     tag = "SCM/mrp"
 )]
 pub async fn list_suggestions(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -343,6 +515,8 @@ pub async fn list_suggestions(
             ApiResponse::success(
                 serde_json::json!({
                     "suggestions": items_json,
+                    // T45：前端通用 adapter 只认 items，缺别名时列表恒空白
+                    "items": items_json,
                     "total": total,
                     "page": page,
                     "page_size": page_size
@@ -371,20 +545,20 @@ pub async fn list_suggestions(
     tag = "SCM/mrp"
 )]
 pub async fn get_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -416,8 +590,22 @@ pub async fn get_suggestion(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn update_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -428,7 +616,7 @@ pub async fn update_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -493,8 +681,22 @@ pub async fn update_suggestion(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn delete_suggestion(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -504,7 +706,7 @@ pub async fn delete_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -542,6 +744,17 @@ pub async fn delete_suggestion(
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn compute_mrp(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -554,7 +767,7 @@ pub async fn compute_mrp(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -566,154 +779,102 @@ pub async fn compute_mrp(
     let request_data = serde_json::to_value(&req).ok();
     let forecast_days = req.forecast_days.unwrap_or(30);
     let safety_factor = req.safety_stock_factor.unwrap_or(1.2);
-    let include_sales = req.include_sales_orders.unwrap_or(true);
-    let include_forecast = req.include_forecast.unwrap_or(true);
-
-    let clear_result = sqlx::query(only_own_schema_query!(
-        "scm",
-        "UPDATE scm.mrp_suggestions SET deleted_at = NOW() WHERE status = 'draft' AND tenant_id = $1::uuid"
-    ))
-    .bind(tenant_bind)
-    .execute(&mut **txn)
-    .await;
-
-    if let Err(e) = clear_result {
-        tracing::error!("清理草稿建议失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
-    }
-
-    let now = Utc::now();
-    let suggestion_number = format!("MRP{}", now.format("%Y%m%d%H%M%S"));
-
-    let insert_result = sqlx::query(
-        only_own_schema_query!("scm", r#"
-        INSERT INTO scm.mrp_suggestions 
-        (id, suggestion_number, material_code, material_name, specification, unit,
-         current_stock, required_quantity, suggested_quantity, 
-         supplier_id, supplier_name, lead_time_days,
-         suggested_order_date, suggested_delivery_date, status, source_type,
-         remarks, created_at, updated_at, tenant_id)
-        SELECT 
-            gen_random_uuid(),
-            $1 || '_' || ROW_NUMBER() OVER (),
-            COALESCE(m.material_code, 'UNKNOWN'),
-            COALESCE(CASE WHEN $8 = 'en' THEN COALESCE(m.name_en, m.material_name) ELSE m.material_name END, '未知物料'),
-            m.specification,
-            m.unit,
-            COALESCE(i.quantity, 0) as current_stock,
-            (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) as required_quantity,
-            GREATEST(0, (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) * $2 - COALESCE(i.quantity, 0)) as suggested_quantity,
-            s.id as supplier_id,
-            s.name as supplier_name,
-            s.lead_time_days,
-            CASE 
-                WHEN s.lead_time_days IS NOT NULL THEN CURRENT_DATE + (s.lead_time_days * INTERVAL '1 day')
-                ELSE CURRENT_DATE + INTERVAL '7 days'
-            END as suggested_delivery_date,
-            CURRENT_DATE as suggested_order_date,
-            $9 as status,
-            CASE 
-                WHEN COALESCE(sales_orders.total, 0) > 0 AND COALESCE(forecast.total, 0) > 0 THEN 'both'
-                WHEN COALESCE(sales_orders.total, 0) > 0 THEN 'sales_order'
-                ELSE 'forecast'
-            END as source_type,
-            '系统自动生成' as remarks,
-            $3,
-            $3,
-            $7::uuid
-        FROM master_data.materials m
-        LEFT JOIN (
-            SELECT material_code, SUM(quantity) as total
-            FROM erp.sales_order_items
-            WHERE created_at >= CURRENT_DATE - INTERVAL '7 days'
-              AND deleted_at IS NULL
-              AND $4 = true
-              AND tenant_id = $7::uuid
-            GROUP BY material_code
-        ) sales_orders ON m.material_code = sales_orders.material_code
-        LEFT JOIN (
-            SELECT material_code, AVG(quantity) * $5 as total
-            FROM scm.demand_forecast
-            WHERE forecast_date >= CURRENT_DATE 
-              AND forecast_date <= CURRENT_DATE + ($5 || ' days')::INTERVAL
-              AND $6 = true
-              AND tenant_id = $7::uuid
-            GROUP BY material_code
-        ) forecast ON m.material_code = forecast.material_code
-        LEFT JOIN (
-            SELECT material_code, SUM(available_quantity) as quantity
-            FROM wms.inventory
-            WHERE tenant_id = $7::uuid
-              AND deleted_at IS NULL
-            GROUP BY material_code
-        ) i ON m.material_code = i.material_code
-        LEFT JOIN (
-            SELECT DISTINCT ON (sp.material_code) sp.id as id,
-                   CASE WHEN $8='en' THEN COALESCE(s.name_en, s.name) ELSE s.name END as name,
-                   s.lead_time_days as lead_time_days, sp.material_code as material_code
-            FROM scm.supplier_products sp
-            JOIN scm.suppliers s ON sp.supplier_id = s.id
-            WHERE s.status = 'active'
-              AND s.tenant_id = $7::uuid
-            ORDER BY sp.material_code, sp.priority
-        ) s ON m.material_code = s.material_code
-        WHERE (COALESCE(sales_orders.total, 0) + COALESCE(forecast.total, 0)) > 0
-          AND m.tenant_id = $7::uuid
-          AND m.deleted_at IS NULL
-          AND COALESCE(m.status, 'active') = 'active'
-        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
-                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
-                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
-                  source_type, source_order_id, remarks, created_at, updated_at
-        "#, "master_data", "wms", "erp"),
-    )
-    .bind(&suggestion_number)
-    .bind(safety_factor)
-    .bind(now.naive_utc())
-    .bind(include_sales)
-    .bind(forecast_days)
-    .bind(include_forecast)
-    .bind(tenant_bind)
-    .bind(locale)
-    .bind(MrpSuggestionStatus::DEFAULT.as_db_str())
-    .fetch_all(&mut **txn)
-    .await;
-
-    let items = match insert_result {
-        Ok(items) => items,
+    // §17.2：MRP 计算写路径复用请求事务，先建作用域再把作用域透传给 compute_into。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
         Err(e) => {
-            tracing::error!("MRP计算失败: {}", e);
-            log_audit_event(
-                &state.system_pool,
-                "compute".to_string(),
-                "mrp_suggestion".to_string(),
-                None,
-                None,
-                None,
-                None,
-                request_data,
-                None,
-                "error".to_string(),
-                Some(e.to_string()),
-                &headers,
-            )
-            .await;
-            return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
         }
     };
-
-    let items_json: Vec<serde_json::Value> = items.iter().map(mrp_suggestion_row_to_json).collect();
-    let count = items.len() as i64;
+    let (items_json, batch_no) =
+        match compute_into(&mut scope, tenant_bind, locale, &req, None).await {
+            Ok((items, batch)) => (items, batch),
+            Err(e) => {
+                tracing::error!("MRP计算失败: {}", e);
+                log_audit_event(
+                    &state.system_pool,
+                    "compute".to_string(),
+                    "mrp_suggestion".to_string(),
+                    None,
+                    None,
+                    None,
+                    None,
+                    request_data,
+                    None,
+                    "error".to_string(),
+                    Some(e),
+                    &headers,
+                )
+                .await;
+                return ApiResponse::from(TopemsError::Internal("MRP计算失败".to_string()));
+            }
+        };
+    let count = items_json.len() as i64;
     let response_data = Some(serde_json::json!({ "generated_count": count }));
+
+    // T45：0 条建议时必须能解释原因，否则页面只显示"生成0条"等于不可用。
+    // 这里统计本次运算的输入规模（物料主数据 / 销售订单明细 / 需求预测），一并返回。
+    let material_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "master_data",
+        "SELECT COUNT(*) FROM master_data.materials WHERE deleted_at IS NULL AND COALESCE(status,'active')='active' AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let sales_order_item_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "erp",
+        "SELECT COUNT(*) FROM erp.sales_order_items WHERE deleted_at IS NULL AND created_at >= CURRENT_DATE - INTERVAL '7 days' AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let forecast_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT COUNT(*) FROM scm.demand_forecast WHERE deleted_at IS NULL AND forecast_date >= CURRENT_DATE AND tenant_id = $1::uuid"
+    ))
+    .bind(tenant_bind)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let message = if count > 0 {
+        format!("MRP计算完成，生成{}条建议", count)
+    } else if material_count == 0 {
+        "MRP计算完成，但物料主数据为空：请先在主数据中维护物料，再执行运算".to_string()
+    } else if sales_order_item_count == 0 && forecast_count == 0 {
+        format!(
+            "MRP计算完成，未生成建议：近7日销售订单明细 0 条、未来预测 0 条，{material_count} 个物料均无需求"
+        )
+    } else {
+        format!("MRP计算完成，未生成建议：{material_count} 个物料当前库存已覆盖需求")
+    };
 
     let response = ApiResponse::success(
         serde_json::json!({
             "suggestions": items_json,
+            "items": items_json,
             "total": count,
+            // 前端结果弹窗按这些字段展示，此前只返回 suggestions/total 导致弹窗全是 undefined
+            "total_suggestions": count,
+            "total_items": material_count,
+            "purchase_suggestions": count,
+            "production_suggestions": 0,
+            "plan_id": batch_no,
+            "message": message,
             "forecast_days": forecast_days,
-            "safety_stock_factor": safety_factor
+            "safety_stock_factor": safety_factor,
+            "inputs": {
+                "materials": material_count,
+                "sales_order_items": sales_order_item_count,
+                "demand_forecasts": forecast_count
+            }
         }),
-        &format!("MRP计算完成，生成{}条建议", count),
+        &message,
     );
 
     log_audit_event(
@@ -742,6 +903,20 @@ pub struct ConfirmSuggestionRequest {
     pub remarks: Option<String>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/confirm",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn confirm_suggestion(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -755,7 +930,7 @@ pub async fn confirm_suggestion(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -796,7 +971,10 @@ pub async fn confirm_suggestion(
             return ApiResponse::from(TopemsError::internal("解析MRP建议状态失败", e));
         }
     };
-    if status != MrpSuggestionStatus::Draft.as_db_str() {
+    // T45：新建议以 pending 落库（可被确认），确认入口同时兼容历史 draft 数据
+    if status != MrpSuggestionStatus::Draft.as_db_str()
+        && status != MrpSuggestionStatus::Pending.as_db_str()
+    {
         return ApiResponse::from(TopemsError::ValidationFailed(format!(
             "MRP建议当前状态为{}，无法确认",
             status
@@ -882,6 +1060,471 @@ pub async fn confirm_suggestion(
     response
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize, Default)]
+pub struct RejectSuggestionRequest {
+    pub remarks: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/reject",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/mrp"
+)]
+pub async fn reject_suggestion(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    body: Option<Json<RejectSuggestionRequest>>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_scm_code(&claims, "scm:mrp:write") {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let req = body.map(|Json(v)| v).unwrap_or_default();
+    let now = Utc::now().naive_utc();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, suggestion_number, material_code, material_name, specification, unit,
+               current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+               lead_time_days, suggested_order_date, suggested_delivery_date, status,
+               source_type, source_order_id, remarks, created_at, updated_at
+        FROM scm.mrp_suggestions WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("MRP建议不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询MRP建议失败", e)),
+    };
+
+    let status: String = existing
+        .try_get("status")
+        .unwrap_or_else(|_| MrpSuggestionStatus::Draft.as_db_str().to_string());
+    if status != MrpSuggestionStatus::Draft.as_db_str()
+        && status != MrpSuggestionStatus::Pending.as_db_str()
+    {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "MRP建议当前状态为{}，无法驳回",
+            status
+        )));
+    }
+
+    let request_data = serde_json::to_value(&req).ok();
+    let note = req
+        .remarks
+        .clone()
+        .unwrap_or_else(|| "人工驳回".to_string());
+
+    let result = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.mrp_suggestions SET
+            status = $2,
+            remarks = CASE WHEN remarks IS NOT NULL THEN remarks || ' | ' || $3 ELSE $3 END,
+            updated_at = $4
+        WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $5::uuid
+        RETURNING id, suggestion_number, material_code, material_name, specification, unit,
+                  current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+                  lead_time_days, suggested_order_date, suggested_delivery_date, status,
+                  source_type, source_order_id, remarks, created_at, updated_at
+        "#
+    ))
+    .bind(id)
+    .bind(MrpSuggestionStatus::Rejected.as_db_str())
+    .bind(&note)
+    .bind(now)
+    .bind(tenant_bind)
+    .fetch_one(&mut **txn)
+    .await;
+
+    let row = match result {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("驳回MRP建议失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("驳回MRP建议失败".to_string()));
+        }
+    };
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    log_audit_event(
+        &state.system_pool,
+        "reject".to_string(),
+        "mrp_suggestion".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        request_data,
+        None,
+        "success".to_string(),
+        None,
+        &headers,
+    )
+    .await;
+
+    ApiResponse::success(mrp_suggestion_row_to_json(&row), "MRP建议已驳回")
+}
+
+/// T46：建议没带供应商时，按"供应商-物料关系 → 该物料最近一次采购"回退取一个，
+/// 避免生成的采购申请注定无法转订单。
+async fn resolve_supplier_for_material(
+    txn: &mut sqlx::PgConnection,
+    material_code: &str,
+    tenant_bind: Uuid,
+) -> Option<Uuid> {
+    let by_relation = sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT sp.supplier_id
+        FROM scm.supplier_products sp
+        JOIN scm.suppliers s ON s.id = sp.supplier_id
+        WHERE sp.material_code = $1
+          AND sp.deleted_at IS NULL
+          AND s.status = 'active'
+          AND s.tenant_id = $2::uuid
+        ORDER BY sp.priority
+        LIMIT 1
+        "#
+    ))
+    .bind(material_code)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *txn)
+    .await
+    .ok()
+    .flatten();
+
+    if by_relation.is_some() {
+        return by_relation;
+    }
+
+    sqlx::query_scalar::<_, Uuid>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT po.supplier_id
+        FROM scm.purchase_items pi
+        JOIN scm.purchase_orders po ON po.id = pi.order_id AND po.deleted_at IS NULL
+        WHERE pi.product_code = $1
+          AND pi.deleted_at IS NULL
+          AND po.tenant_id = $2::uuid
+          AND po.supplier_id IS NOT NULL
+        ORDER BY pi.created_at DESC
+        LIMIT 1
+        "#
+    ))
+    .bind(material_code)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *txn)
+    .await
+    .ok()
+    .flatten()
+}
+
+/// 由 MRP 建议生成采购申请（采购申请的"申请→订单"链路已存在，
+/// 这里只负责把建议转成一张带明细的草稿申请，并回写建议状态）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:mrp:write"])),
+    path = "/mrp/suggestions/{id}/to-requisition",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    ),
+    tag = "SCM/mrp"
+)]
+pub async fn suggestion_to_requisition(
+    State(state): State<ApiState>,
+    Extension(claims): Extension<Claims>,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => return ApiResponse::server_error("rls transaction unavailable"),
+    };
+    match check_scm_code(&claims, "scm:mrp:write") {
+        Ok(_) => {}
+        Err(e) => return e.0,
+    }
+    let tenant_bind = match require_tenant_bind(&claims) {
+        Ok(v) => v,
+        Err(e) => return e.0,
+    };
+    let now = Utc::now();
+
+    let existing = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT id, suggestion_number, material_code, material_name, specification, unit,
+               current_stock::float8, required_quantity::float8, suggested_quantity::float8, supplier_id, supplier_name,
+               lead_time_days, suggested_order_date, suggested_delivery_date, status,
+               source_type, source_order_id, remarks, created_at, updated_at
+        FROM scm.mrp_suggestions WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(tenant_bind)
+    .fetch_optional(&mut **txn)
+    .await;
+
+    let existing = match existing {
+        Ok(Some(row)) => row,
+        Ok(None) => {
+            return ApiResponse::from(TopemsError::ResourceNotFound("MRP建议不存在".to_string()))
+        }
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询MRP建议失败", e)),
+    };
+
+    let status: String = existing
+        .try_get("status")
+        .unwrap_or_else(|_| MrpSuggestionStatus::Draft.as_db_str().to_string());
+    if status != MrpSuggestionStatus::Confirmed.as_db_str() {
+        return ApiResponse::from(TopemsError::ValidationFailed(format!(
+            "MRP建议当前状态为{}，请先确认再转采购申请",
+            status
+        )));
+    }
+
+    let material_code: String = match existing.try_get::<String, _>("material_code") {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取建议物料编码失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("读取建议物料编码失败", e));
+        }
+    };
+    let material_name: String = match existing.try_get::<String, _>("material_name") {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("读取建议物料名称失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("读取建议物料名称失败", e));
+        }
+    };
+    let unit: Option<String> = existing.try_get("unit").ok();
+    let spec: Option<String> = existing.try_get("specification").ok();
+    let qty: f64 = existing.try_get("suggested_quantity").unwrap_or(0.0);
+    let mut supplier_id: Option<Uuid> = existing.try_get("supplier_id").ok();
+    let mut supplier_name: Option<String> = existing.try_get("supplier_name").ok();
+    let suggestion_number: String = existing
+        .try_get::<String, _>("suggestion_number")
+        .unwrap_or_default();
+
+    if qty <= 0.0 || !qty.is_finite() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "建议数量为 0，无需生成采购申请".to_string(),
+        ));
+    }
+
+    // T46：建议没带供应商时回退取一个，否则申请在"转订单"环节必然被拦
+    if supplier_id.is_none() {
+        supplier_id = resolve_supplier_for_material(&mut **txn, &material_code, tenant_bind).await;
+        if supplier_id.is_some() && supplier_name.is_none() {
+            supplier_name = sqlx::query_scalar::<_, String>(only_own_schema_query!(
+                "scm",
+                "SELECT name FROM scm.suppliers WHERE id = $1 AND deleted_at IS NULL"
+            ))
+            .bind(supplier_id)
+            .fetch_optional(&mut **txn)
+            .await
+            .ok()
+            .flatten();
+        }
+    }
+
+    // T46：带出供应商报价，避免生成的申请/订单金额恒为 0
+    let unit_price: f64 = sqlx::query_scalar::<_, f64>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT COALESCE(unit_price, 0)::float8
+        FROM scm.supplier_products
+        WHERE material_code = $1 AND deleted_at IS NULL AND supplier_id IS NOT NULL
+        ORDER BY priority
+        LIMIT 1
+        "#
+    ))
+    .bind(&material_code)
+    .fetch_optional(&mut **txn)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(0.0);
+    let total_amount = (qty * unit_price * 100.0).round() / 100.0;
+
+    let requisition_id = Uuid::new_v4();
+    let requisition_no = format!(
+        "PR-MRP{}{}",
+        now.format("%Y%m%d%H%M%S"),
+        &requisition_id.simple().to_string()[..4]
+    );
+
+    let insert_req = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.purchase_requisitions
+        (id, requisition_no, title, applicant_name, request_date, required_date,
+         total_amount, currency, status, priority, supplier_id, supplier_name,
+         remarks, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, 'CNY', 'draft', 'normal', $8, $9, $10, $11, $11, $12)
+        "#
+    ))
+    .bind(requisition_id)
+    .bind(&requisition_no)
+    .bind(format!("MRP建议 {suggestion_number} 转采购申请"))
+    .bind("MRP 自动生成")
+    .bind(now)
+    .bind(now + chrono::Duration::days(7))
+    .bind(total_amount)
+    .bind(supplier_id)
+    .bind(&supplier_name)
+    .bind(format!("来源 MRP 建议：{suggestion_number}"))
+    .bind(now)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = insert_req {
+        tracing::error!("生成采购申请失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("生成采购申请失败".to_string()));
+    }
+
+    let insert_item = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        INSERT INTO scm.purchase_requisition_items
+        (id, requisition_id, line_no, product_code, item_name, specification, unit,
+         quantity, unit_price, total_price, created_at, updated_at, tenant_id)
+        VALUES ($1, $2, 1, $3, $4, $5, $6, $7::numeric, $8::numeric, $9::numeric, $10, $10, $11)
+        "#
+    ))
+    .bind(Uuid::new_v4())
+    .bind(requisition_id)
+    .bind(&material_code)
+    .bind(&material_name)
+    .bind(&spec)
+    .bind(&unit)
+    .bind(qty)
+    .bind(unit_price)
+    .bind(total_amount)
+    .bind(now)
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = insert_item {
+        tracing::error!("生成采购申请明细失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("生成采购申请明细失败".to_string()));
+    }
+
+    let update_suggestion = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        UPDATE scm.mrp_suggestions SET
+            status = $2,
+            source_order_id = $3,
+            remarks = CASE WHEN remarks IS NOT NULL THEN remarks || ' | ' || $4 ELSE $4 END,
+            updated_at = $5
+        WHERE id = $1 AND tenant_id = $6::uuid
+        "#
+    ))
+    .bind(id)
+    .bind(MrpSuggestionStatus::Completed.as_db_str())
+    .bind(requisition_id)
+    .bind(format!("已转采购申请 {requisition_no}"))
+    .bind(now.naive_utc())
+    .bind(tenant_bind)
+    .execute(&mut **txn)
+    .await;
+
+    if let Err(e) = update_suggestion {
+        tracing::error!("回写MRP建议状态失败: {}", e);
+        return ApiResponse::from(TopemsError::Internal("回写MRP建议状态失败".to_string()));
+    }
+
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("事务提交失败: {}", e);
+            return ApiResponse::server_error("事务提交失败");
+        }
+    }
+
+    log_audit_event(
+        &state.system_pool,
+        "to_requisition".to_string(),
+        "mrp_suggestion".to_string(),
+        Some(id),
+        None,
+        None,
+        None,
+        Some(serde_json::json!({ "requisition_no": requisition_no })),
+        None,
+        "success".to_string(),
+        None,
+        &headers,
+    )
+    .await;
+
+    let message = if supplier_id.is_some() {
+        format!("已生成采购申请 {requisition_no}")
+    } else {
+        format!(
+            "已生成采购申请 {requisition_no}，但该物料尚未匹配供应商，请在申请中补选后再转采购订单"
+        )
+    };
+
+    ApiResponse::success(
+        serde_json::json!({
+            "requisition_id": requisition_id,
+            "requisition_no": requisition_no,
+            "suggestion_id": id,
+            "quantity": qty,
+            "material_code": material_code,
+            "supplier_id": supplier_id,
+            "supplier_name": supplier_name,
+            "supplier_missing": supplier_id.is_none()
+        }),
+        &message,
+    )
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["scm:mrp:read"])),
@@ -893,20 +1536,20 @@ pub async fn confirm_suggestion(
     tag = "SCM/mrp"
 )]
 pub async fn material_requirement_summary(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<PaginationParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:mrp:read") {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -1042,12 +1685,16 @@ pub async fn import_demand_forecasts(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<DemandForecastImportRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase_order:write") {
+        return e.0;
+    }
+
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderWrite).await {
+    match check_scm_code(&claims, "scm:mrp:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

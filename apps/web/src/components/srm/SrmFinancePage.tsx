@@ -97,39 +97,29 @@ const financeAdapter: CrudApiAdapter<FinanceRecord> = {
     return { data: allRecords, total: allRecords.length };
   },
   create: async (data) => {
-    const record = data as unknown as FinanceRecord;
-    if (record.type === 'order') {
-      const res = await srmApi.createPurchaseOrder({
-        po_no: record.record_no,
-        supplier_id: (record as unknown as { supplier_id: string }).supplier_id || '',
-        total_amount: record.amount,
-        status: record.status,
-        currency: 'CNY',
-        remarks: record.description,
-      });
-      return {
-        ...res.data,
-        type: 'order',
-        record_no: (res.data as PurchaseOrder)?.po_no || '',
-      } as unknown as FinanceRecord;
-    } else {
-      const res = await srmApi.createContract({
-        contractNo: record.record_no,
-        supplier_id: (record as unknown as { supplier_id: string }).supplier_id || '',
-        supplier_name: record.supplier_name,
-        title: record.record_no,
-        contract_type: 'purchase',
-        total_amount: record.amount,
-        currency: 'CNY',
-        status: record.status,
-        remarks: record.description,
-      });
-      return {
-        ...res.data,
-        type: 'contract',
-        record_no: (res.data as SupplierContract)?.contractNo || '',
-      } as unknown as FinanceRecord;
-    }
+    const r = data as unknown as Record<string, unknown>;
+    const payload = {
+      contract_no: String(r.contract_no ?? ''),
+      supplier_id: String(r.supplier_id ?? ''),
+      supplier_name: (r.supplier_name as string | undefined) || undefined,
+      title: String(r.title ?? r.contract_no ?? ''),
+      contract_type: String(r.contract_type ?? 'purchase'),
+      total_amount: (r.total_amount as number | undefined) ?? undefined,
+      currency: String(r.currency ?? 'CNY'),
+      sign_date: (r.sign_date as string | undefined) || undefined,
+      start_date: (r.start_date as string | undefined) || undefined,
+      end_date: (r.end_date as string | undefined) || undefined,
+      status: String(r.status ?? 'draft'),
+      remarks: (r.remarks as string | undefined) || undefined,
+    };
+    const res = await srmApi.createContract(
+      payload as unknown as Parameters<typeof srmApi.createContract>[0]
+    );
+    return {
+      ...res.data,
+      type: 'contract',
+      record_no: (res.data as SupplierContract)?.contractNo || payload.contract_no,
+    } as unknown as FinanceRecord;
   },
   update: async () => ({}) as FinanceRecord,
   delete: async () => {},

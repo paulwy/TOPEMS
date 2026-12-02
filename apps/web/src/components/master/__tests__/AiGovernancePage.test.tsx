@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import AiGovernancePage from '../AiGovernancePage';
 
-vi.mock('@/api/master/aiGovernance', () => ({
+vi.mock('@/api/master-data/aiGovernance', () => ({
   aiGovernanceApi: {
     getSuggestions: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getModels: vi.fn().mockResolvedValue({ success: true, data: [] }),
@@ -12,6 +12,10 @@ vi.mock('@/api/master/aiGovernance', () => ({
     getMatchRules: vi.fn().mockResolvedValue({ success: true, data: [] }),
     getMatchStats: vi.fn().mockResolvedValue({ success: true, data: null }),
     getClassifiers: vi.fn().mockResolvedValue({ success: true, data: [] }),
+    getClassificationStats: vi.fn().mockResolvedValue({
+      success: true,
+      data: { total_models: 0, total_classifications: 0, avg_confidence: 0, entity_types: [] },
+    }),
     classifyEntity: vi.fn().mockResolvedValue({ success: true, data: null }),
     matchEntities: vi.fn().mockResolvedValue({ success: true, data: null }),
     analyzeEntity: vi.fn().mockResolvedValue({ success: true, data: [] }),

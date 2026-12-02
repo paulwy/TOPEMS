@@ -33,33 +33,21 @@
 //! - `/customers/{p1}/assign|contacts|follow-ups` 批 36 曾改为 `mutate_unavailable`，
 //!   批 37 取证确认前端同样零调用，随其余 B 类一并双向删除。
 //!
-//! ### 保留的唯一占位：pause
+//! ### 已无不保留的占位（pause 已转真实现）
 //!
-//! 前端"暂停生产订单"是真实在用的操作，但后端没有 pause 实现（`production.rs` 内
-//! grep `pause` 零命中），MES 也未提供该动作。按"写操作绝不假成功"原则，此端点
-//! 一律返回 **503 + code=503 + 中文说明**，明确告知操作未执行。
+//! 前端"暂停生产订单"此前是唯一占位：后端与 MES 都没有 pause。本轮 MES 补齐
+//! `PUT /api/mes/orders/{id}/pause|resume`（状态机 in_progress ↔ paused），mobile
+//! `production::pause_production_order` 做真实代理，上游失败返回 503 说明"未执行"。
+//! 因此本模块不再注册任何路由，仅保留空壳与冲突自检测试，避免历史 import 断裂。
 
-use axum::{http::StatusCode, routing::post, Router};
-use serde_json::Value;
-
-use topems_shared_core::response::ApiResponse;
+use axum::Router;
 
 use crate::shared::AppState;
 
-/// 写操作兜底：明确告知"上游未接入、操作未执行"，绝不返回假成功。
-/// message 含"未接入"以匹配 `scripts/web_contract_smoke.py` 的 503 语义豁免
-/// （豁免条件收紧为 HTTP==503 且 body.code==503 且 message 含"未接入"三项同时满足，
-/// 真实网关 503 与真实 500 故障仍判 FAIL）。
-async fn mutate_unavailable() -> (StatusCode, ApiResponse<Value>) {
-    (
-        StatusCode::SERVICE_UNAVAILABLE,
-        ApiResponse::unavailable("上游服务未接入：MES，暂停生产订单未执行"),
-    )
-}
-
-/// 组装兜底路由表（与 `build_protected_routes` 相同的 `AppState` 类型，供 .merge）。
+/// 组装兜底路由表（当前为空；保留函数签名供 `mobile_real_module` merge 使用）。
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/production/orders/{p1}/pause", post(mutate_unavailable))
+    // pause 已由 production::pause_production_order 真实接管（见模块头注释）。
+    Router::new()
 }
 
 #[cfg(test)]

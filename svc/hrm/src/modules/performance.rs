@@ -222,6 +222,16 @@ pub async fn list_reviews(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-reviews",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn create_review(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -355,6 +365,17 @@ pub async fn get_review(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-reviews/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn update_review(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -419,6 +440,17 @@ pub async fn update_review(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-reviews/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn delete_review(
     State(state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -681,6 +713,16 @@ pub async fn list_goals(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-goals",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn create_goal(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -817,6 +859,17 @@ pub async fn get_goal(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-goals/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn update_goal(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -881,6 +934,17 @@ pub async fn update_goal(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["hrm:write"])),
+    path = "/performance-goals/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "hrm"
+)]
 pub async fn delete_goal(
     State(state): State<ApiState>,
     Path(id): Path<Uuid>,

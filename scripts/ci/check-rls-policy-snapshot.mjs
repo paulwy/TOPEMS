@@ -2,7 +2,7 @@
 /**
  * RLS 策略期望快照门禁（[Gate RLS-SNAP]）
  *
- * 设计：docs/quality/remaining-work-schedule-2026-11-19.md §6.3
+ * 设计：docs/audit/2026-11/remaining-work-schedule-2026-11-19.md §6.3
  *
  * 判定：快照 database/rls_policy_expected.json 的每个表/策略/表达式/RLS 标志
  *       必须与目标库实测完全一致；多表、少表、多策略、少策略、表达式变化、

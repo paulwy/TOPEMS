@@ -2,11 +2,11 @@
  * MDM · 供应商权威主数据（master_data.mdm_suppliers）
  *
  * 路由：
- *   GET    /api/master-data/suppliers          分页列表（keyword/status/category 过滤）
- *   GET    /api/master-data/suppliers/:id      详情
- *   POST   /api/master-data/suppliers          创建（source_system 强制 'mdm'）
- *   PATCH  /api/master-data/suppliers/:id      部分更新（注意：PATCH 不是 PUT）
- *   DELETE /api/master-data/suppliers/:id      软删（deleted_at=NOW()，list 不再出现，GET :id 返回 404）
+ *   GET    /api/master-data/master-data/suppliers     分页列表（keyword/status/category 过滤）
+ *   GET    /api/master-data/master-data/suppliers/:id 详情
+ *   POST   /api/master-data/master-data/suppliers     创建（source_system 强制 'mdm'）
+ *   PATCH  /api/master-data/master-data/suppliers/:id 部分更新（注意：PATCH 不是 PUT）
+ *   DELETE /api/master-data/master-data/suppliers/:id 软删（deleted_at=NOW()，list 不再出现，GET :id 返回 404）
  *
  * 字段：mdm 原生 snake_case。与 scm/srm/erp 老 schema 的字段名差异在各页面 schema 里对齐。
  * 信封：list 返回 { items, total, page, page_size }（标准 itemsField，无需覆盖）。
@@ -145,17 +145,22 @@ export interface UpdateMasterDataSupplierRequest {
   lead_time_days?: number;
 }
 
+/**
+ * 注意：apiClient.masterData 的 baseURL 已经是 /api/master-data，
+ * 这里的相对路径不能再带 /master-data，否则会拼成
+ * /api/master-data/master-data/suppliers 直接 404（T125 修）。
+ */
 export const masterDataSuppliersApi = {
   /** GET /api/master-data/suppliers —— 分页列表 */
   list: async (
     params?: MasterDataSupplierListParams
   ): Promise<ApiResponse<MasterDataSupplierListResponse>> => {
-    return apiClient.master.get<MasterDataSupplierListResponse>('/suppliers', { params });
+    return apiClient.masterData.get<MasterDataSupplierListResponse>('/suppliers', { params });
   },
 
   /** GET /api/master-data/suppliers/:id —— 详情 */
   get: async (id: string): Promise<ApiResponse<MasterDataSupplier>> => {
-    return apiClient.master.get<MasterDataSupplier>(`/suppliers/${id}`);
+    return apiClient.masterData.get<MasterDataSupplier>(`/suppliers/${id}`);
   },
 
   /** POST /api/master-data/suppliers —— 创建 */
@@ -163,7 +168,7 @@ export const masterDataSuppliersApi = {
     data: CreateMasterDataSupplierRequest
   ): Promise<ApiResponse<MasterDataSupplier>> => {
     const payload = await fillCategoryFromCode(data);
-    return apiClient.master.post<MasterDataSupplier>('/suppliers', payload);
+    return apiClient.masterData.post<MasterDataSupplier>('/suppliers', payload);
   },
 
   /** PATCH /api/master-data/suppliers/:id —— 部分更新（注意是 PATCH 不是 PUT） */
@@ -172,12 +177,12 @@ export const masterDataSuppliersApi = {
     data: UpdateMasterDataSupplierRequest
   ): Promise<ApiResponse<MasterDataSupplier>> => {
     const payload = await fillCategoryFromCode(data);
-    return apiClient.master.patch<MasterDataSupplier>(`/suppliers/${id}`, payload);
+    return apiClient.masterData.patch<MasterDataSupplier>(`/suppliers/${id}`, payload);
   },
 
   /** DELETE /api/master-data/suppliers/:id —— 软删（list 不再出现，GET :id 返回 404） */
   delete: async (id: string): Promise<ApiResponse<unknown>> => {
-    return apiClient.master.delete<unknown>(`/suppliers/${id}`);
+    return apiClient.masterData.delete<unknown>(`/suppliers/${id}`);
   },
 };
 

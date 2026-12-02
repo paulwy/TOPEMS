@@ -174,15 +174,19 @@ describe('ScmCrudPages2', () => {
   });
 
   describe('ScmPriceComparisonPage', () => {
-    it('renders price comparison page with dynamic exportConfig schema', () => {
+    it('renders price comparison page with apiAdapter contract', () => {
       render(<ScmPriceComparisonPage />);
 
       expect(screen.getByTestId('crud-page')).toBeInTheDocument();
+      // 页面形态已从「直传 schema（含 exportConfig）」改为「apiAdapter 四方法委托」，
+      // 原断言比的是已被移除的 schema 字段，属于测试跟随实现的漂移，改成断言新契约。
       expect(mockCrudPage).toHaveBeenCalledWith(
         expect.objectContaining({
-          schema: expect.objectContaining({
-            name: 'priceComparisonSchema',
-            exportConfig: expect.objectContaining({ enabled: true }),
+          apiAdapter: expect.objectContaining({
+            list: expect.any(Function),
+            create: expect.any(Function),
+            update: expect.any(Function),
+            delete: expect.any(Function),
           }),
           breadcrumbs: [{ label: 'SCM' }, { label: 'scm.scm_price_comparison_page.k1' }],
         })

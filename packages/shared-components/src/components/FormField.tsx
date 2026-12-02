@@ -6,6 +6,11 @@ export interface FormFieldProps extends Omit<TextFieldProps, 'size'> {
   name: string;
   compact?: boolean;
   size?: 'small' | 'medium';
+  /**
+   * F-22：透传给原生 input 的属性（如 `step: 'any'`）。
+   * number 型输入若不定 step，浏览器按默认 step=1 校验，填 1.5 会命中 stepMismatch。
+   */
+  htmlInputProps?: React.InputHTMLAttributes<HTMLInputElement>;
 }
 
 export const FormField: React.FC<FormFieldProps> = ({
@@ -14,6 +19,7 @@ export const FormField: React.FC<FormFieldProps> = ({
   compact = true,
   size = 'small',
   sx,
+  htmlInputProps,
   ...props
 }) => {
   const theme = useTheme();
@@ -30,6 +36,7 @@ export const FormField: React.FC<FormFieldProps> = ({
             fontSize: isMobile ? '0.9375rem' : undefined,
           },
         },
+        htmlInput: htmlInputProps,
       }}
       sx={{
         '& .MuiFormHelperText-root': {

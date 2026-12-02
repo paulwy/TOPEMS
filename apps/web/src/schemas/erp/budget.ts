@@ -2,6 +2,7 @@ import React from 'react';
 import { Chip } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadHrmDepartmentOptions } from '@/schemas/dynamicLoaders';
 
 const budgetStatusColorMap: Record<string, 'success' | 'default' | 'error' | 'warning'> = {
   active: 'success',
@@ -61,6 +62,15 @@ export const budgetSchema: EntitySchema = {
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'erp:budget',
 
+  // 批 11：department_id 为 uuid 外键，改部门下拉（原为裸文本，落库 NULL）
+  dynamicOptions: [
+    {
+      field: 'department_id',
+      queryKey: ['hrm', 'departments', 'forBudget'],
+      loader: loadHrmDepartmentOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'budget_type',
@@ -83,7 +93,7 @@ export const budgetSchema: EntitySchema = {
     {
       name: 'department_id',
       label: i18n.t('schema:erp.budget.department_id.label'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
       placeholder: i18n.t('schema:erp.budget.department_id.placeholder'),
     },
@@ -106,6 +116,7 @@ export const budgetSchema: EntitySchema = {
     },
     {
       name: 'used_amount',
+      hideInForm: true,
       label: i18n.t('schema:erp.budget.used_amount.label'),
       type: 'number',
       defaultValue: 0,
@@ -114,6 +125,7 @@ export const budgetSchema: EntitySchema = {
     },
     {
       name: 'remaining_amount',
+      hideInForm: true,
       label: i18n.t('schema:erp.budget.remaining_amount.label'),
       type: 'number',
       readonly: true,
@@ -122,6 +134,7 @@ export const budgetSchema: EntitySchema = {
     },
     {
       name: 'usage_rate',
+      hideInForm: true,
       label: i18n.t('schema:erp.budget.usage_rate.label'),
       type: 'number',
       readonly: true,
@@ -300,6 +313,7 @@ export const expenseSchema: EntitySchema = {
       type: 'text',
       showInList: false,
       showInDetail: true,
+      hideInForm: true,
     },
     {
       name: 'approved_at',
@@ -379,7 +393,7 @@ export const expenseSchema: EntitySchema = {
     },
     {
       title: i18n.t('schema:erp.expense.section.2.title'),
-      fields: ['approver_id', 'approved_at', 'reimbursed_at'],
+      fields: ['approved_at', 'reimbursed_at'],
     },
     {
       title: i18n.t('schema:erp.expense.section.3.title'),

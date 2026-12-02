@@ -51,6 +51,7 @@ export const productionOrderSchema: EntitySchema = {
       name: 'planned_start_date',
       label: i18n.t('mes.production_order.k7'),
       type: 'datetime',
+      valueFormat: 'iso-datetime',
       sortable: true,
       listWidth: 130,
       renderCell: (value: unknown) =>
@@ -60,6 +61,7 @@ export const productionOrderSchema: EntitySchema = {
       name: 'planned_end_date',
       label: i18n.t('mes.production_order.k8'),
       type: 'datetime',
+      valueFormat: 'iso-datetime',
       sortable: true,
       listWidth: 130,
       renderCell: (value: unknown) =>

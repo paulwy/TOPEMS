@@ -38,6 +38,14 @@ fn current_user_id(claims: &Claims) -> Option<Uuid> {
 // ============================================================
 
 /// GET /api/core/settlement-center/reconciliations
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/api/core/settlement-center/reconciliations",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:read"])),
+)]
 pub async fn list_reconciliations(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -71,6 +79,14 @@ pub async fn list_reconciliations(
 }
 
 /// POST /api/core/settlement-center/reconciliations
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/reconciliations",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:write"])),
+)]
 pub async fn create_reconciliation(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -94,7 +110,18 @@ pub async fn create_reconciliation(
     }
 
     let tenant_id = current_tenant_id(&claims);
-    let creator = req.created_by.clone().unwrap_or_else(|| claims.sub.clone());
+    // B390：创建人一律取鉴权主体，不采信请求体 —— 客户端传别人的 sub 会把对账会话记到别人名下
+    // （审计追溯失真，且可用来越权"代建"）。若请求带了不同的 created_by，记 warn 留痕后忽略。
+    if let Some(ref claimed) = req.created_by {
+        if *claimed != claims.sub {
+            tracing::warn!(
+                claimed_created_by = %claimed,
+                actual_subject = %claims.sub,
+                "创建对账会话时请求体的 created_by 与鉴权主体不一致，已按鉴权主体写入"
+            );
+        }
+    }
+    let creator = claims.sub.clone();
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -124,6 +151,16 @@ pub async fn create_reconciliation(
 }
 
 /// GET /api/core/settlement-center/reconciliations/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/reconciliations/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_reconciliation(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -151,6 +188,16 @@ pub async fn get_reconciliation(
 }
 
 /// POST /api/core/settlement-center/reconciliations/{id}/reconcile
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}/reconcile",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/api/core/settlement-center/reconciliations/{id}/reconcile"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reconcile(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -187,6 +234,14 @@ pub async fn reconcile(
 }
 
 /// POST /api/core/settlement-center/auto-reconcile
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/auto-reconcile",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:write"])),
+)]
 pub async fn auto_reconcile(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -220,6 +275,14 @@ pub async fn auto_reconcile(
 // ============================================================
 
 /// GET /api/core/settlement-center/settlements
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/api/core/settlement-center/settlements",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:read"])),
+)]
 pub async fn list_settlements(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -253,6 +316,14 @@ pub async fn list_settlements(
 }
 
 /// POST /api/core/settlement-center/settlements
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/settlements",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:write"])),
+)]
 pub async fn create_settlement(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -271,7 +342,18 @@ pub async fn create_settlement(
     }
 
     let tenant_id = current_tenant_id(&claims);
-    let creator = req.created_by.clone().unwrap_or_else(|| claims.sub.clone());
+    // B390：创建人一律取鉴权主体，不采信请求体 —— 客户端传别人的 sub 会把对账会话记到别人名下
+    // （审计追溯失真，且可用来越权"代建"）。若请求带了不同的 created_by，记 warn 留痕后忽略。
+    if let Some(ref claimed) = req.created_by {
+        if *claimed != claims.sub {
+            tracing::warn!(
+                claimed_created_by = %claimed,
+                actual_subject = %claims.sub,
+                "创建对账会话时请求体的 created_by 与鉴权主体不一致，已按鉴权主体写入"
+            );
+        }
+    }
+    let creator = claims.sub.clone();
 
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
@@ -301,6 +383,16 @@ pub async fn create_settlement(
 }
 
 /// GET /api/core/settlement-center/settlements/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/api/core/settlement-center/settlements/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/settlements/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_settlement(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -328,6 +420,14 @@ pub async fn get_settlement(
 }
 
 /// POST /api/core/settlement-center/reconciliations/{id}/approve
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/reconciliations/{id}/approve",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:approve"])),
+)]
 pub async fn approve_reconciliation(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -367,6 +467,14 @@ pub async fn approve_reconciliation(
 }
 
 /// POST /api/core/settlement-center/settlements/{id}/approve
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/settlements/{id}/approve",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:approve"])),
+)]
 pub async fn approve_settlement(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -410,6 +518,14 @@ pub async fn approve_settlement(
 // ============================================================
 
 /// POST /api/core/settlement-center/links
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/links",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:write"])),
+)]
 pub async fn create_link(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -443,6 +559,16 @@ pub async fn create_link(
 }
 
 /// DELETE /api/core/settlement-center/links/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/api/core/settlement-center/links/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/api/core/settlement-center/links/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_link(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -472,6 +598,14 @@ pub async fn delete_link(
 }
 
 /// GET /api/core/settlement-center/links
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/api/core/settlement-center/links",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:read"])),
+)]
 pub async fn list_links(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -509,6 +643,14 @@ pub async fn list_links(
 // ============================================================
 
 /// GET /api/core/settlement-center/differences
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/api/core/settlement-center/differences",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:read"])),
+)]
 pub async fn list_differences(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -543,6 +685,14 @@ pub async fn list_differences(
 }
 
 /// POST /api/core/settlement-center/differences
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/differences",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:write"])),
+)]
 pub async fn create_difference(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -590,6 +740,14 @@ pub async fn create_difference(
 }
 
 /// POST /api/core/settlement-center/differences/{id}/approve
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/differences/{id}/approve",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:approve"])),
+)]
 pub async fn approve_difference(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -623,6 +781,14 @@ pub async fn approve_difference(
 }
 
 /// POST /api/core/settlement-center/differences/{id}/reject
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/api/core/settlement-center/differences/{id}/reject",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:approve"])),
+)]
 pub async fn reject_difference(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -660,6 +826,13 @@ pub async fn reject_difference(
 // ============================================================
 
 /// GET /api/core/settlement-center/dashboard
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/api/core/settlement-center/dashboard",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/api/core/settlement-center/dashboard"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_dashboard(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -685,6 +858,14 @@ pub async fn get_dashboard(
 }
 
 /// GET /api/core/settlement-center/statistics
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/api/core/settlement-center/statistics",
+    tag = "Settlement-Center",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:settlement:read"])),
+)]
 pub async fn get_statistics(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

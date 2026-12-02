@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fetchMyMenus, type DbMenuItem } from '@/api/core/menus';
+import { fetchMyMenus, type DbMenuItem } from '@/api/unified-core/menu';
 
 export type MenuAuthorityMode = 'db' | 'config';
 export type MenuAuthorityStatus = 'loading' | 'db' | 'fallback' | 'config';

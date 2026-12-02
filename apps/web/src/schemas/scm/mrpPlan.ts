@@ -9,7 +9,6 @@ const statusColorConfig: Record<
 > = {
   draft: { label: i18n.t('scm.mrp_plan.k0'), color: 'default' },
   calculated: { label: i18n.t('scm.mrp_plan.k1'), color: 'success' },
-  processing: { label: i18n.t('scm.mrp_plan.k2'), color: 'warning' },
   cancelled: { label: i18n.t('scm.mrp_plan.k3'), color: 'error' },
 };
 
@@ -28,7 +27,7 @@ export const mrpPlanSchema: EntitySchema = {
 
   fields: [
     {
-      name: 'plan_code',
+      name: 'plan_no',
       label: i18n.t('scm.mrp_plan.k4'),
       type: 'text',
       readonlyOnEdit: true,
@@ -70,12 +69,11 @@ export const mrpPlanSchema: EntitySchema = {
         options: [
           { value: 'draft', label: i18n.t('scm.mrp_plan.k9') },
           { value: 'calculated', label: i18n.t('scm.mrp_plan.k10') },
-          { value: 'processing', label: i18n.t('scm.mrp_plan.k11') },
           { value: 'cancelled', label: i18n.t('scm.mrp_plan.k12') },
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = String(row.status ?? 'draft');
         const config = statusColorConfig[value] || statusColorConfig.draft;
         return React.createElement(Chip, {
@@ -87,13 +85,21 @@ export const mrpPlanSchema: EntitySchema = {
       },
     },
     {
+      name: 'suggestion_count',
+      label: i18n.t('scm.mrp_plan.k27'),
+      type: 'number',
+      hideInForm: true,
+      sortable: true,
+      listWidth: 90,
+    },
+    {
       name: 'calculated_at',
       label: i18n.t('scm.mrp_plan.k13'),
       type: 'text',
       hideInForm: true,
       sortable: true,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.calculated_at as string | undefined;
         return val ? new Date(val).toLocaleString('zh-CN') : '-';
       },
@@ -109,28 +115,27 @@ export const mrpPlanSchema: EntitySchema = {
 
   list: {
     columns: [
-      'plan_code',
+      'plan_no',
       'plan_name',
       'start_date',
       'end_date',
       'status',
+      'suggestion_count',
       'calculated_at',
       'description',
     ],
-    searchFields: ['plan_name', 'plan_code', 'description'],
+    searchFields: ['plan_name', 'plan_no', 'description'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
       colorMap: {
         draft: 'default',
         calculated: 'success',
-        processing: 'warning',
         cancelled: 'error',
       },
       labelMap: {
         draft: i18n.t('scm.mrp_plan.k15'),
         calculated: i18n.t('scm.mrp_plan.k16'),
-        processing: i18n.t('scm.mrp_plan.k17'),
         cancelled: i18n.t('scm.mrp_plan.k18'),
       },
     },
@@ -143,7 +148,6 @@ export const mrpPlanSchema: EntitySchema = {
           { label: i18n.t('scm.mrp_plan.k20'), value: 'all' },
           { label: i18n.t('scm.mrp_plan.k21'), value: 'draft' },
           { label: i18n.t('scm.mrp_plan.k22'), value: 'calculated' },
-          { label: i18n.t('scm.mrp_plan.k23'), value: 'processing' },
           { label: i18n.t('scm.mrp_plan.k24'), value: 'cancelled' },
         ],
       },
@@ -155,7 +159,7 @@ export const mrpPlanSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('scm.mrp_plan.k25'),
-      fields: ['plan_name', 'plan_code', 'start_date', 'end_date'],
+      fields: ['plan_name', 'plan_no', 'start_date', 'end_date'],
     },
     {
       title: i18n.t('scm.mrp_plan.k26'),

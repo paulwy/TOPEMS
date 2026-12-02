@@ -119,6 +119,18 @@ const SUPPLIER_FILTER: &str = r#"deleted_at IS NULL
        OR COALESCE(email, '') ILIKE '%' || $3 || '%')"#;
 
 /// GET /api/master-data/suppliers —— 分页只读列表（可选 keyword/status/category 过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master_data:read"])),
+    path = "/api/master-data/suppliers",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn list_suppliers(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -220,6 +232,18 @@ pub async fn list_suppliers(
 }
 
 /// GET /api/master-data/suppliers/:id —— 按主键读单条
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master_data:read"])),
+    path = "/api/master-data/suppliers/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn get_supplier(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -280,7 +304,7 @@ pub async fn get_supplier(
 /// 客户端即使在 body 里塞了这两个字段也会被 serde 忽略（unknown 字段默认忽略）。
 #[derive(Debug, Deserialize)]
 pub struct CreateSupplierRequest {
-    /// 必填（handler 内校验，缺失/空串 → 400 "supplier_no 为必填字段"）。
+    /// 选填；缺失/空串时由 handler 自动生成 `SUP-xxxxxxxx`。
     #[serde(default)]
     pub supplier_no: Option<String>,
     /// 必填（handler 内校验，缺失/空串 → 400 "name 为必填字段"）。
@@ -401,6 +425,18 @@ fn map_write_error(e: sqlx::Error, ctx: &str) -> TopemsError {
 
 /// POST /api/master-data/suppliers —— 创建一条 MDM 权威供应商。
 /// `source_system` 强制写死为 `'mdm'`，`source_id` 为 NULL（本接口直接在权威表建档）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master_data:write"])),
+    path = "/api/master-data/suppliers",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn create_supplier(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -408,16 +444,11 @@ pub async fn create_supplier(
     Json(req): Json<CreateSupplierRequest>,
 ) -> ApiResponse<Supplier> {
     // 必填字段校验（与表 NOT NULL 对齐，提前返回 400，不撞 DB 约束报 500）
-    let supplier_no = req
-        .supplier_no
-        .as_deref()
-        .map(|s| s.trim().to_string())
-        .unwrap_or_default();
-    if supplier_no.is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed(
-            "supplier_no 为必填字段".to_string(),
-        ));
-    }
+    // 供应商编码留空由后端自动生成 SUP-xxxxxxxx（与既有 mdm 编码格式一致），避免前端留空即 400
+    let supplier_no = match req.supplier_no.as_deref().map(str::trim) {
+        Some(s) if !s.is_empty() => s.to_string(),
+        _ => format!("SUP-{}", &Uuid::new_v4().simple().to_string()[..8]),
+    };
     let name = req
         .name
         .as_deref()
@@ -565,6 +596,18 @@ pub async fn create_supplier(
 }
 
 /// PATCH /api/master-data/suppliers/:id —— 部分更新（只更新请求里给出的字段）。
+#[utoipa::path(
+    patch,
+    security(("BearerAuth" = ["master_data:write"])),
+    path = "/api/master-data/suppliers/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn update_supplier(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -750,6 +793,18 @@ fn defer_searchable_emit(state: &AppState, supplier_id: Uuid) {
 }
 
 /// DELETE /api/master-data/suppliers/:id —— 软删（只置 deleted_at，绝不物理删除）。
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master_data:write"])),
+    path = "/api/master-data/suppliers/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "master-data"
+)]
 pub async fn delete_supplier(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

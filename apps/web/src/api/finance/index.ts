@@ -21,9 +21,12 @@ import { currencyApi } from './currency';
 import { openingBalanceApi } from './openingBalance';
 
 export { accountApi } from './account';
+// 客户财务（原 api/crmFinance，2026-11-30 并入；实际打 finance 服务）
+export { crmFinanceApi } from './crmFinance';
+export type { SalesInvoice, CollectionRecord } from './crmFinance';
 export { voucherApi } from './voucher';
 export { reportApi } from './report';
-export { financeReportApi } from './report';
+export { financeReportApi, toBackendPeriod } from './report';
 export { counterpartyFinanceApi } from './counterparty';
 export { paymentApi } from './payment';
 export { expenseApprovalApi } from './expenseApproval';

@@ -53,11 +53,20 @@ pub fn create_routes() -> Router<AppState> {
         .route("/wips/transfer", post(transfer_wip))
         .route("/wips/{wip_id}/transfers", get(list_wip_transfers))
         .route("/wips/statistics", get(get_wip_statistics))
+        // 全量调拨流水（前端 /wips/transfers 列表页；此前被 /wips/{id} 吞掉，只有单 WIP 维度）
+        .route("/wips/transfers", get(list_all_wip_transfers))
         // S2：/wips/transfers/{id} 接真实 wip_transfers 表详情查询
         .route("/wips/transfers/{id}", get(stub_wip_transfer_detail))
 }
 
 /// S2：WIP 调拨单详情——按 id 查 wip_transfers 表返回（非空）
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/wips/transfers/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 async fn stub_wip_transfer_detail(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -225,7 +234,10 @@ pub struct ListWipResponse {
 pub struct CreateWipRequest {
     pub order_id: Option<Uuid>,
     pub product_id: Option<Uuid>,
+    /// 缺省时从关联生产订单反查（前端表单不要求填产品名）
+    #[serde(default)]
     pub product_name: String,
+    #[serde(default)]
     pub product_code: String,
     pub quantity: f64,
     pub process_id: Option<Uuid>,
@@ -517,7 +529,8 @@ pub async fn create_wip(
         }
     };
 
-    let order_no = if let Some(order_id) = req.order_id {
+    // 订单号仍走既有宏查询（离线缓存已存在，避免牵动 .sqlx 重刷）
+    let order_no_flat = if let Some(order_id) = req.order_id {
         let order = sqlx::query!(
             r#"SELECT order_number AS order_no FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
             order_id,
@@ -531,9 +544,41 @@ pub async fn create_wip(
     } else {
         None
     };
-
-    let order_no_flat = order_no;
     let order_no_arg = order_no_flat;
+
+    // 产品信息兜底：非宏查询，无需更新 sqlx 离线缓存
+    let order_product = if let Some(order_id) = req.order_id {
+        sqlx::query_as::<_, (String, Option<String>)>(
+            r#"SELECT product_name, product_code FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
+        )
+        .bind(order_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
+        .ok()
+        .flatten()
+    } else {
+        None
+    };
+    let product_name = if req.product_name.trim().is_empty() {
+        order_product
+            .as_ref()
+            .map(|o| o.0.clone())
+            .unwrap_or_default()
+    } else {
+        req.product_name.clone()
+    };
+    let product_code = if req.product_code.trim().is_empty() {
+        order_product
+            .as_ref()
+            .and_then(|o| o.1.clone())
+            .unwrap_or_default()
+    } else {
+        req.product_code.clone()
+    };
+    if product_name.trim().is_empty() {
+        return ApiResponse::bad_request("产品名称不能为空：请选择生产订单，或填写产品名称");
+    }
 
     // wips 是业务表：服务身份缺租户头同样 400，写路径必须有确定租户。
     let tenant_id: Uuid = match require_tenant(&claims, &headers) {
@@ -560,8 +605,8 @@ pub async fn create_wip(
     .bind(req.order_id)
     .bind(order_no_arg.unwrap_or_default())
     .bind(req.product_id)
-    .bind(req.product_name)
-    .bind(req.product_code)
+    .bind(product_name)
+    .bind(product_code)
     .bind(BigDecimal::from_str(&req.quantity.to_string()).unwrap_or_default())
     .bind(req.process_id)
     .bind(req.work_station_id)
@@ -1235,6 +1280,156 @@ pub async fn transfer_wip(
     };
 
     ApiResponse::success(response, "WIP转移成功")
+}
+
+#[derive(Debug, Deserialize)]
+pub struct WipTransferListQuery {
+    pub wip_id: Option<Uuid>,
+    pub transfer_type: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[derive(Debug, sqlx::FromRow)]
+struct WipTransferListRow {
+    id: Uuid,
+    transfer_no: String,
+    wip_id: Uuid,
+    from_process_id: Option<Uuid>,
+    from_work_station_id: Option<Uuid>,
+    to_process_id: Option<Uuid>,
+    to_work_station_id: Option<Uuid>,
+    quantity: BigDecimal,
+    transfer_time: DateTime<Utc>,
+    operator: Option<String>,
+    transfer_type: Option<String>,
+    notes: Option<String>,
+    from_process_name: Option<String>,
+    to_process_name: Option<String>,
+    from_work_station_name: Option<String>,
+    to_work_station_name: Option<String>,
+}
+
+/// 全量 WIP 调拨流水（可按 wip_id / transfer_type 过滤，分页）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mes:wip:read"])),
+    path = "/wips/transfers",
+    tag = "wip",
+    params(
+        ("wip_id" = Option<Uuid>, Query, description = "按 WIP 过滤"),
+        ("transfer_type" = Option<String>, Query, description = "调拨类型"),
+        ("page" = Option<i64>, Query, description = "页码"),
+        ("page_size" = Option<i64>, Query, description = "每页条数"),
+    ),
+    responses((status = 200, description = "OK", body = serde_json::Value)),
+)]
+pub async fn list_all_wip_transfers(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+    Query(q): Query<WipTransferListQuery>,
+) -> ApiResponse<serde_json::Value> {
+    // tenant-system: 权限校验读 core 权限表（系统通道），不涉及业务租户数据
+    if let Err(e) = check_permission(&state.pool, &claims, &ModulePermission::WipRead).await {
+        return e;
+    }
+    let page = q.page.unwrap_or(1).max(1);
+    let page_size = q.page_size.unwrap_or(20).min(200);
+    let offset = (page - 1) * page_size;
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        tracing::error!("rls txn missing: RLS 事务中间件未注入");
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立只读作用域失败: {}", e);
+            return ApiResponse::server_error("获取WIP调拨流水失败");
+        }
+    };
+
+    let rows = sqlx::query_as::<_, WipTransferListRow>(
+        r#"
+        SELECT wt.id, wt.transfer_no, wt.wip_id,
+               wt.from_process_id, wt.from_work_station_id,
+               wt.to_process_id, wt.to_work_station_id,
+               wt.quantity, wt.transfer_time, wt.operator, wt.transfer_type, wt.notes,
+               fp.process_name AS from_process_name,
+               tp.process_name AS to_process_name,
+               fws.station_name AS from_work_station_name,
+               tws.station_name AS to_work_station_name
+        FROM mes.wip_transfers wt
+        LEFT JOIN mes.production_processes fp ON wt.from_process_id = fp.id
+        LEFT JOIN mes.production_processes tp ON wt.to_process_id = tp.id
+        LEFT JOIN mes.work_stations fws ON wt.from_work_station_id = fws.id
+        LEFT JOIN mes.work_stations tws ON wt.to_work_station_id = tws.id
+        WHERE wt.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR wt.wip_id = $1)
+          AND ($2::text IS NULL OR wt.transfer_type = $2)
+        ORDER BY wt.transfer_time DESC
+        LIMIT $3 OFFSET $4
+        "#,
+    )
+    .bind(q.wip_id)
+    .bind(q.transfer_type.as_deref())
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    let rows = match rows {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("获取WIP调拨流水失败: {}", e);
+            return ApiResponse::server_error("获取WIP调拨流水失败");
+        }
+    };
+
+    let total = sqlx::query_scalar::<_, i64>(
+        r#"
+        SELECT COUNT(*) FROM mes.wip_transfers wt
+        WHERE wt.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR wt.wip_id = $1)
+          AND ($2::text IS NULL OR wt.transfer_type = $2)
+        "#,
+    )
+    .bind(q.wip_id)
+    .bind(q.transfer_type.as_deref())
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+
+    let items: Vec<WipTransferResponse> = rows
+        .into_iter()
+        .map(|r| WipTransferResponse {
+            id: r.id,
+            transfer_no: r.transfer_no,
+            wip_id: r.wip_id,
+            from_process_id: r.from_process_id,
+            from_process_name: r.from_process_name,
+            from_work_station_id: r.from_work_station_id,
+            from_work_station_name: r.from_work_station_name,
+            to_process_id: r.to_process_id,
+            to_process_name: r.to_process_name,
+            to_work_station_id: r.to_work_station_id,
+            to_work_station_name: r.to_work_station_name,
+            quantity: big_decimal_to_f64(Some(r.quantity)),
+            transfer_time: r.transfer_time,
+            operator: r.operator,
+            transfer_type: r
+                .transfer_type
+                .unwrap_or_else(|| "process_transfer".to_string()),
+            notes: r.notes,
+        })
+        .collect();
+
+    ApiResponse::success(
+        serde_json::json!({ "items": items, "total": total, "page": page, "page_size": page_size }),
+        "获取WIP调拨流水成功",
+    )
 }
 
 #[utoipa::path(

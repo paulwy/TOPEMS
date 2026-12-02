@@ -18,6 +18,7 @@ pub mod rls;
 pub mod schema;
 pub mod storage;
 pub mod tenant;
+pub mod tenant_ctx;
 
 pub use audit::{
     is_valid_audit_log_status, set_system_channel, AuditLog, AuditLogQuery, AuditLogService,
@@ -70,3 +71,4 @@ pub use schema::{
 };
 pub use scope::{Db, ScopedTxn, PLATFORM_TENANT_ID};
 pub use storage::{FileMetadata, LocalStorage, StorageConfig, StorageService};
+pub use tenant_ctx::{apply_pool_hooks, TenantScopeCtx};

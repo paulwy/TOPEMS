@@ -600,6 +600,16 @@ function topemsRechartsSplitPlugin(): Plugin {
         { test: /[\\/]node_modules[\\/]lucide-react[\\/]/, name: 'lucide-vendor' },
       ];
 
+      // V85-202611: 路由配置表合并为两片。
+      // 登录后 getAllRoutes 要遍历 37 个模块，每个模块单独一个 config-*.js：
+      // 37 个小 chunk 经 CF 隧道逐跳 500ms，是首屏十几秒的主要来源之一。
+      // 37 片合并后单 chunk 已超过 500KB CI 上限，按模块名 a-m / n-z 二分：
+      // 仍只有 2 个请求，且每片稳定低于预算。
+      const appGroups = [
+        { test: /[\\/]src[\\/]module-configs[\\/][a-m]/, name: 'route-configs-a' },
+        { test: /[\\/]src[\\/]module-configs[\\/][n-z]/, name: 'route-configs-b' },
+      ];
+
       const rechartsGroups = [
         { test: /recharts[^/]*[\\/]es6[\\/]polar[\\/]/, name: 'recharts-polar' },
         { test: /recharts[^/]*[\\/]es6[\\/]cartesian[\\/]/, name: 'recharts-cartesian' },
@@ -632,7 +642,7 @@ function topemsRechartsSplitPlugin(): Plugin {
       // i18n JSON 已通过 lazy import.meta.glob 自动按语言拆分为独立 chunk，无需手动分组
       result.codeSplitting = {
         ...(opts?.codeSplitting || {}),
-        groups: [...existingGroups, ...vendorGroups, ...rechartsGroups],
+        groups: [...existingGroups, ...appGroups, ...vendorGroups, ...rechartsGroups],
       };
       // 防御性清理：任何残留 advancedChunks 均移除（Vite 8.1.5 报 invalid key）
       if ('advancedChunks' in result) delete result.advancedChunks;
@@ -1337,6 +1347,20 @@ export default defineConfig(({ mode }) => {
       'stylis',
       'clsx',
       'react-is',
+      // @mui：packages/shared-components、packages/tokens 自带 @mui/material 9.1.1，
+      // 应用侧是 9.4.0 → 运行时两份实例、两套 ThemeContext。
+      // 表现：来自共享包的 Chip/Button 取到 MUI 默认调色板（primary #1976d2、正文 rgba(0,0,0,0.87)），
+      // 暗色页上就是「默认蓝按钮 + 黑字/黑图标」。
+      // 统一到应用侧单实例（同 9.x，API 兼容）。
+      '@mui/material',
+      '@mui/system',
+      '@mui/utils',
+      '@mui/private-theming',
+      '@mui/styled-engine',
+      '@mui/icons-material',
+      '@mui/lab',
+      '@mui/x-date-pickers',
+      '@mui/x-tree-view',
     ],
   },
   build: {

@@ -22,6 +22,8 @@ vi.mock('lucide-react', () => ({
   Clock: () => <span data-testid='clock-icon' />,
   Search: () => <span data-testid='search-icon' />,
   X: () => <span data-testid='x-icon' />,
+  Trash2: () => <span data-testid='trash-icon' />,
+  Plus: () => <span data-testid='plus-icon' />,
 }));
 
 vi.mock('@/components/templates/ListPageTemplate', () => ({
@@ -74,12 +76,13 @@ vi.mock('@/components/templates/ListPageTemplate', () => ({
 
 const alertRules: AlertRule = {
   id: 'rule-1',
+  tenant_id: '00000000-0000-0000-0000-000000000001',
   name: 'CPU 告警',
-  type: 'performance',
-  severity: 'high',
-  level: 'critical',
-  condition: 'cpu > 90',
-  notification_channels: ['email'],
+  description: 'CPU 使用率过高',
+  service_name: 'monitor',
+  severity: 'critical',
+  condition: { field: 'cpu_usage', operator: '>', value: 90 },
+  actions: [{ action_type: 'email', target: 'ops@example.com', config: {} }],
   enabled: true,
   created_at: '2024-01-01T00:00:00Z',
   updated_at: '2024-01-01T00:00:00Z',
@@ -88,42 +91,33 @@ const alertRules: AlertRule = {
 const alerts: Alert[] = [
   {
     id: 'alert-1',
-    type: 'performance',
+    tenant_id: '00000000-0000-0000-0000-000000000001',
+    service_name: 'monitor',
     severity: 'critical',
-    level: 'critical',
-    status: 'pending',
+    status: 'active',
     title: 'CPU 过高',
-    description: 'CPU 使用率超过阈值',
     message: 'CPU 使用率达到 95%',
-    source: 'monitor',
-    created_at: '2024-01-01T08:00:00Z',
-    updated_at: '2024-01-01T08:00:00Z',
+    timestamp: '2024-01-01T08:00:00Z',
   },
   {
     id: 'alert-2',
-    type: 'system',
-    severity: 'high',
-    level: 'warning',
+    tenant_id: '00000000-0000-0000-0000-000000000001',
+    service_name: 'storage',
+    severity: 'error',
     status: 'acknowledged',
     title: '磁盘空间不足',
-    description: '磁盘剩余空间不足',
     message: '磁盘剩余空间低于 10%',
-    source: 'storage',
-    created_at: '2024-01-02T08:00:00Z',
-    updated_at: '2024-01-02T08:00:00Z',
+    timestamp: '2024-01-02T08:00:00Z',
   },
   {
     id: 'alert-3',
-    type: 'business',
-    severity: 'low',
-    level: 'custom',
+    tenant_id: '00000000-0000-0000-0000-000000000001',
+    service_name: 'custom',
+    severity: 'info',
     status: 'resolved',
     title: '自定义告警',
-    description: '自定义状态',
     message: '自定义告警内容',
-    source: 'custom',
-    created_at: '2024-01-03T08:00:00Z',
-    updated_at: '2024-01-03T08:00:00Z',
+    timestamp: '2024-01-03T08:00:00Z',
   },
 ];
 
@@ -238,27 +232,58 @@ describe('OperationAuditLogFilter', () => {
 });
 
 describe('MonitoringAlertRuleForm', () => {
-  it('renders create mode and saves empty create payload', () => {
-    const onClose = vi.fn();
+  it('blocks save when rule name is empty', () => {
     const onSave = vi.fn();
     render(
       <MonitoringAlertRuleForm
         open
         editingRule={null}
-        onClose={onClose}
+        onClose={vi.fn()}
         onSave={onSave}
       />
     );
 
     expect(screen.getByText('新增告警规则')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '取消' }));
     fireEvent.click(screen.getByRole('button', { name: '创建' }));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith({ data: {} });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('规则名称不能为空')).toBeInTheDocument();
   });
 
-  it('renders edit mode defaults and saves with rule id', () => {
+  it('saves structured create payload aligned with AlertRuleRequest', () => {
+    const onSave = vi.fn();
+    render(
+      <MonitoringAlertRuleForm
+        open
+        editingRule={null}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />
+    );
+
+    fireEvent.change(screen.getByPlaceholderText('请输入规则名称'), {
+      target: { value: '内存告警' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '创建' }));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const payload = onSave.mock.calls[0][0];
+    expect(payload.id).toBeUndefined();
+    expect(payload.data).toMatchObject({
+      name: '内存告警',
+      severity: 'warning',
+      condition: {
+        field: 'cpu_usage',
+        operator: '>',
+        value: 90,
+        comparison_type: null,
+      },
+      actions: [{ action_type: 'internal', target: null, config: {} }],
+      enabled: true,
+    });
+  });
+
+  it('hydrates edit mode from backend rule shape and saves with rule id', () => {
     const onSave = vi.fn();
     render(
       <MonitoringAlertRuleForm
@@ -269,13 +294,22 @@ describe('MonitoringAlertRuleForm', () => {
       />
     );
 
+    expect(screen.getByText('编辑告警规则')).toBeInTheDocument();
     expect(screen.getByDisplayValue('CPU 告警')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('cpu > 90')).toBeInTheDocument();
-    expect(screen.getByText('+ 编辑告警规则 +')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('90')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: '+ 保存 +' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
 
-    expect(onSave).toHaveBeenCalledWith({ id: 'rule-1', data: {} });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    const payload = onSave.mock.calls[0][0];
+    expect(payload.id).toBe('rule-1');
+    expect(payload.data).toMatchObject({
+      name: 'CPU 告警',
+      service_name: 'monitor',
+      severity: 'critical',
+      condition: { field: 'cpu_usage', operator: '>', value: 90 },
+      actions: [{ action_type: 'email', target: 'ops@example.com' }],
+    });
   });
 });
 
@@ -307,7 +341,7 @@ describe('MonitoringAlertTable', () => {
     expect(screen.getByText('CPU 过高')).toBeInTheDocument();
     expect(screen.getByText('严重')).toBeInTheDocument();
     expect(screen.getByText('待处理')).toBeInTheDocument();
-    expect(screen.getAllByText('custom')).toHaveLength(2);
+    expect(screen.getByText('custom')).toBeInTheDocument();
 
     const props = mockListPageTemplate.mock.calls[0][0];
     expect(props.pagination).toEqual(

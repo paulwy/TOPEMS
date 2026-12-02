@@ -46,7 +46,10 @@ CRATE_PREFIX: dict[str, str] = {
     "mobile": "/api/mobile",
     "monitor": "/api/monitor",
     "pdm": "/api/pdm",
-    "plugin-registry": "/api/plugins",
+    # plugin-registry：crate 内路由一律写死 `/plugin/...` 或 `/plugins/...`，
+    # BFF 用 create_routes_with_prefix("/api") 统一 nest → 实际是 /api/plugin/* 与 /api/plugins/*。
+    # 旧口径写成 /api/plugins 会把每条路径拼成 /api/plugins/plugin/...（双重前缀，线上不存在）。
+    "plugin-registry": "/api",
     "pm": "/api/pm",
     "portal": "/api/portal",
     "qms": "/api/qms",
@@ -75,12 +78,16 @@ CRATE_PREFIX: dict[str, str] = {
 # 路径字符串：支持普通 "..." 与原始 r"..." / r#"..."#
 ROUTE_RE = re.compile(
     r'\.route\(\s*'
+    # 路径前可能夹单行注释（多行 .route( 里解释"为什么必须是两段参数"之类），
+    # 不跳过会把整条路由漏抽 → 覆盖率门禁误报「文档有 / live 无」。
+    r'(?://[^\n]*\n\s*)*'
     # 路径字符串字面量（支持 r#"..."# 原始字符串与普通 "..."）
     r'(?:"(?P<path>[^"\\]*(?:\\.[^"\\]*)*)"'
     r'|r#"(?P<path_raw>[^"]*)"#)'
     r'\s*,\s*'
     # 方法调用：get(...) / post(...) / put(...) / delete(...) / patch(...)
-    r'(?P<method>get|post|put|delete|patch)\s*\(\s*'
+    # 方法可能带模块前缀：`axum::routing::get(...)`、`routing::post(...)`
+    r'(?:[A-Za-z_]\w*::)*(?P<method>get|post|put|delete|patch)\s*\(\s*'
     # handler 表达式（非贪婪，到第一个未转义右括号前停止）
     r'(?P<handler>[^)]*?)'
     r'\s*\)'
@@ -111,8 +118,64 @@ def compute_full_path(path: str, crate: str) -> str:
     prefix = CRATE_PREFIX.get(crate, "")
     if not prefix:
         return path
+    # plugin-registry 同时带独立进程的内部路由（/health、/metrics、/），BFF 并不挂载，
+    # 只保留真正对外暴露的 /plugin/* 与 /plugins/*。
+    if crate == "plugin-registry" and not (
+        path.startswith("/plugin/") or path.startswith("/plugins/")
+    ):
+        return ""
+    # server crate 里 communication 子路由是在 real_module 内 nest("/notification", …) 挂的，
+    # 静态抽取看不到这层 nest，会把 /push-config/* 记成 /api/push-config/*（线上不存在）。
+    if crate == "server" and path.startswith("/push-config"):
+        return "/api/communication/notification" + path
     # 拼接：prefix + path（注意 path 以 / 开头）
     return prefix.rstrip("/") + path
+
+
+CHAIN_VERB_RE = re.compile(r"\s*\.\s*(?P<method>get|post|put|delete|patch)\s*\(", re.MULTILINE)
+
+
+def _skip_balanced_call(text: str, open_paren_index: int) -> int:
+    """从 `(` 位置开始找到与之配对的 `)`，返回右括号后的下标。"""
+    depth = 0
+    quote = ""
+    escaped = False
+    i = open_paren_index
+    while i < len(text):
+        ch = text[i]
+        if quote:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == quote:
+                quote = ""
+        elif ch in ("\"", "'"):
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def _iter_route_methods(match, content: str):
+    """产出该 .route(...) 上的所有方法：首个方法 + 后续链式 `.verb(...)`。"""
+    yield match.group("method").upper(), match.group("handler").strip()
+
+    pos = match.end()
+    while True:
+        tail = CHAIN_VERB_RE.match(content, pos)
+        if not tail:
+            break
+        open_paren = tail.end() - 1
+        close_after = _skip_balanced_call(content, open_paren)
+        handler = content[open_paren + 1 : close_after - 1].strip()
+        yield tail.group("method").upper(), handler
+        pos = close_after
 
 
 def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
@@ -132,25 +195,29 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
     results = []
     for m in ROUTE_RE.finditer(content):
         path = m.group("path") if m.group("path") is not None else m.group("path_raw")
-        method = m.group("method").upper()
-        handler = m.group("handler").strip()
 
         # 计算行号：从文件开头到匹配位置的换行符数 + 1
         start = m.start()
         line = content.count("\n", 0, start) + 1
 
+        # 链式方法：.route("/x", get(a).post(b).put(c).delete(d))
+        # ROUTE_RE 只匹配到第一个方法调用；其后紧跟的 `.<verb>(...)` 属于同一路由，
+        # 必须逐个补抽，否则这些方法在 live 集合里凭空消失（openapi 侧会被判“文档多出”）。
         full_path = compute_full_path(path, crate)
-        rel_file = os.path.relpath(filepath, repo_root)
+        if not full_path:
+            continue
+        for method, handler in _iter_route_methods(m, content):
+            rel_file = os.path.relpath(filepath, repo_root)
 
-        results.append({
-            "method": method,
-            "full_path": full_path,
-            "path": path,
-            "handler": handler,
-            "crate": crate,
-            "file": rel_file,
-            "line": line,
-        })
+            results.append({
+                "method": method,
+                "full_path": full_path,
+                "path": path,
+                "handler": handler,
+                "crate": crate,
+                "file": rel_file,
+                "line": line,
+            })
 
     return results
 

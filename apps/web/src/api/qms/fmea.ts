@@ -17,6 +17,7 @@ import {
   adaptFmeaItemToFrontend,
   adaptFmeaItemToBackend,
   adaptFmeaStatisticsToFrontend,
+  normalizeAdapterInput,
 } from './adapters';
 
 export const fmeaApi = {
@@ -37,7 +38,7 @@ export const fmeaApi = {
   createFmeaAnalysis: async (
     data: CreateFmeaAnalysisRequest
   ): Promise<ApiResponse<FmeaAnalysis | undefined>> => {
-    const backendData = adaptFmeaAnalysisToBackend(data);
+    const backendData = adaptFmeaAnalysisToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<FmeaAnalysisBackend>('/fmea', backendData);
     return {
       ...response,

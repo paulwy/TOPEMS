@@ -1,8 +1,17 @@
+/**
+ * Monitor · 只读补绑（v74 待确认）
+ *
+ * 后端: svc/monitor/src/modules/monitor/alerts.rs
+ * 路由: GET /api/monitor/suppression —— 返回数组（无分页包装）
+ */
+
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import type { SuppressionRule } from './routing';
 
-// ── v74 待确认-疑似接入 monitor 1 条（2026-10-29）──
 export const monitorReadOps2 = {
-  listSuppressionRules: async (): Promise<ApiResponse<Record<string, unknown>>> =>
+  listSuppressionRules: (): Promise<ApiResponse<SuppressionRule[]>> =>
     apiClient.monitor.get('/suppression'),
 };
+
+export default monitorReadOps2;

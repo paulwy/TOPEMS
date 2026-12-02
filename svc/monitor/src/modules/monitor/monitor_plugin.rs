@@ -107,10 +107,38 @@ pub async fn plugin_health_check() -> Json<ServiceHealth> {
     ))
 }
 
+/// GET /plugins/health（校 /api/monitor/plugins/health）—— 模块内挂载点，与插件注册中心 /api/plugins/health 同源。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:read"])),
+    path = "/api/monitor/plugins/health",
+    tag = "health",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn monitor_plugin_health() -> Json<ServiceHealth> {
+    plugin_health_check().await
+}
+
+/// GET /plugins/info（校 /api/monitor/plugins/info）—— 模块内挂载点。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:read"])),
+    path = "/api/monitor/plugins/info",
+    tag = "monitor_plugin",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn monitor_plugin_info() -> ApiResponse<PluginInfo> {
+    get_plugin_info().await
+}
+
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/plugins/info", get(get_plugin_info))
-        .route("/plugins/health", get(plugin_health_check))
+        .route("/plugins/info", get(monitor_plugin_info))
+        .route("/plugins/health", get(monitor_plugin_health))
 }
 
 /// 获取运行时 URL

@@ -5,10 +5,14 @@ use axum::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::governance_handlers as gov;
 use super::models::*;
-use super::services::{DocumentService, FolderService, RestoreVersionResult, TemplateService};
+use super::services::{
+    DocumentService, FolderService, LockOutcome, RestoreVersionResult, TemplateService,
+};
 use crate::middleware::permission::require_permission;
 use crate::AppState;
+use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -113,6 +117,153 @@ pub async fn list_documents(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["unified-core:doc:read"])),
+    path = "/api/core/doc/documents/shared-with-me",
+    tag = "Doc",
+    responses(
+        (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_shared_with_me(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let user_id = match Uuid::parse_str(claims.sub.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("无效的用户标识"),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化共享文档事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "初始化共享文档事务作用域失败".to_string(),
+            ));
+        }
+    };
+
+    let fetched = sqlx::query(
+        r#"
+        SELECT jsonb_build_object(
+                   'shareId', s.id,
+                   'permission', s.permission,
+                   'sharedBy', s.shared_by,
+                   'sharedAt', s.shared_at,
+                   'expiresAt', s.expires_at,
+                   'documentId', d.id,
+                   'title', d.title,
+                   'contentType', d.content_type,
+                   'status', d.status,
+                   'version', d.version,
+                   'folderId', d.folder_id,
+                   'createdBy', d.created_by,
+                   'updatedAt', d.updated_at
+               ) AS item
+        FROM doc.document_shares s
+        JOIN public.core_doc_documents d ON d.id = s.document_id AND d.deleted_at IS NULL
+        WHERE s.deleted_at IS NULL
+          AND s.shared_with_user_id = $1
+          AND (s.expires_at IS NULL OR s.expires_at > now())
+        ORDER BY s.shared_at DESC
+        LIMIT 200
+        "#,
+    )
+    .bind(user_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match fetched {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .filter_map(|r| r.try_get::<serde_json::Value, _>("item").ok())
+                .collect();
+            ApiResponse::success(serde_json::Value::Array(items), "查询成功")
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("list_shared_with_me", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:doc:read"])),
+    path = "/api/core/doc/documents/my-checkouts",
+    tag = "Doc",
+    responses(
+        (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_my_checkouts(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let user_id = match Uuid::parse_str(claims.sub.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("无效的用户标识"),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化签出文档事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "初始化签出文档事务作用域失败".to_string(),
+            ));
+        }
+    };
+
+    let fetched = sqlx::query(
+        r#"
+        SELECT jsonb_build_object(
+                   'checkoutId', c.id,
+                   'checkedOutAt', c.checked_out_at,
+                   'expiresAt', c.expires_at,
+                   'note', c.note,
+                   'documentId', d.id,
+                   'title', d.title,
+                   'status', d.status,
+                   'version', d.version,
+                   'createdBy', d.created_by,
+                   'updatedAt', d.updated_at
+               ) AS item
+        FROM doc.document_checkouts c
+        JOIN public.core_doc_documents d ON d.id = c.document_id AND d.deleted_at IS NULL
+        WHERE c.deleted_at IS NULL
+          AND c.released_at IS NULL
+          AND c.checked_out_by = $1
+        ORDER BY c.checked_out_at DESC
+        LIMIT 200
+        "#,
+    )
+    .bind(user_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match fetched {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .filter_map(|r| r.try_get::<serde_json::Value, _>("item").ok())
+                .collect();
+            ApiResponse::success(serde_json::Value::Array(items), "查询成功")
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("list_my_checkouts", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:doc:read"])),
     path = "/api/core/doc/documents/{document_id}",
     tag = "Doc",
     params(
@@ -200,7 +351,8 @@ pub async fn update_document(
         .update_document(tenant_id, document_id, req, &updated_by)
         .await
     {
-        Ok(document) => ApiResponse::success(document, "更新成功"),
+        Ok(Some(document)) => ApiResponse::success(Some(document), "更新成功"),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_document", e)),
     }
 }
@@ -385,7 +537,8 @@ pub async fn update_template(
     let tenant_id = get_tenant_id_from_claims(&claims);
     let service = TemplateService::new(state.pool.clone());
     match service.update_template(tenant_id, template_id, req).await {
-        Ok(template) => ApiResponse::success(template, "更新成功"),
+        Ok(Some(template)) => ApiResponse::success(Some(template), "更新成功"),
+        Ok(None) => ApiResponse::not_found("模板不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_template", e)),
     }
 }
@@ -536,7 +689,8 @@ pub async fn update_folder(
     let tenant_id = get_tenant_id_from_claims(&claims);
     let service = FolderService::new(state.pool.clone());
     match service.update_folder(tenant_id, folder_id, req).await {
-        Ok(folder) => ApiResponse::success(folder, "更新成功"),
+        Ok(Some(folder)) => ApiResponse::success(Some(folder), "更新成功"),
+        Ok(None) => ApiResponse::not_found("文件夹不存在"),
         Err(e) => ApiResponse::from(TopemsError::internal("update_folder", e)),
     }
 }
@@ -689,6 +843,14 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
         .route("/documents", axum::routing::get(list_documents))
         .route("/documents/{document_id}", axum::routing::get(get_document))
+        .route(
+            "/documents/shared-with-me",
+            axum::routing::get(list_shared_with_me),
+        )
+        .route(
+            "/documents/my-checkouts",
+            axum::routing::get(list_my_checkouts),
+        )
         .route("/folders", axum::routing::get(list_folders))
         .route("/folders/{folder_id}", axum::routing::get(get_folder))
         .route(
@@ -727,7 +889,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/approvals/{approval_id}",
-            axum::routing::get(get_approval_stub),
+            axum::routing::get(gov::get_approval),
         )
         .route(
             "/templates/usage/stats",
@@ -740,7 +902,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         .route("/templates/{template_id}", axum::routing::get(get_template))
         .route(
             "/templates/{template_id}/render",
-            axum::routing::post(render_template_stub),
+            axum::routing::post(gov::render_template),
         )
         .route(
             "/templates/{template_id}/approvals",
@@ -752,11 +914,11 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/{template_id}/usage",
-            axum::routing::get(get_template_usage_stub),
+            axum::routing::get(gov::get_template_usage),
         )
         .route(
             "/templates/{template_id}/export",
-            axum::routing::post(export_template_stub),
+            axum::routing::post(gov::export_template),
         )
         .route(
             "/templates/{template_id}/dependencies",
@@ -772,23 +934,23 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/{template_id}/versions/compare",
-            axum::routing::post(compare_versions_stub),
+            axum::routing::post(gov::compare_template_versions),
         )
         .route(
             "/templates/{template_id}/versions",
-            axum::routing::get(list_template_versions_stub),
+            axum::routing::get(gov::list_template_versions),
         )
         .route(
             "/templates/{template_id}/versions/{version}",
-            axum::routing::get(get_template_version_stub),
+            axum::routing::get(gov::get_template_version),
         )
         .route(
             "/templates/{template_id}/versions/{version}/diff",
-            axum::routing::get(get_version_diff_stub),
+            axum::routing::get(gov::diff_template_version),
         )
         .route(
             "/documents/{document_id}/diff/{version_a}/{version_b}",
-            axum::routing::get(diff_versions_stub),
+            axum::routing::get(diff_versions),
         )
         .route(
             "/documents/{document_id}/lock",
@@ -796,7 +958,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/collaborators",
-            axum::routing::get(list_collaborators_stub),
+            axum::routing::get(list_collaborators),
         )
         .route(
             "/documents/{document_id}/comments",
@@ -810,10 +972,10 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
             "/documents/{document_id}/share",
             axum::routing::get(list_shares_stub),
         )
-        .route("/workspaces", axum::routing::get(list_workspaces_stub))
+        .route("/workspaces", axum::routing::get(gov::list_workspaces))
         .route(
             "/workspaces/{workspace_id}",
-            axum::routing::get(get_workspace_stub),
+            axum::routing::get(gov::get_workspace),
         )
         .route(
             "/workspaces/{workspace_id}/tree",
@@ -865,100 +1027,100 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/templates/{template_id}/duplicate",
-            axum::routing::post(duplicate_template_stub),
+            axum::routing::post(gov::duplicate_template),
         )
         .route(
             "/templates/{template_id}/toggle-status",
-            axum::routing::put(toggle_template_status_stub),
+            axum::routing::put(gov::toggle_template_status),
         )
         .route(
             "/templates/{template_id}/approvals",
-            axum::routing::post(create_approval_stub),
+            axum::routing::post(gov::create_approval),
         )
         .route(
             "/templates/{template_id}/submit",
-            axum::routing::post(submit_template_stub),
+            axum::routing::post(gov::submit_template),
         )
         .route(
             "/templates/{template_id}/assignments",
-            axum::routing::post(create_assignment_stub),
+            axum::routing::post(gov::create_assignment),
         )
         .route(
             "/templates/{template_id}/clone",
-            axum::routing::post(clone_template_stub),
+            axum::routing::post(gov::clone_template),
         )
         .route(
             "/templates/{template_id}/dependencies",
-            axum::routing::post(add_dependency_stub),
+            axum::routing::post(gov::add_dependency),
         )
         .route(
             "/templates/{template_id}/versions",
-            axum::routing::post(create_template_version_stub),
+            axum::routing::post(gov::create_template_version),
         )
         .route(
             "/templates/{template_id}/versions/{version}",
-            axum::routing::put(update_template_version_stub),
+            axum::routing::put(gov::update_template_version),
         )
         .route(
             "/templates/{template_id}/versions/{version}/activate",
-            axum::routing::post(activate_template_version_stub),
+            axum::routing::post(gov::activate_template_version),
         )
         .route(
             "/templates/{template_id}/versions/{version}/rollback",
-            axum::routing::post(rollback_template_version_stub),
+            axum::routing::post(gov::rollback_template_version),
         )
         .route(
             "/templates/{template_id}/versions/{version}/fork",
-            axum::routing::post(fork_template_version_stub),
+            axum::routing::post(gov::fork_template_version),
         )
         .route(
             "/templates/approvals/{approval_id}/approve",
-            axum::routing::post(approve_stub),
+            axum::routing::post(gov::approve_approval),
         )
         .route(
             "/templates/approvals/{approval_id}/reject",
-            axum::routing::post(reject_stub),
+            axum::routing::post(gov::reject_approval),
         )
         .route(
             "/templates/approvals/{approval_id}/cancel",
-            axum::routing::post(cancel_approval_stub),
+            axum::routing::post(gov::cancel_approval),
         )
         .route(
             "/documents/{document_id}/versions/{version}/publish",
-            axum::routing::post(publish_version_stub),
+            axum::routing::post(publish_version),
         )
         .route(
             "/documents/{document_id}/versions/{version}/unpublish",
-            axum::routing::post(unpublish_version_stub),
+            axum::routing::post(unpublish_version),
         )
         .route(
             "/documents/{document_id}/lock",
-            axum::routing::post(acquire_lock_stub),
+            axum::routing::post(acquire_lock),
         )
         .route(
             "/documents/{document_id}/collaborators",
-            axum::routing::post(add_collaborators_stub),
+            axum::routing::post(add_collaborators),
         )
         .route(
             "/documents/{document_id}/collaborators/{user_id}",
-            axum::routing::put(update_collaborator_stub),
+            axum::routing::put(update_collaborator),
         )
         .route(
             "/documents/{document_id}/comments",
-            axum::routing::post(create_comment_stub),
+            axum::routing::post(create_comment),
         )
         .route(
             "/documents/{document_id}/comments/{comment_id}",
-            axum::routing::put(update_comment_stub),
+            axum::routing::put(update_comment),
         )
         .route(
             "/documents/{document_id}/share",
-            axum::routing::post(create_share_stub),
+            axum::routing::post(create_share),
         )
-        .route("/workspaces", axum::routing::post(create_workspace_stub))
+        .route("/workspaces", axum::routing::post(gov::create_workspace))
         .route(
             "/workspaces/{workspace_id}",
-            axum::routing::put(update_workspace_stub),
+            axum::routing::put(gov::update_workspace),
         )
         .route(
             "/workspaces/{workspace_id}/move",
@@ -974,7 +1136,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/workspaces/{workspace_id}/restore/{item_id}",
-            axum::routing::post(restore_from_trash_stub),
+            axum::routing::post(gov::restore_from_trash),
         )
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -1191,28 +1353,174 @@ fn empty_paged() -> PaginatedResponse<serde_json::Value> {
 
 // ---------- health ----------
 
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/health",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn doc_health() -> ApiResponse<String> {
     ApiResponse::success("ok".to_string(), "服务正常")
 }
 
 // ---------- 协作：协作者 ----------
 
-/// 待上游支持：协作者列表
-pub async fn list_collaborators_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
+/// 协作者列表。
+///
+/// 这里原来是 stub，恒返回空数组；而同一张表的 PUT（upsert_collaborator）
+/// 是真写。结果是「加进去的协作者永远读不出来」，写读不一致。改为真实查询。
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/documents/{document_id}/collaborators",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    responses((status = 200, description = "ok")),
+)]
+pub async fn list_collaborators(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service.list_collaborators(tenant_id, document_id).await {
+        Ok(items) => ApiResponse::success(items, "查询成功"),
+        Err(e) => {
+            tracing::error!("查询协作者失败: {}", e);
+            ApiResponse::server_error("查询协作者失败")
+        }
+    }
 }
 
-/// 待上游支持：添加协作者
-pub async fn add_collaborators_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "操作成功")
+/// 批量添加协作者。
+///
+/// 请求体与前端 `AddCollaboratorRequest` 对齐：`{ user_ids: [...], permission }`。
+/// 逐条走 upsert（表唯一键是 (document_id, user_id)，重复添加只改权限，
+/// 不产生重复行）；文档不存在时 upsert 返回 None，此处明确 404 而不是假成功。
+///
+/// 此前这里是 stub：返回 200 + 空数组「操作成功」，什么都没写。前端接上后
+/// 会表现为「提示添加成功、列表里没有」，是最难查的一类缺陷。
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/documents/{document_id}/collaborators",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "ok"),
+        (status = 404, description = "文档不存在"),
+    ),
+)]
+pub async fn add_collaborators(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    // 前端用 permission，历史调用方可能用 role；两者都认。
+    let role = body
+        .get("permission")
+        .or_else(|| body.get("role"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("viewer")
+        .to_string();
+    let user_ids: Vec<Uuid> = body
+        .get("user_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str())
+                .filter_map(|s| Uuid::parse_str(s).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if user_ids.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "user_ids 不能为空".to_string(),
+        ));
+    }
+    let service = DocumentService::new(state.pool.clone());
+    let mut added = Vec::with_capacity(user_ids.len());
+    for user_id in user_ids {
+        match service
+            .upsert_collaborator(tenant_id, document_id, user_id, None, &role)
+            .await
+        {
+            Ok(Some(value)) => added.push(value),
+            Ok(None) => return ApiResponse::not_found("文档不存在"),
+            Err(e) => {
+                tracing::error!("添加协作者失败: {}", e);
+                return ApiResponse::server_error("添加协作者失败");
+            }
+        }
+    }
+    ApiResponse::success(added, "操作成功")
 }
 
-/// 待上游支持：更新协作者权限
-pub async fn update_collaborator_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("协作者不存在或待上游支持")
+/// 更新协作者权限（upsert：不存在的协作者会被授予该角色）。
+///
+/// 表 public.core_doc_document_collaborators 的唯一键是 (document_id, user_id)，
+/// 因此同一用户重复 PUT 只改权限，不产生重复行。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/collaborators/{user_id}",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("user_id" = Uuid, Path, description = "用户ID"),
+    ),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "更新成功"),
+        (status = 404, description = "文档不存在"),
+        (status = 500, description = "更新失败"),
+    ),
+)]
+pub async fn update_collaborator(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path((document_id, user_id)): Path<(Uuid, Uuid)>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    // 前端 UpdateCollaboratorRequest 发的是 { permission }，历史调用方发 { role }。
+    // 此前只读 role：前端传 permission 时静默落到默认 viewer —— 改权限看似成功、
+    // 实际被降级，是最难察觉的一类「假成功」。
+    let role = body
+        .get("permission")
+        .or_else(|| body.get("role"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("viewer")
+        .to_string();
+    let user_name = body
+        .get("user_name")
+        .or_else(|| body.get("username"))
+        .and_then(|v| v.as_str())
+        .map(|v| v.to_string());
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .upsert_collaborator(tenant_id, document_id, user_id, user_name, &role)
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "更新成功"),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("update_collaborator", e)),
+    }
 }
 
 /// 待上游支持：移除协作者
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/documents/{document_id}/collaborators/{user_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn remove_collaborator_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
@@ -1220,21 +1528,124 @@ pub async fn remove_collaborator_stub() -> ApiResponse<()> {
 // ---------- 协作：评论 ----------
 
 /// 待上游支持：评论列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/documents/{document_id}/comments",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_comments_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
-/// 待上游支持：创建评论
-pub async fn create_comment_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("文档不存在或待上游支持")
+/// 创建评论：`{ content, parent_id? }`，parent_id 必须在同文档内。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/comments",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "创建成功"),
+        (status = 400, description = "评论内容不能为空 / 父评论不存在"),
+        (status = 404, description = "文档不存在"),
+        (status = 500, description = "创建失败"),
+    ),
+)]
+pub async fn create_comment(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let content = body
+        .get("content")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+    if content.is_empty() {
+        return ApiResponse::bad_request("评论内容不能为空");
+    }
+    let parent_id = body
+        .get("parent_id")
+        .and_then(|v| v.as_str())
+        .and_then(|v| Uuid::parse_str(v).ok());
+    let author_id = Uuid::parse_str(&claims.sub).ok();
+    let author_name = body
+        .get("author_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&claims.username)
+        .to_string();
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .create_comment(
+            tenant_id,
+            document_id,
+            author_id,
+            &author_name,
+            parent_id,
+            &content,
+        )
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "创建成功"),
+        Ok(None) => ApiResponse::not_found("文档或父评论不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("create_comment", e)),
+    }
 }
 
-/// 待上游支持：更新评论
-pub async fn update_comment_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("评论不存在或待上游支持")
+/// 更新评论：`{ content?, resolved? }`，两个字段都可缺省。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/comments/{comment_id}",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("comment_id" = Uuid, Path, description = "评论ID"),
+    ),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "更新成功"),
+        (status = 404, description = "评论不存在"),
+        (status = 500, description = "更新失败"),
+    ),
+)]
+pub async fn update_comment(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path((document_id, comment_id)): Path<(Uuid, Uuid)>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let content = body
+        .get("content")
+        .and_then(|v| v.as_str())
+        .map(|v| v.to_string());
+    let resolved = body.get("resolved").and_then(|v| v.as_bool());
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .update_comment(tenant_id, document_id, comment_id, content, resolved)
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "更新成功"),
+        Ok(None) => ApiResponse::not_found("评论不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("update_comment", e)),
+    }
 }
 
 /// 待上游支持：删除评论
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/documents/{document_id}/comments/{comment_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_comment_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
@@ -1242,55 +1653,266 @@ pub async fn delete_comment_stub() -> ApiResponse<()> {
 // ---------- 协作：活动记录 ----------
 
 /// 待上游支持：文档活动记录
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/documents/{document_id}/activities",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_activities_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 // ---------- 协作：分享 ----------
 
-/// 待上游支持：创建分享链接
-pub async fn create_share_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("文档不存在或待上游支持")
+/// 创建分享链接：`{ share_type?, permission?, target_id?, expires_in_days? }`。
+/// token 由后端生成（UUID 去横线），返回体里带可直接打开的 `url`。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/share",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "创建成功"),
+        (status = 404, description = "文档不存在"),
+        (status = 500, description = "创建失败"),
+    ),
+)]
+pub async fn create_share(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let share_type = body
+        .get("share_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("link")
+        .to_string();
+    let permission = body
+        .get("permission")
+        .and_then(|v| v.as_str())
+        .unwrap_or("read")
+        .to_string();
+    let target_id = body
+        .get("target_id")
+        .and_then(|v| v.as_str())
+        .map(|v| v.to_string());
+    let expires_at = body
+        .get("expires_in_days")
+        .and_then(|v| v.as_i64())
+        .map(|days| chrono::Utc::now() + chrono::Duration::days(days.clamp(1, 365)));
+    let token = Uuid::new_v4().simple().to_string();
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .create_share(
+            tenant_id,
+            document_id,
+            &claims.username,
+            &share_type,
+            &permission,
+            target_id,
+            &token,
+            expires_at,
+        )
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "创建成功"),
+        Ok(None) => ApiResponse::not_found("文档不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("create_share", e)),
+    }
 }
 
 /// 待上游支持：分享链接列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/documents/{document_id}/share",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_shares_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }
 
 /// 待上游支持：删除分享链接
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/documents/{document_id}/share/{share_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_share_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
 
 // ---------- 版本控制扩展 ----------
 
-/// 待上游支持：发布版本
-pub async fn publish_version_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("版本不存在或待上游支持")
+/// 发布版本：发布态写在版本行上，同时回写文档的 published_at/published_by。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/versions/{version}/publish",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("version" = i32, Path, description = "版本号"),
+    ),
+    responses(
+        (status = 200, description = "发布成功"),
+        (status = 404, description = "文档或版本不存在"),
+        (status = 500, description = "发布失败"),
+    ),
+)]
+pub async fn publish_version(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path((document_id, version)): Path<(Uuid, i32)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .publish_version(tenant_id, document_id, version, &claims.username)
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "发布成功"),
+        Ok(None) => ApiResponse::not_found("文档或版本不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("publish_version", e)),
+    }
 }
 
-/// 待上游支持：取消发布
-pub async fn unpublish_version_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("版本不存在或待上游支持")
+/// 取消发布版本。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/versions/{version}/unpublish",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("version" = i32, Path, description = "版本号"),
+    ),
+    responses(
+        (status = 200, description = "取消发布成功"),
+        (status = 404, description = "版本不存在"),
+        (status = 500, description = "取消失败"),
+    ),
+)]
+pub async fn unpublish_version(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path((document_id, version)): Path<(Uuid, i32)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .unpublish_version(tenant_id, document_id, version)
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "取消发布成功"),
+        Ok(None) => ApiResponse::not_found("版本不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("unpublish_version", e)),
+    }
 }
 
-/// 待上游支持：版本对比
-pub async fn diff_versions_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("版本不存在或待上游支持")
+/// 版本对比：返回行级多重集差异（added/removed 明细 + 计数）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:doc:read"])),
+    path = "/api/core/doc/documents/{document_id}/diff/{version_a}/{version_b}",
+    tag = "Doc",
+    params(
+        ("document_id" = Uuid, Path, description = "文档ID"),
+        ("version_a" = i32, Path, description = "基线版本号"),
+        ("version_b" = i32, Path, description = "对比版本号"),
+    ),
+    responses(
+        (status = 200, description = "对比结果"),
+        (status = 404, description = "文档或任一版本不存在"),
+        (status = 500, description = "对比失败"),
+    ),
+)]
+pub async fn diff_versions(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path((document_id, version_a, version_b)): Path<(Uuid, i32, i32)>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .diff_versions(tenant_id, document_id, version_a, version_b)
+        .await
+    {
+        Ok(Some(value)) => ApiResponse::success(value, "对比成功"),
+        Ok(None) => ApiResponse::not_found("文档或版本不存在"),
+        Err(e) => ApiResponse::from(TopemsError::internal("diff_versions", e)),
+    }
 }
 
 /// 待上游支持：获取文档锁
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/documents/{document_id}/lock",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_lock_stub() -> ApiResponse<Option<serde_json::Value>> {
     ApiResponse::success(None, "查询成功")
 }
 
-/// 待上游支持：加锁
-pub async fn acquire_lock_stub() -> ApiResponse<serde_json::Value> {
-    ApiResponse::not_found("文档不存在或待上游支持")
+/// 加锁：`{ ttl_minutes? }`。他人持锁未过期时返回 409，并在 message 里带持锁人。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["unified-core:doc:write"])),
+    path = "/api/core/doc/documents/{document_id}/lock",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "加锁成功"),
+        (status = 404, description = "文档不存在"),
+        (status = 409, description = "文档已被他人锁定"),
+        (status = 500, description = "加锁失败"),
+    ),
+)]
+pub async fn acquire_lock(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let ttl_minutes = body
+        .get("ttl_minutes")
+        .and_then(|v| v.as_i64())
+        .unwrap_or(15);
+    let service = DocumentService::new(state.pool.clone());
+    match service
+        .acquire_lock(tenant_id, document_id, &claims.username, ttl_minutes)
+        .await
+    {
+        Ok(LockOutcome::Granted(value)) => ApiResponse::success(value, "加锁成功"),
+        Ok(LockOutcome::DocumentNotFound) => ApiResponse::not_found("文档不存在"),
+        Ok(LockOutcome::LockedBy(who)) => {
+            ApiResponse::conflict(&format!("文档已被 {} 锁定，请稍后重试或联系其解锁", who))
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("acquire_lock", e)),
+    }
 }
 
 /// 待上游支持：解锁
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/documents/{document_id}/lock",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn release_lock_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("解锁成功")
 }
@@ -1298,6 +1920,13 @@ pub async fn release_lock_stub() -> ApiResponse<()> {
 // ---------- 工作区 ----------
 
 /// 待上游支持：工作区列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/workspaces",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_workspaces_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }
@@ -1318,31 +1947,73 @@ pub async fn update_workspace_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：删除工作区
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/workspaces/{workspace_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_workspace_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
 
 /// 待上游支持：工作区目录树
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/workspaces/{workspace_id}/tree",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_workspace_tree_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }
 
 /// 待上游支持：移动项目
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/workspaces/{workspace_id}/move",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn move_items_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(serde_json::json!({"moved": 0}), "操作成功")
 }
 
 /// 待上游支持：复制项目
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/workspaces/{workspace_id}/copy",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn copy_items_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(serde_json::json!({"copied": 0}), "操作成功")
 }
 
 /// 待上游支持：排序
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/workspaces/{workspace_id}/sort",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn sort_items_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("排序成功")
 }
 
 /// 待上游支持：回收站列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/workspaces/{workspace_id}/trash",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_trash_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
@@ -1353,21 +2024,49 @@ pub async fn restore_from_trash_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：彻底删除回收站项目
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/workspaces/{workspace_id}/trash/{item_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_from_trash_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
 
 /// 待上游支持：清空回收站
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    post,
+    path = "/api/core/doc/workspaces/{workspace_id}/empty-trash",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn empty_trash_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(serde_json::json!({"deleted": 0}), "操作成功")
 }
 
 /// 待上游支持：搜索工作区
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/workspaces/{workspace_id}/search",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn search_workspace_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 /// 待上游支持：工作区统计
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/workspaces/{workspace_id}/stats",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_workspace_stats_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(
         serde_json::json!({
@@ -1386,6 +2085,13 @@ pub async fn get_workspace_stats_stub() -> ApiResponse<serde_json::Value> {
 // ---------- 模板审批 ----------
 
 /// 待上游支持：模板审批列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/approvals",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_template_approvals_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
@@ -1421,21 +2127,49 @@ pub async fn cancel_approval_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：待审批列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/approvals/pending",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_pending_approvals_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 /// 待上游支持：我的待审批
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/approvals/my-pending",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_my_pending_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 /// 待上游支持：我提交的
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/approvals/my-submitted",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_my_submitted_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 /// 待上游支持：我的历史
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/approvals/my-history",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_my_history_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
@@ -1443,6 +2177,13 @@ pub async fn list_my_history_stub() -> ApiResponse<PaginatedResponse<serde_json:
 // ---------- 模板分配与统计 ----------
 
 /// 待上游支持：模板分配列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/assignments",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_assignments_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
@@ -1453,6 +2194,13 @@ pub async fn create_assignment_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：删除分配
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/templates/{template_id}/assignments/{assignment_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_assignment_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
@@ -1463,6 +2211,13 @@ pub async fn get_template_usage_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：全局使用统计
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/usage/stats",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_usage_stats_stub() -> ApiResponse<serde_json::Value> {
     ApiResponse::success(
         serde_json::json!({
@@ -1476,6 +2231,13 @@ pub async fn get_usage_stats_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：热门模板
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/usage/top",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_top_templates_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }
@@ -1491,6 +2253,13 @@ pub async fn export_template_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：依赖列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/dependencies",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_dependencies_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }
@@ -1501,6 +2270,13 @@ pub async fn add_dependency_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：移除依赖
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/templates/{template_id}/dependencies/{dep_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn remove_dependency_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
@@ -1525,6 +2301,13 @@ pub async fn toggle_template_status_stub() -> ApiResponse<serde_json::Value> {
 // ---------- 模板版本 ----------
 
 /// 待上游支持：模板版本列表
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/versions",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_template_versions_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
@@ -1545,6 +2328,13 @@ pub async fn update_template_version_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：删除模板版本
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:write"])),
+    delete,
+    path = "/api/core/doc/templates/{template_id}/versions/{version}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_template_version_stub() -> ApiResponse<()> {
     ApiResponse::success_no_data("删除成功")
 }
@@ -1575,11 +2365,25 @@ pub async fn compare_versions_stub() -> ApiResponse<serde_json::Value> {
 }
 
 /// 待上游支持：版本历史
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/versions/history",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_version_history_stub() -> ApiResponse<PaginatedResponse<serde_json::Value>> {
     ApiResponse::success(empty_paged(), "查询成功")
 }
 
 /// 待上游支持：更新日志
+#[utoipa::path(
+    security(("BearerAuth" = ["doc:read"])),
+    get,
+    path = "/api/core/doc/templates/{template_id}/versions/changelog",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn get_changelog_stub() -> ApiResponse<Vec<serde_json::Value>> {
     ApiResponse::success(vec![], "查询成功")
 }

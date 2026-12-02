@@ -8,7 +8,7 @@ import ScheduleManagementPage from '../aps/ScheduleManagementPage';
 import CapacityManagementPage from '../aps/CapacityManagementPage';
 import MaterialPlanPage from '../aps/MaterialPlanPage';
 import { driverApi, routeApi, carrierApi } from '@/api/tms';
-import { scheduleApi, capacityApi, materialPlanApi } from '@/api/aps';
+import { scheduleApi, capacityApi, materialPlanApi } from '@/api/mes/aps';
 
 // 与 CrmCrudPages 冻结范本同构：验证真实 createCrudPageAdapter 的参数归一化/响应解包/错误翻译
 vi.unmock('@/schema-dsl/crudPageAdapter');
@@ -104,7 +104,7 @@ vi.mock('@/api/tms', () => ({
   },
 }));
 
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   scheduleApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

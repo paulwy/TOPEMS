@@ -11,6 +11,35 @@ cd "$ROOT_DIR" || exit 1
 
 RELEVANT_RE='^(database/(migrations|baseline)/|svc/[^/]+/migrations/|migrations/|scripts/migration/check-insert-column-shape|scripts/ci/check-migration-insert-shape)'
 
+# --selftest：既跑真实检查器的自测，也证「本 wrapper 的路径判据」不哑不误拦。
+# 历史上这里踩过 `git diff | grep -q` 在 pipefail 下被 SIGPIPE 判成「无改动」→ 恒 SKIP，
+# 所以自测用 here-string 直接喂路径，不经过管道。
+if [ "${1:-}" = "--selftest" ]; then
+  fail=0
+  if ! node "$ROOT_DIR/scripts/migration/check-insert-column-shape.mjs" --selftest; then
+    echo "[Gate INSERT] SELFTEST FAIL：检查器自测未通过"
+    fail=1
+  fi
+  case_path() {
+    if grep -Eq "$RELEVANT_RE" <<< "$1"; then echo hit; else echo miss; fi
+  }
+  check_path() { # path expect(label)
+    local got; got="$(case_path "$1")"
+    if [ "$got" != "$2" ]; then
+      echo "[Gate INSERT] SELFTEST FAIL：路径 $1 判为 $got，期望 $2"
+      fail=1
+    fi
+  }
+  check_path "database/migrations/20261202000001_x.sql" hit
+  check_path "svc/srm/migrations/20261202000002_y.sql" hit
+  check_path "migrations/local/x.sql" hit
+  check_path "apps/web/src/pages/dashboard.tsx" miss
+  check_path "svc/srm/src/lib.rs" miss
+  if [ "$fail" -ne 0 ]; then exit 1; fi
+  echo "[Gate INSERT] SELFTEST PASS：检查器自测 + 路径判据（迁移命中 / 业务代码不误拦）"
+  exit 0
+fi
+
 if [ -z "${MIGRATION_INSERT_SHAPE_FORCE:-}" ]; then
   upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
   if [ -n "$upstream" ]; then
@@ -22,7 +51,10 @@ if [ -z "${MIGRATION_INSERT_SHAPE_FORCE:-}" ]; then
     base="$(git rev-list --max-parents=0 HEAD | tail -n 1)"
   fi
 
-  if ! git diff --name-only "$base"...HEAD 2>/dev/null | grep -Eq "$RELEVANT_RE"; then
+  # 同 check-ledger-ddl-drift.sh：`git diff | grep -Eq` 在 set -o pipefail 下会被 SIGPIPE
+  # 判成失败（grep -q 命中即退出 → git 141），导致「有迁移改动」被读成「没改动」→ 恒 SKIP。
+  CHANGED="$(git diff --name-only "$base"...HEAD 2>/dev/null || true)"
+  if ! grep -Eq "$RELEVANT_RE" <<< "$CHANGED"; then
     printf '\033[32m[Gate INSERT] SKIP\033[0m 本次推送未涉及迁移文件（database/migrations|svc/*/migrations|migrations）\n'
     exit 0
   fi

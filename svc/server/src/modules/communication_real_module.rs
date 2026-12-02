@@ -201,7 +201,7 @@ const IM_STUB_DELETE: &[&str] = &[
 ];
 
 // ===== 邮件子域兜底路径 =====
-const MAIL_STUB_GET: &[&str] = &["/health"];
+const MAIL_STUB_GET: &[&str] = &[];
 
 /// 真实 Communication 模块：持有完整业务路由
 pub struct CommunicationRealModule {
@@ -258,6 +258,10 @@ impl CommunicationRealModule {
                     delete(notification::delete_notification),
                 )
                 .route(
+                    "/notifications/read-all",
+                    put(notification::mark_all_as_read_rest),
+                )
+                .route(
                     "/notifications/{id}/unread",
                     put(notification::mark_as_unread),
                 )
@@ -268,10 +272,6 @@ impl CommunicationRealModule {
                 .route(
                     "/notifications/{id}/unarchive",
                     post(notification::unarchive_notification),
-                )
-                .route(
-                    "/notifications/read-all",
-                    put(notification::mark_all_as_read),
                 )
                 .route(
                     "/notifications/bulk-read",
@@ -485,6 +485,9 @@ impl CommunicationRealModule {
                     "/notification/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
                 );
+            // push-config 渠道详情 GET：此前只挂了 PUT/DELETE 桩，GET 缺路由
+            // （线上 OPTIONS Allow 只有 delete/put）。真 handler 在 communication crate。
+            r = r.route("/push-config/channels/{id}", get(notification::get_channel));
             for p in NOTIF_STUB_GET {
                 r = r.route(p, get(comm_stub));
             }
@@ -505,13 +508,20 @@ impl CommunicationRealModule {
             let mut r = Router::new()
                 .route("/rooms", get(im::list_rooms))
                 .route("/rooms", post(im::create_room))
+                // 静态段必须在 {id} 之前可命中：axum 静态优先，但需显式注册
+                .route("/rooms/search", get(im::search_rooms))
                 .route("/rooms/{id}", get(im::get_room))
+                .route("/rooms/{id}", put(im::update_room))
+                .route("/rooms/{id}", delete(im::delete_room))
                 .route("/rooms/{id}/messages", get(im::get_messages))
                 .route("/rooms/{id}/messages", post(im::send_message))
                 .route("/rooms/{id}/messages/search", get(im::search_messages))
                 .route("/rooms/{id}/members", get(im::list_members))
                 .route("/rooms/{id}/members", post(im::add_member))
+                .route("/rooms/{id}/members", delete(im::remove_member))
+                .route("/rooms/{id}/mute", post(im::mute_room))
                 .route("/rooms/{id}/mute", put(im::mute_room))
+                .route("/rooms/{id}/pin", post(im::pin_message))
                 .route("/rooms/{id}/pin", put(im::pin_message))
                 .route("/messages/{id}", put(im::update_message))
                 .route("/messages/{id}", delete(im::delete_message))
@@ -550,9 +560,15 @@ impl CommunicationRealModule {
         // ===== 邮件子路由（前端 base /api/communication/mail） =====
         let mail_router = {
             let mut r = Router::new()
-                .route("/emails", get(mail::list_emails))
-                .route("/emails", post(mail::send_email))
-                .route("/emails/{id}", get(mail::get_email))
+                .route("/health", get(mail::mail_health))
+                .route("/emails", get(mail::list_emails).post(mail::send_email))
+                // 前端 api/mail 调 DELETE /emails/{id} 与 POST /emails/resend，
+                // handler 早已实现（delete_email / resend_emails），此前只是没挂路由 → 405
+                .route(
+                    "/emails/{id}",
+                    get(mail::get_email).delete(mail::delete_email),
+                )
+                .route("/emails/resend", post(mail::resend_emails))
                 .route("/emails/{id}/read", post(mail::mark_as_read))
                 .route("/emails/stats", get(mail::get_stats));
             for p in MAIL_STUB_GET {

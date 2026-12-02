@@ -75,7 +75,7 @@ const DocumentHeader: React.FC<DocumentHeaderProps> = ({
               variant='h5'
               sx={{ fontWeight: 700, color: 'grey.900' }}
             >
-              {t('doc.documents.file_management')}
+              {t('doc.nav.doc-documents')}
             </Typography>
             {selectedFolder && (
               <Typography sx={{ color: 'text.secondary' }}>/ {selectedFolder.name}</Typography>

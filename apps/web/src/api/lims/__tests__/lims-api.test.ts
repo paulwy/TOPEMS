@@ -65,9 +65,15 @@ describe('LIMS Module API Tests', () => {
       const { sampleApi } = await import('../sample');
       const { apiClient } = await import('../../client');
       (apiClient.lims.post as vi.Mock).mockResolvedValue({ data: {} });
-      const data = { sample_no: 'S-001', sample_name: 'Test Sample', sample_type: 'water' };
+      const data = { name: 'Test Sample', sample_type: 'water' };
       await sampleApi.createSample(data as unknown as CreateSampleRequest);
-      expect(apiClient.lims.post).toHaveBeenCalledWith('/samples', data);
+      expect(apiClient.lims.post).toHaveBeenCalledWith('/samples', {
+        sample_name: 'Test Sample',
+        sample_type: 'water',
+        source: undefined,
+        quantity: undefined,
+        unit: undefined,
+      });
     });
 
     it('updateSample should call PUT /samples/:id with data', async () => {

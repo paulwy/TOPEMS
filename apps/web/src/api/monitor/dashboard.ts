@@ -2,73 +2,96 @@
  * Monitor · 监控仪表盘 API 绑定
  *
  * 后端: svc/monitor/src/modules/monitor/metrics.rs
- * 路由:
+ * 路由（统一前缀 /api/monitor）:
  *   GET    /performance/summary
  *   GET    /performance/trend
  *   GET    /performance/services
  *   GET    /performance/slow-queries
  *   POST   /performance/export
  *   GET    /metrics/realtime
+ *
+ * 说明：
+ * - /performance/summary 不接受查询参数，返回汇总 + 内嵌 services/slow_queries/trends；
+ * - 性能类端点当前在接入 Prometheus 聚合前返回空集（后端不再伪造正弦曲线），
+ *   前端需按空态渲染；
+ * - 导出返回 { format, content, filename, record_count }，不支持格式时返回
+ *   { format, error, supported_formats }。
  */
 
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-export interface PerformanceSummary {
-  period: string;
-  period_type: 'hour' | 'day' | 'week' | 'month';
-  total_requests: number;
-  total_errors: number;
-  error_rate: number;
-  avg_response_time: number;
-  p50_response_time: number;
-  p95_response_time: number;
-  p99_response_time: number;
-  uptime_percentage: number;
-  active_alerts: number;
-  critical_alerts: number;
-  degraded_services: number;
-  sla_compliance: number;
-}
-
 export interface PerformanceTrendPoint {
   timestamp: string;
-  requests: number;
-  errors: number;
-  avg_response_time: number;
-  p99_response_time: number;
+  /** 时延无采集源（未接入 APM/Prometheus），后端返回 null */
+  avg_response_time: number | null;
+  request_count: number;
   error_rate: number;
-  active_alerts: number;
+  p95_response_time: number | null;
+  p99_response_time: number | null;
 }
 
 export interface ServicePerformance {
   service_name: string;
-  status: 'healthy' | 'degraded' | 'unhealthy';
-  uptime_percentage: number;
-  avg_response_time: number;
-  error_rate: number;
+  /** 时延无采集源，后端返回 null */
+  avg_response_time: number | null;
   request_count: number;
-  last_check: string;
-  sla_percentage?: number;
-  version?: string;
-  dependencies?: Array<{
-    name: string;
-    status: 'healthy' | 'degraded' | 'unhealthy';
-    latency: number;
-  }>;
+  error_count: number;
+  error_rate: number;
+  p95_response_time: number | null;
+  p99_response_time: number | null;
+  /** 可用率百分比 */
+  availability: number;
+  status: string;
 }
 
 export interface SlowQuery {
   id: string;
+  tenant_id: string;
   query: string;
-  database: string;
   duration_ms: number;
-  rows_examined: number;
-  rows_returned: number;
+  service_name: string;
   timestamp: string;
-  user?: string;
-  query_hash?: string;
-  normalized_query?: string;
+  row_count: number;
+  called_count: number;
+}
+
+export interface PerformanceSummary {
+  total_requests: number;
+  total_errors: number;
+  /** 时延无采集源，后端返回 null */
+  overall_avg_response_time: number | null;
+  overall_p95_response_time: number | null;
+  overall_p99_response_time: number | null;
+  error_rate: number;
+  services: ServicePerformance[];
+  slow_queries: SlowQuery[];
+  trends: PerformanceTrendPoint[];
+}
+
+/** /performance/trend 与 /performance/slow-queries 共用查询参数 */
+export interface PerformanceQuery {
+  service_name?: string;
+  start_time?: string;
+  end_time?: string;
+  period?: string;
+}
+
+export interface ExportPerformanceRequest {
+  /** csv / json / parquet */
+  format: string;
+  start_time?: string;
+  end_time?: string;
+}
+
+export interface ExportPerformanceResult {
+  format: string;
+  content?: unknown;
+  filename?: string;
+  record_count?: number;
+  /** 格式不受支持时返回 */
+  error?: string;
+  supported_formats?: string[];
 }
 
 export interface RealtimeMetrics {
@@ -109,17 +132,14 @@ export interface RealtimeMetrics {
 }
 
 export const dashboardApi = {
-  getPerformanceSummary: async (params?: {
-    period?: 'hour' | 'day' | 'week' | 'month';
-  }): Promise<ApiResponse<PerformanceSummary>> => {
-    return apiClient.monitor.get('/performance/summary', { params });
+  /** 后端无查询参数 */
+  getPerformanceSummary: async (): Promise<ApiResponse<PerformanceSummary>> => {
+    return apiClient.monitor.get('/performance/summary');
   },
 
-  getPerformanceTrend: async (params?: {
-    from?: string;
-    to?: string;
-    granularity?: 'minute' | 'hour' | 'day';
-  }): Promise<ApiResponse<PerformanceTrendPoint[]>> => {
+  getPerformanceTrend: async (
+    params?: PerformanceQuery
+  ): Promise<ApiResponse<PerformanceTrendPoint[]>> => {
     return apiClient.monitor.get('/performance/trend', { params });
   },
 
@@ -127,20 +147,14 @@ export const dashboardApi = {
     return apiClient.monitor.get('/performance/services');
   },
 
-  getSlowQueries: async (params?: {
-    limit?: number;
-    database?: string;
-  }): Promise<ApiResponse<SlowQuery[]>> => {
+  getSlowQueries: async (params?: PerformanceQuery): Promise<ApiResponse<SlowQuery[]>> => {
     return apiClient.monitor.get('/performance/slow-queries', { params });
   },
 
-  exportPerformance: async (params: {
-    format: 'csv' | 'json' | 'pdf';
-    from?: string;
-    to?: string;
-    metrics?: string[];
-  }): Promise<ApiResponse<{ download_url: string }>> => {
-    return apiClient.monitor.post('/performance/export', params);
+  exportPerformance: async (
+    data: ExportPerformanceRequest
+  ): Promise<ApiResponse<ExportPerformanceResult>> => {
+    return apiClient.monitor.post('/performance/export', data);
   },
 
   getRealtimeMetrics: async (): Promise<ApiResponse<RealtimeMetrics>> => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadSrmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 export const orderSchema: EntitySchema = {
   entity: 'srmOrder',
@@ -14,6 +15,15 @@ export const orderSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'srm:order',
+
+  // 批 10：supplier_id 为 uuid 外键（裸文本会触发「供应商ID格式错误」）
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['srm', 'suppliers', 'forOrder'],
+      loader: loadSrmSupplierOptions,
+    },
+  ],
 
   fields: [
     {
@@ -29,7 +39,7 @@ export const orderSchema: EntitySchema = {
     {
       name: 'supplier_id',
       label: i18n.t('srm.order.id_3'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
     },
     {
@@ -39,7 +49,7 @@ export const orderSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const amount = row.total_amount as number | undefined;
         const style: React.CSSProperties = { fontWeight: 600, color: 'grey.800' };
         return React.createElement('span', { style }, `¥${(amount || 0).toLocaleString()}`);
@@ -85,7 +95,7 @@ export const orderSchema: EntitySchema = {
       label: i18n.t('srm.order.k15'),
       type: 'date',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const date = row.order_date as string | undefined;
         return date ? new Date(date).toLocaleDateString('zh-CN') : '';
       },

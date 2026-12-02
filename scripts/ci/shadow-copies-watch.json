@@ -1,0 +1,23 @@
+{
+  "_comment": "影子副本 watch 清单（B2/B3）。每条写明权威 schema 与禁止再出现的 schema；check-shadow-copies.mjs --gate 命中即 FAIL。新增一条 = 明确一个'这个表只该在 X schema'的结论。",
+  "watched": [
+    {
+      "table": "qa_ehs_hazards",
+      "authority": "ehs",
+      "forbidden": ["public", "qms"],
+      "note": "EHS 隐患权威在 ehs schema；public/qms 的历史空副本已于 20261202000006 改名 _deprecated_*"
+    },
+    {
+      "table": "core_menus",
+      "authority": "public",
+      "forbidden": ["flow", "mes"],
+      "note": "菜单权威在 public（P3-13 全局唯一索引 uq_core_menus_global_code 也在 public）；flow 空副本删过一次又被建库脚本建回，20261202000006 再次归档"
+    },
+    {
+      "table": "core_menu_groups",
+      "authority": "public",
+      "forbidden": ["flow", "mes"],
+      "note": "同 core_menus，分组权威只在 public"
+    }
+  ]
+}

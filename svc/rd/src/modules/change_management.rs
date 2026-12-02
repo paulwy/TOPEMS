@@ -289,6 +289,16 @@ const CHANGE_ORDER_RETURN: &str = r#"id, change_request_id, title, execution_pla
 // ==================== Handlers ====================
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/change-requests",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn create_change_request(
     State(_state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -504,6 +514,17 @@ pub async fn get_change_request(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/change-requests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn update_change_request(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,
@@ -577,6 +598,17 @@ pub async fn update_change_request(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/change-requests/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "rd"
+)]
 pub async fn delete_change_request(
     State(_state): State<ApiState>,
     Path(id): Path<Uuid>,

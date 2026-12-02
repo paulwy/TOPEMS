@@ -620,7 +620,6 @@ pub async fn search_handler(
             "INSERT INTO public.search_logs (tenant_id, user_id, query, result_count, duration_ms) \
              VALUES ($1, $2, $3, $4, $5)",
         )
-        .bind(recent_tenant_id)
         .bind(recent_user_id)
         .bind(recent_keyword.as_str())
         .bind(i32::try_from(total_count).unwrap_or(i32::MAX))

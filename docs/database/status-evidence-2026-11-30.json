@@ -1,0 +1,1331 @@
+{
+ "E2_table_unused": [
+  {
+   "key": "ai.document_chunks.embedding_status",
+   "schema": "ai",
+   "table": "document_chunks",
+   "column": "embedding_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "ai"
+  },
+  {
+   "key": "bi.analytics_comparison_analyses.status",
+   "schema": "bi",
+   "table": "analytics_comparison_analyses",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "bi.analytics_comparison_results.status",
+   "schema": "bi",
+   "table": "analytics_comparison_results",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "bi.analytics_sync_records.status",
+   "schema": "bi",
+   "table": "analytics_sync_records",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "communication.core_notification_deliveries.status",
+   "schema": "communication",
+   "table": "core_notification_deliveries",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "communication"
+  },
+  {
+   "key": "communication.core_notification_subscriptions.status",
+   "schema": "communication",
+   "table": "core_notification_subscriptions",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "communication"
+  },
+  {
+   "key": "communication.notification_channels.status",
+   "schema": "communication",
+   "table": "notification_channels",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "master-data"
+  },
+  {
+   "key": "core.core_plugin_instances.runtime_status",
+   "schema": "core",
+   "table": "core_plugin_instances",
+   "column": "runtime_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "unified-core"
+  },
+  {
+   "key": "ehs.qa_ehs_disease_cases.compensation_status",
+   "schema": "ehs",
+   "table": "qa_ehs_disease_cases",
+   "column": "compensation_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "ehs"
+  },
+  {
+   "key": "finance.core_finance_payment_items.write_off_status",
+   "schema": "finance",
+   "table": "core_finance_payment_items",
+   "column": "write_off_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "finance"
+  },
+  {
+   "key": "gis.business_locations.status",
+   "schema": "gis",
+   "table": "business_locations",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.device_locations.status",
+   "schema": "gis",
+   "table": "device_locations",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.factory_maps.status",
+   "schema": "gis",
+   "table": "factory_maps",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.geodata.status",
+   "schema": "gis",
+   "table": "geodata",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.geofences.status",
+   "schema": "gis",
+   "table": "geofences",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.maps.status",
+   "schema": "gis",
+   "table": "maps",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.pipelines.status",
+   "schema": "gis",
+   "table": "pipelines",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.spatial_analysis.status",
+   "schema": "gis",
+   "table": "spatial_analysis",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "gis.warehouse_locations.status",
+   "schema": "gis",
+   "table": "warehouse_locations",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "lims.inspection_processes.status",
+   "schema": "lims",
+   "table": "inspection_processes",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.inspection_records.status",
+   "schema": "lims",
+   "table": "inspection_records",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.lims_inspection_records.status",
+   "schema": "lims",
+   "table": "lims_inspection_records",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.maintenance_records.status",
+   "schema": "lims",
+   "table": "maintenance_records",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lab_inspection_reports.status",
+   "schema": "lims",
+   "table": "qa_lab_inspection_reports",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": ""
+  },
+  {
+   "key": "lims.qa_lims_collection_tasks.status",
+   "schema": "lims",
+   "table": "qa_lims_collection_tasks",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_instrument_data.status",
+   "schema": "lims",
+   "table": "qa_lims_instrument_data",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_method_validations.status",
+   "schema": "lims",
+   "table": "qa_lims_method_validations",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": ""
+  },
+  {
+   "key": "lims.qa_lims_parse_rules.status",
+   "schema": "lims",
+   "table": "qa_lims_parse_rules",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_pt_corrective_actions.status",
+   "schema": "lims",
+   "table": "qa_lims_pt_corrective_actions",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_pt_samples.sample_status",
+   "schema": "lims",
+   "table": "qa_lims_pt_samples",
+   "column": "sample_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_rfid_tags.status",
+   "schema": "lims",
+   "table": "qa_lims_rfid_tags",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_sample_barcodes.status",
+   "schema": "lims",
+   "table": "qa_lims_sample_barcodes",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_sync_records.status",
+   "schema": "lims",
+   "table": "qa_lims_sync_records",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_uncertainty_projects.status",
+   "schema": "lims",
+   "table": "qa_lims_uncertainty_projects",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "mes.equipment_inspection_records.overall_status",
+   "schema": "mes",
+   "table": "equipment_inspection_records",
+   "column": "overall_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "mes"
+  },
+  {
+   "key": "mes.quality_records.quality_status",
+   "schema": "mes",
+   "table": "quality_records",
+   "column": "quality_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "mes"
+  },
+  {
+   "key": "mobile.offline_operations.sync_status",
+   "schema": "mobile",
+   "table": "offline_operations",
+   "column": "sync_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "mobile"
+  },
+  {
+   "key": "mobile.photo_uploads.upload_status",
+   "schema": "mobile",
+   "table": "photo_uploads",
+   "column": "upload_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "mobile"
+  },
+  {
+   "key": "pm.contract_milestones.payment_status",
+   "schema": "pm",
+   "table": "contract_milestones",
+   "column": "payment_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "pm"
+  },
+  {
+   "key": "portal.portal_todos.status",
+   "schema": "portal",
+   "table": "portal_todos",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "portal"
+  },
+  {
+   "key": "public.approval_records.new_status",
+   "schema": "public",
+   "table": "approval_records",
+   "column": "new_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "unified-core"
+  },
+  {
+   "key": "public.approval_records.previous_status",
+   "schema": "public",
+   "table": "approval_records",
+   "column": "previous_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "unified-core"
+  },
+  {
+   "key": "qms.qa_fmea_items.action_status",
+   "schema": "qms",
+   "table": "qa_fmea_items",
+   "column": "action_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "qms"
+  },
+  {
+   "key": "rd.test_cases.status",
+   "schema": "rd",
+   "table": "test_cases",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "rd"
+  },
+  {
+   "key": "rs.project_milestones.acceptance_status",
+   "schema": "rs",
+   "table": "project_milestones",
+   "column": "acceptance_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "rd"
+  },
+  {
+   "key": "unified_core.inter_module_sync.status",
+   "schema": "unified_core",
+   "table": "inter_module_sync",
+   "column": "status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.inbound_order_items.inspection_status",
+   "schema": "wms",
+   "table": "inbound_order_items",
+   "column": "inspection_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.inbound_order_items.quality_status",
+   "schema": "wms",
+   "table": "inbound_order_items",
+   "column": "quality_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_order_items.packing_status",
+   "schema": "wms",
+   "table": "outbound_order_items",
+   "column": "packing_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_order_items.picking_status",
+   "schema": "wms",
+   "table": "outbound_order_items",
+   "column": "picking_status",
+   "evidence": [],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  }
+ ],
+ "E1_table_live_column_unused": [
+  {
+   "key": "bi.analytics_datasets.status",
+   "schema": "bi",
+   "table": "analytics_datasets",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/bi/DatasetPage.tsx",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "bi.analytics_datasources.status",
+   "schema": "bi",
+   "table": "analytics_datasources",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/__tests__/BIDataSourcePage.test.tsx",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "bi.reports.status",
+   "schema": "bi",
+   "table": "reports",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/pm/PmReportPage.tsx",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "core.knowledge_bases.status",
+   "schema": "core",
+   "table": "knowledge_bases",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/ai/AiKnowledgeBasePage.tsx",
+   "ui_column_shown": false,
+   "owner": "ai"
+  },
+  {
+   "key": "gis.devices.status",
+   "schema": "gis",
+   "table": "devices",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/__tests__/DevicePage.test.tsx",
+   "ui_column_shown": false,
+   "owner": "gis"
+  },
+  {
+   "key": "hrm.employees.marital_status",
+   "schema": "hrm",
+   "table": "employees",
+   "column": "marital_status",
+   "evidence": [],
+   "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "hrm.salary_adjustments.approval_status",
+   "schema": "hrm",
+   "table": "salary_adjustments",
+   "column": "approval_status",
+   "evidence": [],
+   "ui": "apps/web/src/components/hrm/HrmSalaryAdjustmentPage.tsx",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "lims.inspection_tasks.status",
+   "schema": "lims",
+   "table": "inspection_tasks",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/InspectionTaskPage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.instruments.status",
+   "schema": "lims",
+   "table": "instruments",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lab_instruments.status",
+   "schema": "lims",
+   "table": "qa_lab_instruments",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lab_processes.status",
+   "schema": "lims",
+   "table": "qa_lab_processes",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/LimsProcessPage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lab_reagents.status",
+   "schema": "lims",
+   "table": "qa_lab_reagents",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/ReagentPage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_analytes.status",
+   "schema": "lims",
+   "table": "qa_lims_analytes",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/AnalytePage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_audit_logs.status",
+   "schema": "lims",
+   "table": "qa_lims_audit_logs",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/admin/AuditLogPage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_method_categories.status",
+   "schema": "lims",
+   "table": "qa_lims_method_categories",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/MethodCategoryPage.tsx",
+   "ui_column_shown": false,
+   "owner": ""
+  },
+  {
+   "key": "lims.qa_lims_pt_plans.status",
+   "schema": "lims",
+   "table": "qa_lims_pt_plans",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/schemas/lims/ptPlan.ts",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "lims.qa_lims_test_methods.status",
+   "schema": "lims",
+   "table": "qa_lims_test_methods",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/LimsTestMethodPage.tsx",
+   "ui_column_shown": false,
+   "owner": ""
+  },
+  {
+   "key": "lims.samples.status",
+   "schema": "lims",
+   "table": "samples",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
+   "ui_column_shown": false,
+   "owner": "lims"
+  },
+  {
+   "key": "plugin_finance.accounting_subjects.status",
+   "schema": "plugin_finance",
+   "table": "accounting_subjects",
+   "column": "status",
+   "evidence": [],
+   "ui": "apps/web/src/schemas/finance/accountingSubject.ts",
+   "ui_column_shown": false,
+   "owner": ""
+  },
+  {
+   "key": "wms.inbound_orders.inspection_status",
+   "schema": "wms",
+   "table": "inbound_orders",
+   "column": "inspection_status",
+   "evidence": [],
+   "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  }
+ ],
+ "C_single": [
+  {
+   "key": "bi.report_schedules.status",
+   "schema": "bi",
+   "table": "report_schedules",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "bi.report_schedules.status",
+     "values": [
+      "active",
+      "paused",
+      "completed",
+      "failed"
+     ],
+     "where": "docs/database/analytics-integration-status-check-candidates-2026-11-22.sql",
+     "note": "",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "apps/web/src/components/pm/components/PmReportScheduleChart.tsx",
+   "ui_column_shown": false,
+   "owner": "analytics"
+  },
+  {
+   "key": "finance.finance_v55_reconciliation_results.match_status",
+   "schema": "finance",
+   "table": "finance_v55_reconciliation_results",
+   "column": "match_status",
+   "evidence": [
+    {
+     "key": "finance.finance_v55_reconciliation_results.match_status",
+     "values": [
+      "unmatched",
+      "matched",
+      "diff",
+      "manual"
+     ],
+     "where": "svc/finance/src/models/mod.rs:1474::MatchStatus",
+     "note": "枚举名匹配，同属 finance；全仓有 3 处同名枚举，需核对是否同一套值",
+     "src": "S2_枚举名匹配"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "finance"
+  },
+  {
+   "key": "gis.locations.status",
+   "schema": "gis",
+   "table": "locations",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "gis.locations.status",
+     "values": [
+      "available",
+      "partial",
+      "full",
+      "inactive"
+     ],
+     "where": "svc/wms/src/modules/location_status.rs:15::LocationStatus",
+     "note": "枚举名匹配，同属 wms",
+     "src": "S2_枚举名匹配"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/LocationPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "integration.erp_connections.last_sync_status",
+   "schema": "integration",
+   "table": "erp_connections",
+   "column": "last_sync_status",
+   "evidence": [
+    {
+     "key": "integration.erp_connections.last_sync_status",
+     "values": [
+      "running",
+      "success",
+      "failed"
+     ],
+     "where": "docs/database/erp-sync-connection-status-check-candidates-2026-11-22.sql",
+     "note": "",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "integration"
+  },
+  {
+   "key": "integration.external_erp_staging.process_status",
+   "schema": "integration",
+   "table": "external_erp_staging",
+   "column": "process_status",
+   "evidence": [
+    {
+     "key": "integration.external_erp_staging.process_status",
+     "values": [
+      "pending",
+      "processing",
+      "success",
+      "failed"
+     ],
+     "where": "pg col_description",
+     "note": "处理状态：pending/processing/success/failed",
+     "src": "S5_列注释"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "integration"
+  },
+  {
+   "key": "rd.builds.status",
+   "schema": "rd",
+   "table": "builds",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "rd.builds.status",
+     "values": [
+      "failed",
+      "pending",
+      "running",
+      "success"
+     ],
+     "where": "apps/web/src/schemas/rd/build.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/build.ts#STATUS_LABEL_MAP",
+     "note": "前端状态常量",
+     "src": "S4_前端CONFIG"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "rd"
+  },
+  {
+   "key": "rd.deploys.status",
+   "schema": "rd",
+   "table": "deploys",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "rd.deploys.status",
+     "values": [
+      "active",
+      "archived",
+      "failed",
+      "inactive",
+      "pending",
+      "running",
+      "success"
+     ],
+     "where": "apps/web/src/schemas/rd/deploy.ts#STATUS_COLOR_MAP + apps/web/src/schemas/rd/deploy.ts#STATUS_LABEL_MAP + apps/web/src/schemas/rd/release.ts#DEPLOY_STATUS_COLOR_MAP",
+     "note": "前端源冲突",
+     "src": "S4_前端CONFIG",
+     "conflict": true
+    }
+   ],
+   "ui": "apps/web/src/components/rd/RsDeployPage.tsx",
+   "ui_column_shown": false,
+   "owner": "rd"
+  },
+  {
+   "key": "wms.batches.quality_status",
+   "schema": "wms",
+   "table": "batches",
+   "column": "quality_status",
+   "evidence": [
+    {
+     "key": "wms.batches.quality_status",
+     "values": [
+      "pending",
+      "inspecting",
+      "qualified",
+      "unqualified"
+     ],
+     "where": "docs/database/wms-batch-status-check-candidates-2026-11-22.sql",
+     "note": "",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.inventory.quality_status",
+   "schema": "wms",
+   "table": "inventory",
+   "column": "quality_status",
+   "evidence": [
+    {
+     "key": "wms.inventory.quality_status",
+     "values": [
+      "qualified",
+      "unqualified",
+      "pending"
+     ],
+     "where": "svc/wms/src/modules/inventory_quality_status.rs:11::InventoryQualityStatus",
+     "note": "枚举名匹配，同属 wms",
+     "src": "S2_枚举名匹配"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/InventoryReportPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.serial_numbers.quality_status",
+   "schema": "wms",
+   "table": "serial_numbers",
+   "column": "quality_status",
+   "evidence": [
+    {
+     "key": "wms.serial_numbers.quality_status",
+     "values": [
+      "pending",
+      "inspecting",
+      "qualified",
+      "unqualified"
+     ],
+     "where": "docs/database/wms-serial-number-status-check-candidates-2026-11-22.sql",
+     "note": "",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/SerialNumberPage.tsx",
+   "ui_column_shown": true,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.stock_take_items.quality_status",
+   "schema": "wms",
+   "table": "stock_take_items",
+   "column": "quality_status",
+   "evidence": [
+    {
+     "key": "wms.stock_take_items.quality_status",
+     "values": [
+      "qualified",
+      "unqualified",
+      "pending"
+     ],
+     "where": "svc/wms/src/modules/stock_take_item_quality_status.rs:11::StockTakeItemQualityStatus",
+     "note": "枚举名匹配，同属 wms",
+     "src": "S2_枚举名匹配"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.stock_takes.approval_status",
+   "schema": "wms",
+   "table": "stock_takes",
+   "column": "approval_status",
+   "evidence": [
+    {
+     "key": "wms.stock_takes.approval_status",
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ],
+     "where": "docs/database/wms-stock-take-status-check-candidates-2026-11-22.sql",
+     "note": "",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/WmsStocktakePage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  }
+ ],
+ "A_confirmed": [
+  {
+   "key": "core.knowledge_documents.status",
+   "schema": "core",
+   "table": "knowledge_documents",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "core.knowledge_documents.status",
+     "values": [
+      "pending",
+      "processing",
+      "ready",
+      "failed"
+     ],
+     "where": "svc/ai/src/modules/ai_knowledge/document_status.rs::KnowledgeDocumentStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "ai"
+  },
+  {
+   "key": "erp.consolidation_reports.approval_status",
+   "schema": "erp",
+   "table": "consolidation_reports",
+   "column": "approval_status",
+   "evidence": [
+    {
+     "key": "erp.consolidation_reports.approval_status",
+     "values": [
+      "draft",
+      "pending",
+      "approved",
+      "rejected",
+      "cancelled"
+     ],
+     "where": "svc/erp/src/modules/consolidation_report_approval_status.rs::ConsolidationReportApprovalStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/finance/ConsolidationReportsPage.tsx",
+   "ui_column_shown": true,
+   "owner": "erp"
+  },
+  {
+   "key": "finance.reconciliation_item_snapshots.match_status",
+   "schema": "finance",
+   "table": "reconciliation_item_snapshots",
+   "column": "match_status",
+   "evidence": [
+    {
+     "key": "finance.reconciliation_item_snapshots.match_status",
+     "values": [
+      "unmatched",
+      "matched",
+      "diff",
+      "manual"
+     ],
+     "where": "svc/finance/src/modules/settlement_center_status.rs::SnapshotMatchStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "finance"
+  },
+  {
+   "key": "hrm.leave_records.approval_status",
+   "schema": "hrm",
+   "table": "leave_records",
+   "column": "approval_status",
+   "evidence": [
+    {
+     "key": "hrm.leave_records.approval_status",
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ],
+     "where": "svc/hrm/src/modules/leave_status.rs::LeaveApprovalStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "hrm.training_records.attendance_status",
+   "schema": "hrm",
+   "table": "training_records",
+   "column": "attendance_status",
+   "evidence": [
+    {
+     "key": "hrm.training_records.attendance_status",
+     "values": [
+      "registered",
+      "attended"
+     ],
+     "where": "svc/hrm/src/modules/training_attendance_status.rs::TrainingAttendanceStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "hrm.training_records.completion_status",
+   "schema": "hrm",
+   "table": "training_records",
+   "column": "completion_status",
+   "evidence": [
+    {
+     "key": "hrm.training_records.completion_status",
+     "values": [
+      "in_progress",
+      "completed",
+      "failed"
+     ],
+     "where": "svc/hrm/src/modules/training_completion_status.rs::TrainingCompletionStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "hrm"
+  },
+  {
+   "key": "rd.bugs.status",
+   "schema": "rd",
+   "table": "bugs",
+   "column": "status",
+   "evidence": [
+    {
+     "key": "rd.bugs.status",
+     "values": [
+      "open",
+      "in_progress",
+      "resolved",
+      "closed"
+     ],
+     "where": "svc/rd/src/modules/bug_status.rs::BugStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    },
+    {
+     "key": "rd.bugs.status",
+     "values": [
+      "open",
+      "in_progress",
+      "resolved",
+      "closed"
+     ],
+     "where": "docs/database/rd-bug-status-check-candidates-2026-11-23.sql",
+     "note": "值集唯一来源：`svc/rd/src/modules/bug_status.rs::BugStatus`",
+     "src": "S3_历史候选DDL"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "rd"
+  },
+  {
+   "key": "scm.purchase_requisitions.approval_status",
+   "schema": "scm",
+   "table": "purchase_requisitions",
+   "column": "approval_status",
+   "evidence": [
+    {
+     "key": "scm.purchase_requisitions.approval_status",
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ],
+     "where": "svc/scm/src/modules/purchase_requisition_approval_status.rs::PurchaseRequisitionApprovalStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/scm/PurchaseRequisitionConvertDialog.tsx",
+   "ui_column_shown": false,
+   "owner": "scm"
+  },
+  {
+   "key": "scm.supplier_admissions.approval_status",
+   "schema": "scm",
+   "table": "supplier_admissions",
+   "column": "approval_status",
+   "evidence": [
+    {
+     "key": "scm.supplier_admissions.approval_status",
+     "values": [
+      "pending",
+      "approved",
+      "rejected"
+     ],
+     "where": "svc/scm/src/modules/supplier_admission_approval_status.rs::SupplierAdmissionApprovalStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/scm/SupplierAdmissionPage.tsx",
+   "ui_column_shown": false,
+   "owner": "scm"
+  },
+  {
+   "key": "wms.discrepancy_records.adjustment_status",
+   "schema": "wms",
+   "table": "discrepancy_records",
+   "column": "adjustment_status",
+   "evidence": [
+    {
+     "key": "wms.discrepancy_records.adjustment_status",
+     "values": [
+      "pending",
+      "approved",
+      "rejected",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/discrepancy_status.rs::DiscrepancyStatus",
+     "note": "模块头声明唯一值源",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_orders.packing_status",
+   "schema": "wms",
+   "table": "outbound_orders",
+   "column": "packing_status",
+   "evidence": [
+    {
+     "key": "wms.outbound_orders.packing_status",
+     "values": [
+      "pending",
+      "in_progress",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_orders.picking_status",
+   "schema": "wms",
+   "table": "outbound_orders",
+   "column": "picking_status",
+   "evidence": [
+    {
+     "key": "wms.outbound_orders.picking_status",
+     "values": [
+      "pending",
+      "in_progress",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.outbound_orders.shipping_status",
+   "schema": "wms",
+   "table": "outbound_orders",
+   "column": "shipping_status",
+   "evidence": [
+    {
+     "key": "wms.outbound_orders.shipping_status",
+     "values": [
+      "pending",
+      "in_progress",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/outbound_execution_status.rs::OutboundExecutionStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/OutboundOrderPage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.stock_take_items.adjustment_status",
+   "schema": "wms",
+   "table": "stock_take_items",
+   "column": "adjustment_status",
+   "evidence": [
+    {
+     "key": "wms.stock_take_items.adjustment_status",
+     "values": [
+      "pending",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "",
+   "ui_column_shown": false,
+   "owner": "wms"
+  },
+  {
+   "key": "wms.stock_takes.adjustment_status",
+   "schema": "wms",
+   "table": "stock_takes",
+   "column": "adjustment_status",
+   "evidence": [
+    {
+     "key": "wms.stock_takes.adjustment_status",
+     "values": [
+      "pending",
+      "completed"
+     ],
+     "where": "svc/wms/src/modules/stock_take_adjustment_status.rs::StockTakeAdjustmentStatus",
+     "note": "模块头声明多列共用值集",
+     "src": "S1_状态模块"
+    }
+   ],
+   "ui": "apps/web/src/components/wms/WmsStocktakePage.tsx",
+   "ui_column_shown": false,
+   "owner": "wms"
+  }
+ ]
+}

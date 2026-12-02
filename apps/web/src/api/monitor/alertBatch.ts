@@ -1,56 +1,43 @@
+/**
+ * Monitor · 告警批量操作与统计 API 绑定
+ *
+ * 后端: svc/monitor/src/modules/monitor/alerts.rs
+ * 路由（统一前缀 /api/monitor）:
+ *   POST   /alerts/acknowledge   { ids: string[] }
+ *   POST   /alerts/resolve       { ids: string[] }
+ *   GET    /alerts/statistics
+ *   GET    /alerts/{id}/history
+ *   GET    /alerts/{id}/timeline
+ *
+ * 批量接口返回 { processed, failed, alert_ids }，不是单一计数。
+ */
+
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import type { AlertHistoryEntry, AlertStatistics, AlertTimelinePoint } from './alert';
 
-export interface AlertStatistics {
-  total: number;
-  critical: number;
-  warning: number;
-  info: number;
-  active: number;
-  acknowledged: number;
-  resolved: number;
-  by_service: Record<string, number>;
-  by_severity: Record<string, number>;
-  by_status: Record<string, number>;
-  avg_resolution_time_minutes?: number;
-}
+export type { AlertStatistics, AlertHistoryEntry, AlertTimelinePoint };
 
-interface AlertHistoryEntry {
-  id: string;
-  alert_id: string;
-  event_type: 'created' | 'updated' | 'acknowledged' | 'resolved' | 'escalated';
-  message: string;
-  previous_value?: Record<string, unknown>;
-  new_value?: Record<string, unknown>;
-  created_at: string;
-  created_by?: string;
-}
-
-export interface AlertTimelinePoint {
-  timestamp: string;
-  active_count: number;
-  critical_count: number;
-  warning_count: number;
-  resolved_count: number;
+/** 批量处理结果 */
+export interface AlertBatchResult {
+  processed: number;
+  failed: number;
+  /** 实际被更新的告警 id */
+  alert_ids: string[];
 }
 
 export const alertBatchApi = {
-  acknowledgeAlerts: (ids: string[]): Promise<ApiResponse<{ acknowledged_count: number }>> => {
+  acknowledgeAlerts: (ids: string[]): Promise<ApiResponse<AlertBatchResult>> => {
     return apiClient.monitor.post('/alerts/acknowledge', { ids });
   },
 
-  resolveAlerts: (ids: string[]): Promise<ApiResponse<{ resolved_count: number }>> => {
+  resolveAlerts: (ids: string[]): Promise<ApiResponse<AlertBatchResult>> => {
     return apiClient.monitor.post('/alerts/resolve', { ids });
   },
 
-  getStatistics: (params?: {
-    service_name?: string;
-    severity?: string;
-    status?: string;
-    start_date?: string;
-    end_date?: string;
-  }): Promise<ApiResponse<AlertStatistics>> => {
-    return apiClient.monitor.get('/alerts/statistics', { params });
+  /** 统计接口不接受筛选参数，按整租户汇总 */
+  getStatistics: (): Promise<ApiResponse<AlertStatistics>> => {
+    return apiClient.monitor.get('/alerts/statistics');
   },
 
   getHistory: (alertId: string): Promise<ApiResponse<AlertHistoryEntry[]>> => {

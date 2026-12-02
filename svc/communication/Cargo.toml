@@ -27,6 +27,7 @@ topems-shared-boundary = { path = "../../lib/shared-boundary" }
 topems-shared-db = { workspace = true }
 topems-shared-auth = { workspace = true }
 topems-shared-core = { workspace = true }
+topems-shared-event = { workspace = true }
 utoipa.workspace = true
 anyhow.workspace = true
 [lints.rust]

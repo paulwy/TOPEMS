@@ -86,7 +86,7 @@ async fn period_has_business(
     .bind(period)
     .fetch_one(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
     Ok(count > 0)
 }
 
@@ -116,11 +116,8 @@ async fn period_net_total(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     _tenant_id: Option<Uuid>,
     period: &str,
-) -> (Decimal, Decimal, Decimal) {
-    let scope = db.scope_with(txn).await;
-    let Ok(mut scope) = scope else {
-        return (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO);
-    };
+) -> Result<(Decimal, Decimal, Decimal), sqlx::Error> {
+    let mut scope = db.scope_with(txn).await?;
     let result: Result<(Option<Decimal>, Option<Decimal>, Option<Decimal>), _> = sqlx::query_as(
         only_own_schema_query!("finance", "SELECT COALESCE(SUM(debit), 0) as td, COALESCE(SUM(credit), 0) as tc, COALESCE(SUM(debit - credit), 0) as net
          FROM finance.core_finance_ledger WHERE period = $1"),
@@ -128,15 +125,13 @@ async fn period_net_total(
     .bind(period)
     .fetch_one(&mut scope)
     .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok((td, tc, net)) => (
-            td.unwrap_or(Decimal::ZERO),
-            tc.unwrap_or(Decimal::ZERO),
-            net.unwrap_or(Decimal::ZERO),
-        ),
-        Err(_) => (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO),
-    }
+    let (td, tc, net) = result?;
+    scope.commit().await?;
+    Ok((
+        td.unwrap_or(Decimal::ZERO),
+        tc.unwrap_or(Decimal::ZERO),
+        net.unwrap_or(Decimal::ZERO),
+    ))
 }
 
 /// 同比/环比增长率（%）：金额相减相除在 Decimal 域完成，仅最后一步转 f64 用于展示。
@@ -200,7 +195,10 @@ pub async fn get_report_item_details(
     .bind(params.period.as_deref())
     .fetch_all(&mut scope)
     .await;
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_report_item_details 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -233,6 +231,13 @@ pub struct ItemVouchersQuery {
     pub page_size: Option<i64>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/item-vouchers",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/item-vouchers"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_report_item_vouchers(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -284,7 +289,10 @@ pub async fn get_report_item_vouchers(
         Ok(v) => v,
         Err(_) => 0,
     };
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_report_item_vouchers 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     match rows {
         Ok(rs) => {
@@ -371,9 +379,21 @@ pub async fn get_report_comparison(
         _ => return ApiResponse::bad_request("period_to 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, period_to).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, period_to).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（period_to）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, period_from).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, period_from).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（period_from）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -410,6 +430,13 @@ pub struct TrendQuery {
     pub currency_code: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/trend",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/trend"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_report_trend(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -442,7 +469,13 @@ pub async fn get_report_trend(
     let mut cur = start;
     loop {
         let p_str = period_string(cur);
-        let (_, _, net) = period_net_total(&state.db, &mut *txn, tenant_id, &p_str).await;
+        let (_, _, net) = match period_net_total(&state.db, &mut *txn, tenant_id, &p_str).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表趋势期间汇总失败（{}）: {}", p_str, e);
+                return ApiResponse::server_error("报表趋势汇总失败");
+            }
+        };
         let growth_rate = match prev_net {
             Some(pv) => decimal_growth_rate(net, pv),
             None => 0.0,
@@ -512,9 +545,21 @@ pub async fn get_report_year_over_year(
         _ => return ApiResponse::bad_request("previous_year_period 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, current_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（current_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, previous_year_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, previous_year_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（previous_year_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -550,6 +595,13 @@ pub struct PeriodOverPeriodQuery {
     pub currency_code: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/period-over-period",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/period-over-period"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_report_period_over_period(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -576,9 +628,21 @@ pub async fn get_report_period_over_period(
         _ => return ApiResponse::bad_request("previous_period 不能为空"),
     };
     let (cur_d, cur_c, cur_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, current_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, current_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（current_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let (prev_d, prev_c, prev_net) =
-        period_net_total(&state.db, &mut *txn, tenant_id, previous_period).await;
+        match period_net_total(&state.db, &mut *txn, tenant_id, previous_period).await {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("报表期间汇总失败（previous_period）: {}", e);
+                return ApiResponse::server_error("报表期间汇总失败");
+            }
+        };
     let net_change = cur_net - prev_net;
     let growth_rate = decimal_growth_rate(cur_net, prev_net);
     ApiResponse::success(
@@ -607,9 +671,10 @@ pub async fn get_report_period_over_period(
 
 // ========== Phase 4: 多公司合并 ==========
 
+// admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:report:read"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/consolidated/generate",
     tag = "Report",
     request_body = serde_json::Value,
@@ -628,18 +693,15 @@ pub async fn generate_consolidated_report(
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    // 合并数据源不在 finance schema：合并范围/抵消规则/合并报表均归 ERP 合并模块
-    // （erp.consolidation_scopes / consolidation_scope_companies / elimination_rules /
-    // consolidation_reports）。原实现返回硬编码 1000 万资产等虚构数字，属数值撒谎，
-    // 现改为显式声明未接入，由调用方转 /api/erp/consolidation/* 取真值。
-    ApiResponse::success(
-        serde_json::json!({
-            "consolidation_id": consolidation_id,
-            "success": false,
-            "error": "合并报表尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
-        }),
-        "合并报表尚未接入",
-    )
+    // 合并计算（取数 → 抵消 → 汇总）已由 ERP 合并模块真实实现：
+    // POST /api/erp/consolidation/reports/generate（含 scope 校验、抵消规则执行、
+    // 报表行落 erp.consolidation_reports / consolidation_report_lines）。
+    // finance 侧不重复实现一份算法，也不返回虚构金额；调用方应转到 ERP 端点，
+    // 生成后用 GET /api/finance/reports/consolidated/{report_id} 读取真数据。
+    ApiResponse::not_implemented(&format!(
+        "合并报表生成归属 ERP 合并模块，请调用 POST /api/erp/consolidation/reports/generate（scope_id={}）；生成后可用本服务 GET /api/finance/reports/consolidated/{{report_id}} 读取",
+        consolidation_id
+    ))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -649,22 +711,142 @@ pub struct ConsolidatedReportQuery {
     pub currency_code: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/consolidated/{consolidation_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("consolidation_id" = String, Path, description = "consolidation_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/reports/consolidated/{consolidation_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_consolidated_report(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(consolidation_id): Path<String>,
     Query(_params): Query<ConsolidatedReportQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    // 同 generate_consolidated_report：无真实数据源，不再返回虚构实体/抵消/合计金额
+    // 真读 erp.consolidation_reports / consolidation_report_lines（只读跨 schema，
+    // 行级可见性由 ERP 侧 RLS 策略按 app.tenant_id + 公司读权限裁剪，超管走 rls_system）。
+    let Ok(report_id) = Uuid::parse_str(&consolidation_id) else {
+        return ApiResponse::bad_request("report_id 不是合法 UUID");
+    };
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let header = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, report_no, report_type, scope_id, scope_name, period, year, month, quarter,
+                period_version, status, approval_status, total_assets, total_liabilities,
+                total_equity, total_revenue, total_profit, net_profit, parent_net_profit,
+                minority_interest, company_count, eliminated_company_count,
+                generated_at, approved_at, published_at, created_at, updated_at
+         FROM erp.consolidation_reports
+         WHERE id = $1 AND deleted_at IS NULL",
+        "erp"
+    ))
+    .bind(report_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    let header = match header {
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            let _ = scope.commit().await;
+            return ApiResponse::not_found("合并报表不存在");
+        }
+        Err(e) => {
+            tracing::error!("读合并报表头失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let lines = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, line_no, item_code, item_name, item_level, current_period, prior_period,
+                company_breakdown, elimination_breakdown, formula, notes
+         FROM erp.consolidation_report_lines
+         WHERE report_id = $1 AND deleted_at IS NULL
+         ORDER BY line_no",
+        "erp"
+    ))
+    .bind(report_id)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    let lines = match lines {
+        Ok(rs) => rs,
+        Err(e) => {
+            tracing::error!("读合并报表明细失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let line_json: Vec<serde_json::Value> = lines
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.try_get::<Uuid, _>("id").ok(),
+                "line_no": r.try_get::<Option<i32>, _>("line_no").ok().flatten(),
+                "item_code": r.try_get::<Option<String>, _>("item_code").ok().flatten(),
+                "item_name": r.try_get::<Option<String>, _>("item_name").ok().flatten(),
+                "item_level": r.try_get::<Option<i32>, _>("item_level").ok().flatten(),
+                "current_period": r.try_get::<Option<Decimal>, _>("current_period").ok().flatten(),
+                "prior_period": r.try_get::<Option<Decimal>, _>("prior_period").ok().flatten(),
+                "company_breakdown": r.try_get::<Option<serde_json::Value>, _>("company_breakdown").ok().flatten(),
+                "elimination_breakdown": r.try_get::<Option<serde_json::Value>, _>("elimination_breakdown").ok().flatten(),
+                "formula": r.try_get::<Option<String>, _>("formula").ok().flatten(),
+                "notes": r.try_get::<Option<String>, _>("notes").ok().flatten(),
+            })
+        })
+        .collect();
+
     ApiResponse::success(
         serde_json::json!({
             "consolidation_id": consolidation_id,
+            "report": {
+                "id": header.try_get::<Uuid, _>("id").ok(),
+                "report_no": header.try_get::<Option<String>, _>("report_no").ok().flatten(),
+                "report_type": header.try_get::<Option<String>, _>("report_type").ok().flatten(),
+                "scope_id": header.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                "scope_name": header.try_get::<Option<String>, _>("scope_name").ok().flatten(),
+                "period": header.try_get::<Option<String>, _>("period").ok().flatten(),
+                "year": header.try_get::<Option<i32>, _>("year").ok().flatten(),
+                "month": header.try_get::<Option<i32>, _>("month").ok().flatten(),
+                "quarter": header.try_get::<Option<i32>, _>("quarter").ok().flatten(),
+                "period_version": header.try_get::<Option<i32>, _>("period_version").ok().flatten(),
+                "status": header.try_get::<Option<String>, _>("status").ok().flatten(),
+                "approval_status": header.try_get::<Option<String>, _>("approval_status").ok().flatten(),
+                "total_assets": header.try_get::<Option<Decimal>, _>("total_assets").ok().flatten(),
+                "total_liabilities": header.try_get::<Option<Decimal>, _>("total_liabilities").ok().flatten(),
+                "total_equity": header.try_get::<Option<Decimal>, _>("total_equity").ok().flatten(),
+                "total_revenue": header.try_get::<Option<Decimal>, _>("total_revenue").ok().flatten(),
+                "total_profit": header.try_get::<Option<Decimal>, _>("total_profit").ok().flatten(),
+                "net_profit": header.try_get::<Option<Decimal>, _>("net_profit").ok().flatten(),
+                "parent_net_profit": header.try_get::<Option<Decimal>, _>("parent_net_profit").ok().flatten(),
+                "minority_interest": header.try_get::<Option<Decimal>, _>("minority_interest").ok().flatten(),
+                "company_count": header.try_get::<Option<i32>, _>("company_count").ok().flatten(),
+                "eliminated_company_count": header.try_get::<Option<i32>, _>("eliminated_company_count").ok().flatten(),
+                "generated_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("generated_at").ok().flatten(),
+                "approved_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("approved_at").ok().flatten(),
+                "published_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("published_at").ok().flatten(),
+                "created_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                "updated_at": header.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
+            },
             "entities": [],
             "eliminations": [],
-            "success": false,
-            "error": "合并报表尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
+            "lines": line_json,
         }),
-        "合并报表尚未接入",
+        "查询成功",
     )
 }
 
@@ -689,32 +871,117 @@ pub struct EntityListQuery {
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_consolidation_entities(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<EntityListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    // 合并实体真值在 erp.consolidation_scope_companies（当前 0 行），finance schema 无该表；
-    // 原实现虚构 5 家公司（集团母公司/子公司A/B/联营C/合营D），属数值撒谎，改为空集 + 声明。
-    let total: i64 = 0;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": [],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-            "success": false,
-            "error": "合并实体尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    let offset = (page - 1) * page_size;
+    // parent_id 语义：合并范围内公司挂在 scope 下，按传入值过滤 scope_id；
+    // include_disabled=false（默认）只看未软删的公司。
+    let scope_filter = params
+        .parent_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| Uuid::parse_str(s).map_err(|_| ()))
+        .transpose();
+    let scope_filter = match scope_filter {
+        Ok(v) => v,
+        Err(()) => return ApiResponse::bad_request("parent_id 不是合法 UUID"),
+    };
+    let include_disabled = params.include_disabled.unwrap_or(false);
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let total_row = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT COUNT(*) AS total FROM erp.consolidation_scope_companies
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND ($2::boolean OR deleted_at IS NULL)",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(include_disabled)
+    .fetch_one(&mut scope)
+    .await;
+    let total: i64 = match total_row {
+        Ok(r) => r.try_get::<i64, _>("total").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("统计合并实体失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, scope_id, company_id, company_code, company_name,
+                ownership_percentage, consolidation_percentage, control_type, is_parent,
+                effective_date, expiry_date, minority_interest, deleted_at, created_at
+         FROM erp.consolidation_scope_companies
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND ($2::boolean OR deleted_at IS NULL)
+         ORDER BY is_parent DESC, company_code NULLS LAST, created_at
+         LIMIT $3 OFFSET $4",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(include_disabled)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rs) => {
+            let items: Vec<serde_json::Value> = rs
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.try_get::<Uuid, _>("id").ok(),
+                        "scope_id": r.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                        "company_id": r.try_get::<Option<Uuid>, _>("company_id").ok().flatten(),
+                        "code": r.try_get::<Option<String>, _>("company_code").ok().flatten(),
+                        "name": r.try_get::<Option<String>, _>("company_name").ok().flatten(),
+                        "ownership_percentage": r.try_get::<Option<Decimal>, _>("ownership_percentage").ok().flatten(),
+                        "consolidation_percentage": r.try_get::<Option<Decimal>, _>("consolidation_percentage").ok().flatten(),
+                        "control_type": r.try_get::<Option<String>, _>("control_type").ok().flatten(),
+                        "is_parent": r.try_get::<Option<bool>, _>("is_parent").ok().flatten(),
+                        "effective_date": r.try_get::<Option<chrono::NaiveDate>, _>("effective_date").ok().flatten(),
+                        "expiry_date": r.try_get::<Option<chrono::NaiveDate>, _>("expiry_date").ok().flatten(),
+                        "minority_interest": r.try_get::<Option<Decimal>, _>("minority_interest").ok().flatten(),
+                        "enabled": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("deleted_at").ok().flatten().is_none(),
+                        "created_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                    })
+                })
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => crate::shared::err_resp(e),
+    }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/consolidated/entities",
     tag = "Report",
     request_body = serde_json::Value,
@@ -728,47 +995,52 @@ pub async fn create_consolidation_entity(
     Extension(_claims): Extension<Claims>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现生成随机 UUID 并回显入参、声称「创建成功」，实际未落库（finance 无该表）
-    ApiResponse::success(
-        serde_json::json!({
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
+    // 合并范围的增删改由 ERP 合并模块实现并落 erp.consolidation_scope_companies，
+    // finance 视图只读；写入口统一指路，不再回显入参冒充成功。
+    ApiResponse::not_implemented(
+        "合并实体维护归属 ERP 合并模块：请调用 POST /api/erp/consolidation/scopes/{scope_id}/companies",
     )
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/consolidated/entities/{entity_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("entity_id" = String, Path, description = "entity_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_consolidation_entity(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(entity_id): Path<String>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "id": entity_id,
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    ApiResponse::not_implemented(&format!(
+        "合并实体维护归属 ERP 合并模块：请调用 PUT /api/erp/consolidation/scopes/companies/{entity_id}"
+    ))
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/consolidated/entities/{entity_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("entity_id" = String, Path, description = "entity_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/reports/consolidated/entities/{entity_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_consolidation_entity(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Path(entity_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现未删除任何数据却返回 deleted=true
-    ApiResponse::success(
-        serde_json::json!({
-            "id": entity_id,
-            "deleted": false,
-            "success": false,
-            "error": "合并实体尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/scopes/companies）",
-        }),
-        "合并实体尚未接入",
-    )
+    ApiResponse::not_implemented(&format!(
+        "合并实体维护归属 ERP 合并模块：请调用 DELETE /api/erp/consolidation/scopes/companies/{entity_id}"
+    ))
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -792,41 +1064,130 @@ pub struct ElimListQuery {
 )]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_intercompany_elims(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Query(params): Query<ElimListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    // 抵消分录真值在 erp.elimination_rules / erp.consolidation_report_lines（当前 0 行）；
-    // 原实现虚构两条分录（50 万/30 万），属数值撒谎，改为空集 + 声明。
-    let total: i64 = 0;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": [],
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
-            "success": false,
-            "error": "内部交易抵消尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/elimination-rules）",
-        }),
-        "内部交易抵消尚未接入",
-    )
+    let offset = (page - 1) * page_size;
+    // consolidation_id 对应抵消规则所属合并范围 scope_id
+    let scope_filter = params
+        .consolidation_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| Uuid::parse_str(s).map_err(|_| ()))
+        .transpose();
+    let scope_filter = match scope_filter {
+        Ok(v) => v,
+        Err(()) => return ApiResponse::bad_request("consolidation_id 不是合法 UUID"),
+    };
+    let period = params
+        .period
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let total_row = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT COUNT(*) AS total FROM erp.elimination_rules
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND deleted_at IS NULL",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .fetch_one(&mut scope)
+    .await;
+    let total: i64 = match total_row {
+        Ok(r) => r.try_get::<i64, _>("total").unwrap_or(0),
+        Err(e) => {
+            tracing::error!("统计抵消规则失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, code, name, type, direction, priority, status, scope_id,
+                company_pairs, debit_account_codes, credit_account_codes,
+                auto_elimination, description, created_at, updated_at
+         FROM erp.elimination_rules
+         WHERE ($1::uuid IS NULL OR scope_id = $1) AND deleted_at IS NULL
+         ORDER BY priority NULLS LAST, created_at
+         LIMIT $2 OFFSET $3",
+        "erp"
+    ))
+    .bind(scope_filter)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+    let _ = scope.commit().await;
+
+    match rows {
+        Ok(rs) => {
+            let items: Vec<serde_json::Value> = rs
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.try_get::<Uuid, _>("id").ok(),
+                        "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                        "name": r.try_get::<Option<String>, _>("name").ok().flatten(),
+                        "type": r.try_get::<Option<String>, _>("type").ok().flatten(),
+                        "direction": r.try_get::<Option<String>, _>("direction").ok().flatten(),
+                        "priority": r.try_get::<Option<i32>, _>("priority").ok().flatten(),
+                        "status": r.try_get::<Option<String>, _>("status").ok().flatten(),
+                        "scope_id": r.try_get::<Option<Uuid>, _>("scope_id").ok().flatten(),
+                        "company_pairs": r.try_get::<Option<serde_json::Value>, _>("company_pairs").ok().flatten(),
+                        "debit_account_codes": r.try_get::<Option<serde_json::Value>, _>("debit_account_codes").ok().flatten(),
+                        "credit_account_codes": r.try_get::<Option<serde_json::Value>, _>("credit_account_codes").ok().flatten(),
+                        "auto_elimination": r.try_get::<Option<bool>, _>("auto_elimination").ok().flatten(),
+                        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+                        "period": period,
+                        "created_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("created_at").ok().flatten(),
+                        "updated_at": r.try_get::<Option<chrono::DateTime<chrono::Utc>>, _>("updated_at").ok().flatten(),
+                    })
+                })
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                    "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+                }),
+                "查询成功",
+            )
+        }
+        Err(e) => crate::shared::err_resp(e),
+    }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/consolidated/elims",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/reports/consolidated/elims"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn add_intercompany_elimination(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现生成随机 UUID 回显入参并声称「创建成功」，实际未落库
-    ApiResponse::success(
-        serde_json::json!({
-            "success": false,
-            "error": "内部交易抵消尚未接入：请在 ERP 合并模块维护（/api/erp/consolidation/elimination-rules）",
-        }),
-        "内部交易抵消尚未接入",
+    ApiResponse::not_implemented(
+        "抵消规则维护归属 ERP 合并模块：请调用 POST /api/erp/consolidation/elimination-rules",
     )
 }
 
@@ -852,80 +1213,98 @@ pub async fn export_consolidated_report(
     Path(consolidation_id): Path<String>,
     Query(_params): Query<ConsolidatedExportQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    // 原实现拼出一条并不存在的导出地址并声称「导出成功」（无文件、无存储），属虚构
-    ApiResponse::success(
-        serde_json::json!({
-            "consolidation_id": consolidation_id,
-            "url": "",
-            "success": false,
-            "error": "合并报表导出尚未接入：数据源归 ERP 合并模块（/api/erp/consolidation/*）",
-        }),
-        "合并报表导出尚未接入",
-    )
+    // 无真实文件生成与存储，不再拼假下载地址；数据可经 GET /api/finance/reports/consolidated/{id} 取全量后由调用方导出
+    ApiResponse::not_implemented(&format!(
+        "合并报表导出尚未实现文件生成与存储：请先 GET /api/finance/reports/consolidated/{} 获取全量数据后自行导出",
+        consolidation_id
+    ))
 }
 
 // ========== Phase 4: 批量导出 ==========
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/export/batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/reports/export/batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_export_reports(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Json(req): Json<serde_json::Value>,
+    Json(_req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let report_type = req
-        .get("report_type")
-        .and_then(|v| v.as_str())
-        .unwrap_or("balance_sheet")
-        .to_string();
-    let format = req
-        .get("format")
-        .and_then(|v| v.as_str())
-        .unwrap_or("xlsx")
-        .to_string();
-    let org_ids: Vec<String> = req
-        .get("org_ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let periods: Vec<String> = req
-        .get("periods")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let mut tasks: Vec<serde_json::Value> = Vec::new();
-    for cid in &org_ids {
-        for p in &periods {
-            tasks.push(serde_json::json!({
-                "org_id": cid,
-                "period": p,
-                "report_type": report_type,
-                "format": format,
-                "status": "completed",
-                "url": format!("/exports/{}_{}_{}.{}", cid, report_type, p, format),
-            }));
-        }
-    }
-    ApiResponse::success(
-        serde_json::json!({
-            "report_type": report_type,
-            "format": format,
-            "total": tasks.len(),
-            "tasks": tasks,
-            "completed_at": Utc::now().to_rfc3339(),
-        }),
-        "批量导出成功",
+    // 原实现按 org × period 生成一批 status="completed" 的任务和 /exports/... 假地址，
+    // 既没有文件也没有存储。与 report_center::export_report_handler 同口径下线。
+    ApiResponse::not_implemented(
+        "批量导出尚未实现真实文件生成与存储，已下线伪造任务列表（不再返回不存在的导出地址与 completed 状态）。",
     )
 }
 
 // ========== Phase 4: 报表订阅 ==========
+
+/// 订阅报表类型白名单（服务侧校验，不落 CHECK 约束以免状态基准漂移）
+const SUBSCRIPTION_REPORT_TYPES: [&str; 3] = ["balance_sheet", "income_statement", "cash_flow"];
+/// 订阅频率白名单
+const SUBSCRIPTION_FREQUENCIES: [&str; 5] = ["daily", "weekly", "monthly", "quarterly", "yearly"];
+/// 订阅导出格式白名单
+const SUBSCRIPTION_FORMATS: [&str; 3] = ["pdf", "xlsx", "csv"];
+
+fn subscription_column_json(row: &sqlx::postgres::PgRow) -> Result<serde_json::Value, sqlx::Error> {
+    Ok(serde_json::json!({
+        "id": row.try_get::<Uuid, _>("id")?,
+        "name": row.try_get::<String, _>("name")?,
+        "report_type": row.try_get::<String, _>("report_type")?,
+        "org_ids": row.try_get::<serde_json::Value, _>("org_ids")?,
+        "periods": row.try_get::<serde_json::Value, _>("periods")?,
+        "frequency": row.try_get::<String, _>("frequency")?,
+        "format": row.try_get::<String, _>("format")?,
+        "recipients": row.try_get::<serde_json::Value, _>("recipients")?,
+        "isactive": row.try_get::<bool, _>("enabled")?,
+        "last_run_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("last_run_at")?,
+        "next_run_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("next_run_at")?,
+        "created_at": row.try_get::<chrono::DateTime<Utc>, _>("created_at")?,
+        "updated_at": row.try_get::<chrono::DateTime<Utc>, _>("updated_at")?,
+    }))
+}
+
+/// 数组字段：缺省/显式 null 视为空数组，其它类型一律报错（不再静默洗成空）。
+fn subscription_array_field(
+    req: &serde_json::Value,
+    key: &str,
+) -> Result<serde_json::Value, String> {
+    match req.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(serde_json::json!([])),
+        Some(serde_json::Value::Array(items)) => Ok(serde_json::Value::Array(items.clone())),
+        Some(_) => Err(format!("{key} 必须是 JSON 数组")),
+    }
+}
+
+fn validate_subscription_fields(
+    report_type: &str,
+    frequency: &str,
+    format: &str,
+) -> Result<(), String> {
+    if !SUBSCRIPTION_REPORT_TYPES.contains(&report_type) {
+        return Err(format!(
+            "不支持的 report_type: {report_type}（仅支持 {}）",
+            SUBSCRIPTION_REPORT_TYPES.join("/")
+        ));
+    }
+    if !SUBSCRIPTION_FREQUENCIES.contains(&frequency) {
+        return Err(format!(
+            "不支持的 frequency: {frequency}（仅支持 {}）",
+            SUBSCRIPTION_FREQUENCIES.join("/")
+        ));
+    }
+    if !SUBSCRIPTION_FORMATS.contains(&format) {
+        return Err(format!(
+            "不支持的 format: {format}（仅支持 {}）",
+            SUBSCRIPTION_FORMATS.join("/")
+        ));
+    }
+    Ok(())
+}
 
 #[derive(Debug, Deserialize, IntoParams)]
 pub struct SubscriptionListQuery {
@@ -946,67 +1325,85 @@ pub struct SubscriptionListQuery {
         (status = 500, description = "服务器内部错误"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn get_report_subscriptions(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<SubscriptionListQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    let now = Utc::now().to_rfc3339();
-    let mut items: Vec<serde_json::Value> = Vec::new();
-    let subs = [
-        (
-            "月度资产负债表订阅",
-            "balance_sheet",
-            "monthly",
-            "pdf",
-            true,
-        ),
-        (
-            "季度利润表订阅",
-            "income_statement",
-            "quarterly",
-            "xlsx",
-            true,
-        ),
-        (
-            "年度现金流量表订阅",
-            "cash_flow",
-            "yearly",
-            "pdf",
-            params.isactive.unwrap_or(false),
-        ),
-    ];
-    for (i, (name, rt, freq, fmt, active)) in subs.iter().enumerate() {
-        if let Some(rt_filter) = params.report_type.as_deref() {
-            if *rt != rt_filter {
-                continue;
-            }
+    let offset = (page - 1).saturating_mul(page_size);
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT COUNT(*) FROM finance.finance_report_subscriptions
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR report_type = $1)
+            AND ($2::bool IS NULL OR enabled = $2)"
+    ))
+    .bind(params.report_type.as_deref())
+    .bind(params.isactive)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "报表订阅总数查询失败");
+            return crate::shared::err_resp(e);
         }
-        if let Some(active_filter) = params.isactive {
-            if *active != active_filter {
-                continue;
-            }
+    };
+
+    let rows = match sqlx::query(only_own_schema_query!(
+        "finance",
+        "SELECT id, name, report_type, org_ids, periods, frequency, format, recipients,
+                enabled, last_run_at, next_run_at, created_at, updated_at
+           FROM finance.finance_report_subscriptions
+          WHERE deleted_at IS NULL
+            AND ($1::text IS NULL OR report_type = $1)
+            AND ($2::bool IS NULL OR enabled = $2)
+          ORDER BY created_at DESC, id
+          LIMIT $3 OFFSET $4"
+    ))
+    .bind(params.report_type.as_deref())
+    .bind(params.isactive)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!(error = %e, "报表订阅列表查询失败");
+            return crate::shared::err_resp(e);
         }
-        items.push(serde_json::json!({
-            "id": format!("00000000-0000-0000-0000-{:012}", i + 1),
-            "name": name,
-            "report_type": rt,
-            "org_ids": ["00000000-0000-0000-0000-000000000001"],
-            "periods": ["2024-01", "2024-02", "2024-03"],
-            "frequency": freq,
-            "recipients": [{"email": "finance@example.com"}],
-            "format": fmt,
-            "isactive": active,
-            "last_run_at": now,
-            "next_run_at": now,
-            "created_at": now,
-            "updated_at": now,
-        }));
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "报表订阅列表读作用域提交失败");
+        return ApiResponse::server_error(&format!("报表订阅列表读作用域提交失败: {e}"));
     }
-    let total = items.len() as i64;
+
+    let mut items: Vec<serde_json::Value> = Vec::with_capacity(rows.len());
+    for row in &rows {
+        match subscription_column_json(row) {
+            Ok(v) => items.push(v),
+            Err(e) => {
+                tracing::error!(error = %e, "报表订阅行解码失败");
+                return ApiResponse::server_error(&format!("报表订阅行解码失败: {e}"));
+            }
+        }
+    }
+
     ApiResponse::success(
         serde_json::json!({
             "items": items,
@@ -1019,137 +1416,395 @@ pub async fn get_report_subscriptions(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/subscriptions",
     tag = "Report",
     request_body = serde_json::Value,
     responses(
         (status = 200, description = "创建报表订阅成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数不合法"),
         (status = 500, description = "服务器内部错误"),
     ),
 )]
 pub async fn create_report_subscription(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let id = Uuid::new_v4();
-    let now = Utc::now().to_rfc3339();
-    let org_ids: Vec<String> = req
-        .get("org_ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let periods: Vec<String> = req
-        .get("periods")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let recipients = req
-        .get("recipients")
-        .cloned()
-        .unwrap_or(serde_json::json!([]));
-    ApiResponse::success(
-        serde_json::json!({
-            "id": id,
-            "name": req.get("name").and_then(|v| v.as_str()).unwrap_or(""),
-            "report_type": req.get("report_type").and_then(|v| v.as_str()).unwrap_or("balance_sheet"),
-            "org_ids": org_ids,
-            "periods": periods,
-            "frequency": req.get("frequency").and_then(|v| v.as_str()).unwrap_or("monthly"),
-            "recipients": recipients,
-            "format": req.get("format").and_then(|v| v.as_str()).unwrap_or("pdf"),
-            "isactive": req.get("isactive").and_then(|v| v.as_bool()).unwrap_or(true),
-            "next_run_at": now,
-            "created_at": now,
-            "updated_at": now,
-        }),
-        "创建成功",
-    )
+    let name = req
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if name.is_empty() {
+        return ApiResponse::bad_request("name 不能为空");
+    }
+    let report_type = req
+        .get("report_type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("balance_sheet")
+        .to_string();
+    let frequency = req
+        .get("frequency")
+        .and_then(|v| v.as_str())
+        .unwrap_or("monthly")
+        .to_string();
+    let format = req
+        .get("format")
+        .and_then(|v| v.as_str())
+        .unwrap_or("pdf")
+        .to_string();
+    if let Err(msg) = validate_subscription_fields(&report_type, &frequency, &format) {
+        return ApiResponse::bad_request(&msg);
+    }
+    let org_ids = match subscription_array_field(&req, "org_ids") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let periods = match subscription_array_field(&req, "periods") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let recipients = match subscription_array_field(&req, "recipients") {
+        Ok(v) => v,
+        Err(msg) => return ApiResponse::bad_request(&msg),
+    };
+    let enabled = req
+        .get("isactive")
+        .or_else(|| req.get("enabled"))
+        .and_then(|v| v.as_bool())
+        .unwrap_or(true);
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let inserted = match sqlx::query(only_own_schema_query!(
+        "finance",
+        "INSERT INTO finance.finance_report_subscriptions
+             (tenant_id, name, report_type, org_ids, periods, frequency, format, recipients, enabled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id, name, report_type, org_ids, periods, frequency, format, recipients,
+                   enabled, last_run_at, next_run_at, created_at, updated_at"
+    ))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&report_type)
+    .bind(&org_ids)
+    .bind(&periods)
+    .bind(&frequency)
+    .bind(&format)
+    .bind(&recipients)
+    .bind(enabled)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!(error = %e, "报表订阅写入失败");
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "报表订阅写入事务提交失败");
+        return ApiResponse::server_error(&format!("报表订阅写入事务提交失败: {e}"));
+    }
+
+    match subscription_column_json(&inserted) {
+        Ok(v) => ApiResponse::success(v, "创建成功"),
+        Err(e) => ApiResponse::server_error(&format!("报表订阅回读解码失败: {e}")),
+    }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/subscriptions/{subscription_id}",
+    tag = "Report",
+    params(
+        ("subscription_id" = String, Path, description = "subscription_id"),
+    ),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "更新报表订阅成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数不合法"),
+        (status = 404, description = "订阅不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn update_report_subscription(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(subscription_id): Path<String>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let now = Utc::now().to_rfc3339();
-    let org_ids: Vec<String> = req
-        .get("org_ids")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let periods: Vec<String> = req
-        .get("periods")
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|v| v.as_str().map(|s| s.to_string()))
-                .collect()
-        })
-        .unwrap_or_default();
-    let recipients = req
-        .get("recipients")
-        .cloned()
-        .unwrap_or(serde_json::json!([]));
-    ApiResponse::success(
-        serde_json::json!({
-            "id": subscription_id,
-            "name": req.get("name").and_then(|v| v.as_str()).unwrap_or(""),
-            "report_type": req.get("report_type").and_then(|v| v.as_str()).unwrap_or("balance_sheet"),
-            "org_ids": org_ids,
-            "periods": periods,
-            "frequency": req.get("frequency").and_then(|v| v.as_str()).unwrap_or("monthly"),
-            "recipients": recipients,
-            "format": req.get("format").and_then(|v| v.as_str()).unwrap_or("pdf"),
-            "isactive": req.get("isactive").and_then(|v| v.as_bool()).unwrap_or(true),
-            "updated_at": now,
-        }),
-        "更新成功",
-    )
+    let subscription_id = match Uuid::parse_str(&subscription_id) {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::bad_request("subscription_id 必须是 UUID"),
+    };
+    let report_type = req.get("report_type").and_then(|v| v.as_str());
+    let frequency = req.get("frequency").and_then(|v| v.as_str());
+    let format = req.get("format").and_then(|v| v.as_str());
+    // 只校验真正传了的字段：未传即不更新（COALESCE 保留原值）
+    if let Some(rt) = report_type {
+        if !SUBSCRIPTION_REPORT_TYPES.contains(&rt) {
+            return ApiResponse::bad_request(&format!(
+                "不支持的 report_type: {rt}（仅支持 {}）",
+                SUBSCRIPTION_REPORT_TYPES.join("/")
+            ));
+        }
+    }
+    if let Some(freq) = frequency {
+        if !SUBSCRIPTION_FREQUENCIES.contains(&freq) {
+            return ApiResponse::bad_request(&format!(
+                "不支持的 frequency: {freq}（仅支持 {}）",
+                SUBSCRIPTION_FREQUENCIES.join("/")
+            ));
+        }
+    }
+    if let Some(fmt) = format {
+        if !SUBSCRIPTION_FORMATS.contains(&fmt) {
+            return ApiResponse::bad_request(&format!(
+                "不支持的 format: {fmt}（仅支持 {}）",
+                SUBSCRIPTION_FORMATS.join("/")
+            ));
+        }
+    }
+    let name = match req.get("name").and_then(|v| v.as_str()) {
+        Some(n) if n.trim().is_empty() => return ApiResponse::bad_request("name 不能为空"),
+        other => other.map(|n| n.trim().to_string()),
+    };
+    let org_ids = match req.get("org_ids") {
+        Some(_) => match subscription_array_field(&req, "org_ids") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let periods = match req.get("periods") {
+        Some(_) => match subscription_array_field(&req, "periods") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let recipients = match req.get("recipients") {
+        Some(_) => match subscription_array_field(&req, "recipients") {
+            Ok(v) => Some(v),
+            Err(msg) => return ApiResponse::bad_request(&msg),
+        },
+        None => None,
+    };
+    let enabled = req
+        .get("isactive")
+        .or_else(|| req.get("enabled"))
+        .and_then(|v| v.as_bool());
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let updated = match sqlx::query(only_own_schema_query!(
+        "finance",
+        "UPDATE finance.finance_report_subscriptions
+            SET name = COALESCE($2, name),
+                report_type = COALESCE($3, report_type),
+                org_ids = COALESCE($4, org_ids),
+                periods = COALESCE($5, periods),
+                frequency = COALESCE($6, frequency),
+                format = COALESCE($7, format),
+                recipients = COALESCE($8, recipients),
+                enabled = COALESCE($9, enabled),
+                updated_at = now()
+          WHERE id = $1 AND deleted_at IS NULL
+          RETURNING id, name, report_type, org_ids, periods, frequency, format, recipients,
+                    enabled, last_run_at, next_run_at, created_at, updated_at"
+    ))
+    .bind(subscription_id)
+    .bind(&name)
+    .bind(report_type)
+    .bind(&org_ids)
+    .bind(&periods)
+    .bind(frequency)
+    .bind(format)
+    .bind(&recipients)
+    .bind(enabled)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!(error = %e, "报表订阅更新失败");
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "报表订阅更新事务提交失败");
+        return ApiResponse::server_error(&format!("报表订阅更新事务提交失败: {e}"));
+    }
+
+    match updated {
+        None => ApiResponse::not_found("报表订阅不存在或不属于当前租户"),
+        Some(row) => match subscription_column_json(&row) {
+            Ok(v) => ApiResponse::success(v, "更新成功"),
+            Err(e) => ApiResponse::server_error(&format!("报表订阅回读解码失败: {e}")),
+        },
+    }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/subscriptions/{subscription_id}",
+    tag = "Report",
+    params(
+        ("subscription_id" = String, Path, description = "subscription_id"),
+    ),
+    responses(
+        (status = 200, description = "删除报表订阅成功", body = ApiResponse<serde_json::Value>),
+        (status = 404, description = "订阅不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn delete_report_subscription(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(subscription_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "id": subscription_id,
-            "deleted": true,
-        }),
-        "删除成功",
-    )
+    let subscription_id = match Uuid::parse_str(&subscription_id) {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::bad_request("subscription_id 必须是 UUID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let deleted_id: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "UPDATE finance.finance_report_subscriptions
+            SET deleted_at = now(), updated_at = now()
+          WHERE id = $1 AND deleted_at IS NULL
+          RETURNING id"
+    ))
+    .bind(subscription_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "报表订阅删除失败");
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "报表订阅删除事务提交失败");
+        return ApiResponse::server_error(&format!("报表订阅删除事务提交失败: {e}"));
+    }
+
+    match deleted_id {
+        Some(id) => {
+            ApiResponse::success(serde_json::json!({ "id": id, "deleted": true }), "删除成功")
+        }
+        None => ApiResponse::not_found("报表订阅不存在或不属于当前租户"),
+    }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/subscriptions/{subscription_id}/send-now",
+    tag = "Report",
+    params(
+        ("subscription_id" = String, Path, description = "subscription_id"),
+    ),
+    responses(
+        (status = 404, description = "订阅不存在"),
+        (status = 501, description = "投递通道未接入"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn send_report_now(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(subscription_id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "subscription_id": subscription_id,
-            "status": "sent",
-            "sent_at": Utc::now().to_rfc3339(),
-        }),
-        "发送成功",
+    let subscription_id = match Uuid::parse_str(&subscription_id) {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::bad_request("subscription_id 必须是 UUID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let exists: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT id FROM finance.finance_report_subscriptions
+          WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(subscription_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "立即发送前订阅存在性查询失败");
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "立即发送前订阅查询作用域提交失败");
+        return ApiResponse::server_error(&format!("报表订阅查询作用域提交失败: {e}"));
+    }
+
+    if exists.is_none() {
+        return ApiResponse::not_found("报表订阅不存在或不属于当前租户");
+    }
+
+    // 原先直接回 status="sent"，但系统没有邮件/文件投递通道，也不写任何执行记录。
+    ApiResponse::not_implemented(
+        "报表订阅投递通道尚未接入（SMTP/报表文件生成未接通），本次未发送任何邮件，也未记录执行历史。",
     )
 }
 
@@ -1159,42 +1814,79 @@ pub struct SubscriptionHistoryQuery {
     pub page_size: Option<i64>,
 }
 
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/reports/subscriptions/{subscription_id}/history",
+    tag = "Report",
+    params(
+        ("subscription_id" = String, Path, description = "subscription_id"),
+        SubscriptionHistoryQuery,
+    ),
+    responses(
+        (status = 200, description = "订阅执行历史（执行记录表未接通时为空集）", body = ApiResponse<serde_json::Value>),
+        (status = 404, description = "订阅不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn get_subscription_history(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(subscription_id): Path<String>,
     Query(params): Query<SubscriptionHistoryQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let page = params.page.unwrap_or(1).max(1);
     let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
-    let now = Utc::now().to_rfc3339();
-    let items = vec![
-        serde_json::json!({
-            "id": Uuid::new_v4(),
-            "subscription_id": subscription_id,
-            "sent_at": now,
-            "status": "success",
-            "recipients_count": 3,
-            "format": "pdf",
-        }),
-        serde_json::json!({
-            "id": Uuid::new_v4(),
-            "subscription_id": subscription_id,
-            "sent_at": now,
-            "status": "success",
-            "recipients_count": 3,
-            "format": "pdf",
-        }),
-    ];
-    let total = items.len() as i64;
+    let subscription_id = match Uuid::parse_str(&subscription_id) {
+        Ok(id) => id,
+        Err(_) => return ApiResponse::bad_request("subscription_id 必须是 UUID"),
+    };
+
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return crate::shared::err_resp(e),
+    };
+
+    let exists: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
+        "finance",
+        "SELECT id FROM finance.finance_report_subscriptions
+          WHERE id = $1 AND deleted_at IS NULL"
+    ))
+    .bind(subscription_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!(error = %e, "订阅历史前订阅存在性查询失败");
+            return crate::shared::err_resp(e);
+        }
+    };
+
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "订阅历史查询作用域提交失败");
+        return ApiResponse::server_error(&format!("报表订阅查询作用域提交失败: {e}"));
+    }
+
+    if exists.is_none() {
+        return ApiResponse::not_found("报表订阅不存在或不属于当前租户");
+    }
+
+    // 执行记录表（analytics.report_execution_records）尚未与报表中心打通：
+    // 此前这里无条件伪造两条 status="success" 的发送记录，现改为空集 + 显式说明。
     ApiResponse::success(
         serde_json::json!({
-            "items": items,
-            "total": total,
+            "items": [],
+            "total": 0,
             "page": page,
             "page_size": page_size,
-            "total_pages": topems_shared_core::response::total_pages_of(total, page_size),
+            "total_pages": topems_shared_core::response::total_pages_of(0, page_size),
+            "note": "订阅执行历史尚未接入：执行记录表（analytics.report_execution_records）未与报表中心打通，投递通道接通前不会产生任何执行记录",
         }),
         "查询成功",
     )
@@ -1342,7 +2034,7 @@ async fn fetch_report(
     .bind(company_id)
     .fetch_optional(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
 
     Ok(row.map(|r| {
         serde_json::json!({
@@ -1406,7 +2098,7 @@ async fn fetch_history(
     .bind(company_id)
     .fetch_one(&mut scope)
     .await?;
-    let _ = scope.commit().await;
+    scope.commit().await?;
 
     let items: Vec<serde_json::Value> = rows
         .into_iter()
@@ -1435,9 +2127,10 @@ fn required_company_id(raw: Option<&str>) -> Result<Uuid, ApiResponse<serde_json
         .ok_or_else(|| ApiResponse::error(400, "company_id 必传（单公司租户也不省略）"))
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/balance-sheet/generate",
     tag = "Report",
     request_body = GenerateReportRequest,
@@ -1567,6 +2260,14 @@ fn enrich_balance_percentage(mut data: serde_json::Value) -> serde_json::Value {
     data
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/reports/balance-sheet",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:report:read"])),
+)]
 pub async fn get_balance_sheet(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1679,6 +2380,18 @@ pub async fn get_balance_sheet_history(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/income-statement/generate",
+    tag = "Report",
+    request_body = GenerateReportRequest,
+    responses(
+        (status = 200, description = "生成成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn generate_income_statement(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1763,6 +2476,14 @@ pub async fn generate_income_statement(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/reports/income-statement",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:report:read"])),
+)]
 pub async fn get_income_statement(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1874,6 +2595,18 @@ pub async fn get_income_statement_history(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/cash-flow/generate",
+    tag = "Report",
+    request_body = GenerateReportRequest,
+    responses(
+        (status = 200, description = "生成成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn generate_cash_flow(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1990,6 +2723,13 @@ pub async fn get_cash_flow(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/cash-flow/history",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/cash-flow/history"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_cash_flow_history(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2046,7 +2786,7 @@ pub struct ApprovalRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:approval:admin"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/submit-approval",
     tag = "Report",
     request_body = ApprovalRequest,
@@ -2103,6 +2843,19 @@ pub async fn submit_report_for_approval(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/approve",
+    tag = "Report",
+    request_body = ApprovalRequest,
+    responses(
+        (status = 200, description = "操作成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 404, description = "报表不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn approve_report(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2151,6 +2904,19 @@ pub async fn approve_report(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/reject",
+    tag = "Report",
+    request_body = ApprovalRequest,
+    responses(
+        (status = 200, description = "操作成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 404, description = "报表不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn reject_report(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2200,7 +2966,7 @@ pub async fn reject_report(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:report:read"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/reports/lock",
     tag = "Report",
     request_body = ApprovalRequest,
@@ -2257,6 +3023,19 @@ pub async fn lock_report(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:admin"])),
+    path = "/reports/unlock",
+    tag = "Report",
+    request_body = ApprovalRequest,
+    responses(
+        (status = 200, description = "操作成功", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 404, description = "报表不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn unlock_report(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2327,34 +3106,16 @@ pub struct ExportQuery {
 pub async fn export_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
-    Query(params): Query<ExportQuery>,
+    Query(_params): Query<ExportQuery>,
 ) -> ApiResponse<serde_json::Value> {
-    let report_type = params
-        .report_type
-        .unwrap_or_else(|| "balance_sheet".to_string());
-    let period = params.period.unwrap_or_default();
-    let format = params.format.unwrap_or_else(|| "pdf".to_string());
-    let org_id = params.org_id.unwrap_or_default();
-    let currency_code = params.currency_code.unwrap_or_else(|| "CNY".to_string());
-    let url = format!("/exports/{}_{}_{}.{}", report_type, org_id, period, format);
-    ApiResponse::success(
-        serde_json::json!({
-            "report_type": report_type,
-            "org_id": org_id,
-            "period": period,
-            "currency_code": currency_code,
-            "format": format,
-            "include_notes": params.include_notes.unwrap_or(false),
-            "include_comparison": params.include_comparison.unwrap_or(false),
-            "url": url,
-            "expires_at": Utc::now().to_rfc3339(),
-        }),
-        "导出成功",
+    // 原实现拼出 /exports/{type}_{org}_{period}.{fmt} 的地址并回「导出成功」，
+    // 该路径没有任何文件产出与下载服务。与 report_center::export_report_handler 同口径下线。
+    ApiResponse::not_implemented(
+        "单报表导出尚未实现真实文件生成与存储，已下线伪造下载地址（/exports/... 不存在）。",
     )
 }
 
-// ============================================================================
-// V321: 10 个分析报表 handler
+// ============================================================================// V321: 10 个分析报表 handler
 // 查询 Finance 自有表（vouchers / core_finance_accounts / budgets 等），返回聚合数据
 // ============================================================================
 
@@ -2390,18 +3151,23 @@ pub async fn get_business_overview(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let voucher_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let voucher_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE period = $1 AND status = 'posted' AND deleted_at IS NULL"
     ))
     .bind(&period)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
     // 按科目类型聚合已过账凭证的借/贷方金额，由此派生四张统计卡
     // income → 收入；expense+cost → 费用；asset → 资产；liability → 负债
-    let type_rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+    let type_rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT a.account_type::text,
                   COALESCE(SUM(l.debit), 0),
@@ -2415,8 +3181,17 @@ pub async fn get_business_overview(
     .bind(&period)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_business_overview 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let mut total_revenue = Decimal::ZERO;
     let mut total_expenses = Decimal::ZERO;
@@ -2454,6 +3229,13 @@ pub async fn get_business_overview(
 }
 
 /// 项目汇总报表：按项目维度汇总凭证金额
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/project-summary",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/project-summary"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_project_summary(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2473,7 +3255,7 @@ pub async fn get_project_summary(
         Err(e) => return crate::shared::err_resp(e),
     };
     let rows: Vec<(Option<Uuid>, Option<String>, Decimal, Decimal)> =
-        sqlx::query_as(only_own_schema_query!(
+        match sqlx::query_as(only_own_schema_query!(
             "finance",
             r#"SELECT vi.project_id, NULL::text as project_name,
                   COALESCE(SUM(vi.debit), 0) as total_debit,
@@ -2487,8 +3269,17 @@ pub async fn get_project_summary(
         .bind(&period)
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
-    let _ = scope.commit().await;
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!("[finance] 报表分析查询失败: {}", e);
+                return crate::shared::err_resp(e);
+            }
+        };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_project_summary 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let projects: Vec<serde_json::Value> = rows
         .into_iter()
@@ -2538,7 +3329,7 @@ pub async fn get_monthly_trend(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(String, Decimal, i64)> = sqlx::query_as(only_own_schema_query!(
+    let rows: Vec<(String, Decimal, i64)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT period,
                   COALESCE(SUM(total_debit), 0) as total_amount,
@@ -2550,8 +3341,17 @@ pub async fn get_monthly_trend(
     ))
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_monthly_trend 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let trend: Vec<serde_json::Value> = rows
         .into_iter()
@@ -2602,7 +3402,7 @@ pub async fn get_department_summary(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(Option<Uuid>, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+    let rows: Vec<(Option<Uuid>, Decimal, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT vi.department_id,
                   COALESCE(SUM(vi.debit), 0) as total_debit,
@@ -2616,8 +3416,17 @@ pub async fn get_department_summary(
     .bind(&period)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_department_summary 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let departments: Vec<serde_json::Value> = rows
         .into_iter()
@@ -2669,7 +3478,7 @@ pub async fn get_aging_analysis(
         Err(e) => return crate::shared::err_resp(e),
     };
     // 简化版账龄分析：按凭证日期距今天数分组
-    let rows: Vec<(i32, Decimal)> = sqlx::query_as(only_own_schema_query!(
+    let rows: Vec<(i32, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT
               CASE
@@ -2687,8 +3496,17 @@ pub async fn get_aging_analysis(
     ))
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_aging_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let buckets = ["0-30天", "31-60天", "61-90天", "91-180天", "180天以上"];
     let aging: Vec<serde_json::Value> = rows
@@ -2712,6 +3530,13 @@ pub async fn get_aging_analysis(
 }
 
 /// 凭证统计报表：按状态/类型统计凭证数量和金额
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/voucher-statistics",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/voucher-statistics"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_voucher_statistics(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2730,9 +3555,9 @@ pub async fn get_voucher_statistics(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(String, i64, Decimal)> = sqlx::query_as(only_own_schema_query!(
+    let rows: Vec<(String, i64, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
-        r#"SELECT status,
+        r#"SELECT status::text AS status,
                   COUNT(*) as count,
                   COALESCE(SUM(total_debit), 0) as total_amount
            FROM finance.core_finance_vouchers
@@ -2743,8 +3568,17 @@ pub async fn get_voucher_statistics(
     .bind(&period)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_voucher_statistics 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let stats: Vec<serde_json::Value> = rows
         .into_iter()
@@ -2795,7 +3629,7 @@ pub async fn get_cash_flow_analysis(
     };
     // 金额聚合在 Decimal 域完成：DB 侧 SUM(numeric) 直接解码为 Decimal，
     // 不经过 f64（避免 0.1+0.2 类尾差）；总额在 JSON 序列化前由 Decimal 求和。
-    let rows: Vec<(String, Decimal, Decimal)> = sqlx::query_as(only_own_schema_query!(
+    let rows: Vec<(String, Decimal, Decimal)> = match sqlx::query_as(only_own_schema_query!(
         "finance",
         r#"SELECT vi.account_code,
                   COALESCE(SUM(vi.debit), 0) as inflow,
@@ -2811,8 +3645,17 @@ pub async fn get_cash_flow_analysis(
     .bind(&period)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_cash_flow_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     let total_inflow: Decimal = rows.iter().map(|r| r.1).sum();
     let total_outflow: Decimal = rows.iter().map(|r| r.2).sum();
@@ -2841,6 +3684,13 @@ pub async fn get_cash_flow_analysis(
 }
 
 /// 费用分析报表：按费用类科目汇总费用
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/expense-analysis",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/expense-analysis"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_expense_analysis(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2859,7 +3709,7 @@ pub async fn get_expense_analysis(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let rows: Vec<(String, Option<String>, Decimal)> = sqlx::query_as(
+    let rows: Vec<(String, Option<String>, Decimal)> = match sqlx::query_as(
         only_own_schema_query!("finance", r#"SELECT vi.account_code, vi.account_name,
                   COALESCE(SUM(vi.debit), 0) as expense_amount
            FROM finance.core_finance_voucher_lines vi
@@ -2873,9 +3723,17 @@ pub async fn get_expense_analysis(
     )
     .bind(&period)
     .fetch_all(&mut scope)
-    .await
-    .unwrap_or_default();
-    let _ = scope.commit().await;
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_expense_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     // 金额聚合在 Decimal 域完成：总额在 JSON 序列化前由 Decimal 求和，不经 f64。
     let total_expense: Decimal = rows.iter().map(|r| r.2).sum();
@@ -2927,7 +3785,7 @@ pub async fn get_profit_analysis(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let total_revenue: Decimal = sqlx::query_scalar(
+    let total_revenue: Decimal = match sqlx::query_scalar(
         only_own_schema_query!("finance", r#"SELECT COALESCE(SUM(vi.credit), 0)
            FROM finance.core_finance_voucher_lines vi
            JOIN finance.core_finance_vouchers v ON v.id = vi.voucher_id
@@ -2938,10 +3796,15 @@ pub async fn get_profit_analysis(
     )
     .bind(&period)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(Decimal::ZERO);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
-    let total_cost: Decimal = sqlx::query_scalar(only_own_schema_query!(
+    let total_cost: Decimal = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         r#"SELECT COALESCE(SUM(vi.debit), 0)
            FROM finance.core_finance_voucher_lines vi
@@ -2954,9 +3817,15 @@ pub async fn get_profit_analysis(
     .bind(&period)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(Decimal::ZERO);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
-    let total_expense: Decimal = sqlx::query_scalar(only_own_schema_query!(
+    let total_expense: Decimal = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         r#"SELECT COALESCE(SUM(vi.debit), 0)
            FROM finance.core_finance_voucher_lines vi
@@ -2969,8 +3838,17 @@ pub async fn get_profit_analysis(
     .bind(&period)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(Decimal::ZERO);
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_profit_analysis 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     // 金额加减在 Decimal 域完成；margin 为比率，最后一步才转 f64 用于展示。
     let gross_profit = total_revenue - total_cost;
@@ -3034,39 +3912,63 @@ pub async fn get_financial_overview(
         Ok(s) => s,
         Err(e) => return crate::shared::err_resp(e),
     };
-    let voucher_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let voucher_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE period = $1 AND deleted_at IS NULL"
     ))
     .bind(&period)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
-    let posted_count: i64 = sqlx::query_scalar(
+    let posted_count: i64 = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE period = $1 AND status = 'posted' AND deleted_at IS NULL"),
     )
     .bind(&period)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
-    let total_amount: Decimal = sqlx::query_scalar(
+    let total_amount: Decimal = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COALESCE(SUM(total_debit), 0) FROM finance.core_finance_vouchers WHERE period = $1 AND status = 'posted' AND deleted_at IS NULL"),
     )
     .bind(&period)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(Decimal::ZERO);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
 
-    let subject_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let subject_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_accounts WHERE status = 'active'"
     ))
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
-    let _ = scope.commit().await;
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 报表分析查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_financial_overview 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
 
     ApiResponse::success(
         serde_json::json!({
@@ -3083,11 +3985,11 @@ pub async fn get_financial_overview(
 }
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/reports/balance-sheet/generate",
-            axum::routing::post(generate_balance_sheet),
-        )
+    // B363：报表读/写分流。此前整个报表 Router 只挂 `finance:report:read`，
+    // 生成/提交审批/审批/锁定/导出/合并/订阅这些写端点在独立部署（不经网关
+    // `require_finance_write`）时对只读角色敞开。这里把同一门槛下沉到服务内：
+    // 读 = `finance:report:read`，写 = `finance:admin`（码不变，不新增字典条目）。
+    let read_routes = Router::new()
         .route(
             "/reports/balance-sheet",
             axum::routing::get(get_balance_sheet),
@@ -3097,10 +3999,6 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_balance_sheet_history),
         )
         .route(
-            "/reports/income-statement/generate",
-            axum::routing::post(generate_income_statement),
-        )
-        .route(
             "/reports/income-statement",
             axum::routing::get(get_income_statement),
         )
@@ -3108,23 +4006,11 @@ pub fn create_routes() -> Router<AppState> {
             "/reports/income-statement/history",
             axum::routing::get(get_income_statement_history),
         )
-        .route(
-            "/reports/cash-flow/generate",
-            axum::routing::post(generate_cash_flow),
-        )
         .route("/reports/cash-flow", axum::routing::get(get_cash_flow))
         .route(
             "/reports/cash-flow/history",
             axum::routing::get(get_cash_flow_history),
         )
-        .route(
-            "/reports/submit-approval",
-            axum::routing::post(submit_report_for_approval),
-        )
-        .route("/reports/approve", axum::routing::post(approve_report))
-        .route("/reports/reject", axum::routing::post(reject_report))
-        .route("/reports/lock", axum::routing::post(lock_report))
-        .route("/reports/unlock", axum::routing::post(unlock_report))
         .route(
             "/reports/item-details",
             axum::routing::get(get_report_item_details),
@@ -3147,10 +4033,6 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_report_period_over_period),
         )
         .route(
-            "/reports/consolidated/generate",
-            axum::routing::post(generate_consolidated_report),
-        )
-        .route(
             "/reports/consolidated/{consolidation_id}",
             axum::routing::get(get_consolidated_report),
         )
@@ -3159,24 +4041,8 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_consolidation_entities),
         )
         .route(
-            "/reports/consolidated/entities",
-            axum::routing::post(create_consolidation_entity),
-        )
-        .route(
-            "/reports/consolidated/entities/{entity_id}",
-            axum::routing::put(update_consolidation_entity),
-        )
-        .route(
-            "/reports/consolidated/entities/{entity_id}",
-            axum::routing::delete(delete_consolidation_entity),
-        )
-        .route(
             "/reports/consolidated/elims",
             axum::routing::get(get_intercompany_elims),
-        )
-        .route(
-            "/reports/consolidated/elims",
-            axum::routing::post(add_intercompany_elimination),
         )
         .route(
             "/reports/consolidated/{consolidation_id}/export",
@@ -3184,34 +4050,13 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/reports/export", axum::routing::get(export_report))
         .route(
-            "/reports/export/batch",
-            axum::routing::post(batch_export_reports),
-        )
-        .route(
             "/reports/subscriptions",
             axum::routing::get(get_report_subscriptions),
-        )
-        .route(
-            "/reports/subscriptions",
-            axum::routing::post(create_report_subscription),
-        )
-        .route(
-            "/reports/subscriptions/{subscription_id}",
-            axum::routing::put(update_report_subscription),
-        )
-        .route(
-            "/reports/subscriptions/{subscription_id}",
-            axum::routing::delete(delete_report_subscription),
-        )
-        .route(
-            "/reports/subscriptions/{subscription_id}/send-now",
-            axum::routing::post(send_report_now),
         )
         .route(
             "/reports/subscriptions/{subscription_id}/history",
             axum::routing::get(get_subscription_history),
         )
-        // V321: 10 个分析报表
         .route(
             "/reports/business-overview",
             axum::routing::get(get_business_overview),
@@ -3252,15 +4097,155 @@ pub fn create_routes() -> Router<AppState> {
             "/reports/financial-overview",
             axum::routing::get(get_financial_overview),
         )
-        // 批 40：报表路由统一挂 finance:report:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
         .layer(axum::middleware::from_fn(
             topems_shared_auth::middleware::require_permission("finance:report:read"),
-        ))
+        ));
+
+    let write_routes = Router::new()
+        .route(
+            "/reports/balance-sheet/generate",
+            axum::routing::post(generate_balance_sheet),
+        )
+        .route(
+            "/reports/income-statement/generate",
+            axum::routing::post(generate_income_statement),
+        )
+        .route(
+            "/reports/cash-flow/generate",
+            axum::routing::post(generate_cash_flow),
+        )
+        .route(
+            "/reports/submit-approval",
+            axum::routing::post(submit_report_for_approval),
+        )
+        .route("/reports/approve", axum::routing::post(approve_report))
+        .route("/reports/reject", axum::routing::post(reject_report))
+        .route("/reports/lock", axum::routing::post(lock_report))
+        .route("/reports/unlock", axum::routing::post(unlock_report))
+        .route(
+            "/reports/consolidated/generate",
+            axum::routing::post(generate_consolidated_report),
+        )
+        .route(
+            "/reports/consolidated/entities",
+            axum::routing::post(create_consolidation_entity),
+        )
+        .route(
+            "/reports/consolidated/entities/{entity_id}",
+            axum::routing::put(update_consolidation_entity),
+        )
+        .route(
+            "/reports/consolidated/entities/{entity_id}",
+            axum::routing::delete(delete_consolidation_entity),
+        )
+        .route(
+            "/reports/consolidated/elims",
+            axum::routing::post(add_intercompany_elimination),
+        )
+        .route(
+            "/reports/export/batch",
+            axum::routing::post(batch_export_reports),
+        )
+        .route(
+            "/reports/subscriptions",
+            axum::routing::post(create_report_subscription),
+        )
+        .route(
+            "/reports/subscriptions/{subscription_id}",
+            axum::routing::put(update_report_subscription),
+        )
+        .route(
+            "/reports/subscriptions/{subscription_id}",
+            axum::routing::delete(delete_report_subscription),
+        )
+        .route(
+            "/reports/subscriptions/{subscription_id}/send-now",
+            axum::routing::post(send_report_now),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_module_write("finance"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 
 #[cfg(test)]
 mod tests {
+    // ===== B363：报表路由读/写分流的结构棘轮 =====
+
+    /// 解析 create_routes 里两个子 Router 各自挂的路由。
+    fn report_route_blocks(src: &str) -> (Vec<(String, String)>, Vec<(String, String)>) {
+        let start = src
+            .find("pub fn create_routes() -> Router<AppState> {")
+            .expect("create_routes 不存在");
+        let seg = &src[start..];
+        let read_start = seg
+            .find("let read_routes = Router::new()")
+            .expect("read 块缺失");
+        let read_end = seg
+            .find("require_permission(\"finance:report:read\")")
+            .expect("read 层缺失");
+        let write_start = seg
+            .find("let write_routes = Router::new()")
+            .expect("write 块缺失");
+        let write_end = seg
+            .find("require_module_write(\"finance\")")
+            .expect("write 层缺失");
+        let routes = |block: &str| -> Vec<(String, String)> {
+            let mut out = Vec::new();
+            let mut rest = block;
+            while let Some(i) = rest.find(".route(") {
+                rest = &rest[i + 7..];
+                let end = rest.find(')').unwrap_or(rest.len());
+                let chunk = &rest[..end];
+                if let (Some(m_start), Some(m_end)) = (chunk.find('"'), chunk.rfind('"')) {
+                    let path = chunk[m_start + 1..m_end].to_string();
+                    let tail = &chunk[m_end..];
+                    if let Some(v) = tail.find("routing::") {
+                        let verb: String = tail[v + "routing::".len()..]
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphabetic())
+                            .collect();
+                        out.push((path, verb.to_uppercase()));
+                    }
+                }
+            }
+            out
+        };
+        (
+            routes(&seg[read_start..read_end]),
+            routes(&seg[write_start..write_end]),
+        )
+    }
+
+    #[test]
+    fn report_write_routes_are_all_behind_admin_gate() {
+        let (read, write) = report_route_blocks(include_str!("financial_reports.rs"));
+        assert!(
+            !read.is_empty() && !write.is_empty(),
+            "两个子 Router 都不应为空"
+        );
+        let leaked: Vec<_> = read
+            .iter()
+            .filter(|(_, verb)| verb != "GET")
+            .map(|(p, v)| format!("{v} {p}"))
+            .collect();
+        assert!(
+            leaked.is_empty(),
+            "写路由误挂到只读 Router（只读码可写）: {leaked:?}"
+        );
+        // 每条路由必须恰好出现在一个子 Router 里（漏挂 = 404，重复 = panic）
+        let mut all: Vec<String> = read
+            .iter()
+            .chain(write.iter())
+            .map(|(p, v)| format!("{v} {p}"))
+            .collect();
+        let total = all.len();
+        all.sort();
+        all.dedup();
+        assert_eq!(all.len(), total, "同一 method+path 被挂了两次: {all:?}");
+    }
+
     use super::*;
 
     #[test]
@@ -3420,6 +4405,34 @@ mod tests {
             };
             assert_eq!(resp.code, 400, "input={raw:?}");
             assert!(!resp.success, "input={raw:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod analysis_error_ratchet {
+    /// V321 的 10 个分析报表 handler 曾把每条聚合查询的失败都 `.unwrap_or_default()` / `.unwrap_or(0)` 掉，
+    /// 于是数据库出错时前端看到的是一张「全是 0」的报表而不是错误。此棘轮防止回退。
+    #[test]
+    fn analysis_handlers_do_not_swallow_query_errors() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("src/modules/financial_reports.rs");
+        let src = std::fs::read_to_string(&path).expect("读取 financial_reports.rs 失败");
+        let start = src
+            .find("V321: 10 个分析报表 handler")
+            .expect("V321 段注释缺失，棘轮定位失效");
+        let body = &src[start..];
+        let bytes = body.as_bytes();
+        for (idx, _) in body.match_indices(".unwrap_or") {
+            // 源文件含中文，必须按字节切片再 lossy 转换，避免落在 UTF-8 字符中间
+            let window = String::from_utf8_lossy(&bytes[idx.saturating_sub(60)..idx]);
+            assert!(
+                !window.contains(".await"),
+                "分析报表 handler 里又出现「查询失败即取默认值」：\n{}",
+                String::from_utf8_lossy(
+                    &bytes[idx.saturating_sub(120)..(idx + 40).min(bytes.len())]
+                )
+            );
         }
     }
 }

@@ -27,6 +27,7 @@ import { apiLogger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { StatsPageTemplate } from '@/components/templates';
 import type { StatCard, DataTable, TableColumn } from '@/components/templates/StatsPageTemplate';
+import { formatNumber, formatPercent } from '@/utils/format';
 
 const CrmForecastAlgorithmPage: React.FC = () => {
   const theme = useTheme();
@@ -166,19 +167,19 @@ const CrmForecastAlgorithmPage: React.FC = () => {
       {
         id: 'mape',
         title: t('crm.forecastAlgorithm.metric_mape'),
-        value: `${(predictResult.mape * 100).toFixed(2)}%`,
+        value: formatPercent(predictResult.mape, 2),
         color: 'error',
       },
       {
         id: 'rmse',
         title: t('crm.forecastAlgorithm.metric_rmse'),
-        value: predictResult.rmse.toFixed(2),
+        value: formatNumber(predictResult.rmse, 2),
         color: 'primary',
       },
       {
         id: 'r_squared',
         title: t('crm.forecastAlgorithm.metric_r_squared'),
-        value: predictResult.r_squared.toFixed(4),
+        value: formatNumber(predictResult.r_squared, 4),
         color: 'success',
       },
       {
@@ -249,7 +250,7 @@ const CrmForecastAlgorithmPage: React.FC = () => {
         label: t('crm.forecastAlgorithm.metric_r_squared'),
         align: 'right',
         render: (_value, row) => (
-          <Typography sx={{ color: 'success.main' }}>{Number(row.r_squared).toFixed(4)}</Typography>
+          <Typography sx={{ color: 'success.700' }}>{Number(row.r_squared).toFixed(4)}</Typography>
         ),
       },
       {

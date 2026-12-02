@@ -22,6 +22,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FileText, Check, User, Calendar, Building2, AlertCircle } from 'lucide-react';
 import { DetailPageTemplate } from '@/components/templates';
+import { formatMoney } from '@/utils/format';
 import { voucherApi } from '@/api/finance';
 import { VOUCHER_STATUS_LABELS, type VoucherStatus } from './generated/financeStatus';
 import type { Voucher, VoucherEntry } from '@/types/finance';
@@ -126,12 +127,6 @@ const VoucherDetailPage: React.FC = () => {
     if (id) deleteMutation.mutate(id);
   };
 
-  const formatCurrency = (amount: number) => {
-    return `¥${amount.toLocaleString('zh-CN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
-  };
 
   const getStatusBadge = (status: string) => {
     const statusColors: Record<
@@ -188,7 +183,7 @@ const VoucherDetailPage: React.FC = () => {
         <Box sx={{ textAlign: 'center' }}>
           <AlertCircle
             size={64}
-            style={{ color: theme.palette.error[700], marginBottom: 16 }}
+            style={{ color: theme.palette.error[700], marginBottom: 'var(--space-4)' }}
           />
           <Typography
             variant='h6'
@@ -217,11 +212,11 @@ const VoucherDetailPage: React.FC = () => {
     stats: [
       {
         label: t('finance.voucher_detail_page.stat_total_debit'),
-        value: formatCurrency(voucher.total_debit),
+        value: formatMoney(voucher.total_debit),
       },
       {
         label: t('finance.voucher_detail_page.stat_total_credit'),
-        value: formatCurrency(voucher.total_credit),
+        value: formatMoney(voucher.total_credit),
       },
     ],
   };
@@ -329,7 +324,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'primary.light',
+                bgcolor: 'primary.50',
                 display: 'flex',
               }}
             >
@@ -358,7 +353,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'info.light',
+                bgcolor: 'info.50',
                 display: 'flex',
               }}
             >
@@ -387,7 +382,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1.5,
                 borderRadius: '50%',
-                bgcolor: 'success.light',
+                bgcolor: 'success.50',
                 display: 'flex',
               }}
             >
@@ -443,7 +438,7 @@ const VoucherDetailPage: React.FC = () => {
                 component='span'
                 sx={{ fontWeight: 600, color: 'error.main' }}
               >
-                {formatCurrency(voucher.total_debit)}
+                {formatMoney(voucher.total_debit)}
               </Typography>
             </Typography>
             <Typography
@@ -453,9 +448,9 @@ const VoucherDetailPage: React.FC = () => {
               {t('finance.voucher_detail_page.r2')}{' '}
               <Typography
                 component='span'
-                sx={{ fontWeight: 600, color: 'success.main' }}
+                sx={{ fontWeight: 600, color: 'success.700' }}
               >
-                {formatCurrency(voucher.total_credit)}
+                {formatMoney(voucher.total_credit)}
               </Typography>
             </Typography>
           </Box>
@@ -507,16 +502,16 @@ const VoucherDetailPage: React.FC = () => {
                       fontWeight: 500,
                     }}
                   >
-                    {item.debit_amount > 0 ? formatCurrency(item.debit_amount) : ''}
+                    {item.debit_amount > 0 ? formatMoney(item.debit_amount) : ''}
                   </TableCell>
                   <TableCell
                     sx={{
                       textAlign: 'right',
-                      color: 'success.main',
+                      color: 'success.700',
                       fontWeight: 500,
                     }}
                   >
-                    {item.credit_amount > 0 ? formatCurrency(item.credit_amount) : ''}
+                    {item.credit_amount > 0 ? formatMoney(item.credit_amount) : ''}
                   </TableCell>
                 </TableRow>
               ))}
@@ -546,7 +541,7 @@ const VoucherDetailPage: React.FC = () => {
               variant='h6'
               sx={{ fontWeight: 'bold', color: 'error.main' }}
             >
-              {formatCurrency(voucher.total_debit)}
+              {formatMoney(voucher.total_debit)}
             </Typography>
           </Box>
           <Box sx={{ textAlign: 'right' }}>
@@ -558,9 +553,9 @@ const VoucherDetailPage: React.FC = () => {
             </Typography>
             <Typography
               variant='h6'
-              sx={{ fontWeight: 'bold', color: 'success.main' }}
+              sx={{ fontWeight: 'bold', color: 'success.700' }}
             >
-              {formatCurrency(voucher.total_credit)}
+              {formatMoney(voucher.total_credit)}
             </Typography>
           </Box>
         </Box>
@@ -592,7 +587,7 @@ const VoucherDetailPage: React.FC = () => {
               sx={{
                 p: 1,
                 borderRadius: '50%',
-                bgcolor: 'success.light',
+                bgcolor: 'success.50',
                 display: 'flex',
               }}
             >
@@ -632,7 +627,7 @@ const VoucherDetailPage: React.FC = () => {
                 sx={{
                   p: 1,
                   borderRadius: '50%',
-                  bgcolor: 'info.light',
+                  bgcolor: 'info.50',
                   display: 'flex',
                 }}
               >
@@ -673,7 +668,7 @@ const VoucherDetailPage: React.FC = () => {
                 sx={{
                   p: 1,
                   borderRadius: '50%',
-                  bgcolor: 'primary.light',
+                  bgcolor: 'primary.50',
                   display: 'flex',
                 }}
               >

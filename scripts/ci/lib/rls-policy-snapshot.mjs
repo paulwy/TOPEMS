@@ -1,7 +1,7 @@
 /**
  * RLS 策略期望快照的共享实现（生成器与门禁共用）
  *
- * 设计来源：docs/quality/remaining-work-schedule-2026-11-19.md §6.3
+ * 设计来源：docs/audit/2026-11/remaining-work-schedule-2026-11-19.md §6.3
  * 只读 pg_class / pg_policies；不写任何库对象。
  */
 import fs from "node:fs";

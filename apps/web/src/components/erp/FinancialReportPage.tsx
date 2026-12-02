@@ -12,9 +12,11 @@ import {
 } from 'lucide-react';
 import i18n from '@/i18n';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
+import { formatMoney } from '@/utils/format';
 import type { StatCard, DataTable, TableColumn } from '@/components/templates/StatsPageTemplate';
 import { Box, Typography, FormControl, InputLabel, Select, MenuItem, Alert } from '@mui/material';
-import { financeReportApi } from '@/api/finance';
+import { financeReportApi, toBackendPeriod } from '@/api/finance';
+import { companyApi } from '@/api/hrm';
 import type { BalanceSheet, IncomeStatement, CashFlowStatement } from '@/api/erp/types';
 import { apiLogger } from '@/utils/logger';
 import { useNotificationStore } from '@/store';
@@ -24,34 +26,64 @@ const FinancialReportPage: React.FC = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('balance-sheet');
-  const [periodType, setPeriodType] = useState('year');
-  const [period, setPeriod] = useState('2024');
+  // 期间统一成后端账套口径 YYYY-MM，查询时经 toBackendPeriod 转 YYYYMM。
+  // 原来默认 '2024' + 年/季/月三档硬编码选项：后端 get_balance_sheet 要求
+  // period 命中账套期间，年度/季度值永远查不到数据，属假控件。
+  const [period, setPeriod] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  // 报表读取端点（balance-sheet / income-statement / cash-flow）一律要求
+  // company_id（单公司租户也不省略），不传直接 400。公司主体取 HRM 主数据。
+  const [companyId, setCompanyId] = useState('');
+
+  const companiesQuery = useQuery({
+    queryKey: ['financial-report-companies'],
+    queryFn: async () => {
+      const res = await companyApi.list({ page: 1, pageSize: 50 });
+      return res.data?.items ?? [];
+    },
+    staleTime: 10 * 60 * 1000,
+  });
+  const companies = companiesQuery.data ?? [];
+  useEffect(() => {
+    if (!companyId && companies.length > 0) setCompanyId(companies[0].id);
+  }, [companies, companyId]);
 
   const balanceSheetQuery = useQuery<BalanceSheet | null>({
-    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.BALANCE_SHEET(period),
+    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.BALANCE_SHEET(`${companyId}:${period}`),
     queryFn: async () => {
-      const res = await financeReportApi.balanceSheet({ period });
+      const res = await financeReportApi.balanceSheet({
+        period: toBackendPeriod(period),
+        company_id: companyId,
+      });
       return res.success && res.data ? res.data : null;
     },
-    enabled: activeTab === 'balance-sheet',
+    enabled: activeTab === 'balance-sheet' && Boolean(companyId),
     staleTime: 5 * 60 * 1000,
   });
   const incomeStatementQuery = useQuery<IncomeStatement | null>({
-    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.INCOME_STATEMENT(period),
+    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.INCOME_STATEMENT(`${companyId}:${period}`),
     queryFn: async () => {
-      const res = await financeReportApi.incomeStatement({ period });
+      const res = await financeReportApi.incomeStatement({
+        period: toBackendPeriod(period),
+        company_id: companyId,
+      });
       return res.success && res.data ? res.data : null;
     },
-    enabled: activeTab === 'income-statement',
+    enabled: activeTab === 'income-statement' && Boolean(companyId),
     staleTime: 5 * 60 * 1000,
   });
   const cashFlowQuery = useQuery<CashFlowStatement | null>({
-    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.CASH_FLOW(period),
+    queryKey: QUERY_KEYS.ERP.FINANCIAL_REPORTS.CASH_FLOW(`${companyId}:${period}`),
     queryFn: async () => {
-      const res = await financeReportApi.cashFlowStatement({ period });
+      const res = await financeReportApi.cashFlowStatement({
+        period: toBackendPeriod(period),
+        company_id: companyId,
+      });
       return res.success && res.data ? res.data : null;
     },
-    enabled: activeTab === 'cash-flow',
+    enabled: activeTab === 'cash-flow' && Boolean(companyId),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -108,9 +140,6 @@ const FinancialReportPage: React.FC = () => {
     });
   };
 
-  const formatCurrency = (amount?: number | null) =>
-    `¥${(amount ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-
   const handleExport = () => {
     addNotification({
       title: i18n.t('erp.financial_report_page.k7'),
@@ -120,31 +149,18 @@ const FinancialReportPage: React.FC = () => {
   };
 
   const periodOptions = useMemo(() => {
-    if (periodType === 'year') {
-      return [
-        { value: '2024', label: i18n.t('pages.financial_report_page.2024_3') },
-        { value: '2023', label: i18n.t('pages.financial_report_page.2023_4') },
-        { value: '2022', label: i18n.t('pages.financial_report_page.2022_5') },
-        { value: '2021', label: i18n.t('pages.financial_report_page.2021_6') },
-      ];
-    } else if (periodType === 'quarter') {
-      return [
-        { value: '2024-Q1', label: i18n.t('pages.financial_report_page.2024_7') },
-        { value: '2024-Q2', label: i18n.t('pages.financial_report_page.2024_8') },
-        { value: '2024-Q3', label: i18n.t('pages.financial_report_page.2024_9') },
-        { value: '2024-Q4', label: i18n.t('pages.financial_report_page.2024_10') },
-      ];
-    } else {
-      return [
-        { value: '2024-01', label: i18n.t('pages.financial_report_page.202401_11') },
-        { value: '2024-02', label: i18n.t('pages.financial_report_page.202402_12') },
-        { value: '2024-03', label: i18n.t('pages.financial_report_page.202403_13') },
-        { value: '2024-04', label: i18n.t('pages.financial_report_page.202404_14') },
-        { value: '2024-05', label: i18n.t('pages.financial_report_page.202405_15') },
-        { value: '2024-06', label: i18n.t('pages.financial_report_page.202406_16') },
-      ];
+    // 真实可选期间：最近 12 个自然月（后端账套期间为 YYYYMM）
+    const list: Array<{ value: string; label: string }> = [];
+    const cursor = new Date();
+    for (let i = 0; i < 12; i += 1) {
+      const y = cursor.getFullYear();
+      const m = cursor.getMonth() + 1;
+      const value = `${y}-${String(m).padStart(2, '0')}`;
+      list.push({ value, label: `${y}-${String(m).padStart(2, '0')}` });
+      cursor.setMonth(cursor.getMonth() - 1);
     }
-  }, [periodType]);
+    return list;
+  }, []);
 
   const tabs = useMemo(
     () => [
@@ -178,21 +194,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'total-assets',
           title: i18n.t('pages.financial_report_page.k13'),
-          value: formatCurrency(balanceSheet.total_assets),
+          value: formatMoney(balanceSheet.total_assets),
           icon: <DollarSign sx={{ width: 24, height: 24 }} />,
           color: 'primary',
         },
         {
           id: 'total-liabilities',
           title: i18n.t('pages.financial_report_page.k14'),
-          value: formatCurrency(balanceSheet.total_liabilities),
+          value: formatMoney(balanceSheet.total_liabilities),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'warning',
         },
         {
           id: 'total-equity',
           title: i18n.t('pages.financial_report_page.k15'),
-          value: formatCurrency(balanceSheet.total_equity),
+          value: formatMoney(balanceSheet.total_equity),
           icon: <Wallet sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
@@ -205,21 +221,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'revenue',
           title: i18n.t('pages.financial_report_page.k3'),
-          value: formatCurrency(revenues.reduce((sum, r) => sum + (r.amount ?? 0), 0)),
+          value: formatMoney(revenues.reduce((sum, r) => sum + (r.amount ?? 0), 0)),
           icon: <TrendingUp sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
         {
           id: 'cost',
           title: i18n.t('pages.financial_report_page.k4'),
-          value: formatCurrency(expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0)),
+          value: formatMoney(expenses.reduce((sum, e) => sum + (e.amount ?? 0), 0)),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'error',
         },
         {
           id: 'net-profit',
           title: i18n.t('pages.financial_report_page.k6'),
-          value: formatCurrency(incomeStatement.net_income),
+          value: formatMoney(incomeStatement.net_income),
           icon: <DollarSign sx={{ width: 24, height: 24 }} />,
           color: (incomeStatement.net_income ?? 0) >= 0 ? 'success' : 'error',
         },
@@ -230,21 +246,21 @@ const FinancialReportPage: React.FC = () => {
         {
           id: 'total-inflow',
           title: i18n.t('erp.financial_report.label.total_inflow'),
-          value: formatCurrency(cashFlowStatement.total_inflow),
+          value: formatMoney(cashFlowStatement.total_inflow),
           icon: <TrendingUp sx={{ width: 24, height: 24 }} />,
           color: 'success',
         },
         {
           id: 'total-outflow',
           title: i18n.t('erp.financial_report.label.total_outflow'),
-          value: formatCurrency(cashFlowStatement.total_outflow),
+          value: formatMoney(cashFlowStatement.total_outflow),
           icon: <TrendingDown sx={{ width: 24, height: 24 }} />,
           color: 'warning',
         },
         {
           id: 'net-cash-flow',
           title: i18n.t('pages.financial_report_page.k10'),
-          value: formatCurrency(cashFlowStatement.net_change),
+          value: formatMoney(cashFlowStatement.net_change),
           icon: <Wallet sx={{ width: 24, height: 24 }} />,
           color: cashFlowStatement.net_change >= 0 ? 'success' : 'error',
         },
@@ -295,7 +311,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.assets.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
         {
@@ -308,7 +324,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.liabilities.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
         {
@@ -321,7 +337,7 @@ const FinancialReportPage: React.FC = () => {
         ...balanceSheet.equity.map((item) => ({
           code: item.code,
           name: item.name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage: item.percentage.toFixed(2),
         })),
       ];
@@ -377,7 +393,7 @@ const FinancialReportPage: React.FC = () => {
         ...incomeStatement.revenues.map((item) => ({
           code: item.account_code,
           name: item.account_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage:
             incomeStatement.total_revenue > 0
               ? ((item.amount / incomeStatement.total_revenue) * 100).toFixed(2)
@@ -393,7 +409,7 @@ const FinancialReportPage: React.FC = () => {
         ...incomeStatement.expenses.map((item) => ({
           code: item.account_code,
           name: item.account_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
           percentage:
             incomeStatement.total_revenue > 0
               ? ((item.amount / incomeStatement.total_revenue) * 100).toFixed(2)
@@ -403,14 +419,14 @@ const FinancialReportPage: React.FC = () => {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_expense'),
-          amount: formatCurrency(incomeStatement.total_expense),
+          amount: formatMoney(incomeStatement.total_expense),
           percentage: '',
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('pages.financial_report_page.k22'),
-          amount: formatCurrency(incomeStatement.net_income),
+          amount: formatMoney(incomeStatement.net_income),
           percentage: '',
         },
       ];
@@ -452,25 +468,25 @@ const FinancialReportPage: React.FC = () => {
         ...cashFlowStatement.items.map((item) => ({
           code: item.item_code,
           name: item.item_name,
-          amount: formatCurrency(item.amount),
+          amount: formatMoney(item.amount),
         })),
         {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_inflow'),
-          amount: formatCurrency(cashFlowStatement.total_inflow),
+          amount: formatMoney(cashFlowStatement.total_inflow),
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('erp.financial_report.label.total_outflow'),
-          amount: formatCurrency(cashFlowStatement.total_outflow),
+          amount: formatMoney(cashFlowStatement.total_outflow),
         },
         {
           _isTotal: true,
           code: '',
           name: i18n.t('pages.financial_report_page.k27'),
-          amount: formatCurrency(cashFlowStatement.net_change),
+          amount: formatMoney(cashFlowStatement.net_change),
         },
       ];
       return [{ id: 'cash-flow-table', columns, data }];
@@ -484,27 +500,30 @@ const FinancialReportPage: React.FC = () => {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <FormControl
           size='small'
-          sx={{ minWidth: 120 }}
+          sx={{ minWidth: 220 }}
         >
-          <InputLabel>{i18n.t('erp.financial_report_page.k23')}</InputLabel>
+          <InputLabel>{i18n.t('erp.financial_report_page.company')}</InputLabel>
           <Select
-            value={periodType}
-            label={i18n.t('erp.financial_report_page.k24')}
-            onChange={(e) => {
-              setPeriodType(e.target.value);
-              setPeriod(periodOptions[0]?.value || '');
-            }}
+            value={companyId}
+            label={i18n.t('erp.financial_report_page.company')}
+            onChange={(e) => setCompanyId(e.target.value)}
+            disabled={companies.length === 0}
           >
-            <MenuItem value='year'>{i18n.t('erp.financial_report_page.k25')}</MenuItem>
-            <MenuItem value='quarter'>{i18n.t('erp.financial_report_page.k26')}</MenuItem>
-            <MenuItem value='month'>{i18n.t('erp.financial_report_page.k27')}</MenuItem>
+            {companies.map((item) => (
+              <MenuItem
+                key={item.id}
+                value={item.id}
+              >
+                {item.name}
+              </MenuItem>
+            ))}
           </Select>
         </FormControl>
         <FormControl
           size='small'
           sx={{ minWidth: 160 }}
         >
-          <InputLabel>{i18n.t('erp.financial_report_page.k28')}</InputLabel>
+          <InputLabel>{i18n.t('erp.financial_report_page.k29')}</InputLabel>
           <Select
             value={period}
             label={i18n.t('erp.financial_report_page.k29')}
@@ -522,7 +541,7 @@ const FinancialReportPage: React.FC = () => {
         </FormControl>
       </Box>
     ),
-    [periodType, period, periodOptions]
+    [companyId, companies, period, periodOptions]
   );
 
   return (

@@ -12,6 +12,7 @@ import { ConfirmDialog } from '@topems/shared-components';
 import { CRM_PATHS } from '@/module-configs/crm/config';
 import { designTokens } from '@/theme/tokens';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { formatMoney } from '@/utils/format';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 import { useNotificationStore } from '@/store';
 import i18n from '@/i18n';
@@ -122,15 +123,6 @@ const ReturnDetailPage: React.FC = () => {
     },
   });
 
-  const formatCurrency = (amount?: number) => {
-    if (amount == null) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
-
   const formatDateTime = (date?: string) => {
     if (!date) return '-';
     return new Date(date).toLocaleString('zh-CN');
@@ -193,7 +185,7 @@ const ReturnDetailPage: React.FC = () => {
               mt: 0.5,
             }}
           >
-            {formatCurrency(record.refund_amount)}
+            {formatMoney(record.refund_amount)}
           </Typography>
         </Box>
         <Box>
@@ -381,7 +373,7 @@ const ReturnDetailPage: React.FC = () => {
                     fontFamily: 'monospace',
                   }}
                 >
-                  {formatCurrency(item.unit_price)}
+                  {formatMoney(item.unit_price)}
                 </td>
                 <td
                   style={{
@@ -391,7 +383,7 @@ const ReturnDetailPage: React.FC = () => {
                     color: theme.palette.primary.main,
                   }}
                 >
-                  {formatCurrency(item.total_amount)}
+                  {formatMoney(item.total_amount)}
                 </td>
               </tr>
             ))}
@@ -413,7 +405,7 @@ const ReturnDetailPage: React.FC = () => {
             {t('crm.returnDetail.field_refund_amount')}
           </InputLabel>
           <Typography sx={{ fontFamily: 'monospace', color: theme.palette.primary.main, mt: 0.5 }}>
-            {formatCurrency(financeStatus.refund_amount)}
+            {formatMoney(financeStatus.refund_amount)}
           </Typography>
         </Box>
         <Box>

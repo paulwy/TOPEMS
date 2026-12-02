@@ -7,8 +7,10 @@ pub mod business_metrics;
 pub mod health_check;
 pub mod metrics;
 pub mod monitor_plugin;
+pub mod rule_engine;
 pub mod settings;
 pub mod slo;
+pub mod sys_sampler;
 
 use axum::Router;
 

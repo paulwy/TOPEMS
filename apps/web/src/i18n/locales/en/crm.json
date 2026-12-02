@@ -559,8 +559,8 @@
       "msg_load_fail": "Failed to load sales funnel data",
       "title_load_fail": "Load failed",
       "stage_closed": "Closed",
-      "view_count": "View",
-      "view_weighted": "View"
+      "view_count": "Count",
+      "view_weighted": "Weighted value"
     },
     "contact_detail_page": {
       "k0": "Contact Detail"
@@ -603,7 +603,9 @@
     "nav": {
       "crm-tags": "Customer Tags",
       "crm-tags_desc": "Customer tag management"
-    }
+    },
+    "view_count": "Count",
+    "view_weighted": "Weighted value"
   },
   "crm.contact_detail_page.k0": "Contact Detail",
   "crm.customer_detail_page.k0": "Customer Detail",
@@ -627,8 +629,8 @@
   "crm.period.ytd": "Label",
   "crm.period.r12": "Label",
   "crm.salesFunnel.stage_closed": "Closed",
-  "crm.salesFunnel.view_count": "View",
-  "crm.salesFunnel.view_weighted": "View",
+  "crm.salesFunnel.view_count": "Count",
+  "crm.salesFunnel.view_weighted": "Weighted value",
   "crm.dashboard.kpi_customers": "Customer",
   "crm.dashboard.kpi_open_opps": "Title",
   "crm.dashboard.kpi_win_rate": "Title",
@@ -1096,6 +1098,7 @@
   "crm.salesFunnel.stat_avg_value": "Average Value",
   "crm.salesFunnel.stat_conversion": "Conversion Rate",
   "crm.salesFunnel.chart_stage_distribution": "Opportunities by Stage",
+  "crm.salesFunnel.chart_stage_weighted": "Weighted Value by Stage (10K)",
   "crm.salesFunnel.chart_suffix_count": "-Count",
   "crm.salesFunnel.chart_suffix_value": "-Total Value (10K)",
   "crm.salesFunnel.section_detail": "Stage Details",

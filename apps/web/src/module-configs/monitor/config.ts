@@ -74,6 +74,7 @@ export const MONITOR_PATHS = {
   alerts: '/monitor/alerts',
   alertHistory: '/monitor/alerts/history',
   rules: '/monitor/rules',
+  thresholds: '/monitor/thresholds',
   metrics: '/monitor/metrics',
   logs: '/monitor/logs',
   settings: '/monitor/settings',
@@ -163,6 +164,21 @@ export const monitorModuleConfig: RouteModuleConfig = {
       template: 'list',
       group: 'setting',
       requiredPermissions: ['monitor:rule:read', 'monitor:dashboard:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<MonitorAlertRulesPageProps>,
+    {
+      path: MONITOR_PATHS.thresholds,
+      element: lazyWithRetry(
+        () => import('@/components/monitor/MonitorThresholdsPage'),
+        'MonitorThresholdsPage'
+      ),
+      module: 'monitor',
+      code: 'monitor-thresholds',
+      title: i18n.t('monitor.nav.monitor-thresholds'),
+      titleKey: 'monitor.nav.monitor-thresholds',
+      template: 'list',
+      group: 'setting',
+      requiredPermissions: ['monitor:threshold:read'],
       action: 'read',
     } satisfies RouteConfigV2<MonitorAlertRulesPageProps>,
     {
@@ -300,6 +316,18 @@ export const monitorNavConfig: ModuleNavConfig = {
       get description() {
         return i18n.t('monitor.nav.monitor-rules_desc');
       },
+    },
+    {
+      code: 'monitor-thresholds',
+      label: i18n.t('monitor.nav.monitor-thresholds'),
+      labelKey: 'monitor.nav.monitor-thresholds',
+      icon: 'SlidersHorizontal',
+      path: MONITOR_PATHS.thresholds,
+      permission: 'monitor:threshold:read',
+      order: 2,
+      group: 'setting',
+      showInSidebar: false,
+      description: i18n.t('monitor.nav.monitor-thresholds_desc'),
     },
     {
       code: 'monitor-metrics',

@@ -10,7 +10,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -256,7 +256,7 @@ pub struct InventoryTurnoverItem {
     tag = "SCM/inventory-turnover"
 )]
 pub async fn calculate_turnover(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Query(pagination): Query<PaginationParams>,
@@ -267,7 +267,7 @@ pub async fn calculate_turnover(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -313,6 +313,7 @@ pub async fn calculate_turnover(
                 item_code as material_code,
                 warehouse_id,
                 SUM(CASE WHEN movement_type = 'inbound' THEN quantity ELSE 0 END) as total_inbound_qty,
+                SUM(CASE WHEN movement_type = 'inbound' THEN total_value ELSE 0 END) as total_inbound_value,
                 SUM(CASE WHEN movement_type = 'outbound' THEN quantity ELSE 0 END) as total_outbound_qty,
                 SUM(CASE WHEN movement_type = 'outbound' THEN total_value ELSE 0 END) as total_outbound_value
             FROM scm.wms_inventory_movement_snapshots
@@ -331,19 +332,19 @@ pub async fn calculate_turnover(
             ci.warehouse_id,
             ci.warehouse_name,
             COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory)::float8 as beginning_inventory,
-            ci.ending_inventory,
+            ci.ending_inventory::float8,
             (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2::float8 as average_inventory,
             COALESCE(ms.total_outbound_value, 0)::float8 as cost_of_goods_sold,
             CASE 
-                WHEN (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
-                THEN COALESCE(ms.total_outbound_value, 0) / ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2)
+                WHEN (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
+                THEN COALESCE(ms.total_outbound_value, 0) / ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2)
                 ELSE 0
             END::float8 as turnover_rate,
             CASE 
                 WHEN 
-                    (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
+                    (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
                     AND COALESCE(ms.total_outbound_value, 0) > 0
-                THEN ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
+                THEN ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
                 ELSE 999
             END::float8 as turnover_days,
             ci.ending_value::float8 as inventory_value
@@ -454,7 +455,7 @@ pub async fn calculate_turnover(
     tag = "SCM/inventory-turnover"
 )]
 pub async fn turnover_days(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -464,7 +465,7 @@ pub async fn turnover_days(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -582,7 +583,7 @@ pub struct AbcAnalysisResult {
     tag = "SCM/inventory-turnover"
 )]
 pub async fn abc_analysis(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -592,7 +593,7 @@ pub async fn abc_analysis(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -651,7 +652,7 @@ pub async fn abc_analysis(
         SELECT 
             abc_category as category,
             COUNT(*) as sku_count,
-            (COUNT(*) * 100.0 / NULLIF(MAX(total_count), 0)) as sku_percentage,
+            (COUNT(*) * 100.0 / NULLIF(MAX(total_count), 0))::float8 as sku_percentage,
             SUM(inventory_value)::float8 as inventory_value,
             (SUM(inventory_value) * 100.0 / NULLIF(MAX(total_value), 0))::float8 as value_percentage,
             AVG(CASE 
@@ -727,7 +728,7 @@ pub async fn abc_analysis(
     tag = "SCM/inventory-turnover"
 )]
 pub async fn turnover_trend(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<TurnoverQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -737,7 +738,7 @@ pub async fn turnover_trend(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -771,14 +772,14 @@ pub async fn turnover_trend(
         ),
         monthly_inventory AS (
             SELECT 
-                TO_CHAR(DATE_TRUNC('month', synced_at), 'YYYY-MM') as month,
+                TO_CHAR(DATE_TRUNC('month', snapshot_date), 'YYYY-MM') as month,
                 AVG(total_value)::float8 as avg_inventory_value
             FROM scm.wms_inventory_snapshots
-            WHERE synced_at >= $1::timestamptz
-              AND synced_at < ($2::timestamptz + INTERVAL '1 day')
+            WHERE snapshot_date >= $1::date
+              AND snapshot_date < ($2::date + INTERVAL '1 day')
               AND ($3::uuid IS NULL OR warehouse_id = $3)
               AND tenant_id = $4::uuid
-            GROUP BY DATE_TRUNC('month', synced_at)
+            GROUP BY DATE_TRUNC('month', snapshot_date)
         )
         SELECT 
             md.month,
@@ -841,8 +842,21 @@ pub async fn turnover_trend(
 
 /// 单物料库存周转统计（契约 inventoryTurnover.ts: GET /inventory-turnover/{id}）
 /// id 语义：material_code（物料编码）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:inventory-turnover:read"])),
+    path = "/inventory-turnover/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
 pub async fn get_turnover_detail(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(material_code): Path<String>,
     Query(params): Query<TurnoverQueryParams>,
@@ -853,7 +867,7 @@ pub async fn get_turnover_detail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::PurchaseOrderRead).await {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -890,6 +904,7 @@ pub async fn get_turnover_detail(
             SELECT 
                 item_code as material_code,
                 SUM(CASE WHEN movement_type = 'inbound' THEN quantity ELSE 0 END) as total_inbound_qty,
+                SUM(CASE WHEN movement_type = 'inbound' THEN total_value ELSE 0 END) as total_inbound_value,
                 SUM(CASE WHEN movement_type = 'outbound' THEN quantity ELSE 0 END) as total_outbound_qty,
                 SUM(CASE WHEN movement_type = 'outbound' THEN total_value ELSE 0 END) as total_outbound_value
             FROM scm.wms_inventory_movement_snapshots
@@ -906,19 +921,19 @@ pub async fn get_turnover_detail(
             ci.unit,
             ci.category,
             COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory)::float8 as beginning_inventory,
-            ci.ending_inventory,
+            ci.ending_inventory::float8,
             (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2::float8 as average_inventory,
             COALESCE(ms.total_outbound_value, 0)::float8 as cost_of_goods_sold,
             CASE 
-                WHEN (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
-                THEN COALESCE(ms.total_outbound_value, 0) / ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2)
+                WHEN (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
+                THEN COALESCE(ms.total_outbound_value, 0) / ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2)
                 ELSE 0
             END::float8 as turnover_rate,
             CASE 
                 WHEN 
-                    (COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2 > 0
+                    (ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2 > 0
                     AND COALESCE(ms.total_outbound_value, 0) > 0
-                THEN ((COALESCE(ci.ending_inventory - COALESCE(ms.total_inbound_qty, 0) + COALESCE(ms.total_outbound_qty, 0), ci.ending_inventory) + ci.ending_inventory) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
+                THEN ((ci.ending_value + GREATEST(ci.ending_value - COALESCE(ms.total_inbound_value, 0) + COALESCE(ms.total_outbound_value, 0), 0)) / 2) * 90 / COALESCE(ms.total_outbound_value, 1)
                 ELSE 999
             END::float8 as turnover_days,
             ci.ending_value::float8 as inventory_value

@@ -11,8 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { Box, Paper, Typography, CircularProgress, useTheme } from '@mui/material';
 import { Target, CheckCircle, AlertTriangle } from 'lucide-react';
-import { apsApi } from '@/api/aps';
-import type { DemandForecast } from '@/api/aps/types';
+import { apsApi } from '@/api/mes/aps';
+import type { DemandForecast } from '@/api/mes/aps/types';
 import { StatsPageTemplate } from '@/components/templates';
 import type { StatCard } from '@/components/templates/StatsPageTemplate';
 import {

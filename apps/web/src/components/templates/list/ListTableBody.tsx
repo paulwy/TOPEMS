@@ -219,10 +219,12 @@ export function ListTableBody<T>({
           align='center'
           sx={{ py: 8 }}
         >
+          {/* Only show the "click add" hint when a clickable empty-state CTA exists;
+              otherwise it points at a button that is not there. */}
           <EmptyState
             icon={emptyIcon}
             title={emptyMessage}
-            description={i18n.t('templates.list_page_template.k21')}
+            description={emptyActionButton ? i18n.t('templates.list_page_template.k21') : undefined}
             action={
               emptyActionButton
                 ? { label: emptyActionButton.label, onClick: emptyActionButton.onClick }

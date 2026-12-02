@@ -25,6 +25,7 @@ pub fn create_routes() -> Router<ApiState> {
             "/departments",
             get(list_departments).post(create_department),
         )
+        .route("/departments/tree", get(get_department_tree))
         .route(
             "/departments/{id}",
             get(get_department)
@@ -41,6 +42,129 @@ pub struct DepartmentPaginationParams {
     pub search: Option<String>,
     pub status: Option<String>,
     pub org_id: Option<Uuid>,
+}
+
+/// 部门树查询参数（树接口一次性返回全量，只允许按公司/状态过滤）。
+#[derive(Debug, Deserialize)]
+pub struct DepartmentTreeParams {
+    pub status: Option<String>,
+    pub org_id: Option<Uuid>,
+}
+
+/// GET /departments/tree —— 部门树。
+///
+/// 背景：erp 的 `/api/erp/hr/departments/tree` 一直是把请求原样代理到
+/// `/api/hrm/departments/tree`，而 HRM 侧只有 `/departments/{id}`，于是
+/// `tree` 被当成 UUID 解析直接 400（erp 侧再把失败吞成空数组）。
+/// 前端 `getDepartmentTree()` 要的是 `data: 节点数组（含 children）`，
+/// 所以这里在服务端一次性取全量部门后按 `parent_id` 组装。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["hrm:department:read"])),
+    path = "/departments/tree",
+    tag = "departments",
+    params(
+        ("status" = Option<String>, Query, description = "状态过滤"),
+        ("org_id" = Option<Uuid>, Query, description = "公司ID过滤"),
+    ),
+    responses(
+        (status = 200, description = "部门树", body = ApiResponse<serde_json::Value>),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
+pub async fn get_department_tree(
+    State(state): State<ApiState>,
+    headers: HeaderMap,
+    Extension(claims): Extension<Claims>,
+    Query(params): Query<DepartmentTreeParams>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("数据库事务上下文缺失");
+    };
+    match check_permission(&state.db, &claims, &ModulePermission::DepartmentRead).await {
+        Ok(_) => {}
+        Err(e) => return e,
+    }
+
+    // 请求事务内统一走 scope_with 复用 RLS 上下文（request-txn 门禁：禁止裸 txn 直用）
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::from(e)),
+    };
+
+    let status_filter = params.status.clone();
+    let org_id_filter = params.org_id;
+    let rows = sqlx::query_as::<_, Department>(only_own_schema_query!(
+        "hrm",
+        r#"
+        SELECT id, tenant_id, org_id,
+               CASE WHEN $3 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+               code, parent_id, manager_id, description, status, created_at, updated_at
+        FROM hrm.departments
+        WHERE ($1::text IS NULL OR status = $1)
+          AND ($2::uuid IS NULL OR org_id = $2)
+        ORDER BY created_at ASC
+        "#
+    ))
+    .bind(&status_filter)
+    .bind(org_id_filter)
+    .bind(Locale::from_headers(&headers).as_sql())
+    .fetch_all(&mut scope)
+    .await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!(error = %e, "部门树读作用域提交失败");
+        return ApiResponse::server_error(&format!("部门树读作用域提交失败: {e}"));
+    }
+
+    match rows {
+        Ok(departments) => {
+            let total = departments.len();
+            let tree = build_department_tree(departments);
+            ApiResponse::success(
+                serde_json::json!({ "items": tree, "total": total }),
+                "获取部门树成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("获取部门树失败: {}", e);
+            ApiResponse::from(TopemsError::Internal("获取部门树失败".to_string()))
+        }
+    }
+}
+
+/// 按 `parent_id` 组装树；找不到父节点的挂到根上（脏数据不至于丢失）。
+fn build_department_tree(departments: Vec<Department>) -> Vec<serde_json::Value> {
+    let ids: std::collections::HashSet<Uuid> = departments.iter().map(|d| d.id).collect();
+    let mut children: std::collections::HashMap<Option<Uuid>, Vec<Department>> =
+        std::collections::HashMap::new();
+    for dept in departments {
+        let key = dept.parent_id.filter(|p| ids.contains(p));
+        children.entry(key).or_default().push(dept);
+    }
+    fn assemble(
+        parent: Option<Uuid>,
+        children: &mut std::collections::HashMap<Option<Uuid>, Vec<Department>>,
+        depth: usize,
+    ) -> Vec<serde_json::Value> {
+        if depth > 32 {
+            return Vec::new();
+        }
+        let nodes = children.remove(&parent).unwrap_or_default();
+        nodes
+            .into_iter()
+            .map(|dept| {
+                let mut value = serde_json::to_value(&dept).unwrap_or(serde_json::Value::Null);
+                let kids = assemble(Some(dept.id), children, depth + 1);
+                if let Some(obj) = value.as_object_mut() {
+                    obj.insert("children".to_string(), serde_json::Value::Array(kids));
+                }
+                value
+            })
+            .collect()
+    }
+    assemble(None, &mut children, 0)
 }
 
 #[utoipa::path(

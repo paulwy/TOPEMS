@@ -798,7 +798,16 @@ pub fn create_routes() -> Router<AppState> {
         .route("/samples/{id}", get(master_data::get_sample))
         .route("/score", get(quality_v51::get_quality_score))
         .route("/trending", get(knowledge_v53::get_trending_items))
-        .route("/uoms", get(master_data::list_uoms))
+        .route(
+            "/uoms",
+            get(master_data::list_uoms).post(master_data::create_uom),
+        )
+        .route(
+            "/uoms/{id}",
+            get(master_data::get_uom)
+                .put(master_data::update_uom)
+                .delete(master_data::delete_uom),
+        )
         // 供应商权威主数据：list/get + create/patch/soft-delete（CRUD 闭环，写入 source_system='mdm'）
         .route(
             "/suppliers",

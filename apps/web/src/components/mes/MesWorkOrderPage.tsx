@@ -33,8 +33,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile, DateRange } from '@/components/ui';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { mesApi } from '@/api/mes';
 import type { WorkOrder as ApiWorkOrder } from '@/api/mes/types';
@@ -454,7 +454,9 @@ const MesWorkOrderPage: React.FC = () => {
           title: t('mes.work_order_page.k10'),
           subtitle: t('mes.work_order_page.subtitle'),
         }}
-        writePermission='mes:work_order:write'
+        // 后端 create/update/start/complete 一律要求 mes:write（ModulePermission::ProductionOrder*Write
+        // 均映射到 PermissionAction::Write），用细码会导致按钮可见而保存 403。
+        writePermission='mes:write'
         toolbar={
           <>
             <div className={css.il17}>
@@ -534,24 +536,28 @@ const MesWorkOrderPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order_page.stat_total')}
               value={stats.total}
               icon={Factory}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k26')}
               value={stats.inProgress}
               icon={Play}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k25')}
               value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('mes.work_order.k28')}
               value={stats.completed}
               icon={CheckCircle}
@@ -713,7 +719,7 @@ const MesWorkOrderPage: React.FC = () => {
 
             {/* 操作按钮 */}
             {selectedOrder.status === 'pending' &&
-              checkPermission('mes:production_order:start') && (
+              checkPermission('mes:write') && (
                 <div style={styles.footerRow}>
                   <Button
                     variant='primary'
@@ -733,7 +739,7 @@ const MesWorkOrderPage: React.FC = () => {
                 >
                   {t('mes.work_order_page.k6')}
                 </Button>
-                {checkPermission('mes:production_order:complete') && (
+                {checkPermission('mes:write') && (
                   <Button
                     variant='primary'
                     leftIcon={<CheckCircle size={16} />}

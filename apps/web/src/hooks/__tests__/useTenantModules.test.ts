@@ -10,8 +10,8 @@ import {
 const NOW = Date.parse('2026-11-06T12:00:00Z');
 
 describe('moduleTiers 业务域 tier 映射（批 13）', () => {
-  it('三级 tier 全部有域归属，且总数为 36', () => {
-    expect(Object.keys(DOMAIN_TIER_MAP).length).toBe(36);
+  it('三级 tier 全部有域归属，且总数为 35', () => {
+    expect(Object.keys(DOMAIN_TIER_MAP).length).toBe(35);
     expect(domainsOfTier('basic').length).toBeGreaterThan(0);
     expect(domainsOfTier('standard').length).toBeGreaterThan(0);
     expect(domainsOfTier('enterprise').length).toBeGreaterThan(0);
@@ -21,7 +21,7 @@ describe('moduleTiers 业务域 tier 映射（批 13）', () => {
       ...domainsOfTier('standard'),
       ...domainsOfTier('enterprise'),
     ];
-    expect(new Set(all).size).toBe(36);
+    expect(new Set(all).size).toBe(35);
   });
 
   it('核心业务域归 basic，集成/智能类归 enterprise', () => {

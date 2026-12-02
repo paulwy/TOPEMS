@@ -587,7 +587,7 @@ const BiPermissionPage = () => {
                     }}
                   >
                     <CheckCircle2
-                      sx={{ color: 'success.main' }}
+                      sx={{ color: 'success.700' }}
                       size={24}
                     />
                   </Box>
@@ -625,7 +625,7 @@ const BiPermissionPage = () => {
                     }}
                   >
                     <Users
-                      sx={{ color: 'warning.dark' }}
+                      sx={{ color: 'warning.700' }}
                       size={24}
                     />
                   </Box>
@@ -691,7 +691,10 @@ const BiPermissionPage = () => {
                     startAdornment: (
                       <Search
                         size={18}
-                        style={{ marginRight: 8, color: theme.palette.grey[400] }}
+                        style={{
+                          marginRight: 'var(--space-2)',
+                          color: theme.palette.text.secondary,
+                        }}
                       />
                     ),
                   },

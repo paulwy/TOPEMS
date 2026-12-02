@@ -6,6 +6,7 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { loadLimsInstrumentOptions } from '@/schemas/dynamicLoaders';
 
 const getMaintenanceTypeOptions = () => [
   { value: 'routine', label: i18n.t('lims.instrument_maintenance.k0') },
@@ -28,11 +29,11 @@ const renderBadge = (
     default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
   };
   const bgColorMap: Record<string, string> = {
-    primary: `var(--color-primary-lighter, ${designTokens.colors.primary['50']})`,
-    success: `var(--color-success-lighter, ${designTokens.colors.success['50']})`,
-    error: `var(--color-error-lighter, ${designTokens.colors.error[50]}`,
-    info: `var(--color-info-lighter, ${designTokens.colors.info[50]}`,
-    warning: `var(--color-warning-lighter, ${designTokens.colors.warning[50]}`,
+    primary: `var(--color-primary-lighter)`,
+    success: `var(--color-success-lighter)`,
+    error: `var(--color-error-lighter)`,
+    info: `var(--color-info-lighter)`,
+    warning: `var(--color-warning-lighter)`,
     default: `var(--color-action-hover, ${designTokens.colors.action.hover}`,
   };
   return React.createElement(
@@ -87,6 +88,14 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
     // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
     permissionResource: 'lims:instrument',
 
+    dynamicOptions: [
+      {
+        field: 'instrument_id',
+        queryKey: ['lims', 'instruments', 'forMaintenance'],
+        loader: loadLimsInstrumentOptions,
+      },
+    ],
+
     fields: [
       {
         name: 'maintenance_type',
@@ -99,7 +108,7 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
           options: MAINTENANCE_TYPE_OPTIONS,
         },
         listWidth: 120,
-        renderCell: (row: Record<string, unknown>) => {
+        renderCell: (row: Record<string, unknown>, _index: number) => {
           const type = String(row.maintenance_type || '');
           const label = getMaintenanceTypeLabels()[type] || type;
           const color = MAINTENANCE_TYPE_COLORS[type] || 'default';
@@ -117,8 +126,11 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
       {
         name: 'performed_by',
         label: i18n.t('lims.instrument_maintenance.k14'),
+        // 后端 performed_by 是 uuid（操作人），由服务端取当前登录用户，
+        // 表单不再让用户填姓名，否则必然 500（uuid 解析失败）
         type: 'text',
-        required: true,
+        hideInForm: true,
+        showInList: true,
         listWidth: 100,
       },
       {
@@ -140,7 +152,7 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
         label: i18n.t('lims.instrument_maintenance.k17'),
         type: 'number',
         listWidth: 110,
-        renderCell: (row: Record<string, unknown>) => {
+        renderCell: (row: Record<string, unknown>, _index: number) => {
           const cost = row.cost;
           if (cost === undefined || cost === null) return '-';
           return `¥${Number(cost).toFixed(2)}`;
@@ -149,7 +161,9 @@ export const getInstrumentMaintenanceSchema = (): EntitySchema => {
       {
         name: 'instrument_id',
         label: i18n.t('lims.instrument_maintenance.id_18'),
-        type: 'text',
+        // 原来是手填 UUID 的文本框，用户填不出合法值 → 后端
+        // `instrument_id: UUID parsing failed` 422
+        type: 'select',
         showInList: false,
         required: true,
       },

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import styles from './MasterSemanticSearchPage.module.css';
+import { formatNumber } from '@/utils/format';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Search, Share2, Tag } from 'lucide-react';
@@ -24,8 +25,9 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { semanticSearchApi } from '@/api/master/semanticSearch';
+import { semanticSearchApi } from '@/api/master-data/semanticSearch';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -60,31 +62,33 @@ const MasterSemanticSearchPage: React.FC = () => {
       }
     | undefined;
 
-  const { data: searchResp } = useQuery({
+  const searchResultQuery = useQuery({
     queryKey: ['master-sem-search', searchQuery],
     queryFn: () => semanticSearchApi.searchSemantic({ query: searchQuery, limit: 20 }),
     enabled: Boolean(searchQuery),
   });
   const results = useMemo(
     () =>
-      Array.isArray(searchResp?.data)
-        ? (searchResp.data as unknown as Record<string, unknown>[])
+      Array.isArray(searchResultQuery.data)
+        ? (searchResultQuery.data as unknown as Record<string, unknown>[])
         : [],
-    [searchResp]
+    [searchResultQuery]
   );
 
-  const { data: subgraphResp } = useQuery({
+  const subgraphQuery = useQuery({
     queryKey: ['master-sem-subgraph', subgraphCenter],
     queryFn: () => semanticSearchApi.getSubgraph({ center_id: subgraphCenter, depth: 2 }),
   });
+  const subgraphResp = subgraphQuery.data;
   const subgraph = subgraphResp?.data as
     { nodes?: Array<Record<string, unknown>>; edges?: Array<Record<string, unknown>> } | undefined;
 
-  const { data: tagsResp } = useQuery({
+  const tagsQuery = useQuery({
     queryKey: ['master-sem-tags', tagsEntity],
     queryFn: () => semanticSearchApi.getTagsForEntity('generic' as never, tagsEntity),
     enabled: Boolean(tagsEntity),
   });
+  const tagsResp = tagsQuery.data;
   const tags = useMemo(
     () =>
       Array.isArray(tagsResp?.data) ? (tagsResp.data as unknown as Record<string, unknown>[]) : [],
@@ -187,6 +191,9 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
+        {searchResultQuery.isError ? (
+          <ErrorState onRetry={() => void searchResultQuery.refetch()} />
+        ) : (
         <TableContainer>
           <Table size='small'>
             <TableHead>
@@ -207,7 +214,7 @@ const MasterSemanticSearchPage: React.FC = () => {
                   <TableCell>
                     <Chip
                       size='small'
-                      label={String(r.score ?? 0)}
+                      label={formatNumber(r.score, 0)}
                       color='info'
                     />
                   </TableCell>
@@ -216,6 +223,7 @@ const MasterSemanticSearchPage: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+        )}
       </Card>
     </Stack>
   );
@@ -250,32 +258,38 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        <Typography
-          variant='subtitle2'
-          sx={{ p: 2 }}
-        >
-          {t('master.semanticSearch.k17')}
-        </Typography>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.semanticSearch.k18')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k11')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {(!subgraph || !Array.isArray(subgraph.nodes) || subgraph.nodes.length === 0) &&
-                emptyRow(2)}
-              {subgraph?.nodes?.map((n, i) => (
-                <TableRow key={i}>
-                  <TableCell>{String(n.label)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(n.type)}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        {subgraphQuery.isError ? (
+          <ErrorState onRetry={() => void subgraphQuery.refetch()} />
+        ) : (
+          <>
+            <Typography
+              variant='subtitle2'
+              sx={{ p: 2 }}
+            >
+              {t('master.semanticSearch.k17')}
+            </Typography>
+            <TableContainer>
+              <Table size='small'>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>{t('master.semanticSearch.k18')}</TableCell>
+                    <TableCell>{t('master.semanticSearch.k11')}</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {(!subgraph || !Array.isArray(subgraph.nodes) || subgraph.nodes.length === 0) &&
+                    emptyRow(2)}
+                  {subgraph?.nodes?.map((n, i) => (
+                    <TableRow key={i}>
+                      <TableCell>{String(n.label)}</TableCell>
+                      <TableCell sx={cellStyle}>{String(n.type)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+          </>
+        )}
       </Card>
     </Stack>
   );
@@ -308,27 +322,31 @@ const MasterSemanticSearchPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
-        <TableContainer>
-          <Table size='small'>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t('master.semanticSearch.k22')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k23')}</TableCell>
-                <TableCell>{t('master.semanticSearch.k24')}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {tags.length === 0 && emptyRow(3)}
-              {tags.map((tg) => (
-                <TableRow key={String(tg.id)}>
-                  <TableCell>{String(tg.name)}</TableCell>
-                  <TableCell sx={cellStyle}>{String(tg.description || '-')}</TableCell>
-                  <TableCell>{String(tg.usage_count ?? 0)}</TableCell>
+        {tagsQuery.isError ? (
+          <ErrorState onRetry={() => void tagsQuery.refetch()} />
+        ) : (
+          <TableContainer>
+            <Table size='small'>
+              <TableHead>
+                <TableRow>
+                  <TableCell>{t('master.semanticSearch.k22')}</TableCell>
+                  <TableCell>{t('master.semanticSearch.k23')}</TableCell>
+                  <TableCell>{t('master.semanticSearch.k24')}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+              </TableHead>
+              <TableBody>
+                {tags.length === 0 && emptyRow(3)}
+                {tags.map((tg) => (
+                  <TableRow key={String(tg.id)}>
+                    <TableCell>{String(tg.name)}</TableCell>
+                    <TableCell sx={cellStyle}>{String(tg.description || '-')}</TableCell>
+                    <TableCell>{String(tg.usage_count ?? 0)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
       </Card>
     </Stack>
   );

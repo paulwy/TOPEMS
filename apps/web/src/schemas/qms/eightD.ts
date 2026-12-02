@@ -8,6 +8,7 @@
  *
  * 注意：本文件为纯 Schema 定义，不含 JSX。自定义渲染函数在 QmsEightDPage.tsx 中定义并注入。
  */
+import { parseEightDSection } from '@/lib/eightDSections';
 import type { EntitySchema } from '@/schema-dsl';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import type {
@@ -55,6 +56,8 @@ const teamMembersTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.eight_d.k11'),
   rowKeyField: 'id',
   minRows: 1,
+  sourceField: 'd1Team',
+  parse: (raw) => parseEightDSection(raw).rows,
 };
 // ============ D3 临时措施子表 ============
 const containmentActionsFields: NestedTableConfig['fields'] = [
@@ -93,6 +96,8 @@ const containmentActionsTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.eight_d.k20'),
   rowKeyField: 'id',
   minRows: 1,
+  sourceField: 'd3ContainmentAction',
+  parse: (raw) => parseEightDSection(raw).rows,
   validate: (rows) => {
     if (rows.length === 0) return i18n.t('qms.eight_d.k21');
     return null;
@@ -162,6 +167,8 @@ const rootCausesTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.eight_d.k35'),
   rowKeyField: 'id',
   minRows: 1,
+  sourceField: 'd4RootCause',
+  parse: (raw) => parseEightDSection(raw).rows,
 };
 // ============ D5 永久措施子表 ============
 const permanentActionsFields: NestedTableConfig['fields'] = [
@@ -201,6 +208,8 @@ const permanentActionsTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.eight_d.k45'),
   rowKeyField: 'id',
   minRows: 1,
+  sourceField: 'd5PermanentAction',
+  parse: (raw) => parseEightDSection(raw).rows,
   validate: (rows) => {
     if (rows.length === 0) return i18n.t('qms.eight_d.k46');
     return null;

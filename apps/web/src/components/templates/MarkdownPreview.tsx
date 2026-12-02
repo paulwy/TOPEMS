@@ -181,13 +181,19 @@ export default function MarkdownPreview({ content }: MarkdownPreviewProps) {
             </h3>
           ),
           ul: ({ children }) => (
-            <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem' }}>{children}</ul>
+            <ul style={{ margin: 'var(--space-2) 0', paddingLeft: 'var(--space-6)' }}>
+              {children}
+            </ul>
           ),
           ol: ({ children }) => (
-            <ol style={{ margin: '0.5rem 0', paddingLeft: '1.5rem' }}>{children}</ol>
+            <ol style={{ margin: 'var(--space-2) 0', paddingLeft: 'var(--space-6)' }}>
+              {children}
+            </ol>
           ),
-          li: ({ children }) => <li style={{ margin: '0.25rem 0' }}>{children}</li>,
-          p: ({ children }) => <p style={{ margin: '0.75rem 0', lineHeight: '1.8' }}>{children}</p>,
+          li: ({ children }) => <li style={{ margin: 'var(--space-1) 0' }}>{children}</li>,
+          p: ({ children }) => (
+            <p style={{ margin: 'var(--space-3) 0', lineHeight: '1.8' }}>{children}</p>
+          ),
           a: ({ href, children }) => (
             <a
               href={href}

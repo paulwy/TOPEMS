@@ -711,6 +711,30 @@ pub async fn start_investigation(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
+    let accident_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("事故 ID 不合法"),
+    };
+    // 之前直接 Uuid::parse_str(&id).unwrap_or_default() → 非法 id 变 nil，
+    // 且不校验事故存在，空体 {} 能落一条挂空事故的调查/复盘（脏数据）。
+    match sqlx::query_scalar::<_, i64>(
+        "SELECT 1::int8 FROM ehs.qa_ehs_accidents WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(accident_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::not_found("事故不存在"),
+        Err(e) => {
+            tracing::error!("校验事故存在失败: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    }
+    if req.team.as_ref().map(|t| t.is_empty()).unwrap_or(true) {
+        return ApiResponse::bad_request("调查组成员（team）不能为空");
+    }
     tracing::debug!("Starting investigation for accident {}: {:?}", id, req);
     let inv_id = uuid::Uuid::new_v4();
     let row = sqlx::query(
@@ -721,7 +745,7 @@ pub async fn start_investigation(
                      created_at AS created_at, updated_at AS updated_at, tenant_id::text AS tenant_id"#,
     )
     .bind(inv_id)
-    .bind(Uuid::parse_str(&id).unwrap_or_default())
+    .bind(accident_id)
     .bind(serde_json::to_string(&req.team).unwrap_or_else(|_| "null".into()))
     .bind(&req.findings)
     .bind(&req.root_cause)
@@ -1381,6 +1405,31 @@ pub async fn create_review(
             return ApiResponse::server_error("数据库事务不可用");
         }
     };
+    let accident_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("事故 ID 不合法"),
+    };
+    // 之前直接 Uuid::parse_str(&id).unwrap_or_default() → 非法 id 变 nil，
+    // 且不校验事故存在，空体 {} 能落一条挂空事故的调查/复盘（脏数据）。
+    match sqlx::query_scalar::<_, i64>(
+        "SELECT 1::int8 FROM ehs.qa_ehs_accidents WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(accident_id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::not_found("事故不存在"),
+        Err(e) => {
+            tracing::error!("校验事故存在失败: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    }
+    match req.summary.as_deref() {
+        Some(v) if !v.trim().is_empty() => {}
+        _ => return ApiResponse::bad_request("复盘结论（summary）不能为空"),
+    }
     tracing::debug!("Creating review for accident {}: {:?}", id, req);
     let rev_id = uuid::Uuid::new_v4();
     let row = sqlx::query(
@@ -1391,7 +1440,7 @@ pub async fn create_review(
                      reviewed_at AS reviewed_at, created_at AS created_at, tenant_id::text AS tenant_id"#,
     )
     .bind(rev_id)
-    .bind(Uuid::parse_str(&id).unwrap_or_default())
+    .bind(accident_id)
     .bind(&req.summary)
     .bind(serde_json::to_string(&req.lessons_learned).unwrap_or_else(|_| "null".into()))
     .bind(serde_json::to_string(&req.recommendations).unwrap_or_else(|_| "null".into()))
@@ -1433,6 +1482,13 @@ pub async fn create_review(
     )
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:read"])),
+    get,
+    path = "/incidents/{id}/actions",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_incident_actions(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1492,6 +1548,14 @@ pub async fn list_incident_actions(
     }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/incidents/{id}/actions",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_incident_action(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1550,6 +1614,14 @@ pub async fn create_incident_action(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    put,
+    path = "/incidents/{id}/actions/{action_id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_incident_action(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

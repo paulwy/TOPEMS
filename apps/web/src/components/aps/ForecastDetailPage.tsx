@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
-import { forecastApi } from '@/api/aps';
-import type { DemandForecast } from '@/api/aps/types';
+import { forecastApi } from '@/api/mes/aps';
+import type { DemandForecast } from '@/api/mes/aps/types';
 import { StatusBadge } from '@/components/aps/StatusBadge';
 import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';

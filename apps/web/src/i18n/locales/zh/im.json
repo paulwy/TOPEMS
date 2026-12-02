@@ -265,5 +265,21 @@
   "im.dashboard_page.k7": "私聊",
   "im.dashboard_page.k8": "单聊会话",
   "im.dashboard_page.k9": "成员总数",
-  "im.dashboard_page.k10": "全部房间成员数"
+  "im.dashboard_page.k10": "全部房间成员数",
+  "im.nav.im-chat": "聊天",
+  "im.nav.im-chat_desc": "会话列表与消息收发",
+  "im.chat_page.k0": "即时通讯",
+  "im.chat_page.k1": "会话列表与消息收发（后端 /im/rooms、/im/rooms/{id}/messages）",
+  "im.chat_page.k2": "会话",
+  "im.chat_page.k3": "暂无会话",
+  "im.chat_page.k4": "未命名会话",
+  "im.chat_page.k5": "请选择左侧会话",
+  "im.chat_page.k6": "还没有消息",
+  "im.chat_page.k7": "未知发送人",
+  "im.chat_page.k8": "输入消息，Enter 发送，Shift+Enter 换行",
+  "im.chat_page.k9": "会话加载失败",
+  "im.chat_page.k10": "{{count}} 条消息",
+  "im.chat_page.k11": "发送失败，请重试",
+  "im.chat_page.k12": "搜索会话",
+  "im.chat_page.k13": "没有匹配的会话"
 }

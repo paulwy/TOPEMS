@@ -63,7 +63,7 @@ const sampleFailovers = [
   },
 ];
 
-vi.mock('@/api/master/disasterRecovery', () => ({
+vi.mock('@/api/master-data/disasterRecovery', () => ({
   disasterRecoveryApi: {
     getRecoveryStatus: vi.fn(async () => ({ code: 0, data: sampleStatus })),
     listRecoveryPoints: vi.fn(async () => ({ code: 0, data: samplePoints })),

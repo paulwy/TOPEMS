@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 
 import QmsEightDRedesignPage from '@/components/qms/QmsEightDRedesignPage';
 
-vi.mock('@/components/redesign', () => {
+vi.mock('@/components/ui', () => {
   const Stub = () => <div data-testid='redesign-stub' />;
   return {
     Badge: Stub,

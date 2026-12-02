@@ -5,6 +5,7 @@ import { Box, Card, CardContent, Skeleton, Typography, Chip, Stack } from '@mui/
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import type { StatCard as StatCardType } from './types';
 import i18n from '@/i18n';
+import { semanticTileSx } from '@/theme/semanticTile';
 
 const colorMap: Record<string, string> = {
   primary: 'primary.main',
@@ -22,13 +23,15 @@ const sizeStyles = {
 };
 
 const MiniTrendChart: React.FC<{ data: number[]; color: string }> = ({ data, color }) => {
-  const max = Math.max(...data);
-  const min = Math.min(...data);
+  if (!data || data.length === 0) return null;
+  const safeData = data.map((v) => Number(v) || 0);
+  const max = Math.max(...safeData);
+  const min = Math.min(...safeData);
   const range = max - min || 1;
-  const points = data
+  const points = safeData
     .map((value, index) => {
-      const x = (index / (data.length - 1)) * 100;
-      const y = 100 - ((value - min) / range) * 100;
+      const x = (index / Math.max(safeData.length - 1, 1)) * 100;
+      const y = Math.min(100, Math.max(0, 100 - ((value - min) / range) * 100));
       return `${x},${y}`;
     })
     .join(' ');
@@ -71,6 +74,9 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
 }) => {
   const bgColor = colorMap[color] || colorMap.primary;
   const currentSize = sizeStyles[size];
+  // 进度百分比钳制在 0–100，避免后端/计算异常传入负值或超 100 导致非法宽度
+  const safeProgress =
+    progress === undefined ? undefined : Math.min(100, Math.max(0, Number(progress) || 0));
 
   return (
     <Card
@@ -106,8 +112,11 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                       sx={{
                         height: 20,
                         fontSize: designTokens.typography.fontSize.scale['0.65rem'],
-                        bgcolor: tag.color || `${bgColor}20`,
-                        color: tag.color || bgColor,
+                        // `${bgColor}20` 这种字符串拼 alpha 对 'success.dark' 之类是非法值，
+                        // 会被整条丢弃；改用语义软底瓦片，两种模式下都算得出对比度
+                        ...(tag.color
+                          ? { bgcolor: 'action.hover', color: tag.color }
+                          : semanticTileSx(color, 0.12)),
                       }}
                     />
                   ))}
@@ -191,7 +200,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                         variant='caption'
                         color='text.secondary'
                       >
-                        {progress}%
+                        {safeProgress}%
                       </Typography>
                     </Box>
                     <Box
@@ -205,7 +214,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                     >
                       <Box
                         sx={{
-                          width: `${progress}%`,
+                          width: `${safeProgress}%`,
                           height: '100%',
                           bgcolor: bgColor,
                           ...(customGradient
@@ -231,7 +240,7 @@ export const StatCardComponent: React.FC<StatCardType & { loading?: boolean }> =
                       background: customGradient,
                       color: 'common.white',
                     }
-                  : { bgcolor: `${bgColor}15`, color: bgColor }),
+                  : semanticTileSx(color, 0.14)),
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

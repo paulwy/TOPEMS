@@ -210,6 +210,9 @@ pub enum EventType {
     // 合并类型：created/updated/deleted 统一为 upsert/delete 两种 op；
     // 幂等键 = (tenant_id, entity_type, entity_id)，消费端 UPSERT/DELETE 天然幂等。
     SearchableEntityChanged,
+
+    // IM 即时消息事件（D3/W4-IM）：单类型 + op，sent/updated/deleted/read 复用同一事件族。
+    ImMessageEvent,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -298,6 +301,33 @@ pub struct SearchableEntityChangedPayload {
     pub credit_rating: Option<String>,
     /// 源行 updated_at（投影排序/乱序收敛参考）
     pub source_updated_at: Option<DateTime<Utc>>,
+}
+
+// --- IM Events（D3/W4-IM） ---
+
+/// IM 即时消息事件 Payload（单类型 + op，一步到位覆盖收发/编辑/删除/已读）。
+///
+/// 订阅与扇出按 `room_id` 落到房间频道 `im:room:{room_id}`；事件不带成员名单，
+/// 鉴权在 WS 网关订阅阶段闭环。`op=read` 时 `reader_id` 为阅读人，其余 op 为空。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImMessageEventPayload {
+    /// 租户上下文：消费端 `require_event_tenant` 必须把 nil 判为拒收。
+    /// `serde(default)` 仅兼容改动前流/DLQ 里的旧消息（反序列化为 nil）。
+    #[serde(default)]
+    pub tenant_id: Option<Uuid>,
+    /// 操作："sent" | "updated" | "deleted" | "read"
+    pub op: String,
+    /// 房间 ID（频道 `im:room:{room_id}`）
+    pub room_id: Uuid,
+    /// 消息 ID（前端/事件幂等键）
+    pub message_id: Uuid,
+    pub sender_id: Option<Uuid>,
+    pub sender_name: Option<String>,
+    pub content: String,
+    pub message_type: String,
+    pub created_at: DateTime<Utc>,
+    /// `op=read` 时的阅读人；其余 op 为空
+    pub reader_id: Option<Uuid>,
 }
 
 // --- HRM Events ---
@@ -2131,5 +2161,53 @@ mod tests {
             serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back.company_id, Some(company_id));
         assert_eq!(back.entity_id, entity_id);
+    }
+
+    #[test]
+    fn im_message_event_payload_roundtrip() {
+        let tenant_id = Uuid::new_v4();
+        let room_id = Uuid::new_v4();
+        let message_id = Uuid::new_v4();
+        let sender_id = Uuid::new_v4();
+        let p = ImMessageEventPayload {
+            tenant_id: Some(tenant_id),
+            op: "sent".into(),
+            room_id,
+            message_id,
+            sender_id: Some(sender_id),
+            sender_name: Some("Alice".into()),
+            content: "hello".into(),
+            message_type: "text".into(),
+            created_at: Utc::now(),
+            reader_id: None,
+        };
+        let json = serde_json::to_string(&p).unwrap();
+        let back: ImMessageEventPayload = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.op, "sent");
+        assert_eq!(back.room_id, room_id);
+        assert_eq!(back.message_id, message_id);
+        assert_eq!(back.sender_name.as_deref(), Some("Alice"));
+        assert_eq!(back.reader_id, None);
+    }
+
+    #[test]
+    fn im_message_read_payload_carries_reader() {
+        let reader_id = Uuid::new_v4();
+        let p = ImMessageEventPayload {
+            tenant_id: Some(Uuid::new_v4()),
+            op: "read".into(),
+            room_id: Uuid::new_v4(),
+            message_id: Uuid::new_v4(),
+            sender_id: None,
+            sender_name: None,
+            content: String::new(),
+            message_type: "text".into(),
+            created_at: Utc::now(),
+            reader_id: Some(reader_id),
+        };
+        let back: ImMessageEventPayload =
+            serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.op, "read");
+        assert_eq!(back.reader_id, Some(reader_id));
     }
 }

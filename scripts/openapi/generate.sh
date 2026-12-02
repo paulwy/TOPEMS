@@ -111,7 +111,9 @@ EXTRACT=false
 
 # --extract 模式下通过 cargo test extract_openapi_spec 提取 spec 的服务列表。
 # 这些服务已在源码中实现了 extract_openapi_spec 测试（将 spec 写到 /tmp/topems-<svc>-openapi.json）。
-EXTRACT_SERVICES=("finance" "hrm" "mes" "master-data" "qms" "unified-core" "wms" "feedback" "ehs" "crm" "integration" "portal" "analytics" "ai" "erp" "gis" "lims" "mobile" "pm" "pdm" "scm" "srm" "rd" "billing" "communication" "monitor" "search" "ticket" "plugin-registry")
+# 2026-12-01：移除 feedback / billing——`topems-feedback`、`topems-billing` 两个包已不存在
+# （`cargo metadata` 校验：42 个包，这两个 MISSING），留着只会每次白等两次 cargo 失败。
+EXTRACT_SERVICES=("finance" "hrm" "mes" "master-data" "qms" "unified-core" "wms" "ehs" "crm" "integration" "portal" "analytics" "ai" "erp" "gis" "lims" "mobile" "pm" "pdm" "scm" "srm" "rd" "communication" "monitor" "search" "ticket" "plugin-registry")
 # [V2026.08 已移除] lowcode（原在 EXTRACT_SERVICES 中）
 
 print_help() {
@@ -217,12 +219,14 @@ extract_specs() {
     local workspace_spec="${ROOT_DIR}/tmp/openapi/${pkg}.json"
     rm -f "${spec_file}" "${workspace_spec}" 2>/dev/null || true
 
+    # 2026-12-01：先试 tests/openapi_extract.rs（27 个服务都在这里），再回退 --bin。
+    # 反过来会让每个服务白跑一次 `--bin`——实测 rc=0、跑 0 个测试、不产 spec。
     local test_ok=false
-    if cargo test -p "${pkg}" --bin "${pkg}" extract_openapi_spec -- --nocapture >/dev/null 2>&1; then
+    if cargo test -p "${pkg}" --test openapi_extract extract_openapi_spec -- --nocapture >/dev/null 2>&1; then
       test_ok=true
     fi
     if [[ ! -f "${spec_file}" && ! -f "${workspace_spec}" ]]; then
-      if cargo test -p "${pkg}" --test openapi_extract extract_openapi_spec -- --nocapture >/dev/null 2>&1; then
+      if cargo test -p "${pkg}" --bin "${pkg}" extract_openapi_spec -- --nocapture >/dev/null 2>&1; then
         test_ok=true
       fi
     fi
@@ -262,6 +266,18 @@ print(f'{paths}|{schemas}')
   if [[ ${extract_ok} -eq 0 ]]; then
     log_error "无成功提取的 spec，终止聚合"
     exit 1
+  fi
+
+  # 2026-12-01：部分失败默认终止。此前只有「全失败」才 exit，缺服务的聚合会照常
+  # 生成 d.ts 并报「类型已生成」——静默降级比失败更难查。
+  if [[ ${extract_fail} -gt 0 ]]; then
+    if [[ "${TOPEMS_ALLOW_PARTIAL_EXTRACT:-0}" == "1" ]]; then
+      log_warn "提取失败 ${extract_fail} 个服务，按 TOPEMS_ALLOW_PARTIAL_EXTRACT=1 继续"
+    else
+      log_error "提取失败 ${extract_fail} 个服务，终止（避免生成缺服务的聚合与类型）"
+      log_error "确认可接受时用 TOPEMS_ALLOW_PARTIAL_EXTRACT=1 重跑"
+      exit 1
+    fi
   fi
 
   # 调用 aggregate.py 聚合 /tmp/topems-*-openapi.json
@@ -306,7 +322,10 @@ except ImportError:
     elif ! command -v node >/dev/null 2>&1; then
       log_warn "未找到 node，跳过类型生成。"
     else
-      if node "${GEN_TYPES_SCRIPT}" --aggregated; then
+      # 显式传 --input：--aggregated 固定读 docs/api/openapi-aggregated.json，
+      # 用 --output-dir 时读不到聚合产物。--output 显式化，避免依赖脚本默认值。
+      if node "${GEN_TYPES_SCRIPT}" --input "${OUTPUT_DIR}/openapi-aggregated.json" \
+        --output "${ROOT_DIR}/packages/shared-types/src/generated"; then
         log_success "TypeScript 类型已生成"
       else
         log_warn "类型生成失败（聚合产物已保留，可稍后单独运行 node ${GEN_TYPES_SCRIPT})"

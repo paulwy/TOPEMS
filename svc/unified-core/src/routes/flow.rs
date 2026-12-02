@@ -59,6 +59,7 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::task::high_priority_tasks),
         )
         .route("/tasks/overdue", get(modules::flow::task::overdue_tasks))
+        .route("/tasks/due-soon", get(modules::flow::task::due_soon_tasks))
         .route("/tasks/{id}", get(modules::flow::task::get_task))
         .route("/workflows", get(modules::flow::workflow::list_workflows))
         .route(
@@ -115,18 +116,6 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::monitor::get_monitor_statistics),
         )
         .route(
-            "/monitor/analysis",
-            get(modules::flow::monitor::get_workflow_analysis),
-        )
-        .route(
-            "/monitor/analysis/nodes",
-            get(modules::flow::monitor::get_node_statistics),
-        )
-        .route(
-            "/monitor/analysis/bottleneck",
-            get(modules::flow::monitor::get_bottleneck_analysis),
-        )
-        .route(
             "/monitor/analysis/efficiency",
             get(modules::flow::monitor::get_efficiency_analysis),
         )
@@ -153,7 +142,11 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::monitor::get_logs_by_workflow),
         )
         .route(
-            "/monitor/logs/node/{id}",
+            // handler 取 `Path<(Uuid, String)>`，路由必须给两段。此前只注册一段
+            // `/node/{id}`，axum 匹配后参数个数不符直接 500「Wrong number of
+            // path arguments」，而前端调用的是两段路径（monitor.ts:122）→ 404。
+            // 两侧都拿不到数据，属接口全程不可用。
+            "/monitor/logs/node/{workflow_id}/{node_id}",
             get(modules::flow::monitor::get_logs_by_node),
         )
         .route(
@@ -371,7 +364,6 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/monitor/analysis/departments",
             get(modules::flow::monitor::get_department_stats),
         )
-        .route("/monitor/logs/node/{id}/{sub}", get(stub_list))
         .route(
             "/monitor/sla-compliance",
             get(modules::flow::monitor::get_sla_compliance),
@@ -579,7 +571,8 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
         .route("/templates", post(modules::flow::template::create_template))
         .route(
             "/templates/{id}",
-            put(modules::flow::template::update_template),
+            put(modules::flow::template::update_template)
+                .delete(modules::flow::template::delete_template),
         )
         .route(
             "/templates/{id}/copy",

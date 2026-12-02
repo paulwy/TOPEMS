@@ -21,7 +21,7 @@ pub struct VoucherTemplate {
     pub status: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
-    pub created_by: Option<String>,
+    pub created_by: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, sqlx::FromRow, utoipa::ToSchema)]
@@ -218,6 +218,9 @@ impl FinanceService {
     ) -> Result<VoucherTemplateResponse, TopemsError> {
         let id = Uuid::new_v4();
         let now = Utc::now();
+        // created_by 列是 uuid，而调用方一直传的是 username（claims.username）：
+        // 能解析成 uuid 就记真值，否则记 NULL——比把 username 硬塞进 uuid 列、整个创建 500 要好。
+        let created_by_uuid: Option<Uuid> = Uuid::parse_str(created_by.trim()).ok();
         let mut scope = self.write_scope(txn).await?;
 
         let template: VoucherTemplate = sqlx::query_as(only_own_schema_query!(
@@ -227,7 +230,7 @@ impl FinanceService {
                 (id, tenant_id, name, description, voucher_type, 
                  default_debit_account, default_credit_account, is_default, 
                  status, created_at, updated_at, created_by)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, false, 'active', $8, $8, $9)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, false, 'active', $8, $8, $9::uuid)
             RETURNING *
             "#
         ))
@@ -239,7 +242,7 @@ impl FinanceService {
         .bind(&req.default_debit_account)
         .bind(&req.default_credit_account)
         .bind(now)
-        .bind(created_by)
+        .bind(created_by_uuid)
         .fetch_one(&mut scope)
         .await?;
 
@@ -569,7 +572,7 @@ mod tests {
             status: "active".into(),
             created_at: now(),
             updated_at: now(),
-            created_by: Some("u".into()),
+            created_by: Some(uid()),
         };
         roundtrip(&full);
 

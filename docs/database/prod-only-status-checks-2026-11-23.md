@@ -37,7 +37,7 @@ where conrelid in ('erp.sales_orders'::regclass, 'erp.purchase_orders'::regclass
   and conname in ('sales_orders_status_check','purchase_orders_status_check');
 ```
 
-证据冲突：本清单原登记两条为生产 `NOT VALID`；`docs/quality/erp-sales-order-status-canonical-2026-11-22.md`
+证据冲突：本清单原登记两条为生产 `NOT VALID`；`docs/audit/2026-11/erp-sales-order-status-canonical-2026-11-22.md`
 的「数据现状」称生产快照 0 行且无此 CHECK。两者只能以生产只读复核为准，复核前不改变本处置。
 
 ### 按 schema
@@ -278,7 +278,7 @@ where conrelid in ('erp.sales_orders'::regclass, 'erp.purchase_orders'::regclass
   `ck_budgets_status_lifecycle_standard`（五态，validated）+
   `ck_budgets_exhausted_requires_depleted_budget`（`exhausted` ⇒ `remaining_amount <= 0`，validated）；
   参考库已复现、目录已收录（33 → 35 条），故按「回迁一条删一条」从本清单移除，移除后读数 418 条。
-  B253 的「419」为 B251 移除前口径，不另行改写历史读数。证据 `docs/quality/finance-budget-status-guard-2026-11-24.md`。
+  B253 的「419」为 B251 移除前口径，不另行改写历史读数。证据 `docs/audit/2026-11/finance-budget-status-guard-2026-11-24.md`。
 
 ## 与 P7 线下策略回迁合并排期（2026-11-24，仅方案，未执行）
 

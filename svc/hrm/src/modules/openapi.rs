@@ -18,12 +18,20 @@ use utoipa::OpenApi;
 #[derive(OpenApi)]
 #[openapi(
     paths(
+        crate::modules::performance::create_review,
+        crate::modules::performance::update_review,
+        crate::modules::performance::delete_review,
+        crate::modules::performance::create_goal,
+        crate::modules::performance::update_goal,
+        crate::modules::performance::delete_goal,
+        crate::modules::payroll::create_payroll_detail,
         crate::modules::employee::list_employees,
         crate::modules::employee::create_employee,
         crate::modules::employee::get_employee,
         crate::modules::employee::update_employee,
         crate::modules::employee::delete_employee,
         crate::modules::department::list_departments,
+        crate::modules::department::get_department_tree,
         crate::modules::department::create_department,
         crate::modules::department::get_department,
         crate::modules::department::update_department,
@@ -126,7 +134,43 @@ use utoipa::OpenApi;
         crate::modules::setup::complete_initialization,
         crate::modules::hrm_plugin::get_plugin_info,
         crate::modules::hrm_plugin::plugin_health_check,
-        crate::modules::health::health_check),
+        crate::modules::health::health_check,
+        crate::modules::attendance::list_attendance_records,
+        crate::modules::attendance::get_attendance_stats,
+        crate::modules::recruitment::create_job_opening,
+        crate::modules::recruitment::update_job_opening,
+        crate::modules::recruitment::delete_job_opening,
+        crate::modules::recruitment::create_candidate,
+        crate::modules::recruitment::update_candidate,
+        crate::modules::recruitment::delete_candidate,
+        crate::modules::recruitment::create_interview,
+        crate::modules::recruitment::update_interview,
+        crate::modules::recruitment::delete_interview,
+        crate::modules::training::create_plan,
+        crate::modules::training::update_plan,
+        crate::modules::training::delete_plan,
+        crate::modules::training::create_course,
+        crate::modules::training::update_course,
+        crate::modules::training::delete_course,
+        crate::modules::training::create_record,
+        crate::modules::training::update_record,
+        crate::modules::training::delete_record,
+        crate::modules::training::activate_plan,
+        crate::modules::training::deactivate_plan,
+        crate::modules::training::complete_record,
+        crate::modules::contract::list_expiring_tail,
+        crate::modules::contract::update_renewal,
+        crate::modules::contract::delete_renewal,
+        crate::modules::settings::update_settings,
+        crate::modules::dashboard::get_dashboard,
+        crate::modules::payroll::create_payroll_run,
+        crate::modules::payroll::delete_payroll_run,
+            _doc_hrm_roles_list,
+        _doc_hrm_roles_create,
+        _doc_hrm_roles_get,
+        _doc_hrm_roles_update,
+        _doc_hrm_roles_delete,
+),
     components(
         schemas(
             Employee,
@@ -206,6 +250,60 @@ use utoipa::OpenApi;
     )
 )]
 pub struct ApiDoc;
+
+
+// ==================== /roles 文档补齐（2026-12-02）====================
+// roles 路由已挂、handler 无注解；实现为「待上游支持」的轻量兜底（空列表 / 200+内层404）。
+// 路径与方法都是对外契约，补文档并如实描述行为。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "get /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_list() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles",
+    tag = "roles",
+    responses((status = 200, description = "post /api/hrm/roles（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_create() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_get() {}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_update() {}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/hrm/roles/{id}",
+    tag = "roles",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/hrm/roles/{id}（待上游支持，返回兜底结构）"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_hrm_roles_delete() {}
 
 #[cfg(test)]
 mod tests {

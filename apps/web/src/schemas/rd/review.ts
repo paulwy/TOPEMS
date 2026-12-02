@@ -3,6 +3,7 @@ import { Box, Chip, Typography } from '@mui/material';
 import { FileText, User, Clock } from 'lucide-react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadRdProjectOptions } from '@/schemas/dynamicLoaders';
 
 /**
  * 批 38：评审页数据源从 rd.builds 切换为 rs.formulas。
@@ -43,6 +44,15 @@ export const reviewSchema: EntitySchema = {
   // 批 38：评审页读 rs.formulas，权限落在 rd:formula
   permissionResource: 'rd:formula',
 
+  // 外键改为真实下拉（此前是手填 UUID）
+  dynamicOptions: [
+    {
+      field: 'project_id',
+      queryKey: ['rd', 'projects', 'forReview'],
+      loader: loadRdProjectOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'name',
@@ -50,7 +60,7 @@ export const reviewSchema: EntitySchema = {
       type: 'text',
       required: true,
       listWidth: 220,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const name = String(row.name ?? '');
         const version = row.version ? ` · v${String(row.version)}` : '';
         return React.createElement(
@@ -69,8 +79,10 @@ export const reviewSchema: EntitySchema = {
       name: 'code',
       label: i18n.t('rd.review.k35'),
       type: 'text',
+      // 后端 CreateFormulaRequest 的 code 是必填 String，留空必 422 missing field
+      required: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => String(row.code ?? '-'),
+      renderCell: (row: Record<string, unknown>, _index: number) => String(row.code ?? '-'),
     },
     {
       name: 'approval_status',
@@ -86,7 +98,7 @@ export const reviewSchema: EntitySchema = {
         ],
       },
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const raw = String(row.approval_status ?? '').toLowerCase();
         const key = raw || 'none';
         const label = getApprovalStatusLabelMap()[key] || raw || '-';
@@ -99,7 +111,7 @@ export const reviewSchema: EntitySchema = {
       label: i18n.t('rd.review.k7'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.approved_by ? String(row.approved_by) : i18n.t('rd.review.k8');
         return React.createElement(
           Box,
@@ -114,7 +126,7 @@ export const reviewSchema: EntitySchema = {
       label: i18n.t('rd.review.k15'),
       type: 'datetime',
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.approved_at ?? row.created_at;
         if (!val) return '-';
         return React.createElement(
@@ -128,7 +140,7 @@ export const reviewSchema: EntitySchema = {
     {
       name: 'project_id',
       label: i18n.t('rd.review.id_17'),
-      type: 'text',
+      type: 'select',
       required: true,
       showInList: false,
     },
@@ -178,5 +190,7 @@ export const reviewSchema: EntitySchema = {
   editTitle: i18n.t('rd.review.k33'),
   detailTitle: i18n.t('rd.review.k34'),
 
-  actions: ['create', 'detail'],
+  // 评审页是只读评审视图：adapter 的 create/update/delete 一律抛错（批 38 设计），
+  // 此前仍渲染“新建”按钮等于给用户一个必失败入口；新建配方走 /rd/formula。
+  actions: ['detail'],
 };

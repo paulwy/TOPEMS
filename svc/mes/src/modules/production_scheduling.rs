@@ -121,11 +121,42 @@ pub struct ListProductionSchedulesResponse {
     pub page_size: i64,
 }
 
+/// 前端下拉框一律提交字符串，priority 需同时吃 "5" 与 5
+fn de_opt_i32_flexible<'de, D>(d: D) -> Result<Option<i32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw {
+        Num(i64),
+        Text(String),
+    }
+    let raw = Option::<Raw>::deserialize(d)?;
+    match raw {
+        None => Ok(None),
+        Some(Raw::Num(n)) => i32::try_from(n)
+            .map(Some)
+            .map_err(|_| serde::de::Error::custom("quantity out of range")),
+        Some(Raw::Text(s)) => {
+            let t = s.trim();
+            if t.is_empty() {
+                Ok(None)
+            } else {
+                t.parse::<i32>().map(Some).map_err(serde::de::Error::custom)
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct CreateProductionScheduleRequest {
     pub order_id: Option<Uuid>,
     pub product_id: Option<Uuid>,
+    /// 缺省时从关联生产订单反查（前端排程表单只选订单与数量）
+    #[serde(default)]
     pub product_name: String,
+    #[serde(default)]
     pub product_code: String,
     pub quantity: f64,
     pub work_station_id: Option<Uuid>,
@@ -133,6 +164,7 @@ pub struct CreateProductionScheduleRequest {
     pub process_id: Option<Uuid>,
     pub planned_start_time: Option<DateTime<Utc>>,
     pub planned_end_time: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "de_opt_i32_flexible")]
     pub priority: Option<i32>,
     pub sequence: Option<i32>,
     pub notes: Option<String>,
@@ -145,6 +177,7 @@ pub struct UpdateProductionScheduleRequest {
     pub process_id: Option<Uuid>,
     pub planned_start_time: Option<DateTime<Utc>>,
     pub planned_end_time: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "de_opt_i32_flexible")]
     pub priority: Option<i32>,
     pub sequence: Option<i32>,
     pub status: Option<String>,
@@ -506,7 +539,8 @@ pub async fn create_production_schedule(
         rand::random::<u16>() % 10000
     );
 
-    let order_no = if let Some(order_id) = req.order_id {
+    // 订单号仍走既有宏查询（离线缓存已存在，避免牵动 .sqlx 重刷）
+    let order_no_flat = if let Some(order_id) = req.order_id {
         let order = sqlx::query!(
             r#"SELECT order_number AS order_no FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
             order_id,
@@ -520,9 +554,41 @@ pub async fn create_production_schedule(
     } else {
         None
     };
-
-    let order_no_flat = order_no;
     let order_no_arg = order_no_flat;
+
+    // 产品信息兜底：非宏查询，无需更新 sqlx 离线缓存
+    let order_product = if let Some(order_id) = req.order_id {
+        sqlx::query_as::<_, (String, Option<String>)>(
+            r#"SELECT product_name, product_code FROM mes.production_orders WHERE id = $1 AND tenant_id = $2::uuid"#,
+        )
+        .bind(order_id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await
+        .ok()
+        .flatten()
+    } else {
+        None
+    };
+    let product_name = if req.product_name.trim().is_empty() {
+        order_product
+            .as_ref()
+            .map(|o| o.0.clone())
+            .unwrap_or_default()
+    } else {
+        req.product_name.clone()
+    };
+    let product_code = if req.product_code.trim().is_empty() {
+        order_product
+            .as_ref()
+            .and_then(|o| o.1.clone())
+            .unwrap_or_default()
+    } else {
+        req.product_code.clone()
+    };
+    if product_name.trim().is_empty() {
+        return ApiResponse::bad_request("产品名称不能为空：请选择生产订单，或填写产品名称");
+    }
     let result = sqlx::query!(
         r#"
         INSERT INTO mes.production_schedules (
@@ -543,8 +609,8 @@ pub async fn create_production_schedule(
         schedule_no,
         req.order_id,
         order_no_arg.unwrap_or_default(),        req.product_id,
-        req.product_name,
-        req.product_code,
+        product_name,
+        product_code,
         BigDecimal::from_str(&req.quantity.to_string()).unwrap_or_default(),
         req.work_station_id,
         req.equipment_id,

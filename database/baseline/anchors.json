@@ -22,14 +22,15 @@
       "schema_file": "prod_schema_20261117235500.sql.gz",
       "ledger_file": "prod_ledger_20261117235500.sql",
       "schema_sha256": "6e6c67938809c7bd464f82b5e2b2004c98273d96f75f29930a3647aca6cbb493",
-      "ledger_sha256": "164519ff57a8b4edfc7705ce6d8bc69d54ad5ba1b9cb0d30bd300d8f04458196",
+      "ledger_sha256": "80eb90f61a56255032d4205354067ff800aa7630c8627b89f561e51e9b9f825f",
       "table_count": 1345,
-      "ledger_rows": 704,
+      "ledger_rows": 730,
       "data_file": "baseline_20261117235500_data.sql.gz",
       "data_sha256": "ab4919f101205feade9352807db347c64f245510daa71fb99ee8a68646fecef5",
       "data_table_count": 10,
       "data_rows": 4740,
-      "migrations_manifest": "migrations_at_anchor.json"
+      "migrations_manifest": "migrations_at_anchor.json",
+      "ledger_note": "2026-12-01 补记 prod 后补登记的 26 条 implicit_applied（704→730），详见 ledger 文件头"
     }
   ]
 }

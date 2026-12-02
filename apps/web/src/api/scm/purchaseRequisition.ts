@@ -5,7 +5,27 @@ import type {
   CreatePurchaseRequisitionRequest,
   UpdatePurchaseRequisitionRequest,
   PurchaseRequisitionQueryParams,
+  PurchaseRequisitionItemInput,
+  PurchaseRequisitionItemMutationResult,
+  PurchaseRequisitionItemDeleteResult,
+  PurchaseRequisitionItemsResult,
 } from './types';
+
+/** 转单生成的采购订单摘要（后端返回 created=false 表示幂等命中既有单） */
+export interface ConvertedPurchaseOrderSummary {
+  id: string;
+  po_no: string;
+  status: string;
+  total_amount?: number | null;
+  supplier_id?: string | null;
+  requisition_id?: string | null;
+}
+
+export interface ConvertRequisitionToOrderResult {
+  created: boolean;
+  order: ConvertedPurchaseOrderSummary;
+  requisition: PurchaseRequisition;
+}
 
 export const purchaseRequisitionApi = {
   list: async (
@@ -51,7 +71,33 @@ export const purchaseRequisitionApi = {
     return apiClient.scm.post(`/purchase-requisitions/${id}/cancel`, { remarks });
   },
 
-  convertToOrder: async (id: string): Promise<ApiResponse<PurchaseRequisition>> => {
+  convertToOrder: async (id: string): Promise<ApiResponse<ConvertRequisitionToOrderResult>> => {
     return apiClient.scm.post(`/purchase-requisitions/${id}/convert-to-order`);
+  },
+
+  listItems: async (id: string): Promise<ApiResponse<PurchaseRequisitionItemsResult>> => {
+    return apiClient.scm.get(`/purchase-requisitions/${id}/items`);
+  },
+
+  createItem: async (
+    id: string,
+    data: PurchaseRequisitionItemInput
+  ): Promise<ApiResponse<PurchaseRequisitionItemMutationResult>> => {
+    return apiClient.scm.post(`/purchase-requisitions/${id}/items`, data);
+  },
+
+  updateItem: async (
+    id: string,
+    itemId: string,
+    data: PurchaseRequisitionItemInput
+  ): Promise<ApiResponse<PurchaseRequisitionItemMutationResult>> => {
+    return apiClient.scm.put(`/purchase-requisitions/${id}/items/${itemId}`, data);
+  },
+
+  deleteItem: async (
+    id: string,
+    itemId: string
+  ): Promise<ApiResponse<PurchaseRequisitionItemDeleteResult>> => {
+    return apiClient.scm.delete(`/purchase-requisitions/${id}/items/${itemId}`);
   },
 };

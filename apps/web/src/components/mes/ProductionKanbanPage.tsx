@@ -24,6 +24,7 @@ import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { mesApi } from '@/api/mes';
 import type { ProductionKanbanData } from '@/api/mes';
 import { LoadingSpinner } from '@topems/shared-components';
+import { formatNumber } from '@/utils/format';
 import {
   Factory,
   Package,
@@ -121,13 +122,13 @@ const ProductionKanbanPage: React.FC = () => {
     },
     {
       title: i18n.t('mes.production_kanban_page.stat_pass_rate'),
-      value: `${summary.pass_rate.toFixed(2)}%`,
+      value: `${formatNumber(summary.pass_rate, 2)}%`,
       icon: <TrendingUp size={24} />,
       color: 'secondary',
     },
     {
       title: i18n.t('mes.production_kanban_page.stat_oee'),
-      value: `${summary.oee.toFixed(2)}%`,
+      value: `${formatNumber(summary.oee, 2)}%`,
       icon: <Gauge size={24} />,
       color: 'secondary',
     },
@@ -209,9 +210,9 @@ const ProductionKanbanPage: React.FC = () => {
                             sx={{
                               bgcolor:
                                 order.status === 'completed'
-                                  ? 'success.lighter'
+                                  ? 'success.50'
                                   : order.status === 'in_progress'
-                                    ? 'primary.lighter'
+                                    ? 'primary.50'
                                     : 'grey.100',
                               color:
                                 order.status === 'completed'
@@ -381,7 +382,7 @@ const ProductionKanbanPage: React.FC = () => {
                           <TableCell align='right'>{item.total_quantity}</TableCell>
                           <TableCell
                             align='right'
-                            sx={{ color: 'success.main' }}
+                            sx={{ color: 'success.700' }}
                           >
                             {item.good_quantity}
                           </TableCell>
@@ -392,10 +393,10 @@ const ProductionKanbanPage: React.FC = () => {
                               sx={{
                                 bgcolor:
                                   item.pass_rate >= 95
-                                    ? 'success.lighter'
+                                    ? 'success.50'
                                     : item.pass_rate >= 90
-                                      ? 'warning.lighter'
-                                      : 'error.lighter',
+                                      ? 'warning.50'
+                                      : 'error.50',
                                 color:
                                   item.pass_rate >= 95
                                     ? 'success.dark'
@@ -475,12 +476,12 @@ const ProductionKanbanPage: React.FC = () => {
                               sx={{
                                 bgcolor:
                                   eq.status === 'running'
-                                    ? 'success.lighter'
+                                    ? 'success.50'
                                     : eq.status === 'idle'
                                       ? 'grey.100'
                                       : eq.status === 'maintenance'
-                                        ? 'warning.lighter'
-                                        : 'error.lighter',
+                                        ? 'warning.50'
+                                        : 'error.50',
                                 color:
                                   eq.status === 'running'
                                     ? 'success.dark'

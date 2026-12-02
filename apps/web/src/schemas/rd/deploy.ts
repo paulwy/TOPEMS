@@ -3,6 +3,7 @@ import { Chip, Box, Button, Typography } from '@mui/material';
 import { Rocket, CheckCircle, XCircle, Clock, Globe } from 'lucide-react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadRdBuildOptions, loadRdProjectOptions } from '@/schemas/dynamicLoaders';
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'success' | 'error' | 'warning'> = {
   success: 'success',
@@ -52,6 +53,16 @@ export const deploySchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'rd:deploy',
 
+  // 外键改为真实下拉（此前是手填 UUID）
+  dynamicOptions: [
+    {
+      field: 'project_id',
+      queryKey: ['rd', 'projects', 'forDeploy'],
+      loader: loadRdProjectOptions,
+    },
+    { field: 'build_id', queryKey: ['rd', 'builds', 'forDeploy'], loader: loadRdBuildOptions },
+  ],
+
   fields: [
     {
       name: 'deploy_no',
@@ -60,7 +71,7 @@ export const deploySchema: EntitySchema = {
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         return React.createElement(
           Box,
           { sx: { display: 'flex', alignItems: 'center', gap: 1 } },
@@ -94,7 +105,7 @@ export const deploySchema: EntitySchema = {
         ],
       },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.env ?? '');
         const label = ENV_LABEL_MAP[val] || val;
         const color = ENV_COLOR_MAP[val] || 'default';
@@ -116,7 +127,7 @@ export const deploySchema: EntitySchema = {
         ],
       },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.deploy_type ?? '');
         const label = DEPLOY_TYPE_LABEL_MAP[val] || val;
         return React.createElement(Chip, { label, size: 'small', variant: 'outlined' });
@@ -137,7 +148,7 @@ export const deploySchema: EntitySchema = {
         ],
       },
       listWidth: 130,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.status ?? '');
         const label = STATUS_LABEL_MAP[val] || val;
         const color = STATUS_COLOR_MAP[val] || 'default';
@@ -168,7 +179,7 @@ export const deploySchema: EntitySchema = {
       label: i18n.t('rd.deploy.k32'),
       type: 'datetime',
       listWidth: 150,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.deploy_time || row.created_at;
         return val ? String(val) : '-';
       },
@@ -178,7 +189,7 @@ export const deploySchema: EntitySchema = {
       label: i18n.t('rd.deploy.k33'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const url = row.target_url ? String(row.target_url) : '';
         if (!url) return '-';
         return React.createElement(
@@ -198,14 +209,14 @@ export const deploySchema: EntitySchema = {
     {
       name: 'project_id',
       label: i18n.t('rd.deploy.id_35'),
-      type: 'text',
+      type: 'select',
       required: true,
       showInList: false,
     },
     {
       name: 'build_id',
       label: i18n.t('rd.deploy.id_36'),
-      type: 'text',
+      type: 'select',
       required: true,
       showInList: false,
     },

@@ -28,7 +28,13 @@ import {
   type RowAction,
 } from '@/components/templates';
 import { type Report } from '@/api/bi';
-import { fetchReports, createReport, updateReport, deleteReport, exportReport } from '@/api/report';
+import {
+  fetchReports,
+  createReport,
+  updateReport,
+  deleteReport,
+  exportReport,
+} from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -202,7 +208,7 @@ const ReportBuilderPage = () => {
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ color: 'warning.main', fontSize: 20 }} />
+              <FileText sx={{ color: 'warning.700', fontSize: 20 }} />
             </Box>
             <Box>
               <Typography

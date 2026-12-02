@@ -10,7 +10,7 @@ use topems_shared_db::scope::PLATFORM_TENANT_ID;
 ///
 /// 包含：通用状态、性别、是/否、用户类型、审批状态、优先级、货币、单位等
 ///
-/// **只做合并、不做删除**：二次执行时按 `code` / `(dict_type_id, code)` 走 `ON CONFLICT`，
+/// **只做合并、不做删除**：二次执行时按 `(tenant_id, code)` / `(dict_type_id, code)` 走 `ON CONFLICT`，
 /// 不会清表、不会覆盖已有租户归属；4 个历史存量类（`department_type` / `education` /
 /// `marital_status` / `position_level`，见 [`super::legacy::LEGACY_DICT_TYPES`]）及其 items
 /// 必须原样保留。`legacy.rs` 的单元测试会静态断言本文件不出现删除字典行的 SQL。
@@ -18,6 +18,16 @@ use topems_shared_db::scope::PLATFORM_TENANT_ID;
 /// 该函数不经过请求中间件，必须显式打开系统通道（`app.rls_system='on'`）：
 /// 紧收后的 `rls_tenant_isolation` 不再把"无租户 GUC / 全零 GUC"视为放行，
 /// 否则 seed 的读写都会被 RLS 拒绝或看不见既有行。
+///
+/// # 权威源与收敛计划（2026-12-01 种子审计）
+///
+/// **权威源是 `database/seeds/default_dict_data.sql`**（6 类 / 24 项系统字典，按 `code`
+/// 幂等 UPSERT、条目租户跟随父类型）。本函数内的字典集合属于应用层兜底，两套口径已重叠：
+///
+/// - 新环境以 SQL 种子为准，本函数只在 `category='system'` 为空时兜底；
+/// - **在收敛完成前不要在本文件新增字典类型/条目**，避免两套口径继续发散；
+/// - 下线或改为委派 SQL 的决策见 `docs/database/seed-data-audit-2026-12-01.md` 附录 F.5，
+///   需架构确认后单独提交（改动涉及启动流程与遗留类保留断言，见 [`super::legacy`]）。
 pub async fn seed_dict_data(pool: &PgPool) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin().await?;
     sqlx::query("SELECT set_config('app.rls_system', 'on', true)")
@@ -49,7 +59,7 @@ pub async fn seed_dict_data(pool: &PgPool) -> Result<(), sqlx::Error> {
         let type_id: uuid::Uuid = sqlx::query_scalar(
             r#"INSERT INTO public.core_dict_types (code, name, category, description, tenant_id)
                VALUES ($1, $2, 'system', $3, $4)
-               ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name
+               ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
                RETURNING id"#,
         )
         .bind(type_code)

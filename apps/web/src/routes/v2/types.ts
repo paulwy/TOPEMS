@@ -28,8 +28,6 @@ export interface RouteConfig<_P = Record<string, unknown>> {
   action?: 'read' | 'write' | 'update' | 'delete' | 'admin';
 }
 
-type ModuleTier = 'basic' | 'advanced';
-
 export interface RouteConfigV2<_P = Record<string, unknown>> {
   path: string;
   element: ReactElement | LazyExoticComponent<ComponentType<Record<string, unknown>>>;
@@ -45,8 +43,6 @@ export interface RouteConfigV2<_P = Record<string, unknown>> {
   group?: NavGroup;
   parentPath?: string;
   children?: RouteConfigV2[];
-  // P34-4: 模块分层 — 'basic' 默认显示；'advanced' 需 core_tenant_modules 中对应模块处于激活态
-  tier?: ModuleTier;
 }
 
 export interface RouteModuleConfig {
@@ -63,8 +59,6 @@ export interface RouteModuleConfig {
   order?: number;
   description?: string;
   permission?: string;
-  // P34-4: 模块分层 — 默认 'basic'；'advanced' 需要在 core_tenant_modules 中显式激活
-  tier?: ModuleTier;
   /** 模块需要额外预加载的 i18n 命名空间（跨组件依赖） */
   preloadNamespaces?: string[];
   routes: RouteConfigV2[];
@@ -127,25 +121,6 @@ export function flattenRoutes(routes: RouteConfigV2[]): RouteConfigV2[] {
   return result;
 }
 
-/**
- * P34-4: filter modules by tier.
- *
- * - `basic` modules are always visible (default).
- * - `advanced` modules are only visible when their `code` appears in the
- *   `activeAdvancedModuleCodes` set — typically populated from the
- *   `core_tenant_modules` table where `tier = 'advanced' AND isActive = true`.
- * - Modules without a `tier` field default to `basic` and are always shown.
- *
- * NOTE: The actual core_tenant_modules fetch is not wired up yet; callers
- * currently pass an empty set, which means advanced modules are hidden
- * until the integration is completed in a later phase.
- */
-
-/**
- * P34-4: filter routes by tier. Same semantics as {@link filterModulesByTier}
- * but operates on a flat list of routes. `advancedRouteCodes` is the set of
- * route `code` values explicitly activated for the current tenant.
- */
 export function toFlatRouteConfig(modules: RouteModuleConfig[]): RouteConfig[] {
   const result: RouteConfig[] = [];
   modules.forEach((moduleConfig) => {

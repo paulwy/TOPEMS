@@ -60,9 +60,9 @@
 | `dev-tools/MicroFrontendDevTools.tsx` | 29 | D 类，dev 工具 |
 | `pages/performance/PerformanceTestPage.tsx` | 23 | D 类，性能测试载体 |
 | `microfrontend/ai-ops/AIOpsPanel.tsx` | 20 | 自绘面板，px 需区分固定/魔法 |
-| `components/redesign/layout/TopBar.tsx` | 20 | A 类导航固定高度，不动 |
+| `components/ui/layout/TopBar.tsx` | 20 | A 类导航固定高度，不动 |
 | `pages/pm/PmProjectDetailPage.tsx` | 16 | B/C 混合 |
-| `components/redesign/layout/SideRail.tsx` | 16 | A 类导航固定宽度，不动 |
+| `components/ui/layout/SideRail.tsx` | 16 | A 类导航固定宽度，不动 |
 | `components/gis/.../MapView.tsx` | 16 | 地图自绘覆盖层，px 多为合理定位 |
 | `pages/mobile/MobileScanPage.tsx` / `ScannerView.tsx` | 13 / 13 | C 类移动端自绘 |
 | `components/pm/GanttChart.tsx` | 13 | 甘特固定网格 px，多数合理 |
@@ -96,3 +96,45 @@ B 类等价抽取只覆盖 token 化、同构的 redesign 页。下列页口径�
 - 单行 grep 口径低估多行 style 块；精确处数需配合 AST（如 ESLint 规则）统计。
 - px 是否"魔法"需结合语义人工判断，本报告只给聚集候选，不替每处下结论。
 - 本报告不改任何源码；收敛落地时以"视觉不变、可复核"为验收线。
+
+## 7. 2026-11-30 收口（P2-10 执行记录）
+
+本节记录实际落地结果，口径与 §1 一致（`style={{` 内联块内的字面量）。
+
+**7.1 token 生成链修复（前置条件）**
+
+- `scripts/generate-tokens.ts` 在 `"type": "module"` 下用 `__dirname` 直接崩（ReferenceError），即"tokens 唯一源"链条早已断裂——改 `packages/tokens/src/tokens.ts` 无法重生成。已改 `fileURLToPath(import.meta.url)`；生成后按 `apps/web/.prettierrc.json` 格式化（`resolveConfig` 显式解析，否则退回默认值导致 `--check` 不通过）。
+- 因此 `generated-tokens.css` 与实际 token 源**长期脱节**：重生成后补出了已定义但从未下发的 `--elevation-*` 引用（`--shadow-*` 走 `var(--elevation-*, 原值)`）、12 个 `--z-*` 层级变量。亮色主题下 `[data-theme='light']` 有覆盖、取值与原值一致，视觉不变；暗色下阴影本就该更重。重跑两次输出一致（幂等）。
+- `spacing.scale` 补三档亚格：`'0-5'=2px`、`'0-75'=3px`、`'1-5'=6px`（生成 `--space-0-5`/`--space-0-75`/`--space-1-5`），供徽标/图标等 4px 网格内微间距使用。
+
+**7.2 门禁偏差 44 → 0**
+
+| 规则 | 处理前 | 处理 | 处理后 |
+|---|---:|---|---:|
+| `fixed-px-spacing` | 36 | 17 个 CSS Module 的 `gap: 2/3/4/6/8/12/16px` 全部改 `var(--space-*)`，像素值精确等价 | 0 |
+| `hardcoded-color` | 8 | `index.css` 3 处是**块注释文字**里的 `#666/#ccc/#09090b` → 扫描器加入块注释剥离（保留行号）；`chartPalette.ts` 5 处是 G2 演示色板定义源 → 与 `theme/palette.ts` 同级豁免 | 0 |
+
+**7.3 内联 style 字面量 45 处 → token**
+
+实测：`style={{` 内真正的硬编码间距 49 处（37 处裸数字、12 处 px/rem 字符串），`margin: 0` 不计。已改 45 处为 `var(--space-*)`（裸数字需加引号：`marginTop: 2` → `marginTop: 'var(--space-0-5)'`）；其余为 `0` 或已是 `var(--space-*)`。涉及 26 个文件（AssetListPage 9、MarkdownPreview 6、DependencyGovernance 3 等）。
+
+新增门禁规则 `inline-style-literal`：只扫含 `style={` 的行，匹配属性 + 裸数字或带 px/rem/em 的字符串，排除值 `0`；MUI `sx` 的 `mt: 2` 是合法 spacing 语法，不在范围内。全量当前 0 偏差。
+
+**7.4 门禁化**
+
+- `check-design-tokens.mjs` 新增 `--gate`：偏差数 > 基线（`scripts/ci/design-tokens-baseline.json` 的 `total`）即 FAIL；基线已归 0，任何新增偏差阻断。
+- pre-commit `design-tokens-changed`（暂存文件 vs 基线）保留；pre-push 新增 `design-tokens-all`（全量 `--gate`），防止绕过钩子或跨文件累积漏网。
+
+**7.5 组件目录收敛：`components/redesign/` → `components/ui/`**
+
+- 原 `components/ui/` 只有 1 个 `Tabs.tsx`（业务域切换用 `TabGroup`），而 `components/redesign/` 是完整的 72 文件设计系统（primitives/layout/data/overlay/feedback/templates）。已整体 `git mv` 并入 `components/ui/`，`ui/index.ts` 为唯一入口（六大类 `export *` + `TabGroup`；`TabItem` 类型重名，入口侧改名为 `TabGroupItem`，需要原名的直接从 `@/components/ui/Tabs` 导入）。
+- 引用改写 67 个文件：`@/components/redesign` → `@/components/ui`，含 4 处深路径。`RedesignDemo.tsx` 因与入口同目录，改为按分组相对导入，避免自引用循环。
+- 活文档同步：`docs/design/ui-redesign-v3.md`、本文件路径表述。
+
+**7.6 复跑**
+
+```
+npx tsx scripts/generate-tokens.ts            # 幂等，产物已 prettier 化
+node scripts/check-design-tokens.mjs --gate   # 期望：偏差 0 / PASS
+cd apps/web && npx tsc --noEmit               # 类型
+```

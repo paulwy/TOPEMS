@@ -8,7 +8,7 @@
 }
 
 .il2 {
-  font-weight: 500px;
+  font-weight: 500;
   color: var(--text-primary);
 }
 
@@ -17,25 +17,25 @@
   color: var(--text-secondary);
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .il4 {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .il5 {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .il6 {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .il7 {
@@ -88,7 +88,7 @@
 .il16 {
   margin: 0;
   font-size: 20px;
-  font-weight: 600px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -105,19 +105,19 @@
 .il18 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .il19 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .il20 {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 
 .il21 {
@@ -137,7 +137,7 @@
   display: block;
   margin-bottom: var(--space-1);
   font-size: 14px;
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il24 {
@@ -150,21 +150,21 @@
   display: block;
   margin-bottom: var(--space-1);
   font-size: 14px;
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il26 {
   display: block;
   margin-bottom: var(--space-1);
   font-size: 14px;
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il27 {
   display: block;
   margin-bottom: var(--space-1);
   font-size: 14px;
-  font-weight: 500px;
+  font-weight: 500;
 }
 
 .il28 {
@@ -184,5 +184,5 @@
   display: block;
   margin-bottom: var(--space-1);
   font-size: 14px;
-  font-weight: 500px;
+  font-weight: 500;
 }

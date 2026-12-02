@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import ReportListPage from '../report/ReportListPage';
-import { reportApi } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
 import { useNotificationStore, useAuthStore } from '@/store';
 
 vi.mock('@/components/common', () => {
@@ -40,7 +40,7 @@ vi.mock('@/components/templates/CrudPage', () => {
   };
 });
 
-vi.mock('@/api/report', () => ({
+vi.mock('@/api/bi/report', () => ({
   reportApi: {
     listReports: vi.fn().mockResolvedValue({ success: true, data: [] }),
     deleteReport: vi.fn().mockResolvedValue({ success: true }),

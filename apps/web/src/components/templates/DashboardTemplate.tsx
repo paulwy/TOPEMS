@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { alpha } from '@mui/material/styles';
 import {
   Box,
   Card,
@@ -19,6 +18,7 @@ import {
   useTheme,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { semanticTileSx } from '@/theme/semanticTile';
 import { EmptyState } from '@topems/shared-components';
 import {
   TrendingUp as TrendingUpIcon,
@@ -97,6 +97,8 @@ export interface StatCardConfig {
   color?: DashboardColor;
   trend?: { value: number; label?: string };
   loading?: boolean;
+  /** 卡片副标题（补充口径、SKU 数等），此前 legacy StatCard.subtitle 无处落地 */
+  subtitle?: string;
 }
 
 export interface ChartConfig {
@@ -109,6 +111,8 @@ export interface ChartConfig {
   height?: number;
   loading?: boolean;
   emptyText?: string;
+  /** 现成图表节点（旧页面传 ChartCard.chart）。有此值时直接渲染，不再看 data */
+  node?: React.ReactNode;
 }
 
 export interface DataTableColumn {
@@ -169,18 +173,9 @@ export const StatCard: React.FC<StatCardConfig> = ({
   color = 'primary',
   trend,
   loading,
+  subtitle,
 }) => {
   const theme = useTheme();
-  const paletteMap: Record<DashboardColor, string> = {
-    primary: theme.palette.primary.main,
-    secondary: theme.palette.secondary.main,
-    success: theme.palette.success.main,
-    error: theme.palette.error.main,
-    warning: theme.palette.warning.main,
-    info: theme.palette.info.main,
-  };
-  // 未知 color（如 'primary.main' 等非短键值）兜底 primary，避免 alpha(undefined) 崩溃
-  const accent = paletteMap[color] || paletteMap.primary;
 
   if (loading) {
     return (
@@ -237,6 +232,15 @@ export const StatCard: React.FC<StatCardConfig> = ({
             >
               {value}
             </Typography>
+            {subtitle && (
+              <Typography
+                variant='caption'
+                color='text.secondary'
+                sx={{ display: 'block', mt: 0.5 }}
+              >
+                {subtitle}
+              </Typography>
+            )}
             {trend && (
               <Box sx={{ mt: 1 }}>
                 <TrendIndicator
@@ -255,8 +259,9 @@ export const StatCard: React.FC<StatCardConfig> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: accent,
-                bgcolor: alpha(accent, 0.1),
+                // 同色压同色（accent 压 10% accent）亮色只有 2.2~2.3:1，
+                // 统一走语义软底瓦片：12~14% 主色底 + 亮色取 -dark、暗色取 -light
+                ...semanticTileSx(color, 0.14),
               }}
             >
               <Box sx={{ fontSize: 24 }}>{icon}</Box>
@@ -302,6 +307,26 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
     );
   }
 
+  // 现成图表节点优先：旧页面用 chart={<LazyChart/>} 传图，data 为空不能判成空态
+  if (config.node) {
+    return (
+      <Card
+        variant='outlined'
+        sx={{ borderRadius: 3, height: '100%' }}
+      >
+        <CardContent sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
+          <Typography
+            variant='subtitle2'
+            sx={{ fontWeight: 600, mb: 1 }}
+          >
+            {title}
+          </Typography>
+          <Box sx={{ flex: 1, minHeight: height }}>{config.node}</Box>
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (!data || data.length === 0) {
     return (
       <Card
@@ -326,14 +351,16 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
               fontSize: 14,
             }}
           >
-            {emptyText || i18n.t('components.dashboard_template.k0')}
+            {/* k0 是搜索框占位词（“搜索…”），空态单独用 empty 键，避免两处共用同一文案（A-17） */}
+            {emptyText || i18n.t('components.dashboard_template.empty')}
           </Box>
         </CardContent>
       </Card>
     );
   }
 
-  const values = data.map((d) => Number(d[yFieldKey]) || 0);
+  // 数值统一钳制为非负：负值会让柱高/折线 y 坐标越界，渲染出负高度/负宽度的 SVG 图形
+  const values = data.map((d) => Math.max(0, Number(d[yFieldKey]) || 0));
   const max = Math.max(...values, 1);
   const W = 100;
   const H = 100;
@@ -347,12 +374,12 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
       case 'line': {
         const points = values.map((v, i) => {
           const x = (i / Math.max(values.length - 1, 1)) * W;
-          const y = H - (v / max) * (H - 10);
+          const y = Math.min(H, Math.max(10, H - (v / max) * (H - 10)));
           return { x, y, v };
         });
 
         if (type === 'bar') {
-          const barWidth = (W / values.length) * 0.7;
+          const barWidth = Math.max(0, (W / values.length) * 0.7);
           return (
             <svg
               viewBox={`0 0 ${W} ${H}`}
@@ -366,7 +393,7 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
                   x={(i / values.length) * W + (W / values.length - barWidth) / 2}
                   y={p.y}
                   width={barWidth}
-                  height={H - p.y}
+                  height={Math.max(0, H - p.y)}
                   fill={barColor}
                   opacity={hovered === i ? 1 : 0.8}
                   onMouseEnter={() => setHovered(i)}
@@ -429,33 +456,74 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
         const cx = W / 2;
         const cy = H / 2;
         const r = Math.min(W, H) / 2 - 4;
+        // 饼图单独加图例：只有色块没有标签时无法判断各扇区对应哪个分类/仓库
         return (
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio='xMidYMid meet'
-            width='100%'
-            height='100%'
-          >
-            {values.map((v, i) => {
-              const startAngle = (acc / total) * 2 * Math.PI - Math.PI / 2;
-              acc += v;
-              const endAngle = (acc / total) * 2 * Math.PI - Math.PI / 2;
-              const x1 = cx + r * Math.cos(startAngle);
-              const y1 = cy + r * Math.sin(startAngle);
-              const x2 = cx + r * Math.cos(endAngle);
-              const y2 = cy + r * Math.sin(endAngle);
-              const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
-              const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
-              return (
-                <path
-                  key={i}
-                  d={d}
-                  fill={colors[i % colors.length]}
-                  opacity={0.85}
-                />
-              );
-            })}
-          </svg>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, height: '100%' }}>
+            <Box sx={{ width: '55%', height: '100%' }}>
+              <svg
+                viewBox={`0 0 ${W} ${H}`}
+                preserveAspectRatio='xMidYMid meet'
+                width='100%'
+                height='100%'
+              >
+                {values.map((v, i) => {
+                  const startAngle = (acc / total) * 2 * Math.PI - Math.PI / 2;
+                  acc += v;
+                  const endAngle = (acc / total) * 2 * Math.PI - Math.PI / 2;
+                  const x1 = cx + r * Math.cos(startAngle);
+                  const y1 = cy + r * Math.sin(startAngle);
+                  const x2 = cx + r * Math.cos(endAngle);
+                  const y2 = cy + r * Math.sin(endAngle);
+                  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+                  const d = `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+                  return (
+                    <path
+                      key={i}
+                      d={d}
+                      fill={colors[i % colors.length]}
+                      opacity={0.85}
+                    />
+                  );
+                })}
+              </svg>
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              {data.map((d, i) => {
+                const v = Math.max(0, Number(d[yFieldKey]) || 0);
+                const pct = total > 0 ? ((v / total) * 100).toFixed(1) : '0.0';
+                return (
+                  <Box
+                    key={i}
+                    sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}
+                  >
+                    <Box
+                      sx={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 0.5,
+                        flexShrink: 0,
+                        bgcolor: colors[i % colors.length],
+                      }}
+                    />
+                    <Typography
+                      variant='caption'
+                      noWrap
+                      sx={{ flex: 1, minWidth: 0 }}
+                    >
+                      {String(d[xField] ?? '')}
+                    </Typography>
+                    <Typography
+                      variant='caption'
+                      color='text.secondary'
+                      sx={{ flexShrink: 0 }}
+                    >
+                      {v.toLocaleString('zh-CN')} · {pct}%
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+          </Box>
         );
       }
       case 'scatter': {
@@ -467,10 +535,11 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
             height='100%'
           >
             {data.map((d, i) => {
-              const xv = Number(d[xField]) || i;
-              const yv = Number(d[yFieldKey]) || 0;
-              const xPos = (xv / Math.max(...data.map((r) => Number(r[xField]) || 1), 1)) * W;
-              const yPos = H - (yv / max) * (H - 10);
+              const xv = Math.max(0, Number(d[xField]) || i);
+              const yv = Math.max(0, Number(d[yFieldKey]) || 0);
+              const xPos =
+                (xv / Math.max(...data.map((r) => Math.max(0, Number(r[xField]) || 1)), 1)) * W;
+              const yPos = Math.min(H, Math.max(10, H - (yv / max) * (H - 10)));
               return (
                 <circle
                   key={i}
@@ -529,6 +598,27 @@ const PlaceholderChart: React.FC<{ config: ChartConfig; isMain?: boolean }> = ({
           )}
           {renderBody()}
         </Box>
+        {(type === 'bar' || type === 'line' || type === 'area') && data.length > 0 && (
+          <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
+            {data.map((d, i) => (
+              <Typography
+                key={i}
+                variant='caption'
+                color='text.secondary'
+                sx={{
+                  flex: 1,
+                  textAlign: 'center',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+                title={String(d[xField])}
+              >
+                {String(d[xField])}
+              </Typography>
+            ))}
+          </Box>
+        )}
       </CardContent>
     </Card>
   );
@@ -685,12 +775,13 @@ const legacyToConfig = (s: StatCard): StatCardConfig => ({
   value: s.value,
   icon: s.icon,
   color: s.color,
+  subtitle: s.subtitle,
   trend:
     s.change !== undefined
       ? { value: s.change, label: s.changeLabel }
       : s.trend && s.trend.length > 0
         ? {
-            value: s.trend[s.trend.length - 1] - s.trend[0],
+            value: Number((s.trend[s.trend.length - 1] - s.trend[0]).toFixed(2)),
             label: i18n.t('components.dashboard_template.k1'),
           }
         : undefined,
@@ -704,6 +795,9 @@ const legacyChartToConfig = (c: ChartCard): ChartConfig => ({
   yField: 'value',
   height: c.height,
   loading: c.loading,
+  // 16 个仪表盘页把图表写成 chart={<LazyChart .../>}，此前这里被丢弃，
+  // 于是这些页面全部走 data 为空 → 「暂无数据」。透传后由 PlaceholderChart 直接渲染。
+  node: c.chart,
 });
 
 export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
@@ -723,6 +817,8 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
   emptyState,
   quickActions,
   quickActionsTitle,
+  recentItems,
+  recentTitle,
 }) => {
   const resolvedStatCards = useMemo<StatCardConfig[] | undefined>(() => {
     if (statCardsProp && statCardsProp.length > 0) return statCardsProp;
@@ -774,12 +870,16 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
       subtitle={subtitle}
       autoTitle={autoTitle}
       autoBreadcrumbs={!breadcrumbs}
-      headerProps={{
-        breadcrumbs: breadcrumbs?.map((b) => ({
-          label: b.label,
-          href: b.path,
-        })),
-      }}
+      headerProps={
+        breadcrumbs && breadcrumbs.length > 0
+          ? {
+              breadcrumbs: breadcrumbs.map((b) => ({
+                label: b.label,
+                href: b.path,
+              })),
+            }
+          : undefined
+      }
       actions={headerActions}
     >
       {emptyState?.show ? (
@@ -838,6 +938,93 @@ export const DashboardTemplate: React.FC<DashboardTemplateProps> = ({
                 </Grid>
               ))}
             </Grid>
+          )}
+
+          {/* Recent items: declared in props but never rendered before, so recentItems-dependent blocks (e.g. recent purchase orders in the SCM overview) vanished entirely */}
+          {recentItems && recentItems.length > 0 && (
+            <Box>
+              <Typography
+                variant='subtitle1'
+                sx={{ fontWeight: 600 }}
+                gutterBottom
+              >
+                {recentTitle || i18n.t('components.dashboard_template.k2')}
+              </Typography>
+              <Card variant='outlined'>
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                  {recentItems.map((item, idx) => (
+                    <Box
+                      key={item.id}
+                      role={item.onClick ? 'button' : undefined}
+                      tabIndex={item.onClick ? 0 : undefined}
+                      onClick={item.onClick}
+                      onKeyDown={(e) => {
+                        if (item.onClick && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          item.onClick();
+                        }
+                      }}
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 1.5,
+                        px: 2,
+                        py: 1.25,
+                        cursor: item.onClick ? 'pointer' : 'default',
+                        borderTop: idx === 0 ? 'none' : '1px solid',
+                        borderColor: 'divider',
+                        '&:hover': item.onClick ? { bgcolor: 'action.hover' } : {},
+                      }}
+                    >
+                      {item.icon && (
+                        <Box sx={{ color: 'text.secondary', display: 'flex', flexShrink: 0 }}>
+                          {item.icon}
+                        </Box>
+                      )}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography
+                          variant='body2'
+                          sx={{ fontWeight: 500 }}
+                          noWrap
+                        >
+                          {item.title}
+                        </Typography>
+                        {item.description && (
+                          <Typography
+                            variant='caption'
+                            color='text.secondary'
+                            noWrap
+                            sx={{ display: 'block' }}
+                          >
+                            {item.description}
+                          </Typography>
+                        )}
+                      </Box>
+                      {item.time && (
+                        <Typography
+                          variant='caption'
+                          color='text.secondary'
+                          sx={{ flexShrink: 0 }}
+                        >
+                          {item.time}
+                        </Typography>
+                      )}
+                      {item.status && (
+                        <Box
+                          sx={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            flexShrink: 0,
+                            bgcolor: `${item.status}.main`,
+                          }}
+                        />
+                      )}
+                    </Box>
+                  ))}
+                </Box>
+              </Card>
+            </Box>
           )}
 
           {/* 快捷操作 */}

@@ -3,15 +3,31 @@
 use crate::modules::ApiState;
 use axum::extract::Path;
 use axum::extract::Query;
+use axum::http::HeaderMap;
 use axum::{extract::State, Router};
 use serde::Deserialize;
 use serde::Serialize;
 use topems_shared_core::response::PaginatedResponse;
 use topems_shared_core::{response::ApiResponse, TopemsError};
 use topems_shared_service_client::service_client::api::hrm_api::{
-    HrmCompany, HrmDepartment, HrmEmployee,
+    HrmApi, HrmCompany, HrmDepartment, HrmEmployee,
 };
+use topems_shared_service_client::service_client::trait_api::TypedServiceClient;
 use uuid::Uuid;
+
+/// 服务身份 + 请求租户头：HRM 读端点要求显式租户上下文，否则 400。
+fn hrm_client_with_tenant(state: &ApiState, headers: &HeaderMap) -> TypedServiceClient<HrmApi> {
+    let mut hrm = (*state.hrm_client).clone();
+    if let Some(tid) = headers
+        .get("x-tenant-id")
+        .and_then(|h| h.to_str().ok())
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        hrm.add_header("x-tenant-id", tid);
+    }
+    hrm
+}
 
 #[derive(Deserialize)]
 pub struct AddressbookQueryParams {
@@ -38,17 +54,17 @@ pub struct ExportParams {
 
 #[derive(Serialize, Clone)]
 pub struct AddressbookEntry {
-    id: String,
-    contact_type: String,
-    name: String,
-    code: Option<String>,
-    position: Option<String>,
-    email: Option<String>,
-    phone: Option<String>,
-    department_id: Option<String>,
-    department_name: Option<String>,
-    department_code: Option<String>,
-    status: String,
+    pub id: String,
+    pub contact_type: String,
+    pub name: String,
+    pub code: Option<String>,
+    pub position: Option<String>,
+    pub email: Option<String>,
+    pub phone: Option<String>,
+    pub department_id: Option<String>,
+    pub department_name: Option<String>,
+    pub department_code: Option<String>,
+    pub status: String,
     created_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -193,7 +209,11 @@ fn build_node(
 pub async fn fetch_entries_by_type(
     state: &ApiState,
     contact_type: Option<&str>,
+    headers: &HeaderMap,
 ) -> Vec<AddressbookEntry> {
+    // 服务身份只带 `hrm:admin` 伞码与「跨租户可见」通道，但 HRM 的读端点仍要求
+    // 显式租户上下文（否则 400「缺少租户上下文」），所以把请求的租户头透传下去。
+    let hrm = hrm_client_with_tenant(state, headers);
     // ── U2 调用环消除白名单（D2 决策 C，环1 erp↔hrm）──────────────────────────────
     // 此处 erp→hrm 为【请求内同步只读查询】（list_employees/list_departments/list_companies）：
     //   - 只读：hrm 是员工/部门主数据源，erp 通讯录仅做 BFF 聚合展示，无任何写回；
@@ -204,7 +224,7 @@ pub async fn fetch_entries_by_type(
     let mut entries: Vec<AddressbookEntry> = Vec::new();
 
     match contact_type {
-        Some("EMPLOYEE") => match state.hrm_client.list_employees().await {
+        Some("EMPLOYEE") => match hrm.list_employees().await {
             Ok(employees) => {
                 entries.extend(employees.into_iter().map(AddressbookEntry::from));
             }
@@ -212,7 +232,7 @@ pub async fn fetch_entries_by_type(
                 tracing::warn!("从HRM服务获取员工列表失败: {}", e);
             }
         },
-        Some("DEPARTMENT") => match state.hrm_client.list_departments().await {
+        Some("DEPARTMENT") => match hrm.list_departments().await {
             Ok(departments) => {
                 entries.extend(departments.into_iter().map(AddressbookEntry::from));
             }
@@ -220,7 +240,7 @@ pub async fn fetch_entries_by_type(
                 tracing::warn!("从HRM服务获取部门列表失败: {}", e);
             }
         },
-        Some("COMPANY") => match state.hrm_client.list_companies().await {
+        Some("COMPANY") => match hrm.list_companies().await {
             Ok(companies) => {
                 entries.extend(companies.into_iter().map(AddressbookEntry::from));
             }
@@ -229,7 +249,7 @@ pub async fn fetch_entries_by_type(
             }
         },
         None => {
-            match state.hrm_client.list_employees().await {
+            match hrm.list_employees().await {
                 Ok(employees) => {
                     entries.extend(employees.into_iter().map(AddressbookEntry::from));
                 }
@@ -237,7 +257,7 @@ pub async fn fetch_entries_by_type(
                     tracing::warn!("从HRM服务获取员工列表失败: {}", e);
                 }
             }
-            match state.hrm_client.list_departments().await {
+            match hrm.list_departments().await {
                 Ok(departments) => {
                     entries.extend(departments.into_iter().map(AddressbookEntry::from));
                 }
@@ -245,7 +265,7 @@ pub async fn fetch_entries_by_type(
                     tracing::warn!("从HRM服务获取部门列表失败: {}", e);
                 }
             }
-            match state.hrm_client.list_companies().await {
+            match hrm.list_companies().await {
                 Ok(companies) => {
                     entries.extend(companies.into_iter().map(AddressbookEntry::from));
                 }
@@ -273,12 +293,13 @@ pub async fn fetch_entries_by_type(
 #[allow(clippy::indexing_slicing)] // pos/job_pos/idx 由 position() 前置校验（Some 或 else 提前返回）保证存在，索引数学安全
 pub async fn get_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<AddressbookQueryParams>,
 ) -> ApiResponse<PaginatedResponse<AddressbookEntry>> {
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
 
-    let mut all_entries = fetch_entries_by_type(&state, params.r#type.as_deref()).await;
+    let mut all_entries = fetch_entries_by_type(&state, params.r#type.as_deref(), &headers).await;
 
     if let Some(search) = &params.search {
         let search_lower = search.to_lowercase();
@@ -328,12 +349,14 @@ pub async fn get_contacts(
 )]
 pub async fn get_contact_detail(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Path(id): Path<String>,
     Query(params): Query<ContactDetailParams>,
 ) -> ApiResponse<AddressbookDetail> {
+    let hrm = hrm_client_with_tenant(&state, &headers);
     match Uuid::parse_str(&id) {
         Ok(uuid) => match params.contact_type.as_str() {
-            "EMPLOYEE" => match state.hrm_client.get_employee(uuid).await {
+            "EMPLOYEE" => match hrm.get_employee(uuid).await {
                 Ok(employee) => {
                     let entry: AddressbookEntry = employee.into();
                     ApiResponse::success(
@@ -358,7 +381,7 @@ pub async fn get_contact_detail(
                 }
                 Err(e) => ApiResponse::from(TopemsError::internal("获取员工信息失败", e)),
             },
-            "DEPARTMENT" => match state.hrm_client.list_departments().await {
+            "DEPARTMENT" => match hrm.list_departments().await {
                 Ok(departments) => {
                     if let Some(dept) = departments.into_iter().find(|d| d.id == uuid) {
                         let entry: AddressbookEntry = dept.into();
@@ -387,7 +410,7 @@ pub async fn get_contact_detail(
                 }
                 Err(e) => ApiResponse::from(TopemsError::internal("获取部门信息失败", e)),
             },
-            "COMPANY" => match state.hrm_client.list_companies().await {
+            "COMPANY" => match hrm.list_companies().await {
                 Ok(companies) => {
                     if let Some(company) = companies.into_iter().find(|c| c.id == uuid) {
                         let entry: AddressbookEntry = company.into();
@@ -439,11 +462,13 @@ pub struct ContactDetailParams {
 #[allow(clippy::as_conversions)]
 pub async fn search_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<AddressbookSearchParams>,
 ) -> ApiResponse<Vec<AddressbookEntry>> {
     let limit = params.limit.unwrap_or(10);
 
-    let mut all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref()).await;
+    let mut all_entries =
+        fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
 
     if let Some(search_query) = params.search {
         let search_lower = search_query.to_lowercase();
@@ -476,8 +501,10 @@ pub async fn search_contacts(
 )]
 pub async fn get_department_tree(
     State(state): State<ApiState>,
+    headers: HeaderMap,
 ) -> ApiResponse<Vec<HrmDepartmentNode>> {
-    match state.hrm_client.list_departments().await {
+    let hrm = hrm_client_with_tenant(&state, &headers);
+    match hrm.list_departments().await {
         Ok(departments) => {
             let tree = build_department_tree(departments);
             ApiResponse::success(tree, "获取部门树成功")
@@ -501,9 +528,10 @@ pub async fn get_department_tree(
 )]
 pub async fn export_contacts(
     State(state): State<ApiState>,
+    headers: HeaderMap,
     Query(params): Query<ExportParams>,
 ) -> ApiResponse<String> {
-    let all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref()).await;
+    let all_entries = fetch_entries_by_type(&state, params.contact_type.as_deref(), &headers).await;
 
     let content = if params.format == "csv" {
         let mut csv_lines = Vec::new();
@@ -543,67 +571,118 @@ fn escape_csv(s: &str) -> String {
     }
 }
 
-/// 轻量兜底 handler：通讯录子资源（收藏/分组/标签/导入导出任务/批量/去重合并等）
-/// 前端契约已定义但后端尚无对应表与实现，统一返回空成功信封，避免裸 404（待上游支持）。
-async fn stub_pending_upstream() -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({ "items": [], "total": 0 }),
-        "该功能待上游支持",
-    )
+/// CSV 转义（对外暴露给社交层的导出任务复用）。
+pub(crate) fn escape_csv_pub(s: &str) -> String {
+    escape_csv(s)
 }
 
-/// 上述待上游支持端点的路由组（死代码端点轻量兜底）。
-fn stub_routes() -> Router<ApiState> {
+/// 通讯录社交层路由（分组 / 收藏 / 标签 / 导入导出任务 / 批量 / 重复检测）。
+///
+/// 历史：这 40 个端点曾由 `stub_routes()` 统一返回 `{"items":[],"total":0}`，
+/// 让调用方无法区分「没有数据」与「功能不存在」。现在：
+///   * 能落到 ERP 数据模型的部分（分组/收藏/标签/任务/批量/查重）真实现；
+///   * 需要写 HRM 员工主数据或跨服务授权模型的部分（共享、导入执行、批量改删、合并）
+///     显式 501 并写明依赖，见 `addressbook_graph`。
+fn social_routes() -> Router<ApiState> {
+    use crate::modules::addressbook_graph as g;
     use axum::routing::{delete, get, post, put};
-    let s = stub_pending_upstream;
     Router::new()
-        // 收藏 / 共享
-        .route("/addressbook/favorites", post(s))
-        .route("/addressbook/favorites/{id}", delete(s))
-        .route("/addressbook/favorites/sort", post(s))
-        .route("/addressbook/shared/{id}", get(s).delete(s))
-        .route("/addressbook/contacts/{id}/shared-with", get(s))
+        // 收藏
+        .route(
+            "/addressbook/favorites",
+            get(g::list_favorites).post(g::add_favorite),
+        )
+        .route("/addressbook/favorites/sort", post(g::sort_favorites))
+        .route("/addressbook/favorites/{id}", delete(g::delete_favorite))
+        // 共享（501：无授权模型）
+        .route(
+            "/addressbook/shared/{id}",
+            get(g::list_shared).delete(g::revoke_shared),
+        )
+        .route(
+            "/addressbook/contacts/{id}/shared-with",
+            get(g::shared_with),
+        )
         // 分组
-        .route("/addressbook/groups/{id}", get(s).put(s).delete(s))
-        .route("/addressbook/groups", post(s))
-        .route("/addressbook/groups/tree", get(s))
+        .route("/addressbook/groups", post(g::create_group))
+        .route("/addressbook/groups/tree", get(g::group_tree))
+        .route("/addressbook/groups/sort-batch", post(g::sort_groups_batch))
+        .route("/addressbook/groups/move", post(g::move_groups))
+        .route(
+            "/addressbook/groups/{id}",
+            get(g::get_group)
+                .put(g::update_group)
+                .delete(g::delete_group),
+        )
         .route(
             "/addressbook/groups/{id}/contacts",
-            get(s).post(s).delete(s),
+            get(g::list_group_contacts)
+                .post(g::add_group_contacts)
+                .delete(g::remove_group_contacts),
         )
-        .route("/addressbook/groups/{id}/contacts/batch", post(s))
-        .route("/addressbook/groups/{id}/contacts/{cid}", delete(s))
-        .route("/addressbook/groups/{id}/sort", put(s))
-        .route("/addressbook/groups/sort-batch", post(s))
-        .route("/addressbook/groups/{id}/sharees", get(s))
-        .route("/addressbook/groups/{id}/share", post(s))
-        .route("/addressbook/groups/{id}/share/{sid}", delete(s))
-        .route("/addressbook/groups/{id}/copy", post(s))
-        .route("/addressbook/groups/move", post(s))
+        .route(
+            "/addressbook/groups/{id}/contacts/batch",
+            post(g::batch_add_group_contacts),
+        )
+        .route(
+            "/addressbook/groups/{id}/contacts/{cid}",
+            delete(g::remove_group_contact),
+        )
+        .route("/addressbook/groups/{id}/sort", put(g::sort_group_contacts))
+        .route("/addressbook/groups/{id}/sharees", get(g::group_sharees))
+        .route("/addressbook/groups/{id}/share", post(g::share_group))
+        .route(
+            "/addressbook/groups/{id}/share/{sid}",
+            delete(g::unshare_group),
+        )
+        .route("/addressbook/groups/{id}/copy", post(g::copy_group))
         // 导入 / 导出任务
-        .route("/addressbook/import/template", get(s))
-        .route("/addressbook/import/validate", post(s))
-        .route("/addressbook/import/execute", post(s))
-        .route("/addressbook/import/tasks", get(s))
-        .route("/addressbook/import/tasks/{id}", get(s).delete(s))
-        .route("/addressbook/export/contacts", post(s))
-        .route("/addressbook/export/tasks", get(s))
-        .route("/addressbook/export/tasks/{id}", get(s))
-        // 批量操作
-        .route("/addressbook/batch/update", post(s))
-        .route("/addressbook/batch/delete", post(s))
-        .route("/addressbook/batch/tags", post(s))
-        .route("/addressbook/batch/groups", post(s))
-        // 去重 / 合并
-        .route("/addressbook/contacts/duplicates", get(s))
-        .route("/addressbook/contacts/merge", post(s))
+        .route("/addressbook/import/template", get(g::import_template))
+        .route("/addressbook/import/validate", post(g::validate_import))
+        .route("/addressbook/import/execute", post(g::import_execute))
+        .route("/addressbook/import/tasks", get(g::list_import_tasks))
+        .route(
+            "/addressbook/import/tasks/{id}",
+            get(g::get_import_task).delete(g::delete_import_task),
+        )
+        .route(
+            "/addressbook/export/contacts",
+            post(g::export_contacts_task),
+        )
+        .route("/addressbook/export/tasks", get(g::list_export_tasks))
+        .route("/addressbook/export/tasks/{id}", get(g::get_export_task))
+        // 批量
+        .route("/addressbook/batch/update", post(g::batch_update))
+        .route("/addressbook/batch/delete", post(g::batch_delete))
+        .route("/addressbook/batch/tags", post(g::batch_tags))
+        .route("/addressbook/batch/groups", post(g::batch_groups))
+        // 查重 / 合并
+        .route("/addressbook/contacts/duplicates", get(g::find_duplicates))
+        .route("/addressbook/contacts/merge", post(g::merge_contacts))
         // 标签
-        .route("/addressbook/tags", post(s))
-        .route("/addressbook/tags/{id}", get(s).put(s).delete(s))
-        .route("/addressbook/tags/{id}/contacts", get(s).post(s))
-        .route("/addressbook/tags/{id}/contacts/{cid}", delete(s))
-        .route("/addressbook/contacts/{id}/tags", get(s).post(s).delete(s))
-        .route("/addressbook/contacts/{id}/tags/{tid}", delete(s))
+        .route("/addressbook/tags", get(g::list_tags).post(g::create_tag))
+        .route(
+            "/addressbook/tags/{id}",
+            get(g::get_tag).put(g::update_tag).delete(g::delete_tag),
+        )
+        .route(
+            "/addressbook/tags/{id}/contacts",
+            get(g::list_tag_contacts).post(g::add_tag_contacts),
+        )
+        .route(
+            "/addressbook/tags/{id}/contacts/{cid}",
+            delete(g::remove_tag_contact),
+        )
+        .route(
+            "/addressbook/contacts/{id}/tags",
+            get(g::list_contact_tags)
+                .post(g::add_contact_tags)
+                .delete(g::clear_contact_tags),
+        )
+        .route(
+            "/addressbook/contacts/{id}/tags/{tid}",
+            delete(g::remove_contact_tag),
+        )
 }
 
 pub fn create_routes() -> Router<ApiState> {
@@ -616,7 +695,7 @@ pub fn create_routes() -> Router<ApiState> {
             axum::routing::get(get_department_tree),
         )
         .route("/addressbook/export", axum::routing::get(export_contacts))
-        .merge(stub_routes())
+        .merge(social_routes())
 }
 
 #[cfg(test)]

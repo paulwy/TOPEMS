@@ -24,6 +24,7 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { formatMoney } from '@/utils/format';
 
 export default function CarrierPerformancePage() {
   const theme = useTheme();
@@ -76,7 +77,7 @@ export default function CarrierPerformancePage() {
     {
       id: 'totalFreight',
       title: t('tms.carrier_performance_page.k11'),
-      value: `¥${Math.round(totalFreight).toLocaleString()}`,
+      value: formatMoney(totalFreight),
       icon: <DollarSign size={24} />,
       color: 'warning',
     },

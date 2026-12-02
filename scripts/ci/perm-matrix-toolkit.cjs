@@ -490,6 +490,22 @@ function scanR4Real() {
   return hits;
 }
 
+/*
+ * isInComment —— 判断 content[pos] 是否落在注释里。
+ * 背景：注释里引用 `#[utoipa::path(...)]` 作为示例（如 plugin-registry/src/main.rs 的路由注释）
+ * 会被字符串搜索当成真声明，R5 因此误报「utoipa path 缺 security」。行注释看本行 pos 之前
+ * 是否出现过 //，块注释比较 pos 之前最后一个 \/* 与 *\/ 的位置。
+ */
+function isInComment(content, pos) {
+  const lineStart = content.lastIndexOf('\n', pos - 1) + 1;
+  const linePrefix = content.slice(lineStart, pos);
+  if (linePrefix.includes('//')) return true;
+  const blockOpen = content.lastIndexOf('/*', pos);
+  if (blockOpen === -1) return false;
+  const blockClose = content.lastIndexOf('*/', pos);
+  return blockOpen > blockClose;
+}
+
 function extractUtoipaPathMacros(content) {
   const macros = [];
   const prefix = '#[utoipa::path';
@@ -497,6 +513,10 @@ function extractUtoipaPathMacros(content) {
   while (idx < content.length) {
     const start = content.indexOf(prefix, idx);
     if (start === -1) break;
+    if (isInComment(content, start)) {
+      idx = start + prefix.length;
+      continue;
+    }
     let p = start + prefix.length;
     while (p < content.length && /\s/.test(content[p])) p++;
     if (p >= content.length || content[p] !== '(') {

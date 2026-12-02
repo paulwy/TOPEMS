@@ -8,6 +8,9 @@ use uuid::Uuid;
 pub struct PurchaseItem {
     pub id: Uuid,
     pub order_id: Uuid,
+    /// 所属采购订单号，列表/详情由 SQL JOIN 带出，避免前端只看到 UUID
+    #[sqlx(default)]
+    pub purchase_order_no: Option<String>,
     pub product_code: Option<String>,
     pub product_name: String,
     pub specification: Option<String>,
@@ -76,11 +79,13 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: Some("P-100".to_string()),
             product_name: "螺丝".to_string(),
             specification: Some("M6x20".to_string()),
             unit: Some("个".to_string()),
-            quantity: 100.0,
+            quantity: d(100.0).unwrap(),
             unit_price: d(0.25),
             amount: Some(25.0),
             created_at: fixed_dt(),
@@ -94,11 +99,13 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: None,
             product_name: "Bare".to_string(),
             specification: None,
             unit: None,
-            quantity: 0.0,
+            quantity: d(0.0).unwrap(),
             unit_price: None,
             amount: None,
             created_at: fixed_dt(),
@@ -124,7 +131,7 @@ mod tests {
         }"#;
         let item: PurchaseItem = serde_json::from_str(raw).unwrap();
         assert_eq!(item.product_name, "螺母");
-        assert_eq!(item.quantity, 50.0);
+        assert_eq!(item.quantity, d(50.0).unwrap());
         assert_eq!(item.unit_price, d(0.5));
     }
 
@@ -191,11 +198,13 @@ mod tests {
         let item = PurchaseItem {
             id: fixed_uuid(),
             order_id: fixed_uuid(),
+            purchase_order_no: Some("PO-TEST-0001".to_string()),
+
             product_code: Some("P-C".to_string()),
             product_name: "Clonable".to_string(),
             specification: None,
             unit: None,
-            quantity: 7.0,
+            quantity: d(7.0).unwrap(),
             unit_price: d(3.5),
             amount: Some(24.5),
             created_at: fixed_dt(),

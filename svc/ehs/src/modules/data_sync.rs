@@ -31,6 +31,7 @@ pub fn create_routes() -> Router<AppState> {
             get(get_sync_record).delete(delete_sync_record),
         )
         .route("/sync-records/{id}/retry", post(retry_sync))
+        .route("/sync-records/{id}/details", get(list_sync_record_details))
         .route("/sync", get(list_sync_records))
         .route(
             "/sync/configs",
@@ -40,6 +41,12 @@ pub fn create_routes() -> Router<AppState> {
         .route("/sync/retry", post(batch_retry_sync))
         .route("/sync/to-lims", post(sync_accident_to_lims))
         .route("/sync/to-qms", post(sync_hazard_to_qms))
+        // 前端 api/ehs/sync.ts 另有一套按语义命名的调用（accident-to-lims /
+        // hazard-to-qms），与 utoipa 契约里的路径一致，但此前只在 spec 里存在、
+        // 路由没挂，实测 404。这里挂上别名，落到同一处理器（当前均返回 501 待启用），
+        // 让「契约声明的端点」与「运行时行为」一致，避免前端把 404 当成网络故障。
+        .route("/sync/accident-to-lims", post(sync_accident_to_lims))
+        .route("/sync/hazard-to-qms", post(sync_hazard_to_qms))
 }
 
 // ==================== Data Structures ====================
@@ -133,7 +140,11 @@ pub async fn list_sync_records(
         }
     }
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for sync records: {}", e);
@@ -144,18 +155,47 @@ pub async fn list_sync_records(
     let records = query_builder.fetch_all(&mut scope).await.map(|rows| {
         rows.into_iter()
             .map(|row| SyncRecord {
-                id: row.get("id"),
-                sync_no: row.get("sync_no"),
-                sync_type: row.get("sync_type"),
-                source_id: row.get("source_id"),
-                target_service: row.get("target_service"),
-                target_id: row.get("target_id"),
-                status: row.get("status"),
-                payload: row.get("payload"),
-                response: row.get("response"),
-                error_msg: row.get("error_msg"),
-                created_at: row.get("created_at"),
-                updated_at: row.get("updated_at"),
+                id: row
+                    .try_get::<Uuid, _>("id")
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
+                sync_no: row.try_get::<String, _>("sync_no").unwrap_or_default(),
+                sync_type: row.try_get::<String, _>("sync_type").unwrap_or_default(),
+                source_id: row
+                    .try_get::<Option<Uuid>, _>("source_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
+                target_service: row
+                    .try_get::<String, _>("target_service")
+                    .unwrap_or_default(),
+                target_id: row
+                    .try_get::<Option<Uuid>, _>("target_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
+                status: row
+                    .try_get::<Option<String>, _>("status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+                payload: row
+                    .try_get::<Option<serde_json::Value>, _>("payload")
+                    .ok()
+                    .flatten(),
+                response: row
+                    .try_get::<Option<serde_json::Value>, _>("response")
+                    .ok()
+                    .flatten(),
+                error_msg: row.try_get::<Option<String>, _>("error_msg").ok().flatten(),
+                created_at: row
+                    .try_get::<Option<DateTime<Utc>>, _>("created_at")
+                    .ok()
+                    .flatten(),
+                updated_at: row
+                    .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                    .ok()
+                    .flatten(),
             })
             .collect()
     });
@@ -199,7 +239,11 @@ pub async fn get_sync_record(
         Err(_) => return ApiResponse::bad_request("无效的同步记录ID"),
     };
 
-    let mut scope = match state.db.scope_read_for_tenant(tenant).await {
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant scope for sync record: {}", e);
@@ -222,18 +266,45 @@ pub async fn get_sync_record(
     match row {
         Ok(Some(r)) => ApiResponse::success(
             SyncRecord {
-                id: r.get("id"),
-                sync_no: r.get("sync_no"),
-                sync_type: r.get("sync_type"),
-                source_id: r.get("source_id"),
-                target_service: r.get("target_service"),
-                target_id: r.get("target_id"),
-                status: r.get("status"),
-                payload: r.get("payload"),
-                response: r.get("response"),
-                error_msg: r.get("error_msg"),
-                created_at: r.get("created_at"),
-                updated_at: r.get("updated_at"),
+                id: r
+                    .try_get::<Uuid, _>("id")
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
+                sync_no: r.try_get::<String, _>("sync_no").unwrap_or_default(),
+                sync_type: r.try_get::<String, _>("sync_type").unwrap_or_default(),
+                source_id: r
+                    .try_get::<Option<Uuid>, _>("source_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
+                target_service: r.try_get::<String, _>("target_service").unwrap_or_default(),
+                target_id: r
+                    .try_get::<Option<Uuid>, _>("target_id")
+                    .ok()
+                    .flatten()
+                    .map(|v| v.to_string()),
+                status: r
+                    .try_get::<Option<String>, _>("status")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+                payload: r
+                    .try_get::<Option<serde_json::Value>, _>("payload")
+                    .ok()
+                    .flatten(),
+                response: r
+                    .try_get::<Option<serde_json::Value>, _>("response")
+                    .ok()
+                    .flatten(),
+                error_msg: r.try_get::<Option<String>, _>("error_msg").ok().flatten(),
+                created_at: r
+                    .try_get::<Option<DateTime<Utc>>, _>("created_at")
+                    .ok()
+                    .flatten(),
+                updated_at: r
+                    .try_get::<Option<DateTime<Utc>>, _>("updated_at")
+                    .ok()
+                    .flatten(),
             },
             "获取同步记录成功",
         ),
@@ -242,6 +313,152 @@ pub async fn get_sync_record(
             tracing::error!("Failed to fetch sync record: {}", e);
             ApiResponse::server_error("获取同步记录失败")
         }
+    }
+}
+
+/// 同步明细（前端 GET /sync-records/{id}/details）。
+///
+/// 明细来自 `ehs.qa_ehs_sync_record_details`：每条记录一行（entity_id/operation/status），
+/// 由同步流程在写业务对象时落库；同步记录本身不存在时返回 404，不返回空列表掩盖。
+#[derive(Debug, Deserialize)]
+pub struct SyncDetailQuery {
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+    pub status: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync-records/{id}/details",
+    tag = "ehs",
+    params(
+        ("id" = String, Path, description = "同步记录ID"),
+        ("page" = Option<i64>, Query, description = "页码"),
+        ("page_size" = Option<i64>, Query, description = "每页条数"),
+        ("status" = Option<String>, Query, description = "明细状态过滤"),
+    ),
+    responses((status = 200, description = "OK"), (status = 404, description = "同步记录不存在")),
+)]
+pub async fn list_sync_record_details(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    axum::extract::Query(params): axum::extract::Query<SyncDetailQuery>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant = match require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let sync_id = match Uuid::parse_str(&id) {
+        Ok(u) => u,
+        Err(_) => return ApiResponse::bad_request("无效的同步记录ID"),
+    };
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 200);
+    let offset = (page - 1) * page_size;
+
+    let mut scope = match state.db.
+        // scope-exempt: no-request-txn（ehs 全服务无请求事务抽取器，租户读作用域就地创建）
+        scope_read_for_tenant(tenant)
+        .await
+    {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope for sync details: {}", e);
+            return ApiResponse::server_error("获取同步明细失败");
+        }
+    };
+
+    // 先确认同步记录存在（同租户），避免把「记录不存在」伪装成「没有明细」
+    let exists = sqlx::query(only_own_schema_query!(
+        "ehs",
+        "SELECT 1 FROM ehs.qa_ehs_sync_records WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    ))
+    .bind(sync_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match exists {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            let _ = scope.commit().await;
+            return ApiResponse::not_found("同步记录不存在");
+        }
+        Err(e) => {
+            tracing::error!("Failed to check sync record: {}", e);
+            return ApiResponse::server_error("获取同步明细失败");
+        }
+    }
+
+    let rows = sqlx::query(only_own_schema_query!(
+        "ehs",
+        r#"SELECT id::text AS id, sync_id::text AS sync_id, entity_id::text AS entity_id,
+                  entity_type, entity_name, operation, status, error_message,
+                  source_data, target_data, retried_count,
+                  last_retry_at, created_at, updated_at
+           FROM ehs.qa_ehs_sync_record_details
+           WHERE sync_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+             AND ($3::text IS NULL OR status = $3)
+           ORDER BY created_at ASC
+           LIMIT $4 OFFSET $5"#
+    ))
+    .bind(sync_id)
+    .bind(tenant)
+    .bind(params.status.clone())
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    let total = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "ehs",
+        r#"SELECT COUNT(*)::int8 FROM ehs.qa_ehs_sync_record_details
+           WHERE sync_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+             AND ($3::text IS NULL OR status = $3)"#
+    ))
+    .bind(sync_id)
+    .bind(tenant)
+    .bind(params.status.clone())
+    .fetch_one(&mut scope)
+    .await;
+
+    let _ = scope.commit().await;
+
+    match (rows, total) {
+        (Ok(rows), Ok(total)) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| {
+                    serde_json::json!({
+                        "id": r.get::<String, _>("id"),
+                        "sync_id": r.get::<String, _>("sync_id"),
+                        "entity_id": r.get::<String, _>("entity_id"),
+                        "entity_type": r.get::<String, _>("entity_type"),
+                        "entity_name": r.get::<Option<String>, _>("entity_name"),
+                        "operation": r.get::<String, _>("operation"),
+                        "status": r.get::<String, _>("status"),
+                        "error_message": r.get::<Option<String>, _>("error_message"),
+                        "source_data": r.get::<Option<serde_json::Value>, _>("source_data"),
+                        "target_data": r.get::<Option<serde_json::Value>, _>("target_data"),
+                        "retried_count": r.get::<Option<i32>, _>("retried_count").unwrap_or(0),
+                        "last_retry_at": r.get::<Option<DateTime<Utc>>, _>("last_retry_at"),
+                        "created_at": r.get::<DateTime<Utc>, _>("created_at"),
+                        "updated_at": r.get::<DateTime<Utc>, _>("updated_at"),
+                    })
+                })
+                .collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                }),
+                "获取同步明细成功",
+            )
+        }
+        _ => ApiResponse::server_error("获取同步明细失败"),
     }
 }
 

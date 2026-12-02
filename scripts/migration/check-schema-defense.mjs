@@ -296,47 +296,54 @@ function main() {
 
   // ---- B 扩展：TABLE_DEFS（Rust 运行时列契约）↔ 迁移 DDL 列级一致性校验 ----
   const tableDefs = collectTableDefs();
-  lines.push(`\nTABLE_DEFS 契约表数: ${tableDefs.size}`);
-  let tdPass = 0;
-  let tdTypeWarn = 0;
-  for (const [table, cols] of [...tableDefs.entries()].sort()) {
-    const migColsTyped = collectMigrationsTyped().get(table);
-    if (!migColsTyped) {
-      warnings++;
-      lines.push(`WARN  TABLE_DEFS 契约表「${table}」在迁移 DDL 中无此表——需核对（或补迁移）`);
-      continue;
-    }
-    const missingCol = [...cols.keys()].filter((c) => !migColsTyped.has(c)).sort();
-    if (missingCol.length > 0) {
-      errors++;
-      lines.push(`FAIL  TABLE_DEFS「${table}」缺列(相对迁移 DDL): ${missingCol.join(", ")}`);
-      continue;
-    }
-    const typeMismatch = [];
-    const typeInfo = [];
-    for (const [c, ty] of cols) {
-      const mty = migColsTyped.get(c);
-      const n1 = normalizeType(ty), n2 = normalizeType(mty);
-      if (!n1 || !n2 || n1 === n2) continue;
-      if (typeFamily(n1) === typeFamily(n2)) {
-        // 同族差异（可接受）：时区列族 timestamp↔timestamptz、文本列族 TEXT↔VARCHAR(n)
-        typeInfo.push(`${c}: ${ty} → ${mty}`);
+  if (tableDefs.size === 0) {
+    // 全仓已无 `pub const TABLE_DEFS`（原「列定义单一事实源」已迁出各服务）。
+    // 此处必须显式 SKIP：过去它输出「契约表数: 0 / PASS 0」，看起来是绿的，
+    // 实际一张表都没校验——正是本主线要消灭的那种假绿。
+    lines.push("\nTABLE_DEFS 契约表数: 0 → SKIP（全仓无 pub const TABLE_DEFS，该子检查已无输入）");
+  } else {
+    lines.push(`\nTABLE_DEFS 契约表数: ${tableDefs.size}`);
+    let tdPass = 0;
+    let tdTypeWarn = 0;
+    for (const [table, cols] of [...tableDefs.entries()].sort()) {
+      const migColsTyped = collectMigrationsTyped().get(table);
+      if (!migColsTyped) {
+        warnings++;
+        lines.push(`WARN  TABLE_DEFS 契约表「${table}」在迁移 DDL 中无此表——需核对（或补迁移）`);
+        continue;
+      }
+      const missingCol = [...cols.keys()].filter((c) => !migColsTyped.has(c)).sort();
+      if (missingCol.length > 0) {
+        errors++;
+        lines.push(`FAIL  TABLE_DEFS「${table}」缺列(相对迁移 DDL): ${missingCol.join(", ")}`);
+        continue;
+      }
+      const typeMismatch = [];
+      const typeInfo = [];
+      for (const [c, ty] of cols) {
+        const mty = migColsTyped.get(c);
+        const n1 = normalizeType(ty), n2 = normalizeType(mty);
+        if (!n1 || !n2 || n1 === n2) continue;
+        if (typeFamily(n1) === typeFamily(n2)) {
+          // 同族差异（可接受）：时区列族 timestamp↔timestamptz、文本列族 TEXT↔VARCHAR(n)
+          typeInfo.push(`${c}: ${ty} → ${mty}`);
+        } else {
+          typeMismatch.push(`${c}: ${ty} → ${mty}`);
+        }
+      }
+      if (typeMismatch.length > 0) {
+        warnings++;
+        tdTypeWarn++;
+        lines.push(`WARN  TABLE_DEFS「${table}」类型不一致(${typeMismatch.length}) → ${typeMismatch.slice(0, 3).join(" | ")}${typeMismatch.length > 3 ? ` …(+${typeMismatch.length - 3})` : ""}`);
+      } else if (typeInfo.length > 0) {
+        lines.push(`INFO  TABLE_DEFS「${table}」类型同族差异(${typeInfo.length}) → ${typeInfo.slice(0, 2).join(" | ")}${typeInfo.length > 2 ? ` …(+${typeInfo.length - 2})` : ""}`);
       } else {
-        typeMismatch.push(`${c}: ${ty} → ${mty}`);
+        tdPass++;
+        lines.push(`PASS  TABLE_DEFS「${table}」（${cols.size} 列对齐，类型一致）`);
       }
     }
-    if (typeMismatch.length > 0) {
-      warnings++;
-      tdTypeWarn++;
-      lines.push(`WARN  TABLE_DEFS「${table}」类型不一致(${typeMismatch.length}) → ${typeMismatch.slice(0, 3).join(" | ")}${typeMismatch.length > 3 ? ` …(+${typeMismatch.length - 3})` : ""}`);
-    } else if (typeInfo.length > 0) {
-      lines.push(`INFO  TABLE_DEFS「${table}」类型同族差异(${typeInfo.length}) → ${typeInfo.slice(0, 2).join(" | ")}${typeInfo.length > 2 ? ` …(+${typeInfo.length - 2})` : ""}`);
-    } else {
-      tdPass++;
-      lines.push(`PASS  TABLE_DEFS「${table}」（${cols.size} 列对齐，类型一致）`);
-    }
+    lines.push(`TABLE_DEFS 校验: PASS ${tdPass} | 类型差异 ${tdTypeWarn}`);
   }
-  lines.push(`TABLE_DEFS 校验: PASS ${tdPass} | 类型差异 ${tdTypeWarn}`);
 
   console.log(lines.join("\n"));
   console.log(`\nschema-defense: ${errors === 0 ? "PASS" : "FAIL"}（errors=${errors} warnings=${warnings}）`);
@@ -543,6 +550,49 @@ function normalizeType(t) {
     vector: "vector", text: "text", citext: "citext",
   };
   return map[s] ?? s;
+}
+
+// ---------------------------------------------------------------- selftest
+// 判据是「自建 DDL 的列集合」与「迁移 DDL 的列集合/类型」。这里只反证解析层：
+// 列名提取、表级约束不被当列、ALTER ADD COLUMN 能补进集合、带参数的类型不被截断、表名大小写归一。
+if (process.argv.includes("--selftest")) {
+  const bad = [];
+  const sql = `
+CREATE TABLE IF NOT EXISTS "qms"."work_orders" (
+  id uuid PRIMARY KEY,
+  code text NOT NULL,
+  amount numeric(12,2),
+  PRIMARY KEY (id)
+);
+ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS priority int;
+CREATE TABLE other_table (a int, b timestamptz);
+`;
+  const cols = extractTables(sql).get("work_orders");
+  if (!cols) {
+    bad.push("CREATE TABLE \"qms\".\"work_orders\" 未被解析出（schema 限定 + 双引号形态）");
+  } else {
+    const want = ["amount", "code", "id", "priority"].sort().join(",");
+    const got = [...cols].sort().join(",");
+    if (got !== want) bad.push(`列集合期望 ${want}，实际 ${got}`);
+    if (cols.has("primary")) bad.push("表级约束 PRIMARY KEY 被误当成列名");
+  }
+  const typed = extractTablesTyped(sql).get("work_orders");
+  if (!typed) bad.push("extractTablesTyped 未解析出 work_orders");
+  else {
+    if (!String(typed.get("amount") ?? "").includes("numeric(12,2)"))
+      bad.push(`numeric(12,2) 类型被截断：${typed.get("amount")}`);
+    if ((typed.get("priority") ?? "") === "")
+      bad.push("ALTER TABLE ADD COLUMN 的类型为空（列补进集合但类型丢失）");
+  }
+  if (!extractTables(sql).has("other_table")) bad.push("未加 schema 前缀的 CREATE TABLE 未被解析");
+
+  if (bad.length) {
+    console.error("[Gate SCHEMA-DEFENSE] SELFTEST FAIL");
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log("[Gate SCHEMA-DEFENSE] SELFTEST PASS：列提取正确 / 表级约束不计列 / ADD COLUMN 补列 / 参数化类型不截断");
+  process.exit(0);
 }
 
 main();

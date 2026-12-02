@@ -456,7 +456,7 @@ export const EntityFormModal: React.FC<EntityFormModalProps> = ({
           variant='contained'
           sx={{
             bgcolor: 'info.main',
-            '&:hover': { bgcolor: 'cyan.dark' },
+            '&:hover': { bgcolor: 'cyan.700' },
           }}
         >
           {modalType === 'create'

@@ -31,8 +31,8 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile } from '@/components/ui';
 import { erpApi } from '@/api/erp';
 import type { PurchaseOrder as ApiPurchaseOrder } from '@/api/erp/core/types';
 import { useTranslation } from 'react-i18next';
@@ -473,24 +473,28 @@ const PurchaseOrderPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.total')}
               value={stats.total}
               icon={FileText}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.pending_approval')}
               value={stats.pendingApproval}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.total_amount')}
               value={formatAmount(stats.totalAmount, 'CNY')}
               icon={DollarSign}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.purchase_order.stat.received')}
               value={stats.received}
               icon={Truck}

@@ -42,15 +42,29 @@ interface ApiPerformance {
   request_count: number;
   error_count: number;
   error_rate: number;
-  throughput: number;
+  /** 单次抓取无法得到速率，后端返回 null */
+  throughput: number | null;
 }
 
 export interface DatabaseMetrics {
+  service_name: string;
+  /** 连接池配置上限 */
+  pool_size: number;
+  pool_idle: number;
+  /** 池内已占用连接数 */
   connections: number;
   max_connections: number;
+  /** 当前库活跃会话数 */
+  active_transactions: number;
+  /** 当前库累计事务数（pg_stat_database） */
   query_count: number;
+  /** 执行超过 5s 的活跃查询数 */
   slow_query_count: number;
+  /** 平均会话存活时长（秒） */
+  connection_duration: number;
+  /** 活跃查询平均已耗时长（秒） */
   avg_query_time: number;
+  /** 共享块缓存命中率（%） */
   cache_hit_rate: number;
 }
 
@@ -172,7 +186,28 @@ const withRetry = async <T>(
   throw lastError instanceof Error ? lastError : new Error(String(lastError ?? 'Unknown error'));
 };
 
+export interface SystemMetricSample {
+  ts: number;
+  cpu: number;
+  memory: number;
+  disk: number;
+  net_in: number;
+  net_out: number;
+}
+
+export interface SystemMetricHistory {
+  interval_seconds: number;
+  samples: SystemMetricSample[];
+}
+
 export const monitorApi = {
+  /** 真实系统指标历史（后端 sysinfo 每 5s 采样，24h 环形缓冲） */
+  getSystemMetricsHistory: async (minutes = 60): Promise<ApiResponse<SystemMetricHistory>> => {
+    return apiClient.monitor.get<SystemMetricHistory>('/metrics/history', {
+      params: { minutes },
+    });
+  },
+
   getSystemMetrics: async (): Promise<ApiResponse<SystemMetrics>> => {
     return withRetry(
       () => apiClient.monitor.get<SystemMetrics>('/metrics/system'),
@@ -320,12 +355,17 @@ export { alertBatchApi, templateApi, pluginApi, dashboardApi };
 export type { AlertStatistics, AlertTimelinePoint, AlertSeverity, AlertStatus } from './alert';
 
 export type {
-  RoutingConfig,
+  AlertRouting,
+  RoutingRule,
+  RouteCondition,
+  AlertEscalation,
   EscalationLevel,
-  AdvancedConfig,
+  RuleAction,
+  AdvancedRuleConfig,
+  AdvancedRuleBasic,
   ScheduledTrigger,
-  RoutingChannel,
-  EscalationTargetType,
+  SuppressionRule,
+  SuppressionCondition,
 } from './routing';
 
 export type {
@@ -338,14 +378,35 @@ export type {
 
 export type {
   Slo,
+  SloRequest,
   SloSummary,
   SloBudget,
   SloTrendPoint,
   SloViolation,
+  SloViolationPage,
+  SloListQuery,
   SloType,
-  SloDirection,
   SloStatus,
-  SloBudgetStatus,
+  SloTrendPeriod,
 } from './slo';
 
-export type { BusinessMetric, MetricType, MetricAggregation } from './businessMetric';
+export type {
+  BusinessMetric,
+  BusinessMetricRequest,
+  BusinessMetricSummary,
+  BusinessMetricCategory,
+  BusinessMetricKpi,
+  BusinessMetricTrend,
+  BusinessMetricListQuery,
+  MetricHealth,
+  MetricPeriod,
+  TrendDirection,
+} from './businessMetric';
+
+export type { AlertTemplate, AlertTemplateInput, NotificationChannel } from './template';
+
+export type { AlertThreshold, ThresholdRequest, AlertEvaluationResult } from './threshold';
+
+export type { PluginInfo, PluginHealth, PluginPermission, HealthStatus } from './plugin';
+
+export type { MonitorList, MonitorPagedList } from './metrics';

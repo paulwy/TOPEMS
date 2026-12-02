@@ -1,6 +1,7 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadScmSupplierOptions } from '@/schemas/dynamicLoaders';
 
 export const evaluationSchema: EntitySchema = {
   entity: 'evaluation',
@@ -12,6 +13,14 @@ export const evaluationSchema: EntitySchema = {
     resource: 'evaluations',
   },
 
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['scm', 'suppliers', 'forEvaluation'],
+      loader: loadScmSupplierOptions,
+    },
+  ],
+
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'scm:supplier_evaluation',
 
@@ -20,23 +29,37 @@ export const evaluationSchema: EntitySchema = {
       name: 'evaluation_no',
       label: i18n.t('scm.evaluation.k2'),
       type: 'text',
-      required: true,
+      // T44：编号不再强制手填（此前填了也会被后端丢弃），留空由后端生成 EVAL-xxxxxxxx
+      placeholder: i18n.t('scm.evaluation.placeholder_no'),
       readonlyOnEdit: true,
       sortable: true,
-      listWidth: 140,
+      listWidth: 160,
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
       name: 'supplier_id',
       label: i18n.t('scm.evaluation.k3'),
-      type: 'text',
+      // 供应商此前是裸文本框，要求手填 UUID，填不出合法值 → 下拉选择
+      type: 'select',
       required: true,
+      showInList: false,
       listWidth: 160,
+    },
+    {
+      // T44：列表显示供应商名称而非 supplier_id 的 UUID（后端 JOIN 带出）
+      name: 'supplier_name',
+      label: i18n.t('scm.evaluation.k3'),
+      type: 'text',
+      hideInForm: true,
+      sortable: false,
+      listWidth: 180,
     },
     {
       name: 'evaluation_date',
       label: i18n.t('scm.evaluation.k4'),
       type: 'date',
+      // scm 的 evaluation_date 是 chrono DateTime<Utc>，只接受带时区的 ISO 串
+      valueFormat: 'iso-datetime',
       required: true,
       sortable: true,
       listWidth: 120,
@@ -55,7 +78,7 @@ export const evaluationSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.quality_score as number | undefined;
         return val != null ? val.toFixed(1) : '-';
       },
@@ -67,7 +90,7 @@ export const evaluationSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.delivery_score as number | undefined;
         return val != null ? val.toFixed(1) : '-';
       },
@@ -79,7 +102,7 @@ export const evaluationSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.service_score as number | undefined;
         return val != null ? val.toFixed(1) : '-';
       },
@@ -91,7 +114,7 @@ export const evaluationSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.price_score as number | undefined;
         return val != null ? val.toFixed(1) : '-';
       },
@@ -100,10 +123,12 @@ export const evaluationSchema: EntitySchema = {
       name: 'overall_score',
       label: i18n.t('scm.evaluation.k10'),
       type: 'number',
-      defaultValue: 0,
+      // T44：不再预填 0（会把后端平均算出来的综合评分覆盖成 0）
       sortable: true,
+      // T44：留空由后端按四个分项取平均，避免"填了四项、综合评分恒为空"
+      placeholder: i18n.t('scm.evaluation.k34'),
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.overall_score as number | undefined;
         const style: React.CSSProperties = { fontWeight: 600 };
         return React.createElement('span', { style }, val != null ? val.toFixed(1) : '-');
@@ -137,7 +162,7 @@ export const evaluationSchema: EntitySchema = {
   list: {
     columns: [
       'evaluation_no',
-      'supplier_id',
+      'supplier_name',
       'evaluation_date',
       'quality_score',
       'delivery_score',
@@ -147,7 +172,7 @@ export const evaluationSchema: EntitySchema = {
       'evaluator',
       'status',
     ],
-    searchFields: ['evaluation_no', 'supplier_id', 'evaluator'],
+    searchFields: ['evaluation_no', 'supplier_name', 'evaluator'],
     pageSize: 10,
     statusBadge: {
       field: 'status',

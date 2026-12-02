@@ -3,6 +3,11 @@ import { Chip, Stack, Box } from '@mui/material';
 import { User, Package } from 'lucide-react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import {
+  loadMesOrderOptions,
+  loadMesProcessOptions,
+  loadMesWorkstationOptions,
+} from '@/schemas/dynamicLoaders';
 
 export const productionRecordSchema: EntitySchema = {
   entity: 'mes_production_record',
@@ -16,29 +21,43 @@ export const productionRecordSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'mes:production_record',
+  // 报工：订单必填、工位可选，两者此前都是手填 UUID
+  dynamicOptions: [
+    { field: 'order_id', queryKey: ['mes', 'orders', 'forRecord'], loader: loadMesOrderOptions },
+    {
+      field: 'process_id',
+      queryKey: ['mes', 'processes', 'forRecord'],
+      loader: loadMesProcessOptions,
+    },
+    {
+      field: 'work_station_id',
+      queryKey: ['mes', 'workstations', 'forRecord'],
+      loader: loadMesWorkstationOptions,
+    },
+  ],
 
   fields: [
     {
       name: 'order_id',
       label: i18n.t('mes.production_record.id_2'),
-      type: 'text',
+      type: 'select',
       required: true,
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(Box, { sx: { fontWeight: 500 } }, String(row.order_id ?? '')),
     },
     {
       name: 'process_id',
       label: i18n.t('mes.production_record.k3'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
     },
     {
       name: 'work_station_id',
       label: i18n.t('mes.production_record.k4'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
     },
     {
@@ -48,7 +67,7 @@ export const productionRecordSchema: EntitySchema = {
       required: true,
       readonlyOnEdit: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           Stack,
           { direction: 'row', spacing: 0.5, sx: { alignItems: 'center' } },
@@ -63,7 +82,7 @@ export const productionRecordSchema: EntitySchema = {
       required: true,
       sortable: true,
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           Stack,
           { direction: 'row', spacing: 0.5, sx: { alignItems: 'center' } },
@@ -81,16 +100,18 @@ export const productionRecordSchema: EntitySchema = {
       name: 'start_time',
       label: i18n.t('mes.production_record.k8'),
       type: 'datetime',
+      valueFormat: 'iso-datetime',
       required: true,
       readonlyOnEdit: true,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         row.start_time ? new Date(row.start_time as string).toLocaleString('zh-CN') : '-',
     },
     {
       name: 'end_time',
       label: i18n.t('mes.production_record.k9'),
       type: 'datetime',
+      valueFormat: 'iso-datetime',
       listWidth: 160,
       showInList: false,
     },
@@ -109,27 +130,27 @@ export const productionRecordSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const statusMap: Record<string, { label: string; bg: string; color: string }> = {
           pending: {
             label: i18n.t('mes.production_record.k15'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           in_progress: {
             label: i18n.t('mes.production_record.k16'),
             bg: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
           },
           completed: {
             label: i18n.t('mes.production_record.k17'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           cancelled: {
             label: i18n.t('mes.production_record.k18'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
         };
         const s = statusMap[(row.status as string) || 'pending'] || {

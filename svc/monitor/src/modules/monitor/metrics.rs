@@ -1,15 +1,21 @@
+use std::collections::VecDeque;
+use std::sync::{Arc, LazyLock, Mutex, OnceLock};
+use std::time::Duration;
+
 use axum::{
     extract::{Extension, Query, State},
     routing::{get, post},
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 
 #[derive(Debug, Serialize)]
@@ -34,13 +40,170 @@ pub struct SystemMetricsResponse {
 #[derive(Debug, Serialize)]
 pub struct DatabaseMetricsResponse {
     pub service_name: String,
+    /// 连接池配置上限
     pub pool_size: u32,
     pub pool_idle: usize,
+    /// 池内已占用连接数（前端「数据库连接数」卡片）
+    pub connections: u32,
+    /// 池配置的最大连接数（前端契约字段）
+    pub max_connections: u32,
+    /// 当前 datname 下活跃会话数（pg_stat_activity）
     pub active_transactions: i64,
+    /// 当前库累计事务数（pg_stat_database xact_commit + xact_rollback）
     pub query_count: i64,
+    /// 当前库执行超过 5s 的活跃查询数
     pub slow_query_count: i64,
+    /// 当前库平均会话存活时长（秒）
     pub connection_duration: f64,
+    /// 当前库活跃查询的平均已耗时长（秒）
+    pub avg_query_time: f64,
+    /// 当前库共享块缓存命中率（%）
+    pub cache_hit_rate: f64,
 }
+
+/// 真实数据库指标快照：全部来自 pg_stat_activity / pg_stat_database，
+/// 不用任何硬编码占位值。查询失败时降级为 0 并记 warn。
+
+// ==================== 性能采样与慢查询（真实数据源） ====================
+
+/// 进程内每分钟性能采样，保留 24h（1440 点）。只记录真实可得的计数：
+/// 请求数、错误数；时延无采集源，不采样、不臆造。
+#[derive(Clone)]
+struct PerfSample {
+    at: chrono::DateTime<chrono::Utc>,
+    requests: u64,
+    errors: u64,
+}
+
+const PERF_MAX_POINTS: usize = 24 * 60;
+static PERF_HISTORY: LazyLock<Mutex<VecDeque<PerfSample>>> =
+    LazyLock::new(|| Mutex::new(VecDeque::new()));
+
+/// 启动性能采样（幂等）：每 60s 记一次本服务累计请求/错误数
+pub fn spawn_perf_sampler(metrics: Arc<topems_shared_core::health::SystemMetrics>) {
+    static SPAWNED: OnceLock<()> = OnceLock::new();
+    if SPAWNED.set(()).is_err() {
+        return;
+    }
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(Duration::from_secs(60));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            let sample = PerfSample {
+                at: chrono::Utc::now(),
+                requests: metrics.get_request_count(),
+                errors: metrics.get_error_count(),
+            };
+            if let Ok(mut history) = PERF_HISTORY.lock() {
+                if history.len() >= PERF_MAX_POINTS {
+                    history.pop_front();
+                }
+                history.push_back(sample);
+            }
+        }
+    });
+}
+
+/// 由相邻采样点差分得到每分钟请求数/错误率；时延字段保持 null。
+fn trend_series() -> Vec<PerformanceTrend> {
+    let samples: Vec<PerfSample> = match PERF_HISTORY.lock() {
+        Ok(history) => history.iter().cloned().collect(),
+        Err(_) => return Vec::new(),
+    };
+    trends_from_samples(&samples)
+}
+
+/// 采样点差分（纯函数，便于测试）
+fn trends_from_samples(samples: &[PerfSample]) -> Vec<PerformanceTrend> {
+    samples
+        .windows(2)
+        .map(|w| {
+            let elapsed = w[1].at.signed_duration_since(w[0].at).num_seconds().max(1);
+            let requests = w[1].requests.saturating_sub(w[0].requests);
+            let errors = w[1].errors.saturating_sub(w[0].errors);
+            let requests_f = num_traits::cast::<u64, f64>(requests).unwrap_or(0.0);
+            let elapsed_f = num_traits::cast::<i64, f64>(elapsed).unwrap_or(1.0);
+            let error_rate = if requests > 0 {
+                num_traits::cast::<u64, f64>(errors).unwrap_or(0.0) / requests_f * 100.0
+            } else {
+                0.0
+            };
+            PerformanceTrend {
+                timestamp: w[1].at,
+                avg_response_time: None,
+                request_count: num_traits::cast::<f64, i64>(
+                    (requests_f / elapsed_f * 60.0).round(),
+                )
+                .unwrap_or(0),
+                error_rate,
+                p95_response_time: None,
+                p99_response_time: None,
+            }
+        })
+        .collect()
+}
+
+/// pg_stat_statements 慢查询 Top N（按平均执行时间），真实统计而非编造
+const PG_SLOW_SQL: &str = "SELECT query, calls::bigint AS calls, rows::bigint AS rows, \
+     mean_exec_time::float8 AS mean_exec_time \
+     FROM pg_stat_statements \
+     WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database()) \
+       AND query NOT ILIKE '%pg_stat_statements%' \
+     ORDER BY mean_exec_time DESC LIMIT $1";
+
+async fn load_slow_queries(
+    state: &AppState,
+    txn: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    tenant_id: Uuid,
+    limit: i64,
+) -> Vec<SlowQuery> {
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::warn!(error = %e, "打开慢查询作用域失败，返回空列表");
+            return Vec::new();
+        }
+    };
+    match sqlx::query(PG_SLOW_SQL)
+        .bind(limit)
+        .fetch_all(&mut scope)
+        .await
+    {
+        Ok(rows) => rows
+            .iter()
+            .map(|r| SlowQuery {
+                id: Uuid::new_v4(),
+                tenant_id,
+                query: r.try_get("query").unwrap_or_default(),
+                duration_ms: r.try_get("mean_exec_time").unwrap_or(0.0),
+                service_name: "postgres".to_string(),
+                timestamp: chrono::Utc::now(),
+                row_count: r.try_get("rows").unwrap_or(0),
+                called_count: r.try_get("calls").unwrap_or(0),
+            })
+            .collect(),
+        Err(e) => {
+            tracing::warn!(error = %e, "读取 pg_stat_statements 失败，返回空列表");
+            Vec::new()
+        }
+    }
+}
+
+const DB_SNAPSHOT_SQL: &str = "SELECT \
+    (SELECT count(*) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid())::bigint AS active_transactions, \
+    (SELECT coalesce(sum(xact_commit + xact_rollback), 0) FROM pg_stat_database \
+      WHERE datname = current_database())::bigint AS query_count, \
+    (SELECT count(*) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid() \
+        AND now() - query_start > interval '5 seconds')::bigint AS slow_query_count, \
+    (SELECT coalesce(avg(extract(epoch FROM now() - backend_start)), 0) FROM pg_stat_activity \
+      WHERE datname = current_database())::float8 AS connection_duration, \
+    (SELECT coalesce(avg(extract(epoch FROM now() - query_start)), 0) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid())::float8 AS avg_query_time, \
+    (SELECT coalesce(sum(blks_hit)::float8 / nullif(sum(blks_hit + blks_read), 0) * 100.0, 0) \
+      FROM pg_stat_database WHERE datname = current_database())::float8 AS cache_hit_rate";
 
 #[derive(Debug, Serialize)]
 pub struct ApiPerformance {
@@ -48,11 +211,18 @@ pub struct ApiPerformance {
     pub tenant_id: Uuid,
     pub endpoint: String,
     pub method: String,
+    /// 平均耗时（ms），来自 Prometheus histogram sum/count
     pub avg_response_time: f64,
-    pub max_response_time: f64,
-    pub min_response_time: f64,
+    /// histogram 不含极值，null 表示不可得
+    pub max_response_time: Option<f64>,
+    pub min_response_time: Option<f64>,
     pub request_count: i64,
     pub error_count: i64,
+    /// error_count / request_count * 100
+    pub error_rate: f64,
+    /// 单次抓取无法得到速率（Prometheus 累计值），null
+    pub throughput: Option<f64>,
+    /// p95/p99 由 bucket 累计比例线性插值估算（ms）
     pub p95_response_time: f64,
     pub p99_response_time: f64,
     pub service_name: String,
@@ -62,22 +232,26 @@ pub struct ApiPerformance {
 #[derive(Debug, Serialize)]
 pub struct PerformanceTrend {
     pub timestamp: chrono::DateTime<chrono::Utc>,
-    pub avg_response_time: f64,
+    /// 响应时延无采集源（无 Prometheus/APM），null 表示不可得，前端按断点渲染
+    pub avg_response_time: Option<f64>,
+    /// 每分钟请求数（由本进程请求计数按采样间隔差分）
     pub request_count: i64,
+    /// 错误率（%），同一采样区间内差分
     pub error_rate: f64,
-    pub p95_response_time: f64,
-    pub p99_response_time: f64,
+    pub p95_response_time: Option<f64>,
+    pub p99_response_time: Option<f64>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ServicePerformance {
     pub service_name: String,
-    pub avg_response_time: f64,
+    /// 时延类指标无采集源，null
+    pub avg_response_time: Option<f64>,
     pub request_count: i64,
     pub error_count: i64,
     pub error_rate: f64,
-    pub p95_response_time: f64,
-    pub p99_response_time: f64,
+    pub p95_response_time: Option<f64>,
+    pub p99_response_time: Option<f64>,
     pub availability: f64,
     pub status: String,
 }
@@ -96,11 +270,13 @@ pub struct SlowQuery {
 
 #[derive(Debug, Serialize)]
 pub struct PerformanceSummary {
+    /// 本服务进程内累计请求数（真实计数）
     pub total_requests: i64,
     pub total_errors: i64,
-    pub overall_avg_response_time: f64,
-    pub overall_p95_response_time: f64,
-    pub overall_p99_response_time: f64,
+    /// 时延类指标无采集源，null
+    pub overall_avg_response_time: Option<f64>,
+    pub overall_p95_response_time: Option<f64>,
+    pub overall_p99_response_time: Option<f64>,
     pub error_rate: f64,
     pub services: Vec<ServicePerformance>,
     pub slow_queries: Vec<SlowQuery>,
@@ -195,14 +371,49 @@ pub fn calculate_availability(total_requests: u64, error_count: u64) -> f64 {
     (success as f64 / total_requests as f64) * 100.0
 }
 
+/// GET /metrics/realtime —— 前端监控页实时轮询入口，复用系统指标采集。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:metric:read"])),
+    path = "/api/monitor/metrics/realtime",
+    tag = "metrics",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_realtime_metrics(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SystemMetricsResponse> {
+    get_system_metrics(State(state), Extension(claims)).await
+}
+
+/// GET /metrics/test-retry —— 前端 withRetry 探活入口（不改语义，复用系统指标）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:metric:read"])),
+    path = "/api/monitor/metrics/test-retry",
+    tag = "metrics",
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_test_retry_metrics(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+) -> ApiResponse<SystemMetricsResponse> {
+    get_system_metrics(State(state), Extension(claims)).await
+}
+
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/metrics", get(list_metrics))
         .route("/metrics/system", get(get_system_metrics))
+        .route("/metrics/history", get(get_system_metrics_history))
         .route("/metrics/database", get(get_database_metrics))
-        // 前端监控页 /metrics/realtime 与 /metrics/test-retry（withRetry 探活）复用系统指标
-        .route("/metrics/realtime", get(get_system_metrics))
-        .route("/metrics/test-retry", get(get_system_metrics))
+        // 前端监控页 /metrics/realtime 与 /metrics/test-retry（withRetry 探活）：瘦包装转发系统指标
+        .route("/metrics/realtime", get(get_realtime_metrics))
+        .route("/metrics/test-retry", get(get_test_retry_metrics))
         .route("/performance/api", get(get_api_performance))
         .route("/performance/trend", get(get_performance_trend))
         .route("/performance/services", get(get_service_performance))
@@ -229,20 +440,40 @@ pub struct ListMetricsQuery {
     ),
 )]
 pub async fn list_metrics(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Query(q): Query<ListMetricsQuery>,
 ) -> ApiResponse<Vec<serde_json::Value>> {
+    // 指标定义 + 实时值：CPU/内存/磁盘/网络取 sys_sampler 最近一次快照，
+    // 请求量/错误数/活跃连接取服务自身计数器；status 按阈值实时判定。
+    let sys = super::sys_sampler::latest_snapshot();
     let now = chrono::Utc::now().to_rfc3339();
-    // 元数据兜底：仅返回指标定义（id/名称/类别/单位/阈值），不返回伪造的当前值。
-    // 真实采集由 get_system_metrics / Prometheus 提供；value=null 表示暂无采样数据。
+    let cpu = f64::from(sys.cpu_usage);
+    let memory = f64::from(sys.memory_usage);
+    let disk = f64::from(sys.disk_usage);
+    let request_count = state.metrics.get_request_count();
+    let error_count = state.metrics.get_error_count();
+    let active_connections = state.metrics.get_active_connections();
+
+    let status = |v: f64, warn: f64, crit: f64| -> &'static str {
+        if v >= crit {
+            "critical"
+        } else if v >= warn {
+            "warning"
+        } else {
+            "normal"
+        }
+    };
+
     let all: Vec<serde_json::Value> = vec![
-        serde_json::json!({"id":"cpu_usage","name":"CPU 使用率","category":"system","value":null,"unit":"%","status":"unknown","threshold_warning":70.0,"threshold_critical":90.0,"timestamp":now}),
-        serde_json::json!({"id":"memory_usage","name":"内存使用率","category":"system","value":null,"unit":"%","status":"unknown","threshold_warning":75.0,"threshold_critical":90.0,"timestamp":now}),
-        serde_json::json!({"id":"disk_usage","name":"磁盘使用率","category":"system","value":null,"unit":"%","status":"unknown","threshold_warning":80.0,"threshold_critical":95.0,"timestamp":now}),
-        serde_json::json!({"id":"request_count","name":"请求总数","category":"performance","value":0,"unit":"req","status":"normal","timestamp":now}),
-        serde_json::json!({"id":"error_count","name":"错误总数","category":"performance","value":0,"unit":"err","status":"normal","threshold_warning":100,"threshold_critical":500,"timestamp":now}),
-        serde_json::json!({"id":"active_connections","name":"活跃连接","category":"network","value":0,"unit":"conn","status":"normal","timestamp":now}),
+        serde_json::json!({"id":"cpu_usage","name":"CPU 使用率","category":"system","value":cpu,"unit":"%","status":status(cpu,70.0,90.0),"threshold_warning":70.0,"threshold_critical":90.0,"timestamp":now,"ready":sys.ready}),
+        serde_json::json!({"id":"memory_usage","name":"内存使用率","category":"system","value":memory,"unit":"%","status":status(memory,75.0,90.0),"threshold_warning":75.0,"threshold_critical":90.0,"timestamp":now,"ready":sys.ready}),
+        serde_json::json!({"id":"disk_usage","name":"磁盘使用率","category":"system","value":disk,"unit":"%","status":status(disk,80.0,95.0),"threshold_warning":80.0,"threshold_critical":95.0,"timestamp":now,"ready":sys.ready}),
+        serde_json::json!({"id":"network_in","name":"网络入流量（累计字节）","category":"network","value":sys.net_in,"unit":"B","status":"normal","timestamp":now,"ready":sys.ready}),
+        serde_json::json!({"id":"network_out","name":"网络出流量（累计字节）","category":"network","value":sys.net_out,"unit":"B","status":"normal","timestamp":now,"ready":sys.ready}),
+        serde_json::json!({"id":"request_count","name":"请求总数","category":"performance","value":request_count,"unit":"req","status":"normal","timestamp":now}),
+        serde_json::json!({"id":"error_count","name":"错误总数","category":"performance","value":error_count,"unit":"err","status":status(f64::from(u32::try_from(error_count).unwrap_or(u32::MAX)),100.0,500.0),"threshold_warning":100,"threshold_critical":500,"timestamp":now}),
+        serde_json::json!({"id":"active_connections","name":"活跃连接","category":"network","value":active_connections,"unit":"conn","status":"normal","timestamp":now}),
     ];
     let mut items: Vec<serde_json::Value> = match &q.category {
         Some(cat) => all
@@ -270,27 +501,67 @@ pub async fn get_system_metrics(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
 ) -> ApiResponse<SystemMetricsResponse> {
+    // 硬件指标来自 sys_sampler 的 sysinfo 采集（后台每 5s 刷新一次，读取最近快照，
+    // 未就绪时返回 0 而不是编造数值）。
+    let sys = super::sys_sampler::latest_snapshot();
     let metrics = SystemMetricsResponse {
         service_name: "topems-monitor".to_string(),
         uptime: state.metrics.get_uptime(),
         uptime_seconds: state.metrics.get_uptime_seconds(),
-        // 硬件指标（CPU/内存/磁盘/网络）需 OS 级采集（sysinfo/Prometheus node_exporter），
-        // 当前未接入，置 0 避免返回伪造数据误导告警评估。
-        cpu_usage: 0.0,
-        memory_usage: 0.0,
-        memory_total: 0,
-        memory_used: 0,
-        disk_usage: 0.0,
-        disk_total: 0,
-        disk_used: 0,
-        network_in: 0,
-        network_out: 0,
+        cpu_usage: f64::from(sys.cpu_usage),
+        memory_usage: f64::from(sys.memory_usage),
+        memory_total: sys.memory_total,
+        memory_used: sys.memory_used,
+        disk_usage: f64::from(sys.disk_usage),
+        disk_total: sys.disk_total,
+        disk_used: sys.disk_used,
+        network_in: sys.net_in,
+        network_out: sys.net_out,
         request_count: state.metrics.get_request_count(),
         error_count: state.metrics.get_error_count(),
         active_connections: state.metrics.get_active_connections(),
     };
 
     ApiResponse::success(metrics, "获取系统指标成功")
+}
+
+#[derive(Debug, Deserialize)]
+pub struct SystemHistoryQuery {
+    /// 回溯窗口（分钟），默认 60，上限 1440（采样缓冲保留 24h）
+    pub minutes: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SystemHistoryResponse {
+    /// 采样间隔（秒）
+    pub interval_seconds: u64,
+    pub samples: Vec<super::sys_sampler::SysSample>,
+}
+
+/// 真实 CPU/内存/磁盘趋势样本。前端监控页用它替换原来 `createFlatTrend` 伪造的直线。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:metric:read"])),
+    path = "/api/monitor/metrics/history",
+    tag = "metrics",
+    params(("minutes" = Option<i64>, Query, description = "回溯分钟数，默认 60，最大 1440")),
+    responses(
+        (status = 200, description = "OK"),
+    ),
+)]
+pub async fn get_system_metrics_history(
+    Extension(_claims): Extension<Claims>,
+    Query(q): Query<SystemHistoryQuery>,
+) -> ApiResponse<SystemHistoryResponse> {
+    let minutes = q.minutes.unwrap_or(60).clamp(1, 1440);
+    let samples = super::sys_sampler::history_minutes(minutes);
+    ApiResponse::success(
+        SystemHistoryResponse {
+            interval_seconds: 5,
+            samples,
+        },
+        "获取系统指标历史成功",
+    )
 }
 
 #[utoipa::path(
@@ -305,16 +576,52 @@ pub async fn get_system_metrics(
 pub async fn get_database_metrics(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DatabaseMetricsResponse> {
     let pool_stats = state.db.stats();
+
+    let mut active_transactions = 0i64;
+    let mut query_count = 0i64;
+    let mut slow_query_count = 0i64;
+    let mut connection_duration = 0.0f64;
+    let mut avg_query_time = 0.0f64;
+    let mut cache_hit_rate = 0.0f64;
+
+    let mut guard = txn_arc.lock().await;
+    match guard.as_mut() {
+        Some(txn) => match state.db.scope_with(txn).await {
+            Ok(mut scope) => match sqlx::query(DB_SNAPSHOT_SQL).fetch_one(&mut scope).await {
+                Ok(row) => {
+                    active_transactions = row.try_get("active_transactions").unwrap_or(0);
+                    query_count = row.try_get("query_count").unwrap_or(0);
+                    slow_query_count = row.try_get("slow_query_count").unwrap_or(0);
+                    connection_duration = row.try_get("connection_duration").unwrap_or(0.0);
+                    avg_query_time = row.try_get("avg_query_time").unwrap_or(0.0);
+                    cache_hit_rate = row.try_get("cache_hit_rate").unwrap_or(0.0);
+                }
+                Err(e) => tracing::warn!(error = %e, "读取 pg_stat 数据库指标失败，降级为 0"),
+            },
+            Err(e) => tracing::warn!(error = %e, "打开数据库指标作用域失败，降级为 0"),
+        },
+        None => tracing::warn!("数据库指标缺少请求事务，pg_stat 指标降级为 0"),
+    }
+    drop(guard);
+
+    let occupied = pool_stats
+        .size
+        .saturating_sub(u32::try_from(pool_stats.idle).unwrap_or(0));
     let metrics = DatabaseMetricsResponse {
         service_name: "topems-monitor".to_string(),
         pool_size: pool_stats.size,
         pool_idle: pool_stats.idle,
-        active_transactions: 5,
-        query_count: 12345,
-        slow_query_count: 3,
-        connection_duration: 120.5,
+        connections: occupied,
+        max_connections: pool_stats.max,
+        active_transactions,
+        query_count,
+        slow_query_count,
+        connection_duration,
+        avg_query_time,
+        cache_hit_rate,
     };
 
     ApiResponse::success(metrics, "获取数据库指标成功")
@@ -429,6 +736,181 @@ pub(crate) fn get_memory_usage() -> (f64, f64, f64, f64) {
     (total_mb, used_mb, free_mb, usage_percent)
 }
 
+// ==================== Prometheus 文本解析（/performance/api 真实数据源） ====================
+
+/// axum-prometheus 默认指标名（vendor axum-prometheus 0.8 文档口径）
+const PROM_REQUESTS_TOTAL: &str = "axum_http_requests_total";
+const PROM_DURATION_BUCKET: &str = "axum_http_requests_duration_seconds_bucket";
+const PROM_DURATION_SUM: &str = "axum_http_requests_duration_seconds_sum";
+const PROM_DURATION_COUNT: &str = "axum_http_requests_duration_seconds_count";
+
+#[derive(Default, Clone)]
+struct PromAgg {
+    requests: u64,
+    errors: u64,
+    sum: f64,
+    count: u64,
+    /// (le 秒, 累计计数)，按 le 升序
+    buckets: Vec<(f64, u64)>,
+}
+
+/// 解析 `{k="v",k2="v2"}` 形式的标签（值内不含逗号即可）
+fn parse_prom_labels(raw: &str) -> Vec<(String, String)> {
+    raw.trim_matches(|c| c == '{' || c == '}')
+        .split(',')
+        .filter_map(|pair| {
+            let (k, v) = pair.split_once('=')?;
+            Some((k.trim().to_string(), v.trim().trim_matches('"').to_string()))
+        })
+        .collect()
+}
+
+/// 解析一行 `metric{labels} value`，返回 (指标名, 标签, 值)
+fn parse_prom_line(line: &str) -> Option<(String, Vec<(String, String)>, f64)> {
+    let line = line.trim();
+    if line.is_empty() || line.starts_with('#') {
+        return None;
+    }
+    let (head, value) = match line.rsplit_once(' ') {
+        Some((h, v)) => (h, v),
+        None => return None,
+    };
+    let value: f64 = value.trim().parse().ok()?;
+    match head.split_once('{') {
+        Some((name, rest)) => {
+            let labels = parse_prom_labels(rest);
+            Some((name.to_string(), labels, value))
+        }
+        None => Some((head.to_string(), Vec::new(), value)),
+    }
+}
+
+fn label_value<'a>(labels: &'a [(String, String)], key: &str) -> &'a str {
+    labels
+        .iter()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.as_str())
+        .unwrap_or_default()
+}
+
+/// 把一份 /metrics 文本按 (method, endpoint) 聚合
+fn aggregate_prometheus(text: &str) -> std::collections::HashMap<(String, String), PromAgg> {
+    let mut map: std::collections::HashMap<(String, String), PromAgg> =
+        std::collections::HashMap::new();
+    for line in text.lines() {
+        let Some((name, labels, value)) = parse_prom_line(line) else {
+            continue;
+        };
+        let endpoint = label_value(&labels, "endpoint");
+        if endpoint.is_empty() {
+            continue;
+        }
+        let method = label_value(&labels, "method").to_string();
+        let status = label_value(&labels, "status");
+        let agg = map
+            .entry((method, endpoint.to_string()))
+            .or_insert_with(PromAgg::default);
+
+        match name.as_str() {
+            PROM_REQUESTS_TOTAL => {
+                let n = num_traits::cast::<f64, u64>(value).unwrap_or(0);
+                agg.requests = agg.requests.saturating_add(n);
+                if status.starts_with('5') {
+                    agg.errors = agg.errors.saturating_add(n);
+                }
+            }
+            PROM_DURATION_SUM => agg.sum += value,
+            PROM_DURATION_COUNT => {
+                agg.count = agg
+                    .count
+                    .saturating_add(num_traits::cast::<f64, u64>(value).unwrap_or(0));
+            }
+            PROM_DURATION_BUCKET => {
+                let le = label_value(&labels, "le");
+                let le = if le == "+Inf" {
+                    f64::INFINITY
+                } else {
+                    le.parse::<f64>().unwrap_or(f64::INFINITY)
+                };
+                // 不同 status 的同 le 桶累加
+                match agg.buckets.iter_mut().find(|(b, _)| *b == le) {
+                    Some((_, c)) => *c += num_traits::cast::<f64, u64>(value).unwrap_or(0),
+                    None => agg
+                        .buckets
+                        .push((le, num_traits::cast::<f64, u64>(value).unwrap_or(0))),
+                }
+            }
+            _ => {}
+        }
+    }
+    for agg in map.values_mut() {
+        agg.buckets
+            .sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    }
+    map
+}
+
+/// histogram_quantile 的线性插值近似；命中 +Inf 时退回上一桶上界
+fn estimate_quantile(buckets: &[(f64, u64)], total: u64, q: f64) -> Option<f64> {
+    if total == 0 || buckets.is_empty() {
+        return None;
+    }
+    let rank = q * num_traits::cast::<u64, f64>(total)?;
+    let mut prev_le = 0.0f64;
+    let mut prev_count = 0u64;
+    for (le, cumulative) in buckets {
+        if num_traits::cast::<u64, f64>(*cumulative)? >= rank {
+            if !le.is_finite() {
+                return Some(prev_le);
+            }
+            let in_bucket = cumulative.saturating_sub(prev_count);
+            let in_bucket_f = num_traits::cast::<u64, f64>(in_bucket)?;
+            if in_bucket_f <= 0.0 {
+                return Some(*le);
+            }
+            let rank_f = rank;
+            let prev_count_f = num_traits::cast::<u64, f64>(prev_count)?;
+            let frac = (rank_f - prev_count_f) / in_bucket_f;
+            return Some(prev_le + (le - prev_le) * frac);
+        }
+        prev_le = *le;
+        prev_count = *cumulative;
+    }
+    Some(prev_le)
+}
+
+/// 抓取目标列表：MONITOR_PROM_TARGETS，逗号分隔，每项 `name=url` 或纯 url
+fn prom_targets() -> Vec<(String, String)> {
+    let default_port = std::env::var("MONITOR_PORT")
+        .ok()
+        .and_then(|p| p.parse::<u16>().ok())
+        .unwrap_or(8095);
+    let raw = std::env::var("MONITOR_PROM_TARGETS")
+        .unwrap_or_else(|_| format!("topems-monitor=http://127.0.0.1:{default_port}/metrics"));
+    raw.split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|item| match item.split_once('=') {
+            Some((name, url)) => (name.trim().to_string(), url.trim().to_string()),
+            None => ("topems-monitor".to_string(), item.to_string()),
+        })
+        .collect()
+}
+
+async fn fetch_metrics_text(client: &reqwest::Client, url: &str) -> Option<String> {
+    match client.get(url).send().await {
+        Ok(resp) if resp.status().is_success() => resp.text().await.ok(),
+        Ok(resp) => {
+            tracing::warn!(url, status = resp.status().as_u16(), "抓取 /metrics 非 2xx");
+            None
+        }
+        Err(e) => {
+            tracing::warn!(url, error = %e, "抓取 /metrics 失败");
+            None
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -442,56 +924,74 @@ pub async fn get_api_performance(
     State(_state): State<AppState>,
     Extension(claims): Extension<Claims>,
 ) -> ApiResponse<Vec<ApiPerformance>> {
+    // 真实来源：各服务 /metrics 里的 axum_http_requests_*（Prometheus 文本），
+    // 按 (method, endpoint) 聚合出次数/5xx/均值/p95/p99。无流量时如实返回空集。
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let performances = vec![
-        ApiPerformance {
-            id: Uuid::new_v4(),
-            tenant_id,
-            endpoint: "/api/customers".to_string(),
-            method: "GET".to_string(),
-            avg_response_time: 125.5,
-            max_response_time: 500.2,
-            min_response_time: 50.1,
-            request_count: 12345,
-            error_count: 12,
-            p95_response_time: 200.3,
-            p99_response_time: 400.5,
-            service_name: "topems-crm".to_string(),
-            created_at: chrono::Utc::now(),
-        },
-        ApiPerformance {
-            id: Uuid::new_v4(),
-            tenant_id,
-            endpoint: "/api/employees".to_string(),
-            method: "GET".to_string(),
-            avg_response_time: 98.2,
-            max_response_time: 350.8,
-            min_response_time: 45.2,
-            request_count: 8765,
-            error_count: 8,
-            p95_response_time: 150.2,
-            p99_response_time: 300.1,
-            service_name: "topems-hrm".to_string(),
-            created_at: chrono::Utc::now(),
-        },
-        ApiPerformance {
-            id: Uuid::new_v4(),
-            tenant_id,
-            endpoint: "/api/projects".to_string(),
-            method: "POST".to_string(),
-            avg_response_time: 256.8,
-            max_response_time: 800.5,
-            min_response_time: 120.3,
-            request_count: 4567,
-            error_count: 25,
-            p95_response_time: 400.8,
-            p99_response_time: 600.2,
-            service_name: "topems-pm".to_string(),
-            created_at: chrono::Utc::now(),
-        },
-    ];
+    let client = match reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::warn!(error = %e, "创建 /metrics 抓取客户端失败");
+            return ApiResponse::success(Vec::new(), "抓取客户端初始化失败");
+        }
+    };
 
-    ApiResponse::success(performances, "获取API性能指标成功")
+    let mut results: Vec<ApiPerformance> = Vec::new();
+    for (service_name, url) in prom_targets() {
+        let Some(text) = fetch_metrics_text(&client, &url).await else {
+            continue;
+        };
+        for ((method, endpoint), agg) in aggregate_prometheus(&text) {
+            if agg.count == 0 && agg.requests == 0 {
+                continue;
+            }
+            let denom = if agg.count > 0 {
+                num_traits::cast::<u64, f64>(agg.count).unwrap_or(0.0)
+            } else {
+                num_traits::cast::<u64, f64>(agg.requests).unwrap_or(0.0)
+            };
+            let avg_ms = if denom > 0.0 {
+                agg.sum / denom * 1000.0
+            } else {
+                0.0
+            };
+            let total = if agg.count > 0 {
+                agg.count
+            } else {
+                agg.requests
+            };
+            let p95_ms = estimate_quantile(&agg.buckets, total, 0.95).unwrap_or(0.0) * 1000.0;
+            let p99_ms = estimate_quantile(&agg.buckets, total, 0.99).unwrap_or(0.0) * 1000.0;
+            results.push(ApiPerformance {
+                id: Uuid::new_v4(),
+                tenant_id,
+                endpoint,
+                method,
+                avg_response_time: avg_ms,
+                max_response_time: None,
+                min_response_time: None,
+                request_count: num_traits::cast::<u64, i64>(agg.requests).unwrap_or(0),
+                error_count: num_traits::cast::<u64, i64>(agg.errors).unwrap_or(0),
+                error_rate: if agg.requests > 0 {
+                    num_traits::cast::<u64, f64>(agg.errors).unwrap_or(0.0)
+                        / num_traits::cast::<u64, f64>(agg.requests).unwrap_or(1.0)
+                        * 100.0
+                } else {
+                    0.0
+                },
+                throughput: None,
+                p95_response_time: p95_ms,
+                p99_response_time: p99_ms,
+                service_name: service_name.clone(),
+                created_at: chrono::Utc::now(),
+            });
+        }
+    }
+
+    results.sort_by(|a, b| b.request_count.cmp(&a.request_count));
+    ApiResponse::success(results, "获取API性能指标成功（Prometheus 直方图聚合）")
 }
 
 #[utoipa::path(
@@ -506,35 +1006,11 @@ pub async fn get_api_performance(
 #[allow(clippy::as_conversions)]
 pub async fn get_performance_trend(
     State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
-    Query(params): Query<PerformanceQueryParams>,
+    Extension(_claims): Extension<Claims>,
+    Query(_params): Query<PerformanceQueryParams>,
 ) -> ApiResponse<Vec<PerformanceTrend>> {
-    let _tenant_id = get_tenant_id_from_claims(&claims);
-    let period = params.period.unwrap_or("24h".to_string());
-
-    let mut trends = Vec::new();
-    let hours = match period.as_str() {
-        "1h" => 1,
-        "6h" => 6,
-        "24h" => 24,
-        "7d" => 168,
-        "30d" => 720,
-        _ => 24,
-    };
-
-    let now = chrono::Utc::now();
-    for i in (0..hours).rev() {
-        let timestamp = now - chrono::Duration::hours(i as i64);
-        let base_rt = 100.0 + (i as f64 * 2.5).sin() * 30.0;
-        trends.push(PerformanceTrend {
-            timestamp,
-            avg_response_time: base_rt,
-            request_count: 500 + (i as i64 * 10) % 300,
-            error_rate: 0.5 + ((i as f64 * 0.1).sin() * 0.3).abs(),
-            p95_response_time: base_rt * 1.5,
-            p99_response_time: base_rt * 2.0,
-        });
-    }
+    // 趋势点来自本进程每分钟采样差分（请求数/错误率真实）；时延无采集源，字段为 null。
+    let trends = trend_series();
 
     ApiResponse::success(trends, "获取性能趋势成功")
 }
@@ -549,81 +1025,38 @@ pub async fn get_performance_trend(
     ),
 )]
 pub async fn get_service_performance(
-    State(_state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(_claims): Extension<Claims>,
 ) -> ApiResponse<Vec<ServicePerformance>> {
-    let _tenant_id = get_tenant_id_from_claims(&claims);
+    // 只有本进程的请求/错误计数是真实可得的；跨服务时延需网关 APM，此处不编造，
+    // 时延字段为 null，仅返回本服务一行真实计数。
+    let requests = state.metrics.get_request_count();
+    let errors = state.metrics.get_error_count();
+    let requests_i64 = num_traits::cast::<u64, i64>(requests).unwrap_or(0);
+    let errors_i64 = num_traits::cast::<u64, i64>(errors).unwrap_or(0);
+    let error_rate = if requests > 0 {
+        num_traits::cast::<u64, f64>(errors).unwrap_or(0.0)
+            / num_traits::cast::<u64, f64>(requests).unwrap_or(1.0)
+            * 100.0
+    } else {
+        0.0
+    };
+    let services = vec![ServicePerformance {
+        service_name: "topems-monitor".to_string(),
+        avg_response_time: None,
+        request_count: requests_i64,
+        error_count: errors_i64,
+        error_rate,
+        p95_response_time: None,
+        p99_response_time: None,
+        availability: calculate_availability(requests, errors),
+        status: "healthy".to_string(),
+    }];
 
-    let services = vec![
-        ServicePerformance {
-            service_name: "topems-crm".to_string(),
-            avg_response_time: 125.5,
-            request_count: 12345,
-            error_count: 12,
-            error_rate: 0.1,
-            p95_response_time: 200.3,
-            p99_response_time: 400.5,
-            availability: 99.95,
-            status: "healthy".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-hrm".to_string(),
-            avg_response_time: 98.2,
-            request_count: 8765,
-            error_count: 8,
-            error_rate: 0.09,
-            p95_response_time: 150.2,
-            p99_response_time: 300.1,
-            availability: 99.98,
-            status: "healthy".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-pm".to_string(),
-            avg_response_time: 256.8,
-            request_count: 4567,
-            error_count: 25,
-            error_rate: 0.55,
-            p95_response_time: 400.8,
-            p99_response_time: 600.2,
-            availability: 99.80,
-            status: "warning".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-erp".to_string(),
-            avg_response_time: 189.3,
-            request_count: 6789,
-            error_count: 15,
-            error_rate: 0.22,
-            p95_response_time: 320.5,
-            p99_response_time: 520.8,
-            availability: 99.90,
-            status: "healthy".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-wms".to_string(),
-            avg_response_time: 156.7,
-            request_count: 5432,
-            error_count: 20,
-            error_rate: 0.37,
-            p95_response_time: 280.2,
-            p99_response_time: 480.5,
-            availability: 99.85,
-            status: "warning".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-ai".to_string(),
-            avg_response_time: 452.1,
-            request_count: 2345,
-            error_count: 5,
-            error_rate: 0.21,
-            p95_response_time: 700.5,
-            p99_response_time: 1200.0,
-            availability: 99.92,
-            status: "healthy".to_string(),
-        },
-    ];
-
-    ApiResponse::success(services, "获取服务性能成功")
+    ApiResponse::success(
+        services,
+        "获取服务性能成功（仅本服务真实计数，时延无采集源）",
+    )
 }
 
 #[utoipa::path(
@@ -637,105 +1070,51 @@ pub async fn get_service_performance(
 )]
 #[allow(clippy::as_conversions)]
 pub async fn get_performance_summary(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<PerformanceSummary> {
+    // 汇总值全部来自真实源：本服务请求/错误计数、pg_stat_statements、进程内采样趋势；
+    // 时延无采集源，overall_* 为 null，不拿 0 冒充。
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let requests = state.metrics.get_request_count();
+    let errors = state.metrics.get_error_count();
 
-    let now = chrono::Utc::now();
-    let trends = (0..24)
-        .rev()
-        .map(|i| PerformanceTrend {
-            timestamp: now - chrono::Duration::hours(i as i64),
-            avg_response_time: 120.0 + (i as f64 * 3.0).sin() * 40.0,
-            request_count: 600 + (i as i64 * 15) % 400,
-            error_rate: 0.4 + ((i as f64 * 0.15).sin() * 0.25).abs(),
-            p95_response_time: 180.0 + (i as f64 * 4.5).sin() * 60.0,
-            p99_response_time: 280.0 + (i as f64 * 6.0).sin() * 100.0,
-        })
-        .collect();
+    let mut slow_queries: Vec<SlowQuery> = Vec::new();
+    let mut guard = txn_arc.lock().await;
+    if let Some(txn) = guard.as_mut() {
+        slow_queries = load_slow_queries(&state, txn, tenant_id, 5).await;
+    }
+    drop(guard);
 
-    // 演示数据：query 文本仅用于展示，非真实执行 SQL；表名统一用 public.demo_* 形式，
-    // 避免被 schema-prefix（裸表/跨 schema）与 schema-boundary（跨 schema 引用）静态门禁误判。
-    let slow_queries = vec![
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_orders WHERE customer_id = ?".to_string(),
-            duration_ms: 450.2,
-            service_name: "topems-crm".to_string(),
-            timestamp: now - chrono::Duration::minutes(15),
-            row_count: 1500,
-            called_count: 123,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT SUM(amount) FROM public.demo_transactions WHERE date >= ?".to_string(),
-            duration_ms: 890.5,
-            service_name: "topems-erp".to_string(),
-            timestamp: now - chrono::Duration::minutes(45),
-            row_count: 50000,
-            called_count: 45,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_projects WHERE status = 'active'".to_string(),
-            duration_ms: 620.3,
-            service_name: "topems-pm".to_string(),
-            timestamp: now - chrono::Duration::hours(1),
-            row_count: 800,
-            called_count: 89,
-        },
-    ];
-
-    let services = vec![
-        ServicePerformance {
-            service_name: "topems-crm".to_string(),
-            avg_response_time: 125.5,
-            request_count: 12345,
-            error_count: 12,
-            error_rate: 0.1,
-            p95_response_time: 200.3,
-            p99_response_time: 400.5,
-            availability: 99.95,
-            status: "healthy".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-hrm".to_string(),
-            avg_response_time: 98.2,
-            request_count: 8765,
-            error_count: 8,
-            error_rate: 0.09,
-            p95_response_time: 150.2,
-            p99_response_time: 300.1,
-            availability: 99.98,
-            status: "healthy".to_string(),
-        },
-        ServicePerformance {
-            service_name: "topems-pm".to_string(),
-            avg_response_time: 256.8,
-            request_count: 4567,
-            error_count: 25,
-            error_rate: 0.55,
-            p95_response_time: 400.8,
-            p99_response_time: 600.2,
-            availability: 99.80,
-            status: "warning".to_string(),
-        },
-    ];
-
+    let error_rate = if requests > 0 {
+        num_traits::cast::<u64, f64>(errors).unwrap_or(0.0)
+            / num_traits::cast::<u64, f64>(requests).unwrap_or(1.0)
+            * 100.0
+    } else {
+        0.0
+    };
+    let services = vec![ServicePerformance {
+        service_name: "topems-monitor".to_string(),
+        avg_response_time: None,
+        request_count: num_traits::cast::<u64, i64>(requests).unwrap_or(0),
+        error_count: num_traits::cast::<u64, i64>(errors).unwrap_or(0),
+        error_rate,
+        p95_response_time: None,
+        p99_response_time: None,
+        availability: calculate_availability(requests, errors),
+        status: "healthy".to_string(),
+    }];
     let summary = PerformanceSummary {
-        total_requests: 35421,
-        total_errors: 55,
-        overall_avg_response_time: 160.2,
-        overall_p95_response_time: 280.5,
-        overall_p99_response_time: 480.8,
-        error_rate: 0.15,
+        total_requests: num_traits::cast::<u64, i64>(requests).unwrap_or(0),
+        total_errors: num_traits::cast::<u64, i64>(errors).unwrap_or(0),
+        overall_avg_response_time: None,
+        overall_p95_response_time: None,
+        overall_p99_response_time: None,
+        error_rate,
         services,
         slow_queries,
-        trends,
+        trends: trend_series(),
     };
 
     ApiResponse::success(summary, "获取性能摘要成功")
@@ -751,87 +1130,40 @@ pub async fn get_performance_summary(
     ),
 )]
 pub async fn get_slow_queries(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(params): Query<PerformanceQueryParams>,
 ) -> ApiResponse<Vec<SlowQuery>> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let now = chrono::Utc::now();
 
-    let queries = vec![
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_orders WHERE customer_id = ? AND status = 'pending'".to_string(),
-            duration_ms: 450.2,
-            service_name: "topems-crm".to_string(),
-            timestamp: now - chrono::Duration::minutes(15),
-            row_count: 1500,
-            called_count: 123,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT SUM(amount) FROM public.demo_transactions WHERE date >= ? AND account_id = ?".to_string(),
-            duration_ms: 890.5,
-            service_name: "topems-erp".to_string(),
-            timestamp: now - chrono::Duration::minutes(45),
-            row_count: 50000,
-            called_count: 45,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_projects WHERE status = 'active' ORDER BY updated_at DESC".to_string(),
-            duration_ms: 620.3,
-            service_name: "topems-pm".to_string(),
-            timestamp: now - chrono::Duration::hours(1),
-            row_count: 800,
-            called_count: 89,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_inventory WHERE stock_level < ?".to_string(),
-            duration_ms: 380.7,
-            service_name: "topems-wms".to_string(),
-            timestamp: now - chrono::Duration::hours(2),
-            row_count: 200,
-            called_count: 56,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT e.*, d.name as dept_name FROM public.demo_employees e JOIN public.demo_departments d ON e.dept_id = d.id WHERE d.org_id = ?".to_string(),
-            duration_ms: 520.8,
-            service_name: "topems-hrm".to_string(),
-            timestamp: now - chrono::Duration::hours(3),
-            row_count: 500,
-            called_count: 78,
-        },
-        SlowQuery {
-            id: Uuid::new_v4(),
-            tenant_id,
-            query: "SELECT * FROM public.demo_ai_models WHERE version = ? ORDER BY created_at DESC".to_string(),
-            duration_ms: 750.2,
-            service_name: "topems-ai".to_string(),
-            timestamp: now - chrono::Duration::hours(4),
-            row_count: 50,
-            called_count: 23,
-        },
-    ];
+    // 真实慢查询来自 pg_stat_statements（按平均执行时间倒序）；该视图无服务维度，
+    // 因此按 service_name 过滤只支持 "postgres"，其余取值如实返回空集。
+    let service_filter_ok = params
+        .service_name
+        .as_deref()
+        .map(|sn| sn == "postgres")
+        .unwrap_or(true);
 
-    let filtered: Vec<SlowQuery> = queries
-        .into_iter()
-        .filter(|q| {
-            if let Some(sn) = &params.service_name {
-                return q.service_name == *sn;
-            }
-            true
-        })
-        .collect();
+    if !service_filter_ok {
+        return ApiResponse::success(Vec::new(), "该服务无慢查询采集源");
+    }
 
-    ApiResponse::success(filtered, "获取慢查询列表成功")
+    let limit = params
+        .period
+        .as_deref()
+        .and_then(|p| p.trim_end_matches('h').parse::<i64>().ok())
+        .unwrap_or(20)
+        .clamp(1, 100);
+
+    let mut guard = txn_arc.lock().await;
+    let queries = match guard.as_mut() {
+        Some(txn) => load_slow_queries(&state, txn, tenant_id, limit).await,
+        None => Vec::new(),
+    };
+    drop(guard);
+
+    ApiResponse::success(queries, "获取慢查询列表成功（pg_stat_statements）")
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -858,39 +1190,69 @@ pub async fn export_performance_data(
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let format = req.format.to_lowercase();
+    let trends = trend_series();
+    let record_count = trends.len();
 
     let export_data = match format.as_str() {
-        "csv" => serde_json::json!({
-            "format": "csv",
-            "content": "timestamp,avg_response_time,request_count,error_rate,p95_response_time,p99_response_time\n2024-01-01T00:00:00Z,120.5,1234,0.1,200.3,400.5\n2024-01-01T01:00:00Z,118.2,1156,0.09,195.2,390.1",
-            "filename": format!("performance_export_{}.csv", tenant_id),
-            "record_count": 100
-        }),
+        "csv" => {
+            let mut content = String::from(
+                "timestamp,avg_response_time,request_count,error_rate,p95_response_time,p99_response_time\n",
+            );
+            for p in &trends {
+                let avg = p
+                    .avg_response_time
+                    .map(|v| format!("{v:.2}"))
+                    .unwrap_or_default();
+                let p95 = p
+                    .p95_response_time
+                    .map(|v| format!("{v:.2}"))
+                    .unwrap_or_default();
+                let p99 = p
+                    .p99_response_time
+                    .map(|v| format!("{v:.2}"))
+                    .unwrap_or_default();
+                content.push_str(&format!(
+                    "{},{},{},{},{},{}\n",
+                    p.timestamp.to_rfc3339(),
+                    avg,
+                    p.request_count,
+                    p.error_rate,
+                    p95,
+                    p99,
+                ));
+            }
+            serde_json::json!({
+                "format": "csv",
+                "content": content,
+                "filename": format!("performance_export_{}.csv", tenant_id),
+                "record_count": record_count,
+                "note": "时延列为空表示无采集源（未采集 APM/Prometheus）"
+            })
+        }
         "json" => serde_json::json!({
             "format": "json",
             "content": serde_json::json!({
                 "tenant_id": tenant_id.to_string(),
                 "export_time": chrono::Utc::now().to_rfc3339(),
                 "period": "24h",
-                "metrics": []
+                "metrics": trends
             }),
             "filename": format!("performance_export_{}.json", tenant_id),
-            "record_count": 100
+            "record_count": record_count
         }),
         "parquet" => serde_json::json!({
             "format": "parquet",
-            "content": "<base64-encoded-parquet-data>",
-            "filename": format!("performance_export_{}.parquet", tenant_id),
-            "record_count": 100
+            "error": "暂不支持 parquet 导出（缺少列式写入组件）",
+            "supported_formats": ["csv", "json"]
         }),
         _ => serde_json::json!({
             "format": format,
             "error": "不支持的导出格式",
-            "supported_formats": ["csv", "json", "parquet"]
+            "supported_formats": ["csv", "json"]
         }),
     };
 
-    ApiResponse::success(export_data, "性能数据导出成功")
+    ApiResponse::success(export_data, "性能数据导出成功（真实采样趋势）")
 }
 
 #[cfg(test)]
@@ -1062,5 +1424,105 @@ mod tests {
     fn test_calculate_availability_more_errors_than_requests() {
         // saturating_sub prevents underflow
         assert_eq!(calculate_availability(50, 100), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod perf_trend_tests {
+    use super::*;
+
+    fn sample(offset_secs: i64, requests: u64, errors: u64) -> PerfSample {
+        PerfSample {
+            at: chrono::Utc::now() + chrono::Duration::seconds(offset_secs),
+            requests,
+            errors,
+        }
+    }
+
+    #[test]
+    fn trend_diff_computes_per_minute_rate() {
+        // 60s 内 +30 请求、+3 错误 → 30 次/分、错误率 10%
+        let samples = vec![sample(0, 100, 1), sample(60, 130, 4)];
+        let trends = trends_from_samples(&samples);
+        assert_eq!(trends.len(), 1);
+        assert_eq!(trends[0].request_count, 30);
+        assert!((trends[0].error_rate - 10.0).abs() < 0.01);
+        assert!(trends[0].avg_response_time.is_none());
+        assert!(trends[0].p95_response_time.is_none());
+    }
+
+    #[test]
+    fn trend_diff_scales_for_longer_interval_and_handles_zero_requests() {
+        // 120s 内 +40 请求 → 20 次/分；无请求时错误率按 0
+        let samples = vec![sample(0, 10, 0), sample(120, 50, 0)];
+        let trends = trends_from_samples(&samples);
+        assert_eq!(trends[0].request_count, 20);
+        assert_eq!(trends[0].error_rate, 0.0);
+
+        let flat = vec![sample(0, 5, 2), sample(60, 5, 2)];
+        let trends = trends_from_samples(&flat);
+        assert_eq!(trends[0].request_count, 0);
+        assert_eq!(trends[0].error_rate, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod prom_parser_tests {
+    use super::*;
+
+    const SAMPLE: &str = r#"# TYPE axum_http_requests_total counter
+axum_http_requests_total{method="GET",status="200",endpoint="/api/monitor/alerts"} 97
+axum_http_requests_total{method="GET",status="500",endpoint="/api/monitor/alerts"} 3
+axum_http_requests_total{method="POST",status="201",endpoint="/api/monitor/rules"} 10
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.005"} 50
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.01"} 90
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="0.025"} 100
+axum_http_requests_duration_seconds_bucket{method="GET",status="200",endpoint="/api/monitor/alerts",le="+Inf"} 100
+axum_http_requests_duration_seconds_sum{method="GET",status="200",endpoint="/api/monitor/alerts"} 0.9
+axum_http_requests_duration_seconds_count{method="GET",status="200",endpoint="/api/monitor/alerts"} 100
+"#;
+
+    #[test]
+    fn aggregates_requests_errors_and_duration() {
+        let map = aggregate_prometheus(SAMPLE);
+        let agg = map
+            .get(&("GET".to_string(), "/api/monitor/alerts".to_string()))
+            .expect("GET /api/monitor/alerts 应被聚合");
+        assert_eq!(agg.requests, 100);
+        assert_eq!(agg.errors, 3);
+        assert_eq!(agg.count, 100);
+        assert!((agg.sum - 0.9).abs() < 1e-9);
+        assert_eq!(map.len(), 2);
+    }
+
+    #[test]
+    fn quantile_interpolates_within_bucket() {
+        let map = aggregate_prometheus(SAMPLE);
+        let agg = map
+            .get(&("GET".to_string(), "/api/monitor/alerts".to_string()))
+            .unwrap();
+        // 95% 落在 (0.01, 0.025] 桶内：0.01 + (95-90)/10 * 0.015 = 0.0175s
+        let p95 = estimate_quantile(&agg.buckets, 100, 0.95).unwrap();
+        assert!((p95 - 0.0175).abs() < 1e-6, "p95={p95}");
+        let p99 = estimate_quantile(&agg.buckets, 100, 0.99).unwrap();
+        assert!((p99 - 0.0235).abs() < 1e-6, "p99={p99}");
+    }
+
+    #[test]
+    fn parses_lines_without_labels_and_skips_comments() {
+        assert!(parse_prom_line("# HELP x").is_none());
+        let parsed = parse_prom_line("process_cpu_seconds_total 12.5").unwrap();
+        assert_eq!(parsed.0, "process_cpu_seconds_total");
+        assert!((parsed.2 - 12.5).abs() < 1e-9);
+        assert!(parsed.1.is_empty());
+    }
+
+    #[test]
+    fn target_parsing_supports_named_entries() {
+        // 直接验证拆分逻辑（不依赖环境变量）
+        let item = "topems-core=http://127.0.0.1:8000/metrics";
+        let (name, url) = item.split_once('=').unwrap();
+        assert_eq!(name, "topems-core");
+        assert_eq!(url, "http://127.0.0.1:8000/metrics");
     }
 }

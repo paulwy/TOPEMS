@@ -86,6 +86,46 @@ pub struct Permission {
         ),
     ),
     paths(
+        crate::modules::master::handlers::create_ref_handler,
+        crate::modules::master::handlers::update_ref_handler,
+        crate::modules::master::handlers::delete_ref_handler,
+        // backfill: 路由已挂、此前未登记
+        crate::modules::iam::auth::delete_session,
+        crate::modules::iam::auth::get_password_policy,
+        crate::modules::iam::auth::get_security_settings,
+        crate::modules::iam::auth::list_sessions,
+        crate::modules::iam::auth::revoke_all_sessions,
+        crate::modules::iam::permission::create_permission,
+        crate::modules::iam::permission::delete_permission,
+        crate::modules::iam::permission::health,
+        crate::modules::iam::permission::update_permission,
+        crate::modules::iam::permission_verify::get_my_permissions,
+        crate::modules::iam::role::add_role_permission,
+        crate::modules::iam::role::create_role,
+        crate::modules::iam::role::delete_role,
+        crate::modules::iam::role::get_role_permissions,
+        crate::modules::iam::role::remove_role_permission,
+        crate::modules::iam::role::update_role,
+        crate::modules::iam::user::access_log::create_access_log,
+        crate::modules::iam::user::access_log::get_login_history,
+        crate::modules::iam::user::access_log::get_user_access_logs,
+        crate::modules::iam::user::access_log::list_access_logs,
+        crate::modules::iam::user::batch::batch_delete_users,
+        crate::modules::iam::user::batch::batch_update_users,
+        crate::modules::iam::user::batch::get_effective_permissions,
+        crate::modules::iam::user::crud::delete_user,
+        crate::modules::iam::user::crud::get_user,
+        crate::modules::iam::user::crud::update_user,
+        crate::modules::iam::user::profile::get_current_user,
+        crate::modules::iam::user::profile::get_preferences,
+        crate::modules::iam::user::profile::update_preferences,
+        crate::modules::iam::user::profile_ext::change_my_password,
+        crate::modules::iam::user::profile_ext::check_my_permission,
+        crate::modules::iam::user::profile_ext::update_current_user,
+        crate::modules::iam::user::profile_ext::update_my_avatar,
+        crate::modules::iam::user::roles::assign_user_role,
+        crate::modules::iam::user::roles::get_user_roles,
+        crate::modules::iam::user::roles::remove_user_role,
         crate::modules::iam::auth::login,
         crate::modules::iam::auth::register,
         // ===== IAM 权限管理 =====
@@ -116,6 +156,116 @@ pub struct Permission {
         crate::modules::system_audit::get_audit_log,
         crate::modules::system_audit::export_audit_logs,
         crate::modules::system_audit::get_audit_stats,
+        // ===== Core automation / IAM 细分 / menu 写操作 =====
+        crate::modules::automation::bulk_import_variables,
+        crate::modules::automation::cancel_run,
+        crate::modules::automation::create_rule,
+        crate::modules::automation::create_variable,
+        crate::modules::automation::delete_rule,
+        crate::modules::automation::delete_variable,
+        crate::modules::automation::disable_rule,
+        crate::modules::automation::duplicate_rule,
+        crate::modules::automation::enable_rule,
+        crate::modules::automation::get_dashboard_stats,
+        crate::modules::automation::get_designer_canvas,
+        crate::modules::automation::get_designer_resources,
+        crate::modules::automation::get_rule,
+        crate::modules::automation::get_rule_by_code,
+        crate::modules::automation::get_run,
+        crate::modules::automation::get_run_log_by_id,
+        crate::modules::automation::get_run_logs,
+        crate::modules::automation::get_run_steps,
+        crate::modules::automation::get_variable,
+        crate::modules::automation::health_check,
+        crate::modules::automation::list_rules,
+        crate::modules::automation::list_runs,
+        crate::modules::automation::list_variables,
+        crate::modules::automation::purge_runs,
+        crate::modules::automation::retry_run,
+        crate::modules::automation::reveal_variable,
+        crate::modules::automation::save_designer_canvas,
+        crate::modules::automation::sync_from_rule,
+        crate::modules::automation::sync_to_rule,
+        crate::modules::automation::trigger_rule,
+        crate::modules::automation::update_rule,
+        crate::modules::automation::update_variable,
+        crate::modules::automation::validate_canvas,
+        crate::modules::iam::permission_metadata::get_permission_metadata,
+        crate::modules::iam::permission_verify::check_resource_permission,
+        crate::modules::iam::position::create_position,
+        crate::modules::iam::position::delete_position,
+        crate::modules::iam::position::get_position,
+        crate::modules::iam::position::update_position,
+        crate::modules::iam::user::validation::check_email_availability,
+        crate::modules::iam::user::validation::check_username_availability,
+        crate::modules::iam::user_permission::get_user_permissions,
+        crate::modules::iam::user_permission::update_user_permissions,
+        crate::modules::iam::user_position::assign_position,
+        crate::modules::iam::user_position::batch_assign_positions,
+        crate::modules::iam::user_position::get_position_users,
+        crate::modules::iam::user_position::get_user_positions,
+        crate::modules::iam::user_position::unassign_position,
+        crate::modules::menu::handlers::create_group,
+        crate::modules::menu::handlers::create_menu,
+        crate::modules::menu::handlers::delete_group,
+        crate::modules::menu::handlers::delete_menu,
+        crate::modules::menu::handlers::my_menu_tree,
+        crate::modules::menu::handlers::update_group,
+        crate::modules::menu::handlers::update_menu,
+
+        // ===== Core engagement / MDM / file / flow / iam status =====
+        crate::modules::engagement::handlers::list_comments,
+        crate::modules::engagement::handlers::create_comment,
+        crate::modules::engagement::handlers::update_comment,
+        crate::modules::engagement::handlers::delete_comment,
+        crate::modules::engagement::handlers::list_favorites,
+        crate::modules::engagement::handlers::check_favorite,
+        crate::modules::engagement::handlers::add_favorite,
+        crate::modules::engagement::handlers::remove_favorite,
+        crate::modules::master::handlers::list_refs_handler,
+        crate::modules::master::handlers::get_overall_stats_handler,
+        crate::modules::master::handlers::get_sync_status_handler,
+        crate::modules::master::handlers::get_ref_handler,
+        crate::modules::master::handlers::list_changes_handler,
+        crate::modules::master::handlers::get_ref_by_code_handler,
+        crate::modules::master::handlers::list_pending_approvals_handler,
+        crate::modules::master::handlers::list_approval_history_handler,
+        crate::modules::master::handlers::get_quality_report_handler,
+        crate::modules::master::handlers::list_duplicates_handler,
+        crate::modules::master::handlers::list_stale_handler,
+        crate::modules::master::handlers::list_reconciliation_logs_handler,
+        crate::modules::master::handlers::create_approval_handler,
+        crate::modules::master::handlers::review_approval_handler,
+        crate::modules::master::handlers::run_reconciliation_handler,
+        crate::modules::master::handlers::resolve_reconciliation_issue_handler,
+        crate::modules::iam::user::status::disable_user,
+        crate::modules::iam::user::status::enable_user,
+        crate::modules::iam::user::status::change_password,
+        crate::modules::file::manage::list_files,
+        crate::modules::file::manage::search_files,
+        crate::modules::file::download::download_file,
+        crate::modules::file::upload::upload_file,
+        crate::modules::file::upload::upload_multiple,
+        crate::modules::file::download::preview_file,
+        crate::modules::file::download::get_thumbnail,
+        crate::modules::file::download::thumbnail_compat,
+        crate::modules::file::manage::get_file,
+        crate::modules::file::manage::update_file,
+        crate::modules::file::manage::delete_file,
+        crate::modules::file::manage::move_file,
+        crate::modules::file::manage::copy_file,
+        crate::modules::file::manage::set_file_permissions,
+        crate::modules::file::manage::get_file_permissions,
+        crate::modules::file::manage::get_shared_files,
+        crate::modules::file::manage::get_file_stats,
+        crate::modules::file::manage::export_files,
+        crate::modules::flow::variable::get_global_variables,
+        crate::modules::flow::rule::list_rules,
+        crate::modules::flow::rule::get_rule,
+        crate::modules::flow::rule::create_rule,
+        crate::modules::flow::rule::update_rule,
+        crate::modules::flow::rule::delete_rule,
+        crate::modules::flow::rule::batch_update_rules,
         // ===== Core tenant（租户管理全家桶，真实现但此前零注解零登记）=====
         crate::modules::tenant::handlers::activate_module,
         crate::modules::tenant::handlers::activate_tenant,
@@ -239,6 +389,42 @@ pub struct Permission {
         crate::modules::doc::handlers::list_document_versions,
         crate::modules::doc::handlers::get_document_version,
         crate::modules::doc::handlers::restore_document_version,
+        crate::modules::doc::handlers::update_collaborator,
+        crate::modules::doc::handlers::create_comment,
+        crate::modules::doc::handlers::update_comment,
+        crate::modules::doc::handlers::create_share,
+        crate::modules::doc::handlers::publish_version,
+        crate::modules::doc::handlers::unpublish_version,
+        crate::modules::doc::handlers::diff_versions,
+        crate::modules::doc::handlers::acquire_lock,
+        crate::modules::doc::governance_handlers::list_workspaces,
+        crate::modules::doc::governance_handlers::create_workspace,
+        crate::modules::doc::governance_handlers::get_workspace,
+        crate::modules::doc::governance_handlers::update_workspace,
+        crate::modules::doc::governance_handlers::restore_from_trash,
+        crate::modules::doc::governance_handlers::list_template_versions,
+        crate::modules::doc::governance_handlers::create_template_version,
+        crate::modules::doc::governance_handlers::get_template_version,
+        crate::modules::doc::governance_handlers::update_template_version,
+        crate::modules::doc::governance_handlers::activate_template_version,
+        crate::modules::doc::governance_handlers::rollback_template_version,
+        crate::modules::doc::governance_handlers::fork_template_version,
+        crate::modules::doc::governance_handlers::diff_template_version,
+        crate::modules::doc::governance_handlers::compare_template_versions,
+        crate::modules::doc::governance_handlers::create_approval,
+        crate::modules::doc::governance_handlers::submit_template,
+        crate::modules::doc::governance_handlers::get_approval,
+        crate::modules::doc::governance_handlers::approve_approval,
+        crate::modules::doc::governance_handlers::reject_approval,
+        crate::modules::doc::governance_handlers::cancel_approval,
+        crate::modules::doc::governance_handlers::create_assignment,
+        crate::modules::doc::governance_handlers::get_template_usage,
+        crate::modules::doc::governance_handlers::clone_template,
+        crate::modules::doc::governance_handlers::duplicate_template,
+        crate::modules::doc::governance_handlers::export_template,
+        crate::modules::doc::governance_handlers::render_template,
+        crate::modules::doc::governance_handlers::add_dependency,
+        crate::modules::doc::governance_handlers::toggle_template_status,
         crate::modules::iam::company_scope::get_user_company_scopes,
         crate::modules::iam::company_scope::update_user_company_scopes,
         crate::modules::iam::permission::list_grantable_permissions,
@@ -262,6 +448,7 @@ pub struct Permission {
         crate::modules::flow::task::get_task_stats,
         crate::modules::flow::task::high_priority_tasks,
         crate::modules::flow::task::overdue_tasks,
+        crate::modules::flow::task::due_soon_tasks,
         // ===== Flow module - workflow =====
         crate::modules::flow::workflow::list_workflows,
         crate::modules::flow::workflow::get_workflow,
@@ -324,6 +511,8 @@ pub struct Permission {
         crate::modules::flow::statistics::get_statistics,
         // ===== Doc module =====
         crate::modules::doc::handlers::list_documents,
+        crate::modules::doc::handlers::list_shared_with_me,
+        crate::modules::doc::handlers::list_my_checkouts,
         crate::modules::doc::handlers::get_document,
         crate::modules::doc::handlers::create_document,
         crate::modules::doc::handlers::update_document,
@@ -341,7 +530,177 @@ pub struct Permission {
         // ===== File module - download =====
         // ===== File module - manage =====
         // ===== File module - upload =====
-    ),
+
+        crate::modules::flow::category::list_categories,
+        crate::modules::flow::category::get_category,
+        crate::modules::flow::category::create_category,
+        crate::modules::flow::category::update_category,
+        crate::modules::flow::category::delete_category,
+        crate::modules::flow::category::list_active_categories,
+        crate::modules::flow::category::get_category_workflows,
+        crate::modules::flow::category::get_category_tree,
+        crate::modules::flow::category::sort_categories,
+        crate::modules::flow::delegate::list_delegates,
+        crate::modules::flow::delegate::get_delegate,
+        crate::modules::flow::delegate::create_delegate,
+        crate::modules::flow::delegate::update_delegate,
+        crate::modules::flow::delegate::delete_delegate,
+        crate::modules::flow::delegate::activate_delegate,
+        crate::modules::flow::delegate::deactivate_delegate,
+        crate::modules::flow::delegate::get_my_delegates,
+        crate::modules::flow::delegate::get_my_attorneys,
+        crate::modules::flow::delegate::get_active_delegate,
+        crate::modules::flow::delegate::get_delegate_workflows,
+        crate::modules::flow::delegate::check_delegation,
+        crate::modules::flow::monitor::list_monitor_instances,
+        crate::modules::flow::monitor::running_instances,
+        crate::modules::flow::monitor::completed_instances,
+        crate::modules::flow::monitor::rejected_instances,
+        crate::modules::flow::monitor::suspended_instances,
+        crate::modules::flow::monitor::get_monitor_statistics,
+        crate::modules::flow::monitor::get_workflow_analysis,
+        crate::modules::flow::monitor::get_node_statistics,
+        crate::modules::flow::monitor::get_bottleneck_analysis,
+        crate::modules::flow::monitor::get_efficiency_analysis,
+        crate::modules::flow::monitor::get_trend_data,
+        crate::modules::flow::monitor::get_user_stats,
+        crate::modules::flow::monitor::get_department_stats,
+        crate::modules::flow::monitor::list_logs,
+        crate::modules::flow::monitor::get_log,
+        crate::modules::flow::monitor::get_logs_by_instance,
+        crate::modules::flow::monitor::get_logs_by_workflow,
+        crate::modules::flow::monitor::get_logs_by_node,
+        crate::modules::flow::monitor::get_logs_by_user,
+        crate::modules::flow::monitor::get_realtime_stats,
+        crate::modules::flow::monitor::get_dashboard_data,
+        crate::modules::flow::monitor::get_performance_metrics,
+        crate::modules::flow::monitor::get_sla_compliance,
+        crate::modules::flow::monitor::skip_node,
+        crate::modules::flow::monitor::force_complete,
+        crate::modules::flow::monitor::force_terminate,
+        crate::modules::flow::rule::get_rules_by_workflow,
+        crate::modules::flow::rule::get_rules_by_node,
+        crate::modules::flow::rule::get_rules_by_type,
+        crate::modules::flow::rule::activate_rule,
+        crate::modules::flow::rule::deactivate_rule,
+        crate::modules::flow::variable::list_instance_variables,
+        crate::modules::flow::variable::get_instance_variable,
+        crate::modules::flow::variable::set_instance_variable,
+        crate::modules::flow::variable::set_instance_variables_batch,
+        crate::modules::flow::variable::delete_instance_variable,
+        crate::modules::flow::variable::get_variables_by_scope,
+        crate::modules::flow::variable::get_variable_history,
+        crate::modules::flow::variable::list_task_variables,
+        crate::modules::flow::variable::set_task_variable,
+        crate::modules::flow::variable::set_global_variable,
+        crate::modules::doc::handlers::get_template,
+        crate::modules::doc::handlers::update_template,
+        crate::modules::doc::handlers::doc_health,
+        crate::modules::doc::handlers::list_collaborators,
+        crate::modules::doc::handlers::add_collaborators,
+        crate::modules::doc::handlers::remove_collaborator_stub,
+        crate::modules::doc::handlers::list_comments_stub,
+        crate::modules::doc::handlers::delete_comment_stub,
+        crate::modules::doc::handlers::list_activities_stub,
+        crate::modules::doc::handlers::list_shares_stub,
+        crate::modules::doc::handlers::delete_share_stub,
+        crate::modules::doc::handlers::get_lock_stub,
+        crate::modules::doc::handlers::release_lock_stub,
+        crate::modules::doc::handlers::list_workspaces_stub,
+        crate::modules::doc::handlers::delete_workspace_stub,
+        crate::modules::doc::handlers::get_workspace_tree_stub,
+        crate::modules::doc::handlers::move_items_stub,
+        crate::modules::doc::handlers::copy_items_stub,
+        crate::modules::doc::handlers::sort_items_stub,
+        crate::modules::doc::handlers::list_trash_stub,
+        crate::modules::doc::handlers::delete_from_trash_stub,
+        crate::modules::doc::handlers::empty_trash_stub,
+        crate::modules::doc::handlers::search_workspace_stub,
+        crate::modules::doc::handlers::get_workspace_stats_stub,
+        crate::modules::doc::handlers::list_template_approvals_stub,
+        crate::modules::doc::handlers::list_pending_approvals_stub,
+        crate::modules::doc::handlers::list_my_pending_stub,
+        crate::modules::doc::handlers::list_my_submitted_stub,
+        crate::modules::doc::handlers::list_my_history_stub,
+        crate::modules::doc::handlers::list_assignments_stub,
+        crate::modules::doc::handlers::delete_assignment_stub,
+        crate::modules::doc::handlers::get_usage_stats_stub,
+        crate::modules::doc::handlers::get_top_templates_stub,
+        crate::modules::doc::handlers::list_dependencies_stub,
+        crate::modules::doc::handlers::remove_dependency_stub,
+        crate::modules::doc::handlers::list_template_versions_stub,
+        crate::modules::doc::handlers::delete_template_version_stub,
+        crate::modules::doc::handlers::get_version_history_stub,
+        crate::modules::doc::handlers::get_changelog_stub,
+        crate::modules::openapi::_doc_business_tools_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_cleanup_post,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_restorable_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_restore_post,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_stats_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_filename_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_archives_filename_delete,
+        crate::modules::openapi::_doc_business_tools_audit_logs_retention_cleanup_post,
+        crate::modules::openapi::_doc_business_tools_audit_logs_retention_policy_get,
+        crate::modules::openapi::_doc_business_tools_audit_logs_retention_policy_put,
+        crate::modules::openapi::_doc_business_tools_audit_logs_retention_stats_get,
+        crate::modules::openapi::_doc_business_tools_health_all_get,
+        crate::modules::openapi::_doc_business_tools_permissions_post,
+        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_get,
+        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_count_get,
+        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_export_get,
+        crate::modules::openapi::_doc_business_tools_permissions_audit_logs_id_get,
+        crate::modules::openapi::_doc_business_tools_permissions_batch_post,
+        crate::modules::openapi::_doc_business_tools_permissions_batch_put,
+        crate::modules::openapi::_doc_business_tools_permissions_batch_delete,
+        crate::modules::openapi::_doc_business_tools_permissions_bulk_post,
+        crate::modules::openapi::_doc_business_tools_permissions_bulk_put,
+        crate::modules::openapi::_doc_business_tools_permissions_bulk_delete,
+        crate::modules::openapi::_doc_business_tools_permissions_check_post,
+        crate::modules::openapi::_doc_business_tools_permissions_count_get,
+        crate::modules::openapi::_doc_business_tools_permissions_export_get,
+        crate::modules::openapi::_doc_business_tools_permissions_import_post,
+        crate::modules::openapi::_doc_business_tools_permissions_tenant_tenant_id_get,
+        crate::modules::openapi::_doc_business_tools_permissions_user_user_id_get,
+        crate::modules::openapi::_doc_business_tools_permissions_tenant_id_user_id_get,
+        crate::modules::openapi::_doc_business_tools_permissions_tenant_id_user_id_put,
+        crate::modules::openapi::_doc_business_tools_permissions_tenant_id_user_id_delete,
+        crate::modules::openapi::_doc_business_tools_tool_get,
+        crate::modules::openapi::_doc_business_tools_tool_execute_post,
+        crate::modules::openapi::_doc_login_log_logs_get,
+        crate::modules::openapi::_doc_login_log_logs_post,
+        crate::modules::openapi::_doc_login_log_logs_batch_delete_post,
+        crate::modules::openapi::_doc_login_log_logs_id_get,
+        crate::modules::openapi::_doc_login_log_logs_id_delete,
+        crate::modules::openapi::_doc_system_cache_clear_post,
+        crate::modules::openapi::_doc_system_cache_config_get,
+        crate::modules::openapi::_doc_system_cache_config_put,
+        crate::modules::openapi::_doc_system_cache_stats_get,
+        crate::modules::openapi::_doc_system_config_get,
+        crate::modules::openapi::_doc_system_config_put,
+        crate::modules::openapi::_doc_system_log_config_get,
+        crate::modules::openapi::_doc_system_log_config_put,
+        crate::modules::openapi::_doc_system_mdm_dlq_get,
+        crate::modules::openapi::_doc_system_mdm_dlq_events_event_id_get,
+        crate::modules::openapi::_doc_system_mdm_dlq_events_event_id_replay_post,
+        crate::modules::openapi::_doc_system_params_get,
+        crate::modules::openapi::_doc_system_params_put,
+        crate::modules::openapi::_doc_system_v1_cache_clear_post,
+        crate::modules::openapi::_doc_system_v1_cache_config_get,
+        crate::modules::openapi::_doc_system_v1_cache_config_put,
+        crate::modules::openapi::_doc_system_v1_cache_stats_get,
+        crate::modules::openapi::_doc_system_v1_config_get,
+        crate::modules::openapi::_doc_system_v1_config_put,
+        crate::modules::openapi::_doc_system_v1_log_config_get,
+        crate::modules::openapi::_doc_system_v1_log_config_put,
+        crate::modules::openapi::_doc_system_v1_params_get,
+        crate::modules::openapi::_doc_system_v1_params_put,
+        crate::modules::openapi::_doc_versions_get,
+        crate::modules::openapi::_doc_versions_post,
+        crate::modules::openapi::_doc_versions_statistics_get,
+        crate::modules::openapi::_doc_versions_version_get,
+        crate::modules::openapi::_doc_versions_version_put,
+        crate::modules::openapi::_doc_versions_version_delete,),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),
         (name = "IAM-Auth", description = "认证接口 - 登录、注册、Token刷新"),
@@ -369,6 +728,1042 @@ pub struct Permission {
     )
 )]
 pub struct IamApiDoc;
+
+/// 文档用：/api/core/business-tools（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/archives",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/cleanup（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/audit-logs/archives/cleanup",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_cleanup_post() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/restorable（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/archives/restorable",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_restorable_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/restore（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/audit-logs/archives/restore",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_restore_post() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/stats（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/archives/stats",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_stats_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/{filename}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/archives/{filename}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_filename_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/archives/{filename}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/business-tools/audit-logs/archives/{filename}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_archives_filename_delete() {}
+/// 文档用：/api/core/business-tools/audit-logs/retention/cleanup（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/audit-logs/retention/cleanup",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_retention_cleanup_post() {}
+/// 文档用：/api/core/business-tools/audit-logs/retention/policy（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/retention/policy",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_retention_policy_get() {}
+/// 文档用：/api/core/business-tools/audit-logs/retention/policy（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/business-tools/audit-logs/retention/policy",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_retention_policy_put() {}
+/// 文档用：/api/core/business-tools/audit-logs/retention/stats（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/audit-logs/retention/stats",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_audit_logs_retention_stats_get() {}
+/// 文档用：/api/core/business-tools/health/all（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/health/all",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_health_all_get() {}
+/// 文档用：/api/core/business-tools/permissions（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/permissions",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_post() {}
+/// 文档用：/api/core/business-tools/permissions/audit-logs（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/audit-logs",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_audit_logs_get() {}
+/// 文档用：/api/core/business-tools/permissions/audit-logs/count（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/audit-logs/count",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_audit_logs_count_get() {}
+/// 文档用：/api/core/business-tools/permissions/audit-logs/export（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/audit-logs/export",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_audit_logs_export_get() {}
+/// 文档用：/api/core/business-tools/permissions/audit-logs/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/audit-logs/{id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_audit_logs_id_get() {}
+/// 文档用：/api/core/business-tools/permissions/batch（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_batch_post() {}
+/// 文档用：/api/core/business-tools/permissions/batch（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_batch_put() {}
+/// 文档用：/api/core/business-tools/permissions/batch（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/business-tools/permissions/batch",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_batch_delete() {}
+/// 文档用：/api/core/business-tools/permissions/bulk（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_bulk_post() {}
+/// 文档用：/api/core/business-tools/permissions/bulk（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_bulk_put() {}
+/// 文档用：/api/core/business-tools/permissions/bulk（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/business-tools/permissions/bulk",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_bulk_delete() {}
+/// 文档用：/api/core/business-tools/permissions/check（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/permissions/check",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_check_post() {}
+/// 文档用：/api/core/business-tools/permissions/count（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/count",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_count_get() {}
+/// 文档用：/api/core/business-tools/permissions/export（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/export",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_export_get() {}
+/// 文档用：/api/core/business-tools/permissions/import（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/permissions/import",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_import_post() {}
+/// 文档用：/api/core/business-tools/permissions/tenant/{tenant_id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/tenant/{tenant_id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_tenant_tenant_id_get() {}
+/// 文档用：/api/core/business-tools/permissions/user/{user_id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/user/{user_id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_user_user_id_get() {}
+/// 文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_tenant_id_user_id_get() {}
+/// 文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_tenant_id_user_id_put() {}
+/// 文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/business-tools/permissions/{tenant_id}/{user_id}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_permissions_tenant_id_user_id_delete() {}
+/// 文档用：/api/core/business-tools/{tool}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/business-tools/{tool}",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_tool_get() {}
+/// 文档用：/api/core/business-tools/{tool}/execute（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/business-tools/{tool}/execute",
+    tag = "Core-BusinessTools",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_business_tools_tool_execute_post() {}
+/// 文档用：/api/core/login-log/logs（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/login-log/logs",
+    tag = "Core-LoginLog",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_login_log_logs_get() {}
+/// 文档用：/api/core/login-log/logs（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/login-log/logs",
+    tag = "Core-LoginLog",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_login_log_logs_post() {}
+/// 文档用：/api/core/login-log/logs/batch-delete（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/login-log/logs/batch-delete",
+    tag = "Core-LoginLog",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_login_log_logs_batch_delete_post() {}
+/// 文档用：/api/core/login-log/logs/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/login-log/logs/{id}",
+    tag = "Core-LoginLog",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_login_log_logs_id_get() {}
+/// 文档用：/api/core/login-log/logs/{id}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/login-log/logs/{id}",
+    tag = "Core-LoginLog",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_login_log_logs_id_delete() {}
+/// 文档用：/api/core/system/cache/clear（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/system/cache/clear",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_cache_clear_post() {}
+/// 文档用：/api/core/system/cache/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/cache/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_cache_config_get() {}
+/// 文档用：/api/core/system/cache/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/cache/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_cache_config_put() {}
+/// 文档用：/api/core/system/cache/stats（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/cache/stats",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_cache_stats_get() {}
+/// 文档用：/api/core/system/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_config_get() {}
+/// 文档用：/api/core/system/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_config_put() {}
+/// 文档用：/api/core/system/log/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/log/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_log_config_get() {}
+/// 文档用：/api/core/system/log/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/log/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_log_config_put() {}
+/// 文档用：/api/core/system/mdm-dlq（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/mdm-dlq",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_mdm_dlq_get() {}
+/// 文档用：/api/core/system/mdm-dlq/events/{event_id}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/mdm-dlq/events/{event_id}",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_mdm_dlq_events_event_id_get() {}
+/// 文档用：/api/core/system/mdm-dlq/events/{event_id}/replay（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/system/mdm-dlq/events/{event_id}/replay",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_mdm_dlq_events_event_id_replay_post() {}
+/// 文档用：/api/core/system/params（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/params",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_params_get() {}
+/// 文档用：/api/core/system/params（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/params",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_params_put() {}
+/// 文档用：/api/core/system/v1/cache/clear（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/system/v1/cache/clear",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_cache_clear_post() {}
+/// 文档用：/api/core/system/v1/cache/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/v1/cache/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_cache_config_get() {}
+/// 文档用：/api/core/system/v1/cache/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/v1/cache/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_cache_config_put() {}
+/// 文档用：/api/core/system/v1/cache/stats（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/v1/cache/stats",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_cache_stats_get() {}
+/// 文档用：/api/core/system/v1/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/v1/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_config_get() {}
+/// 文档用：/api/core/system/v1/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/v1/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_config_put() {}
+/// 文档用：/api/core/system/v1/log/config（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/v1/log/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_log_config_get() {}
+/// 文档用：/api/core/system/v1/log/config（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/v1/log/config",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_log_config_put() {}
+/// 文档用：/api/core/system/v1/params（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/system/v1/params",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_params_get() {}
+/// 文档用：/api/core/system/v1/params（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/system/v1/params",
+    tag = "Core-System",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_system_v1_params_put() {}
+/// 文档用：/api/core/versions（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/versions",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_get() {}
+/// 文档用：/api/core/versions（POST）
+#[utoipa::path(
+    post,
+    path = "/api/core/versions",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_post() {}
+/// 文档用：/api/core/versions/statistics（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/versions/statistics",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_statistics_get() {}
+/// 文档用：/api/core/versions/{version}（GET）
+#[utoipa::path(
+    get,
+    path = "/api/core/versions/{version}",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_version_get() {}
+/// 文档用：/api/core/versions/{version}（PUT）
+#[utoipa::path(
+    put,
+    path = "/api/core/versions/{version}",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_version_put() {}
+/// 文档用：/api/core/versions/{version}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/api/core/versions/{version}",
+    tag = "Core-Versions",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_versions_version_delete() {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)]

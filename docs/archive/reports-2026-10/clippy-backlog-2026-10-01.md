@@ -114,7 +114,7 @@
 ### Phase 3 — 数值安全（已执行 D 项，0498ff5c8）
 - 全量重扫（force-warn 五 lint：as_conversions/cast_precision_loss/cast_possible_truncation/cast_possible_wrap/cast_sign_loss，剔测试按位置去重）**生产真实 1,098 处**（as_conversions 561 / precision 170 / truncation 136 / wrap 132 / sign 99；erp 488 / finance 335 / lib 252 / srm 23）。
 - 语义分类：分页/索引 467（43%）数学安全、其他 388、时间 146、比率/统计 67、**金额 30**。
-- **金额路径专项核实（30 处 + Decimal 类型 24 处去重 34）**：全部数学安全（count→Decimal 分母 len 非负小值域；voucher_template.rs:577 金额缩放已有 round + `is_finite && >= 0` 守卫 + i128 值域覆盖已最佳；索引钳制 `(bucket-1).max(0).min(4)`）。**加固 ×2**：multi_dimensional.rs:881 完成度×12 月截断 → `.round()`；report_center.rs:753 评分×100 截断 → `.round()`。剩余 1,064 处非金额按既定原则（禁止机械替换）保留 `as`；如需 cast deny 全清作独立后续项。明细与分类见 `docs/quality/amount-domain-cast-risks-2026-10-01.md` D 项核查结论段。
+- **金额路径专项核实（30 处 + Decimal 类型 24 处去重 34）**：全部数学安全（count→Decimal 分母 len 非负小值域；voucher_template.rs:577 金额缩放已有 round + `is_finite && >= 0` 守卫 + i128 值域覆盖已最佳；索引钳制 `(bucket-1).max(0).min(4)`）。**加固 ×2**：multi_dimensional.rs:881 完成度×12 月截断 → `.round()`；report_center.rs:753 评分×100 截断 → `.round()`。剩余 1,064 处非金额按既定原则（禁止机械替换）保留 `as`；如需 cast deny 全清作独立后续项。明细与分类见 `docs/audit/2026-10/amount-domain-cast-risks-2026-10-01.md` D 项核查结论段。
 
 ### Phase 4 — 闸门恢复（实际执行记录）
 - **Phase 4b（26b789605）**：37 个 crate 冗余内联 allow 清理（与 workspace 重复的 `#![allow]` 块删除，由 `[lints] workspace = true` 继承统一管理）。

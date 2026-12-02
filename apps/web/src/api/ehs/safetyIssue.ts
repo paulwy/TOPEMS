@@ -31,7 +31,19 @@ export const safetyIssueApi = {
   },
 
   createSafetyIssue: async (data: CreateSafetyIssueRequest): Promise<ApiResponse<SafetyIssue>> => {
-    return apiClient.ehs.post<SafetyIssue>('/issues', data);
+    // 后端 /issues 的 CreateSafetyHazardRequest 主字段叫 name（必填），
+    // 前端表单叫 title；source 后端没有该列。原样透传会 422 missing field `name`
+    const src = data as unknown as Record<string, unknown>;
+    return apiClient.ehs.post<SafetyIssue>('/issues', {
+      hazard_no: (src.hazard_no as string | undefined) ?? undefined,
+      name: data.title,
+      category: data.category,
+      level: data.level,
+      description: data.description ?? undefined,
+      location: data.location ?? undefined,
+      status: (src.status as string | undefined) ?? undefined,
+      reported_by: (src.reported_by as string | undefined) ?? undefined,
+    });
   },
 
   updateSafetyIssue: async (

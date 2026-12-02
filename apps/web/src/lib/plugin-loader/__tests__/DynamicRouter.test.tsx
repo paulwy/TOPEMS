@@ -53,7 +53,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/utils/logger', () => ({ logger: h.logger }));
 
-vi.mock('@/module-configs/registry', () => ({
+vi.mock('@/lib/plugin-loader/registry', () => ({
   moduleRegistry: {
     getAllRoutes: (...args: unknown[]) => h.getAllRoutes(...args),
     getModuleByRoutePath: (...args: unknown[]) => h.getModuleByRoutePath(...args),

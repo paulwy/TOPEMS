@@ -89,9 +89,16 @@ impl FromRef<AppState> for TypedServiceClient<CrmApi> {
         state.crm_client.clone()
     }
 }
+use crate::modules::app_settings::{get_app_settings, update_app_settings};
 use crate::modules::approval::{
-    approve_approval_task, delegate_approval_task, get_approval_history, get_approval_task,
-    get_pending_approval_tasks, list_approval_tasks, reject_approval_task,
+    approve_approval_task, batch_approve_approvals, batch_reject_approvals, delegate_approval_task,
+    get_approval_history, get_approval_stats, get_approval_task, get_pending_approval_tasks,
+    list_approval_tasks, list_my_approvals, list_my_requests, reject_approval_task,
+};
+use crate::modules::approval_enhanced::{
+    create_approval_delegation, create_approval_template, delete_approval_delegation,
+    delete_approval_template, get_approval_template, list_approval_delegations,
+    list_approval_templates, update_approval_delegation, update_approval_template,
 };
 use crate::modules::attendance::{
     apply_leave, check_in, check_out, create_attendance_record, delete_attendance_record,
@@ -110,17 +117,17 @@ use crate::modules::device::{
     register_device, test_push_device, unregister_device, update_device, update_push_token,
 };
 use crate::modules::document::{
-    create_document, delete_document, get_document, get_document_categories, list_documents,
-    update_document,
+    create_document, delete_document, get_document, get_document_categories, get_document_stats,
+    list_documents, update_document,
 };
 use crate::modules::inventory::{
-    create_inventory_item, create_stocktake_record, delete_inventory_item, get_inventory_item,
-    list_inbound_orders, list_inventory_items, list_low_stock_items, list_outbound_orders,
-    list_stocktake_tasks, scan_inventory, update_inventory_item,
+    create_inventory_item, create_stocktake_record, create_stocktake_task, delete_inventory_item,
+    get_inventory_item, list_inbound_orders, list_inventory_items, list_low_stock_items,
+    list_outbound_orders, list_stocktake_tasks, scan_inventory, update_inventory_item,
 };
 use crate::modules::media::{delete_media, get_audio, get_photos, get_video, upload_media};
 use crate::modules::missing_endpoints::{
-    get_push_config, get_usage_stats, get_user_settings, list_inspection_tasks, update_push_config,
+    get_push_config, get_usage_stats, list_inspection_tasks, update_push_config,
     update_push_template,
 };
 use crate::modules::notifications::{
@@ -158,7 +165,7 @@ use crate::modules::photo_upload::{
 use crate::modules::production::{
     complete_production_order, get_equipment, get_production_order, get_today_production_orders,
     get_workstation_orders, list_equipment, list_production_orders, list_work_reports,
-    start_production_order, submit_work_report,
+    pause_production_order, start_production_order, submit_work_report,
 };
 use crate::modules::push_notification::{
     create_template, get_devices, get_notification_by_id, get_notification_list,
@@ -183,7 +190,8 @@ use crate::modules::task::{
 };
 use crate::modules::user::{
     change_password, get_department_members, get_permissions, get_profile, get_user_by_id,
-    list_users, update_profile, update_user_status, upload_avatar,
+    get_user_settings, list_users, update_profile, update_user_settings, update_user_status,
+    upload_avatar,
 };
 use crate::modules::workbench::get_workbench_data;
 use axum::Router;
@@ -202,6 +210,27 @@ pub async fn build_service_clients(
     TypedServiceClient<QmsApi>,
     TypedServiceClient<CrmApi>,
 ) {
+    // 单体模式：所有上游服务都由 topems-server 自身提供（/api/*），
+    // 用 MONOLITH_SERVICE_URL 补齐未显式配置的 *_SERVICE_URL，
+    // 否则客户端会回落到各服务历史默认端口（如 notification 的 8084）导致连不上。
+    if let Ok(mono) = std::env::var("MONOLITH_SERVICE_URL") {
+        if !mono.trim().is_empty() {
+            for key in [
+                "WMS_SERVICE_URL",
+                "MES_SERVICE_URL",
+                "QMS_SERVICE_URL",
+                "HRM_SERVICE_URL",
+                "WORKFLOW_SERVICE_URL",
+                "NOTIFICATION_SERVICE_URL",
+                "CRM_SERVICE_URL",
+            ] {
+                if std::env::var(key).is_err() {
+                    std::env::set_var(key, &mono);
+                }
+            }
+        }
+    }
+
     let wms_client = match TypedServiceClient::<WmsApi>::from_env_default()
         .and_then(|c| c.with_service_token(jwt_secret, "mobile-service", &["wms:admin"]))
     {
@@ -355,7 +384,10 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             axum::routing::get(list_inspection_tasks),
         )
         .route("/analytics/usage", axum::routing::get(get_usage_stats))
-        .route("/user/settings", axum::routing::get(get_user_settings))
+        .route(
+            "/user/settings",
+            axum::routing::get(get_user_settings).put(update_user_settings),
+        )
         .route(
             "/push/config",
             axum::routing::get(get_push_config).put(update_push_config),
@@ -366,6 +398,25 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         // Approval Routes（V68.1 挂载：原 modules/approval.rs 已实现但未注册，前端 mobile/approval.ts 7 方法据此对齐）
         .route("/approvals", axum::routing::get(list_approval_tasks))
+        // 审批增强（模板 / 委托）：真表 mobile.approval_templates / mobile.approval_delegations
+        .route(
+            "/approvals/templates",
+            axum::routing::get(list_approval_templates).post(create_approval_template),
+        )
+        .route(
+            "/approvals/templates/{id}",
+            axum::routing::get(get_approval_template)
+                .put(update_approval_template)
+                .delete(delete_approval_template),
+        )
+        .route(
+            "/approvals/delegations",
+            axum::routing::get(list_approval_delegations).post(create_approval_delegation),
+        )
+        .route(
+            "/approvals/delegations/{id}",
+            axum::routing::put(update_approval_delegation).delete(delete_approval_delegation),
+        )
         .route(
             "/approvals/pending",
             axum::routing::get(get_pending_approval_tasks),
@@ -387,6 +438,24 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             "/approvals/{id}/delegate",
             axum::routing::post(delegate_approval_task),
         )
+        // 审批增强（我的 / 统计 / 批量）：直查 core_workflow_tasks|instances（RLS），补齐前端契约 V91
+        .route(
+            "/approvals/my-approvals",
+            axum::routing::get(list_my_approvals),
+        )
+        .route(
+            "/approvals/my-requests",
+            axum::routing::get(list_my_requests),
+        )
+        .route("/approvals/stats", axum::routing::get(get_approval_stats))
+        .route(
+            "/approvals/batch/approve",
+            axum::routing::post(batch_approve_approvals),
+        )
+        .route(
+            "/approvals/batch/reject",
+            axum::routing::post(batch_reject_approvals),
+        )
         // Workbench Routes
         .route("/workbench", axum::routing::get(get_workbench_data))
         // Stats Routes
@@ -399,6 +468,10 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             axum::routing::get(get_profile).put(update_profile),
         )
         .route("/user/avatar", axum::routing::post(upload_avatar))
+        .route(
+            "/app-settings",
+            axum::routing::get(get_app_settings).put(update_app_settings),
+        )
         // Scan Routes
         .route("/scan/barcode", axum::routing::post(scan_barcode))
         .route("/scan/qrcode", axum::routing::post(scan_qrcode))
@@ -438,7 +511,7 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         .route(
             "/mobile-tasks/{id}/status",
-            axum::routing::post(update_task_status),
+            axum::routing::post(update_task_status).put(update_task_status),
         )
         // Attendance Routes
         .route(
@@ -466,6 +539,9 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         .route("/attendance/check-in", axum::routing::post(check_in))
         .route("/attendance/check-out", axum::routing::post(check_out))
+        // 前端 attendance.ts 声明的是 clock-in / clock-out（与 check-in/out 同一动作）
+        .route("/attendance/clock-in", axum::routing::post(check_in))
+        .route("/attendance/clock-out", axum::routing::post(check_out))
         .route(
             "/attendance/leaves",
             axum::routing::get(list_leave_applications).post(apply_leave),
@@ -604,7 +680,7 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         )
         .route(
             "/inventory/stocktake",
-            axum::routing::get(list_stocktake_tasks),
+            axum::routing::get(list_stocktake_tasks).post(create_stocktake_task),
         )
         .route(
             "/inventory/stocktake/{task_id}/records",
@@ -783,6 +859,10 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             "/production/orders/{id}/complete",
             axum::routing::post(complete_production_order),
         )
+        .route(
+            "/production/orders/{id}/pause",
+            axum::routing::post(pause_production_order),
+        )
         // production 死代码兜底（前端 /production/orders/today、/production/workstations/{wid}/orders）
         .route(
             "/production/orders/today",
@@ -820,6 +900,8 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
             "/documents/categories",
             axum::routing::get(get_document_categories),
         )
+        // 静态段必须显式成路由，否则会被 /documents/{id} 的 UUID 解析吞掉（前端 document.ts 的 stats）
+        .route("/documents/stats", axum::routing::get(get_document_stats))
         .route(
             "/documents/{id}",
             axum::routing::get(get_document)
@@ -973,6 +1055,17 @@ async fn list_patrol_records(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:scan:read"])),
+    path = "/api/mobile/scan-records",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 async fn list_scan_records(
     State(state): State<AppState>,
@@ -1012,6 +1105,18 @@ async fn list_scan_records(
     )
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/scan-records",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_scan_record(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1044,6 +1149,17 @@ async fn create_scan_record(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:photos:read"])),
+    path = "/api/mobile/photo-evidences",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_photo_evidences(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1081,6 +1197,18 @@ async fn list_photo_evidences(
     )
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/photo-evidences",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_photo_evidence(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1113,6 +1241,17 @@ async fn create_photo_evidence(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:media:read"])),
+    path = "/api/mobile/audio-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_audio_recordings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1150,6 +1289,18 @@ async fn list_audio_recordings(
     )
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/audio-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_audio_recording(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1182,6 +1333,17 @@ async fn create_audio_recording(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:media:read"])),
+    path = "/api/mobile/video-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_video_recordings(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1219,6 +1381,18 @@ async fn list_video_recordings(
     )
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/video-recordings",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_video_recording(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

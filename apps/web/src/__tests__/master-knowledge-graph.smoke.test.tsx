@@ -35,7 +35,7 @@ const sampleRecs = [
   },
 ];
 
-vi.mock('@/api/master/knowledgeGraph', () => ({
+vi.mock('@/api/master-data/knowledgeGraph', () => ({
   knowledgeGraphApi: {
     getAssetStats: vi.fn(async () => ({ code: 0, data: sampleStats })),
     listCategories: vi.fn(async () => ({ code: 0, data: sampleCategories })),

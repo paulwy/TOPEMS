@@ -1,0 +1,135 @@
+{
+  "generated_at": "2026-12-01T06:24:17.655Z",
+  "portal_routes": 72,
+  "frontend_refs": 8,
+  "covered": 8,
+  "uncovered": 64,
+  "groups": {
+    "announcements": {
+      "total": 4,
+      "covered": 0
+    },
+    "api-docs": {
+      "total": 1,
+      "covered": 0
+    },
+    "dashboard": {
+      "total": 6,
+      "covered": 0
+    },
+    "graphiql": {
+      "total": 1,
+      "covered": 0
+    },
+    "graphql": {
+      "total": 27,
+      "covered": 1
+    },
+    "help": {
+      "total": 7,
+      "covered": 7
+    },
+    "monitoring": {
+      "total": 5,
+      "covered": 0
+    },
+    "navigation": {
+      "total": 4,
+      "covered": 0
+    },
+    "notifications": {
+      "total": 3,
+      "covered": 0
+    },
+    "quick-actions": {
+      "total": 4,
+      "covered": 0
+    },
+    "search": {
+      "total": 2,
+      "covered": 0
+    },
+    "services": {
+      "total": 1,
+      "covered": 0
+    },
+    "settings": {
+      "total": 4,
+      "covered": 0
+    },
+    "todos": {
+      "total": 2,
+      "covered": 0
+    },
+    "user": {
+      "total": 1,
+      "covered": 0
+    }
+  },
+  "uncovered_routes": [
+    "/api/portal/announcements",
+    "/api/portal/announcements/:p",
+    "/api/portal/announcements/:p/pin",
+    "/api/portal/announcements/pinned",
+    "/api/portal/api-docs/openapi.json",
+    "/api/portal/dashboard/business-stats",
+    "/api/portal/dashboard/cache/stats",
+    "/api/portal/dashboard/quick-access",
+    "/api/portal/dashboard/quick-access/:p",
+    "/api/portal/dashboard/stats",
+    "/api/portal/dashboard/unified-todos",
+    "/api/portal/graphiql",
+    "/api/portal/graphql/audit-logs",
+    "/api/portal/graphql/cache-version",
+    "/api/portal/graphql/events",
+    "/api/portal/graphql/ops/auto-approval-policy",
+    "/api/portal/graphql/ops/auto-approval/scan",
+    "/api/portal/graphql/ops/discovered-queries",
+    "/api/portal/graphql/ops/discovered-queries/:p/approve",
+    "/api/portal/graphql/ops/discovered-queries/:p/reject",
+    "/api/portal/graphql/ops/performance-analysis",
+    "/api/portal/graphql/ops/performance-tuning",
+    "/api/portal/graphql/ops/security-report",
+    "/api/portal/graphql/ops/whitelist-health",
+    "/api/portal/graphql/security/blacklist",
+    "/api/portal/graphql/security/blacklist/add",
+    "/api/portal/graphql/security/blacklist/remove",
+    "/api/portal/graphql/security/config",
+    "/api/portal/graphql/security/data-change-audits",
+    "/api/portal/graphql/security/events",
+    "/api/portal/graphql/security/field-access-audits",
+    "/api/portal/graphql/security/field-permissions",
+    "/api/portal/graphql/security/masking-rules",
+    "/api/portal/graphql/security/stats",
+    "/api/portal/graphql/subscription-stats",
+    "/api/portal/graphql/whitelist",
+    "/api/portal/graphql/whitelist/add",
+    "/api/portal/graphql/ws",
+    "/api/portal/monitoring/alerts",
+    "/api/portal/monitoring/alerts/:p",
+    "/api/portal/monitoring/logs",
+    "/api/portal/monitoring/metrics",
+    "/api/portal/monitoring/services",
+    "/api/portal/navigation/menu",
+    "/api/portal/navigation/pinned",
+    "/api/portal/navigation/pinned/:p",
+    "/api/portal/navigation/pinned/reorder",
+    "/api/portal/notifications",
+    "/api/portal/notifications/:p",
+    "/api/portal/notifications/mark-all-read",
+    "/api/portal/quick-actions",
+    "/api/portal/quick-actions/:p/execute",
+    "/api/portal/quick-actions/:p/favorite",
+    "/api/portal/quick-actions/favorites",
+    "/api/portal/search",
+    "/api/portal/search/suggestions",
+    "/api/portal/services",
+    "/api/portal/settings",
+    "/api/portal/settings/languages",
+    "/api/portal/settings/reset",
+    "/api/portal/settings/themes",
+    "/api/portal/todos",
+    "/api/portal/todos/:p",
+    "/api/portal/user"
+  ]
+}

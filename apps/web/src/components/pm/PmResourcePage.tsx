@@ -83,9 +83,10 @@ const PmResourcePage: React.FC = () => {
   const projects = useMemo(() => {
     const data = projectsQuery.data;
     if (!data?.success || !data.data) return [];
-    const items = (data.data as { items?: Project[] }).items;
-    if (Array.isArray(items)) return items;
-    if (Array.isArray(data.data)) return data.data as Project[];
+    const payload = data.data as { projects?: Project[]; items?: Project[] } | Project[];
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload.projects)) return payload.projects;
+    if (Array.isArray(payload.items)) return payload.items;
     return [];
   }, [projectsQuery.data]);
   const apiAdapter: CrudApiAdapter<ProjectResource> = useMemo(

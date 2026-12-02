@@ -19,6 +19,7 @@ export const EHS_PATHS = {
   occupationalDisease: '/ehs/occupational-disease',
   healthManagement: '/ehs/health-management',
   hazardousMaterial: '/ehs/hazardous-material',
+  dict: '/ehs/dict',
   emergency: '/ehs/emergency',
   drill: '/ehs/drill',
   incidentReport: '/ehs/incident-report',
@@ -281,6 +282,19 @@ const ehsHazardousMaterialRoute: RouteConfigV2<EhsHazardousMaterialPageProps> = 
   action: 'read',
 };
 
+const ehsDictRoute: RouteConfigV2 = {
+  path: EHS_PATHS.dict,
+  element: lazyWithRetry(() => import('@/components/ehs/EhsDictPage'), 'EhsDictPage'),
+  module: 'ehs',
+  code: 'ehs-dict',
+  title: i18n.t('ehs.dict_page.k0'),
+  titleKey: 'ehs.dict_page.k0',
+  template: 'list',
+  group: 'process',
+  requiredPermissions: ['ehs:dashboard:read'],
+  action: 'read',
+};
+
 const emergencyRoute: RouteConfigV2<EmergencyPageProps> = {
   path: EHS_PATHS.emergency,
   element: lazyWithRetry(() => import('@/components/ehs/EmergencyPage'), 'EmergencyPage'),
@@ -373,6 +387,7 @@ export const ehsModuleConfig: RouteModuleConfig = {
     ehsOccupationalDiseaseRoute,
     healthManagementRoute,
     ehsHazardousMaterialRoute,
+    ehsDictRoute,
     emergencyRoute,
     ehsDrillRoute,
     ehsIncidentReportRoute,
@@ -572,6 +587,18 @@ export const ehsNavConfig: ModuleNavConfig = {
       get description() {
         return i18n.t('ehs.nav.ehs-hazardous-material_desc');
       },
+    },
+    {
+      code: 'ehs-dict',
+      label: i18n.t('ehs.dict_page.k0'),
+      labelKey: 'ehs.dict_page.k0',
+      icon: 'BookMarked',
+      path: EHS_PATHS.dict,
+      permission: 'ehs:dashboard:read',
+      order: 9.5,
+      group: 'process',
+      showInSidebar: true,
+      description: i18n.t('ehs.dict_page.k1'),
     },
     {
       code: 'ehs-emergency',

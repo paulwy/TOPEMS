@@ -21,8 +21,10 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/warehouses?page={}&pagesize={}", page, page_size);
-        self.get(&self.build_path(&path)).await
+        // WMS 返回 {code,data:{warehouses:[...]}}，必须按 ApiResponse 解包后取 warehouses，
+        // 直接反序列化成 Vec 会 decode 失败（历史实现如此，导致代理永远拿不到仓库）。
+        let path = format!("/warehouses?page={}&page_size={}", page, page_size);
+        self.get_items(&self.build_path(&path)).await
     }
 
     /// 获取仓库
@@ -42,7 +44,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/inbound-orders?page={}&pagesize={}", page, page_size);
+        let path = format!("/inbound-orders?page={}&page_size={}", page, page_size);
         self.get_items(&self.build_path(&path)).await
     }
 
@@ -52,7 +54,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/outbound-orders?page={}&pagesize={}", page, page_size);
+        let path = format!("/outbound-orders?page={}&page_size={}", page, page_size);
         self.get_items(&self.build_path(&path)).await
     }
 
@@ -83,7 +85,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/locations?page={}&pagesize={}", page, page_size);
+        let path = format!("/locations?page={}&page_size={}", page, page_size);
         self.get(&self.build_path(&path)).await
     }
 
@@ -93,7 +95,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/transfers?page={}&pagesize={}", page, page_size);
+        let path = format!("/transfers?page={}&page_size={}", page, page_size);
         self.get(&self.build_path(&path)).await
     }
 
@@ -103,7 +105,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/stock-takes?page={}&pagesize={}", page, page_size);
+        let path = format!("/stock-takes?page={}&page_size={}", page, page_size);
         self.get_items(&self.build_path(&path)).await
     }
 
@@ -143,7 +145,7 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<serde_json::Value> {
-        let path = format!("/inventory?page={}&pagesize={}", page, page_size);
+        let path = format!("/inventory?page={}&page_size={}", page, page_size);
         self.get(&self.build_path(&path)).await
     }
 
@@ -159,8 +161,16 @@ impl TypedServiceClient<WmsApi> {
         page: i32,
         page_size: i32,
     ) -> ServiceClientResult<Vec<serde_json::Value>> {
-        let path = format!("/stock-takes?page={}&pagesize={}", page, page_size);
+        let path = format!("/stock-takes?page={}&page_size={}", page, page_size);
         self.get_items(&self.build_path(&path)).await
+    }
+
+    /// 创建盘点任务（对齐 WMS POST /stock-takes）
+    pub async fn create_stock_take(
+        &self,
+        data: &serde_json::Value,
+    ) -> ServiceClientResult<serde_json::Value> {
+        self.post(&self.build_path("/stock-takes"), data).await
     }
 
     /// 创建盘点记录（对齐 WMS 实际路由 /stock-takes/{id}/items）

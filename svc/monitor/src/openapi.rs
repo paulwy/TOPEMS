@@ -19,6 +19,7 @@ use utoipa::OpenApi;
         crate::modules::monitor::alert_evaluator::get_metric_snapshot,
         // metrics (system / database / performance)
         crate::modules::monitor::metrics::get_system_metrics,
+        crate::modules::monitor::metrics::get_system_metrics_history,
         crate::modules::monitor::metrics::get_database_metrics,
         crate::modules::monitor::metrics::get_api_performance,
         crate::modules::monitor::metrics::get_performance_trend,
@@ -48,6 +49,8 @@ use utoipa::OpenApi;
         crate::modules::monitor::slo::resolve_slo_violation,
         // alerts
         crate::modules::monitor::alerts::list_alerts,
+        crate::modules::monitor::alerts::export_alerts,
+        crate::modules::monitor::alerts::send_test_alert,
         crate::modules::monitor::alerts::get_alert,
         crate::modules::monitor::alerts::update_alert,
         crate::modules::monitor::alerts::get_alert_statistics,
@@ -55,6 +58,18 @@ use utoipa::OpenApi;
         crate::modules::monitor::alerts::resolve_alerts,
         crate::modules::monitor::alerts::get_alert_history,
         crate::modules::monitor::alerts::get_alert_timeline,
+        // alerts 单条动作（前端告警卡片按钮直连）
+        crate::modules::monitor::alerts::acknowledge_alert,
+        crate::modules::monitor::alerts::resolve_alert,
+        crate::modules::monitor::alerts::escalate_alert,
+        crate::modules::monitor::alerts::dismiss_alert,
+        // metrics 前端挂载点（/metrics 概览、realtime 轮询、withRetry 探活）
+        crate::modules::monitor::metrics::list_metrics,
+        crate::modules::monitor::metrics::get_realtime_metrics,
+        crate::modules::monitor::metrics::get_test_retry_metrics,
+        // 模块内挂载点 /api/monitor/plugins/*（与插件注册中心 /api/plugins/* 各一份）
+        crate::modules::monitor::monitor_plugin::monitor_plugin_health,
+        crate::modules::monitor::monitor_plugin::monitor_plugin_info,
         // alert rules
         crate::modules::monitor::alerts::list_rules,
         crate::modules::monitor::alerts::create_rule,

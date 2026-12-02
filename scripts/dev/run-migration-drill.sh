@@ -233,6 +233,17 @@ if ! IDENT="$(psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -tAc \
     2>"$CONN_ERR")"; then
     echo "FAIL: 连不上 PostgreSQL（来源 ${DSN_SOURCE}；目标 ${ADMIN_DSN_SHOWN}）" >&2
     sed -n '1,3p' "$CONN_ERR" >&2 || true
+    # 角色缺 LOGIN 与「口令错 / pg_hba 不匹配」是两类问题，混在一起会把人引去查口令。
+    if grep -qi 'not permitted to log in' "$CONN_ERR"; then
+        BAD_ROLE="$(grep -oE 'role "[^"]+"' "$CONN_ERR" | head -1 | sed -E 's/role "(.*)"/\1/')"
+        rm -f "$CONN_ERR"
+        cat >&2 <<EOF
+  根因：不是口令/pg_hba 问题，而是角色缺 LOGIN 属性（rolcanlogin=false），psql 直接拒绝连接。
+  修法（需 superuser）：ALTER ROLE "${BAD_ROLE:-<角色>}" LOGIN;
+  或重跑 scripts/dev/bootstrap-migration-drill-template.sh（它现在会自检角色能力并补 LOGIN）。
+EOF
+        exit 1
+    fi
     rm -f "$CONN_ERR"
     cat >&2 <<'EOF'
   怎么设置（任选其一）：
@@ -259,8 +270,11 @@ FAIL: 该连接会 BYPASSRLS，校验恒真 —— 拒绝在特权角色上执�
     1) 用非特权角色 + 口令：export MIGRATION_DRILL_DB_URL='postgresql://<角色>@127.0.0.1:5432/postgres'
        并 export PGPASSWORD=<口令>；该角色需具备 CREATEDB（演练要建临时库），例如 topems_test_runner。
     2) 仅本地演练显式豁免：MIGRATION_DRILL_ALLOW_SUPERUSER=1（CI 不得设置，结论不可用于发布判定）。
-  已知限制：anchor 基线快照含 CREATE EXTENSION（如 vector），非特权角色无法恢复（实测
-            permission denied to create extension）；该限制与门禁判定无关，需 DBA 侧解决。
+  前置条件（2026-12-01 实测通过）：演练角色需 LOGIN + CREATEDB；anchor 快照里的
+            CREATE EXTENSION 由 scripts/dev/bootstrap-migration-drill-template.sh 预先装进
+            模板库（逐扩展 IF NOT EXISTS），恢复时扩展已存在，因此**不需要** superuser。
+            2026-12-01 之前「非特权角色无法恢复快照」的记录，根因是角色缺 LOGIN 连不上库，
+            并非权限不足——已修正。
 EOF
         exit 1
     fi
@@ -458,7 +472,12 @@ else
         [[ "$v" -gt "$W9_VERSION" ]] || continue
         fwd="$(ls "$ROOT/database/migrations/${v}"_*.sql 2>/dev/null | head -1 || true)"
         [[ -n "$fwd" ]] || continue
-        if grep -qE 'erp\.(company_readable|parent_visible_company_ids|current_company_id)' "$fwd"; then
+        # 纳入两类 W9 链依赖方（均须先于 W9 回滚、后于 W9 重放）：
+        #   ① 前向引用 W9 公司级函数（company_readable/parent_visible_company_ids/current_company_id）；
+        #   ② 在既有 erp 表上叠加并列 *_public_read 读策略（后建）。回滚 W9/W14 链前须先撤它，
+        #      否则回滚件/前向前置断言会把共存策略误判为非预期；重放时由前向幂等重建。
+        if grep -qE 'erp\.(company_readable|parent_visible_company_ids|current_company_id)' "$fwd" \
+           || grep -qE "'_public_read'" "$fwd"; then
             W9_DEPENDENT_VERSIONS+=("$v")
         fi
     done < <(ls "$ROOT"/database/rollback/*.rollback.sql 2>/dev/null | sort -r)

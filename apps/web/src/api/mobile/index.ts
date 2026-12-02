@@ -253,13 +253,11 @@ interface PushTemplate {
   status: 'active' | 'draft' | 'disabled';
 }
 
-interface OfflineSyncStatus {
-  last_sync_time?: string;
-  pending_records: number;
-  total_records: number;
-  sync_status: 'idle' | 'syncing' | 'success' | 'failed';
-  last_error?: string;
-}
+// 批 44：OfflineSyncStatus / getOfflineSyncStatus / startOfflineSync 已删除（零消费）。
+// 该接口真实返回见 api/mobile/offline.ts 的 OfflineStatus（pending_count / syncing_count /
+// synced_count / failed_count / last_sync_time / sync_policy）。此处旧定义字段名全不对
+// （pending_records / total_records / sync_status / last_error），照它渲染会拿到 undefined；
+// startOfflineSync 指向的 POST /offline/sync 后端也不存在（真实路由是 /offline/sync-data）。
 
 export interface ScanResult {
   code: string;
@@ -286,6 +284,14 @@ export interface MobileWorkbenchData {
   }[];
 }
 
+export interface AppSettings {
+  force_update: boolean;
+  auto_update: boolean;
+  min_version: string;
+  app_key: string;
+  configured: boolean;
+}
+
 export const mobileApi = {
   getDashboardStats: async (): Promise<ApiResponse<DashboardStats>> => {
     return apiClient.mobile.get<DashboardStats>('dashboard/stats');
@@ -293,6 +299,14 @@ export const mobileApi = {
 
   getWorkbenchData: async (): Promise<ApiResponse<MobileWorkbenchData>> => {
     return apiClient.mobile.get<MobileWorkbenchData>('workbench');
+  },
+
+  getAppSettings: async (): Promise<ApiResponse<AppSettings>> => {
+    return apiClient.mobile.get<AppSettings>('app-settings');
+  },
+
+  updateAppSettings: async (data: Partial<AppSettings>): Promise<ApiResponse<AppSettings>> => {
+    return apiClient.mobile.put<AppSettings>('app-settings', data);
   },
 
   listPatrolRecords: async (): Promise<ApiResponse<ListResponse<PatrolRecord>>> => {
@@ -412,12 +426,7 @@ export const mobileApi = {
     return apiClient.mobile.put<PushTemplate>(`push/templates/${id}`, data);
   },
 
-  getOfflineSyncStatus: async (): Promise<ApiResponse<OfflineSyncStatus>> => {
-    return apiClient.mobile.get<OfflineSyncStatus>('offline/sync-status');
-  },
-  startOfflineSync: async (): Promise<ApiResponse<OfflineSyncStatus>> => {
-    return apiClient.mobile.post<OfflineSyncStatus>('offline/sync');
-  },
+  // 批 44：getOfflineSyncStatus / startOfflineSync 已删除，统一走 offlineApi.getSyncStatus。
 
   // Device
   registerDevice: deviceApi.registerDevice,
@@ -607,7 +616,7 @@ export const mobileApi = {
   // 批 37 (g1)：AI 智能助手子域（aiAssistant.ts 全部 15 个方法，对应 /ai/** 占位端点）
   // 前端页面走 @/api/ai/chat 等独立通道，不经过 mobile，死封装已删除。
   // 批 37 (g1)：数据报表子域（report.ts 全部 17 个方法，对应 /reports/**、/dashboards/**、/data/** 占位端点）
-  // 前端报表页面走 @/api/report 独立通道，死封装已删除。
+  // 前端报表页面走 @/api/bi/report 独立通道，死封装已删除。
 
   // ==================== 审批增强子域 ====================
 

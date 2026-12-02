@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterSemanticSearchPage from '../MasterSemanticSearchPage';
 
-vi.mock('@/api/master/semanticSearch', () => ({
+vi.mock('@/api/master-data/semanticSearch', () => ({
   semanticSearchApi: {
     getSearchStats: vi.fn().mockResolvedValue({
       data: {

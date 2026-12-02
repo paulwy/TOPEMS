@@ -674,7 +674,7 @@ impl DecisionEngine {
         .bind(scenario_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         row
     }
 
@@ -689,7 +689,7 @@ impl DecisionEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -707,7 +707,7 @@ impl DecisionEngine {
         .fetch_optional(&mut scope)
         .await?;
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         if let Some(r) = result {
             Ok(r.alternatives.unwrap_or_else(|| serde_json::json!([])))
         } else {
@@ -755,7 +755,7 @@ impl DecisionEngine {
             }
         }
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         Ok(serde_json::json!({
             "scenarios": comparisons,
             "comparison_count": scenario_ids.len(),
@@ -773,7 +773,7 @@ impl DecisionEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -801,7 +801,7 @@ impl DecisionEngine {
         .fetch_optional(&mut scope)
         .await?;
 
-        let _ = scope.commit().await;
+        scope.commit().await?;
         let base_confidence = base_result.as_ref().map(|r| r.confidence).unwrap_or(0.5);
 
         let variation = req.variation.unwrap_or(0.1);
@@ -959,7 +959,7 @@ impl AlertEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1058,7 +1058,7 @@ impl AlertEngine {
         }
 
         let result = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1165,7 +1165,7 @@ impl AlertEngine {
         )
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         rows
     }
 
@@ -1324,7 +1324,7 @@ impl IntelligentScheduler {
         .bind(params.status.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         .fetch_all(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1432,7 +1432,7 @@ impl IntelligentScheduler {
         .bind(execution_id)
         .fetch_one(&mut scope)
         .await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         row
     }
 
@@ -1459,7 +1459,7 @@ impl IntelligentScheduler {
         }
 
         let result = q.fetch_all(&mut scope).await;
-        let _ = scope.commit().await;
+        scope.commit().await?;
         result
     }
 
@@ -1591,6 +1591,16 @@ async fn create_scenario_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/evaluate/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/evaluate/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn evaluate_scenario_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1609,6 +1619,16 @@ pub async fn evaluate_scenario_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/finance-v60/decision/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_decision_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1650,6 +1670,16 @@ async fn list_scenarios_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/{id}/alternatives",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/finance-v60/decision/{id}/alternatives"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_alternatives_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1688,6 +1718,13 @@ async fn compare_scenarios_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/history",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/decision/history"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_decision_history_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1708,6 +1745,16 @@ pub async fn get_decision_history_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/sensitivity/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/sensitivity/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn sensitivity_analysis_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1730,7 +1777,7 @@ pub async fn sensitivity_analysis_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:invoice:write"])),
-    path = "/finance-v60/alert/rule",
+    path = "/finance/finance-v60/alert/rule",
     responses(
         (status = 200, description = "成功"),
         (status = 201, description = "创建成功"),
@@ -1760,6 +1807,13 @@ pub async fn create_alert_rule_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/alert/rules",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/alert/rules"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_alert_rules_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1780,6 +1834,13 @@ pub async fn get_alert_rules_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/alert/evaluate",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/alert/evaluate"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn evaluate_alerts_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1820,7 +1881,7 @@ pub async fn get_active_alerts_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:write"])),
-    path = "/finance-v60/alert/{id}/acknowledge",
+    path = "/finance/finance-v60/alert/{id}/acknowledge",
     responses(
         (status = 200, description = "成功"),
         (status = 201, description = "创建成功"),
@@ -1853,6 +1914,14 @@ async fn acknowledge_alert_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/finance-v60/alert/{id}/resolve",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:dashboard:read"])),
+)]
 pub async fn resolve_alert_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1870,6 +1939,13 @@ pub async fn resolve_alert_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/alert/history",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/alert/history"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_alert_history_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1890,6 +1966,13 @@ pub async fn get_alert_history_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/alert/channel",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/alert/channel"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn configure_channel_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1909,6 +1992,13 @@ pub async fn configure_channel_handler(
 
 // --- Scheduling Handlers ---
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/task",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/schedule/task"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_task_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1938,6 +2028,13 @@ pub async fn create_task_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/tasks",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/schedule/tasks"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_tasks_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2005,6 +2102,16 @@ async fn schedule_task_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/{id}/run",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/finance-v60/schedule/{id}/run"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn execute_task_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2022,6 +2129,16 @@ pub async fn execute_task_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/execution/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/finance-v60/schedule/execution/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_execution_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2048,6 +2165,13 @@ pub struct ExecutionQueryParams {
     pub task_id: Option<Uuid>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/executions",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/schedule/executions"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_executions_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2069,6 +2193,16 @@ pub async fn list_executions_handler(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/task/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/finance-v60/schedule/task/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_task_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2108,6 +2242,16 @@ pub async fn update_task_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/{id}/pause",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/finance-v60/schedule/{id}/pause"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn pause_task_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2125,6 +2269,16 @@ pub async fn pause_task_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/schedule/{id}/resume",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/finance-v60/schedule/{id}/resume"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn resume_task_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

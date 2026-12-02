@@ -31,7 +31,6 @@ import {
   Badge,
   Button,
   Card,
-  DateRangePicker,
   EmptyState,
   Input,
   PageHeader,
@@ -40,11 +39,12 @@ import {
   StatusLight,
   Tabs,
   Tag,
-} from '@/components/redesign';
-import type { DateRange, StatusLightState } from '@/components/redesign';
+} from '@/components/ui';
+import type { DateRange, StatusLightState } from '@/components/ui';
 import { getDashboard } from '@/api/bff';
 import { mesAnalyticsApi } from '@/api/mes/analytics';
 import apiClient from '@/api/client';
+import { EDGE_TOLERANT_TIMEOUT_MS } from '@/config/edgeTimeout';
 import i18n from '@/i18n';
 
 import '@/theme/redesign-tokens.css';
@@ -53,6 +53,10 @@ import '@/theme/redesign-global.css';
 import { PageContainer } from '@/components/common';
 
 const QUERY_KEY = ['dashboard', 'overview'];
+
+/** 仅保留有限数值；非有限/缺失返回 undefined，交由 StatTile 空态占位，不兜底成 0 冒充度量。 */
+const finiteOrUndefined = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined;
 
 interface ModuleItem {
   id: string;
@@ -78,104 +82,6 @@ interface TaskItem {
 }
 
 // 默认模块状态（API 无数据时的兜底）
-const getDefaultModules = (): ModuleItem[] => [
-  {
-    id: 'mes',
-    name: i18n.t('dashboard.dash_mes_name'),
-    desc: i18n.t('dashboard.dash_mes_desc'),
-    icon: Factory,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'erp',
-    name: i18n.t('dashboard.dash_erp_name'),
-    desc: i18n.t('dashboard.dash_erp_desc'),
-    icon: Box,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'scm',
-    name: i18n.t('dashboard.dash_scm_name'),
-    desc: i18n.t('dashboard.dash_scm_desc'),
-    icon: Truck,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'qms',
-    name: i18n.t('dashboard.dash_qms_name'),
-    desc: i18n.t('dashboard.dash_qms_desc'),
-    icon: CheckCircle2,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'wms',
-    name: i18n.t('dashboard.dash_wms_name'),
-    desc: i18n.t('dashboard.dash_wms_desc'),
-    icon: Package,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'bi',
-    name: i18n.t('dashboard.dash_bi_name'),
-    desc: i18n.t('dashboard.dash_bi_desc'),
-    icon: TrendingUp,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'lims',
-    name: i18n.t('dashboard.dash_lims_name'),
-    desc: i18n.t('dashboard.dash_lims_desc'),
-    icon: FlaskConical,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'ehs',
-    name: i18n.t('dashboard.dash_ehs_name'),
-    desc: i18n.t('dashboard.dash_ehs_desc'),
-    icon: ShieldCheck,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'pdm',
-    name: i18n.t('dashboard.dash_pdm_name'),
-    desc: i18n.t('dashboard.dash_pdm_desc'),
-    icon: Boxes,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'rd',
-    name: i18n.t('dashboard.dash_rd_name'),
-    desc: i18n.t('dashboard.dash_rd_desc'),
-    icon: FlaskRound,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'srm',
-    name: i18n.t('dashboard.dash_srm_name'),
-    desc: i18n.t('dashboard.dash_srm_desc'),
-    icon: Handshake,
-    status: 'running' as const,
-    stat: '',
-  },
-  {
-    id: 'ai',
-    name: i18n.t('dashboard.dash_ai_name'),
-    desc: i18n.t('dashboard.dash_ai_desc'),
-    icon: Bot,
-    status: 'running' as const,
-    stat: '',
-  },
-];
 
 const tabs = [
   { id: 'overview', labelKey: 'dashboard.dash_overview' },
@@ -183,30 +89,14 @@ const tabs = [
   { id: 'alerts', labelKey: 'dashboard.dash_alerts', badge: 3 },
 ];
 
-const timeRangeOptions = [
-  { value: '1h', labelKey: 'dashboard.dash_time_1h' },
-  { value: '24h', labelKey: 'dashboard.dash_time_24h' },
-  { value: '7d', labelKey: 'dashboard.dash_time_7d' },
-  { value: '30d', labelKey: 'dashboard.dash_time_30d' },
-];
-
 const DashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [searchQuery, setSearchQuery] = useState('');
-  const [timeRange, setTimeRange] = useState('24h');
-  const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
-  const [showCustomRange, setShowCustomRange] = useState(false);
-
   const { data, isLoading, error, refetch } = useQuery({
-    queryKey: [...QUERY_KEY, timeRange],
+    queryKey: [...QUERY_KEY, 'dashboard'],
     queryFn: async () => {
-      try {
-        const result = await getDashboard();
-        return result;
-      } catch (_e) {
-        // API 不可用时返回 null，使用默认数据
-        return null;
-      }
+      // 失败直接抛出，由 error 分支提示并允许重试；原先 return null 后页面靠默认数据装正常
+      return getDashboard();
     },
   });
 
@@ -235,6 +125,7 @@ const DashboardPage: React.FC = () => {
     queryKey: [...QUERY_KEY, 'infra-health'],
     queryFn: async () => {
       // 走统一 axios 拦截器：token / x-tenant-id / 401 / trace 统一处理
+      // 该端点走 CF 隧道聚合链路，实测 p50≈1s、尾部可达 6s+，用宽松超时避免误报为故障
       const res = await apiClient.monitor.get<
         Array<{
           component: string;
@@ -242,7 +133,7 @@ const DashboardPage: React.FC = () => {
           value: string;
           detail: string;
         }>
-      >('/infrastructure');
+      >('/infrastructure', { timeout: EDGE_TOLERANT_TIMEOUT_MS });
       return res.data ?? [];
     },
     staleTime: 60 * 1000,
@@ -272,7 +163,8 @@ const DashboardPage: React.FC = () => {
 
   // 从 BFF 真实返回（stats/todos/services）派生页面数据，无数据时回退默认
   const modules = useMemo<ModuleItem[]>(() => {
-    if (!data?.services || data.services.length === 0) return getDefaultModules();
+    // 无 services 时返回空数组，让区域显示「暂无数据」；原先这里造 6 个「运行中」模块。
+    if (!data?.services || data.services.length === 0) return [];
     const knownMeta: Record<string, { name: string; desc: string; icon: LucideIcon }> = {
       mes: {
         name: i18n.t('dashboard.dash_mes_name'),
@@ -370,14 +262,17 @@ const DashboardPage: React.FC = () => {
   }, [data]);
 
   const kpis = useMemo(() => {
-    const avgOee = oeeQuery.data?.avg_oee ?? 0;
-    const mesTotal = data?.stats?.mes ? ((data.stats.mes as { total?: number }).total ?? 0) : 0;
+    const avgOee = finiteOrUndefined(oeeQuery.data?.avg_oee);
+    const mesTotal = finiteOrUndefined(
+      data?.stats?.mes ? (data.stats.mes as { total?: number }).total : undefined
+    );
+    const onTime = finiteOrUndefined(deliveryQuery.data?.on_time_rate);
+    const passRate = finiteOrUndefined(qualityQuery.data?.pass_rate);
     return {
-      // OEE：mes OEE 仪表盘真实均值；产量：mes 生产订单总量（真实业务计数，优先直查）
-      oee: Math.round(avgOee * 10) / 10,
-      production: ordersQuery.data?.total ?? mesTotal,
-      deliveryRate: Math.round((deliveryQuery.data?.on_time_rate ?? 0) * 10) / 10,
-      qualityRate: Math.round((qualityQuery.data?.pass_rate ?? 0) * 10) / 10,
+      oee: avgOee === undefined ? undefined : Math.round(avgOee * 10) / 10,
+      production: finiteOrUndefined(ordersQuery.data?.total) ?? mesTotal,
+      deliveryRate: onTime === undefined ? undefined : Math.round(onTime * 10) / 10,
+      qualityRate: passRate === undefined ? undefined : Math.round(passRate * 10) / 10,
     };
   }, [data, oeeQuery.data, ordersQuery.data, deliveryQuery.data, qualityQuery.data]);
 
@@ -398,37 +293,33 @@ const DashboardPage: React.FC = () => {
       >
         <StatTile
           label={i18n.t('dashboard.dash_kpi_oee')}
-          value={kpis.oee?.toString() || '--'}
+          loading={oeeQuery.isLoading}
+          value={kpis.oee === undefined ? undefined : kpis.oee.toString()}
           unit='%'
-          trend='up'
-          trendValue='+2.4%'
           icon={Activity}
           accent='amber'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_production')}
-          value={kpis.production?.toLocaleString() || '--'}
+          loading={ordersQuery.isLoading}
+          value={kpis.production === undefined ? undefined : kpis.production.toLocaleString()}
           unit={i18n.t('dashboard.dash_unit_pcs')}
-          trend='up'
-          trendValue='+5.1%'
           icon={Factory}
           accent='cyan'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_delivery')}
-          value={kpis.deliveryRate?.toString() || '--'}
+          loading={deliveryQuery.isLoading}
+          value={kpis.deliveryRate === undefined ? undefined : kpis.deliveryRate.toString()}
           unit='%'
-          trend='down'
-          trendValue='-1.2%'
           icon={Truck}
           accent='success'
         />
         <StatTile
           label={i18n.t('dashboard.dash_kpi_quality')}
-          value={kpis.qualityRate?.toString() || '--'}
+          loading={qualityQuery.isLoading}
+          value={kpis.qualityRate === undefined ? undefined : kpis.qualityRate.toString()}
           unit='%'
-          trend='neutral'
-          trendValue='0.0%'
           icon={CheckCircle2}
           accent='warning'
         />
@@ -778,104 +669,44 @@ const DashboardPage: React.FC = () => {
         />
 
         <div className={styles.il28}>
-          {showCustomRange && (
-            <div className={styles.il29}>
-              <DateRangePicker
-                value={customDateRange}
-                onChange={setCustomDateRange}
-                presets={[
-                  {
-                    label: i18n.t('dashboard.dash_today'),
-                    value: () => {
-                      const d = new Date().toISOString().split('T')[0];
-                      return { start: d, end: d };
-                    },
-                  },
-                  {
-                    label: i18n.t('dashboard.dash_recent_7d'),
-                    value: () => {
-                      const e = new Date();
-                      const s = new Date();
-                      s.setDate(s.getDate() - 7);
-                      return {
-                        start: s.toISOString().split('T')[0],
-                        end: e.toISOString().split('T')[0],
-                      };
-                    },
-                  },
-                  {
-                    label: i18n.t('dashboard.dash_recent_30d'),
-                    value: () => {
-                      const e = new Date();
-                      const s = new Date();
-                      s.setDate(s.getDate() - 30);
-                      return {
-                        start: s.toISOString().split('T')[0],
-                        end: e.toISOString().split('T')[0],
-                      };
-                    },
-                  },
-                ]}
-              />
-            </div>
-          )}
-          <Select
-            value={timeRange}
-            onChange={(e) => {
-              const val = e.target.value;
-              if (val === 'custom') {
-                setShowCustomRange(true);
-              } else {
-                setShowCustomRange(false);
-                setCustomDateRange(undefined);
-                setTimeRange(val);
-              }
-            }}
-            options={[
-              ...timeRangeOptions.map((o) => ({ ...o, label: i18n.t(o.labelKey) })),
-              { value: 'custom', label: i18n.t('dashboard.dash_custom_range') },
-            ]}
-            className={styles.il30}
-          />
-        </div>
-
-        {error && (
-          <Alert
-            variant='warning'
-            title={i18n.t('dashboard.dash_load_error')}
-          >
-            {i18n.t('dashboard.dash_load_error_desc')}
-            <Button
-              size='sm'
-              variant='ghost'
-              onClick={() => refetch()}
+          {error && (
+            <Alert
+              variant='warning'
+              title={i18n.t('dashboard.dash_load_error')}
             >
-              {i18n.t('dashboard.dash_retry')}
-            </Button>
-          </Alert>
-        )}
-
-        <Tabs
-          tabs={tabs.map((t) => ({
-            ...t,
-            label: i18n.t(t.labelKey),
-            badge:
-              t.id === 'modules' ? modules.length : t.id === 'alerts' ? alerts.length : t.badge,
-          }))}
-          activeTab={activeTab}
-          onChange={setActiveTab}
-        />
-
-        <div className={styles.il31}>
-          {isLoading ? (
-            <div className={styles.il32}>{i18n.t('dashboard.dash_loading')}</div>
-          ) : activeTab === 'overview' ? (
-            renderOverview()
-          ) : activeTab === 'modules' ? (
-            renderModules()
-          ) : (
-            renderAlerts()
+              {i18n.t('dashboard.dash_load_error_desc')}
+              <Button
+                size='sm'
+                variant='ghost'
+                onClick={() => refetch()}
+              >
+                {i18n.t('dashboard.dash_retry')}
+              </Button>
+            </Alert>
           )}
+
+          <Tabs
+            tabs={tabs.map((t) => ({
+              ...t,
+              label: i18n.t(t.labelKey),
+              badge:
+                t.id === 'modules' ? modules.length : t.id === 'alerts' ? alerts.length : t.badge,
+            }))}
+            activeTab={activeTab}
+            onChange={setActiveTab}
+          />
+
+          <div className={styles.il31}>
+            {isLoading ? (
+              <div className={styles.il32}>{i18n.t('dashboard.dash_loading')}</div>
+            ) : activeTab === 'overview' ? (
+              renderOverview()
+            ) : activeTab === 'modules' ? (
+              renderModules()
+            ) : (
+              renderAlerts()
+            )}
+          </div>
         </div>
       </div>
     </PageContainer>

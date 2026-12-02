@@ -95,6 +95,10 @@ pub struct Employee {
     pub created_at: DateTime<Utc>,
     #[schema(example = "2024-01-15T12:00:00Z")]
     pub updated_at: DateTime<Utc>,
+    #[serde(rename = "salary")]
+    #[sqlx(rename = "monthly_salary", default)]
+    #[schema(example = 12000.00)]
+    pub salary: Option<Decimal>,
 }
 
 impl Employee {
@@ -249,6 +253,8 @@ impl EmployeeFinance {
     "phone": "13800138000"
 }))]
 pub struct CreateEmployeeRequest {
+    #[schema(example = 12000.00)]
+    pub salary: Option<Decimal>,
     #[schema(example = "550e8400-e29b-41d4-a716-446655440001")]
     pub org_id: Option<Uuid>,
     #[schema(example = "550e8400-e29b-41d4-a716-446655440002")]
@@ -320,6 +326,8 @@ pub struct CreateEmployeeRequest {
     "status": "active"
 }))]
 pub struct UpdateEmployeeRequest {
+    #[schema(example = 12000.00)]
+    pub salary: Option<Decimal>,
     #[schema(example = "550e8400-e29b-41d4-a716-446655440001")]
     pub org_id: Option<Uuid>,
     #[schema(example = "550e8400-e29b-41d4-a716-446655440004")]
@@ -405,6 +413,7 @@ mod tests {
             name: "John Doe".to_string(),
             gender: Some("male".to_string()),
             hire_date: Some(NaiveDate::from_ymd_opt(2024, 1, 15).expect("invalid date")),
+            salary: None,
             email: Some("john@example.com".to_string()),
             phone: Some("1234567890".to_string()),
             id_card_number: Some("110101199001011234".to_string()),
@@ -449,6 +458,7 @@ mod tests {
             name_en: None,
             gender: Some("female".to_string()),
             hire_date: None,
+            salary: None,
             email: Some("jane@example.com".to_string()),
             phone: None,
             id_card_number: None,
@@ -484,6 +494,7 @@ mod tests {
             name_en: None,
             gender: None,
             hire_date: None,
+            salary: None,
             email: None,
             phone: None,
             id_card_number: None,
@@ -526,6 +537,7 @@ mod tests {
             name: "张三".to_string(),
             gender: Some("男".to_string()),
             hire_date: None,
+            salary: None,
             email: Some("zhangsan@example.com".to_string()),
             phone: Some("13800138000".to_string()),
             id_card_number: Some("110101199001011234".to_string()),
@@ -611,6 +623,7 @@ mod tests {
             name: "张三".to_string(),
             gender: Some("男".to_string()),
             hire_date: None,
+            salary: None,
             email: Some("zhangsan@example.com".to_string()),
             phone: Some("13800138000".to_string()),
             id_card_number: Some("110101199001011234".to_string()),

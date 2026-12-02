@@ -83,6 +83,18 @@ pub async fn get_production_order(
 // 保留 start/complete：`pauseOrder` 同族页面真实在用。
 
 /// 开始生产订单（前端 POST /production/orders/{id}/start → MES PUT /orders/{id}/start）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/production/orders/{id}/start",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn start_production_order(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -101,6 +113,18 @@ pub async fn start_production_order(
 }
 
 /// 完成生产订单（前端 POST /production/orders/{id}/complete → MES PUT /orders/{id}/complete）
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/production/orders/{id}/complete",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn complete_production_order(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -117,9 +141,50 @@ pub async fn complete_production_order(
     }
 }
 
+/// 暂停生产订单（前端 POST /production/orders/{id}/pause → MES PUT /orders/{id}/pause）
+///
+/// 写操作绝不假成功：上游调用失败时返回 503 并说明「未执行」，不返回 200 空态。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/production/orders/{id}/pause",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 404, description = "Not found"),
+        (status = 503, description = "上游 MES 未接入，暂停未执行")
+    )
+)]
+pub async fn pause_production_order(
+    State(client): State<TypedServiceClient<MesApi>>,
+    headers: axum::http::HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<serde_json::Value> {
+    // MES 侧按租户鉴权：用干净的用户身份客户端，避免 400 缺租户 / 403 系统通道
+    let client = crate::modules::service_proxy::user_scoped_client(&client, &headers);
+    match client.pause_production_order(&id).await {
+        Ok(data) => ApiResponse::success(unwrap_data(data), "暂停生产订单成功"),
+        Err(e) => {
+            tracing::warn!("调用MES服务暂停生产订单失败（未执行）: {}", e);
+            ApiResponse::unavailable("MES 调用失败：暂停生产订单未执行")
+        }
+    }
+}
+
 // ===== 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 今日生产订单（前端 GET /production/orders/today → MES 列表按日期字段过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/orders/today",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_today_production_orders(
     State(client): State<TypedServiceClient<MesApi>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -155,6 +220,17 @@ pub async fn get_today_production_orders(
 }
 
 /// 工位订单（前端 GET /production/workstations/{wid}/orders → MES 列表按工位过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/workstations/{workstationId}/orders",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_workstation_orders(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(workstation_id): axum::extract::Path<String>,
@@ -218,6 +294,18 @@ pub async fn list_work_reports(
     }
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/production/work-reports",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn submit_work_report(
     State(client): State<TypedServiceClient<MesApi>>,
     Json(payload): Json<CreateWorkReportRequest>,
@@ -271,6 +359,17 @@ pub async fn list_equipment(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/equipment/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_equipment(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,

@@ -50,6 +50,13 @@ pub fn paginate(page: Option<u32>, page_size: Option<u32>) -> (u32, u32, u32) {
 /// 市场是公开路由（`is_public_path` 放行，不注入请求事务/租户 GUC），因此这里保持
 /// 系统通道，并用显式哨兵 + `is_published` + `deleted_at IS NULL` 限定可见集合；
 /// 可见结果与「租户 scope 读哨兵行 + 本租户行 + 发布过滤」等价，不会暴露任何租户草稿。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugin/marketplace",
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_marketplace_summary(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -126,6 +133,13 @@ pub async fn get_marketplace_summary(
 }
 
 /// List plugin categories
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugin/marketplace/categories",
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_categories(
     State(state): State<AppState>,
 ) -> Json<CoreResponse<Vec<PluginCategory>>> {
@@ -171,6 +185,13 @@ const PLUGIN_CATEGORIES: [&str; 9] = [
     clippy::as_conversions,
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss
+)]
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugin/marketplace/list",
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
 )]
 pub async fn list_plugins(
     State(state): State<AppState>,
@@ -263,6 +284,14 @@ pub async fn list_plugins(
 }
 
 /// Get plugin by code
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["plugin-registry:read"])),
+    path = "/api/plugin/plugins/{code}",
+    params(("code" = String, Path, description = "plugin code")),
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_plugin(
     State(state): State<AppState>,
     Path(code): Path<String>,

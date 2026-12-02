@@ -353,7 +353,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
           </Typography>
           <Typography
             variant='h5'
-            sx={{ fontWeight: 600, color: 'success.main' }}
+            sx={{ fontWeight: 600, color: 'success.700' }}
           >
             {computedStats.completedCards}
           </Typography>
@@ -602,7 +602,7 @@ export const KanbanPageTemplate: React.FC<KanbanPageTemplateProps> = ({
                   fontSize: designTokens.typography.fontSize.scale['0.7rem'],
                 }}
               >
-                {card.assignee.name.charAt(0)}
+                {card.assignee.name?.charAt(0) || '?'}
               </Avatar>
             )}
           </Box>

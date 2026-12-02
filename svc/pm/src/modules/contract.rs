@@ -130,7 +130,7 @@ async fn list_contracts(
         }
     };
     let contracts =
-        sqlx::query_as::<_, Contract>(only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at FROM pm.contracts ORDER BY created_at DESC"))
+        sqlx::query_as::<_, Contract>(only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at, tenant_id, deleted_at FROM pm.contracts ORDER BY created_at DESC"))
             .fetch_all(&mut scope)
             .await;
 
@@ -173,7 +173,7 @@ async fn get_contract(
             return ApiResponse::server_error("初始化数据库作用域失败");
         }
     };
-    let contract = sqlx::query_as::<_, Contract>(only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at FROM pm.contracts WHERE id = $1"))
+    let contract = sqlx::query_as::<_, Contract>(only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at, tenant_id, deleted_at FROM pm.contracts WHERE id = $1"))
         .bind(id)
         .fetch_one(&mut scope)
         .await;
@@ -188,6 +188,17 @@ async fn get_contract(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/contracts",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_contract(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -281,6 +292,17 @@ async fn create_contract(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    put,
+    path = "/api/pm/contracts/{id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn update_contract(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -400,6 +422,17 @@ async fn update_contract(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    delete,
+    path = "/api/pm/contracts/{id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn delete_contract(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -817,6 +850,17 @@ async fn list_contract_milestones(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/contracts/{id}/milestones",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_contract_milestone(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -934,6 +978,17 @@ async fn update_contract_milestone(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    delete,
+    path = "/api/pm/contracts/{id}/milestones/{milestone_id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn delete_contract_milestone(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1016,6 +1071,17 @@ async fn list_payment_schedule(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/contracts/{id}/payments",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_payment_schedule(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1130,6 +1196,17 @@ async fn update_payment_schedule(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    delete,
+    path = "/api/pm/contracts/{id}/payments/{payment_id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn delete_payment_schedule(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1164,6 +1241,17 @@ async fn delete_payment_schedule(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:read"])),
+    get,
+    path = "/api/pm/contract-templates",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn list_templates(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1195,6 +1283,17 @@ async fn list_templates(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:read"])),
+    get,
+    path = "/api/pm/contract-templates/{id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn get_template(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1228,6 +1327,17 @@ async fn get_template(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/contract-templates",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_template(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1275,6 +1385,17 @@ async fn create_template(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    put,
+    path = "/api/pm/contract-templates/{id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn update_template(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1322,6 +1443,17 @@ async fn update_template(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    delete,
+    path = "/api/pm/contract-templates/{id}",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn delete_template(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1388,7 +1520,7 @@ async fn get_project_contracts(
         }
     };
     let contracts = sqlx::query_as::<_, Contract>(
-        only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at FROM pm.contracts WHERE project_id = $1 ORDER BY created_at DESC"),
+        only_own_schema_query!("pm", "SELECT id, project_id, contract_no, contract_name, contract_type, party_a, party_b, amount, currency, sign_date, start_date, end_date, status, tax_rate, description, created_by, created_at, updated_at, tenant_id, deleted_at FROM pm.contracts WHERE project_id = $1 ORDER BY created_at DESC"),
     )
     .bind(project_id)
     .fetch_all(&mut scope)
@@ -1403,6 +1535,17 @@ async fn get_project_contracts(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/projects/{project_id}/contracts",
+    tag = "contract",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_project_contract(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,

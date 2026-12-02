@@ -1213,7 +1213,7 @@
 
 ## MCP 接口修复（2026-10-23）📌 待办
 
-> 源自 `MCP修复方案-2026-10-23.md`（P0×1 / P1×3 / P2×7）。原则：先修根因再提交，lefthook 全跑，不绕过门禁。
+> 源自 `docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/MCP修复方案-2026-10-23.md`（P0×1 / P1×3 / P2×7）。原则：先修根因再提交，lefthook 全跑，不绕过门禁。
 
 - [x] **P0 · HTTP 并发用户上下文串扰** ✅ 完成：user 从全局单值改为随请求传递——`handle_request` 增 user 参数、`mcp_auth_middleware` 解析 JWT 写入 axum extensions、SSE 会话绑定连接用户（session_user）、stdio 恒传 None；删除 set_user/apply_auth/current_user；新增并发隔离测试 `test_concurrent_users_no_context_leak`；cargo check 0 error，dsh::mcp 165 passed / mcp_stdio_integration 8 passed
 - [x] **P1-1 · stdio 业务工具全拒** ✅ 完成：`MCP_STDIO_SUBJECT` 环境变量注入身份（fail-closed，缺失/解析失败保持匿名）；对接文档（Cursor/Claude Desktop/Claude Code 配置 + 环境变量表 + 安全说明）与 e2e 脚本同步（注入 admin 后业务工具成功 + 匿名保护 -32001 断言）；集成测试新增 `test_stdio_subject_injection_enables_business_tools` / `test_stdio_subject_invalid_json_stays_anonymous`（10/10 通过）
@@ -1229,7 +1229,7 @@
 
 ## DSH 消费外部 MCP（2026-10-24）📌 待办 · Phase 1 POC + Phase 2 治理化完成
 
-> 变化/优缺点/实现路径分析见 `MCP修复方案-2026-10-23.md` §6（已从"维持不实现"改为"Phase 1 POC 已落地"）。原则：白名单 + fail-open 配置面 + 命名空间隔离；stdio 先行，HTTP/SSE 与第三方开放留后续阶段。
+> 变化/优缺点/实现路径分析见 `docs/audit/2026-10/docs/audit/2026-10/docs/audit/2026-10/MCP修复方案-2026-10-23.md` §6（已从"维持不实现"改为"Phase 1 POC 已落地"）。原则：白名单 + fail-open 配置面 + 命名空间隔离；stdio 先行，HTTP/SSE 与第三方开放留后续阶段。
 
 - [x] **Phase 1-1 · McpClient（stdio 传输）** ✅ 完成：`svc/ai/src/dsh/mcp/client.rs`——spawn 子进程 + initialize 握手（协议版本校验）+ notifications/initialized + tools/list + tools/call + 单请求-响应循环；ClientError→ToolExecutionError 统一错误面；空结果归一化；单元测试 2 个
 - [x] **Phase 1-2 · 外部工具注册器** ✅ 完成：`svc/ai/src/dsh/mcp/external.rs`——`MCP_EXTERNAL_SERVERS` JSON 白名单解析（fail-open：解析失败/不可达仅 warn 跳过）+ 握手探测 + 工具以 `ext.<server>.<tool>` 挂入共享 ToolRegistry（`Arc<Mutex<Option<McpClient>>>` 串行化单管道，闭包 'static 捕获）；单元测试 3 个
@@ -1355,7 +1355,7 @@
 
 ## 批 M · mdm P3 预留能力 UI 四批次（2026-10-20）✅ 全部完成
 
-> 排期：`docs/quality/mdm-p3-ui-roadmap-2026-10-20.md`；契约依据：`docs/quality/master-data-contract-review-2026-10-20.md` B1-B4。四批代码均于 2026-10-20 落地（早于排期文档状态记录），后续补验证与状态回写（roadmap/活文档 v1.10）。
+> 排期：`docs/audit/2026-10/mdm-p3-ui-roadmap-2026-10-20.md`；契约依据：`docs/audit/2026-10/master-data-contract-review-2026-10-20.md` B1-B4。四批代码均于 2026-10-20 落地（早于排期文档状态记录），后续补验证与状态回写（roadmap/活文档 v1.10）。
 
 - **批次 1 schema-registry**（`883e70146` + `f122d1b98`/`8ab52a995` 修复 + `4bf7e049c` 冒烟清零）：后端 `/schema-registry` 10 路由挂载，前端 wrapper 10 方法 + SchemaRegistryPage（列表/新建/编辑/动态数据 CRUD）+ 路由/菜单/i18n 38 key；typecheck/eslint 绿。**2026-10-22 环境核销**：本机主库实跑 500（`public.schema_registry` 影子表缺失，迁移链台账 0 条未应用 `20261005000001`）→ 补建函数 + 影子表，10 端点全链实跑 200/201，门禁默认 0 / strict 226 / 实跑 0 真 404（详见活文档 v1.22）。**2026-10-22 core 插件域收口（活文档 v1.23）**：heartbeat WARN `core.core_plugin_instances` 缺表 → 主库补建 core schema 14 表（dump 权威 topems_test 对齐）+ 固化 `database/init/07_core_schema.sql` + `scripts/dev/ensure-core-schema.sh`（guard 幂等）→ BFF 重启（SEARCH_PATH 加 core）后 heartbeat 归零、/api/plugins/health 200。
 - **批次 2 lineage-v52**（`b3620e9c6`）：后端 15 路由（register/graph/upstream/downstream/export/delete/impact×4/propagate/rules×2/log/rollback），前端 LineageAnalyticsPage（926 行，v60 血缘图底座 + 影响分析/传播/回滚）+ i18n 66 key。**2026-10-22 环境核销（活文档 v1.24）**：主库缺 master_data.mdm_* 域表（register 500）→ 补建 81 表（固化 `database/init/08_mdm_schema.sql` + `ensure-mdm-schema.sh`），写读全链 200（测试数据已清理）。
@@ -2268,7 +2268,7 @@
 
 ## 运行时 SQL 契约门禁全仓审计（2026-10-13）
 
-> 报告：`docs/audit/运行时SQL契约门禁审计报告_2026-10-13.md`。时间类型迁移收尾后四项核查。
+> 报告：`docs/audit/2026-10/运行时SQL契约门禁审计报告_2026-10-13.md`。时间类型迁移收尾后四项核查。
 
 ### 审计结论（四项）
 - **① 未推送代码**：13 提交已全部 `git push origin main`（643fe9383..8412e2f6b），HEAD==origin==8412e2f6b ✅

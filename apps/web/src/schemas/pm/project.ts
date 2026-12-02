@@ -2,6 +2,7 @@ import { designTokens } from '@topems/tokens';
 import React from 'react';
 import { Box, LinearProgress, Typography } from '@mui/material';
 import type { EntitySchema } from '@/schema-dsl';
+import { employeeApi } from '@/api/hrm';
 import i18n from '@/i18n';
 
 const STATUS_COLOR_MAP: Record<string, 'default' | 'primary' | 'success' | 'warning' | 'error'> = {
@@ -99,7 +100,7 @@ export const projectSchema: EntitySchema = {
       defaultValue: 'research',
       options: { type: 'static', options: PROJECT_TYPE_OPTIONS },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const value = String(row.project_type ?? '');
         if (!value) return '-';
         return PROJECT_TYPE_LABEL_MAP[value] || value;
@@ -121,7 +122,7 @@ export const projectSchema: EntitySchema = {
       type: 'number',
       defaultValue: 0,
       listWidth: 180,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = Number(row.progress ?? 0);
         return React.createElement(
           Box,
@@ -153,7 +154,7 @@ export const projectSchema: EntitySchema = {
       label: i18n.t('shared.project.k24'),
       type: 'number',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = row.budget as number | undefined;
         if (!val) return '-';
         return CURRENCY_FORMATTER.format(val);
@@ -162,9 +163,9 @@ export const projectSchema: EntitySchema = {
     {
       name: 'leader',
       label: i18n.t('shared.project.k25'),
-      type: 'text',
+      type: 'select',
       listWidth: 100,
-      showInList: false,
+      showInList: true,
       validation: [{ type: 'maxLength', value: 100 }],
     },
     {
@@ -172,14 +173,14 @@ export const projectSchema: EntitySchema = {
       label: i18n.t('shared.project.k26'),
       type: 'date',
       listWidth: 150,
-      renderCell: (row: Record<string, unknown>) => formatDateCell(row.start_date),
+      renderCell: (row: Record<string, unknown>, _index: number) => formatDateCell(row.start_date),
     },
     {
       name: 'end_date',
       label: i18n.t('shared.project.k27'),
       type: 'date',
       listWidth: 150,
-      renderCell: (row: Record<string, unknown>) => formatDateCell(row.end_date),
+      renderCell: (row: Record<string, unknown>, _index: number) => formatDateCell(row.end_date),
     },
     {
       name: 'description',
@@ -263,4 +264,22 @@ export const projectSchema: EntitySchema = {
   detailTitle: i18n.t('shared.project.k40'),
 
   actions: ['create', 'edit', 'detail', 'delete'],
+
+  // 后端 pm.projects.leader 是 varchar(100) 姓名，不是员工外键，因此下拉的 value 用姓名
+  dynamicOptions: [
+    {
+      field: 'leader',
+      queryKey: ['hrm', 'employees', 'project-leader-options'],
+      loader: async () => {
+        const res = await employeeApi.list({ page: 1, page_size: 200 });
+        const items = res.data?.items ?? [];
+        return items
+          .filter((item) => item.name)
+          .map((item) => ({
+            value: item.name,
+            label: item.employee_no ? `${item.name} (${item.employee_no})` : item.name,
+          }));
+      },
+    },
+  ],
 };

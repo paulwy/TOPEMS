@@ -2,7 +2,7 @@
   "_comment": "既存破坏性语句基线（仅报告不阻断）。仅记录已存在违规的文件 sha256 + 命中数；新增/修改文件自动进入阻断档；待应用版本（manifest pending_forward_patches / to_apply）禁止进入基线。重生成：node scripts/ci/check-destructive-sql.mjs --write-baseline",
   "guardWindowLines": 60,
   "markerWindowLines": 12,
-  "generatedAt": "2026-11-09T03:34:42.457Z",
+  "generatedAt": "2026-12-02T03:08:36.785Z",
   "files": {
     "database/migrations/20260808000001_v68_1_3_add_deleted_at.sql": {
       "sha256": "bbba0973fe4d23afdf168526469274ae7d99cdd67578c2a559265b7263a98108",
@@ -558,13 +558,6 @@
         "drop_table_no_marker": 10
       }
     },
-    "database/migrations/20261007000012_align_rebuild_selfheal.sql": {
-      "sha256": "1a0b38bddacdae52d2437b7f78acc88d94600dca617bdc3cd9e678afa1e33bc8",
-      "hits": 4,
-      "kinds": {
-        "drop_table_no_marker": 4
-      }
-    },
     "database/migrations/20261007000015_align_missing_constraints_selfheal4.sql": {
       "sha256": "692eba8874537a4e2e2a4d31859339638b79b7b868bf983f9a4b8256070b7361",
       "hits": 2,
@@ -793,87 +786,6 @@
         "delete_from_no_marker": 1
       }
     },
-    "database/migrations/20261103200000_db07_test_timestamp_uuid_align_prod.sql": {
-      "sha256": "b00d793cc6c7d40170d60c56685f154226570932c8911b5fe0def501a82f1c8a",
-      "hits": 32,
-      "kinds": {
-        "alter_column_type": 32
-      }
-    },
-    "database/migrations/20261103210000_db08_test_varchar_to_text_190cols.sql": {
-      "sha256": "4ae104028c5b523e0412cf544d17ff5dbcb6c36779ec55f941669d9125e1966f",
-      "hits": 190,
-      "kinds": {
-        "alter_column_type": 190
-      }
-    },
-    "database/migrations/20261103220000_db09_test_iam_position_id_bigint_to_uuid.sql": {
-      "sha256": "67129bde93f369b8c0f72776d7ed4a486c04f0727e4cc03bf9e9e89a041ea588",
-      "hits": 4,
-      "kinds": {
-        "alter_column_type": 4
-      }
-    },
-    "database/migrations/20261103230000_db10_5433_varchar_text_to_uuid_19cols.sql": {
-      "sha256": "775b5a7dcf28f93f2fb31d0c3e43232d4879c5303926156256fcaf4075b193a8",
-      "hits": 19,
-      "kinds": {
-        "alter_column_type": 19
-      }
-    },
-    "database/migrations/20261104000000_db11_5433_varchar_to_text_24cols.sql": {
-      "sha256": "13998eaa751cd0d7aecf332272ab4c97f6d59ad50fc57e08c01403331da4bd48",
-      "hits": 24,
-      "kinds": {
-        "alter_column_type": 24
-      }
-    },
-    "database/migrations/20261104010000_db12_5433_date_timestamptz_21cols.sql": {
-      "sha256": "c77a11607a13335f8376b14d5e15c572f3270cdd9c57eadcd03c0540686df413",
-      "hits": 21,
-      "kinds": {
-        "alter_column_type": 21
-      }
-    },
-    "database/migrations/20261104020000_db13_5433_numeric_double_20cols.sql": {
-      "sha256": "e7d5fecbb502f29461147013edb975d832d67e0c99792ec7ef13ca45e5d9c8ed",
-      "hits": 20,
-      "kinds": {
-        "alter_column_type": 20
-      }
-    },
-    "database/migrations/20261104030000_db14_test_varchar_to_uuid_7cols_with_data.sql": {
-      "sha256": "ce87f88607315ddaf9e780b21fe01b0a9dbb99738d0882178b10a3f23ab3678d",
-      "hits": 11,
-      "kinds": {
-        "update_set_no_marker": 4,
-        "alter_column_type": 7
-      }
-    },
-    "database/migrations/20261104040000_db15_5433_integer_bigint_16cols.sql": {
-      "sha256": "40e74328a493d087683f7815a3daec3837d6afa7f2360275f5cb519c71c8d302",
-      "hits": 16,
-      "kinds": {
-        "alter_column_type": 16
-      }
-    },
-    "database/migrations/20261104060000_db17_5433_misc_12cols.sql": {
-      "sha256": "49e3daf8316a82f19096fb0e0f4fd24d1c121242eb377673fc22aac0f2e2353b",
-      "hits": 11,
-      "kinds": {
-        "alter_column_type": 11
-      }
-    },
-    "database/migrations/20261104070000_db18_5433_special_types_8cols.sql": {
-      "sha256": "40ede0ab9e711a4d6abfc17d25eb01f2625db84c4eaefaefd7de7e8fe1a100d3",
-      "hits": 10,
-      "kinds": {
-        "alter_column_type": 7,
-        "update_set_no_marker": 1,
-        "update_set_missing_where": 1,
-        "drop_column": 1
-      }
-    },
     "database/migrations/20261105100000_p4_drop_shadow_tables_and_repoint_fks.sql": {
       "sha256": "f5dd947f2c3f55bd3600de18c9159ba439a5e8b6c9e4e1f573cf0f26347296df",
       "hits": 11,
@@ -958,13 +870,6 @@
         "drop_table_no_marker": 1
       }
     },
-    "database/migrations/20261107000025_seed_menus_batch29.sql": {
-      "sha256": "b0ed33928f9a966fe2413c0baf37abe32240b81eabfdce281bd7d26925fc7756",
-      "hits": 3,
-      "kinds": {
-        "update_set_no_marker": 3
-      }
-    },
     "database/migrations/20261107000027_drop_dead_tables_batch31.sql": {
       "sha256": "3bfa6ce7cb2a2c1723b5ec1d0555224442330f3912896a1515d5deb7b7511d76",
       "hits": 3,
@@ -977,13 +882,6 @@
       "hits": 1,
       "kinds": {
         "delete_from_no_marker": 1
-      }
-    },
-    "database/migrations/20261107000031_supplier_category_dict_and_backfill.sql": {
-      "sha256": "0dd62ac425eb321f3f5fd029f4c8e4666470d65f0d0094d752b6cf5057d870ba",
-      "hits": 2,
-      "kinds": {
-        "update_set_no_marker": 2
       }
     },
     "database/migrations/20261107000032_scm_supplier_null_no_soft_delete.sql": {
@@ -1012,6 +910,21 @@
       "hits": 1,
       "kinds": {
         "drop_table_no_schema": 1
+      }
+    },
+    "database/migrations/20261202000005_normalize_master_plugin_codes.sql": {
+      "sha256": "5b9a84fd37e8beecc1d060a52954607bcad9b175c88bd6a4585e3b0165d0aa6d",
+      "hits": 8,
+      "kinds": {
+        "update_set_no_marker": 7,
+        "delete_from_no_marker": 1
+      }
+    },
+    "database/migrations/20261202000027_insert_im_chat_menu.sql": {
+      "sha256": "5aa86fd600594744fa5c91eb92ec56413422a8fea55d326a4c73fb387c91d5df",
+      "hits": 1,
+      "kinds": {
+        "update_set_no_marker": 1
       }
     }
   }

@@ -9,7 +9,7 @@ define_service_api!(
     "unified-core",
     8000,
     Some("MONITOR_SERVICE_URL"),
-    "/api/core/monitor"
+    "/api/monitor"
 );
 
 // ============ TypedServiceClient<MonitorApi> 业务方法 ============
@@ -17,7 +17,9 @@ define_service_api!(
 impl TypedServiceClient<MonitorApi> {
     /// 获取服务状态
     pub async fn get_service_status(&self) -> ServiceClientResult<serde_json::Value> {
-        self.get(&self.build_path("/services/status")).await
+        // 监控服务真实路径是 `GET /api/monitor/health`（返回各服务健康数组）；
+        // 旧写法 `/services/status` + `/api/core/monitor` 前缀在单体与独立部署下都是 404。
+        self.get_and_unwrap(&self.build_path("/health")).await
     }
 
     /// 列出告警

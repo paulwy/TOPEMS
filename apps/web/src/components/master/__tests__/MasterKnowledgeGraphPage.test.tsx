@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterKnowledgeGraphPage from '../MasterKnowledgeGraphPage';
 
-vi.mock('@/api/master/knowledgeGraph', () => ({
+vi.mock('@/api/master-data/knowledgeGraph', () => ({
   knowledgeGraphApi: {
     getAssetStats: vi.fn().mockResolvedValue({ data: { total_assets: 50, categories: [] } }),
     listCategories: vi.fn().mockResolvedValue({ data: [] }),

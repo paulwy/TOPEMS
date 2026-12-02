@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::models::audit_log::AuditLog;
-use crate::shared::permission::require_tenant_bind;
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::current_request_tenant;
 use topems_shared_core::response::ApiResponse;
@@ -48,15 +48,25 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/audit"
 )]
 pub async fn list_audit_logs(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListAuditLogsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(&claims, "scm:audit:read") {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
@@ -93,7 +103,7 @@ pub async fn list_audit_logs(
     .bind(page_size)
     .bind(offset)
     .bind(tenant_bind)
-    .fetch_all(&mut **txn)
+    .fetch_all(&mut scope)
     .await;
 
     match result {
@@ -116,7 +126,7 @@ pub async fn list_audit_logs(
             .bind(params.start_date)
             .bind(params.end_date)
             .bind(tenant_bind)
-            .fetch_one(&mut **txn)
+            .fetch_one(&mut scope)
             .await;
 
             let total = count_result.unwrap_or(0);
@@ -152,15 +162,25 @@ pub async fn list_audit_logs(
     tag = "SCM/audit"
 )]
 pub async fn get_audit_log(
-    State(_state): State<ApiState>,
+    State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<AuditLog> {
+    if let Err(e) = check_scm_code(&claims, "scm:audit:read") {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
-    let txn = match guard.as_mut() {
-        Some(txn) => txn,
-        None => return ApiResponse::server_error("rls transaction unavailable"),
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::server_error("rls transaction unavailable");
+    };
+    // §17.2：请求路径复用请求事务，scope_with 只叠加 search_path + 租户 GUC，不接管提交。
+    let mut scope = match state.db.scope_with(&mut *txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("复用请求事务失败: {}", e);
+            return ApiResponse::server_error("rls transaction unavailable");
+        }
     };
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
@@ -179,7 +199,7 @@ pub async fn get_audit_log(
     ))
     .bind(id)
     .bind(tenant_bind)
-    .fetch_optional(&mut **txn)
+    .fetch_optional(&mut scope)
     .await;
 
     match result {

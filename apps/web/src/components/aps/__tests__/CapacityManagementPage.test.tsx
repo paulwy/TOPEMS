@@ -5,7 +5,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 import CapacityManagementPage from '../CapacityManagementPage';
 
 // CrudPage 包装页：mock capacityApi.list 返回 data.items。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   capacityApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

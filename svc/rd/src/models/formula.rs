@@ -116,7 +116,9 @@ pub struct CreateFormulaRequest {
     pub status: Option<String>,
     pub ingredients: Option<Vec<FormulaIngredient>>,
     pub process_steps: Option<String>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub effective_date: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub expiration_date: Option<DateTime<Utc>>,
     pub properties: Option<serde_json::Value>,
 }

@@ -130,17 +130,9 @@ pub async fn get_report(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["erp:consolidation-report:write"])),
-    path = "/erp/consolidation/reports/generate-report",
-    tag = "ConsolidationReports",
-    operation_id = "generate_report",
-    responses(
-        (status = 200, description = "操作成功"),
-        (status = 501, description = "功能未接入"),
-    ),
-)]
+// 未接入，不进 OpenAPI：handler 保留（返回 501），但该路径被
+// /erp/consolidation/reports/{reportId} 的 GET/DELETE 抢占，POST 永远不会命中，
+// 文档声明它等于承诺一个取不到的端点。
 pub async fn generate_report(
     Extension(claims): Extension<Claims>,
     Json(_req): Json<GenerateConsolidationReportRequest>,
@@ -216,7 +208,7 @@ pub async fn get_report_lines(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/consolidation/reports/export-report",
+    path = "/erp/consolidation/reports/{reportId}/export",
     tag = "ConsolidationReports",
     operation_id = "export_report",
     responses(
@@ -232,7 +224,7 @@ pub async fn export_report(Path(_report_id): Path<Uuid>) -> ApiResponse<serde_js
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/consolidation/reports/submit-report",
+    path = "/erp/consolidation/reports/{reportId}/submit",
     tag = "ConsolidationReports",
     operation_id = "submit_report",
     responses(
@@ -254,8 +246,6 @@ pub async fn submit_report(
         .get("x-username")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("system");
-
-    let _ = username;
 
     let report_result = sqlx::query_as::<_, ConsolidationReport>(
         "SELECT * FROM erp.consolidation_reports WHERE deleted_at IS NULL AND id = $1",
@@ -363,8 +353,6 @@ pub async fn approve_report(
         .get("x-username")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("system");
-
-    let _ = username;
 
     let report_result = sqlx::query_as::<_, ConsolidationReport>(
         "SELECT * FROM erp.consolidation_reports WHERE deleted_at IS NULL AND id = $1",

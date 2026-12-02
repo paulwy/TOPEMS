@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import CommercialConsolePage from '../CommercialConsolePage';
 
-vi.mock('@/api/master/commercial', () => ({
+vi.mock('@/api/master-data/commercial', () => ({
   commercialApi: {
     listProducts: vi.fn().mockResolvedValue({ success: true, data: [] }),
     listSubscriptions: vi.fn().mockResolvedValue({ success: true, data: [] }),

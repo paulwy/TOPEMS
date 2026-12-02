@@ -105,23 +105,23 @@ export const dictTypeApi = {
     if (params?.status) searchParams.set('status', params.status);
 
     const queryString = searchParams.toString();
-    return apiClient.master.get(`/dict/dict-types${queryString ? `?${queryString}` : ''}`);
+    return apiClient.masterData.get(`/dict/dict-types${queryString ? `?${queryString}` : ''}`);
   },
 
   async get(id: string): Promise<ApiResponse<DictType>> {
-    return apiClient.master.get(`/dict/dict-types/${id}`);
+    return apiClient.masterData.get(`/dict/dict-types/${id}`);
   },
 
   async create(data: Partial<DictType>): Promise<ApiResponse<DictType>> {
-    return apiClient.master.post('/dict/dict-types', data);
+    return apiClient.masterData.post('/dict/dict-types', data);
   },
 
   async update(id: string, data: Partial<DictType>): Promise<ApiResponse<DictType>> {
-    return apiClient.master.put(`/dict/dict-types/${id}`, data);
+    return apiClient.masterData.put(`/dict/dict-types/${id}`, data);
   },
 
   async delete(id: string): Promise<ApiResponse<string>> {
-    return apiClient.master.delete(`/dict/dict-types/${id}`);
+    return apiClient.masterData.delete(`/dict/dict-types/${id}`);
   },
 };
 
@@ -145,31 +145,31 @@ export const dictItemApi = {
     // 误折叠为 /items/:x 伪路径（items 列表实为 /dict-types/{id}/items）。
     // 2026-10-19：改指 master-data 真实路由（list_dict_items 走 core_dict_items 真 DB），
     // 移除 core /dict 空壳兜底。
-    return apiClient.master.get(`/dict/dict-types/${dictTypeId}/items?${queryString}`);
+    return apiClient.masterData.get(`/dict/dict-types/${dictTypeId}/items?${queryString}`);
   },
 
   async get(id: string): Promise<ApiResponse<DictItem>> {
-    return apiClient.master.get(`/dict/dict-items/${id}`);
+    return apiClient.masterData.get(`/dict/dict-items/${id}`);
   },
 
   async create(data: Partial<DictItem>): Promise<ApiResponse<DictItem>> {
-    return apiClient.master.post('/dict/dict-items', data);
+    return apiClient.masterData.post('/dict/dict-items', data);
   },
 
   async update(id: string, data: Partial<DictItem>): Promise<ApiResponse<DictItem>> {
-    return apiClient.master.put(`/dict/dict-items/${id}`, data);
+    return apiClient.masterData.put(`/dict/dict-items/${id}`, data);
   },
 
   async delete(id: string): Promise<ApiResponse<string>> {
-    return apiClient.master.delete(`/dict/dict-items/${id}`);
+    return apiClient.masterData.delete(`/dict/dict-items/${id}`);
   },
 
   async batchCreate(data: BatchCreateDictItemRequest): Promise<ApiResponse<DictItem[]>> {
-    return apiClient.master.post('/dict/dict-items/batch', data);
+    return apiClient.masterData.post('/dict/dict-items/batch', data);
   },
 
   async export(dictTypeId: string): Promise<string> {
-    const response = await apiClient.master.get(`/dict/dict-types/${dictTypeId}/items/export`, {
+    const response = await apiClient.masterData.get(`/dict/dict-types/${dictTypeId}/items/export`, {
       responseType: 'text',
     });
     return response.data;

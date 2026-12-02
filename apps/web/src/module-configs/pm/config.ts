@@ -67,7 +67,6 @@ const pmDashboardRoute: RouteConfigV2<PmDashboardPageProps> = {
   group: 'overview',
   requiredPermissions: ['pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const pmProjectListRoute: RouteConfigV2<PmProjectListPageProps> = {
@@ -83,7 +82,6 @@ const pmProjectListRoute: RouteConfigV2<PmProjectListPageProps> = {
   group: 'business',
   requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const pmProjectDetailRoute: RouteConfigV2<PmProjectDetailPageProps> = {
@@ -102,7 +100,6 @@ const pmProjectDetailRoute: RouteConfigV2<PmProjectDetailPageProps> = {
   group: 'business',
   requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const taskKanbanRoute: RouteConfigV2<TaskBoardProps> = {
@@ -121,7 +118,6 @@ const taskKanbanRoute: RouteConfigV2<TaskBoardProps> = {
   group: 'business',
   requiredPermissions: ['pm:task:read', 'pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const pmContractListRoute: RouteConfigV2<PmContractListPageProps> = {
@@ -137,7 +133,6 @@ const pmContractListRoute: RouteConfigV2<PmContractListPageProps> = {
   group: 'business',
   requiredPermissions: ['pm:contract:read', 'pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const pmContractDetailRoute: RouteConfigV2<PmContractDetailPageProps> = {
@@ -156,7 +151,6 @@ const pmContractDetailRoute: RouteConfigV2<PmContractDetailPageProps> = {
   group: 'business',
   requiredPermissions: ['pm:contract:read', 'pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const projectTimelineRoute: RouteConfigV2<ProjectTimelinePageProps> = {
@@ -175,7 +169,6 @@ const projectTimelineRoute: RouteConfigV2<ProjectTimelinePageProps> = {
   group: 'analytics',
   requiredPermissions: ['pm:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const pmRoutes: RouteConfigV2[] = [
@@ -197,7 +190,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:create'],
     action: 'write',
-    tier: 'basic',
   } as RouteConfigV2<PmProjectCreatePageProps>,
   pmProjectDetailRoute,
   {
@@ -213,7 +205,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:read', 'pm:project:create'],
     action: 'write',
-    tier: 'basic',
   } as RouteConfigV2<Record<string, never>>,
   pmContractListRoute,
   {
@@ -232,7 +223,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:contract:create'],
     action: 'write',
-    tier: 'basic',
   } as RouteConfigV2<PmContractCreatePageProps>,
   pmContractDetailRoute,
   {
@@ -248,7 +238,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'process',
     requiredPermissions: ['pm:resource:read', 'pm:dashboard:read'],
     action: 'read',
-    tier: 'basic',
   },
   {
     path: PM_PATHS.templates,
@@ -263,7 +252,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'process',
     requiredPermissions: ['pm:template:read', 'pm:dashboard:read'],
     action: 'read',
-    tier: 'basic',
   },
   {
     path: PM_PATHS.reports,
@@ -278,7 +266,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'analytics',
     requiredPermissions: ['pm:report:read', 'pm:dashboard:read'],
     action: 'read',
-    tier: 'basic',
   },
   taskKanbanRoute,
   {
@@ -297,7 +284,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:create'],
     action: 'write',
-    tier: 'basic',
   },
   projectTimelineRoute,
   {
@@ -316,7 +302,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:project:read', 'pm:dashboard:read'],
     action: 'read',
-    tier: 'basic',
   },
   {
     path: PM_PATHS.projectTypeConfig,
@@ -334,7 +319,6 @@ const pmRoutes: RouteConfigV2[] = [
     group: 'business',
     requiredPermissions: ['pm:read'],
     action: 'read',
-    tier: 'basic',
   },
 ];
 
@@ -354,7 +338,6 @@ export const pmModuleConfig: RouteModuleConfig = {
     return i18n.t('pm.nav.module_name_desc');
   },
   permission: 'pm:dashboard:read',
-  tier: 'basic',
   routes: pmRoutes,
 };
 

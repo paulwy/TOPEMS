@@ -705,8 +705,8 @@ node scripts/ci/check-design-tokens.cjs --changed-only
 - `docs/development/frontend/page-refactoring-guide.md（文档重构后不可达，见 docs/archive）`
 - `docs/development/frontend/module-layout-guide.md（文档重构后不可达，见 docs/archive）`
 - `docs/modules/development/frontend/ui-navigation-standardization.md（文档重构后不可达，见 docs/archive）`
-- `docs/audit/navigation-ui-unified-review-2026-08-15.md（文档重构后不可达，见 docs/archive）`
-- `docs/audit/nav-architecture-verification-2026-08-15.md（文档重构后不可达，见 docs/archive）`
+- `navigation-ui-unified-review-2026-08-15.md`（原 docs/audit/ 下，文档重构后已失存）
+- `nav-architecture-verification-2026-08-15.md`（原 docs/audit/ 下，文档重构后已失存）
 - `docs/roadmap/V67.3-frontend-ui-optimization-plan.md（文档重构后不可达，见 docs/archive）`
 - `docs/superpowers/plans/2026-08-08-navigation-ui-unified.md（文档重构后不可达，见 docs/archive）`
 - `docs/superpowers/plans/2026-08-09-v68-3-nav-arch-compliance.md（文档重构后不可达，见 docs/archive）`

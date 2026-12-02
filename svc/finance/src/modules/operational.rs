@@ -10,7 +10,7 @@ use axum::{
     extract::{Extension, Json, Path, Query, State},
     Router,
 };
-use chrono::Utc;
+use chrono::{TimeZone, Utc};
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
 use sqlx::Row;
@@ -18,6 +18,24 @@ use uuid::Uuid;
 
 /// 从 JSON 请求体解析金额为 Decimal：优先字符串精确解析，回退数值 f64 保留；缺省 ZERO。
 /// 落库保持 numeric 精度，避免 f64 尾差。
+/// 兼容三种日期口径：RFC3339 / `YYYY-MM-DD HH:MM:SS` / `YYYY-MM-DD`（前端 date 字段只发日期）
+fn parse_flexible_date(raw: &str) -> Option<chrono::DateTime<Utc>> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(raw) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
+        return Some(Utc.from_utc_datetime(&naive));
+    }
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        return Some(Utc.from_utc_datetime(&date.and_hms_opt(0, 0, 0)?));
+    }
+    None
+}
+
 fn amount_decimal(req: &Value, key: &str) -> Decimal {
     req.get(key)
         .and_then(|v| v.as_str())
@@ -44,7 +62,7 @@ use topems_shared_core::response::{PaginatedResponse, PaginationParams};
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:expense:read"])),
     path = "/expenses",
     tag = "Expense",
     params(
@@ -159,6 +177,18 @@ pub async fn list_expenses(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:expense:create"])),
+    path = "/expenses",
+    tag = "Expense",
+    request_body = Value,
+    responses(
+        (status = 200, description = "创建费用报销成功", body = ApiResponse<Value>),
+        (status = 400, description = "参数错误"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn create_expense(
     State(state): State<AppState>,
@@ -244,11 +274,7 @@ pub async fn create_expense(
     .bind(
         req.get("expense_date")
             .and_then(|v| v.as_str())
-            .and_then(|s| {
-                chrono::DateTime::parse_from_rfc3339(s)
-                    .ok()
-                    .map(|d| d.with_timezone(&Utc))
-            }),
+            .and_then(parse_flexible_date),
     )
     .bind(
         req.get("receipt_count")
@@ -275,7 +301,7 @@ pub async fn create_expense(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:expense:read"])),
     path = "/expenses/{id}",
     tag = "Expense",
     params(("id" = Uuid, Path, description = "费用ID")),
@@ -338,6 +364,19 @@ pub async fn get_expense(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:expense:update"])),
+    path = "/expenses/{id}",
+    tag = "Expense",
+    params(("id" = Uuid, Path, description = "费用ID")),
+    request_body = Value,
+    responses(
+        (status = 200, description = "费用报销更新成功", body = ApiResponse<Value>),
+        (status = 409, description = "费用报销状态已变化"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn update_expense(
     State(state): State<AppState>,
@@ -599,7 +638,7 @@ pub async fn pay_expense(
 
 #[utoipa::path(
     delete,
-    security(("BearerAuth" = ["finance:delete"])),
+    security(("BearerAuth" = ["finance:expense:delete"])),
     path = "/expenses/{id}",
     tag = "Expense",
     params(("id" = Uuid, Path, description = "费用ID")),
@@ -798,6 +837,13 @@ fn json_amount_to_decimal(v: &Value) -> Option<rust_decimal::Decimal> {
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/budgets",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/budgets"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_budget(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -959,6 +1005,16 @@ pub async fn get_budget(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/budgets/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/budgets/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_budget(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1259,6 +1315,13 @@ pub async fn list_receivables(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/receivables",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/receivables"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_receivable(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1418,6 +1481,16 @@ pub async fn get_receivable(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/receivables/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/receivables/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_receivable(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1711,6 +1784,13 @@ pub async fn list_payables(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payables",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/payables"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_payable(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1872,6 +1952,16 @@ pub async fn get_payable(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payables/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/payables/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_payable(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

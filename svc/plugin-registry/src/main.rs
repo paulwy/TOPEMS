@@ -59,7 +59,7 @@ async fn main() -> anyhow::Result<()> {
 
     // checker:ignore R2 — plugin-registry is tenant-agnostic metadata service, no tenant isolation required
     let protected_routes = Router::new()
-        .merge(modules::create_routes())
+        .merge(modules::create_routes_with_prefix(""))
         .route("/health/detailed", get(detailed_health))
         .layer(axum::middleware::from_fn_with_state(
             app_state.auth_state.clone(),
@@ -76,6 +76,32 @@ async fn main() -> anyhow::Result<()> {
 
     let mut app = build_application(&ctx, &config, public_routes, protected_routes, openapi_json);
 
+    // 无鉴权层只留三类：健康检查、指标、插件运行时自注册（X-Plugin-Token 门控）。
+    //
+    // 2026-11-30 收口：此前这里还挂了 marketplace 的 6 个 GET 与 1 个 POST。
+    // 全部移除，原因有三：
+    //   1. 业务读写统一走 BFF(:8099) 的 `modules::plugin::create_routes()`，那里是
+    //      JWT + tenant + `admin:plugin:read/write`，实测 `/api/plugin/marketplace` 返回 401；
+    //      本进程是 127.0.0.1:8096 的独立形态，nginx 已不再转发，留着纯属第二入口。
+    //   2. 那 6 个 GET handler 不依赖 Claims，挂在无鉴权层等于真能匿名读到插件元数据。
+    //   3. `POST /api/plugin/plugins/{code}/reviews` 依赖 `Extension<Claims>`，在无鉴权层
+    //      永远不会被注入 → 必然 500，是坏路由而非可用能力。
+    //
+    // 独立进程的 57 条业务路由：2026-12-01 起走 `create_routes_with_prefix("")`，路径为
+    // 相对形式（`/plugin/...`），经 build_application 的 `nest("/api", …)` 后落在
+    // `/api/plugin/*`，与 BFF(:8099) 同一对外路径。此前 create_routes 硬编码
+    // `/api/plugin` 前缀，nest 后变成 `/api/api/plugin/*`，前端与网关都打不到。
+    //
+    // 注意不能直接把 create_routes 改死成相对路径：BFF 是 `router.merge(module.routes())`，
+    // 不给模块路由加前缀，裸路径会让 BFF 掉到 `/plugin/*`。所以保留 create_routes()（= "/api"）
+    // 给 BFF，独立进程用带参版本。
+    //
+    // 实测（本进程 127.0.0.1:8096）：
+    //   GET /api/plugin/marketplace      → 401（路由存在，需 JWT）
+    //   GET /api/api/plugin/marketplace  → 404（双前缀已消失）
+    //   GET /api/plugin/health           → 200
+    // 注意：改的是「路由注册」，handler 上 `#[utoipa::path(path = "/api/plugin/...")]`
+    // 是 OpenAPI 里的对外路径，保持不变。
     let stateful_public = Router::new()
         .route("/health", get(health))
         .route("/api/plugin/health", get(health))
@@ -83,38 +109,11 @@ async fn main() -> anyhow::Result<()> {
             "/metrics",
             get(move || async { prometheus_metrics_handler().await }),
         )
+        // 插件运行时自注册：9 个业务服务启动时 POST 到此，走 `verify_registration_token`
+        // （仓库内唯一的无 JWT 写入口，令牌门控在 handlers/runtime.rs）。
         .route(
             "/dev/runtime/{code}/register",
             post(modules::plugin::handlers::runtime::register_plugin),
-        )
-        // 审计 P2 ROUTE_NO_API(plugin) 核销：挂载 marketplace 端点（handler 已存在、此前未挂载）
-        .route(
-            "/api/plugin/marketplace",
-            get(modules::plugin::handlers::marketplace::get_marketplace_summary),
-        )
-        .route(
-            "/api/plugin/marketplace/categories",
-            get(modules::plugin::handlers::marketplace::list_categories),
-        )
-        .route(
-            "/api/plugin/marketplace/list",
-            get(modules::plugin::handlers::marketplace::list_plugins),
-        )
-        .route(
-            "/api/plugin/plugins/{code}",
-            get(modules::plugin::handlers::marketplace::get_plugin),
-        )
-        .route(
-            "/api/plugin/plugins/{code}/versions",
-            get(modules::plugin::handlers::marketplace::get_plugin_versions),
-        )
-        .route(
-            "/api/plugin/plugins/{code}/reviews",
-            get(modules::plugin::handlers::marketplace::get_plugin_reviews),
-        )
-        .route(
-            "/api/plugin/plugins/{code}/reviews",
-            post(modules::plugin::handlers::marketplace::create_review),
         )
         .with_state(app_state)
         // stateful_public 在 build_application 返回后才 merge，需单独补 metrics 鉴权层。

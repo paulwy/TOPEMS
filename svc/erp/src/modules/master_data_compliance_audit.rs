@@ -864,7 +864,7 @@ async fn get_compliance_audit_stats() -> ComplianceAuditStats {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/list-compliance-rules-handler",
+    path = "/master-data-refs/audit/rules",
     tag = "MasterDataRefs",
     operation_id = "list_compliance_rules_handler",
     responses(
@@ -920,7 +920,7 @@ pub async fn run_compliance_check_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-audit-findings-handler",
+    path = "/erp/master-data-refs/audit/findings",
     tag = "MasterDataRefs",
     operation_id = "get_audit_findings_handler",
     responses(
@@ -957,11 +957,29 @@ pub async fn resolve_finding_handler(
     }
 }
 
+/// GET /audit/report — 生成审计报告（GET 语义）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:write"])),
+    path = "/master-data-refs/audit/report",
+    tag = "MasterDataRefs",
+    operation_id = "generate_audit_report_handler_get",
+    responses(
+        (status = 200, description = "操作成功"),
+    ),
+)]
+pub async fn generate_audit_report_handler_get(
+    state: State<ApiState>,
+    params: Query<ComplianceRuleQuery>,
+) -> ApiResponse<ComplianceAuditReport> {
+    generate_audit_report_handler(state, params).await
+}
+
 /// GET /audit/report — 生成审计报告
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/master-data-refs/generate-audit-report-handler",
+    path = "/master-data-refs/audit/report",
     tag = "MasterDataRefs",
     operation_id = "generate_audit_report_handler",
     responses(
@@ -981,7 +999,7 @@ pub async fn generate_audit_report_handler(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-audit-scorecard-handler",
+    path = "/erp/master-data-refs/audit/scorecard",
     tag = "MasterDataRefs",
     operation_id = "get_audit_scorecard_handler",
     responses(

@@ -150,9 +150,11 @@ export function useCrudQueries<
 
   const listQuery = useQuery({
     queryKey: listQueryKey,
-    queryFn: async () => {
+    // F-21：把 React Query 的 AbortSignal 透传给 axios，页面卸载/切换查询时取消在途请求
+    queryFn: async ({ signal }) => {
       const response = await api.get(basePath, {
         params: { page, pageSize, ...extraParams },
+        signal,
       });
       return transformList(response.data);
     },

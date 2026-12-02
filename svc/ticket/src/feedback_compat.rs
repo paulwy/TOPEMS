@@ -265,6 +265,16 @@ pub async fn get_feedback(
 }
 
 /// 反馈列表（兼容端点）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ticket:read"])),
+    path = "/feedbacks",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "ticket"
+)]
 pub async fn list_feedbacks(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -362,6 +372,17 @@ pub async fn list_feedbacks(
 }
 
 /// 响应反馈（兼容端点，更新 ticket.metadata.response 并标记 resolved）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ticket:read"])),
+    path = "/feedbacks/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "ticket"
+)]
 pub async fn response_feedback(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,
@@ -421,6 +442,17 @@ pub async fn response_feedback(
 }
 
 /// 删除反馈（兼容端点，软删除 ticket）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ticket:read"])),
+    path = "/feedbacks/{id}",
+    params(("id" = String, Path, description = "id")),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "ticket"
+)]
 pub async fn delete_feedback(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(db): State<Db>,

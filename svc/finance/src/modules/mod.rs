@@ -136,22 +136,17 @@ async fn count_table_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
         "SELECT COUNT(*) FROM {}",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn count_table_with_tenant_and_status(
@@ -160,23 +155,18 @@ async fn count_table_with_tenant_and_status(
     table: &str,
     _tenant_id: Option<Uuid>,
     status: &str,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COUNT(*) FROM {} WHERE status = $1",
+        "SELECT COUNT(*) FROM {} WHERE status::text = $1",
         table
     )))
     .bind(status)
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn sum_table_with_tenant(
@@ -184,22 +174,17 @@ async fn sum_table_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0) FROM {}",
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {}",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 async fn sum_overdue_with_tenant(
@@ -207,27 +192,22 @@ async fn sum_overdue_with_tenant(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     table: &str,
     _tenant_id: Option<Uuid>,
-) -> i64 {
+) -> Result<i64, sqlx::Error> {
     // 复用请求事务：租户/系统通道由 tenant_middleware 的 GUC 决定（超管未选租户在中间件被拦 400）
-    let Ok(mut scope) = db.scope_with(txn).await else {
-        return 0;
-    };
+    let mut scope = db.scope_with(txn).await?;
     let result = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT COALESCE(SUM(amount), 0) FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
+        "SELECT COALESCE(SUM(amount), 0)::bigint FROM {} WHERE due_date < NOW() AND status = 'unpaid'",
         table
     )))
     .fetch_one(&mut scope)
-    .await;
-    let _ = scope.commit().await;
-    match result {
-        Ok(v) => v,
-        Err(_) => 0,
-    }
+    .await?;
+    scope.commit().await?;
+    Ok(result)
 }
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
+    security(("BearerAuth" = ["finance:account:create"])),
     path = "/accounts",
     tag = "Accounting",
     request_body = CreateAccountRequest,
@@ -262,6 +242,16 @@ pub async fn create_account(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/accounts/{account_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("account_id" = String, Path, description = "account_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/accounts/{account_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_account(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -293,6 +283,16 @@ pub async fn get_account(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/accounts/code/{code}",
+    tag = "Auto-Backfill",
+    params(
+        ("code" = String, Path, description = "code"),
+    ),
+    responses((status = 200, description = "get /api/finance/accounts/code/{code}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_account_by_code(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -326,7 +326,7 @@ pub async fn get_account_by_code(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:account:read"])),
     path = "/accounts/balances",
     tag = "Accounting",
     responses(
@@ -373,6 +373,13 @@ pub async fn get_account_balances(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/accounts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/accounts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_accounts(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -401,6 +408,13 @@ pub async fn list_accounts(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -433,6 +447,16 @@ pub async fn create_voucher(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/vouchers/{voucher_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -509,6 +533,16 @@ async fn list_vouchers(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/submit",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/submit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn submit_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -535,6 +569,16 @@ pub async fn submit_voucher(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/approve",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/approve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn approve_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -565,6 +609,16 @@ pub async fn approve_voucher(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/post",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/post"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn post_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -596,6 +650,14 @@ pub async fn post_voucher(
 }
 
 /// V39.0 Phase 7: 更新凭证
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/api/finance/vouchers/{voucher_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:update"])),
+)]
 async fn update_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -630,6 +692,16 @@ async fn update_voucher(
 }
 
 /// V39.0 Phase 7: 删除凭证
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/vouchers/{voucher_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -657,6 +729,16 @@ pub async fn delete_voucher(
 }
 
 /// V39.0 Phase 7: 反过账凭证
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/unpost",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/unpost"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn unpost_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -683,6 +765,13 @@ pub async fn unpost_voucher(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/ledger",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/ledger"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_ledger(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -828,6 +917,17 @@ async fn get_income_statement(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:period:write"])),
+    path = "/api/finance/periods/{year}/{month}/close",
+    tag = "Auto-Backfill",
+    params(
+        ("year" = String, Path, description = "year"),
+        ("month" = String, Path, description = "month"),
+    ),
+    responses((status = 200, description = "post /api/finance/periods/{year}/{month}/close"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_period(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -859,7 +959,7 @@ pub async fn close_period(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:period:write"])),
     path = "/periods/{year}/{month}/open",
     responses(
         (status = 200, description = "成功"),
@@ -903,6 +1003,13 @@ pub async fn open_period(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:account:create"])),
+    path = "/api/finance/aux-accounts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/aux-accounts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_aux_account(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -929,6 +1036,13 @@ pub async fn create_aux_account(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/finance/aux-accounts",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:account:read"])),
+)]
 async fn list_aux_accounts(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1035,6 +1149,13 @@ pub async fn get_aux_ledger(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/aux-balance",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/aux-balance"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_aux_balance(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1124,6 +1245,13 @@ async fn get_cash_flow(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/batch/submit",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/batch/submit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_submit_vouchers(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1153,6 +1281,13 @@ pub async fn batch_submit_vouchers(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/batch/approve",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/batch/approve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_approve_vouchers(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1183,6 +1318,13 @@ pub async fn batch_approve_vouchers(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/batch/post",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/batch/post"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_post_vouchers(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1250,6 +1392,13 @@ pub async fn export_vouchers(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:period:write"])),
+    path = "/api/finance/year-end-close",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/year-end-close"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn year_end_close(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1290,6 +1439,13 @@ pub async fn year_end_close(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/payments"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1361,6 +1517,16 @@ pub async fn create_payment_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/payments/{payment_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1452,6 +1618,16 @@ pub async fn list_payments_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/payments/{payment_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1485,6 +1661,16 @@ pub async fn update_payment_handler(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/payments/{payment_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1512,6 +1698,16 @@ pub async fn delete_payment_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}/submit",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/payments/{payment_id}/submit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn submit_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1557,6 +1753,16 @@ pub async fn submit_payment_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}/approve",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/payments/{payment_id}/approve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn approve_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1605,6 +1811,16 @@ pub async fn approve_payment_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}/reject",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/payments/{payment_id}/reject"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reject_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1654,6 +1870,16 @@ pub async fn reject_payment_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/{payment_id}/execute",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/payments/{payment_id}/execute"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn execute_payment_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1697,6 +1923,13 @@ pub struct WriteOffRequest {
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payments/write-off",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/payments/write-off"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn write_off_payment_item_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1739,7 +1972,7 @@ pub async fn write_off_payment_item_handler(
 // gate: admin-only
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:payment:admin"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/payments/export",
     tag = "Payment",
     request_body = ExportPaymentRequest,
@@ -1776,6 +2009,13 @@ pub async fn export_payments_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approval-configs",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/approval-configs"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_approval_configs_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1806,6 +2046,13 @@ pub async fn list_approval_configs_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approval-configs",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/approval-configs"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_approval_config_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1845,6 +2092,16 @@ pub async fn create_approval_config_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approval-configs/{config_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("config_id" = String, Path, description = "config_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/approval-configs/{config_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_approval_config_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1877,6 +2134,16 @@ pub async fn get_approval_config_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approval-configs/{config_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("config_id" = String, Path, description = "config_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/approval-configs/{config_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_approval_config_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1914,6 +2181,16 @@ pub async fn update_approval_config_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approval-configs/{config_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("config_id" = String, Path, description = "config_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/approval-configs/{config_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_approval_config_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -1951,6 +2228,13 @@ pub async fn delete_approval_config_handler(
 // ========== 审批操作（供 ERP 合并报表审批流程调用） ==========
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approvals/submit",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/approvals/submit"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn submit_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2079,6 +2363,13 @@ pub async fn approve_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approvals/reject",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/approvals/reject"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reject_approval(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -2133,6 +2424,13 @@ pub async fn reject_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/approvals/cancel",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/approvals/cancel"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn cancel_approval(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -2161,6 +2459,13 @@ pub struct FinanceDashboardStats {
     pub pending_approvals: i64,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/dashboard",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/dashboard"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_dashboard_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2176,36 +2481,83 @@ pub async fn get_dashboard_handler(
         Some(get_tenant_id_from_claims(&claims))
     };
 
-    let total_vouchers = count_table_with_tenant(&state.db, txn, "vouchers", tenant_id).await;
-    let draft_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft").await;
-    let submitted_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted")
-            .await;
-    let approved_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved").await;
-    let posted_vouchers =
-        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted").await;
+    // 看板取数：任一统计查询失败都必须显形（此前 helper 把失败洗成 0，页面显示「全 0 看板」）
+    macro_rules! dash {
+        ($expr:expr, $field:expr) => {
+            match $expr.await {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("财务看板统计失败 {}: {}", $field, e);
+                    return ApiResponse::server_error("财务看板统计失败");
+                }
+            }
+        };
+    }
 
-    let total_payments = count_table_with_tenant(&state.db, txn, "payments", tenant_id).await;
-    let pending_payments =
-        count_table_with_tenant_and_status(&state.db, txn, "payments", tenant_id, "pending").await;
+    let total_vouchers = dash!(
+        count_table_with_tenant(&state.db, txn, "vouchers", tenant_id),
+        "total_vouchers"
+    );
+    let draft_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "draft"),
+        "draft_vouchers"
+    );
+    let submitted_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "submitted"),
+        "submitted_vouchers"
+    );
+    let approved_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "approved"),
+        "approved_vouchers"
+    );
+    let posted_vouchers = dash!(
+        count_table_with_tenant_and_status(&state.db, txn, "vouchers", tenant_id, "posted"),
+        "posted_vouchers"
+    );
 
-    let total_receivables = sum_table_with_tenant(&state.db, txn, "receivables", tenant_id).await;
-    let overdue_receivables =
-        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id).await;
+    let total_payments = dash!(
+        count_table_with_tenant(&state.db, txn, "core_finance_payments", tenant_id),
+        "total_payments"
+    );
+    let pending_payments = dash!(
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "core_finance_payments",
+            tenant_id,
+            "pending"
+        ),
+        "pending_payments"
+    );
 
-    let total_payables = sum_table_with_tenant(&state.db, txn, "payables", tenant_id).await;
-    let overdue_payables = sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id).await;
+    let total_receivables = dash!(
+        sum_table_with_tenant(&state.db, txn, "receivables", tenant_id),
+        "total_receivables"
+    );
+    let overdue_receivables = dash!(
+        sum_overdue_with_tenant(&state.db, txn, "receivables", tenant_id),
+        "overdue_receivables"
+    );
 
-    let pending_approvals = count_table_with_tenant_and_status(
-        &state.db,
-        txn,
-        "approval_workflows",
-        tenant_id,
-        "pending",
-    )
-    .await;
+    let total_payables = dash!(
+        sum_table_with_tenant(&state.db, txn, "payables", tenant_id),
+        "total_payables"
+    );
+    let overdue_payables = dash!(
+        sum_overdue_with_tenant(&state.db, txn, "payables", tenant_id),
+        "overdue_payables"
+    );
+
+    let pending_approvals = dash!(
+        count_table_with_tenant_and_status(
+            &state.db,
+            txn,
+            "core_finance_approval_workflows",
+            tenant_id,
+            "pending"
+        ),
+        "pending_approvals"
+    );
 
     let stats = FinanceDashboardStats {
         total_vouchers,
@@ -2279,6 +2631,16 @@ pub async fn list_voucher_templates_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates/{template_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("template_id" = String, Path, description = "template_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/voucher-templates/{template_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_voucher_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2311,6 +2673,13 @@ pub async fn get_voucher_template_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/voucher-templates"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_voucher_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2351,6 +2720,14 @@ pub async fn create_voucher_template_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/api/finance/voucher-templates/{template_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:update"])),
+)]
 async fn update_voucher_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2391,6 +2768,16 @@ async fn update_voucher_template_handler(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates/{template_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("template_id" = String, Path, description = "template_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/voucher-templates/{template_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_voucher_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2420,6 +2807,16 @@ pub async fn delete_voucher_template_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates/{template_id}/set-default",
+    tag = "Auto-Backfill",
+    params(
+        ("template_id" = String, Path, description = "template_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/voucher-templates/{template_id}/set-default"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn set_default_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2453,7 +2850,7 @@ pub async fn set_default_template_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/voucher-templates/apply",
     responses(
         (status = 200, description = "成功"),
@@ -2508,6 +2905,14 @@ pub struct CopyTemplateRequest {
     pub new_name: String,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/voucher-templates/{template_id}/copy",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:create"])),
+)]
 async fn copy_template_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2578,7 +2983,7 @@ pub struct ToggleTemplateRequest {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["finance:mod:write"])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/api/finance/voucher-templates/{template_id}/toggle",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -2665,7 +3070,7 @@ pub struct MatchTemplateRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:mod:write"])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/match",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -2763,7 +3168,7 @@ pub struct UsageStatsQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:mod:read"])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/{template_id}/usage-stats",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -2795,29 +3200,46 @@ pub async fn get_template_usage_stats_handler(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let rule_count: i64 = sqlx::query_scalar(
+    let rule_count: i64 = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_voucher_generation_rules WHERE mapping_config::jsonb->>'template_id' = $1"),
     )
     .bind(template_id.to_string())
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
-    let generated_voucher_count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    let generated_voucher_count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE template_id = $1"
     ))
     .bind(template_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
-    let last_used_at: Option<DateTime<Utc>> = sqlx::query_scalar(only_own_schema_query!(
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
+    let last_used_at: Option<DateTime<Utc>> = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT MAX(created_at) FROM finance.core_finance_vouchers WHERE template_id = $1"
     ))
     .bind(template_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(None);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     ApiResponse::success(
         serde_json::json!({
             "template_id": template_id,
@@ -2840,6 +3262,14 @@ pub struct AddTemplateEntryRequest {
     pub sort_order: Option<i32>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/api/finance/voucher-templates/{template_id}/entries",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:create"])),
+)]
 async fn add_template_entry_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2866,7 +3296,7 @@ async fn add_template_entry_handler(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.finance_voucher_templates WHERE tenant_id = $1 AND id = $2"
     ))
@@ -2874,20 +3304,31 @@ async fn add_template_entry_handler(
     .bind(template_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     if count == 0 {
         return ApiResponse::not_found("凭证模板不存在");
     }
     let sort_order: i32 = match req.sort_order {
         Some(s) => s,
         None => {
-            let max_order: i32 = sqlx::query_scalar(
+            let max_order: i32 = match sqlx::query_scalar(
                 only_own_schema_query!("finance", "SELECT COALESCE(MAX(sort_order), 0) FROM finance.finance_voucher_template_lines WHERE template_id = $1"),
             )
             .bind(template_id)
             .fetch_one(&mut scope)
-            .await
-            .unwrap_or(0);
+            .await {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("[finance] 查询失败: {}", e);
+                    return crate::shared::err_resp(e);
+                }
+            };
             max_order + 1
         }
     };
@@ -2931,6 +3372,14 @@ pub struct UpdateTemplateEntryRequest {
     pub sort_order: Option<i32>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/api/finance/voucher-templates/{template_id}/entries/{entry_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:update"])),
+)]
 async fn update_template_entry_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -2957,15 +3406,20 @@ async fn update_template_entry_handler(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let owns: i64 = sqlx::query_scalar(
+    let owns: i64 = match sqlx::query_scalar(
         only_own_schema_query!("finance", "SELECT COUNT(*) FROM finance.finance_voucher_template_lines l JOIN finance.finance_voucher_templates t ON l.template_id = t.id WHERE t.tenant_id = $1 AND l.template_id = $2 AND l.id = $3"),
     )
     .bind(tenant_id)
     .bind(template_id)
     .bind(entry_id)
     .fetch_one(&mut scope)
-    .await
-    .unwrap_or(0);
+    .await {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     if owns == 0 {
         return ApiResponse::not_found("模板分录不存在");
     }
@@ -3014,6 +3468,14 @@ async fn update_template_entry_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/api/finance/voucher-templates/{template_id}/entries/{entry_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:voucher:delete"])),
+)]
 async fn delete_template_entry_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3068,7 +3530,7 @@ pub struct ReorderEntriesRequest {
 
 #[utoipa::path(
     put,
-    security(("BearerAuth" = ["finance:mod:write"])),
+    security(("BearerAuth" = ["finance:voucher:update"])),
     path = "/api/finance/voucher-templates/{template_id}/entries/reorder",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -3110,7 +3572,7 @@ pub async fn reorder_template_entries_handler(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.finance_voucher_templates WHERE tenant_id = $1 AND id = $2"
     ))
@@ -3118,7 +3580,13 @@ pub async fn reorder_template_entries_handler(
     .bind(template_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     if count == 0 {
         return ApiResponse::not_found("凭证模板不存在");
     }
@@ -3169,7 +3637,7 @@ pub struct ExportQueryParams {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:mod:read"])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/api/finance/voucher-templates/{template_id}/export",
     params(
         ("template_id" = String, Path, description = "template_id")
@@ -3225,7 +3693,7 @@ pub async fn export_template_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:mod:write"])),
+    security(("BearerAuth" = ["finance:voucher:create"])),
     path = "/api/finance/voucher-templates/import",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -3256,10 +3724,29 @@ pub async fn import_template_handler(
     let created_by = claims.username.clone();
 
     let mut file_content: Option<Vec<u8>> = None;
-    while let Ok(Some(field)) = multipart.next_field().await {
+    loop {
+        // multipart 流本身的错误不能当成「没有更多字段」：否则上传中断会被静默丢弃
+        let field = match multipart.next_field().await {
+            Ok(Some(field)) => field,
+            Ok(None) => break,
+            Err(e) => {
+                return ApiResponse::from(TopemsError::FileFormatError(format!(
+                    "解析上传文件失败: {}",
+                    e
+                )))
+            }
+        };
         let name = field.name().unwrap_or("").to_string();
         if name == "file" {
-            let data = field.bytes().await.unwrap_or_default();
+            let data = match field.bytes().await {
+                Ok(data) => data,
+                Err(e) => {
+                    return ApiResponse::from(TopemsError::FileFormatError(format!(
+                        "读取上传文件内容失败: {}",
+                        e
+                    )))
+                }
+            };
             file_content = Some(data.to_vec());
         }
     }
@@ -3359,6 +3846,16 @@ pub async fn list_generation_rules_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules/{rule_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("rule_id" = String, Path, description = "rule_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/voucher-generation-rules/{rule_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_generation_rule_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3388,6 +3885,13 @@ pub async fn get_generation_rule_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/voucher-generation-rules"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_generation_rule_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3428,6 +3932,16 @@ pub async fn create_generation_rule_handler(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules/{rule_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("rule_id" = String, Path, description = "rule_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/voucher-generation-rules/{rule_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_generation_rule_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3468,6 +3982,16 @@ pub async fn update_generation_rule_handler(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules/{rule_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("rule_id" = String, Path, description = "rule_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/voucher-generation-rules/{rule_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_generation_rule_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3502,6 +4026,16 @@ pub struct ToggleRuleRequest {
     pub isactive: bool,
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules/{rule_id}/toggle",
+    tag = "Auto-Backfill",
+    params(
+        ("rule_id" = String, Path, description = "rule_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/voucher-generation-rules/{rule_id}/toggle"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn toggle_generation_rule_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3571,7 +4105,7 @@ pub async fn toggle_generation_rule_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:voucher:read"])),
     path = "/voucher-generation-rules/test",
     responses(
         (status = 200, description = "成功"),
@@ -3621,6 +4155,13 @@ pub async fn test_rule_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-generation-rules/generate",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/voucher-generation-rules/generate"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn generate_vouchers_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3716,6 +4257,15 @@ pub async fn import_vouchers_handler(
         .import_vouchers(tenant_id, req, &imported_by, txn)
         .await
     {
+        // 单张落库未实现时，批次会以 success_count=0 / status=failed 收尾：
+        // 这种情况不能再用「导入成功」的 200 交差（前端会按成功弹提示）。
+        Ok(result) if result.total_count > 0 && result.success_count == 0 => ApiResponse::error(
+            503,
+            &format!(
+                "凭证导入未写入任何数据（X-Stub）：{} 张全部失败，批次 {} 已记录为 failed",
+                result.total_count, result.import_batch_no
+            ),
+        ),
         Ok(result) => ApiResponse::success(
             serde_json::to_value(result).unwrap_or(serde_json::json!({})),
             "导入成功",
@@ -3724,6 +4274,16 @@ pub async fn import_vouchers_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/u8-import/{import_id}/status",
+    tag = "Auto-Backfill",
+    params(
+        ("import_id" = String, Path, description = "import_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/u8-import/{import_id}/status"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_import_status_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3753,6 +4313,13 @@ pub async fn get_import_status_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/u8-import/records",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/u8-import/records"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_import_records_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -3837,6 +4404,16 @@ pub async fn get_import_record_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/u8-import/{import_id}/rollback",
+    tag = "Auto-Backfill",
+    params(
+        ("import_id" = String, Path, description = "import_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/u8-import/{import_id}/rollback"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn rollback_import_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4026,6 +4603,13 @@ pub async fn get_receivable_aging_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/receivables/batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/receivables/batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_create_receivables_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4229,7 +4813,7 @@ pub async fn get_payable_aging_handler(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:receivable_payable:create"])),
     path = "/payables/batch",
     tag = "Payable",
     operation_id = "batch_create_payables_handler",
@@ -4285,6 +4869,13 @@ pub struct CollectionQueryParams {
     pub customer_id: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/ar/collections",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/collections"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_collections_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4363,6 +4954,13 @@ pub async fn get_collection_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/ar/collections",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/collections"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_collection_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4466,6 +5064,14 @@ pub async fn create_collection_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/api/finance/collections/{collection_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:receivable:read"])),
+)]
 async fn update_collection_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4496,6 +5102,14 @@ async fn update_collection_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/api/finance/collections/{collection_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:receivable:read"])),
+)]
 async fn delete_collection_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4526,7 +5140,7 @@ async fn delete_collection_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:receivable:update"])),
     path = "/collections/write-off",
     responses(
         (status = 200, description = "成功"),
@@ -4587,6 +5201,13 @@ pub async fn write_off_collection_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/collections/batch-write-off",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/collections/batch-write-off"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_write_off_collections_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4678,6 +5299,16 @@ pub async fn list_payment_records_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payment-records/{payment_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/payment-records/{payment_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4705,6 +5336,13 @@ pub async fn get_payment_record_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/ap/payments",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/payment-records"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4738,6 +5376,16 @@ pub async fn create_payment_record_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/ap/payments/{payment_id}/approve",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/ap/payments/{payment_id}/approve"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn approve_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4772,6 +5420,16 @@ pub async fn approve_payment_record_handler(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/ap/payments/{payment_id}/reject",
+    tag = "Auto-Backfill",
+    params(
+        ("payment_id" = String, Path, description = "payment_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/ap/payments/{payment_id}/reject"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reject_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4807,6 +5465,14 @@ pub async fn reject_payment_record_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/api/finance/payment-records/{payment_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:payment:read"])),
+)]
 async fn update_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4838,6 +5504,14 @@ async fn update_payment_record_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/api/finance/payment-records/{payment_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(("BearerAuth" = ["finance:payment:read"])),
+)]
 async fn delete_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4868,6 +5542,13 @@ async fn delete_payment_record_handler(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/payment-records/write-off",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/payment-records/write-off"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn write_off_payment_record_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4908,7 +5589,7 @@ pub async fn write_off_payment_record_handler(
 }
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:payment:admin"])),
+    security(("BearerAuth" = ["finance:admin"])),
     path = "/payment-records/batch-write-off",
     responses(
         (status = 200, description = "成功"),
@@ -4965,6 +5646,13 @@ pub struct AgingQueryParams {
     pub months: Option<i32>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/aging/receivable",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/aging/receivable"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn calculate_receivable_aging_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -4989,6 +5677,13 @@ pub async fn calculate_receivable_aging_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/aging/payable",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/aging/payable"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn calculate_payable_aging_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5013,6 +5708,13 @@ pub async fn calculate_payable_aging_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/aging/summary",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/aging/summary"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_aging_summary_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5084,6 +5786,13 @@ pub async fn get_aging_detail_handler(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/aging/trend",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/aging/trend"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_aging_trend_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5162,6 +5871,16 @@ pub struct ArAgingQuery {
     pub as_of_date: Option<String>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/entries",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/vouchers/{voucher_id}/entries"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_voucher_entries(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -5210,6 +5929,16 @@ pub async fn get_voucher_entries(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/items",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/vouchers/{voucher_id}/items"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_voucher_items(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -5288,6 +6017,13 @@ pub async fn batch_create_vouchers(
 }
 
 #[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/batch-delete",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/batch-delete"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_delete_vouchers(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5343,6 +6079,16 @@ pub async fn batch_delete_vouchers(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/unapprove",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/unapprove"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn unapprove_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5388,6 +6134,16 @@ pub async fn unapprove_voucher(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/{voucher_id}/reverse",
+    tag = "Auto-Backfill",
+    params(
+        ("voucher_id" = String, Path, description = "voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/vouchers/{voucher_id}/reverse"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn reverse_voucher(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5436,6 +6192,13 @@ pub async fn reverse_voucher(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/next-no",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/vouchers/next-no"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_next_voucher_no(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5465,18 +6228,31 @@ pub async fn get_next_voucher_no(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    let count: i64 = sqlx::query_scalar(only_own_schema_query!(
+    let count: i64 = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT COUNT(*) FROM finance.core_finance_vouchers WHERE tenant_id = $1"
     ))
     .bind(tenant_id)
     .fetch_one(&mut scope)
     .await
-    .unwrap_or(0);
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("[finance] 查询失败: {}", e);
+            return crate::shared::err_resp(e);
+        }
+    };
     let voucher_no = format!("{}{:06}", prefix, count + 1);
     ApiResponse::success(serde_json::json!({"voucher_no": voucher_no}), "查询成功")
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/generate",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/generate"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn generate_voucher_by_template(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5538,43 +6314,88 @@ pub async fn import_vouchers_general(
     mut multipart: Multipart,
 ) -> ApiResponse<serde_json::Value> {
     let mut file_content: Option<Vec<u8>> = None;
-    while let Ok(Some(field)) = multipart.next_field().await {
+    loop {
+        let field = match multipart.next_field().await {
+            Ok(Some(field)) => field,
+            Ok(None) => break,
+            Err(e) => {
+                return ApiResponse::from(TopemsError::FileFormatError(format!(
+                    "解析上传文件失败: {}",
+                    e
+                )))
+            }
+        };
         if field.name() == Some("file") {
-            let data = field.bytes().await.unwrap_or_default();
+            let data = match field.bytes().await {
+                Ok(data) => data,
+                Err(e) => {
+                    return ApiResponse::from(TopemsError::FileFormatError(format!(
+                        "读取上传文件内容失败: {}",
+                        e
+                    )))
+                }
+            };
             file_content = Some(data.to_vec());
         }
     }
-    if file_content.is_none() {
+    let Some(file_data) = file_content else {
         return ApiResponse::bad_request("缺少 file 字段");
-    }
-    ApiResponse::success(
-        serde_json::json!({"total": 0, "success": 0, "failed": 0, "errors": []}),
-        "导入完成",
+    };
+    // 该端点此前解析完文件就返回 {"total":0,"success":0} + 「导入完成」——一条都没写却报成功。
+    // 落库分支同样未实现：/vouchers/import/u8 与 /u8-import/import 都只做到「显形失败」，
+    // 所以这里不再指向另一个假成功端点，统一指向会给出明确失败的那个。
+    ApiResponse::error(
+        501,
+        &format!(
+            "凭证导入暂未实现（X-Stub）：已收到 {} 字节，但未写入任何凭证；批量导入接口为 /api/finance/u8-import/import（当前亦未实现落库）",
+            file_data.len()
+        ),
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/vouchers/import/u8",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/vouchers/import/u8"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn import_vouchers_u8(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    let import_id = Uuid::new_v4();
+    // 此端点以前只生成一个 uuid，返回 status=pending / 0/0/0 + 「导入已提交」，
+    // 既不解析 file_content 也不落库——前端会以为批次已进队列，实际什么都没发生。
+    // 现在的口径：显形为未实现。批量导入请走 /api/finance/u8-import/import
+    // （会真实校验入参、落批次记录；单张落库同样未实现，会明确回失败而不是 completed）。
     let file_name = req.get("file_name").and_then(|v| v.as_str()).unwrap_or("");
-    ApiResponse::success(
-        serde_json::json!({
-            "import_id": import_id,
-            "file_name": file_name,
-            "status": "pending",
-            "total": 0,
-            "success": 0,
-            "failed": 0,
-        }),
-        "导入已提交",
+    ApiResponse::error(
+        501,
+        &format!(
+            "凭证导入暂未实现（X-Stub）：未解析文件 {}{}，请改用 /api/finance/u8-import/import",
+            if file_name.is_empty() {
+                "<未提供>"
+            } else {
+                file_name
+            },
+            req.get("file_content")
+                .and_then(|v| v.as_str())
+                .map(|c| format!("（收到 {} 字符）", c.len()))
+                .unwrap_or_default()
+        ),
     )
 }
 
 // ========== RC4a 补齐: 会计期间接口 ==========
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/period/current",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/period/current"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_current_period(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -5590,6 +6411,13 @@ pub async fn get_current_period(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/periods",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/periods"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_periods(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5679,7 +6507,7 @@ pub async fn list_periods(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:period:write"])),
     path = "/periods/open",
     tag = "Finance",
     request_body = PeriodActionRequest,
@@ -5821,6 +6649,13 @@ pub async fn open_period_v2(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:period:write"])),
+    path = "/api/finance/periods/close",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/periods/close"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_period_v2(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5909,6 +6744,13 @@ pub async fn close_period_v2(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:period:write"])),
+    path = "/api/finance/periods/close-income",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/periods/close-income"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn close_income_period(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -5946,7 +6788,7 @@ pub async fn close_income_period(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["finance:write"])),
+    security(("BearerAuth" = ["finance:period:write"])),
     path = "/periods/year-end-close",
     tag = "Finance",
     request_body = PeriodActionRequest,
@@ -5976,7 +6818,11 @@ pub async fn year_end_close_v2(
         Ok(t) => t,
         Err((code, msg)) => return ApiResponse::error(code, &msg),
     };
-    let year = req.year.unwrap_or_else(|| Utc::now().year());
+    // 年结是不可逆的账务动作：曾因 `year` 缺省回退当前年份，空 body 即执行结转
+    // 并生成凭证（2026-11-30 生产实测连出两张）。必须显式指定年度。
+    let Some(year) = req.year else {
+        return ApiResponse::bad_request("year 必填：年度结转不会隐式使用当前年份");
+    };
     let locale = Locale::from_headers(&headers).as_sql();
     match service
         .year_end_close(tenant_id, year, &claims.username, None, locale, txn)
@@ -5989,6 +6835,13 @@ pub async fn year_end_close_v2(
 
 // ========== RC4a 补齐: AR/AP 别名与对账接口 ==========
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/ar/aging",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/ar/aging"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_ar_aging(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6054,6 +6907,13 @@ pub async fn get_ap_aging(
 
 // ==================== RC4a 补齐: 科目扩展 ====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/accounts/tree",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/accounts/tree"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_account_tree(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -6122,6 +6982,16 @@ fn account_transition_allowed(from: &str, to: &str) -> bool {
         || (from == "inactive" && matches!(to, "active" | "archived"))
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:account:update"])),
+    path = "/api/finance/accounts/{account_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("account_id" = String, Path, description = "account_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/accounts/{account_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_account(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6237,6 +7107,16 @@ pub async fn update_account(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["finance:account:delete"])),
+    path = "/api/finance/accounts/{account_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("account_id" = String, Path, description = "account_id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/accounts/{account_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_account(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6327,6 +7207,16 @@ pub async fn delete_account(
 /// 现改为：父科目必须存在且未软删；每个子科目强制 parent_id=路径参数、
 /// level=父级 +1、account_type 缺省继承父级、currency 缺省 CNY；
 /// 单次上限 500 条；编码重复按 23505 转 409 并指明具体编码。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:account:create"])),
+    path = "/api/finance/accounts/{account_id}/children-batch",
+    tag = "Auto-Backfill",
+    params(
+        ("account_id" = String, Path, description = "account_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/accounts/{account_id}/children-batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn batch_create_account_children(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6449,6 +7339,13 @@ pub async fn batch_create_account_children(
     ApiResponse::success(created, &format!("批量创建成功（{} 个）", count))
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:opening_balance:read"])),
+    path = "/api/finance/accounts/opening-balances",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/accounts/opening-balances"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_opening_balances(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -6529,7 +7426,7 @@ pub async fn get_opening_balances(
 
     match rows {
         Ok(items) => {
-            let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
                 r#"SELECT COUNT(*) FROM finance.opening_balances
                    WHERE deleted_at IS NULL
@@ -6542,7 +7439,13 @@ pub async fn get_opening_balances(
             .bind(&subject_code)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("[finance] 查询失败: {}", e);
+                    return crate::shared::err_resp(e);
+                }
+            };
 
             let list: Vec<serde_json::Value> = items
                 .into_iter()
@@ -6569,6 +7472,16 @@ pub async fn get_opening_balances(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:opening_balance:read"])),
+    path = "/api/finance/accounts/opening-balances/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /api/finance/accounts/opening-balances/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_opening_balance(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -6631,13 +7544,29 @@ pub async fn get_opening_balance(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:opening_balance:update"])),
+    path = "/api/finance/accounts/opening-balances/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/accounts/opening-balances/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_opening_balance(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
+    // W5-B：写路径不依赖 RLS 隐式过滤，显式带租户谓词（防 scope 被系统上下文绕过）。
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -6685,7 +7614,7 @@ pub async fn update_opening_balance(
                subject_name = COALESCE($4, subject_name),
                period = COALESCE($5, period),
                updated_at = NOW()
-           WHERE id = $1 AND deleted_at IS NULL
+           WHERE id = $1 AND tenant_id = $6::uuid AND deleted_at IS NULL
            RETURNING id, company_id, subject_code, subject_name, period,
                      debit_balance::float8, credit_balance::float8, tenant_id, created_at, updated_at"#
     ))
@@ -6694,6 +7623,7 @@ pub async fn update_opening_balance(
     .bind(credit_balance)
     .bind(subject_name)
     .bind(period)
+    .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
     match row {
@@ -6713,12 +7643,28 @@ pub async fn update_opening_balance(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["finance:opening_balance:delete"])),
+    path = "/api/finance/accounts/opening-balances/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/accounts/opening-balances/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_opening_balance(
     State(state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<String> {
+    // W5-B：软删同样显式带租户谓词，跨租户 id 统一 404。
+    let tenant_id = match topems_shared_auth::middleware::tenant::try_tenant_id_from_claims(&claims)
+    {
+        Ok(t) => t,
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -6736,9 +7682,10 @@ pub async fn delete_opening_balance(
     let res = sqlx::query(only_own_schema_query!(
         "finance",
         r#"UPDATE finance.opening_balances SET deleted_at = NOW()
-           WHERE id = $1 AND deleted_at IS NULL"#
+           WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL"#
     ))
     .bind(id)
+    .bind(tenant_id)
     .execute(&mut scope)
     .await;
     match res {
@@ -6748,6 +7695,13 @@ pub async fn delete_opening_balance(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:opening_balance:create"])),
+    path = "/api/finance/accounts/opening-balances/batch",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/accounts/opening-balances/batch"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn import_opening_balances(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6859,7 +7813,10 @@ pub async fn import_opening_balances(
         match res {
             Ok(_) => {
                 success_count += 1;
-                let _ = write_scope.commit().await;
+                if let Err(e) = write_scope.commit().await {
+                    tracing::error!("import_opening_balances 提交事务失败: {}", e);
+                    return ApiResponse::server_error("提交事务失败");
+                }
             }
             Err(e) => {
                 // 回滚到本行保存点，保证后续行仍可写入（原「独立事务」语义）。
@@ -6880,6 +7837,13 @@ pub async fn import_opening_balances(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:opening_balance:create"])),
+    path = "/api/finance/accounts/opening-balances",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/accounts/opening-balances"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_opening_balances(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -6987,6 +7951,16 @@ pub async fn create_opening_balances(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:opening_balance:create"])),
+    path = "/api/finance/accounts/{account_id}/opening-balance",
+    tag = "Auto-Backfill",
+    params(
+        ("account_id" = String, Path, description = "account_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/accounts/{account_id}/opening-balance"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn set_opening_balance(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7108,6 +8082,13 @@ pub async fn set_opening_balance(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:opening_balance:create"])),
+    path = "/api/finance/accounts/opening-balances/carry-forward",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/accounts/opening-balances/carry-forward"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn carry_forward_opening_balance(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7172,6 +8153,13 @@ pub async fn carry_forward_opening_balance(
 
 // ==================== RC4a 补齐: 交易对手财务信息 ====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/counterparty/customers",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/counterparty/customers"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_counterparty_customers(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7180,6 +8168,16 @@ pub async fn list_counterparty_customers(
     ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/counterparty/customers/{customer_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("customer_id" = String, Path, description = "customer_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/counterparty/customers/{customer_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_counterparty_customer(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7188,6 +8186,16 @@ pub async fn get_counterparty_customer(
     ApiResponse::success(serde_json::json!({"customer_id": customer_id}), "查询成功")
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:account:update"])),
+    path = "/api/finance/counterparty/customers/{customer_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("customer_id" = String, Path, description = "customer_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/counterparty/customers/{customer_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_counterparty_customer(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7200,6 +8208,13 @@ pub async fn update_counterparty_customer(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/counterparty/suppliers",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/counterparty/suppliers"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_counterparty_suppliers(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7208,6 +8223,16 @@ pub async fn list_counterparty_suppliers(
     ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:account:read"])),
+    path = "/api/finance/counterparty/suppliers/{supplier_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("supplier_id" = String, Path, description = "supplier_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/counterparty/suppliers/{supplier_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_counterparty_supplier(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7216,6 +8241,16 @@ pub async fn get_counterparty_supplier(
     ApiResponse::success(serde_json::json!({"supplier_id": supplier_id}), "查询成功")
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:account:update"])),
+    path = "/api/finance/counterparty/suppliers/{supplier_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("supplier_id" = String, Path, description = "supplier_id"),
+    ),
+    responses((status = 200, description = "put /api/finance/counterparty/suppliers/{supplier_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_counterparty_supplier(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -7262,6 +8297,22 @@ fn parse_expense_date(raw: &str) -> Option<DateTime<Utc>> {
         .map(|d| d.and_utc())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:expense_approval:read"])),
+    path = "/expense-approvals",
+    tag = "Expense Approval",
+    params(
+        ("page" = Option<i64>, Query, description = "页码"),
+        ("page_size" = Option<i64>, Query, description = "每页数量"),
+        ("search" = Option<String>, Query, description = "搜索关键词"),
+        ("status" = Option<String>, Query, description = "状态"),
+    ),
+    responses(
+        (status = 200, description = "获取费用审批列表成功", body = ApiResponse<serde_json::Value>),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn list_expense_approvals(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7290,10 +8341,11 @@ pub async fn list_expense_approvals(
         .get("search")
         .and_then(|v| v.as_str())
         .map(|s| format!("%{}%", s));
+    // B361：按状态过滤时必须带历史别名（`pending_approval` 旧数据），否则这些行列不出来。
     let status_filter: Vec<&'static str> = match params.get("status").and_then(|v| v.as_str()) {
-        None => ExpenseApprovalStatus::DB_VALUES.to_vec(),
+        None => ExpenseApprovalStatus::raw_values_for(&ExpenseApprovalStatus::DB_VALUES),
         Some(raw) => match ExpenseApprovalStatus::from_db_str(raw) {
-            Some(status) => vec![status.as_str()],
+            Some(status) => ExpenseApprovalStatus::raw_values_for(&[status.as_str()]),
             None => {
                 return ApiResponse::bad_request(
                     "status 仅支持 draft/pending/approved/rejected/reimbursed",
@@ -7356,7 +8408,7 @@ pub async fn list_expense_approvals(
                     "updated_at": row.try_get::<Option<chrono::DateTime<Utc>>, _>("updated_at").ok().flatten(),
                 })
             }).collect();
-            let total: i64 = sqlx::query_scalar(only_own_schema_query!(
+            let total: i64 = match sqlx::query_scalar(only_own_schema_query!(
                 "finance",
                 r#"SELECT COUNT(*) FROM finance.expense_approvals
                    WHERE deleted_at IS NULL AND tenant_id = $3::uuid
@@ -7368,7 +8420,13 @@ pub async fn list_expense_approvals(
             .bind(tenant_id)
             .fetch_one(&mut scope)
             .await
-            .unwrap_or(0);
+            {
+                Ok(v) => v,
+                Err(e) => {
+                    tracing::error!("[finance] 查询失败: {}", e);
+                    return crate::shared::err_resp(e);
+                }
+            };
             ApiResponse::success(
                 serde_json::json!({"items": items, "total": total, "page": page, "page_size": page_size}),
                 "查询成功",
@@ -7494,6 +8552,18 @@ pub async fn create_expense_approval(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:expense_approval:read"])),
+    path = "/expense-approvals/{id}",
+    tag = "Expense Approval",
+    params(("id" = String, Path, description = "费用审批ID")),
+    responses(
+        (status = 200, description = "获取费用审批成功", body = ApiResponse<serde_json::Value>),
+        (status = 404, description = "费用审批不存在"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn get_expense_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7577,6 +8647,19 @@ pub async fn get_expense_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["finance:expense_approval:update"])),
+    path = "/expense-approvals/{id}",
+    tag = "Expense Approval",
+    params(("id" = String, Path, description = "费用审批ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "更新费用审批成功", body = ApiResponse<serde_json::Value>),
+        (status = 409, description = "当前状态不允许该操作"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn update_expense_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7687,10 +8770,14 @@ pub async fn update_expense_approval(
             return ApiResponse::conflict("当前状态不允许该操作");
         }
     }
-    let allowed_from: Vec<&'static str> = match target_status {
-        Some(target) => target.allowed_from().to_vec(),
-        None => vec![current_status.as_str()],
-    };
+    // B361：历史别名（pending_approval）也要能被命中，否则旧行会卡在「状态不允许」。
+    let allowed_from_raw: Vec<&'static str> =
+        ExpenseApprovalStatus::raw_values_for(&match target_status {
+            Some(target) => target.allowed_from().to_vec(),
+            None => vec![current_status.as_str()],
+        });
+    let current_raw: Vec<&'static str> =
+        ExpenseApprovalStatus::raw_values_for(&[current_status.as_str()]);
     let status = target_status.map(ExpenseApprovalStatus::as_str);
 
     // 此前该 handler 是纯回显桩：返回 {id,data} 但不落库（GET 复核仍为 draft）。
@@ -7711,7 +8798,7 @@ pub async fn update_expense_approval(
                approver_name = COALESCE($13, approver_name),
                updated_at = NOW()
            WHERE id = $1 AND tenant_id = $16::uuid AND deleted_at IS NULL
-             AND status = ANY($14::text[]) AND status = $15
+             AND status = ANY($14::text[]) AND status = ANY($15::text[])
            RETURNING id, expense_no, employee_id, employee_name, department, expense_date,
                      expense_type, total_amount, status, description, approver_id, approver_name,
                      approval_note, created_at, updated_at"#
@@ -7729,8 +8816,8 @@ pub async fn update_expense_approval(
     .bind(req.approval_note)
     .bind(approver_id)
     .bind(req.approver_name)
-    .bind(&allowed_from)
-    .bind(current_status.as_str())
+    .bind(&allowed_from_raw)
+    .bind(&current_raw)
     .bind(tenant_id)
     .fetch_optional(&mut scope)
     .await;
@@ -7770,6 +8857,18 @@ pub async fn update_expense_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["finance:expense_approval:delete"])),
+    path = "/expense-approvals/{id}",
+    tag = "Expense Approval",
+    params(("id" = String, Path, description = "费用审批ID")),
+    responses(
+        (status = 200, description = "删除费用审批成功", body = ApiResponse<String>),
+        (status = 409, description = "费用审批不存在、已删除或状态不允许删除"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn delete_expense_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7811,7 +8910,9 @@ pub async fn delete_expense_approval(
              AND status = ANY($2::text[])"#
     ))
     .bind(id_uuid)
-    .bind(ExpenseApprovalStatus::DELETABLE.as_slice())
+    .bind(ExpenseApprovalStatus::raw_values_for(
+        &ExpenseApprovalStatus::DELETABLE,
+    ))
     .bind(tenant_id)
     .execute(&mut scope)
     .await;
@@ -7826,6 +8927,18 @@ pub async fn delete_expense_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:expense_approval:update"])),
+    path = "/expense-approvals/{id}/submit",
+    tag = "Expense Approval",
+    params(("id" = String, Path, description = "费用审批ID")),
+    responses(
+        (status = 200, description = "提交成功", body = ApiResponse<serde_json::Value>),
+        (status = 409, description = "当前状态不允许提交"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn submit_expense_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7847,6 +8960,18 @@ pub async fn submit_expense_approval(
 }
 
 // gate: admin-only
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:expense_approval:update"])),
+    path = "/expense-approvals/{id}/approve",
+    tag = "Expense Approval",
+    params(("id" = String, Path, description = "费用审批ID")),
+    responses(
+        (status = 200, description = "审批通过", body = ApiResponse<serde_json::Value>),
+        (status = 409, description = "当前状态不允许审批"),
+        (status = 500, description = "服务器内部错误"),
+    ),
+)]
 pub async fn approve_expense_approval(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -7976,11 +9101,11 @@ async fn transition_expense_approval(
                approval_note = COALESCE($5, approval_note),
                updated_at = NOW()
            WHERE id = $1 AND tenant_id = $6::uuid
-             AND status = $2::varchar AND deleted_at IS NULL
+             AND status = ANY($2::text[]) AND deleted_at IS NULL
            RETURNING status"#
     ))
     .bind(id_uuid)
-    .bind(from.as_str())
+    .bind(ExpenseApprovalStatus::raw_values_for(&[from.as_str()]))
     .bind(to.as_str())
     .bind(actor)
     .bind(note)
@@ -8004,6 +9129,13 @@ async fn transition_expense_approval(
 
 // ==================== RC4a 补齐: 报表基础 ====================
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/account-balance",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/account-balance"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_account_balance_report(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -8066,6 +9198,13 @@ pub async fn get_account_balance_report(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/account-ledger",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/account-ledger"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_account_ledger_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -8074,6 +9213,13 @@ pub async fn get_account_ledger_report(
     ApiResponse::success(serde_json::json!({"items": [], "total": 0}), "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/dimension-detail",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/dimension-detail"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_dimension_detail_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -8082,6 +9228,13 @@ pub async fn get_dimension_detail_report(
     ApiResponse::success(serde_json::json!({"items": []}), "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/balance-sheet/export",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/balance-sheet/export"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_balance_sheet_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -8118,6 +9271,13 @@ pub async fn export_income_statement_report(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/reports/cash-flow/export",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/reports/cash-flow/export"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_cash_flow_report(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -8159,48 +9319,98 @@ pub fn create_routes() -> Router<AppState> {
         .merge(event_routes::event_routes());
 
     // ===== 科目/总账/对家 域 =====
-    let account_routes = Router::new()
+    // B377：此前整个科目/期初域只挂 finance:account:read，只读角色可建/改/删会计科目、
+    // 建辅助核算、批量建子科目、期初余额建/改/删/批量导入/结转、改客户与供应商主数据。
+    // 按动作拆子 Router，各挂字典里真实存在的 finance:account:* 与 finance:opening_balance:*。
+    let account_read_routes = Router::new()
         .route("/dashboard", axum::routing::get(get_dashboard_handler))
-        .route(
-            "/accounts",
-            axum::routing::post(create_account).get(list_accounts),
-        )
+        .route("/accounts", axum::routing::get(list_accounts))
         .route(
             "/accounts/balances",
             axum::routing::get(get_account_balances),
         )
-        .route(
-            "/accounts/{account_id}",
-            axum::routing::get(get_account)
-                .put(update_account)
-                .delete(delete_account),
-        )
+        .route("/accounts/{account_id}", axum::routing::get(get_account))
         .route(
             "/accounts/code/{code}",
             axum::routing::get(get_account_by_code),
         )
-        .route(
-            "/aux-accounts",
-            axum::routing::post(create_aux_account).get(list_aux_accounts),
-        )
+        .route("/aux-accounts", axum::routing::get(list_aux_accounts))
         .route("/accounts/tree", axum::routing::get(get_account_tree))
+        .route(
+            "/counterparty/customers",
+            axum::routing::get(list_counterparty_customers),
+        )
+        .route(
+            "/counterparty/customers/{customer_id}",
+            axum::routing::get(get_counterparty_customer),
+        )
+        .route(
+            "/counterparty/suppliers",
+            axum::routing::get(list_counterparty_suppliers),
+        )
+        .route(
+            "/counterparty/suppliers/{supplier_id}",
+            axum::routing::get(get_counterparty_supplier),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:account:read",
+        )));
+
+    let account_create_routes = Router::new()
+        .route("/accounts", axum::routing::post(create_account))
+        .route("/aux-accounts", axum::routing::post(create_aux_account))
         .route(
             "/accounts/{account_id}/children-batch",
             axum::routing::post(batch_create_account_children),
         )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:account:create",
+        )));
+
+    let account_update_routes = Router::new()
+        .route("/accounts/{account_id}", axum::routing::put(update_account))
+        .route(
+            "/counterparty/customers/{customer_id}",
+            axum::routing::put(update_counterparty_customer),
+        )
+        .route(
+            "/counterparty/suppliers/{supplier_id}",
+            axum::routing::put(update_counterparty_supplier),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:account:update",
+        )));
+
+    let account_delete_routes = Router::new()
+        .route(
+            "/accounts/{account_id}",
+            axum::routing::delete(delete_account),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:account:delete",
+        )));
+
+    let opening_balance_read_routes = Router::new()
         .route(
             "/accounts/opening-balances",
-            axum::routing::get(get_opening_balances).post(create_opening_balances),
+            axum::routing::get(get_opening_balances),
+        )
+        .route(
+            "/accounts/opening-balances/{id}",
+            axum::routing::get(get_opening_balance),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:opening_balance:read",
+        )));
+
+    let opening_balance_create_routes = Router::new()
+        .route(
+            "/accounts/opening-balances",
+            axum::routing::post(create_opening_balances),
         )
         .route(
             "/accounts/opening-balances/batch",
             axum::routing::post(import_opening_balances),
-        )
-        .route(
-            "/accounts/opening-balances/{id}",
-            axum::routing::get(get_opening_balance)
-                .put(update_opening_balance)
-                .delete(delete_opening_balance),
         )
         .route(
             "/accounts/{account_id}/opening-balance",
@@ -8210,25 +9420,37 @@ pub fn create_routes() -> Router<AppState> {
             "/accounts/opening-balances/carry-forward",
             axum::routing::post(carry_forward_opening_balance),
         )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:opening_balance:create",
+        )));
+
+    let opening_balance_update_routes = Router::new()
         .route(
-            "/counterparty/customers",
-            axum::routing::get(list_counterparty_customers),
-        )
-        .route(
-            "/counterparty/customers/{customer_id}",
-            axum::routing::get(get_counterparty_customer).put(update_counterparty_customer),
-        )
-        .route(
-            "/counterparty/suppliers",
-            axum::routing::get(list_counterparty_suppliers),
-        )
-        .route(
-            "/counterparty/suppliers/{supplier_id}",
-            axum::routing::get(get_counterparty_supplier).put(update_counterparty_supplier),
+            "/accounts/opening-balances/{id}",
+            axum::routing::put(update_opening_balance),
         )
         .layer(axum::middleware::from_fn(require_permission(
-            "finance:account:read",
+            "finance:opening_balance:update",
         )));
+
+    let opening_balance_delete_routes = Router::new()
+        .route(
+            "/accounts/opening-balances/{id}",
+            axum::routing::delete(delete_opening_balance),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:opening_balance:delete",
+        )));
+
+    let account_routes = Router::new()
+        .merge(account_read_routes)
+        .merge(account_create_routes)
+        .merge(account_update_routes)
+        .merge(account_delete_routes)
+        .merge(opening_balance_read_routes)
+        .merge(opening_balance_create_routes)
+        .merge(opening_balance_update_routes)
+        .merge(opening_balance_delete_routes);
 
     // ===== 凭证/模板/生成/U8导入 域 =====
     // B343: 凭证域按读/创建/更新/删除拆成四个子 Router，各自挂对应权限码。
@@ -8488,7 +9710,10 @@ pub fn create_routes() -> Router<AppState> {
     let voucher_routes = voucher_read_routes.merge(voucher_write_routes);
 
     // ===== 报表/总账/期间 域 =====
-    let report_routes = Router::new()
+    // B377：此前报表/期间域只挂 finance:report:read，只读角色可年结、开账期、关账期、
+    // 结转损益。报表全 GET 留 read 块；期间写动作（年结/开/关/结转）统一挂
+    // finance:period:write（字典已有该码）。
+    let report_read_routes = Router::new()
         .route("/ledger", axum::routing::get(get_ledger))
         .route("/aux-ledger", axum::routing::get(get_aux_ledger))
         .route("/aux-balance", axum::routing::get(get_aux_balance))
@@ -8505,27 +9730,8 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::get(get_income_statement),
         )
         .route("/cash-flow/{period}", axum::routing::get(get_cash_flow))
-        .route("/year-end-close", axum::routing::post(year_end_close))
         .route("/period/current", axum::routing::get(get_current_period))
         .route("/periods", axum::routing::get(list_periods))
-        .route("/periods/open", axum::routing::post(open_period_v2))
-        .route("/periods/close", axum::routing::post(close_period_v2))
-        .route(
-            "/periods/close-income",
-            axum::routing::post(close_income_period),
-        )
-        .route(
-            "/periods/year-end-close",
-            axum::routing::post(year_end_close_v2),
-        )
-        .route(
-            "/periods/{year}/{month}/open",
-            axum::routing::post(open_period),
-        )
-        .route(
-            "/periods/{year}/{month}/close",
-            axum::routing::post(close_period),
-        )
         .route(
             "/reports/account-balance",
             axum::routing::get(get_account_balance_report),
@@ -8554,17 +9760,79 @@ pub fn create_routes() -> Router<AppState> {
             "finance:report:read",
         )));
 
-    // ===== 付款/付款记录 域 =====
-    let payment_routes = Router::new()
+    let period_write_routes = Router::new()
+        .route("/year-end-close", axum::routing::post(year_end_close))
+        .route("/periods/open", axum::routing::post(open_period_v2))
+        .route("/periods/close", axum::routing::post(close_period_v2))
         .route(
-            "/payments",
-            axum::routing::post(create_payment_handler).get(list_payments_handler),
+            "/periods/close-income",
+            axum::routing::post(close_income_period),
         )
         .route(
+            "/periods/year-end-close",
+            axum::routing::post(year_end_close_v2),
+        )
+        .route(
+            "/periods/{year}/{month}/open",
+            axum::routing::post(open_period),
+        )
+        .route(
+            "/periods/{year}/{month}/close",
+            axum::routing::post(close_period),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:period:write",
+        )));
+
+    let report_routes = Router::new()
+        .merge(report_read_routes)
+        .merge(period_write_routes);
+
+    // ===== 付款/付款记录 域 =====
+    // B376：此前整个付款域只挂 finance:payment:read，只读角色可建/改/删付款单、
+    // 提交/审批/驳回/执行付款、核销、批量核销。按动作拆子 Router，各挂字典里真实存在的
+    // finance:payment:{create,update,delete}；导出属批量取数，沿用既有 admin 意图
+    // （require_module_write("finance") = finance:admin）。
+    let payment_read_routes = Router::new()
+        .route("/payments", axum::routing::get(list_payments_handler))
+        .route(
             "/payments/{payment_id}",
-            axum::routing::get(get_payment_handler)
-                .put(update_payment_handler)
-                .delete(delete_payment_handler),
+            axum::routing::get(get_payment_handler),
+        )
+        .route(
+            "/payment-records",
+            axum::routing::get(list_payment_records_handler),
+        )
+        .route(
+            "/ap/payments",
+            axum::routing::get(list_payment_records_handler),
+        )
+        .route(
+            "/payment-records/{payment_id}",
+            axum::routing::get(get_payment_record_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:payment:read",
+        )));
+
+    let payment_create_routes = Router::new()
+        .route("/payments", axum::routing::post(create_payment_handler))
+        .route(
+            "/payment-records",
+            axum::routing::post(create_payment_record_handler),
+        )
+        .route(
+            "/ap/payments",
+            axum::routing::post(create_payment_record_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:payment:create",
+        )));
+
+    let payment_update_routes = Router::new()
+        .route(
+            "/payments/{payment_id}",
+            axum::routing::put(update_payment_handler),
         )
         .route(
             "/payments/{payment_id}/submit",
@@ -8587,18 +9855,6 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::post(write_off_payment_item_handler),
         )
         .route(
-            "/payments/export",
-            axum::routing::post(export_payments_handler),
-        )
-        .route(
-            "/payment-records",
-            axum::routing::get(list_payment_records_handler).post(create_payment_record_handler),
-        )
-        .route(
-            "/ap/payments",
-            axum::routing::get(list_payment_records_handler).post(create_payment_record_handler),
-        )
-        .route(
             "/ap/payments/{payment_id}/approve",
             axum::routing::post(approve_payment_record_handler),
         )
@@ -8608,9 +9864,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/payment-records/{payment_id}",
-            axum::routing::get(get_payment_record_handler)
-                .put(update_payment_record_handler)
-                .delete(delete_payment_record_handler),
+            axum::routing::put(update_payment_record_handler),
         )
         .route(
             "/payment-records/write-off",
@@ -8621,8 +9875,37 @@ pub fn create_routes() -> Router<AppState> {
             axum::routing::post(batch_write_off_payments_handler),
         )
         .layer(axum::middleware::from_fn(require_permission(
-            "finance:payment:read",
+            "finance:payment:update",
         )));
+
+    let payment_delete_routes = Router::new()
+        .route(
+            "/payments/{payment_id}",
+            axum::routing::delete(delete_payment_handler),
+        )
+        .route(
+            "/payment-records/{payment_id}",
+            axum::routing::delete(delete_payment_record_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:payment:delete",
+        )));
+
+    let payment_admin_routes = Router::new()
+        .route(
+            "/payments/export",
+            axum::routing::post(export_payments_handler),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_module_write("finance"),
+        ));
+
+    let payment_routes = Router::new()
+        .merge(payment_read_routes)
+        .merge(payment_create_routes)
+        .merge(payment_update_routes)
+        .merge(payment_delete_routes)
+        .merge(payment_admin_routes);
 
     // ===== 审批配置/费用审批 域 =====
     // B349：此前整个域只挂 finance:expense_approval:read，只读角色可建/改/删审批配置、
@@ -8743,44 +10026,26 @@ pub fn create_routes() -> Router<AppState> {
         .merge(expense_approval_write_routes);
 
     // ===== 应收/应付/收款/账龄 域 =====
-    let ar_ap_routes = Router::new()
+    // B376：应收/应付域同样只挂 finance:receivable:read，只读角色可建收款单、改/删收款单、
+    // 核销、批量核销、批量建应收/应付。收款单读写挂 finance:receivable:{create,update,delete}；
+    // 批量建应付无 finance:payable:* 字典条目，用 finance:receivable_payable:create。
+    let ar_ap_read_routes = Router::new()
         .route(
             "/receivables/aging",
             axum::routing::get(get_receivable_aging_handler),
         )
         .route(
-            "/receivables/batch",
-            axum::routing::post(batch_create_receivables_handler),
-        )
-        .route(
             "/payables/aging",
             axum::routing::get(get_payable_aging_handler),
         )
-        .route(
-            "/payables/batch",
-            axum::routing::post(batch_create_payables_handler),
-        )
-        .route(
-            "/collections",
-            axum::routing::get(list_collections_handler).post(create_collection_handler),
-        )
+        .route("/collections", axum::routing::get(list_collections_handler))
         .route(
             "/collections/{collection_id}",
-            axum::routing::get(get_collection_handler)
-                .put(update_collection_handler)
-                .delete(delete_collection_handler),
-        )
-        .route(
-            "/collections/write-off",
-            axum::routing::post(write_off_collection_handler),
-        )
-        .route(
-            "/collections/batch-write-off",
-            axum::routing::post(batch_write_off_collections_handler),
+            axum::routing::get(get_collection_handler),
         )
         .route(
             "/ar/collections",
-            axum::routing::get(list_collections_handler).post(create_collection_handler),
+            axum::routing::get(list_collections_handler),
         )
         .route("/ar/aging", axum::routing::get(get_ar_aging))
         .route("/ap/aging", axum::routing::get(get_ap_aging))
@@ -8804,6 +10069,65 @@ pub fn create_routes() -> Router<AppState> {
         .layer(axum::middleware::from_fn(require_permission(
             "finance:receivable:read",
         )));
+
+    let ar_ap_create_routes = Router::new()
+        .route(
+            "/collections",
+            axum::routing::post(create_collection_handler),
+        )
+        .route(
+            "/ar/collections",
+            axum::routing::post(create_collection_handler),
+        )
+        .route(
+            "/receivables/batch",
+            axum::routing::post(batch_create_receivables_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:receivable:create",
+        )));
+
+    let ar_ap_batch_payable_routes = Router::new()
+        .route(
+            "/payables/batch",
+            axum::routing::post(batch_create_payables_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:receivable_payable:create",
+        )));
+
+    let ar_ap_update_routes = Router::new()
+        .route(
+            "/collections/{collection_id}",
+            axum::routing::put(update_collection_handler),
+        )
+        .route(
+            "/collections/write-off",
+            axum::routing::post(write_off_collection_handler),
+        )
+        .route(
+            "/collections/batch-write-off",
+            axum::routing::post(batch_write_off_collections_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:receivable:update",
+        )));
+
+    let ar_ap_delete_routes = Router::new()
+        .route(
+            "/collections/{collection_id}",
+            axum::routing::delete(delete_collection_handler),
+        )
+        .layer(axum::middleware::from_fn(require_permission(
+            "finance:receivable:delete",
+        )));
+
+    let ar_ap_routes = Router::new()
+        .merge(ar_ap_read_routes)
+        .merge(ar_ap_create_routes)
+        .merge(ar_ap_batch_payable_routes)
+        .merge(ar_ap_update_routes)
+        .merge(ar_ap_delete_routes);
 
     Router::new()
         .merge(submodules)
@@ -8856,5 +10180,37 @@ mod voucher_route_perm_tests {
     #[test]
     fn approval_routes_merge_without_panic() {
         let _router = create_routes();
+    }
+}
+
+#[cfg(test)]
+mod query_error_ratchet {
+    /// 本文件里的统计/存在性查询曾用 `.await.unwrap_or(0)` 吞错：
+    /// `get_next_voucher_no` 查询失败会返回 `000001`（与既有凭证号撞号），
+    /// 模板存在性检查失败会被当成「模板不存在」404，列表 COUNT 失败会给出 `total: 0` 但 items 非空。
+    /// 此棘轮要求本文件不再出现「`.await` 后直接取默认值」。
+    #[test]
+    fn finance_module_handlers_do_not_swallow_query_errors() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/modules/mod.rs");
+        let src = std::fs::read_to_string(&path).expect("读取 modules/mod.rs 失败");
+        // 只扫到本测试模块之前：测试代码自身包含 ".unwrap_or" 字样，不能自匹配
+        let scan_end = src.find("mod query_error_ratchet").unwrap_or(src.len());
+        let src = &src[..scan_end];
+        let bytes = src.as_bytes();
+        for (idx, _) in src.match_indices(".unwrap_or") {
+            let window = String::from_utf8_lossy(&bytes[idx.saturating_sub(60)..idx]);
+            // 只判「.await 之后仅剩空白就直接取默认值」，避免误伤 `while let Ok(..) = x.await { ... .unwrap_or(..) }`
+            let swallows = match window.rfind(".await") {
+                Some(pos) => window[pos + ".await".len()..].trim().is_empty(),
+                None => false,
+            };
+            assert!(
+                !swallows,
+                "modules/mod.rs 里又出现「查询失败即取默认值」：\n{}",
+                String::from_utf8_lossy(
+                    &bytes[idx.saturating_sub(120)..(idx + 40).min(bytes.len())]
+                )
+            );
+        }
     }
 }

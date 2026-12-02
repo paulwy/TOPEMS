@@ -153,6 +153,13 @@ pub async fn list_labor_efficiency(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["wms:read"])),
+    get,
+    path = "/labor/efficiency/{userId}",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn user_labor_efficiency(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -590,6 +597,17 @@ pub async fn list_labor_shifts(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["wms:write"])),
+    path = "/labor/shifts",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "缺少有效租户"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "labor"
+)]
 pub async fn create_labor_shift(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

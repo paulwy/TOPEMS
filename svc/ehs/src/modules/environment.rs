@@ -17,10 +17,13 @@ use crate::shared::permission::{dual_scope, open_read_scope, open_write_scope};
 use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
-        .route("/environment", get(list_records).post(create_record))
+        .route(
+            "/environment",
+            get(list_environment_overview).post(create_record),
+        )
         .route(
             "/environment/monitors",
-            get(list_records).post(create_record),
+            get(list_environment_monitors).post(create_record),
         )
         .route(
             "/environment/monitors/{id}",
@@ -58,6 +61,38 @@ pub struct EnvironmentMonitor {
     pub created_by: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
+}
+
+/// GET /environment —— 前端环境监测总览入口（与 /environment/records 同源，返回监测点全量）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_environment_overview(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<EnvironmentMonitor>> {
+    list_records(State(state), Extension(claims), headers).await
+}
+
+/// GET /environment/monitors —— 前端监测点列表入口（与 /environment/records 同源）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment/monitors",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_environment_monitors(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+) -> ApiResponse<Vec<EnvironmentMonitor>> {
+    list_records(State(state), Extension(claims), headers).await
 }
 
 #[utoipa::path(
@@ -217,11 +252,11 @@ pub async fn create_record(
                 uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
             )
         });
-    let name = req
-        .get("name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("未命名监测点")
-        .to_string();
+    // name 必填：此前空体 {} 也会落一条「未命名监测点」脏记录（生产探测已产生多条）。
+    let name = match req.get("name").and_then(|v| v.as_str()) {
+        Some(n) if !n.trim().is_empty() => n.trim().to_string(),
+        _ => return ApiResponse::bad_request("监测点名称不能为空"),
+    };
     let monitor_type = req
         .get("monitor_type")
         .and_then(|v| v.as_str())
@@ -280,6 +315,11 @@ pub async fn create_record(
     .execute(&mut scope)
     .await;
     if let Err(e) = res {
+        if let sqlx::Error::Database(ref dbe) = e {
+            if dbe.constraint() == Some("qa_ehs_environment_monitors_monitor_no_key") {
+                return ApiResponse::bad_request("监测点编号已存在，请更换后重试");
+            }
+        }
         tracing::error!("Failed to insert environment monitor: {}", e);
         return ApiResponse::server_error("环境监测点创建失败");
     }
@@ -309,6 +349,13 @@ pub async fn create_record(
     )
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:read"])),
+    get,
+    path = "/environment/monitors/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_record(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -405,6 +452,14 @@ pub async fn get_record(
     }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    put,
+    path = "/environment/monitors/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_record(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -552,6 +607,14 @@ pub async fn update_record(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    delete,
+    path = "/environment/monitors/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_record(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

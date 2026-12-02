@@ -21,7 +21,14 @@ use crate::shared::AppState;
 pub fn create_routes() -> Router<AppState> {
     Router::new()
         .route("/emergency-plans", get(list_plans).post(create_plan))
-        .route("/emergency-plans/categories", get(list_plan_categories))
+        .route(
+            "/emergency-plans/categories",
+            get(list_plan_categories).post(create_plan_category),
+        )
+        .route(
+            "/emergency-plans/categories/{id}",
+            put(update_plan_category).delete(delete_plan_category),
+        )
         .route(
             "/emergency-plans/{id}/versions",
             get(list_plan_versions).post(create_new_version),
@@ -727,10 +734,31 @@ pub async fn create_new_version(
         }
     };
     let tenant_id = tenant;
+    // 预案必须是本租户真实存在的记录：之前空体打到随机 plan_id 直接撞外键 → 500。
+    let plan_exists = sqlx::query_scalar::<_, i64>(
+        "SELECT 1::int8 FROM ehs.qa_ehs_emergency_plans WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL",
+    )
+    .bind(&id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match plan_exists {
+        Ok(Some(_)) => {}
+        Ok(None) => return ApiResponse::not_found("应急预案不存在"),
+        Err(e) => {
+            tracing::error!("create_new_version 校验预案失败: {}", e);
+            return ApiResponse::server_error("创建预案版本失败");
+        }
+    }
+    // 版本必须有变更说明，空体不应产生一条空白版本。
     let change_description = req
         .get("change_description")
         .and_then(|v| v.as_str())
-        .map(|s| s.to_string());
+        .filter(|v| !v.trim().is_empty())
+        .map(|s| s.trim().to_string());
+    let Some(change_description) = change_description else {
+        return ApiResponse::bad_request("change_description（变更说明）不能为空");
+    };
     let content = req
         .get("content")
         .and_then(|v| v.as_str())
@@ -767,13 +795,74 @@ pub async fn create_new_version(
     responses((status = 200, description = "OK")),
 )]
 pub async fn list_plan_categories(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
 ) -> ApiResponse<Vec<serde_json::Value>> {
-    // 预案分类无持久化字典表，声明式 501。
-    tracing::warn!("Emergency plan categories data source not yet enabled");
-    ApiResponse::not_implemented("预案分类数据源尚未启用")
+    crate::shared::dict::list(
+        &state,
+        &claims,
+        crate::shared::dict::PLAN_CATEGORIES,
+        "ehs.emergency_plan.list_plan_categories",
+    )
+    .await
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/emergency-plans/categories",
+    tag = "ehs",
+    request_body = crate::shared::dict::CreateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_plan_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    Json(req): Json<crate::shared::dict::CreateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::create(&state, &claims, crate::shared::dict::PLAN_CATEGORIES, req).await
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/emergency-plans/categories/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "分类ID")),
+    request_body = crate::shared::dict::UpdateDictItemRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_plan_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<crate::shared::dict::UpdateDictItemRequest>,
+) -> ApiResponse<serde_json::Value> {
+    crate::shared::dict::update(
+        &state,
+        &claims,
+        crate::shared::dict::PLAN_CATEGORIES,
+        &id,
+        req,
+    )
+    .await
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/emergency-plans/categories/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "分类ID")),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_plan_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    crate::shared::dict::delete(&state, &claims, crate::shared::dict::PLAN_CATEGORIES, &id).await
 }
 
 /// qa_ehs_emergency_plans 行 → EmergencyPlan（serde rename 输出前端契约键）

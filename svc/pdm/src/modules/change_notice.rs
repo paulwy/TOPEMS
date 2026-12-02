@@ -273,7 +273,7 @@ pub async fn create_change_notice(
         INSERT INTO pdm.pdm_change_notices (
             id, tenant_id, ecn_no, title, description, change_type, affected_items,
             reason, priority, status, initiator, effective_date, created_at, updated_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::timestamptz, $13, $14)
         RETURNING id, tenant_id, ecn_no, title, description, change_type, affected_items,
                   reason, priority, status, initiator, approver, approved_at,
                   effective_date, created_at, updated_at
@@ -491,7 +491,7 @@ pub async fn update_change_notice(
         UPDATE pdm.pdm_change_notices SET
             title = $2, description = $3, change_type = $4, affected_items = $5,
             reason = $6, priority = $7, status = $8, approver = $9,
-            approved_at = $10, effective_date = $11, updated_at = $12
+            approved_at = $10::timestamptz, effective_date = $11::timestamptz, updated_at = $12
         WHERE id = $1 AND tenant_id = $13
         RETURNING id, tenant_id, ecn_no, title, description, change_type, affected_items,
                   reason, priority, status, initiator, approver, approved_at,

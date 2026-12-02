@@ -591,6 +591,81 @@ impl TicketSlaService {
         Ok(policies)
     }
 
+    /// 取当前租户的默认 SLA 策略（is_default 且启用，多条取最新）
+    pub async fn get_default_policy(
+        &self,
+        locale: &str,
+        txn_arc: &RlsTxnCell,
+    ) -> Result<Option<TicketSlaPolicy>, sqlx::Error> {
+        let mut guard = txn_arc.lock().await;
+        let Some(txn) = guard.as_mut() else {
+            return Err(sqlx::Error::Protocol("RLS 事务缺失：请求事务未注入".into()));
+        };
+        let mut scope = self.db.scope_with(txn).await?;
+        let policy = sqlx::query_as::<_, TicketSlaPolicy>(
+            r#"
+            SELECT id, tenant_id,
+              CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+              description, ticket_type, severity, response_hours, resolution_hours,
+              escalation_levels, escalation_hours_1, escalation_hours_2, escalation_hours_3,
+              working_hours_only, business_hours_start, business_hours_end, weekend_excluded,
+              is_default, is_active, created_at, updated_at
+            FROM ticket.core_ticket_sla_policies
+            WHERE deleted_at IS NULL AND is_default = TRUE AND is_active = TRUE
+            ORDER BY created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(locale)
+        .fetch_optional(&mut scope)
+        .await?;
+
+        scope.commit().await?;
+        Ok(policy)
+    }
+
+    /// 按工单类型 + 严重度匹配 SLA 策略：先精确匹配，再退化为类型匹配、最后回落到默认策略
+    pub async fn match_policy_for_criteria(
+        &self,
+        ticket_type: Option<&str>,
+        severity: Option<&str>,
+        locale: &str,
+        txn_arc: &RlsTxnCell,
+    ) -> Result<Option<TicketSlaPolicy>, sqlx::Error> {
+        let mut guard = txn_arc.lock().await;
+        let Some(txn) = guard.as_mut() else {
+            return Err(sqlx::Error::Protocol("RLS 事务缺失：请求事务未注入".into()));
+        };
+        let mut scope = self.db.scope_with(txn).await?;
+        let policy = sqlx::query_as::<_, TicketSlaPolicy>(
+            r#"
+            SELECT id, tenant_id,
+              CASE WHEN $3 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+              description, ticket_type, severity, response_hours, resolution_hours,
+              escalation_levels, escalation_hours_1, escalation_hours_2, escalation_hours_3,
+              working_hours_only, business_hours_start, business_hours_end, weekend_excluded,
+              is_default, is_active, created_at, updated_at
+            FROM ticket.core_ticket_sla_policies
+            WHERE deleted_at IS NULL AND is_active = TRUE
+              AND ($1::text IS NULL OR ticket_type IS NULL OR ticket_type = $1)
+              AND ($2::text IS NULL OR severity IS NULL OR severity = $2)
+            ORDER BY (ticket_type IS NOT NULL) DESC,
+                     (severity IS NOT NULL) DESC,
+                     is_default DESC,
+                     created_at DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(ticket_type)
+        .bind(severity)
+        .bind(locale)
+        .fetch_optional(&mut scope)
+        .await?;
+
+        scope.commit().await?;
+        Ok(policy)
+    }
+
     pub async fn update_policy(
         &self,
         tenant_id: Uuid,

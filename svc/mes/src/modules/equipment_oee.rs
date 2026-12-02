@@ -43,6 +43,13 @@ pub fn create_routes() -> Router<AppState> {
 }
 
 /// S2：效率分析详情——按设备 ID 查 OEE 记录返回（非空）
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/equipment-oee/{equipment_id}/efficiency/{rid}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 async fn stub_efficiency_detail(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1300,6 +1307,22 @@ pub async fn get_equipment_efficiency_analysis(
         }
     };
 
+    // OEE 分级阈值取「设备阈值」设置（未配置回落 75% / 60%）
+    let thresholds = crate::modules::module_settings::load(
+        &mut scope,
+        get_tenant_id(&claims),
+        "equipment_threshold",
+    )
+    .await;
+    let warning = crate::modules::module_settings::get_f64(&thresholds, "oee_warning_threshold")
+        .filter(|v| (0.0..=100.0).contains(v))
+        .unwrap_or(75.0)
+        / 100.0;
+    let critical = crate::modules::module_settings::get_f64(&thresholds, "oee_critical_threshold")
+        .filter(|v| (0.0..=100.0).contains(v))
+        .unwrap_or(60.0)
+        / 100.0;
+
     let analysis_list: Vec<EquipmentEfficiencyAnalysis> = equipments
         .into_iter()
         .enumerate()
@@ -1307,9 +1330,9 @@ pub async fn get_equipment_efficiency_analysis(
             let oee_val = r.oee.unwrap_or(0.0);
             let status = if oee_val >= 0.85 {
                 "excellent".to_string()
-            } else if oee_val >= 0.70 {
+            } else if oee_val >= warning {
                 "good".to_string()
-            } else if oee_val >= 0.50 {
+            } else if oee_val >= critical {
                 "fair".to_string()
             } else {
                 "poor".to_string()

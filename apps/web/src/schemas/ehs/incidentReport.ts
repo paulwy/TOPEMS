@@ -79,6 +79,8 @@ export const incidentReportSchema: EntitySchema = {
       label: i18n.t('ehs.incident_report.k16'),
       type: 'text',
       showInList: false,
+      // 批 11：后端 ehs 事故/预案表无 department_id 列（写入被丢弃），表单不再采集
+      hideInForm: true,
     },
     {
       name: 'reporter',
@@ -175,7 +177,7 @@ export const incidentReportSchema: EntitySchema = {
     },
     {
       title: i18n.t('ehs.incident_report.k44'),
-      fields: ['location', 'department_id', 'reporter', 'report_date'],
+      fields: ['location', 'reporter', 'report_date'],
     },
     {
       title: i18n.t('ehs.incident_report.k45'),

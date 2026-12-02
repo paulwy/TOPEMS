@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# 插队巡检（建议 30 分钟一次）：migration-order + status-vocab + 远端未合并插队扫描
+# ---------------------------------------------------------------------------
+# 背景：同事本地账本 max 落后是常态，2026-12-01 一天内出现 8 批插队迁移，
+# 共同缺陷是「只有 ENABLE RLS + policy，缺 FORCE + topems_app 授权」。
+# 看板绿灯有时效：它复跑的是那一刻的工作区，同事一 push，绿就变红。
+#
+# 判据（任一命中即 RED）：
+#   1. check-migration-order.py 非 0（本地磁盘上有 < 账本 max 且未应用的版本）
+#   2. audit-status-vocabulary.mjs --gate 非 0（出现未登记状态字面量）
+#   3. origin/main 上有、账本里没有、且版本号 < 账本 max（已进远端仓库的插队，
+#      本地还没 pull 也能发现）
+#
+# 输出契约（给定时任务的 AI 读）：
+#   绿：PATROL_RESULT=GREEN <摘要>，退出码 0
+#   红：PATROL_RESULT=RED，随后每个红因一行 `REASON: ...`，退出码 1
+#   错：PATROL_RESULT=ERROR，随后 `REASON: DB-UNREACHABLE ...`，退出码 3
+#       —— 库连不上 / 正在启动不是迁移插队，不得记成 RED
+#       （2026-12-02 22:49 Postgres 重启撞上巡检窗口，误报过一次 MIG-ORDER RED）
+#
+# 用法：bash scripts/ci/patrol-migration-drift.sh [--no-fetch]
+set -uo pipefail
+
+cd "$(dirname "$0")/../.." || exit 2
+DSN="${TOPEMS_AUDIT_DSN:-dbname=topems_prod}"
+NO_FETCH=0
+[ "${1:-}" = "--no-fetch" ] && NO_FETCH=1
+
+REASONS=""
+add_reason() { REASONS="${REASONS}REASON: $1
+"; }
+
+CONN_ERR=""
+add_conn_err() { CONN_ERR="${CONN_ERR}REASON: DB-UNREACHABLE $1
+"; }
+# psql 输出命中这些就是在说"库不可达"，不是判据命中
+looks_like_conn_err() {
+  printf '%s' "$1" | grep -qiE 'could not connect|connection to server|the database system is (starting up|shutting down)|FATAL:|No such file or directory.*PGSQL|Connection refused|timeout expired'
+}
+
+# ---------- 0. 账本预检（连不上 ≠ 迁移插队；PG 重启撞窗口时退避重试） ----------
+export PGCONNECT_TIMEOUT="${PGCONNECT_TIMEOUT:-5}"
+LEDGER_MAX=""
+DB_ERR=""
+for attempt in 1 2 3 4; do
+  DB_OUT="$(psql "$DSN" -tAc "select coalesce(max(version),0) from public._sqlx_migrations" 2>&1)"
+  if [ $? -eq 0 ]; then
+    LEDGER_MAX="$(printf '%s' "$DB_OUT" | tr -d ' ')"
+    break
+  fi
+  DB_ERR="$(printf '%s' "$DB_OUT" | tr '\n' ' ' | cut -c1-300)"
+  [ "$attempt" -lt 4 ] && sleep $(( attempt * 3 ))
+done
+if [ -z "$LEDGER_MAX" ]; then
+  TS="$(date '+%Y-%m-%d %H:%M:%S')"
+  echo "PATROL_RESULT=ERROR at $TS | db=unreachable ledger_max=? remote=? status_vocab=? migration_order=?"
+  add_conn_err "账本查询失败（退避重试 4 次仍失败）：${DB_ERR:-psql 无输出}"
+  printf '%s' "$CONN_ERR"
+  echo "HINT: 这不是迁移插队。先确认 Postgres 是否在运行或重启中（pg_isready、brew services list | grep postgres），库恢复后重跑本脚本"
+  exit 3
+fi
+
+# ---------- 1. 本地迁移版本顺序 ----------
+MO_OUT="$(TOPEMS_AUDIT_DSN="$DSN" python3 scripts/ci/check-migration-order.py 2>&1)"
+MO_RC=$?
+if [ "$MO_RC" -ne 0 ]; then
+  if looks_like_conn_err "$MO_OUT"; then
+    add_conn_err "check-migration-order.py 连库失败：$(printf '%s\n' "$MO_OUT" | grep -iE 'could not connect|connection to server|FATAL|starting up|Connection refused|timeout' | head -1 | sed 's/^[[:space:]]*//')"
+  else
+    HITS="$(printf '%s\n' "$MO_OUT" | grep -vE '^(说明|修法)(（[^）]*）)?：' | grep -v '^$' | head -6)"
+    if [ -n "$HITS" ]; then
+      while IFS= read -r line; do add_reason "MIG-ORDER $(printf '%s' "$line" | sed 's/^[[:space:]]*//')"; done <<< "$HITS"
+    else
+      add_reason "MIG-ORDER rc=$MO_RC（跑 check-migration-order.py 看详情）"
+    fi
+  fi
+fi
+
+# ---------- 2. 状态词表 ----------
+SV_OUT="$(node scripts/audit-status-vocabulary.mjs --gate 2>&1)"
+SV_RC=$?
+if [ "$SV_RC" -ne 0 ]; then
+  HITS="$(printf '%s\n' "$SV_OUT" | grep -E '未登记状态字面量|^ *\+ ' | head -8)"
+  if [ -n "$HITS" ]; then
+    while IFS= read -r line; do add_reason "STATUS-VOCAB $(printf '%s' "$line" | sed 's/^[[:space:]]*//')"; done <<< "$HITS"
+  else
+    add_reason "STATUS-VOCAB rc=$SV_RC（跑 audit-status-vocabulary.mjs --gate 看详情）"
+  fi
+fi
+
+# ---------- 3. 远端未合并插队 ----------
+REMOTE_CHECK="skipped"
+if [ "$NO_FETCH" -eq 0 ]; then
+  if git fetch --quiet origin main 2>/dev/null; then REMOTE_CHECK="ok"; else REMOTE_CHECK="fetch-failed"; fi
+fi
+
+LEDGER_ALL=""
+if [ "$REMOTE_CHECK" = "ok" ]; then
+  LEDGER_ALL_OUT="$(psql "$DSN" -tAc "select version::text from public._sqlx_migrations" 2>&1)"
+  if [ $? -ne 0 ] || looks_like_conn_err "$LEDGER_ALL_OUT"; then
+    add_conn_err "远端比对时账本查询失败：$(printf '%s' "$LEDGER_ALL_OUT" | tr '\n' ' ' | cut -c1-300)"
+  else
+    LEDGER_ALL="$(printf '%s\n' "$LEDGER_ALL_OUT" | sort -u)"
+    [ -z "$LEDGER_ALL" ] && add_reason "LEDGER-EMPTY public._sqlx_migrations 无记录，远端比对无法进行"
+  fi
+fi
+
+if [ -n "$LEDGER_MAX" ] && [ "$REMOTE_CHECK" = "ok" ] && [ -n "$LEDGER_ALL" ]; then
+  REMOTE_VERS="$(git ls-tree -r --name-only origin/main -- database/migrations 2>/dev/null \
+    | sed -n 's#^database/migrations/\([0-9]\{14\}\)_.*#\1#p' | sort -u)"
+  if [ -n "$REMOTE_VERS" ]; then
+    INSERTED="$(comm -23 <(printf '%s\n' "$REMOTE_VERS") <(printf '%s\n' "$LEDGER_ALL") | awk -v m="$LEDGER_MAX" 'NF && $1 < m')"
+    if [ -n "$INSERTED" ]; then
+      while IFS= read -r v; do
+        [ -n "$v" ] && add_reason "REMOTE-INSERTED $v 已进 origin/main、账本无、且 < max $LEDGER_MAX（pull 后会插队）"
+      done <<< "$INSERTED"
+    fi
+  fi
+fi
+
+# ---------- 输出 ----------
+TS="$(date '+%Y-%m-%d %H:%M:%S')"
+if [ -n "$CONN_ERR" ]; then
+  echo "PATROL_RESULT=ERROR at $TS | db=unreachable ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=unknown migration_order=unknown"
+  printf '%s' "$CONN_ERR"
+  [ -n "$REASONS" ] && printf '%s' "$REASONS"
+  echo "HINT: 这是连接/运行态问题，不是迁移插队，别去改号。确认 Postgres 在跑（pg_isready）后重跑本脚本"
+  exit 3
+fi
+if [ -n "$REASONS" ]; then
+  echo "PATROL_RESULT=RED at $TS"
+  printf '%s' "$REASONS"
+  echo "HINT: 改号到 > ${LEDGER_MAX:-?}；补 FORCE ROW LEVEL SECURITY + GRANT SELECT,INSERT,UPDATE,DELETE ... TO topems_app；apply-forward --only 后登记 manifest；status-vocab 用 --write-report"
+  exit 1
+fi
+echo "PATROL_RESULT=GREEN at $TS | ledger_max=${LEDGER_MAX:-?} remote=$REMOTE_CHECK status_vocab=pass migration_order=pass"
+exit 0

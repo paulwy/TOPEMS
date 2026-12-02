@@ -50,7 +50,9 @@ pub async fn trigger_collection(
     };
 
     let task_row = sqlx::query(
-        "SELECT id::TEXT, task_no, task_name, instrument_id::TEXT, protocol FROM lims.qa_lims_collection_tasks WHERE deleted_at IS NULL AND id = $1",
+        // instrument_id 保持 uuid 原生类型传出：下方按 Option<Uuid> 解码并回绑写入 instrument_data 表；
+        // 此处不得再 ::TEXT，否则 sqlx 按 Uuid 解 text 列会 ColumnDecode 失败。
+        "SELECT id::TEXT, task_no, task_name, instrument_id, protocol FROM lims.qa_lims_collection_tasks WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(task_id)
     .fetch_optional(&mut scope)
@@ -393,6 +395,26 @@ pub async fn get_collection_task(
     }
 }
 
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/collection-tasks",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn create_collection_task(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -490,6 +512,29 @@ pub async fn create_collection_task(
     }
 }
 
+#[utoipa::path(
+
+    put,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/collection-tasks/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn update_collection_task(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -581,6 +626,29 @@ pub async fn update_collection_task(
         }
     }
 }
+
+#[utoipa::path(
+
+    delete,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/collection-tasks/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn delete_collection_task(
     State(state): State<crate::shared::AppState>,

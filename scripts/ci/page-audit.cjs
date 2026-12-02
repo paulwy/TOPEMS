@@ -46,6 +46,8 @@ const TEMPLATES = [
   'CardListTemplate',
   'GisMapTemplate',
   'MarkdownEditorTemplate',
+  'MobilePageTemplate',
+  'MesModuleSettings',
   'ReportDesignerTemplate',
   // 通用容器（最低标准）
   'PageContainer',

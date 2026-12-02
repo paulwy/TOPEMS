@@ -177,13 +177,84 @@ const customShadowsDark = {
  * palette.mode 只决定 MUI 组件内置的深色样式规则切换（.Mui-selected 背景色等）
  * —— 自定义组件通过 theme.applyStyles('dark', {...}) 实现多态
  */
+/**
+ * 亮色方案调色板（显式定义，不依赖 MUI 默认值）
+ *
+ * 只 spread 令牌色阶（50~900）而不给 main/light/dark 时，MUI 会与默认调色板合并，
+ * main 落回默认 #1976d2、light 落回 #42a5f5、warning 落回 #ff9800 ——
+ * 表现就是「主题看起来生效了，但按钮/标签是 MUI 默认蓝、默认橙」。
+ * 同一份对象同时用于顶层 palette（MuiThemeProvider 的默认/亮色解析）
+ * 与 colorSchemes.light，避免两处再次漂移。
+ */
+const LIGHT_PALETTE = {
+  // 必须显式给出 main / light / dark：只 spread 色阶（50~900）时 MUI 会与默认
+  // 调色板合并，main 落回默认 #1976d2、light 落回 #42a5f5、warning 落回 #ff9800，
+  // 于是「主题已生效但颜色是 MUI 默认蓝/默认橙」。暗色方案早已显式定义，亮色此前漏了。
+  primary: {
+    ...designTokens.colors.primary,
+    main: designTokens.colors.primary[600],
+    light: designTokens.colors.primary[400],
+    dark: designTokens.colors.primary[700],
+    contrastText: designTokens.colors.common.white,
+  },
+  secondary: {
+    ...designTokens.colors.secondary,
+    main: designTokens.colors.secondary[600],
+    light: designTokens.colors.secondary[400],
+    dark: designTokens.colors.secondary[700],
+    contrastText: designTokens.colors.common.white,
+  },
+  success: {
+    ...designTokens.colors.success,
+    main: designTokens.colors.success[500],
+    light: designTokens.colors.success[300],
+    dark: designTokens.colors.success[700],
+    contrastText: designTokens.colors.grey[900],
+  },
+  warning: {
+    ...designTokens.colors.warning,
+    main: designTokens.colors.warning[500],
+    light: designTokens.colors.warning[300],
+    dark: designTokens.colors.warning[700],
+    contrastText: designTokens.colors.grey[900],
+  },
+  error: {
+    ...designTokens.colors.error,
+    main: designTokens.colors.error[600],
+    light: designTokens.colors.error[400],
+    dark: designTokens.colors.error[700],
+    contrastText: designTokens.colors.common.white,
+  },
+  info: {
+    ...designTokens.colors.info,
+    main: designTokens.colors.info[600],
+    light: designTokens.colors.info[400],
+    dark: designTokens.colors.info[700],
+    contrastText: designTokens.colors.common.white,
+  },
+  grey: designTokens.colors.grey,
+  background: {
+    default: designTokens.colors.background.default,
+    paper: designTokens.colors.background.paper,
+  },
+  text: {
+    primary: designTokens.colors.text.primary,
+    // 亮色次要文字压到 grey.600：原先 #64748b 在浅底瓦片（grey.100 / 语义 50）
+    // 上只有 4.0–4.35:1，正文 4.5 不达标；暗色另有 grey[300] 覆盖，不受影响
+    secondary: designTokens.colors.grey[600],
+    muted: designTokens.colors.text.muted,
+  },
+  divider: designTokens.colors.border.default,
+};
+
 export const createCustomTheme = (): Theme => {
   // MUI 组件默认文案（TablePagination/DatePicker 等）跟随应用语言
   const muiLocale = i18n.language === 'en' ? enUS : zhCN;
   return createTheme(
     {
-      // 顶层 palette 只放共享配置（mode-agnostic），light/dark 专属色移到 colorSchemes
+      // 顶层 palette：亮色语义色 + 共享扩展色组（暗色专属值在 colorSchemes.dark）
       palette: {
+        ...LIGHT_PALETTE,
         // 设计令牌扩展色组 — 供 sx prop 通过 token path 引用（light/dark 共用同一组）
         teal: designTokens.colors.teal,
         orange: designTokens.colors.orange,
@@ -203,39 +274,7 @@ export const createCustomTheme = (): Theme => {
         light: {
           palette: {
             mode: 'light',
-            primary: {
-              ...designTokens.colors.primary,
-            },
-            secondary: {
-              ...designTokens.colors.secondary,
-            },
-            success: {
-              ...designTokens.colors.success,
-              contrastText: '#18181b',
-            },
-            warning: {
-              ...designTokens.colors.warning,
-              contrastText: '#18181b',
-            },
-            error: {
-              ...designTokens.colors.error,
-              contrastText: '#18181b',
-            },
-            info: {
-              ...designTokens.colors.info,
-              contrastText: '#18181b',
-            },
-            grey: designTokens.colors.grey,
-            background: {
-              default: designTokens.colors.background.default,
-              paper: designTokens.colors.background.paper,
-            },
-            text: {
-              primary: designTokens.colors.text.primary,
-              secondary: designTokens.colors.text.secondary,
-              muted: designTokens.colors.text.muted,
-            },
-            divider: designTokens.colors.border.default,
+            ...LIGHT_PALETTE,
           },
         },
         dark: {
@@ -270,57 +309,95 @@ export const createCustomTheme = (): Theme => {
             // 暗色下用语义色 light 变体（400 阶），保证深色背景上可读
             primary: {
               ...designTokens.colors.primary,
-              50: '#0d1b33',
-              100: '#12274a',
+              50: '#121e3f',
+              100: '#162553',
+              200: '#1b2d6a',
+              300: '#233a8b',
+              600: '#a4c2fc',
+              700: '#c7daff',
+              800: '#e0ebff',
+              900: '#eef4ff',
               main: designTokens.colors.primary[400],
               light: designTokens.colors.primary[300],
               dark: designTokens.colors.primary[500],
-              contrastText: '#0f172a',
+              // 悬停态底色是 X[500]（primary #4f78ed / secondary #8b5cf6），
+              // #0f172a 压在上面只有 4.46/4.22；压到 #05080f 后 ≥4.6
+              contrastText: '#05080f',
             },
             secondary: {
               ...designTokens.colors.secondary,
-              50: '#181033',
-              100: '#22174a',
+              50: '#1d1841',
+              100: '#281c55',
+              200: '#36216e',
+              300: '#492891',
+              600: '#c4b5fd',
+              700: '#ddd6fe',
+              800: '#ede9fe',
+              900: '#f5f3ff',
               main: designTokens.colors.secondary[400],
               light: designTokens.colors.secondary[300],
               dark: designTokens.colors.secondary[500],
-              contrastText: '#0f172a',
+              contrastText: '#05080f',
             },
             success: {
               ...designTokens.colors.success,
-              50: '#0b2216',
-              100: '#123320',
+              50: '#0d2927',
+              100: '#0e382b',
+              200: '#0f4930',
+              300: '#116237',
+              600: '#86efac',
+              700: '#bbf7d0',
+              800: '#dcfce7',
+              900: '#f0fdf4',
               main: designTokens.colors.success[400],
               light: designTokens.colors.success[300],
               dark: designTokens.colors.success[500],
-              contrastText: '#0f172a',
+              contrastText: '#05080f',
             },
             warning: {
               ...designTokens.colors.warning,
-              50: '#2a1d07',
-              100: '#3a290b',
+              50: '#2c221c',
+              100: '#412c19',
+              200: '#593816',
+              300: '#7c4a12',
+              600: '#fcd34d',
+              700: '#fde68a',
+              800: '#fef3c7',
+              900: '#fffbeb',
               main: designTokens.colors.warning[400],
               light: designTokens.colors.warning[300],
               dark: designTokens.colors.warning[500],
-              contrastText: '#0f172a',
+              contrastText: '#05080f',
             },
             error: {
               ...designTokens.colors.error,
-              50: '#2a1014',
-              100: '#3a171c',
+              50: '#2c1521',
+              100: '#411722',
+              200: '#5a1a22',
+              300: '#7e1d23',
+              600: '#fca5a5',
+              700: '#fecaca',
+              800: '#fee2e2',
+              900: '#fef2f2',
               main: designTokens.colors.error[400],
               light: designTokens.colors.error[300],
               dark: designTokens.colors.error[500],
-              contrastText: '#0f172a',
+              contrastText: '#05080f',
             },
             info: {
               ...designTokens.colors.info,
-              50: '#07202e',
-              100: '#0b2c40',
+              50: '#0a243b',
+              100: '#09304b',
+              200: '#083d5f',
+              300: '#06517c',
+              600: '#7dd3fc',
+              700: '#bae6fd',
+              800: '#e0f2fe',
+              900: '#f0f9ff',
               main: designTokens.colors.info[400],
               light: designTokens.colors.info[300],
               dark: designTokens.colors.info[500],
-              contrastText: '#0f172a',
+              contrastText: '#05080f',
             },
             action: {
               selected: 'rgba(148, 163, 184, 0.16)',
@@ -531,9 +608,11 @@ export const createCustomTheme = (): Theme => {
             }),
             head: ({ theme }) => ({
               fontWeight: designTokens.typography.fontWeight.semibold,
-              backgroundColor: designTokens.colors.grey[50],
+              // 表头底色必须走调色板：硬编码 grey[50]/grey[800] 在暗色下会被
+              // 反相灰阶带偏（grey[800] 反相后是近白），整行变成白底压白字。
+              backgroundColor: theme.palette.grey[50],
               ...theme.applyStyles('dark', {
-                backgroundColor: designTokens.colors.grey[800],
+                backgroundColor: 'var(--surface-2)',
               }),
             }),
           },
@@ -541,9 +620,9 @@ export const createCustomTheme = (): Theme => {
         MuiTableHead: {
           styleOverrides: {
             root: ({ theme }) => ({
-              backgroundColor: designTokens.colors.grey[50],
+              backgroundColor: theme.palette.grey[50],
               ...theme.applyStyles('dark', {
-                backgroundColor: designTokens.colors.grey[800],
+                backgroundColor: 'var(--surface-2)',
               }),
             }),
           },
@@ -601,16 +680,17 @@ export const createCustomTheme = (): Theme => {
         },
         MuiTab: {
           styleOverrides: {
-            root: {
+            root: ({ theme }) => ({
               textTransform: 'none',
               fontWeight: designTokens.typography.fontWeight.medium,
               minWidth: 'auto',
               padding: `${designTokens.spacing.md} 20px`,
               transition: `color ${designTokens.motion.transition.fast}, background-color ${designTokens.motion.transition.fast}`,
               '&:hover': {
-                backgroundColor: designTokens.colors.action.hover,
+                // action.hover 必须取当前调色板：静态令牌在暗色下仍是 #f1f5f9 浅底
+                backgroundColor: theme.palette.action.hover,
               },
-            },
+            }),
           },
         },
         MuiCheckbox: {
@@ -670,11 +750,11 @@ export const createCustomTheme = (): Theme => {
               borderRadius: designTokens.borderRadius.md,
               transition: `color ${designTokens.motion.transition.fast}, background-color ${designTokens.motion.transition.fast}`,
               '&.Mui-selected': {
-                backgroundColor: designTokens.colors.action.selected,
-                borderLeft: `3px solid ${designTokens.colors.primary.main}`,
-                color: designTokens.colors.primary.main,
+                backgroundColor: theme.palette.action.selected,
+                borderLeft: `3px solid ${theme.palette.primary.main}`,
+                color: theme.palette.primary.main,
                 '&:hover': {
-                  backgroundColor: designTokens.colors.action.selected,
+                  backgroundColor: theme.palette.action.selected,
                 },
                 ...theme.applyStyles('dark', {
                   backgroundColor: designTokens.colors.brand.semantic.primarySubtle,
@@ -753,10 +833,14 @@ export const createCustomTheme = (): Theme => {
         },
         MuiAvatar: {
           styleOverrides: {
-            root: {
+            root: ({ theme }) => ({
               fontSize: designTokens.typography.fontSize.base,
               fontWeight: designTokens.typography.fontWeight.medium,
-            },
+              // 默认底是 grey.400（亮色 #94a3b8），首字母白字只有 2.45:1；
+              // 统一走 text.secondary 底 + background.paper 字，明暗都 ≥6:1
+              backgroundColor: theme.palette.text.secondary,
+              color: theme.palette.background.paper,
+            }),
           },
         },
         MuiBadge: {
@@ -780,20 +864,20 @@ export const createCustomTheme = (): Theme => {
         },
         MuiDivider: {
           styleOverrides: {
-            root: {
-              borderColor: designTokens.colors.border.default,
-            },
+            root: ({ theme }) => ({
+              borderColor: theme.palette.divider,
+            }),
           },
         },
         MuiIconButton: {
           styleOverrides: {
-            root: {
+            root: ({ theme }) => ({
               borderRadius: designTokens.borderRadius.md,
               transition: 'all 150ms ease',
               '&:hover': {
-                backgroundColor: designTokens.colors.action.hover,
+                backgroundColor: theme.palette.action.hover,
               },
-            },
+            }),
             sizeSmall: {
               padding: 6,
             },
@@ -878,12 +962,13 @@ export const createCustomTheme = (): Theme => {
         },
         MuiInputLabel: {
           styleOverrides: {
-            root: {
+            root: ({ theme }) => ({
               fontSize: designTokens.typography.fontSize.sm,
               fontWeight: designTokens.typography.fontWeight.medium,
-              color: designTokens.colors.text.secondary,
+              // 走调色板而非令牌常量：常量是亮色取值，暗色下标签只有 3.7:1
+              color: theme.palette.text.secondary,
               '&.Mui-focused': {
-                color: designTokens.colors.primary.main,
+                color: theme.palette.primary.main,
               },
               '&.MuiInputLabel-shrink': {
                 // 2026-10-17 readability fix: MUI v7 uses MuiInputLabel-shrink
@@ -893,7 +978,7 @@ export const createCustomTheme = (): Theme => {
                 // visual, clears the audit with a negligible visual change.
                 fontSize: 16,
               },
-            },
+            }),
           },
         },
         MuiOutlinedInput: {

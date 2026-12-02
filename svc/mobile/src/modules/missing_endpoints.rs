@@ -1,7 +1,6 @@
 //! 前端页面真实消费但缺失的端点（主题二③ mobile 专项补充）
 //! - GET  /inspection/tasks             MobileScanPage:listTasks
 //! - GET  /analytics/usage              MobileHomePage:getUsageStats
-//! - GET  /user/settings                MobileSettingsPage:getSettings
 //! - GET  /push/config                  PushNotificationPage:getPushConfig
 //! - PUT  /push/config                  PushNotificationPage:updatePushConfig
 //! - PUT  /push/templates/{id}          PushNotificationPage:updatePushTemplate
@@ -186,31 +185,6 @@ pub async fn get_usage_stats(
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mobile:user:read"])),
-    path = "/user/settings",
-    responses(
-        (status = 200, description = "OK", body = serde_json::Value),
-        (status = 500, description = "Internal server error")
-    ),
-    tag = "user"
-)]
-pub async fn get_user_settings(
-    headers: HeaderMap,
-    State(auth_state): State<topems_shared::AuthState>,
-    State(_db): State<Db>,
-) -> impl IntoResponse {
-    let _ = extract_user_id_from_token(&headers, &auth_state.jwt_secret);
-    let settings = json!({
-        "notifications": {"push": true, "email": false, "inApp": true},
-        "language": "zh-CN",
-        "theme": "light",
-        "offlineSync": {"auto": true, "intervalMinutes": 15}
-    });
-    (StatusCode::OK, ApiResponse::success(settings, "用户设置"))
-}
-
-#[utoipa::path(
-    get,
     security(("BearerAuth" = ["mobile:push:read"])),
     path = "/push/config",
     responses(
@@ -267,6 +241,18 @@ pub async fn get_push_config(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/push/config",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_push_config(
     headers: HeaderMap,
     State(auth_state): State<topems_shared::AuthState>,

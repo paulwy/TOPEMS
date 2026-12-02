@@ -448,6 +448,7 @@
   "srm.quotation.k10": "Manage supplier quotations including quote details, amounts, delivery time, etc.",
   "srm.quotation.k11": "Quotation No.",
   "srm.quotation.k12": "Supplier",
+  "srm.quotation.inquiry": "Inquiry",
   "srm.quotation.k13": "Quotation Title",
   "srm.quotation.k14": "Total Quotation Amount",
   "srm.quotation.k15": "Currency",
@@ -1527,5 +1528,8 @@
   "srm.nav.srm-quotation_desc": "Quotations",
   "srm.nav.srm-finance_desc": "Finance",
   "srm.nav.srm-portal_desc": "Portal",
-  "srm.subtitle": "Supplier Relationship Management"
+  "srm.subtitle": "Supplier Relationship Management",
+  "srm.finance.contract_title": "Contract Title",
+  "srm.finance.start_date": "Start Date",
+  "srm.finance.end_date": "End Date"
 }

@@ -1,0 +1,7 @@
+{
+  "description": "无鉴权层（public_routes / stateful_public）上的写路由白名单。每条必须写清「为什么能公开」以及「残余风险」。规格见 scripts/audit-public-write-routes.mjs。",
+  "routes": {
+    "svc/plugin-registry/src/main.rs::POST /dev/runtime/{code}/register": "插件运行时自注册，是 9 个业务服务（wms/tms/mes/crm/pm/lims/monitor/portal/integration）启动时的真实调用，不能要求用户 JWT。令牌门控在 handlers/runtime.rs::verify_registration_token（常量时间比较，扫不到是因为跨文件）。残余风险：该函数默认 fail-open —— PLUGIN_TOKEN_ENFORCE 未设且 PROFILE 非 prod 时直接放行，而 deploy/docker/.env.example 的 PLUGIN_REGISTRATION_TOKEN 为空、systemd 单元未设 PROFILE，即当前部署形态下注册是开放的。改为 fail-closed 需同批给 registry 与 9 个服务配同一 token，属生产窗口项（遗留清单 §8 P8），不能单点改代码。",
+    "svc/unified-core/src/routes/mod.rs::POST /api/sse/session/{session_id}": "无鉴权是因为 SSE 会话可能在认证前建立（sse.rs 模块注释设计如此）。零生产消费者：apps/web/src 内 grep sse/connect 与 EventSource 在非测试代码中为 0，apps/web/src/lib/sseClient.ts 无人 import。session 只存在于进程内存 SseSessionManager，需先 GET /api/sse/connect 建会话拿到不可猜的 UUID 才能推送；事件只进该会话的内存 channel，不落库、不跨租户，攻击者最多给自己推事件。若要给业务用，必须先加鉴权再开放。"
+  }
+}

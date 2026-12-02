@@ -7,13 +7,13 @@ use axum::{
 };
 use sqlx::Row;
 
-use crate::modules::monitor::metrics;
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
+use topems_shared_db::PLATFORM_TENANT_ID;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AlertThreshold {
@@ -28,6 +28,8 @@ pub struct AlertThreshold {
     pub description: Option<String>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
+    /// 归属：`tenant`（本租户）或 `platform`（平台全局阈值，全零租户）
+    pub scope: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -62,6 +64,9 @@ pub struct ThresholdRequest {
     pub service_name: Option<String>,
     pub enabled: Option<bool>,
     pub description: Option<String>,
+    /// 仅创建时生效：true = 平台全局阈值（全零租户），需要超管；更新时归属不可变
+    #[serde(default)]
+    pub is_global: Option<bool>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -170,13 +175,19 @@ fn row_to_threshold(row: &sqlx::postgres::PgRow) -> Option<AlertThreshold> {
         updated_at: row
             .try_get("updated_at")
             .unwrap_or_else(|_| chrono::Utc::now()),
+        scope: row
+            .try_get("scope")
+            .unwrap_or_else(|_| "tenant".to_string()),
     })
 }
 
 /// 租户过滤 + 软删除的 WHERE 片段（与 monitor_settings / alerts 模块同一约定）。
-const TENANT_SOFT_DELETED: &str = "deleted_at IS NULL AND (tenant_id IS NULL OR tenant_id = $1)";
+/// 可见范围：本租户 + 平台全局阈值（全零租户，迁移 20261202000600 起取代原 NULL 语义）。
+const TENANT_SOFT_DELETED: &str =
+    "deleted_at IS NULL AND (tenant_id = $1 OR tenant_id = '00000000-0000-0000-0000-000000000000'::uuid)";
 
-const THRESHOLD_COLUMNS: &str = "id, name, metric_type, operator, threshold_value, severity, service_name, enabled, description, created_at, updated_at";
+const THRESHOLD_COLUMNS: &str = "id, name, metric_type, operator, threshold_value, severity, service_name, enabled, description, created_at, updated_at,
+    CASE WHEN tenant_id = '00000000-0000-0000-0000-000000000000'::uuid THEN 'platform' ELSE 'tenant' END AS scope";
 
 // ==================== 纯函数（无副作用，便于单元测试） ====================
 
@@ -262,46 +273,37 @@ pub fn evaluate_snapshot(
 
 /// 采集 monitor 服务自身的真实指标快照。
 /// - cpu_usage / memory_usage：复用 metrics.rs 的 sysctl vm.loadavg + vm_stat 采集；
+/// - cpu / memory / disk：来自 sys_sampler 的 sysinfo 真实采集（未就绪时 0，且 ready=false 不会进入评估）；
 /// - error_rate / request_count / active_connections：来自 SystemMetrics 真实计数器；
 /// - database_pool_usage：来自 sqlx 连接池实时大小；
-/// - disk_usage / response_time：本服务无对应采集器，置 0.0 表示"未采集"，
-///   不再伪造固定数值。
-#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+/// - response_time：本服务无对应采集器，置 0.0 表示"未采集"，规则引擎会跳过该字段。
 fn collect_realtime_snapshot(state: &AppState) -> MetricSnapshot {
-    let (load_1m, _, _) = metrics::get_load_averages();
-    let cpu_cores: f64 = std::process::Command::new("sysctl")
-        .args(["-n", "hw.ncpu"])
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .and_then(|s| s.trim().parse().ok())
-        .unwrap_or(4.0);
-    let cpu_usage = ((load_1m / cpu_cores) * 100.0).clamp(0.0, 100.0);
-
-    let (_, _, _, memory_usage) = metrics::get_memory_usage();
+    let sys = super::sys_sampler::latest_snapshot();
 
     let request_count = state.metrics.get_request_count();
     let error_count = state.metrics.get_error_count();
     let error_rate = if request_count > 0 {
-        (error_count as f64 / request_count as f64) * 100.0
+        num_traits::cast::<u64, f64>(error_count).unwrap_or(0.0)
+            / num_traits::cast::<u64, f64>(request_count).unwrap_or(1.0)
+            * 100.0
     } else {
         0.0
     };
 
     let pool_stats = state.db.stats();
-    let pool_size = pool_stats.size;
-    let pool_idle = pool_stats.idle;
-    let pool_usage = if pool_size > 0 {
-        (pool_size as f64 - pool_idle as f64) / pool_size as f64 * 100.0
+    let pool_usage = if pool_stats.size > 0 {
+        let size = f64::from(pool_stats.size);
+        let idle = num_traits::cast::<usize, f64>(pool_stats.idle).unwrap_or(0.0);
+        ((size - idle) / size * 100.0).clamp(0.0, 100.0)
     } else {
         0.0
     };
 
     MetricSnapshot {
         service_name: "topems-monitor".to_string(),
-        cpu_usage,
-        memory_usage,
-        disk_usage: 0.0,
+        cpu_usage: f64::from(sys.cpu_usage),
+        memory_usage: f64::from(sys.memory_usage),
+        disk_usage: f64::from(sys.disk_usage),
         response_time: 0.0,
         error_rate,
         request_count,
@@ -382,6 +384,10 @@ pub async fn create_threshold(
     axum::Json(req): axum::Json<ThresholdRequest>,
 ) -> ApiResponse<AlertThreshold> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let is_global = req.is_global.unwrap_or(false);
+    if is_global && !claims.is_superuser {
+        return ApiResponse::forbidden("仅平台超管可创建全局阈值");
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -390,7 +396,11 @@ pub async fn create_threshold(
             sqlx::Error::Protocol("RLS 事务缺失".into()),
         ));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match if is_global {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("创建阈值失败", e)),
     };
@@ -402,7 +412,7 @@ pub async fn create_threshold(
          RETURNING {cols}",
         cols = THRESHOLD_COLUMNS,
     )))
-    .bind(tenant_id)
+    .bind(if is_global { PLATFORM_TENANT_ID } else { tenant_id })
     .bind(&req.name)
     .bind(req.metric_type.as_db())
     .bind(req.operator.as_db())
@@ -512,6 +522,7 @@ pub async fn update_threshold(
     axum::Json(req): axum::Json<ThresholdRequest>,
 ) -> ApiResponse<AlertThreshold> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let is_super = claims.is_superuser;
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -520,20 +531,25 @@ pub async fn update_threshold(
             sqlx::Error::Protocol("RLS 事务缺失".into()),
         ));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match if is_super {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("更新阈值失败", e)),
     };
 
+    // 归属不可变：is_global 只在创建时生效。谓词 $11 = 超管标记，
+    // 超管可改任意租户（含平台全局阈值），普通用户只改本租户行。
     let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
         "UPDATE public.monitor_thresholds SET
             name = $3, metric_type = $4, operator = $5, threshold_value = $6,
             severity = $7, service_name = $8, enabled = $9, description = $10,
             updated_at = NOW()
-         WHERE {where} AND id = $2
+         WHERE deleted_at IS NULL AND (tenant_id = $1 OR $11::bool) AND id = $2
          RETURNING {cols}",
         cols = THRESHOLD_COLUMNS,
-        where = TENANT_SOFT_DELETED,
     )))
     .bind(tenant_id)
     .bind(id)
@@ -545,6 +561,7 @@ pub async fn update_threshold(
     .bind(&req.service_name)
     .bind(req.enabled.unwrap_or(true))
     .bind(&req.description)
+    .bind(is_super)
     .fetch_optional(&mut scope)
     .await;
 
@@ -590,6 +607,7 @@ pub async fn delete_threshold(
     axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    let is_super = claims.is_superuser;
 
     // 软删除：与 alerts 模块一致置 deleted_at，不物理删行
     let mut guard = txn_arc.lock().await;
@@ -599,18 +617,22 @@ pub async fn delete_threshold(
             sqlx::Error::Protocol("RLS 事务缺失".into()),
         ));
     };
-    let mut scope = match state.db.scope_with(txn).await {
+    let mut scope = match if is_super {
+        state.db.scope_with_system(txn).await
+    } else {
+        state.db.scope_with(txn).await
+    } {
         Ok(s) => s,
         Err(e) => return ApiResponse::from(TopemsError::internal("删除阈值失败", e)),
     };
 
-    let result = sqlx::query(sqlx::AssertSqlSafe(format!(
+    let result = sqlx::query(sqlx::AssertSqlSafe(
         "UPDATE public.monitor_thresholds SET deleted_at = NOW(), updated_at = NOW()
-         WHERE {where} AND id = $2",
-        where = TENANT_SOFT_DELETED,
-    )))
+         WHERE deleted_at IS NULL AND (tenant_id = $1 OR $3::bool) AND id = $2",
+    ))
     .bind(tenant_id)
     .bind(id)
+    .bind(is_super)
     .execute(&mut scope)
     .await;
 
@@ -756,6 +778,7 @@ mod tests {
             description: None,
             created_at: Utc::now(),
             updated_at: Utc::now(),
+            scope: "tenant".to_string(),
         }
     }
 

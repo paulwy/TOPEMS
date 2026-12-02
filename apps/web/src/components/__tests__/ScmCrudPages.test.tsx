@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render, screen } from '@testing-library/react';
 import ScmPurchaseOrderPage from '../scm/ScmPurchaseOrderPage';
 import ScmSupplierPage from '../scm/ScmSupplierPage';
@@ -99,7 +100,11 @@ describe('ScmCrudPages（批次4）', () => {
   });
 
   it('renders purchase order page through CrudPage with SCM breadcrumbs', () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
 
     expect(screen.getByTestId('crud-page')).toBeInTheDocument();
     expect(mockCrudPage).toHaveBeenCalledWith(
@@ -111,7 +116,11 @@ describe('ScmCrudPages（批次4）', () => {
   });
 
   it('normalizes purchase-order list params (pageSize→page_size) and unwraps response', async () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     const props = mockCrudPage.mock.calls[0][0];
 
     const result = await props.apiAdapter.list({
@@ -137,7 +146,11 @@ describe('ScmCrudPages（批次4）', () => {
   });
 
   it('delegates purchase-order create, update and delete operations', async () => {
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     const props = mockCrudPage.mock.calls[0][0];
 
     await expect(props.apiAdapter.create({ order_no: 'PO-009' })).resolves.toEqual({
@@ -163,7 +176,11 @@ describe('ScmCrudPages（批次4）', () => {
     vi.mocked(scmApi.purchaseOrders.update).mockResolvedValueOnce({ success: false });
     vi.mocked(scmApi.purchaseOrders.delete).mockResolvedValueOnce({ success: false });
 
-    render(<ScmPurchaseOrderPage />);
+    render(
+      <MemoryRouter>
+        <ScmPurchaseOrderPage />
+      </MemoryRouter>
+    );
     const props = mockCrudPage.mock.calls[0][0];
 
     await expect(props.apiAdapter.list({})).rejects.toThrow('加载列表失败');
@@ -173,7 +190,11 @@ describe('ScmCrudPages（批次4）', () => {
   });
 
   it('renders supplier page with supplier schema and SCM breadcrumbs', () => {
-    render(<ScmSupplierPage />);
+    render(
+      <MemoryRouter>
+        <ScmSupplierPage />
+      </MemoryRouter>
+    );
 
     expect(screen.getByTestId('crud-page')).toBeInTheDocument();
     expect(mockCrudPage).toHaveBeenCalledWith(
@@ -185,7 +206,11 @@ describe('ScmCrudPages（批次4）', () => {
   });
 
   it('normalizes supplier list params and unwraps supplier response', async () => {
-    render(<ScmSupplierPage />);
+    render(
+      <MemoryRouter>
+        <ScmSupplierPage />
+      </MemoryRouter>
+    );
     const props = mockCrudPage.mock.calls[0][0];
 
     const result = await props.apiAdapter.list({ pageSize: 10, search: '甲' });

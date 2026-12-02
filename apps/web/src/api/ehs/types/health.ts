@@ -25,20 +25,18 @@ export interface HealthCheckPlan {
   id: string;
   plan_no: string;
   title: string;
-  check_type: string;
-  category: string;
   description: string | null;
-  check_date: string | null;
+  exam_type: string;
+  plan_date: string | null;
   end_date: string | null;
   location: string | null;
   hospital: string | null;
-  participants: string[] | null;
-  hazard_factors: string[] | null;
-  checkitems: string[] | null;
-  status: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
-  created_by: string | null;
-  created_at: string;
-  updated_at: string;
+  participants_count: number | null;
+  status: 'planned' | 'ongoing' | 'completed' | 'cancelled';
+  organizer: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 interface HealthCheckResultItem {
@@ -56,35 +54,51 @@ export interface HealthCheckRecord {
   plan_id: string | null;
   employee_id: string;
   employee_name: string;
-  check_type: string;
-  check_date: string | null;
+  department: string | null;
+  position: string | null;
+  exam_type: string;
+  exam_date: string | null;
   hospital: string | null;
-  checkitems: string[] | null;
-  results: HealthCheckResultItem[];
-  conclusion: string | null;
-  abnormalitems: string[] | null;
-  suggestions: string | null;
-  follow_up_required: boolean;
-  status: 'pending' | 'completed' | 'abnormal' | 'follow_up';
+  overall_result: string;
+  blood_pressure: string | null;
+  heart_rate: number | null;
+  vision: string | null;
+  hearing: string | null;
+  lung_function: string | null;
+  liver_function: string | null;
+  kidney_function: string | null;
+  blood_routine: string | null;
+  urine_routine: string | null;
+  chest_xray: string | null;
+  ecg: string | null;
+  abnormal_items: string[] | null;
+  diagnosis: string | null;
+  doctor_advice: string | null;
+  doctor: string | null;
   attachments: string[] | null;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 export interface Contraindication {
   id: string;
   employee_id: string;
   employee_name: string;
+  department: string | null;
+  position: string | null;
   contraindication_type: string;
   description: string | null;
-  hazard_factor: string | null;
   diagnosed_at: string | null;
-  diagnosis_hospital: string | null;
-  status: 'active' | 'recovered' | 'permanent';
-  restrictions: string | null;
-  attachments: string[] | null;
-  created_at: string;
-  updated_at: string;
+  hospital: string | null;
+  status: 'active' | 'inactive' | 'archived';
+  work_restriction: string | null;
+  advised_position: string | null;
+  follow_up_date: string | null;
+  remarks: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  tenant_id?: string;
 }
 
 export interface CreateHealthRecordRequest {
@@ -120,87 +134,107 @@ export interface UpdateHealthRecordRequest {
 
 export interface CreateHealthCheckPlanRequest {
   title: string;
-  check_type: string;
-  category: string;
+  exam_type: string;
   description?: string | null;
-  check_date?: string | null;
+  plan_date?: string | null;
   end_date?: string | null;
   location?: string | null;
   hospital?: string | null;
-  participants?: string[] | null;
-  hazard_factors?: string[] | null;
-  checkitems?: string[] | null;
-  status?: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
+  participants_count?: number | null;
+  organizer?: string | null;
 }
 
 export interface UpdateHealthCheckPlanRequest {
   title?: string;
-  check_type?: string;
-  category?: string;
+  exam_type?: string;
   description?: string | null;
-  check_date?: string | null;
+  plan_date?: string | null;
   end_date?: string | null;
   location?: string | null;
   hospital?: string | null;
-  participants?: string[] | null;
-  hazard_factors?: string[] | null;
-  checkitems?: string[] | null;
-  status?: 'draft' | 'published' | 'ongoing' | 'completed' | 'cancelled';
+  participants_count?: number | null;
+  organizer?: string | null;
+  status?: 'planned' | 'ongoing' | 'completed' | 'cancelled';
 }
 
 export interface CreateHealthCheckRecordRequest {
   plan_id?: string | null;
   employee_id: string;
   employee_name: string;
-  check_type: string;
-  check_date?: string | null;
+  department?: string | null;
+  position?: string | null;
+  exam_type: string;
+  exam_date?: string | null;
   hospital?: string | null;
-  checkitems?: string[] | null;
-  results?: HealthCheckResultItem[];
-  conclusion?: string | null;
-  abnormalitems?: string[] | null;
-  suggestions?: string | null;
-  follow_up_required?: boolean;
-  status?: 'pending' | 'completed' | 'abnormal' | 'follow_up';
-  attachments?: string[] | null;
+  overall_result: string;
+  blood_pressure?: string | null;
+  heart_rate?: number | null;
+  vision?: string | null;
+  hearing?: string | null;
+  lung_function?: string | null;
+  liver_function?: string | null;
+  kidney_function?: string | null;
+  blood_routine?: string | null;
+  urine_routine?: string | null;
+  chest_xray?: string | null;
+  ecg?: string | null;
+  abnormal_items?: string[] | string | null;
+  diagnosis?: string | null;
+  doctor_advice?: string | null;
+  doctor?: string | null;
 }
 
 export interface UpdateHealthCheckRecordRequest {
-  check_type?: string;
-  check_date?: string | null;
+  plan_id?: string | null;
+  department?: string | null;
+  position?: string | null;
+  exam_date?: string | null;
   hospital?: string | null;
-  checkitems?: string[] | null;
-  results?: HealthCheckResultItem[];
-  conclusion?: string | null;
-  abnormalitems?: string[] | null;
-  suggestions?: string | null;
-  follow_up_required?: boolean;
-  status?: 'pending' | 'completed' | 'abnormal' | 'follow_up';
-  attachments?: string[] | null;
+  overall_result?: string;
+  blood_pressure?: string | null;
+  heart_rate?: number | null;
+  vision?: string | null;
+  hearing?: string | null;
+  lung_function?: string | null;
+  liver_function?: string | null;
+  kidney_function?: string | null;
+  blood_routine?: string | null;
+  urine_routine?: string | null;
+  chest_xray?: string | null;
+  ecg?: string | null;
+  abnormal_items?: string[] | string | null;
+  diagnosis?: string | null;
+  doctor_advice?: string | null;
+  doctor?: string | null;
 }
 
 export interface CreateContraindicationRequest {
   employee_id: string;
   employee_name: string;
   contraindication_type: string;
+  department?: string | null;
+  position?: string | null;
   description?: string | null;
-  hazard_factor?: string | null;
   diagnosed_at?: string | null;
-  diagnosis_hospital?: string | null;
-  restrictions?: string | null;
-  attachments?: string[] | null;
-  status?: 'active' | 'recovered' | 'permanent';
+  hospital?: string | null;
+  work_restriction?: string | null;
+  advised_position?: string | null;
+  follow_up_date?: string | null;
+  remarks?: string | null;
 }
 
 export interface UpdateContraindicationRequest {
   contraindication_type?: string;
   description?: string | null;
-  hazard_factor?: string | null;
+  department?: string | null;
+  position?: string | null;
   diagnosed_at?: string | null;
-  diagnosis_hospital?: string | null;
-  status?: 'active' | 'recovered' | 'permanent';
-  restrictions?: string | null;
-  attachments?: string[] | null;
+  hospital?: string | null;
+  work_restriction?: string | null;
+  advised_position?: string | null;
+  follow_up_date?: string | null;
+  remarks?: string | null;
+  status?: 'active' | 'inactive' | 'archived';
 }
 
 export interface HealthRecordListQueryParams extends ListQueryParams {
@@ -210,23 +244,23 @@ export interface HealthRecordListQueryParams extends ListQueryParams {
 }
 
 export interface HealthCheckPlanListQueryParams extends ListQueryParams {
-  check_type?: string;
-  category?: string;
+  exam_type?: string;
   status?: string;
+  keyword?: string;
 }
 
 export interface HealthCheckRecordListQueryParams extends ListQueryParams {
   employee_id?: string;
-  check_type?: string;
+  plan_id?: string;
+  exam_type?: string;
   status?: string;
-  start_date?: string;
-  end_date?: string;
+  keyword?: string;
 }
 
 export interface ContraindicationListQueryParams extends ListQueryParams {
   employee_id?: string;
   status?: string;
-  hazard_factor?: string;
+  keyword?: string;
 }
 
 // ============ Occupational Disease Types ============
@@ -234,15 +268,17 @@ export interface HazardFactor {
   id: string;
   factor_no: string;
   name: string;
-  category: string;
-  type: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type: string;
+  category: string | null;
   description: string | null;
-  hazardlevel: 'high' | 'medium' | 'low';
+  hazard_level: string | null;
   exposure_limit: string | null;
   unit: string | null;
-  protection_measures: string[] | null;
-  health_effects: string | null;
-  status: 'active' | 'inactive' | 'monitored';
+  sources: string[] | null;
+  affected_positions: string[] | null;
+  affected_count: number | null;
+  status: string;
+  remarks: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -250,18 +286,19 @@ export interface HazardFactor {
 export interface HazardDetectionRecord {
   id: string;
   record_no: string;
-  factor_id: string;
+  factor_id: string | null;
   factor_name: string;
-  detection_type: string;
-  location: string | null;
-  detection_date: string | null;
-  detection_value: number | null;
+  factor_type: string | null;
+  detect_point: string;
+  detect_date: string | null;
+  detect_agency: string | null;
+  detect_method: string | null;
+  concentration: string | null;
   unit: string | null;
-  standard_value: number | null;
-  exposure_time: number | null;
-  result: 'normal' | 'exceeded' | 'warning';
-  detection_method: string | null;
+  standard_value: string | null;
+  result: string;
   detector: string | null;
+  status: string;
   remarks: string | null;
   attachments: string[] | null;
   created_at: string;
@@ -297,73 +334,81 @@ export interface OccupationalDiseaseCase {
 export interface ProtectionMeasure {
   id: string;
   measure_no: string;
-  factor_id: string | null;
-  factor_name: string | null;
-  name: string;
-  category: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title: string;
+  measure_type: string;
   description: string | null;
-  target_hazards: string[] | null;
+  related_factors: string[] | null;
+  related_positions: string[] | null;
+  implementation_date: string | null;
+  status: string;
+  responsible_person: string | null;
   effectiveness: string | null;
-  responsible_department: string | null;
-  status: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  inspection_date: string | null;
+  remarks: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface CreateHazardFactorRequest {
   name: string;
-  category: string;
-  type: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type: string;
+  category?: string | null;
   description?: string | null;
-  hazardlevel?: 'high' | 'medium' | 'low';
+  hazard_level?: string | null;
   exposure_limit?: string | null;
   unit?: string | null;
-  protection_measures?: string[] | null;
-  health_effects?: string | null;
-  status?: 'active' | 'inactive' | 'monitored';
+  sources?: string[] | null;
+  affected_positions?: string[] | null;
+  affected_count?: number | null;
+  remarks?: string | null;
 }
 
 export interface UpdateHazardFactorRequest {
   name?: string;
-  category?: string;
-  type?: 'chemical' | 'physical' | 'biological' | 'ergonomic' | 'psychological';
+  factor_type?: string;
+  category?: string | null;
   description?: string | null;
-  hazardlevel?: 'high' | 'medium' | 'low';
+  hazard_level?: string | null;
   exposure_limit?: string | null;
   unit?: string | null;
-  protection_measures?: string[] | null;
-  health_effects?: string | null;
-  status?: 'active' | 'inactive' | 'monitored';
+  sources?: string[] | null;
+  affected_positions?: string[] | null;
+  affected_count?: number | null;
+  status?: string;
+  remarks?: string | null;
 }
 
 export interface CreateHazardDetectionRecordRequest {
-  factor_id: string;
-  detection_type: string;
-  location?: string | null;
-  detection_date?: string | null;
-  detection_value: number;
+  factor_id?: string | null;
+  factor_name: string;
+  factor_type?: string | null;
+  detect_point: string;
+  detect_date?: string | null;
+  detect_agency?: string | null;
+  detect_method?: string | null;
+  concentration?: string | null;
   unit?: string | null;
-  standard_value?: number | null;
-  exposure_time?: number | null;
-  detection_method?: string | null;
+  standard_value?: string | null;
+  result?: string;
   detector?: string | null;
   remarks?: string | null;
-  attachments?: string[] | null;
 }
 
 export interface UpdateHazardDetectionRecordRequest {
-  detection_type?: string;
-  location?: string | null;
-  detection_date?: string | null;
-  detection_value?: number;
+  factor_id?: string | null;
+  factor_name?: string;
+  factor_type?: string | null;
+  detect_point?: string;
+  detect_date?: string | null;
+  detect_agency?: string | null;
+  detect_method?: string | null;
+  concentration?: string | null;
   unit?: string | null;
-  standard_value?: number | null;
-  exposure_time?: number | null;
-  result?: 'normal' | 'exceeded' | 'warning';
-  detection_method?: string | null;
+  standard_value?: string | null;
+  result?: string;
   detector?: string | null;
+  status?: string;
   remarks?: string | null;
-  attachments?: string[] | null;
 }
 
 export interface CreateOccupationalDiseaseCaseRequest {
@@ -409,34 +454,39 @@ export interface UpdateOccupationalDiseaseCaseRequest {
 }
 
 export interface CreateProtectionMeasureRequest {
-  factor_id?: string | null;
-  factor_name?: string | null;
-  name: string;
-  category: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title: string;
+  measure_type: string;
   description?: string | null;
-  target_hazards?: string[] | null;
+  related_factors?: string[] | null;
+  related_positions?: string[] | null;
+  implementation_date?: string | null;
+  responsible_person?: string | null;
   effectiveness?: string | null;
-  responsible_department?: string | null;
-  status?: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  remarks?: string | null;
 }
 
 export interface UpdateProtectionMeasureRequest {
-  name?: string;
-  category?: 'engineering' | 'administrative' | 'ppe' | 'health_monitoring';
+  title?: string;
+  measure_type?: string;
   description?: string | null;
-  target_hazards?: string[] | null;
+  related_factors?: string[] | null;
+  related_positions?: string[] | null;
+  implementation_date?: string | null;
+  status?: string;
+  responsible_person?: string | null;
   effectiveness?: string | null;
-  responsible_department?: string | null;
-  status?: 'planned' | 'implemented' | 'verified' | 'obsolete';
+  inspection_date?: string | null;
+  remarks?: string | null;
 }
 
 export interface HazardFactorListQueryParams extends ListQueryParams {
-  type?: string;
-  category?: string;
-  hazardlevel?: string;
+  keyword?: string;
+  factor_type?: string;
+  status?: string;
 }
 
 export interface HazardDetectionRecordListQueryParams extends ListQueryParams {
+  keyword?: string;
   factor_id?: string;
   result?: string;
   start_date?: string;
@@ -451,7 +501,7 @@ export interface OccupationalDiseaseCaseListQueryParams extends ListQueryParams 
 }
 
 export interface ProtectionMeasureListQueryParams extends ListQueryParams {
-  category?: string;
-  factor_id?: string;
+  keyword?: string;
+  measure_type?: string;
   status?: string;
 }

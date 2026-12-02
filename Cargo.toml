@@ -326,7 +326,7 @@ tokio = { version = "1", features = ["full"] }
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "trace", "fs", "timeout", "compression-br", "catch-panic"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
 sqlx = { version = "0.9", features = ["runtime-tokio", "postgres", "chrono", "uuid", "macros", "bigdecimal", "rust_decimal"] }
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["serde", "v4"] }
@@ -341,6 +341,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 dotenv = { package = "dotenvy", version = "0.15" }
 thiserror = "2"
 anyhow = "1"
+sysinfo = "0.33"
 bcrypt = "0.15"
 reqwest = { version = "0.13", features = ["json", "query", "blocking", "form"] }
 utoipa = { version = "6", features = ["uuid", "chrono", "decimal", "bigdecimal"] }
@@ -472,8 +473,11 @@ opt-level = 3
 lto = "thin"
 # 多 codegen-units 并行编译，开发体验显著提升
 codegen-units = 16
-# 保留 strip 去除符号表以控制体积
-strip = true
+# [2026-12-02] strip 必须为 none：release profile 的 strip 同样作用于 proc-macro 的
+# dylib，在 rustc nightly + macOS 26 上产出非法 Mach-O，导致 zeroize_derive/serde_derive
+# 等 extern 加载 E0463（与 2026-11-17 记录的 dev 问题同源，当时只修了 dev）。
+# 体积控制改由 scripts/release/build-release.sh 在打包时对最终二进制单独 strip。
+strip = "none"
 # 保留默认 unwind：线上 panic 时仍可栈回溯，避免 SIGABRT 黑盒
 # panic = "abort"
 # 保留默认 incremental：CI cache 命中时可复用增量编译

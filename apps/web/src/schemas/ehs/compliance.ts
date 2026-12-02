@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadEhsRegulationCategories } from '@/schemas/dynamicLoaders';
 
 export const regulationSchema: EntitySchema = {
   entity: 'ehs_regulation',
@@ -15,6 +16,15 @@ export const regulationSchema: EntitySchema = {
     deleteMethod: 'deleteEnvironmentalRegulation',
     getMethod: 'getEnvironmentalRegulation',
   },
+
+  // 法规类别走后台字典（ehs.qa_ehs_env_regulation_categories），新增类别无需改前端
+  dynamicOptions: [
+    {
+      field: 'category',
+      queryKey: ['ehs', 'dict', 'regulationCategories'],
+      loader: loadEhsRegulationCategories,
+    },
+  ],
 
   fields: [
     {
@@ -39,15 +49,6 @@ export const regulationSchema: EntitySchema = {
       type: 'select',
       required: true,
       defaultValue: 'environmental',
-      options: {
-        type: 'static',
-        options: [
-          { value: 'environmental', label: i18n.t('ehs.compliance.k5') },
-          { value: 'safety', label: i18n.t('ehs.compliance.k6') },
-          { value: 'health', label: i18n.t('ehs.compliance.k7') },
-          { value: 'chemical', label: i18n.t('ehs.compliance.k8') },
-        ],
-      },
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 64 }],
     },
@@ -75,7 +76,7 @@ export const regulationSchema: EntitySchema = {
       label: i18n.t('ehs.compliance.k15'),
       type: 'text',
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         row.issuing_authority ? String(row.issuing_authority) : '-',
       validation: [{ type: 'maxLength', value: 256 }],
     },
@@ -84,7 +85,8 @@ export const regulationSchema: EntitySchema = {
       label: i18n.t('ehs.compliance.k16'),
       type: 'date',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => (row.issue_date ? String(row.issue_date) : '-'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        row.issue_date ? String(row.issue_date) : '-',
     },
     {
       name: 'effective_date',
@@ -242,14 +244,15 @@ export const assessmentSchema: EntitySchema = {
       label: i18n.t('ehs.compliance.k54'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => (row.assessor ? String(row.assessor) : '-'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        row.assessor ? String(row.assessor) : '-',
     },
     {
       name: 'assessment_date',
       label: i18n.t('ehs.compliance.k55'),
       type: 'date',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         row.assessment_date ? String(row.assessment_date) : '-',
     },
     {
@@ -411,7 +414,8 @@ export const permitSchema: EntitySchema = {
       label: i18n.t('ehs.compliance.k90'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => (row.holder ? String(row.holder) : '-'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        row.holder ? String(row.holder) : '-',
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
@@ -419,7 +423,7 @@ export const permitSchema: EntitySchema = {
       label: i18n.t('ehs.compliance.k91'),
       type: 'date',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         row.expiry_date ? String(row.expiry_date) : '-',
     },
     {

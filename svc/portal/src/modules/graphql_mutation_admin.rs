@@ -20,16 +20,9 @@ use crate::modules::graphql_helpers::*;
 use crate::modules::graphql_types::*;
 use crate::shared::AppState;
 
-use crate::modules::adaptive_execution::*;
 use crate::modules::aggregation::*;
-use crate::modules::ai_ops::*;
 use crate::modules::announcements::*;
 use crate::modules::dashboard::*;
-use crate::modules::deep_federation::*;
-use crate::modules::deployment_manager::*;
-use crate::modules::edge_computing::*;
-use crate::modules::gateway_monitoring::*;
-use crate::modules::gateway_security::*;
 use crate::modules::graphql_ai_assist::*;
 use crate::modules::graphql_cache::*;
 use crate::modules::graphql_dataloader::*;
@@ -62,28 +55,19 @@ use crate::modules::graphql_semantic_cache::*;
 use crate::modules::graphql_subscription_enhanced::*;
 use crate::modules::graphql_types::*;
 use crate::modules::help::*;
-use crate::modules::intelligent_gateway::*;
 use crate::modules::monitoring::*;
 use crate::modules::navigation::*;
 use crate::modules::notifications::*;
-use crate::modules::orchestration::*;
-use crate::modules::persisted_query::*;
 use crate::modules::portal_plugin::*;
 use crate::modules::query_governance::*;
-use crate::modules::query_optimizer::*;
 use crate::modules::quick_actions::*;
 use crate::modules::rate_limiting::*;
-use crate::modules::realtime_processing::*;
 use crate::modules::schema_versioning::*;
 use crate::modules::search::*;
-use crate::modules::security_v1::*;
 use crate::modules::services::*;
 use crate::modules::settings::*;
-use crate::modules::streaming_processing::*;
-use crate::modules::subscription_manager::*;
 use crate::modules::todos::*;
 use crate::modules::user::*;
-use crate::modules::version_control::*;
 
 pub async fn impl_rollback_schema(
     _ctx: &Context<'_>,

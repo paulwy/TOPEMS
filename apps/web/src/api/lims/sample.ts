@@ -7,7 +7,7 @@ import type {
   CreateSampleRequest,
   UpdateSampleRequest,
   LifecycleStage,
-  LifecycleEvent,
+  SampleLifecycleRecord,
   CreateLifecycleEventRequest,
   TransitionStageRequest,
   SampleTraceability,
@@ -24,7 +24,18 @@ export const sampleApi = {
 
   getSample: (id: string) => createCrudApi<Sample>('/samples').get(id),
 
-  createSample: (data: CreateSampleRequest) => createCrudApi<Sample>('/samples').create(data),
+  // 后端 CreateSampleRequest 必填 sample_name；前端表单叫 name，透传会 422
+  createSample: (data: CreateSampleRequest) => {
+    const src = data as unknown as Record<string, unknown>;
+    return createCrudApi<Sample>('/samples').create({
+      sample_name:
+        (src.sample_name as string | undefined) ?? (src.name as string | undefined) ?? '',
+      sample_type: (src.sample_type as string | undefined) ?? undefined,
+      source: (src.source as string | undefined) ?? undefined,
+      quantity: (src.quantity as number | undefined) ?? undefined,
+      unit: (src.unit as string | undefined) ?? undefined,
+    } as unknown as Record<string, unknown>);
+  },
 
   updateSample: (id: string, data: UpdateSampleRequest) =>
     createCrudApi<Sample>('/samples').update(id, data),
@@ -57,14 +68,26 @@ export const sampleApi = {
     });
   },
 
-  getSampleLifecycle: async (sampleId: string): Promise<ApiResponse<LifecycleEvent[]>> => {
+  getSampleLifecycle: async (
+    sampleId: string
+  ): Promise<ApiResponse<SampleLifecycleRecord[]>> => {
+    // 契约对齐：后端 GET /samples/{id}/lifecycle 返回 SampleLifecycleRecord
     return apiClient.lims.get(`/samples/${sampleId}/lifecycle`);
   },
 
   recordLifecycleEvent: async (
     data: CreateLifecycleEventRequest
-  ): Promise<ApiResponse<LifecycleEvent>> => {
-    return apiClient.lims.post('/samples/lifecycle-event', data);
+  ): Promise<ApiResponse<SampleLifecycleRecord>> => {
+    // 契约对齐：后端真实路由为 POST /samples/lifecycle（此前写成 /samples/lifecycle-event，实测 404）；
+    // 请求体按 CreateLifecycleRecordRequest 映射：stage→lifecycle_stage、description→stage_description、remarks→notes
+    return apiClient.lims.post('/samples/lifecycle', {
+      sample_id: data.sample_id,
+      lifecycle_stage: data.stage,
+      stage_description: data.description,
+      operator: data.operator,
+      notes: data.remarks,
+      location: data.location,
+    });
   },
 
   transitionSampleStage: async (

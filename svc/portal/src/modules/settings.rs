@@ -16,7 +16,6 @@ use topems_shared_service_client::TypedServiceClient;
 use crate::{
     models::{UpdateUserSettings, UserSettings},
     shared::AppState,
-    utils::user_context::extract_bearer_token,
 };
 
 fn default_settings(user_id: &str) -> UserSettings {
@@ -34,16 +33,13 @@ fn default_settings(user_id: &str) -> UserSettings {
     }
 }
 
+/// IAM 代理必须用干净的用户身份客户端：`base` 上带 `with_service_token` 注入的
+/// `x-system-channel`，只 `with_auth_token` 会被下游按「系统通道仅限服务身份使用」403。
 fn build_iam_client(
     base: &TypedServiceClient<IamApi>,
     headers: &HeaderMap,
 ) -> TypedServiceClient<IamApi> {
-    let client = base.clone();
-    if let Some(token) = extract_bearer_token(headers) {
-        client.with_auth_token(token)
-    } else {
-        client
-    }
+    crate::shared::user_scoped_client(base, headers)
 }
 
 /// 将 IAM 返回的偏好数据映射为 Portal UserSettings

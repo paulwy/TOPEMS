@@ -26,8 +26,9 @@ import {
   Typography,
   useTheme,
 } from '@mui/material';
-import { disasterRecoveryApi } from '@/api/master/disasterRecovery';
+import { disasterRecoveryApi } from '@/api/master-data/disasterRecovery';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { useNotificationStore } from '@/store';
 import { designTokens } from '@/theme/tokens';
 
@@ -68,38 +69,38 @@ const MasterDisasterRecoveryPage: React.FC = () => {
   const [failoverOpen, setFailoverOpen] = useState(false);
   const [failoverForm, setFailoverForm] = useState({ from_region: '', to_region: '', reason: '' });
 
-  const { data: statusResp } = useQuery({
+  const statusQuery = useQuery({
     queryKey: ['master-dr-status'],
     queryFn: () => disasterRecoveryApi.getRecoveryStatus(),
   });
-  const drStatus = statusResp?.data as
+  const drStatus = statusQuery.data?.data as
     { state?: string; last_recovery_at?: string; pending_jobs?: number } | undefined;
 
-  const { data: pointsResp } = useQuery({
+  const pointsQuery = useQuery({
     queryKey: ['master-dr-points', page, pageSize],
     queryFn: () => disasterRecoveryApi.listRecoveryPoints({ page: page + 1, pageSize }),
   });
   const points = useMemo(
-    () => ((pointsResp?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
-    [pointsResp]
+    () => ((pointsQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+    [pointsQuery.data]
   );
   const pointsTotal = useMemo(
-    () => ((pointsResp?.data as ListLike)?.total as number) ?? 0,
-    [pointsResp]
+    () => ((pointsQuery.data?.data as ListLike)?.total as number) ?? 0,
+    [pointsQuery.data]
   );
 
-  const { data: planResp } = useQuery({
+  const planQuery = useQuery({
     queryKey: ['master-dr-plan-progress'],
     queryFn: () => disasterRecoveryApi.getPlanProgress('current'),
   });
-  const planProgress = planResp?.data as
+  const planProgress = planQuery.data?.data as
     { current_step?: number; total_steps?: number; status?: string; error?: string } | undefined;
 
-  const { data: scoreResp } = useQuery({
+  const scoreQuery = useQuery({
     queryKey: ['master-dr-continuity-score'],
     queryFn: () => disasterRecoveryApi.getContinuityScore(),
   });
-  const score = scoreResp?.data as
+  const score = scoreQuery.data?.data as
     | {
         score?: number;
         total_plans?: number;
@@ -109,46 +110,46 @@ const MasterDisasterRecoveryPage: React.FC = () => {
       }
     | undefined;
 
-  const { data: continuityResp } = useQuery({
+  const continuityQuery = useQuery({
     queryKey: ['master-dr-continuity'],
     queryFn: () => disasterRecoveryApi.listContinuityPlans(),
   });
   const continuity = useMemo(
     () =>
-      ((continuityResp?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
-    [continuityResp]
+      ((continuityQuery.data?.data as ListLike)?.items as Record<string, unknown>[] | undefined) ?? [],
+    [continuityQuery.data]
   );
 
-  const { data: replResp } = useQuery({
+  const replQuery = useQuery({
     queryKey: ['master-dr-replication'],
     queryFn: () => disasterRecoveryApi.getReplicationStatus(),
   });
-  const replication = replResp?.data as
+  const replication = replQuery.data?.data as
     | { source_region?: string; target_region?: string; lag_seconds?: number; status?: string }
     | undefined;
 
-  const { data: healthResp } = useQuery({
+  const healthQuery = useQuery({
     queryKey: ['master-dr-region-health'],
     queryFn: () => disasterRecoveryApi.getRegionHealth(),
   });
   const regions = useMemo(
     () =>
-      Array.isArray(healthResp?.data)
-        ? (healthResp.data as unknown as Record<string, unknown>[])
+      Array.isArray(healthQuery.data?.data)
+        ? (healthQuery.data.data as unknown as Record<string, unknown>[])
         : [],
-    [healthResp]
+    [healthQuery.data]
   );
 
-  const { data: failoverResp } = useQuery({
+  const failoverQuery = useQuery({
     queryKey: ['master-dr-failovers'],
     queryFn: () => disasterRecoveryApi.getFailoverHistory(),
   });
   const failovers = useMemo(
     () =>
-      Array.isArray(failoverResp?.data)
-        ? (failoverResp.data as unknown as Record<string, unknown>[])
+      Array.isArray(failoverQuery.data?.data)
+        ? (failoverQuery.data.data as unknown as Record<string, unknown>[])
         : [],
-    [failoverResp]
+    [failoverQuery.data]
   );
 
   const createPoint = useMutation({
@@ -260,15 +261,19 @@ const MasterDisasterRecoveryPage: React.FC = () => {
 
   const renderPoints = () => (
     <Stack spacing={2}>
-      <Stack
-        direction='row'
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
-      >
-        {metric(t('master.disasterRecovery.k8'), drStatus?.state)}
-        {metric(t('master.disasterRecovery.k9'), drStatus?.pending_jobs)}
-        {metric(t('master.disasterRecovery.k10'), drStatus?.last_recovery_at)}
-      </Stack>
+      {statusQuery.isError ? (
+        <ErrorState onRetry={() => void statusQuery.refetch()} />
+      ) : (
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ flexWrap: 'wrap' }}
+        >
+          {metric(t('master.disasterRecovery.k8'), drStatus?.state)}
+          {metric(t('master.disasterRecovery.k9'), drStatus?.pending_jobs)}
+          {metric(t('master.disasterRecovery.k10'), drStatus?.last_recovery_at)}
+        </Stack>
+      )}
       <Stack
         direction='row'
         spacing={2}
@@ -296,6 +301,10 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
+        {pointsQuery.isError ? (
+          <ErrorState onRetry={() => void pointsQuery.refetch()} />
+        ) : (
+        <>
         <TableContainer>
           <Table size='small'>
             <TableHead>
@@ -333,6 +342,8 @@ const MasterDisasterRecoveryPage: React.FC = () => {
           }}
           labelRowsPerPage={t('master.disasterRecovery.k18')}
         />
+        </>
+        )}
       </Card>
     </Stack>
   );
@@ -364,6 +375,10 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         </Button>
       </Stack>
       <Card sx={{ p: 3 }}>
+        {planQuery.isError ? (
+          <ErrorState onRetry={() => void planQuery.refetch()} />
+        ) : (
+        <>
         <Typography
           variant='subtitle2'
           sx={{ mb: 1 }}
@@ -399,29 +414,35 @@ const MasterDisasterRecoveryPage: React.FC = () => {
             {t('master.disasterRecovery.k7')}
           </Typography>
         )}
+        </>
+        )}
       </Card>
     </Stack>
   );
 
   const renderContinuity = () => (
     <Stack spacing={2}>
-      <Stack
-        direction='row'
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
-      >
-        {metric(t('master.disasterRecovery.k25'), score?.score)}
-        {metric(
-          t('master.disasterRecovery.k26'),
-          score?.coverage_percentage,
-          theme.palette.warning[600]
-        )}
-        {metric(
-          t('master.disasterRecovery.k27'),
-          score?.risk_level,
-          score?.risk_level === 'high' ? theme.palette.error[600] : theme.palette.success[600]
-        )}
-      </Stack>
+      {scoreQuery.isError ? (
+        <ErrorState onRetry={() => void scoreQuery.refetch()} />
+      ) : (
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ flexWrap: 'wrap' }}
+        >
+          {metric(t('master.disasterRecovery.k25'), score?.score)}
+          {metric(
+            t('master.disasterRecovery.k26'),
+            score?.coverage_percentage,
+            theme.palette.warning[600]
+          )}
+          {metric(
+            t('master.disasterRecovery.k27'),
+            score?.risk_level,
+            score?.risk_level === 'high' ? theme.palette.error[600] : theme.palette.success[600]
+          )}
+        </Stack>
+      )}
       <Button
         variant='contained'
         onClick={() => setContinuityOpen(true)}
@@ -430,6 +451,9 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         {t('master.disasterRecovery.k28')}
       </Button>
       <Card>
+        {continuityQuery.isError ? (
+          <ErrorState onRetry={() => void continuityQuery.refetch()} />
+        ) : (
         <TableContainer>
           <Table size='small'>
             <TableHead>
@@ -465,21 +489,26 @@ const MasterDisasterRecoveryPage: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+        )}
       </Card>
     </Stack>
   );
 
   const renderFailover = () => (
     <Stack spacing={2}>
-      <Stack
-        direction='row'
-        spacing={2}
-        sx={{ flexWrap: 'wrap' }}
-      >
-        {metric(t('master.disasterRecovery.k34'), replication?.source_region)}
-        {metric(t('master.disasterRecovery.k35'), replication?.target_region)}
-        {metric(t('master.disasterRecovery.k36'), replication?.status)}
-      </Stack>
+      {replQuery.isError ? (
+        <ErrorState onRetry={() => void replQuery.refetch()} />
+      ) : (
+        <Stack
+          direction='row'
+          spacing={2}
+          sx={{ flexWrap: 'wrap' }}
+        >
+          {metric(t('master.disasterRecovery.k34'), replication?.source_region)}
+          {metric(t('master.disasterRecovery.k35'), replication?.target_region)}
+          {metric(t('master.disasterRecovery.k36'), replication?.status)}
+        </Stack>
+      )}
       <Stack
         direction='row'
         spacing={2}
@@ -493,6 +522,10 @@ const MasterDisasterRecoveryPage: React.FC = () => {
         </Button>
       </Stack>
       <Card>
+        {healthQuery.isError ? (
+          <ErrorState onRetry={() => void healthQuery.refetch()} />
+        ) : (
+        <>
         <Typography
           variant='subtitle2'
           sx={{ p: 2 }}
@@ -520,8 +553,14 @@ const MasterDisasterRecoveryPage: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+        </>
+        )}
       </Card>
       <Card>
+        {failoverQuery.isError ? (
+          <ErrorState onRetry={() => void failoverQuery.refetch()} />
+        ) : (
+        <>
         <Typography
           variant='subtitle2'
           sx={{ p: 2 }}
@@ -555,6 +594,8 @@ const MasterDisasterRecoveryPage: React.FC = () => {
             </TableBody>
           </Table>
         </TableContainer>
+        </>
+        )}
       </Card>
     </Stack>
   );

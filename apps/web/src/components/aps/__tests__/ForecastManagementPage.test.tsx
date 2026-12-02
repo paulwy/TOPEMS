@@ -7,7 +7,7 @@ import ForecastManagementPage from '../ForecastManagementPage';
 // CrudPage 包装页：mock forecastApi.list 返回 data.items。
 // forecastSchema.title 已修正为 pages.forecast_management_page.k4
 // （zh =「需求预测管理（计算/验证）」，en = "Requirement Prediction Management( Calculate/ Validation)"）。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   forecastApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

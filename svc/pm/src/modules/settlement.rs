@@ -168,6 +168,17 @@ async fn get_settlement(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/projects/{project_id}/settlements",
+    tag = "settlement",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_settlement(
     State(state): State<SettlementState>,
     Path(project_id): Path<Uuid>,
@@ -257,6 +268,17 @@ async fn create_settlement(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    put,
+    path = "/api/pm/settlements/{id}",
+    tag = "settlement",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn update_settlement(
     State(state): State<SettlementState>,
     Path(id): Path<Uuid>,
@@ -579,6 +601,17 @@ async fn get_settlement_items(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/settlements/{settlement_id}/items",
+    tag = "settlement",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_settlement_item(
     State(state): State<SettlementState>,
     Path(settlement_id): Path<Uuid>,
@@ -717,6 +750,17 @@ async fn update_settlement_item(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    delete,
+    path = "/api/pm/settlement-items/{id}",
+    tag = "settlement",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn delete_settlement_item(
     State(state): State<SettlementState>,
     Path(id): Path<Uuid>,
@@ -814,6 +858,17 @@ async fn get_settlement_adjustments(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["pm:write"])),
+    post,
+    path = "/api/pm/settlements/{settlement_id}/adjustments",
+    tag = "settlement",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 async fn create_settlement_adjustment(
     State(state): State<SettlementState>,
     Path(settlement_id): Path<Uuid>,

@@ -154,6 +154,8 @@ jobs:
               - '.github/**'
               - 'scripts/**'
               - 'deploy/docker/**'
+              # 安全/许可证策略变更必须触发 Rust 链路与 cargo-deny
+              - 'deny.toml'
             migration:
               - 'svc/**/migrations/**'
               # database 下除迁移 SQL 外，归档清单/基线/种子也直接决定 Up-Down-Up
@@ -335,7 +337,8 @@ jobs:
     name: ShellCheck 回归防线
     needs: changes
     if: needs.changes.outputs.ci == 'true'
-    runs-on: ubuntu-latest
+    # ubuntu-latest 已切 26.04，其预置 packages.microsoft.com 源 403，apt-get update 直接失败
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
 
@@ -498,6 +501,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache-prefix: "db-tests-2026-11-19"
+          install-protoc: "true"
       - name: Create non-superuser DB test role
         # 权限回填测试要验证 FORCE RLS 对普通角色生效；postgres 超级用户会绕过 RLS。
         run: |
@@ -620,6 +624,28 @@ jobs:
 
       - name: Run schema_defense drift check
         run: python3 scripts/check-schema-defense-drift.py
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # seed-quality：种子/演示迁移质量门禁（2026-12-01 种子审计后新增）
+  # 规则：事务化、幂等（ON CONFLICT/NOT EXISTS）、禁止会话级 SET app.*、
+  #       文件名含 demo 必须带生产库守卫；历史遗留演示迁移见
+  #       scripts/ci/seed-quality-baseline.json（只减不增）。
+  # 本地复现：node scripts/ci/check-seed-quality.mjs
+  # ──────────────────────────────────────────────────────────────────────────
+  seed-quality:
+    name: Gate · seed-quality (transaction/idempotency/prod-guard)
+    needs: changes
+    if: needs.changes.outputs.migration == 'true' || needs.changes.outputs.ci == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run seed quality gate
+        run: node scripts/ci/check-seed-quality.mjs
 
   # ──────────────────────────────────────────────────────────────────────────
   # [V247 D-track NEW] cargo-test baseline job (non-blocking, establishes run baseline)
@@ -1108,6 +1134,12 @@ jobs:
 
       - name: Run OpenAPI coverage gate (authoritative openapi.json)
         run: node scripts/ci/check-openapi-coverage.cjs
+
+      - name: Run OpenAPI spec floor gate（防并集被覆盖回退）
+        # docs/api/openapi.json 是多源并集产物：只跑 openapi-gen 就覆盖提交会整片抹掉
+        # 其他分支刚补的路径（2026-11-29 SCM 询价单 5 paths/9 ops 事故）。
+        # 低于 scripts/ci/spec-floor.json 记录的地板线即失败。
+        run: node scripts/ci/spec-floor-check.mjs
 
       - name: Run aggregated OpenAPI ratchet gate
         # 聚合产物自 2026-11-19 起不再入库，由 openapi-aggregated.yml 生成并校验；
@@ -2523,6 +2555,42 @@ jobs:
       - name: "Run 统一错误出口检查（--changed-only · 仅拦新增）"
         run: node scripts/ci/check-error-handling.cjs --changed-only
 
+  # ──────────────────────────────────────────────────────────────────────────
+  # Gate SZ · 查询失败静默归零
+  #
+  # 背景：2026-11-19 batch2 把 public.alerts 当死表 DROP，而 svc/monitor 有 38 处
+  #       代码仍在读写它。告警计数走
+  #         sqlx::query_scalar(..).fetch_one(..).await.unwrap_or(0)
+  #       42P01 被吞成 0，于是「告警数恒为 0」这个信号 13 天没有任何报错，
+  #       直到 /api/monitor/alerts 直接 500 才被发现。
+  #
+  # 规则：DB 查询结果被 unwrap_or(默认值)/unwrap_or_default()/ok().flatten()
+  #       压平，且语句窗口内没有 warn!/error! → 拦截。
+  # 存量按基线放行（只减不增），不阻塞既有 PR。
+  # 基线文件：scripts/ci/silent-fallback-baseline.json
+  # 本地自查等价命令：node scripts/ci/check-silent-fallback.mjs
+  # ──────────────────────────────────────────────────────────────────────────
+  silent-fallback-gate:
+    name: Gate SZ · 查询失败静默归零
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # 必须完整历史：--changed-only 依赖 origin/main 定位基线
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - name: 自检判定规则
+        run: node scripts/ci/check-silent-fallback.mjs --selftest
+
+      - name: "Run 查询失败静默归零检查（--changed-only · 仅拦新增）"
+        run: node scripts/ci/check-silent-fallback.mjs --changed-only
+
   quality-gate:
     name: Quality Gate
     runs-on: ubuntu-latest
@@ -2554,6 +2622,7 @@ jobs:
       - desktop-build
       - changelog-gate
       - error-handling-gate
+      - silent-fallback-gate
     if: always()
     steps:
       # ────────────────────────────────────────────────────────────────────
@@ -2618,6 +2687,7 @@ jobs:
           echo "| Desktop Build | ${{ needs.desktop-build.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| CHANGELOG 发布校验 (P2-3 · tag only) | ${{ needs.changelog-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Gate T · 统一错误出口 (错误泄露 / 业务层 anyhow · V517) | ${{ needs.error-handling-gate.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Gate SZ · 查询失败静默归零 (静默 unwrap_or 兜底) | ${{ needs.silent-fallback-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| SQLx Cache Freshness (D-track · advisory · non-blocking) | ${{ steps.sqlx-cache.outputs.status || 'skipped' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Schema Defense Gate（运行期 DDL 零新增） | ${{ needs.schema-defense-gate.result }} |" >> $GITHUB_STEP_SUMMARY
           # [P3-6 2026-10-24] 补汇总行：needs 声明了 schema-defense-drift 但表中无行（此前漏汇总）
@@ -2641,7 +2711,7 @@ jobs:
 
           # Treat "skipped" as acceptable (path-filtered jobs); only fail on failure/cancelled.
           # [P3-6] RESULTS 补齐两个 needs 已声明但未纳入门控判定的 job（此前其失败不会让汇总变红）
-          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
+          RESULTS="${{ needs.rust-lint.result }} ${{ needs.rust-test.result }} ${{ needs.rust-coverage.result }} ${{ needs.rust-audit.result }} ${{ needs.cargo-deny.result }} ${{ needs.schema-defense-gate.result }} ${{ needs.schema-defense-drift.result }} ${{ needs.error-handling-gate.result }} ${{ needs.silent-fallback-gate.result }} ${{ needs.slow-db-startup-test.result }} ${{ needs.frontend-lint.result }} ${{ needs.frontend-typecheck.result }} ${{ needs.frontend-test.result }} ${{ needs.frontend-coverage.result }} ${{ needs.frontend-build.result }} ${{ needs.lighthouse.result }} ${{ needs.design-system-check.result }} ${{ needs.frontend-audit.result }} ${{ needs.i18n-quality-gate.result }} ${{ needs.permission-matrix-gate.result }} ${{ needs.menu-health-gate.result }} ${{ needs.axum-layer-gate.result }} ${{ needs.security-scan.result }} ${{ needs.code-quality.result }} ${{ needs.migration-test.result }} ${{ needs.hrm-setup-smoke.result }} ${{ needs.desktop-build.result }} ${{ needs.changelog-gate.result }}"
 
           FAILED=false
           for result in $RESULTS; do

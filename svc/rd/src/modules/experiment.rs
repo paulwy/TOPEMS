@@ -191,6 +191,16 @@ pub async fn list_experiments(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/experiments",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "experiment"
+)]
 pub async fn create_experiment(
     State(state): State<super::ApiState>,
     Extension(claims): Extension<Claims>,
@@ -381,6 +391,19 @@ pub async fn get_experiment(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/experiments/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "experiment"
+)]
 pub async fn update_experiment(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -528,6 +551,19 @@ pub async fn update_experiment(
     response
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/experiments/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "experiment"
+)]
 pub async fn delete_experiment(
     State(state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -663,6 +699,19 @@ pub async fn get_experiment_records(
 
 /// 真缺口补实现：按项目 ID 查询试验列表（前端 experiment.ts listExperimentsByProject）。
 /// 复用 rs.experiments 现有列，返回扁平数组，与 `ApiResponse<Experiment[]>` 契约一致。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["rd:read"])),
+    path = "/experiments/project/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "experiment"
+)]
 pub async fn list_experiments_by_project(
     State(_state): State<super::ApiState>,
     Path(project_id): Path<Uuid>,
@@ -698,6 +747,19 @@ pub async fn list_experiments_by_project(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["rd:write"])),
+    path = "/experiments/{id}/records",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "experiment"
+)]
 pub async fn create_experiment_record(
     State(_state): State<super::ApiState>,
     Path(id): Path<Uuid>,
@@ -716,7 +778,7 @@ pub async fn create_experiment_record(
         r#"
         INSERT INTO rs.experiment_records (
             id, experiment_id, record_type, content, attachments, recorded_by, recorded_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        ) VALUES ($1, $2, $3, $4, $5, $6::uuid, $7)
         "#,
     )
     .bind(record_id)

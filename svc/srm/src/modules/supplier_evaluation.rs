@@ -183,6 +183,16 @@ pub async fn list_evaluations(
 }
 
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["srm:supplier_evaluation:write"])),
+    path = "/supplier-evaluations",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SRM/supplier_evaluation"
+)]
 pub async fn create_evaluation(
     State(state): State<Arc<AppState>>,
     Extension(claims): Extension<Claims>,
@@ -422,6 +432,16 @@ pub async fn get_evaluation(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["srm:supplier_evaluation:write"])),
+    path = "/supplier-evaluations/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SRM/supplier_evaluation"
+)]
 pub async fn update_evaluation(
     State(state): State<Arc<AppState>>,
     Extension(claims): Extension<Claims>,
@@ -569,6 +589,16 @@ pub async fn update_evaluation(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["srm:supplier_evaluation:write"])),
+    path = "/supplier-evaluations/{id}",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SRM/supplier_evaluation"
+)]
 pub async fn delete_evaluation(
     State(state): State<Arc<AppState>>,
     Extension(claims): Extension<Claims>,
@@ -684,6 +714,19 @@ pub async fn get_evaluation_history(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["srm:supplier_evaluation:read"])),
+    path = "/suppliers/{id}/performance-summary",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SRM/supplier_evaluation"
+)]
 pub async fn get_performance_summary(
     State(state): State<Arc<AppState>>,
     Extension(claims): Extension<Claims>,

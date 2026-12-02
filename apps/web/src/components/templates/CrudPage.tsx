@@ -38,7 +38,7 @@ import {
 } from '@mui/material';
 import i18n from '@/i18n';
 import { Eye, Pencil, Trash2, Plus, Upload, Download, List, GitBranch } from 'lucide-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { FormBuilder } from '@/components/common';
 import type { FormFieldConfig } from '@/components/common/FormBuilder';
@@ -46,6 +46,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useTranslation } from 'react-i18next';
 
 import { ListPageTemplate } from './ListPageTemplate';
+import { hasRenderableTabContent, renderTabContent } from './crudTabContent';
 import type { ColumnDef, RowAction } from './list/types';
 import { useOptionalPermission } from '@/hooks/useOptionalPermission';
 import { resolveCrudPermissionCodes } from './crudPermissions';
@@ -59,6 +60,7 @@ import type {
 } from '@/schema-dsl/schemaExtensions';
 import { getColumns, getFormFields, getFilterParams } from '@/schema-dsl';
 import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
+import { toApiPayload } from '@/utils/apiPayload';
 import { SubTableBuilder } from './SubTableBuilder';
 import { WizardBuilder } from './WizardBuilder';
 import { TreeBuilder, type TreeNode } from './TreeBuilder';
@@ -79,6 +81,8 @@ export interface CrudApiAdapter<T = Record<string, unknown>> {
   create: (data: Partial<T>) => Promise<T>;
   update: (id: string, data: Partial<T>) => Promise<T>;
   delete: (id: string) => Promise<void>;
+  /** 可选：按 id 拉取完整记录（含子表）。嵌套子表编辑回填时使用，缺省则退回列表行数据 */
+  get?: (id: string) => Promise<T>;
 }
 
 // ============ Props ============
@@ -109,8 +113,17 @@ export interface CrudTab {
   label: string;
   /** Tab 图标 */
   icon?: React.ReactNode;
-  /** Tab 内容（自定义渲染） */
-  content: React.ReactNode | ((active: boolean) => React.ReactNode);
+  /**
+   * Tab 内容（自定义渲染）。可选：
+   *
+   * - **不传 / 传 `null` / 传空 Fragment `<></>`** → 该 Tab 由 CrudPage 主列表渲染
+   *   （第一个 Tab 就是列表本身，这是推荐写法）；
+   * - **传了可渲染内容** → 该 Tab 完全由 content 接管，CrudPage 主列表**不再渲染**
+   *   （含第一个 Tab），避免「第一个 Tab 的自定义列表 + 主列表」同屏渲染两遍（A-02/A-03）。
+   *
+   * 该判定由 `hasRenderableTabContent` 统一做防御，页面无需再自行判断。
+   */
+  content?: React.ReactNode | ((active: boolean) => React.ReactNode);
   /** 是否禁用 */
   disabled?: boolean;
 }
@@ -131,6 +144,11 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   breadcrumbs?: Array<{ label: string; href?: string }>;
   /** 列表查询的额外参数 */
   extraQueryParams?: Record<string, unknown>;
+  /**
+   * 首屏搜索词。用于从别的页面带条件跳进来（`?keyword=PO-xxx`、`?supplier=某供应商`）：
+   * 搜索框预填，列表直接筛到那一笔，而不是让人落地后自己再搜一次。
+   */
+  initialSearch?: string;
   /** 行数据的 ID 字段名，默认 'id' */
   idField?: string;
   /** 自定义头部内容（覆盖 Schema 中的 headerContent）。支持渲染函数接收数据、总数和当前搜索词 */
@@ -156,10 +174,20 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   /** 自定义行操作（追加在标准 CRUD 操作之后） */
   customRowActions?: RowAction[];
   /**
+   * 内置编辑/删除行操作的条件显示守卫。
+   *
+   * 用于"只有草稿可以改/删"这类业务状态约束：返回 false 时该行按钮不渲染，
+   * 避免用户点了才收到后端 400。返回 undefined 等价于全部显示。
+   */
+  rowActionGuard?: (action: 'edit' | 'delete', row: T) => boolean;
+  /**
    * Tab 配置
    *
-   * 提供后页面渲染为多 Tab 布局，第一个 Tab 通常是主列表（通过 renderMainList 自定义），
-   * 其他 Tab 可以是自定义内容。
+   * 提供后页面渲染为多 Tab 布局。第一个 Tab 默认就是主列表（**不要给它传 content**），
+   * 其他 Tab 传 content 作为自定义内容。
+   *
+   * 防御规则：任一 Tab（含第一个）传了可渲染的 content，就由该 content 接管整屏内容，
+   * CrudPage 主列表不再渲染；`null` / 空 Fragment `<></>` 等占位值不算 content。
    *
    * @example
    * ```tsx
@@ -167,7 +195,7 @@ export interface CrudPageProps<T = Record<string, unknown>> {
    *   schema={orderSchema}
    *   apiAdapter={orderApi}
    *   tabs={[
-   *     { id: 'list', label: '订单列表', content: <CrudList /> },
+   *     { id: 'list', label: '订单列表' },              // 第一个 Tab：主列表，不传 content
    *     { id: 'items', label: '物料明细', content: <ItemsTable /> },
    *     { id: 'suppliers', label: '供应商', content: <SupplierPanel /> },
    *   ]}
@@ -195,6 +223,13 @@ export interface CrudPageProps<T = Record<string, unknown>> {
   /** 细粒度覆盖 `writePermission`：删除入口权限码 */
   deletePermission?: string;
   /**
+   * 写操作（新增/编辑/删除）成功后需一并失效的额外查询键。
+   *
+   * 用于刷新与主列表独立缓存的统计卡/汇总区等（其 queryKey 不以 `schema.entity` 为前缀，
+   * 默认的 `[schema.entity]` 失效不会覆盖到）。不传则保持原有行为。
+   */
+  invalidateKeys?: QueryKey[];
+  /**
    * 是否显示内部 ListPageTemplate 的标题区。
    * 默认 false：外层 PageContainer 已提供页面标题，内部标题隐藏避免双标题；
    * 仅当页面没有外层标题（如嵌入微前端场景）时置为 true。
@@ -210,12 +245,14 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   customColumns,
   breadcrumbs,
   extraQueryParams,
+  initialSearch,
   idField = 'id',
   headerContent: headerContentProp,
   treeDataAdapter,
   detailContent: detailContentProp,
   detailMaxWidth = 'md',
   customRowActions: customRowActionsProp,
+  rowActionGuard,
   tabs: tabsProp,
   defaultTab,
   disablePagination = false,
@@ -226,20 +263,76 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   createPermission,
   editPermission,
   deletePermission,
+  invalidateKeys,
 }: CrudPageProps<T>) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // 写操作成功后：先失效主列表（schema.entity 前缀），再失效页面挂入的额外缓存
+  // （如独立 queryKey 的统计卡），避免新增/改单后汇总区停留旧值。
+  const invalidateAfterWrite = useCallback(() => {
+    queryClient.invalidateQueries({
+      queryKey: [schema.entity],
+      exact: false,
+      refetchType: 'active',
+    });
+    invalidateKeys?.forEach((key) => {
+      queryClient.invalidateQueries({ queryKey: key, exact: false, refetchType: 'active' });
+    });
+  }, [queryClient, schema.entity, invalidateKeys]);
+
   // ── Tab 状态 ──
   const hasTabs = !!tabsProp && tabsProp.length > 0;
   const [activeTab, setActiveTab] = useState<string>(defaultTab ?? tabsProp?.[0]?.id ?? '');
+  // 激活态与实际渲染保持一致：defaultTab 指向不存在的 Tab 时回落到第一个
+  const resolvedActiveTabId = hasTabs
+    ? tabsProp!.some((t) => t.id === activeTab)
+      ? activeTab
+      : (tabsProp![0]?.id ?? '')
+    : '';
+  const activeTabDef = hasTabs ? tabsProp!.find((t) => t.id === resolvedActiveTabId) : undefined;
+  // 当前 Tab 自带可渲染内容 → 该 Tab 的列表由 content 自行负责，主列表一律让位（A-02/A-03 防御）
+  const activeTabHasOwnContent = hasTabs && hasRenderableTabContent(activeTabDef);
 
   // ── 扩展能力检测 ──
   const extensions = schema as SchemaExtensions;
   const hasWizard = !!extensions.wizard;
   const hasNestedTables = (extensions.nestedTables?.length ?? 0) > 0;
+  // 子表若没有 parse 钩子，说明行数据只能从详情接口拿到（列表接口不返回）
+  const needsRemoteDetail =
+    hasNestedTables && (extensions.nestedTables ?? []).some((nt) => !nt.parse);
+
+  // 子表回填：后端把子表存在单个文本列（JSON）时，用 parse 还原成行数组
+  const hydrateNested = <R extends Record<string, unknown>>(row: R): R => {
+    let next = row;
+    for (const nt of extensions.nestedTables ?? []) {
+      if (!nt.parse) continue;
+      const source = nt.sourceField ?? nt.field;
+      const raw = (row as Record<string, unknown>)[source];
+      if (typeof raw === 'string') {
+        if (next === row) next = { ...row };
+        (next as Record<string, unknown>)[nt.field] = nt.parse(raw);
+      }
+    }
+    return next;
+  };
+
+  // 子表提交：用 serialize 把行数组压成后端列值，并按 apiField 改名
+  const collectNestedPayload = (values: Record<string, unknown>): Record<string, unknown> => {
+    let out = values;
+    for (const nt of extensions.nestedTables ?? []) {
+      if (!nt.serialize) continue;
+      const rows = values[nt.field];
+      if (!Array.isArray(rows)) continue;
+      if (out === values) out = { ...values };
+      const target = nt.apiField ?? nt.field;
+      out[target] = nt.serialize(rows as Record<string, unknown>[]);
+      if (target !== nt.field) delete out[nt.field];
+    }
+    return out;
+  };
   const treeConfig = extensions.tree;
   const hasTree = !!treeConfig;
   const effectiveTreeAdapter = hasTree ? treeDataAdapter : undefined;
@@ -247,6 +340,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   // ── 状态 ──
   const { page, setPage, pageSize, setPageSize, search, setSearch } = useCrudPagination({
     defaultPageSize: schema.list?.pageSize ?? 10,
+    initialSearch,
   });
   const [viewMode, setViewMode] = useState<'list' | 'tree'>(hasTree ? 'tree' : 'list');
   const [filterValues, setFilterValues] = useState<Record<string, string>>(() => {
@@ -307,7 +401,13 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   // ── 表单字段（合并动态选项） ──
   const baseCreateFields = useMemo(() => getFormFields<T>(schema, 'create'), [schema]);
   const baseEditFields = useMemo(() => getFormFields<T>(schema, 'edit'), [schema]);
-  const viewFields = useMemo(() => getFormFields<T>(schema, 'view'), [schema]);
+  // 详情（view 模式）同样需要动态字典选项：之前只有 create/edit 合并 dynamicOptions，
+  // 详情里 category_code 等字典字段没有 options，有值也渲染成空下拉（显示“请选择”）。
+  const viewFields = useMemo(
+    () =>
+      mergeDynamicOptions(getFormFields<T>(schema, 'view'), dynamicOptions) as FormFieldConfig[],
+    [schema, dynamicOptions]
+  );
 
   const createFields = useMemo(
     () => mergeDynamicOptions(baseCreateFields, dynamicOptions) as FormFieldConfig[],
@@ -374,9 +474,28 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         key: 'edit',
         label: t('common.edit', i18n.t('components.crud_page.k1')),
         icon: <Pencil size={16} />,
+        show: rowActionGuard ? (row: T) => rowActionGuard('edit', row) : undefined,
         onClick: (row: T) => {
           setWizardValues({});
-          setEditTarget(row);
+          const baseRow = hydrateNested(row as unknown as Record<string, unknown>) as unknown as T;
+          // T37：嵌套子表（如采购合同物料明细）不在列表响应里，直接用列表行编辑会显示
+          // 0 行明细、保存还会把原有明细整单替换成空。这里先按 id 拉一次详情回填。
+          const getDetail = needsRemoteDetail ? apiAdapter.get : undefined;
+          if (!getDetail) {
+            setEditTarget(baseRow);
+            return;
+          }
+          const rowId = String((row as unknown as Record<string, unknown>)[idField]);
+          void getDetail(rowId)
+            .then((full) => {
+              setEditTarget(
+                hydrateNested({
+                  ...(baseRow as unknown as Record<string, unknown>),
+                  ...(full as unknown as Record<string, unknown>),
+                }) as unknown as T
+              );
+            })
+            .catch(() => setEditTarget(baseRow));
         },
       });
     }
@@ -386,6 +505,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         label: t('common.delete', i18n.t('components.crud_page.k2')),
         icon: <Trash2 size={16} />,
         color: 'error',
+        show: rowActionGuard ? (row: T) => rowActionGuard('delete', row) : undefined,
         onClick: (row: T) => setDeleteTarget(row),
       });
     }
@@ -393,7 +513,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
       result.push(...customRowActionsProp);
     }
     return result;
-  }, [actions, t, customRowActionsProp]);
+  }, [actions, t, customRowActionsProp, rowActionGuard]);
 
   // ── 批量操作 ──
   const batchActions = schema.batchActions || [];
@@ -520,11 +640,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const createMutation = useMutation({
     mutationFn: (data: Partial<T>) => apiAdapter.create(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.create_success', i18n.t('components.crud_page.k12')),
@@ -544,11 +660,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: Partial<T> }) => apiAdapter.update(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.update_success', i18n.t('components.crud_page.k14')),
@@ -568,11 +680,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiAdapter.delete(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: [schema.entity],
-        exact: false,
-        refetchType: 'active',
-      });
+      invalidateAfterWrite();
       addNotification({
         type: 'success',
         title: t('common.delete_success', i18n.t('components.crud_page.k16')),
@@ -747,6 +855,24 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
 
   // ── 渲染 ──
   const showCreate = actions.includes('create');
+  // Create-button label: createTitle is usually the dialog title (e.g. "Capacity Management").
+  // Use it verbatim only when it already starts with a create verb; otherwise build
+  // "<Create> + entity" from title with a trailing "Management" removed.
+  const createEntityTitle = useMemo(
+    () => (schema.title || '').replace(/\u7ba1\u7406$/, ''),
+    [schema.title]
+  );
+  const createButtonLabel = useMemo(() => {
+    if (schema.createButtonLabel) return schema.createButtonLabel;
+    const custom = schema.createTitle;
+    if (custom && /\u65b0\u5efa|\u65b0\u589e/.test(custom)) return custom;
+    return `${i18n.t('components.crud_page.k24')}${createEntityTitle}`;
+  }, [schema.createButtonLabel, schema.createTitle, createEntityTitle]);
+  const createDialogTitle = useMemo(() => {
+    const custom = schema.createTitle;
+    if (custom && /\u65b0\u5efa|\u65b0\u589e/.test(custom)) return custom;
+    return `${i18n.t('components.crud_page.k24')}${createEntityTitle}`;
+  }, [schema.createTitle, createEntityTitle]);
   const selectable = schema.list?.selectable || batchActions.length > 0;
   const rows = useMemo(() => data?.data || [], [data]);
   const total = data?.total || 0;
@@ -772,31 +898,42 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           alignItems: 'center',
         }}
       >
-        {filters.map((filter) => (
-          <FormControl
-            key={filter.id}
-            size='small'
-            sx={{ minWidth: 160 }}
-          >
-            <InputLabel id={`${filter.id}-label`}>{filter.label}</InputLabel>
-            <Select
-              labelId={`${filter.id}-label`}
-              id={`${filter.id}-select`}
-              value={filterValues[filter.id] || 'all'}
-              label={filter.label}
-              onChange={(e) => handleFilterChange(filter.id, e.target.value)}
+        {filters.map((filter) => {
+          // 筛选下拉支持后台字典：schema.dynamicOptions 里同名字段的选项优先于静态 options
+          const dynOptions = dynamicOptions[filter.id]?.options;
+          const filterOptions =
+            dynOptions && dynOptions.length > 0
+              ? [
+                  ...(filter.options || []).filter((opt) => opt.value === 'all'),
+                  ...dynOptions.map((opt) => ({ label: opt.label, value: opt.value })),
+                ]
+              : filter.options || [];
+          return (
+            <FormControl
+              key={filter.id}
+              size='small'
+              sx={{ minWidth: 160 }}
             >
-              {(filter.options || []).map((opt) => (
-                <MenuItem
-                  key={opt.value}
-                  value={opt.value}
-                >
-                  {opt.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        ))}
+              <InputLabel id={`${filter.id}-label`}>{filter.label}</InputLabel>
+              <Select
+                labelId={`${filter.id}-label`}
+                id={`${filter.id}-select`}
+                value={filterValues[filter.id] || 'all'}
+                label={filter.label}
+                onChange={(e) => handleFilterChange(filter.id, e.target.value)}
+              >
+                {filterOptions.map((opt) => (
+                  <MenuItem
+                    key={opt.value}
+                    value={opt.value}
+                  >
+                    {opt.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          );
+        })}
       </Box>
     ) : null;
 
@@ -842,7 +979,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
       {/* Tab 导航 */}
       {hasTabs && (
         <Tabs
-          value={tabsProp.some((t) => t.id === activeTab) ? activeTab : (tabsProp[0]?.id ?? '')}
+          value={resolvedActiveTabId}
           onChange={(_, v: string) => setActiveTab(v)}
           sx={{
             mb: 2,
@@ -863,28 +1000,17 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
         </Tabs>
       )}
 
-      {/* Tab 内容 */}
-      {hasTabs && tabsProp!.some((t) => t.id === activeTab) ? (
-        <Box sx={{ mb: 2 }}>
-          {(() => {
-            const tab = tabsProp!.find((t) => t.id === activeTab);
-            if (!tab) return null;
-            const content = typeof tab.content === 'function' ? tab.content(true) : tab.content;
-            return content;
-          })()}
-        </Box>
+      {/* Tab 内容（仅当当前 Tab 自带可渲染内容时渲染） */}
+      {hasTabs && activeTabHasOwnContent ? (
+        <Box sx={{ mb: 2 }}>{renderTabContent(activeTabDef)}</Box>
       ) : null}
 
-      {/* 主内容区（当没有启用 Tabs 或当前 Tab 需要显示列表时） */}
+      {/* 主内容区（没有 Tabs，或当前 Tab 未自带内容时渲染） */}
       {(() => {
-        // 如果有 Tabs，且当前 Tab 有自定义内容（非列表），则跳过主列表
-        if (hasTabs) {
-          const currentTab = tabsProp!.find((t) => t.id === activeTab);
-          // 如果当前 Tab 有自定义 content，且不是第一个 Tab（约定第一个是列表）
-          // 则不渲染主列表
-          if (currentTab && currentTab.id !== tabsProp![0]?.id && currentTab.content) {
-            return null;
-          }
+        // 防御：当前 Tab（含第一个 Tab）只要自带可渲染 content，就认定列表由它自己渲染，
+        // 主列表一律不渲染 —— 避免「第一个 Tab 的自定义列表 + 主列表」同屏两遍（A-02/A-03）。
+        if (hasTabs && activeTabHasOwnContent) {
+          return null;
         }
 
         return (
@@ -931,7 +1057,7 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 <TreeBuilder
                   config={treeConfig as TreeConfig}
                   data={treeData}
-                  fields={schema.fields as SchemaField[]}
+                  fields={createFields as unknown as SchemaField[]}
                   mode={actions.includes('edit') ? 'edit' : 'view'}
                   loading={treeLoading}
                   error={
@@ -948,6 +1074,8 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 />
               </>
             ) : (
+              /* Empty-state rows also carry the create action: CrudPage does not pass a
+                 crud config, so ListPageTemplate cannot derive the empty CTA itself. */
               <ListPageTemplate
                 title={showHeaderTitle ? schema.title : ''}
                 subtitle={showHeaderTitle ? schema.description : ''}
@@ -986,13 +1114,24 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 inlineEditMode={schema.list?.inlineEditMode}
                 onInlineEditSave={handleInlineEditSave}
                 headerContent={resolvedHeaderContent}
+                emptyActionButton={
+                  showCreate
+                    ? {
+                        label: createButtonLabel,
+                        icon: <Plus size={16} />,
+                        onClick: () => {
+                          setWizardValues({});
+                          setCreateFormValues({});
+                          setCreateOpen(true);
+                        },
+                      }
+                    : undefined
+                }
                 actions={
                   [
                     showCreate
                       ? {
-                          label:
-                            schema.createTitle ||
-                            `${i18n.t('components.crud_page.k24')}${schema.title}`,
+                          label: createButtonLabel,
                           icon: <Plus size={16} />,
                           onClick: () => {
                             setWizardValues({});
@@ -1058,20 +1197,50 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
           maxWidth={hasWizard ? 'lg' : 'md'}
           fullWidth
         >
-          <DialogTitle>
-            {schema.createTitle || `${i18n.t('components.crud_page.k27')}${schema.title}`}
-          </DialogTitle>
+          <DialogTitle>{createDialogTitle}</DialogTitle>
           <DialogContent>
             {hasWizard && extensions.wizard ? (
               <WizardBuilder
                 config={extensions.wizard as WizardConfig}
-                fields={schema.fields as SchemaField[]}
+                // 之前传 schema.fields（原始字段）：向导里的 supplier_id 等外键
+                // 拿不到 dynamicOptions，只剩裸文本框
+                fields={createFields as unknown as SchemaField[]}
                 values={wizardValues}
                 onChange={setWizardValues}
                 onComplete={async () => {
                   // A-09：await 真实结果，失败时不关弹窗、保留输入
                   try {
-                    await createMutation.mutateAsync(wizardValues as Partial<T>);
+                    // T37 修复：向导只把「用户交互过」的字段写进 wizardValues，
+                    // schema 字段上的 defaultValue（如合同类型 purchase、币种 CNY、
+                    // 状态 draft）不会自动进入 values，后端会报 422 missing field。
+                    // 这里按字段默认值补齐，并统一走 toApiPayload 转 snake_case。
+                    const wizardDefaults: Record<string, unknown> = {};
+                    for (const f of createFields as unknown as SchemaField[]) {
+                      const name = f.name as string;
+                      if (f.defaultValue !== undefined && wizardValues[name] === undefined) {
+                        wizardDefaults[name] = f.defaultValue;
+                      }
+                    }
+                    const created = await createMutation.mutateAsync(
+                      collectNestedPayload(
+                        toApiPayload({ ...wizardDefaults, ...wizardValues })
+                      ) as Partial<T>
+                    );
+                    // 向导里的子表（FMEA 失效模式等）不在主表请求里，
+                    // 主表拿到 id 后由各子表自己的 submit 钩子逐表落库。
+                    const parentId = String(
+                      (created as unknown as { id?: string; data?: { id?: string } })?.data?.id ??
+                        (created as unknown as { id?: string })?.id ??
+                        ''
+                    );
+                    if (parentId) {
+                      for (const nt of extensions.nestedTables ?? []) {
+                        const rows = (wizardValues[nt.field] as Record<string, unknown>[]) || [];
+                        if (nt.submit && rows.length > 0) {
+                          await nt.submit(parentId, rows);
+                        }
+                      }
+                    }
                     setCreateOpen(false);
                     setWizardValues({});
                   } catch {
@@ -1102,7 +1271,10 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                     setCreateFormValues(values);
                   }}
                   onSubmit={async (values) => {
-                    const combinedValues = { ...values, ...wizardValues };
+                    // camelCase 表单键 → snake_case 请求键（Rust DTO 只认 snake_case）
+                    const combinedValues = collectNestedPayload(
+                      toApiPayload({ ...values, ...wizardValues })
+                    );
                     // A-08/A-09：必须 await —— 失败时异常回抛给 FormBuilder，
                     // 弹窗保持打开、已填内容不丢；同时在请求期间禁用提交按钮。
                     await createMutation.mutateAsync(combinedValues as Partial<T>);
@@ -1145,14 +1317,22 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
             {hasWizard && extensions.wizard ? (
               <WizardBuilder
                 config={extensions.wizard as WizardConfig}
-                fields={schema.fields as SchemaField[]}
+                fields={editFields as unknown as SchemaField[]}
                 values={{ ...(editTarget as Record<string, unknown>), ...wizardValues }}
                 onChange={setWizardValues}
                 onComplete={() => {
                   const id = String(editTarget[idField]);
                   // A-09：与新建一致，按真实结果决定是否关闭
+                  // T24 修复：wizardValues 只含"用户交互过的字段"，直接提交会把
+                  // 未触碰的已有内容写成空（编辑一次就丢数据）。必须与初始回填值合并。
+                  const mergedValues = collectNestedPayload(
+                    toApiPayload({
+                      ...(editTarget as unknown as Record<string, unknown>),
+                      ...wizardValues,
+                    })
+                  );
                   void updateMutation
-                    .mutateAsync({ id, data: wizardValues as Partial<T> })
+                    .mutateAsync({ id, data: mergedValues as Partial<T> })
                     .then(() => {
                       setEditTarget(null);
                       setWizardValues({});
@@ -1187,7 +1367,9 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                   }}
                   onSubmit={async (values) => {
                     const id = String(editTarget[idField]);
-                    const combinedValues = { ...values, ...wizardValues };
+                    const combinedValues = collectNestedPayload(
+                      toApiPayload({ ...values, ...wizardValues })
+                    );
                     await updateMutation.mutateAsync({ id, data: combinedValues as Partial<T> });
                   }}
                 />
@@ -1264,7 +1446,24 @@ function CrudPage<T extends Record<string, unknown> = Record<string, unknown>>({
                 // 带上实体名与记录标识（W5/A-12）：能取到 id 就用带对象名的话术，
                 // 否则退回通用文案，避免弹窗只剩“消息”这类跨模块默认词
                 const raw = deleteTarget[idField];
-                const name = raw ? `${schema.title} ${String(raw)}` : '';
+                // 优先展示人能读懂的字段（名称/编号/姓名），再退回主键，避免只剩一串 UUID
+                const readableKeys = [
+                  'title',
+                  'name',
+                  'record_no',
+                  'plan_no',
+                  'code',
+                  'employee_name',
+                ];
+                const readable = readableKeys
+                  .map((key) => (deleteTarget as Record<string, unknown>)[key])
+                  .find((value) => typeof value === 'string' && value.trim().length > 0) as
+                  string | undefined;
+                const name = readable
+                  ? `${schema.title} ${readable}`
+                  : raw
+                    ? `${schema.title} ${String(raw)}`
+                    : '';
                 return name
                   ? t('common.confirm_delete_named', { name })
                   : t('common.confirm_delete_message', i18n.t('components.crud_page.k36'));

@@ -807,47 +807,39 @@ export interface ControlLimitsResult {
 // ============================================
 export interface QualityCostBackend {
   id: string;
+  tenant_id?: string;
   cost_no: string;
-  cost_type: string;
   cost_category: string;
-  amount: number;
-  currency?: string;
-  occurrence_date: string;
-  department?: string;
-  related_order_no?: string;
-  description?: string;
-  responsible_person?: string;
-  status: string;
-  created_by?: string;
-  created_at: string;
-  updated_at: string;
+  cost_type?: string | null;
+  amount: number | string;
+  department?: string | null;
+  description?: string | null;
+  related_issue_id?: string | null;
+  incurred_date?: string | null;
+  created_by?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 }
 
 export interface CreateQualityCostRequestBackend {
-  cost_no: string;
-  cost_type: string;
   cost_category: string;
+  cost_type?: string;
   amount: number;
-  currency?: string;
-  occurrence_date: string;
   department?: string;
-  related_order_no?: string;
   description?: string;
-  responsible_person?: string;
-  status?: string;
+  related_issue_id?: string;
+  incurred_date?: string;
+  created_by?: string;
 }
 
 export interface UpdateQualityCostRequestBackend {
-  cost_type?: string;
   cost_category?: string;
+  cost_type?: string;
   amount?: number;
-  currency?: string;
-  occurrence_date?: string;
   department?: string;
-  related_order_no?: string;
   description?: string;
-  responsible_person?: string;
-  status?: string;
+  related_issue_id?: string;
+  incurred_date?: string;
 }
 
 export interface CostStatisticsBackend {
@@ -877,13 +869,15 @@ export interface QualityCost {
   costType: string;
   costCategory: string;
   amount: number;
+  /** 后端无币种列（成本统一按人民币记账），保留字段仅供展示兼容 */
   currency?: string;
   occurrenceDate: string;
   department?: string;
   relatedOrderNo?: string;
   description?: string;
   responsiblePerson?: string;
-  status: string;
+  /** 后端 qa_quality_costs 无状态列，列表徽章留空 */
+  status?: string;
   createdBy?: string;
   createdAt: string;
   updatedAt: string;
@@ -1043,6 +1037,8 @@ export interface EightDReport {
   report_no?: string;
   title: string;
   problemDescription: string;
+  /** 表单/列表 snake_case 键（schema 字段名就是 problem_description） */
+  problem_description?: string;
   severity: string;
   source?: string;
   relatedIssueId?: string;
@@ -1060,6 +1056,8 @@ export interface EightDReport {
   problem_date?: string;
   impact_scope?: string;
   d3_effectiveness_check?: string;
+  /** 根原因树（TreeBuilder 独立字段，需从 d4_root_cause 的 tree 节回填） */
+  root_cause_tree?: unknown[];
   d5_validation_standard?: string;
   d6_verification_result?: string;
   d6_data_comparison?: string;
@@ -1127,6 +1125,9 @@ export interface CreateEightDReportRequest {
   d6VerificationResult?: string;
   d7PreventiveAction?: string;
   d8Congratulations?: string;
+  /** 适配层原始串（避免 camelCase 经 toApiPayload 覆盖同名解析值） */
+  d6_verification_result_raw?: string;
+  d7_preventive_action_raw?: string;
 }
 
 export interface EightDAuditLog {
@@ -1163,8 +1164,10 @@ export interface FmeaAnalysisBackend {
 }
 
 export interface CreateFmeaAnalysisRequestBackend {
-  fmea_no: string;
-  fmea_name: string;
+  /** 后端 CreateFmeaRequest 必填：分析标题（前端 fmeaName 映射而来） */
+  title: string;
+  fmea_no?: string;
+  fmea_name?: string;
   fmea_type: string;
   product_id?: string;
   product_name?: string;
@@ -1221,6 +1224,8 @@ export interface FmeaItemBackend {
 
 export interface CreateFmeaItemRequestBackend {
   fmea_id: string;
+  /** 后端 CreateFmeaItemRequest.component 必填 */
+  component: string;
   item_no: string;
   function_description: string;
   failure_mode: string;
@@ -1306,6 +1311,8 @@ export interface CreateFmeaAnalysisRequest {
 export interface FmeaItem {
   id: string;
   fmeaId: string;
+  /** 零部件/工序（后端必填字段） */
+  component?: string;
   itemNo: string;
   functionDescription: string;
   failureMode: string;

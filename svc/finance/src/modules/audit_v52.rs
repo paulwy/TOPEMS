@@ -1006,7 +1006,7 @@ impl AutoAuditEngine {
                     .fetch_all(&mut scope)
                     .await
                     .unwrap_or_default();
-            let _ = scope.commit().await;
+            scope.commit().await?;
 
             let mut findings = Vec::new();
             for (id, entity_type, description) in &rows {
@@ -1921,13 +1921,21 @@ pub async fn auto_audit_scheduler(db: Db) {
         // 系统通道：无请求上下文（启动/后台），登记 §2.1
         let tenants = match db.scope_read_system().await {
             Ok(mut scope) => {
-                let rows = sqlx::query_scalar::<_, Uuid>(
+                let rows = match sqlx::query_scalar::<_, Uuid>(
                     only_own_schema_query!("finance", "SELECT DISTINCT tenant_id FROM finance.finance_audit_rules_v52 WHERE deleted_at IS NULL AND is_active = TRUE"),
                 )
                 .fetch_all(&mut scope)
                 .await
-                .unwrap_or_default();
-                let _ = scope.commit().await;
+                {
+                    Ok(rows) => rows,
+                    Err(e) => {
+                        tracing::error!("[audit_v52] 调度器查询待审计租户失败: {}", e);
+                        Vec::new()
+                    }
+                };
+                if let Err(e) = scope.commit().await {
+                    tracing::error!("[audit_v52] 调度器读作用域提交失败: {}", e);
+                }
                 rows
             }
             Err(e) => {
@@ -1949,9 +1957,10 @@ pub async fn auto_audit_scheduler(db: Db) {
 
 // ==================== API Handlers ====================
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
     path = "/audit-v52/rules",
     tag = "Audit-V52",
     operation_id = "create_audit_rule_handler",
@@ -1975,6 +1984,13 @@ pub async fn create_audit_rule_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
+    get,
+    path = "/api/finance/audit-v52/rules",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/audit-v52/rules"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_audit_rules_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -1998,6 +2014,17 @@ pub async fn list_audit_rules_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
+    put,
+    path = "/api/finance/audit-v52/rules/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /api/finance/audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_audit_rule_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2016,6 +2043,17 @@ pub async fn update_audit_rule_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
+    delete,
+    path = "/api/finance/audit-v52/rules/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /api/finance/audit-v52/rules/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_audit_rule_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2033,6 +2071,13 @@ pub async fn delete_audit_rule_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
+    get,
+    path = "/api/finance/audit-v52/findings",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/audit-v52/findings"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_audit_findings_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2082,9 +2127,10 @@ pub async fn get_audit_findings_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    security(("BearerAuth" = ["finance:write"])),
     path = "/audit-v52/findings/{id}/resolve",
     tag = "Audit-V52",
     operation_id = "resolve_finding_handler",
@@ -2118,6 +2164,14 @@ pub async fn resolve_finding_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
+    post,
+    path = "/api/finance/audit-v52/run",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/audit-v52/run"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn run_audit_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2152,6 +2206,13 @@ async fn detect_anomalies_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
+    get,
+    path = "/api/finance/audit-v52/anomaly/alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/audit-v52/anomaly/alerts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_anomaly_alerts_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2195,8 +2256,8 @@ pub async fn get_anomaly_alerts_handler(
 }
 
 #[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
     get,
-    security(("BearerAuth" = ["finance:read"])),
     path = "/audit-v52/anomaly/summary",
     tag = "Audit-V52",
     operation_id = "get_detection_summary_handler",
@@ -2222,6 +2283,14 @@ pub async fn get_detection_summary_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
+    post,
+    path = "/api/finance/audit-v52/anomaly/config",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/audit-v52/anomaly/config"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn configure_detection_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2261,6 +2330,13 @@ pub async fn configure_detection_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
+    get,
+    path = "/api/finance/audit-v52/alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/audit-v52/alerts"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_alerts_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2303,9 +2379,10 @@ pub async fn get_alerts_handler(
     }
 }
 
+// gate: 细码 —— 写端点按 B390 口径要求 finance:audit:write（router 层 require_permission("finance:audit:write") 强制执行；finance:admin 不再顺带放行）
 #[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:write"])),
     post,
-    security(("BearerAuth" = ["finance:invoice:write"])),
     path = "/audit-v52/alerts/config",
     tag = "Audit-V52",
     operation_id = "create_alert_config_handler",
@@ -2328,6 +2405,13 @@ pub async fn create_alert_config_handler(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:audit:read"])),
+    get,
+    path = "/api/finance/audit-v52/alerts/config/list",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/audit-v52/alerts/config/list"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_alert_configs_handler(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -2369,15 +2453,46 @@ pub async fn acknowledge_alert_handler(
 // ==================== 路由注册 ====================
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
-        // A. 审计规则 CRUD
-        .route(
-            "/audit-v52/rules",
-            axum::routing::post(create_audit_rule_handler),
-        )
+    // B375：此前整个 Router 只挂 `finance:audit:read`，
+    // `POST/PUT/DELETE audit-v52/rules*`、`POST findings/{id}/resolve`、`POST audit-v52/run`、
+    // `POST anomaly/detect`、`POST anomaly/config`、`POST alerts/config`、
+    // `POST alerts/{id}/acknowledge` 这些写端点在独立部署（不经网关 `require_finance_write`）时
+    // 对只读角色敞开。按 B390 口径下沉：读 = `finance:audit:read`，写 = `finance:audit:write`。
+    let read_routes = Router::new()
+        // A. 审计规则（读）
         .route(
             "/audit-v52/rules",
             axum::routing::get(list_audit_rules_handler),
+        )
+        // B. 审计发现（读）
+        .route(
+            "/audit-v52/findings",
+            axum::routing::get(get_audit_findings_handler),
+        )
+        // D. 异常检测（读）
+        .route(
+            "/audit-v52/anomaly/alerts",
+            axum::routing::get(get_anomaly_alerts_handler),
+        )
+        .route(
+            "/audit-v52/anomaly/summary",
+            axum::routing::get(get_detection_summary_handler),
+        )
+        // E. 实时预警（读）
+        .route("/audit-v52/alerts", axum::routing::get(get_alerts_handler))
+        .route(
+            "/audit-v52/alerts/config/list",
+            axum::routing::get(list_alert_configs_handler),
+        )
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_permission("finance:audit:read"),
+        ));
+
+    let write_routes = Router::new()
+        // A. 审计规则 CRUD（写）
+        .route(
+            "/audit-v52/rules",
+            axum::routing::post(create_audit_rule_handler),
         )
         .route(
             "/audit-v52/rules/{id}",
@@ -2387,53 +2502,39 @@ pub fn create_routes() -> Router<AppState> {
             "/audit-v52/rules/{id}",
             axum::routing::delete(delete_audit_rule_handler),
         )
-        // B. 审计发现
-        .route(
-            "/audit-v52/findings",
-            axum::routing::get(get_audit_findings_handler),
-        )
+        // B. 审计发现处置（写）
         .route(
             "/audit-v52/findings/{id}/resolve",
             axum::routing::post(resolve_finding_handler),
         )
-        // C. 运行审计
+        // C. 运行审计（写）
         .route("/audit-v52/run", axum::routing::post(run_audit_handler))
-        // D. 异常检测
+        // D. 异常检测（写）
         .route(
             "/audit-v52/anomaly/detect",
             axum::routing::post(detect_anomalies_handler),
         )
         .route(
-            "/audit-v52/anomaly/alerts",
-            axum::routing::get(get_anomaly_alerts_handler),
-        )
-        .route(
-            "/audit-v52/anomaly/summary",
-            axum::routing::get(get_detection_summary_handler),
-        )
-        .route(
             "/audit-v52/anomaly/config",
             axum::routing::post(configure_detection_handler),
         )
-        // E. 实时预警
-        .route("/audit-v52/alerts", axum::routing::get(get_alerts_handler))
+        // E. 实时预警（写）
         .route(
             "/audit-v52/alerts/config",
             axum::routing::post(create_alert_config_handler),
         )
         .route(
-            "/audit-v52/alerts/config/list",
-            axum::routing::get(list_alert_configs_handler),
-        )
-        .route(
             "/audit-v52/alerts/{id}/acknowledge",
             axum::routing::post(acknowledge_alert_handler),
         )
-        // 批 41：审计/异常检测路由统一挂 finance:audit:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
+        // 写 = finance:audit:write（与 utoipa 注解一致）：原先挂 finance:admin 过粗，
+        // 让「能改审计规则/跑审计/处置发现」只能靠财务全权管理员，无法单独授予审计管理员；
+        // 也不能回落到模块级 write 门（任何持 finance:account:update 的角色都能改审计）。
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_permission("finance:audit:read"),
-        ))
+            topems_shared_auth::middleware::require_permission("finance:audit:write"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 
 #[cfg(test)]

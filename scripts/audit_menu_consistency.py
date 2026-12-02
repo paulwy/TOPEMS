@@ -5,7 +5,8 @@ audit_menu_consistency.py — TOPEMS 前端 navItems ↔ DB core_menus 菜单对
 
 用途（审计整改 P1 对账机制）：
   1. 解析 apps/web/src/module-configs/<mod>/config.ts 的 navItems（code / path，path 变量引用解析）；
-  2. 解析 database/migrations/20260724000005_seed_module_menus.sql 的 core_menus 种子（code / path）；
+  2. 解析菜单基线（2026-11-30 起为「全量并集」）：database/init + 所有 *menu* 迁移 + 012_menu，
+     不再只读单一 20260724000005 旧种子（旧口径会误报 274 项假孤儿）。
   3. 输出四类不一致：
      - orphan_FE：前端 navItem 在 DB 无对应 code（MENU_ORPHAN_FE）
      - orphan_DB：DB 种子在前端 navItems 无对应 code（MENU_ORPHAN_DB）
@@ -17,12 +18,25 @@ audit_menu_consistency.py — TOPEMS 前端 navItems ↔ DB core_menus 菜单对
 用法：
   python3 scripts/audit_menu_consistency.py                 # 控制台输出不一致清单（markdown 表格）
   python3 scripts/audit_menu_consistency.py --json          # 输出 JSON
+  python3 scripts/audit_menu_consistency.py --gate          # 门禁：orphan_FE/path_mismatch 非零则退出码 1
+  python3 scripts/audit_menu_consistency.py --verify-db     # 连库校验（前端 ↔ 运行时 public.core_menus 真值）
+  python3 scripts/audit_menu_consistency.py --verify-db --gate   # 连库门禁（CI 用）
   python3 scripts/audit_menu_consistency.py --emit-sql -o /tmp/backfill.sql   # 生成补种 SQL 草稿
   python3 scripts/audit_menu_consistency.py --skip aps erp  # 排除模块（迁移过渡期模块）
 
-依赖：Python 3.8+ 标准库。只读，不修改任何项目文件。
+--verify-db 的口径（2026-11-30 生产库实测校准）：
+  * 全局菜单行 = tenant_id IS NULL；租户行 = tenant_id = <tenant>。
+    只按固定租户查会把 453 条全局行全判成缺失（实测踩坑）。
+  * 运行时有效集 = status='active' AND deleted_at IS NULL。
+  * 除前后端 code 对比外，同时检查生产库特有的三类硬缺陷：
+      - 旧系统租户回潮（tenant_id = ...0001 / ...0000，违反 W7/B1 不变量）
+      - 组悬空（group_id 指向不存在的组）与 group 码不一致（如 master_master vs master_data_master）
+      - 全局行重复 code（UNIQUE(tenant_id,code) 不约束 NULL，重复会双倍渲染）
+  * DSN 优先级与 audit_permission_codes.py 一致：--dsn > TOPEMS_AUDIT_DSN > .env:DATABASE_URL > env:DATABASE_URL。
+
+依赖：Python 3.8+ 标准库 + psql（--verify-db 需要）。只读，不修改任何项目文件。
 """
-import re, os, sys, json, glob
+import re, os, sys, json, glob, subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODS_DIR = os.path.join(ROOT, "apps", "web", "src", "module-configs")
@@ -184,6 +198,78 @@ def zh_name_for(mod, label_key):
 
 # ---------- DB 种子解析 ----------
 
+def menu_seed_files():
+    """返回菜单基线的全部来源：单一旧种子 + init 建表 + 所有 *menu* 迁移 + 012_menu。
+    审计整改（A 方案）后，基线必须是「全量并集」，否则只读单一旧种子会把已批次补种的
+    菜单误报为 orphan_FE（实测 274 项假孤儿，真实缺口仅 4 项）。"""
+    files = [SEED_FILE]
+    init = os.path.join(ROOT, 'database', 'init', '06_iam_schema.sql')
+    if os.path.exists(init):
+        files.append(init)
+    files += sorted(glob.glob(os.path.join(ROOT, 'database', 'migrations', '*menu*.sql')))
+    # 基线不能只看文件名：有些路径/租户修正是写在「文件名不含 menu」的迁移里的
+    # （例 20261101130000_mes_work_stations_path_unify.sql 的 UPDATE core_menus）。
+    # 这里把所有实际写 core_menus 的顶层迁移都纳入，按文件名排序保证顺序稳定。
+    for f in sorted(glob.glob(os.path.join(ROOT, 'database', 'migrations', '*.sql'))):
+        if f in files:
+            continue
+        try:
+            with open(f, encoding='utf-8', errors='replace') as fh:
+                body = fh.read()
+        except OSError:
+            continue
+        if 'core_menus' in body and re.search(r'(?is)\b(insert\s+into|update|delete\s+from)\b[^;]*core_menus', body):
+            files.append(f)
+    m012 = os.path.join(ROOT, 'database', 'migrations', '012_menu.sql')
+    if os.path.exists(m012):
+        files.append(m012)
+    seen = set()
+    out = []
+    for f in files:
+        if f and f not in seen and os.path.exists(f):
+            seen.add(f)
+            out.append(f)
+    return out
+
+
+def load_union_seed(fe_all):
+    """构建并集基线：先解析各迁移可识别的 VALUES，再以「带引号字面量存在性」兜底，
+    保证只把「在任何菜单迁移中都未出现」的前端 code 判为 orphan_FE。"""
+    seed_by_code = {}
+    groups_by_mod = {}
+    texts = []
+    for f in menu_seed_files():
+        try:
+            text = open(f, encoding='utf-8').read()
+        except OSError:
+            continue
+        texts.append(text)
+        # 基线与 012_menu 为旧格式；其余按补种/批次格式解析
+        is_base = (os.path.basename(f) in ('20260724000005_seed_module_menus.sql', '012_menu.sql'))
+        try:
+            parsed = parse_seed(f) if is_base else parse_backfill(f)
+        except Exception:  # noqa: BLE001 - 个别迁移格式特殊，忽略并交由存在性兜底
+            parsed = []
+        for it in parsed:
+            if it.get('deleted'):
+                seed_by_code.pop(it['code'], None)
+                continue
+            if it['code'] in seed_by_code:
+                if it.get('path') and it['path'].startswith('/'):
+                    seed_by_code[it['code']]['path'] = it['path']
+            else:
+                seed_by_code[it['code']] = it
+            if it.get('group'):
+                groups_by_mod.setdefault(it['group'].split('_')[0], set()).add(it['group'])
+    blob = '\n'.join(texts)
+    # 存在性兜底：前端 code 只要在任一迁移中以 'code' 字面量出现，即视为已落库
+    for code in fe_all:
+        if code not in seed_by_code and ("'" + code + "'") in blob:
+            seed_by_code[code] = {'code': code, 'name': code, 'path': '',
+                                  'permission': '', 'group': ''}
+    return seed_by_code, groups_by_mod
+
+
 def parse_seed(seed_path):
     """core_menus VALUES 行: ('code', 'name', 'icon', sort, 'path', 'permission', 'group_code')"""
     items = []
@@ -209,7 +295,7 @@ def parse_backfill(sql_path):
         items.append({'code': m.group(2), 'name': m.group(1), 'path': m.group(4),
                       'permission': m.group(5), 'group': m.group(6)})
     # UPDATE core_menus SET path='...' ... AND code = '...' 形式的路径同步迁移
-    upd = re.compile(r"UPDATE\s+(?:mes\.)?core_menus\s+SET\s+path\s*=\s*'([^']+)'[\s\S]*?code\s*=\s*'([^']+)'", re.I)
+    upd = re.compile(r"UPDATE\s+(?:(?:mes|iam|flow|public)\.)?core_menus\s+SET\s+path\s*=\s*'([^']+)'[\s\S]*?code\s*=\s*'([^']+)'", re.I)
     for m in upd.finditer(text):
         matched = [it for it in items if it['code'] == m.group(2)]
         if matched:
@@ -220,12 +306,267 @@ def parse_backfill(sql_path):
     # 软删迁移：UPDATE ... SET status='inactive', deleted_at=now() WHERE ... code='...'
     # 标记 deleted，audit 时从种子集合剔除（对应 orphan_DB 的清理）
     delpat = re.compile(
-        r"UPDATE\s+(?:mes\.)?core_menus\s+SET\s+status\s*=\s*'inactive'[\s\S]{0,200}?code\s*=\s*'([^']+)'",
+        r"UPDATE\s+(?:(?:mes|iam|flow|public)\.)?core_menus\s+SET\s+status\s*=\s*'inactive'[\s\S]{0,200}?code\s*=\s*'([^']+)'",
         re.I)
     for m in delpat.finditer(text):
         items.append({'code': m.group(1), 'name': m.group(1), 'path': '', 'permission': '',
                       'group': '', 'deleted': True})
     return items
+
+
+# ---------- 数据库校验（--verify-db） ----------
+
+LEGACY_TENANTS = ('00000000-0000-0000-0000-000000000001',
+                  '00000000-0000-0000-0000-000000000000')
+
+
+def _project_env_value(key):
+    """从仓库根 .env 读取键值（不打印内容）。找不到返回空串。"""
+    try:
+        with open(os.path.join(ROOT, '.env'), encoding='utf-8') as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith(key + '='):
+                    return line.split('=', 1)[1].strip().strip('"\'')
+    except OSError:
+        pass
+    return ''
+
+
+def resolve_dsn(dsn=None):
+    """DSN 优先级与 audit_permission_codes.py 保持一致：
+    --dsn > TOPEMS_AUDIT_DSN > .env:DATABASE_URL > env:DATABASE_URL。"""
+    if dsn:
+        return dsn, '--dsn'
+    audit_dsn = os.environ.get('TOPEMS_AUDIT_DSN')
+    if audit_dsn:
+        return audit_dsn, 'TOPEMS_AUDIT_DSN'
+    project_dsn = _project_env_value('DATABASE_URL')
+    if project_dsn:
+        return project_dsn, '.env:DATABASE_URL'
+    env_dsn = os.environ.get('DATABASE_URL')
+    if env_dsn:
+        return env_dsn, 'env:DATABASE_URL'
+    return '', 'none'
+
+
+def _dsn_dbname(target):
+    tail = target.rsplit('/', 1)[-1] if target else ''
+    return tail.split('?', 1)[0] or '(unknown)'
+
+
+def _psql(target, sql, timeout=60):
+    """执行只读 SQL，返回 (rows, err)。rows 为按行 split 的文本行列表。"""
+    try:
+        proc = subprocess.run(
+            ['psql', target, '-t', '-A', '-q', '-X', '-v', 'ON_ERROR_STOP=1', '-c', sql],
+            capture_output=True, text=True, timeout=timeout,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        return None, '%s: %s' % (type(exc).__name__, exc)
+    if proc.returncode != 0:
+        return None, (proc.stderr or '').strip().split('\n')[0][:200]
+    return [ln for ln in proc.stdout.split('\n') if ln.strip()], None
+
+
+def _psql_json(target, sql, timeout=60):
+    rows, err = _psql(target, sql, timeout)
+    if err:
+        return None, err
+    if not rows:
+        return None, '查询无返回'
+    try:
+        return json.loads('\n'.join(rows)), None
+    except json.JSONDecodeError as exc:
+        return None, 'JSON 解析失败: %s' % exc
+
+
+def collect_live_menus(dsn=None):
+    """读取运行时 public.core_menus（全局行 NULL + 租户行）。返回 (data, err, source)。"""
+    target, source = resolve_dsn(dsn)
+    if not target:
+        return None, '未提供 DSN（--dsn / TOPEMS_AUDIT_DSN / .env / env 均无）', source
+
+    sql = """
+SELECT json_build_object(
+  'rows', (
+    SELECT coalesce(json_agg(json_build_object(
+             'code', m.code, 'path', m.path, 'status', m.status,
+             'tenant', m.tenant_id::text, 'group', g.code)), '[]'::json)
+      FROM public.core_menus m
+      LEFT JOIN public.core_menu_groups g ON g.id = m.group_id
+     WHERE m.deleted_at IS NULL
+  ),
+  'orphan_group', (
+    SELECT count(*) FROM public.core_menus m
+      LEFT JOIN public.core_menu_groups g ON g.id = m.group_id
+     WHERE m.deleted_at IS NULL AND g.id IS NULL
+  ),
+  'legacy_tenant', (
+    SELECT coalesce(json_agg(json_build_object('code', code, 'tenant', tenant_id::text)), '[]'::json)
+      FROM public.core_menus
+     WHERE deleted_at IS NULL
+       AND tenant_id IN ('%s', '%s')
+  ),
+  'dup_global', (
+    SELECT coalesce(json_agg(t), '[]'::json) FROM (
+      SELECT code, count(*) AS c FROM public.core_menus
+       WHERE tenant_id IS NULL AND deleted_at IS NULL
+       GROUP BY code HAVING count(*) > 1
+    ) t
+  ),
+  'global_code_index', (
+    SELECT count(*) FROM pg_index i
+      JOIN pg_class t ON t.oid = i.indrelid
+      JOIN pg_namespace n ON n.oid = t.relnamespace
+     WHERE n.nspname = 'public' AND t.relname = 'core_menus'
+       AND i.indisunique
+       AND pg_get_indexdef(i.indexrelid) LIKE '%%(code)%%'
+       AND pg_get_indexdef(i.indexrelid) LIKE '%%tenant_id IS NULL%%'
+  )
+);""" % LEGACY_TENANTS
+
+    data, err = _psql_json(target, sql)
+    if err:
+        return None, '%s → %s: %s' % (source, _dsn_dbname(target), err), source
+
+    # 同名表在其他 schema 的残留副本（历史「菜单读不到」根因取证）
+    schemas, serr = _psql(
+        target,
+        "SELECT n.nspname FROM pg_catalog.pg_class c "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+        "WHERE c.relname = 'core_menus' AND n.nspname IN ('iam','flow') ORDER BY 1",
+    )
+    shadows = []
+    if not serr:
+        for sch in schemas:
+            sch = sch.strip()
+            if not sch:
+                continue
+            cnt, cerr = _psql(target, 'SELECT count(*) FROM %s.core_menus' % sch)
+            shadows.append({'schema': sch, 'rows': None if cerr else int(cnt[0])})
+    data['shadow_schemas'] = shadows
+    data['dsn_source'] = source
+    data['dbname'] = _dsn_dbname(target)
+    return data, None, source
+
+
+def verify_db(fe_all, dsn=None):
+    """前端 navItems ↔ 运行时菜单真值校验。返回 report dict（含 error 时表示无法校验）。"""
+    data, err, source = collect_live_menus(dsn=dsn)
+    if err:
+        return {'available': False, 'error': err, 'dsn_source': source}
+
+    rows = data.get('rows') or []
+    active = [r for r in rows if (r.get('status') or '') == 'active']
+    active_codes = {r['code'] for r in active}
+    global_codes = {r['code'] for r in active if not r.get('tenant')}
+
+    fe_codes = set(fe_all.keys())
+    orphan_fe = sorted(fe_codes - active_codes)
+    orphan_db = sorted(active_codes - fe_codes)
+
+    # path：同 code 优先取全局行，否则取任一 active 行
+    db_path = {}
+    for r in active:
+        c = r['code']
+        if c not in db_path or not r.get('tenant'):
+            db_path[c] = r.get('path')
+    path_mismatch = []
+    for code in sorted(fe_codes & active_codes):
+        fp = fe_all[code].get('path')
+        dp = db_path.get(code)
+        if fp and fp.startswith('/') and dp and dp.startswith('/') and fp != dp:
+            path_mismatch.append({'module': fe_all[code]['module'], 'code': code,
+                                  'fePath': fp, 'dbPath': dp})
+
+    return {
+        'available': True,
+        'dsn_source': data.get('dsn_source'),
+        'dbname': data.get('dbname'),
+        'live_total': len(rows),
+        'live_active': len(active),
+        'live_global': len(global_codes),
+        'fe_count': len(fe_codes),
+        'orphan_fe': [{'module': fe_all[c]['module'], 'code': c,
+                       'path': fe_all[c].get('path')} for c in orphan_fe],
+        'orphan_db': orphan_db,
+        'path_mismatch': path_mismatch,
+        'legacy_tenant': data.get('legacy_tenant') or [],
+        'orphan_group': data.get('orphan_group') or 0,
+        'dup_global': data.get('dup_global') or [],
+        # 数据库层是否已挂「全局行 code 唯一」部分索引（迁移 20261202000001）
+        'has_global_code_index': int(data.get('global_code_index') or 0) > 0,
+        'shadow_schemas': data.get('shadow_schemas') or [],
+        # 仅租户行可见、无全局行的 code：全局不可见，属租户定制，需人工确认
+        'tenant_only': sorted(active_codes - global_codes),
+    }
+
+
+def fmt_verify(r):
+    L = []
+    if not r.get('available'):
+        L.append('### 连库校验：SKIP')
+        L.append('')
+        L.append('- 原因：%s' % r.get('error'))
+        L.append('- DSN 来源：%s' % r.get('dsn_source'))
+        return '\n'.join(L)
+    L.append('### 连库校验（%s / %s）' % (r.get('dsn_source'), r.get('dbname')))
+    L.append('')
+    L.append('| 指标 | 值 |')
+    L.append('|---|---|')
+    L.append('| 前端 navItems | %d |' % r['fe_count'])
+    L.append('| 运行时菜单行（未删除） | %d |' % r['live_total'])
+    L.append('| 其中 active | %d |' % r['live_active'])
+    L.append('| 其中全局行(NULL) | %d |' % r['live_global'])
+    L.append('| 前端有 / 运行时缺（阻塞） | **%d** |' % len(r['orphan_fe']))
+    L.append('| 运行时多 / 前端无（提示） | %d |' % len(r['orphan_db']))
+    L.append('| path 不一致（阻塞） | **%d** |' % len(r['path_mismatch']))
+    L.append('| 旧租户回潮（阻塞） | **%d** |' % len(r['legacy_tenant']))
+    L.append('| 组悬空（阻塞） | **%d** |' % r['orphan_group'])
+    L.append('| 全局行重复 code（阻塞） | **%d** |' % len(r['dup_global']))
+    L.append('| 数据库层全局 code 唯一索引（阻塞） | %s |'
+             % ('已建' if r['has_global_code_index'] else '**缺失**'))
+    L.append('')
+    if r['orphan_fe']:
+        L.append('**运行时缺失（前端声明但库里没有，用户看不到）**')
+        L.append('')
+        L.append('| 模块 | code | path |')
+        L.append('|---|---|---|')
+        for x in r['orphan_fe']:
+            L.append('| %s | %s | %s |' % (x['module'], x['code'], x['path'] or '-'))
+        L.append('')
+    if r['path_mismatch']:
+        L.append('**path 不一致**')
+        L.append('')
+        L.append('| 模块 | code | 前端 | DB |')
+        L.append('|---|---|---|---|')
+        for x in r['path_mismatch']:
+            L.append('| %s | %s | %s | %s |' % (x['module'], x['code'], x['fePath'], x['dbPath']))
+        L.append('')
+    if r['legacy_tenant']:
+        L.append('**旧系统租户回潮（应为 tenant_id IS NULL，否则真实租户 RLS 下不可见）**')
+        L.append('')
+        for x in r['legacy_tenant']:
+            L.append('- %s → tenant=%s' % (x['code'], x['tenant']))
+        L.append('')
+    if r['dup_global']:
+        L.append('**全局行重复 code（NULL 不受 UNIQUE 约束，会双倍渲染）**')
+        L.append('')
+        for x in r['dup_global']:
+            L.append('- %s × %s' % (x['code'], x['c']))
+        L.append('')
+    sh = [s for s in r['shadow_schemas'] if s.get('rows') is None or s['rows'] > 0]
+    if sh:
+        L.append('**同名表副本仍有数据（历史「菜单读不到」根因）**')
+        L.append('')
+        for s in sh:
+            L.append('- %s.core_menus: %s 行' % (s['schema'], s['rows']))
+        L.append('')
+    if r['tenant_only']:
+        L.append('- 提示：%d 个 code 仅有租户行、无全局行（租户定制，全局不可见）' % len(r['tenant_only']))
+        L.append('')
+    return '\n'.join(L)
 
 
 # ---------- 主流程 ----------
@@ -243,13 +584,8 @@ def audit(skip_mods=None, backfill_files=None):
         for it in items:
             it['name'] = zh_name_for(mod, it['labelKey'])
             fe_all[it['code']] = {'module': mod, **it}
-    seed_items = parse_seed(SEED_FILE)
-    seed_by_code = {}
-    groups_by_mod = {}
-    for it in seed_items:
-        seed_by_code.setdefault(it['code'], it)
-        mod = it['group'].split('_')[0]
-        groups_by_mod.setdefault(mod, set()).add(it['group'])
+    # 审计整改（A 方案）：基线 = 全量菜单迁移并集（替代单一旧种子，消除 274 项假孤儿）
+    seed_by_code, groups_by_mod = load_union_seed(fe_all)
     backfill_count = 0
     for bf in backfill_files or []:
         for it in parse_backfill(bf):
@@ -257,7 +593,8 @@ def audit(skip_mods=None, backfill_files=None):
                 seed_by_code.pop(it['code'], None)
                 continue
             if it['code'] in seed_by_code:
-                seed_by_code[it['code']]['path'] = it['path']
+                if it.get('path'):
+                    seed_by_code[it['code']]['path'] = it['path']
             else:
                 seed_by_code[it['code']] = it
             if it['group']:
@@ -283,7 +620,9 @@ def audit(skip_mods=None, backfill_files=None):
                                   'showInSidebar': it.get('showInSidebar')})
             else:
                 s = seed_by_code[it['code']]
-                if it['path'] and s['path'] and it['path'] != s['path']:
+                if (it['path'] and it['path'].startswith('/')
+                        and s['path'] and s['path'].startswith('/')
+                        and it['path'] != s['path']):
                     path_mismatch.append({'module': mod, 'code': it['code'],
                                           'fePath': it['path'], 'dbPath': s['path']})
     for code, s in seed_by_code.items():
@@ -301,6 +640,8 @@ def audit(skip_mods=None, backfill_files=None):
         'orphan_db': orphan_db,
         'path_mismatch': path_mismatch,
         'dup_fe': dup_fe,
+        # --verify-db 需要前端全量条目（含 module / path / permission）
+        'fe_all_by_mod': fe_by_mod,
     }
 
 
@@ -396,8 +737,56 @@ def fmt_md(a):
     return '\n'.join(L)
 
 
+PROBE_CODE = 'probe_legacy_tenant'
+# 旧系统租户 ID，与 LEGACY_TENANTS 同源。插这行只为让 legacy_tenant 非 0。
+PROBE_TENANT = '00000000-0000-0000-0000-000000000001'
+PROBE_DSN = os.environ.get('TOPEMS_AUDIT_DSN') or 'dbname=topems_prod'
+
+
+def _run_verify_gate(dsn):
+    return subprocess.run([sys.executable, __file__, '--verify-db', '--gate', '--dsn', dsn],
+                          capture_output=True, text=True)
+
+
+def probe(dsn=None):
+    """双分支反证：干净库 PASS；插一行「旧系统租户」菜单应 FAIL，跑完必删。
+
+    为什么不造 orphan_group：`core_menus.group_id` 是 NOT NULL 且外键到
+    `core_menu_groups(id)`（convalidated=true），**孤儿组在结构上不可能存在**——
+    那条检查恒为 0。要验 gate 真会红，只能走 legacy_tenant。
+    """
+    target = dsn or PROBE_DSN
+    base = _run_verify_gate(target)
+    green = base.returncode == 0
+    groups, gerr = _psql(target, 'SELECT id FROM public.core_menu_groups LIMIT 1')
+    if gerr or not groups:
+        raise SystemExit('probe 准备失败：取不到 core_menu_groups')
+    gid = groups[0].strip()
+    setup = (f"DELETE FROM public.core_menus WHERE code='{PROBE_CODE}';"
+             f"INSERT INTO public.core_menus(tenant_id, group_id, name, code, status) "
+             f"VALUES ('{PROBE_TENANT}','{gid}','探针-旧租户','{PROBE_CODE}','active');")
+    out, err = _psql(target, setup)
+    if err:
+        raise SystemExit(f'probe 注入失败：{err}')
+    try:
+        injected = _run_verify_gate(target)
+        text = injected.stdout + injected.stderr
+        hit = 'legacy_tenant=1' in text or PROBE_CODE in text
+        red = injected.returncode == 1 and hit
+    finally:
+        _psql(target, f"DELETE FROM public.core_menus WHERE code='{PROBE_CODE}';")
+    ok = green and red
+    print(f'[probe] 干净库 rc={base.returncode}（期望 0）/ 注入旧租户菜单后 '
+          f'rc={injected.returncode} 命中={hit}（期望 1/True）：'
+          f'{"双分支正确" if ok else "判据失灵"}')
+    return 0 if ok else 1
+
+
 def main():
     args = sys.argv[1:]
+    if '--probe' in args:
+        i = args.index('--dsn') if '--dsn' in args else -1
+        sys.exit(probe(args[i + 1] if i >= 0 else None))
     skip = []
     if '--skip' in args:
         i = args.index('--skip')
@@ -413,8 +802,30 @@ def main():
         i = args.index('--with-backfill')
         with_backfill.append(args[i + 1])
         args = args[:i] + args[i + 2:]
+    dsn = None
+    if '--dsn' in args:
+        i = args.index('--dsn')
+        dsn = args[i + 1]
+        args = args[:i] + args[i + 2:]
+
+    verify = '--verify-db' in args
+    gate = '--gate' in args
+    as_json = '--json' in args
+
     a = audit(skip_mods=skip, backfill_files=with_backfill)
-    if '--json' in args:
+
+    # 连库校验（需要 DSN + psql）。作为独立门禁维度，不替代代码↔迁移基线校验。
+    vr = None
+    if verify:
+        fe_all = {}
+        for mod, items in ((m, a['fe_all_by_mod'][m]) for m in a['fe_all_by_mod']):
+            for it in items:
+                fe_all[it['code']] = {'module': mod, **it}
+        vr = verify_db(fe_all, dsn=dsn)
+        if as_json:
+            a['verify_db'] = vr
+
+    if as_json:
         print(json.dumps(a, ensure_ascii=False, indent=1))
     elif '--emit-sql' in args:
         sql = emit_sql(a, backfill_mods=backfill)
@@ -427,6 +838,39 @@ def main():
             print(sql)
     else:
         print(fmt_md(a))
+        if vr is not None:
+            print()
+            print(fmt_verify(vr))
+
+    if not gate:
+        return
+
+    fail = []
+    if a['orphan_fe'] or a['path_mismatch']:
+        fail.append('baseline:orphan_FE=%d/path_mismatch=%d'
+                    % (len(a['orphan_fe']), len(a['path_mismatch'])))
+    if vr is not None:
+        if not vr.get('available'):
+            # 显式要求连库校验却拿不到连接：不静默通过，避免假门禁
+            print('\n[GATE] FAIL: --verify-db 无法连接数据库：%s' % vr.get('error'), file=sys.stderr)
+            sys.exit(2)
+        db_bad = (len(vr['orphan_fe']), len(vr['path_mismatch']), len(vr['legacy_tenant']),
+                  vr['orphan_group'], len(vr['dup_global']))
+        if any(db_bad) or not vr.get('has_global_code_index'):
+            fail.append('runtime:missing=%d/path_mismatch=%d/legacy_tenant=%d/orphan_group=%d/'
+                        'dup_global=%d/global_code_index=%s'
+                        % (db_bad + ('missing' if not vr.get('has_global_code_index') else 'ok',)))
+
+    if fail:
+        print('\n[GATE] FAIL: ' + ' | '.join(fail), file=sys.stderr)
+        sys.exit(1)
+    detail = ''
+    if vr is not None:
+        detail = '（FE %d / DB active %d / 全局 %d / 孤儿组 %d）' % (
+            vr.get('fe_count', 0), vr.get('live_active', 0),
+            vr.get('live_global', 0), vr.get('orphan_group', 0))
+    print('\n[GATE] PASS: 菜单前端↔DB 基线%s一致%s'
+          % ('与运行时' if vr is not None else '', detail), file=sys.stderr)
 
 
 if __name__ == '__main__':

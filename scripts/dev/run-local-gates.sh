@@ -164,13 +164,14 @@ stage_fast() {
   # Rust 静态（不编译）
   need_file scripts/ci/check-axum-layer-order.cjs && run_gate "Axum Layer 顺序" "node scripts/ci/check-axum-layer-order.cjs"
   need_file scripts/ci/check-error-handling.cjs && run_gate "统一错误出口" "node scripts/ci/check-error-handling.cjs"
+  need_file scripts/ci/check-silent-fallback.mjs && run_gate "查询失败静默归零" "node scripts/ci/check-silent-fallback.mjs --gate"
   need_file scripts/ci/check-bridge-coverage.cjs && run_gate "错误桥接覆盖" "node scripts/ci/check-bridge-coverage.cjs --changed-only"
   need_file scripts/ci/check-txn-write-non2xx.py && run_gate "事务内写后非2xx" "python3 scripts/ci/check-txn-write-non2xx.py --changed-only"
   need_file scripts/ci/check-pool-direct-system-scope.py && run_gate "池直连+系统身份" "python3 scripts/ci/check-pool-direct-system-scope.py --changed-only"
   need_file scripts/ci/check-api.cjs && run_gate "API 三合一审计" "node scripts/ci/check-api.cjs --mode=all"
   need_file scripts/ci/check-api-boundary.cjs && run_gate "API 边界" "node scripts/ci/check-api-boundary.cjs"
   need_file scripts/ci/check-openapi-coverage.cjs && run_gate "OpenAPI 覆盖" "node scripts/ci/check-openapi-coverage.cjs"
-  # 聚合产物自 2026-11-19 起不再入库（见 docs/quality/openapi-aggregated-artifact-policy-2026-11-19.md），
+  # 聚合产物自 2026-11-19 起不再入库（见 docs/audit/2026-11/openapi-aggregated-artifact-policy-2026-11-19.md），
   # 本地/夜间链路在产物缺失时跳过该棘轮；CI 侧仍按原口径传产物
   need_file scripts/ci/check-openapi-aggregated.cjs && run_gate "OpenAPI 聚合棘轮" "node scripts/ci/check-openapi-aggregated.cjs --allow-missing"
   need_file scripts/ci/check-decode-contract.mjs && run_gate "解码契约" "node scripts/ci/check-decode-contract.mjs scripts/ci/data/prod_cols.psv"

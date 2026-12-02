@@ -37,6 +37,15 @@
 #   2. 该 crate 仅被解析进 Cargo.lock，不参与编译、不链接进任何二进制，实际利用面为空；
 #   3. 攻击条件是本地打开攻击者构造的 SQLite 库文件 + 同名 -wal 文件，本仓无 sqlite 读写路径；
 #   4. 解除需 sqlx 升级到改用 libsqlite3-sys >=0.39 的版本（下游 0.9.1 仍精确锁定 0.30.1，尚未发布）。
+# RUSTSEC-2026-0620（curve25519-dalek 4.1.3，AVX-512 标量乘错误）
+# 忽略理由：
+#   1. 引入链 jsonwebtoken 10.4.0 → ed25519-dalek 2.2.0 → curve25519-dalek 4.1.3；
+#      公告覆盖 1.1.0–5.0.0 全域，官方暂无 patched 版本，升级无法消除；
+#   2. 仅 AVX-512 后端受影响；4.x 需 nightly 且运行 CPU 具备 avx512ifma+avx512vl
+#      才启用该后端，本项目 CI 与发布均用 stable 工具链，默认 serial/simd（AVX2），
+#      不触达受影响路径；x25519 不受影响；
+#   3. ed25519-dalek 2.2.0 依赖约束为 curve25519-dalek ^4，无法单独替换为 5.x。
+# 解除条件：ed25519-dalek 升级到带修复的 curve25519-dalek 版本后移除。
 # RUSTSEC-2026-0543（chrono 0.4.x，unmaintained）
 # 忽略理由：
 #   1. 该公告仅标记维护状态，无已知安全漏洞，也无 patched 版本；
@@ -46,6 +55,7 @@
 # 解除条件：完成 jiff/time 迁移专项。
 [advisories]
 ignore = [
+    "RUSTSEC-2026-0620",
     "RUSTSEC-2023-0071",
     "RUSTSEC-2026-0253",
     "RUSTSEC-2026-0387",

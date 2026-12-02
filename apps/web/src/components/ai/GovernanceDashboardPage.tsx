@@ -54,6 +54,7 @@ import InfoIcon from '@mui/icons-material/Info';
 
 import { GovernanceDashboard } from '@/components/ai/business';
 import { useGovernanceDashboard } from '@/hooks/features/ai/useGovernanceDashboard';
+import { formatNumber, formatMoney } from '@/utils/format';
 import { useTranslation } from 'react-i18next';
 import type { TimeRange } from '@/api/ai/governanceDashboard';
 
@@ -317,7 +318,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       color='text.secondary'
                     >
                       {t('ai.governance_dashboard.risk_score', {
-                        score: dashboard.risk_assessment.risk_score,
+                        score: formatNumber(dashboard.risk_assessment.risk_score, 1),
                       })}
                     </Typography>
                     <LinearProgress
@@ -366,7 +367,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       variant='h4'
                       color='primary'
                     >
-                      {dashboard.compliance_status.overall_compliance_rate.toFixed(1)}%
+                      {`${formatNumber(dashboard.compliance_status.overall_compliance_rate, 1)}%`}
                     </Typography>
                   </Box>
                   <Grid
@@ -456,13 +457,13 @@ const GovernanceDashboardPage: React.FC = () => {
                     </Typography>
                     <Typography
                       variant='h4'
-                      color='success.main'
+                      color='success.700'
                     >
-                      ¥{dashboard.cost_analysis.total_cost.toFixed(2)}
+                      {formatMoney(dashboard.cost_analysis.total_cost)}
                     </Typography>
                     <Chip
                       label={t('ai.governance_dashboard.trend', {
-                        value: `${dashboard.cost_analysis.cost_trend_percent > 0 ? '+' : ''}${dashboard.cost_analysis.cost_trend_percent.toFixed(1)}%`,
+                        value: `${dashboard.cost_analysis.cost_trend_percent > 0 ? '+' : ''}${formatNumber(dashboard.cost_analysis.cost_trend_percent, 1)}%`,
                       })}
                       color={dashboard.cost_analysis.cost_trend_percent > 0 ? 'error' : 'success'}
                       size='small'
@@ -475,7 +476,7 @@ const GovernanceDashboardPage: React.FC = () => {
                       color='text.secondary'
                     >
                       {t('ai.governance_dashboard.budget_usage', {
-                        percent: dashboard.cost_analysis.budget_usage.usage_percent.toFixed(1),
+                        percent: formatNumber(dashboard.cost_analysis.budget_usage.usage_percent, 1),
                       })}
                     </Typography>
                     <LinearProgress
@@ -525,7 +526,7 @@ const GovernanceDashboardPage: React.FC = () => {
                         {t('ai.governance_dashboard.avg_response_time')}
                       </Typography>
                       <Typography variant='h6'>
-                        {dashboard.performance_metrics.average_response_ms}ms
+                        {`${formatNumber(dashboard.performance_metrics.average_response_ms, 0)}ms`}
                       </Typography>
                     </Box>
                   </Grid>
@@ -538,7 +539,7 @@ const GovernanceDashboardPage: React.FC = () => {
                         {t('ai.governance_dashboard.p95_response_time')}
                       </Typography>
                       <Typography variant='h6'>
-                        {dashboard.performance_metrics.p95_response_ms}ms
+                        {`${formatNumber(dashboard.performance_metrics.p95_response_ms, 0)}ms`}
                       </Typography>
                     </Box>
                   </Grid>
@@ -551,7 +552,7 @@ const GovernanceDashboardPage: React.FC = () => {
                         {t('ai.governance_dashboard.throughput')}
                       </Typography>
                       <Typography variant='h6'>
-                        {dashboard.performance_metrics.throughput}/s
+                        {`${formatNumber(dashboard.performance_metrics.throughput, 0)}/s`}
                       </Typography>
                     </Box>
                   </Grid>
@@ -567,7 +568,7 @@ const GovernanceDashboardPage: React.FC = () => {
                         variant='h6'
                         color={dashboard.performance_metrics.error_rate > 1 ? 'error' : 'success'}
                       >
-                        {dashboard.performance_metrics.error_rate.toFixed(2)}%
+                        {`${formatNumber(dashboard.performance_metrics.error_rate, 2)}%`}
                       </Typography>
                     </Box>
                   </Grid>

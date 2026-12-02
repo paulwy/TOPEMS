@@ -8,7 +8,7 @@
 服务发现/配置存在**机制并存、职责边界不清**的问题：`deploy/docker/` 下同时存在 **5 套注册中心 compose**（consul / etcd / eureka / nacos / zookeeper-compose.yml，XCUT-07），`svc/unified-core/src/shared/mod.rs:4-13` 同时导出 **8 种服务发现实现**（config_store_simple / consul / dns / etcd / eureka / k8s / nacos / zookeeper）；另叠加 env 环境变量与静态端口登记（services.yaml/ports.env）两套静态体系。**每套机制的职责边界、生效与否、维护归属均不明确**，新成员无法判断生产实际依赖哪套。
 
 另有三个叠加问题：
-1. **zookeeper v0.8.0 future-incompat 警告**（既有审计 M7，`docs/audit/TOPEMS项目全面审计报告_2026-09-30.md:45`，Cargo.lock 在册）——未来 Rust 版本将拒绝编译。
+1. **zookeeper v0.8.0 future-incompat 警告**（既有审计 M7，`docs/audit/2026-09/TOPEMS项目全面审计报告_2026-09-30.md:45`，Cargo.lock 在册）——未来 Rust 版本将拒绝编译。
 2. **config-center 服务已废弃整合**（`docs/architecture/code-wiki.md:1290` "svc/config-center 功能整合"，`svc/config-center` 目录已不存在）——配置管理归属需重新明确。
 3. **部署模式需求未定义**：`config/deployment.yaml` mode: on-premise 单租户；`svc/server` 的 private/saas 双模式为空 feature（D1/ENTRY-03 已核实）——SaaS 化的发现/配置需求当前不成立。
 

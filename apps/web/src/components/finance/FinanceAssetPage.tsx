@@ -390,7 +390,7 @@ const FinanceAssetPage: React.FC = () => {
               <Box
                 sx={{
                   p: 2,
-                  bgcolor: 'success.light',
+                  bgcolor: 'success.50',
                   borderRadius: 1,
                   textAlign: 'center',
                 }}
@@ -403,7 +403,7 @@ const FinanceAssetPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h5'
-                  sx={{ fontWeight: 700, color: 'success.main' }}
+                  sx={{ fontWeight: 700, color: 'success.700' }}
                 >
                   ¥1,000.00
                 </Typography>

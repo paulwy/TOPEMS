@@ -117,21 +117,21 @@ const TrainingPage: React.FC = () => {
         mb: 4,
       }}
     >
-      <Card sx={{ bgcolor: 'primary.light' }}>
+      <Card sx={{ bgcolor: 'primary.50' }}>
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'primary.lighter',
+                bgcolor: 'primary.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ width: 20, height: 20, color: 'primary.dark' }} />
+              <FileText sx={{ width: 20, height: 20, color: 'primary.700' }} />
             </Box>
             <Box>
               <Typography
@@ -160,14 +160,14 @@ const TrainingPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'warning.lighter',
+                bgcolor: 'warning.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <GraduationCap sx={{ width: 20, height: 20, color: 'warning.dark' }} />
+              <GraduationCap sx={{ width: 20, height: 20, color: 'warning.700' }} />
             </Box>
             <Box>
               <Typography
@@ -196,14 +196,14 @@ const TrainingPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'success.lighter',
+                bgcolor: 'success.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ width: 20, height: 20, color: 'success.dark' }} />
+              <FileText sx={{ width: 20, height: 20, color: 'success.700' }} />
             </Box>
             <Box>
               <Typography
@@ -232,14 +232,14 @@ const TrainingPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'info.lighter',
+                bgcolor: 'info.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Award sx={{ width: 20, height: 20, color: 'info.dark' }} />
+              <Award sx={{ width: 20, height: 20, color: 'info.700' }} />
             </Box>
             <Box>
               <Typography

@@ -55,6 +55,8 @@
 #   `public._sqlx_migrations` 上不装任何触发器；升序保证完全由本脚本提供：
 #     - 正常模式：anchor 必须等于账本 max，扫描只收 version > anchor；
 #     - 补投模式：--apply-deferred 单版本 + --ticket，允许 version <= 账本 max。
+#     - 防线 0：磁盘存在 version < 账本 max 且未登记的迁移 → 直接拒绝（exit 2）：
+#       正常模式下它们永远扫不到，放行只会静默丢表；--only/--defer 显式列入视为已知情。
 #   绕过本脚本（裸 sqlx / psql 手写账本）不会失败——这正是方案 B 的已知取舍。
 #   所有校验都在任何 DDL 之前完成：校验不通过 = 零 DDL、零半应用态。
 #   迁移文件不得自带 BEGIN/COMMIT（validate.sh 强制，36 个存量白名单待清理）：
@@ -134,6 +136,7 @@ LOCAL_SIM="${WINDOW_SSH_LOCAL_SIM:-0}"
 SSH_BIN="${WINDOW_SSH_BIN:-ssh}"
 REMOTE_PSQL_BIN="${WINDOW_REMOTE_PSQL_BIN:-/opt/homebrew/bin/psql}"
 GATE_GUC_AUTO=0
+BACKLOG_SELFTEST=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -151,7 +154,8 @@ while [[ $# -gt 0 ]]; do
     --remote-db) REMOTE_DB="$2"; shift 2 ;;
     --remote-mig-dir) REMOTE_MIG_DIR="$2"; shift 2 ;;
     --drill-gate-guc-auto) GATE_GUC_AUTO=1; shift ;;
-    -h|--help) sed -n '2,82p' "$0"; exit 0 ;;
+    --selftest) BACKLOG_SELFTEST=1; shift ;;
+    -h|--help) sed -n '2,84p' "$0"; exit 0 ;;
     *) echo "未知参数: $1" >&2; exit 2 ;;
   esac
 done
@@ -187,6 +191,73 @@ if [[ -n "$DEFER_APPLY_VERSION" ]]; then
 fi
 
 sq() { printf '%q' "$1"; }
+
+# --- 防线 0：版本插队（磁盘有、账本无、version < 水位）------------------------
+# 正常模式只收 version > anchor（= 账本 max），因此「磁盘存在、账本未登记、
+# 版本号又小于水位」的文件永远不会被扫描到，表现为表没建出来而应用层已经在读。
+# 2026-12-01 一天内三次实证（22 条合并批次 / T88 20261201180000 / T89 20261201200000）。
+#
+# check_backlog_insertions <mig_dir> <账本版本文本> <anchor> [exempt 版本...]
+# 输出每个插队文件一行「<version>\t<filename>」；exempt 内版本视为已知情。
+check_backlog_insertions() {
+  local mig_dir="$1" ledger="$2" anchor="$3"; shift 3
+  local f b v ex skip
+  for f in "$mig_dir"/[0-9][0-9]*_*.sql; do
+    [[ -e "$f" ]] || continue
+    b="${f##*/}"
+    [[ "$b" =~ ^([0-9]{14})_ ]] || continue
+    v="${BASH_REMATCH[1]}"
+    (( 10#$v < 10#$anchor )) || continue
+    skip=0
+    for ex in "$@"; do
+      [[ "$ex" == "$v" ]] && { skip=1; break; }
+    done
+    (( skip )) && continue
+    grep -qxF -- "$v" <<<"$ledger" && continue
+    printf '%s\t%s\n' "$v" "$b"
+  done
+  return 0
+}
+
+backlog_selftest() {
+  local tmp rc=0 out ledger
+  tmp="$(mktemp -d)"
+  mkdir -p "$tmp/m"
+  : > "$tmp/m/20260101000001_a.sql"
+  : > "$tmp/m/20260101000002_b.sql"
+  : > "$tmp/m/20260101000009_c.sql"
+  ledger=$'20260101000001\n20260101000005'
+
+  out="$(check_backlog_insertions "$tmp/m" "$ledger" 20260101000005)"
+  if [[ "$out" == $'20260101000002\t20260101000002_b.sql' ]]; then
+    echo "[selftest] PASS 插队（< anchor 且未登记）被判出"
+  else
+    echo "[selftest] FAIL 插队未判出：[$out]"; rc=1
+  fi
+
+  out="$(check_backlog_insertions "$tmp/m" "$ledger" 20260101000005 20260101000002)"
+  if [[ -z "$out" ]]; then
+    echo "[selftest] PASS exempt 版本被跳过"
+  else
+    echo "[selftest] FAIL exempt 未生效：[$out]"; rc=1
+  fi
+
+  out="$(check_backlog_insertions "$tmp/m" "$ledger" 20260101000001)"
+  if [[ -z "$out" ]]; then
+    echo "[selftest] PASS 水位之下无未登记文件时放行"
+  else
+    echo "[selftest] FAIL 误报（> anchor 的文件不该算插队）：[$out]"; rc=1
+  fi
+
+  rm -rf "$tmp"
+  (( rc == 0 )) && echo "[selftest] 3/3 组通过"
+  return $rc
+}
+
+if [[ "$BACKLOG_SELFTEST" == "1" ]]; then
+  backlog_selftest
+  exit $?
+fi
 
 # ---------------------------------------------------------------------------
 # 迁移入口 search_path 上锁（只影响本脚本发起的 psql 进程）
@@ -359,6 +430,31 @@ for v in ${ONLY[@]+"${ONLY[@]}"}; do
     exit 2
   fi
 done
+
+# --- 防线 0 执行：插队迁移在正常模式下永远扫不到，必须在任何 DDL 之前拒绝 ------
+# 位置刻意放在 --only/--defer 解析之后：显式列出即视为已知情（改号前的应急补应用、
+# 已知 defer 计划）。--apply-deferred 补投模式跳过（它本来就允许 version <= 水位）。
+if [[ "$ANCHOR" == "$LEDGER_MAX" && -z "$DEFER_APPLY_VERSION" ]]; then
+  backlog_ledger="$(psql_exec -tA -c "SELECT version FROM _sqlx_migrations WHERE success" </dev/null)"
+  backlog_arr=()
+  while IFS=$'\t' read -r bv bb; do
+    [[ -n "$bv" ]] && backlog_arr+=("$bv	$bb")
+  done < <(check_backlog_insertions "$MIG_DIR" "$backlog_ledger" "$ANCHOR" ${ONLY[@]+"${ONLY[@]}"} ${DEFER[@]+"${DEFER[@]}"})
+  if [[ ${#backlog_arr[@]} -gt 0 ]]; then
+    echo "== 拒绝：发现 ${#backlog_arr[@]} 个插队迁移（版本 < 账本水位 ${ANCHOR} 且未登记），未产生任何 DDL" >&2
+    for row in "${backlog_arr[@]}"; do
+      echo "   - ${row#*	}（${row%%	*}）" >&2
+    done
+    echo "   apply-forward 正常模式只收 version > anchor（= 账本 max），这些文件永远扫不到。" >&2
+    echo "   处置：把版本号改到 > ${ANCHOR} 后重跑；已知并计划内的用 --defer 显式列入。" >&2
+    echo "   演练场景（非 prod）可设置 TOPEMS_ALLOW_BACKLOG=1 放行。" >&2
+    if [[ "${TOPEMS_ALLOW_BACKLOG:-0}" == "1" && "$PROD" -eq 0 ]]; then
+      echo "   警告：TOPEMS_ALLOW_BACKLOG=1 且非 prod，放行（不产生门禁结论）。" >&2
+    else
+      exit 2
+    fi
+  fi
+fi
 
 # 定向迁移命名特征：dbNN_test / dbNN_5433 / *_5433_* / *_test_*
 # 与 scripts/ci/check-directed-migrations.mjs 的 DENY_RE 保持同口径。
@@ -686,6 +782,21 @@ for f in "${PENDING[@]}"; do
   v="${b%%_*}"
   desc="${b%.sql}"; desc="${desc#*_}"; desc="${desc//_/ }"
   echo "-- $b"
+  # 只允许投放「已纳入版本控制」的迁移：未提交的文件被应用后又从工作区删除，会留下
+  # 「有结构、无来源」的 orphan 迁移（2026-11-27 连续踩中两次：20261127090000 / 20261127130000），
+  # 新库 / drill / 另一个环境再也重建不出这段结构，且账本留行无法回退。
+  # 逃生门：演练库可显式 ALLOW_UNTRACKED_MIGRATION=1；生产/日常一律不带。
+  if [[ "${ALLOW_UNTRACKED_MIGRATION:-0}" != "1" ]] && git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    rel="${f#"$ROOT"/}"
+    if [[ "$f" == "$rel" ]]; then
+      rel="${MIG_DIR#"$ROOT"/}/$(basename "$f")"
+    fi
+    if ! git -C "$ROOT" ls-files --error-unmatch "$rel" >/dev/null 2>&1; then
+      echo "== 拒绝：$b 未被 git 追踪（未提交迁移一经应用又删除，即产生不可重放的 orphan 结构）" >&2
+      echo "   先 git add + commit 该文件再投放；演练库可显式 ALLOW_UNTRACKED_MIGRATION=1。" >&2
+      exit 1
+    fi
+  fi
   # 预演必须排在此前所有 pending 已应用之后：预演里的前置断言看到的是真实基线，
   # 而不是 anchor 旧状态（2026-11-20 20261119200000 依赖 flow._deprecated_* 事故）。
   if contains "$v" ${PENDING_DG[@]+"${PENDING_DG[@]}"}; then

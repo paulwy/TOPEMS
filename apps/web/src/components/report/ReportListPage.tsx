@@ -17,8 +17,8 @@ import type { RowAction } from '@/components/templates/list/types';
 import { PageContainer } from '@/components/common';
 import { useNotificationStore } from '@/store';
 import { apiLogger } from '@/utils/logger';
-import { reportApi } from '@/api/report';
-import type { ReportData } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
+import type { ReportData } from '@/api/bi/report';
 import { reportSchema } from '@/schemas/report';
 import { REPORT_PATHS } from '@/module-configs/report/config';
 
