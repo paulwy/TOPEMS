@@ -49,20 +49,12 @@ DECLARE
 BEGIN
   PERFORM set_config('app.rls_system', 'on', true);
 
-  -- ehs 历史脏值归一（代码注释：历史 active 归一为 reported）
-  IF to_regclass('ehs.safety_hazards') IS NOT NULL
-     AND EXISTS (
-       SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'ehs' AND table_name = 'safety_hazards' AND column_name = 'status'
-     ) THEN
-    UPDATE ehs.safety_hazards SET status = 'reported' WHERE status = 'active';
-  END IF;
-
+  -- 第一轮：先卸旧约束。归一 UPDATE 若早于 DROP，会被旧值集挡住
+  -- （生产实测：ehs 旧约束不含 reported，UPDATE 直接违反 ck_safety_hazards_status_sc）
   FOR i IN 1 .. array_length(targets, 1) LOOP
     sch := targets[i][1];
     tbl := targets[i][2];
     cn := targets[i][3];
-    vals := targets[i][4];
 
     IF to_regclass(format('%I.%I', sch, tbl)) IS NULL THEN
       RAISE NOTICE 'skip %.%: 表不存在', sch, tbl;
@@ -77,6 +69,35 @@ BEGIN
     END IF;
 
     EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT IF EXISTS %I', sch, tbl, cn);
+    RAISE NOTICE 'dropped %.% (%)', sch, tbl, cn;
+  END LOOP;
+
+  -- ehs 历史脏值归一（代码注释：历史 active 归一为 reported）
+  IF to_regclass('ehs.safety_hazards') IS NOT NULL
+     AND EXISTS (
+       SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'ehs' AND table_name = 'safety_hazards' AND column_name = 'status'
+     ) THEN
+    UPDATE ehs.safety_hazards SET status = 'reported' WHERE status = 'active';
+  END IF;
+
+  -- 第二轮：按代码权威词表重建
+  FOR i IN 1 .. array_length(targets, 1) LOOP
+    sch := targets[i][1];
+    tbl := targets[i][2];
+    cn := targets[i][3];
+    vals := targets[i][4];
+
+    IF to_regclass(format('%I.%I', sch, tbl)) IS NULL THEN
+      CONTINUE;
+    END IF;
+    IF NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+       WHERE table_schema = sch AND table_name = tbl AND column_name = 'status'
+    ) THEN
+      CONTINUE;
+    END IF;
+
     EXECUTE format(
       'ALTER TABLE %I.%I ADD CONSTRAINT %I CHECK (status IS NULL OR status::text = ANY(string_to_array(%L, %L)))',
       sch, tbl, cn, vals, ','

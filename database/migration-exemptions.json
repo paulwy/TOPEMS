@@ -266,6 +266,17 @@
       ],
       "evidence": "本地 topems 账本 _sqlx_migrations 查 version in (20261129200000..20261129240000) 结果 0 行（未应用）；scripts/migration/validate.sh 修复后 Explicit transaction blocks 0 / Checksum errors 0 / Errors 0；gen-manifest.sh --check registered=335 disk=925 unregistered_pending=0 checksum_mismatch=0；migration-drill-anchor 空库前向 PASS（224s）",
       "approved": true
+    },
+    {
+      "id": "B20261202-000900-constraint-order",
+      "date": "2026-12-02",
+      "committer": "paulwy",
+      "reason": "20261202000900 首版把 ehs 历史值归一 UPDATE 放在 DROP 旧约束之前，生产 apply-forward 实测被旧约束 ck_safety_hazards_status_sc 拒绝（旧值集不含 reported），整块回滚。该迁移在生产 _sqlx_migrations 0 条记录（从未应用），属『未应用迁移』例外：修正输入字节而非改写已执行历史，故走本登记而非前向修正迁移。修正后改为三轮：先对 7 个目标 DROP CONSTRAINT IF EXISTS → 归一 ehs.safety_hazards active→reported → 按代码权威词表 ADD 新约束。checksums.txt 同步更新。",
+      "files": [
+        "20261202000900_status_check_value_set_corrections.sql"
+      ],
+      "evidence": "生产账本核验：max(version)=20261202000800、success 行 1002、version=20261202000900 count=0；首跑失败日志 psql: ERROR new row for relation safety_hazards violates check constraint ck_safety_hazards_status_sc（UPDATE 语句）；修正后 dev topems 连跑两次 psql -v ON_ERROR_STOP=1 幂等重建 7 个约束，pg_get_constraintdef 核对 ehs 值表为代码 DB_VALUES；validate.sh Errors 0 / Checksum errors 0 / Duplicate versions 0。",
+      "approved": true
     }
   ]
 }
