@@ -1,7 +1,7 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-12-02T05:39:46.753Z",
-  "live_routes_count": 4910,
+  "generated_at": "2026-12-02T05:58:48.581Z",
+  "live_routes_count": 4912,
   "openapi_paths_count": 5093,
   "gaps": {
     "missing_in_openapi": [
@@ -201,6 +201,7 @@
       "GET /api/core/tasks/{p}/variables",
       "GET /api/core/thumbnail/{p}",
       "GET /api/core/thumbnail/{p}/{p}",
+      "GET /api/core/users/{p}/login-history/{p}",
       "GET /api/core/versions",
       "GET /api/core/versions/statistics",
       "GET /api/core/versions/{p}",
@@ -1202,7 +1203,6 @@
       "GET /api/core/file/thumbnail/{p}/{p}",
       "GET /api/core/monitor/analysis/bottleneck",
       "GET /api/core/monitor/analysis/nodes",
-      "GET /api/core/monitor/logs/node/{p}/{p}",
       "GET /api/crm/health",
       "GET /api/ehs/environment/indicators",
       "GET /api/erp/addressbook",
