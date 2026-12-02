@@ -341,12 +341,17 @@ export { alertBatchApi, templateApi, pluginApi, dashboardApi };
 export type { AlertStatistics, AlertTimelinePoint, AlertSeverity, AlertStatus } from './alert';
 
 export type {
-  RoutingConfig,
+  AlertRouting,
+  RoutingRule,
+  RouteCondition,
+  AlertEscalation,
   EscalationLevel,
-  AdvancedConfig,
+  RuleAction,
+  AdvancedRuleConfig,
+  AdvancedRuleBasic,
   ScheduledTrigger,
-  RoutingChannel,
-  EscalationTargetType,
+  SuppressionRule,
+  SuppressionCondition,
 } from './routing';
 
 export type {
@@ -359,14 +364,29 @@ export type {
 
 export type {
   Slo,
+  SloRequest,
   SloSummary,
   SloBudget,
   SloTrendPoint,
   SloViolation,
+  SloViolationPage,
+  SloListQuery,
   SloType,
-  SloDirection,
   SloStatus,
-  SloBudgetStatus,
+  SloTrendPeriod,
 } from './slo';
 
-export type { BusinessMetric, MetricType, MetricAggregation } from './businessMetric';
+export type {
+  BusinessMetric,
+  BusinessMetricRequest,
+  BusinessMetricSummary,
+  BusinessMetricCategory,
+  BusinessMetricKpi,
+  BusinessMetricTrend,
+  BusinessMetricListQuery,
+  MetricHealth,
+  MetricPeriod,
+  TrendDirection,
+} from './businessMetric';
+
+export type { AlertTemplate, AlertTemplateInput, NotificationChannel } from './template';
