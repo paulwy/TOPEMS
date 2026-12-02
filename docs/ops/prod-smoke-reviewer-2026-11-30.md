@@ -1714,3 +1714,77 @@ spec-superset-check.mjs     → OK（新增 0 / 丢失 0）
 | 代码提交 | `cd8208ec00`（三文件 +73/−10） |
 | 工具提交 | 抽取器前缀修正 + 基线重建（本次一并提交） |
 | 部署 | b37，17:49 上线，health 200 |
+
+---
+
+## 27. 四项拍板收口：删幻影 / 补 plugin 文档 / 收敛入口 / 补 44 条（12-02 18:41 部署）
+
+§26.5 的四条，用户逐项拍板「1、从 spec 删掉；2、单独补一轮；3、收敛成一套；4、补注解」。全部落地。
+
+### 27.1 四项改动
+
+| # | 事项 | 做法 | 结果 |
+| --- | --- | --- | --- |
+| 1 | `POST /api/erp/consolidation/reports/generate-report` | 删 handler 的 `#[utoipa::path]`、删 `erp/openapi.rs` 注册、删 spec 条目；handler 保留（返回 501 供未来接入） | spec 不再承诺取不到的端点 |
+| 2 | plugin 域 12 条未文档化 | 给 `marketplace::{get_marketplace_summary,list_plugins,list_categories,get_plugin}` 与 `tenant_plugins::{list_tenant_plugins,install_plugin}` 补注解并注册进 `PluginRegistryApiDoc`；spec 同步补骨架 | plugin 域文档覆盖从 51 → 58 条 |
+| 3 | 两套 install 入口 | 删掉 §26 在 `tenant_write` 新加的 `/plugins/{plugin_code}/{install…}` 4 条重复路由；把 `simple_api` 四端点注解改成 `/api/plugin/plugins/{plugin_code}/*` | 只保留 `simple_api_write` 一套，前端在用的那套 |
+| 4 | 44 条未文档化 | 按 live 实测补进 spec（rd 9 / hrm 5 / mobile 5 / erp 5 / lims 4 / communication 3 / core 2 / ehs 2 / finance 2 / ticket 2 / gis 1 / qms 1 / srm 1 / wms 1 / scm 1） | 其中 2 条登记进裁剪白名单，见 27.3 |
+
+第 3 项要说明清楚：§26 当时的判断是「文档声明 `/api/plugins/{code}/install`，线上 404，所以补路由」。实际是**文档和实现各说各话**——`simple_api_write` 早就把同一 handler 挂在 `/api/plugin/plugins/{code}/install`，前端 baseURL 就是 `/api/plugin`。所以正确的修法不是新增一条路径，而是让注解和 spec 跟上真实入口。现在 `/api/plugins/abc/install` 回到 404 是**预期行为**（这个别名从来不该存在）。
+
+### 27.2 spec 与基线
+
+```
+spec      3789 paths / 5146 ops  →  3794 paths / 5204 ops
+地板线    3789 / 5146            →  3794 / 5204（--update 抬线）
+覆盖率基线 2249（1016/1233）      →  2107（915/1192）
+裁剪白名单 321                    →  323
+```
+
+门禁：
+
+```
+spec-floor-check.mjs        → OK（3794 / 5204）
+check-openapi-coverage.cjs  → PASS（新出现漂移 0）
+spec-superset-check.mjs     → OK（无回退）
+```
+
+### 27.3 一个不能写的假声明
+
+`/api/erp/consolidation/reports/{export-report, generate-report}` 这两条字面量路径，OPTIONS 实测返回 405 且 `Allow: GET,HEAD,DELETE`。看起来像「有 GET/DELETE 没 POST」，实际是 `/reports/{reportId}` 的参数路由把 `export-report` 当成了 id。对它们发 GET 会走到「查这条报表」，不是真端点。所以没有按 Allow 补声明，而是登记进 `spec-prune-allowlist.json` 并写清实测证据。
+
+### 27.4 部署与复测
+
+```
+commit  3e91ec6add
+b38     cargo build --release -p topems-server   8m54s
+二进制  322,341,408 B
+备份    bin/topems-server.bak-20261202-1841
+重启    18:41，health 200
+```
+
+```
+/api/plugin/plugins/abc/install        401  allow=POST        唯一入口
+/api/plugins/abc/install               404                     重复别名已删（预期）
+/api/plugin/marketplace                401  allow=GET,HEAD    新文档化
+/api/plugin/marketplace/list           401  allow=GET,HEAD
+GET  /api/plugin/marketplace/list  (带 token) → 200 {"total":0,"plugins":[]}
+GET  /api/openapi.json                → 3794 paths
+  · generate-report 已不在 spec
+  · /api/plugin/plugins/{plugin_code}/install 在
+  · /api/plugins/{plugin_code}/install 已不在
+```
+
+### 27.5 一项技术债要说清
+
+44 条里有相当一部分是**同一 handler 挂在多条路径**（例如 `report_defect` 同时服务 `/qms/defect-records` 与另一条别名，`list_feedbacks` 同时服务 `/feedbacks` 与 `/feedbacks/{id}`）。utoipa 的 `#[utoipa::path]` 只能写一个 path，所以「补注解」在结构上覆盖不了别名。
+
+本轮的处理是：主路径补进 spec 显式声明，源码注解不动（避免把一个 handler 的注解改到另一条路径、反而让原路径失文档）。要彻底解决，得先把这些别名路由收敛或拆成独立 handler —— 属于下一批重构，不是文档层能收掉的。
+
+### 27.6 交付
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | `3e91ec6add`（11 文件） |
+| 部署 | b38，18:41 上线，health 200 |
+| spec | `docs/api/openapi.json` 3794 paths / 5204 ops，与线上内嵌一致 |
