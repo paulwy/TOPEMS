@@ -87,6 +87,7 @@ pub mod receipt_board;
 pub mod requisition_auto_convert;
 pub mod requisition_integrity;
 pub mod return_followup_closure;
+pub mod return_stock_closure;
 pub mod scm_plugin;
 pub mod settings;
 pub mod settings_policy;

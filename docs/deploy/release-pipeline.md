@@ -1,5 +1,18 @@
 # TOPEMS 发布流程（airdeair 构建 → xingzhai 生产机安装）
 
+> ## ⚠️ 已废弃（2026-12-02 起）
+>
+> **发布链路已从 air 迁到 xingzhai**，本文所述"air 构建 → xingzhai 安装"不再适用，仅作历史留痕。
+>
+> - 现行方案：`docs/deploy/release-role-split-2026-12-02.md`（角色契约、脚本、根因、执行结果）
+> - 出包：`/Users/xingzhai/topems/scripts/release/build-release.sh`（含 A0/A1–A7 断言）
+> - 安装回滚：`/Users/xingzhai/topems/scripts/release/install-release.sh <pkg.tar.gz>`
+> - air 侧旧 `scripts/release/build-release.sh` 已加拒绝运行守卫（exit 3）
+>
+> 为什么反转原"生产机不构建"原则：① 不启用 CI 出包时，air 成为单点（合盖即不能发）；
+> ② xingzhai 本身就是开发机，"生产机纯度"论据已不成立；③ air 磁盘最紧张，再养一份 target 最不划算。
+> 隔离方式由"机器隔离"降级为"工作树隔离 + 共用 target"。
+
 > 生效场景：main 有代码更新需同步到 xingzhai 生产环境时的**标准升级通道**。
 > 原则：**生产机不构建、不拉源码构建**——airdeair 侧构建 arm64 交付包，xingzhai 侧只做替换与校验（生产机无 Rust 工具链依赖，降低环境风险）。
 > 同架构前提：airdeair 本机 `uname -m` = `arm64`（与 xingzhai 回报一致）；若未来生产机换架构需交叉编译（另议）。
