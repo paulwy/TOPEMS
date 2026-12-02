@@ -185,6 +185,9 @@ function scanFile(file) {
         }
       }
       if (!fieldName) continue; // 传的是 DateTime 变量或已转换，交给人判
+      // 承接字段名本身非时间语义（如窗口标签 window/interval/duration）：列名虽含 time，
+      // 存的是区间长度标识而非日期时间，String 绑定正确，豁免启发式误报。
+      if (!TEMPORAL_COL.test(fieldName)) continue;
       const ty = declaredType || fields.get(fieldName);
       if (!ty || !/String/i.test(ty) || /Date|Time|Naive|Uuid/i.test(ty)) continue; // 正确绑定
 
