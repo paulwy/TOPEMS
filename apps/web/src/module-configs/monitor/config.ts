@@ -166,7 +166,7 @@ export const monitorModuleConfig: RouteModuleConfig = {
       titleKey: 'monitor.nav.monitor-thresholds',
       template: 'list',
       group: 'setting',
-      requiredPermissions: ['monitor:rule:read', 'monitor:dashboard:read'],
+      requiredPermissions: ['monitor:threshold:read'],
       action: 'read',
     } satisfies RouteConfigV2<MonitorAlertRulesPageProps>,
     {

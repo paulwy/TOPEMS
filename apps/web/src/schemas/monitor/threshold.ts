@@ -18,7 +18,7 @@ export const thresholdSchema: EntitySchema = {
     resource: 'thresholds',
   },
 
-  permissionResource: 'monitor:rule',
+  permissionResource: 'monitor:threshold',
 
   fields: [
     {

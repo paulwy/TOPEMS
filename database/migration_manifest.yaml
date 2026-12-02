@@ -1229,6 +1229,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000700"
+    file: "database/migrations/20261202000700_monitor_threshold_permissions.sql"
+    status: to_apply
+    ledger_evidence: ""
+    effect: "monitor:threshold:read / monitor:threshold:admin 两条码入 core_permissions（此前仅存在于 svc/monitor 的 6 处 utoipa security 声明与前端 navItem，字典无码，运维无法授予）；按既有监控管理员口径授予 admin / superadmin / monitor_manager（与 monitor 其余 16 码持有人一致）；前端阈值页 requiredPermissions 由借用 monitor:rule:* 改为 monitor:threshold:read，schema permissionResource 改为 monitor:threshold"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅两条幂等 INSERT（core_permissions 按 code + deleted_at IS NULL 判重，core_role_permissions 按 role+permission 判重）"
+    note: "2026-12-02 新增：平台阈值入口落地后遗留的权限码缺口收口；运行时门不变（svc/server monitor_real_module 仍为模块门 + 写方法 monitor 写门），补码只让细粒度授权/审计可用并修复 navItem 声明码查不到导致 monitor_manager 菜单被挡的问题。dev 已应用（2 码 + 6 条角色绑定），check-no-runtime-permission-insert PASS，menu 权限闸门残留的 crm:funnel/scoring/segmentation:read 三码属既有缺口不在本批"
   - version: "20261202000600"
     file: "database/migrations/20261202000600_platform_tenant_alerts.sql"
     status: applied
