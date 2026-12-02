@@ -7,7 +7,6 @@ use axum::{
 };
 use sqlx::Row;
 
-use crate::modules::monitor::metrics;
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
@@ -262,46 +261,37 @@ pub fn evaluate_snapshot(
 
 /// 采集 monitor 服务自身的真实指标快照。
 /// - cpu_usage / memory_usage：复用 metrics.rs 的 sysctl vm.loadavg + vm_stat 采集；
+/// - cpu / memory / disk：来自 sys_sampler 的 sysinfo 真实采集（未就绪时 0，且 ready=false 不会进入评估）；
 /// - error_rate / request_count / active_connections：来自 SystemMetrics 真实计数器；
 /// - database_pool_usage：来自 sqlx 连接池实时大小；
-/// - disk_usage / response_time：本服务无对应采集器，置 0.0 表示"未采集"，
-///   不再伪造固定数值。
-#[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+/// - response_time：本服务无对应采集器，置 0.0 表示"未采集"，规则引擎会跳过该字段。
 fn collect_realtime_snapshot(state: &AppState) -> MetricSnapshot {
-    let (load_1m, _, _) = metrics::get_load_averages();
-    let cpu_cores: f64 = std::process::Command::new("sysctl")
-        .args(["-n", "hw.ncpu"])
-        .output()
-        .ok()
-        .and_then(|o| String::from_utf8(o.stdout).ok())
-        .and_then(|s| s.trim().parse().ok())
-        .unwrap_or(4.0);
-    let cpu_usage = ((load_1m / cpu_cores) * 100.0).clamp(0.0, 100.0);
-
-    let (_, _, _, memory_usage) = metrics::get_memory_usage();
+    let sys = super::sys_sampler::latest_snapshot();
 
     let request_count = state.metrics.get_request_count();
     let error_count = state.metrics.get_error_count();
     let error_rate = if request_count > 0 {
-        (error_count as f64 / request_count as f64) * 100.0
+        num_traits::cast::<u64, f64>(error_count).unwrap_or(0.0)
+            / num_traits::cast::<u64, f64>(request_count).unwrap_or(1.0)
+            * 100.0
     } else {
         0.0
     };
 
     let pool_stats = state.db.stats();
-    let pool_size = pool_stats.size;
-    let pool_idle = pool_stats.idle;
-    let pool_usage = if pool_size > 0 {
-        (pool_size as f64 - pool_idle as f64) / pool_size as f64 * 100.0
+    let pool_usage = if pool_stats.size > 0 {
+        let size = f64::from(pool_stats.size);
+        let idle = num_traits::cast::<usize, f64>(pool_stats.idle).unwrap_or(0.0);
+        ((size - idle) / size * 100.0).clamp(0.0, 100.0)
     } else {
         0.0
     };
 
     MetricSnapshot {
         service_name: "topems-monitor".to_string(),
-        cpu_usage,
-        memory_usage,
-        disk_usage: 0.0,
+        cpu_usage: f64::from(sys.cpu_usage),
+        memory_usage: f64::from(sys.memory_usage),
+        disk_usage: f64::from(sys.disk_usage),
         response_time: 0.0,
         error_rate,
         request_count,
