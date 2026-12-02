@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { Box, Button, Stack, Typography } from '@mui/material';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Scale, Send, UserPlus, XCircle } from 'lucide-react';
+import { CheckCircle2, Gavel, Scale, Send, UserPlus, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -12,6 +13,7 @@ import type {
   UpdatePurchaseInquiryRequest,
 } from '@/api/scm';
 import InquiryQuoteComparisonDialog from '@/components/scm/InquiryQuoteComparisonDialog';
+import AwardReadinessDialog from '@/components/scm/AwardReadinessDialog';
 import InquirySuppliersDialog from '@/components/scm/InquirySuppliersDialog';
 import { SCM_PATHS } from '@/module-configs/scm/config';
 import { DASHBOARD_PATHS } from '@/routes/dashboard';
@@ -29,6 +31,7 @@ const ScmPurchaseInquiryPage: React.FC = () => {
   const addNotification = useNotificationStore((state) => state.addNotification);
   const [supplierDialog, setSupplierDialog] = useState<PurchaseInquiry | null>(null);
   const [comparisonDialog, setComparisonDialog] = useState<PurchaseInquiry | null>(null);
+  const [readinessOpen, setReadinessOpen] = useState(false);
 
   const runAction = async (
     id: string,
@@ -122,6 +125,34 @@ const ScmPurchaseInquiryPage: React.FC = () => {
     [queryClient, addNotification]
   );
 
+  const headerContent = useMemo(
+    () => (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+        <Stack
+          spacing={0.25}
+          sx={{ flex: 1, minWidth: 240 }}
+        >
+          <Typography variant='subtitle2'>{i18n.t('scm.purchase_inquiry.k0')}</Typography>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
+            {i18n.t('scm.award_readiness.k1')}
+          </Typography>
+        </Stack>
+        <Button
+          variant='outlined'
+          size='small'
+          startIcon={<Gavel size={16} />}
+          onClick={() => setReadinessOpen(true)}
+        >
+          {i18n.t('scm.award_readiness.k28')}
+        </Button>
+      </Box>
+    ),
+    []
+  );
+
   return (
     <>
       <CrudPage
@@ -130,6 +161,7 @@ const ScmPurchaseInquiryPage: React.FC = () => {
         // 后端 create_inquiry 校验 scm:write（PurchaseOrderWrite → PermissionAction::Write）。
         writePermission='scm:write'
         customRowActions={customRowActions}
+        headerContent={headerContent}
         rowActionGuard={(action, row) =>
           action === 'edit' || action === 'delete'
             ? (row as unknown as PurchaseInquiry).status === 'draft'
@@ -153,6 +185,14 @@ const ScmPurchaseInquiryPage: React.FC = () => {
           const current = comparisonDialog;
           setComparisonDialog(null);
           if (current) setSupplierDialog(current);
+        }}
+      />
+
+      <AwardReadinessDialog
+        open={readinessOpen}
+        onClose={() => setReadinessOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
         }}
       />
 

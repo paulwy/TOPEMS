@@ -10,6 +10,7 @@ use topems_shared_event::redis::RedisCacheService;
 pub mod allocation_batch;
 pub mod analytics;
 pub mod audit;
+pub mod award_readiness;
 pub mod contract_activation;
 pub mod contract_coverage;
 pub mod contract_draft_from_coverage;
@@ -184,6 +185,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(purchase_inquiry::create_routes())
         .merge(inquiry_supplier::create_routes())
         .merge(inquiry_award::create_routes())
+        .merge(award_readiness::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())
