@@ -2067,3 +2067,88 @@ spec-superset-check.mjs       → OK（无回退）
 | finance | 15 | |
 
 core 和 erp 是接着要啃的两块，共 95 条，占剩余 230 条的 41%。处理时同样先跑一轮 OPTIONS 甄别「别名 / 真缺 / 假阳性」，不要拿静态清单直接改源码——mobile 这轮的教训就是这个。
+
+---
+
+## 31. core 域补文档（48 条 / 69 操作）
+
+### 31.1 断层在 routes/ 与 modules/ 之间
+
+mobile 是「有注解没注册」，core 更彻底：`svc/unified-core/src/routes/` 下 50 多个文件**一个 `#[utoipa::path]` 都没有**，而注解体系全在 `modules/openapi.rs` 的 `IamApiDoc` 里。两套代码各写各的，routes/ 这一层从建起来就没进过契约。
+
+所以 52 条全覆盖地缺文档，不是遗漏，是结构性缺失。
+
+### 31.2 实测与豁免
+
+52 条逐条打 OPTIONS，**全部 200**（core 走了 CORS 层，OPTIONS 返回 200 + Allow，不像 mobile 是 405），说明路由全在。
+
+其中 4 条是文档服务自身：`/api/core/docs`、`/api/core/docs/openapi.json`、`/api/core/swagger`、`/api/core/swagger.json`。这类端点写进业务契约没有意义（它们返回的就是这份契约），**豁免**。
+
+剩 48 条按资源分四组：business-tools（27 条）、login-log（3）、system（16）、versions（2）。
+
+### 31.3 一次性影子函数
+
+routes/ 的 handler 分散在 12 个文件，逐个加注解要动 12 个文件；而且不少路径共用 handler（`get_system_config` 同时挂 `/system/config` 和 `/system/v1/config`），一个函数只能承载一个 path。
+
+统一改成集中式：在 `modules/openapi.rs` 的 `IamApiDoc` 后追加 69 个影子函数，一处改动完成，与 core 域既有的「集中登记」风格一致。
+
+插入时踩了一个坑：一开始把影子函数插在 `pub struct IamApiDoc;` **之前**，正好落在 `#[derive(OpenApi)]` 与 struct 之间，derive 被应用到第一个影子函数上，报 `derive may only be applied to structs`。改到 struct 之后即可。
+
+```
+spec  3859 → 3907 paths / 5281 → 5350 ops
+实测  3907 全 ok，零未注册
+```
+
+b42：构建 8m48s，二进制 328,347,872 B，备份 `bak-20261202-2156`，21:56 上线，health 200，线上 spec 4,881,458 B / 3907 paths 与仓库一致。
+
+---
+
+## 32. erp 域补文档（38 条）
+
+### 32.1 43 个注解一直没生效
+
+`svc/erp/src/modules/addressbook_graph.rs` 里**已经写了 43 个 `#[utoipa::path]`**，但 spec 里一条都没有。两个原因叠加：
+
+1. path 写成 `"/addressbook/tags/{id}"`，缺 `/erp` 前缀（同域 `addressbook.rs` 的写法是 `"/erp/addressbook/..."`）；
+2. 这 43 个 handler 没进 `ErpApiDoc` 的 `paths(...)`。
+
+修法：批量补 `/erp` 前缀 + 登记 41 条（另 2 条已在册）。
+
+### 32.2 另 9 条 + 5 条假端点
+
+剩下 9 条散在 addressbook / master_data_refs / customer 三个文件，补影子函数。
+
+最后一组 5 条要单独说。`svc/erp/src/modules/mod.rs` 里有一个函数，名字直接就叫：
+
+```rust
+fn smoke_false_positive_stub_routes() -> Router<ApiState>
+```
+
+注释写得很清楚：
+
+> 契约兜底：web 冒烟探测把前端查询串三元表达式折叠成动态段，对若干已存在端点多探了一段 `/{id}`……真实端点（无多余段）均已 200；这些多探路径注册空数据兜底，避免误报裸 404（待上游支持）。
+
+对应 5 条：`/db/changes/{id}`、`/master-data-refs/archived/{id}`、`/master-data-refs/pending-destruction/{id}`、`/vehicles/{id}/requests/{rid}`、`/system/dict-types/{id}/items/{item_id}`。
+
+它们是**为了让探测好看而注册的空壳**，不是业务能力。写进 OpenAPI 等于给假端点发合格证，**豁免**，并在缺口清单里写明原因。
+
+### 32.3 结果
+
+```
+spec  3907 → 3945 paths / 5350 → 5401 ops（+38 / +51）
+实测  3945 全 ok，零未注册
+门禁  floor 3945/5401；coverage PASS；superset OK
+基线  missing 1052 → 1001
+```
+
+b43：构建 5m44s，二进制 328,254,784 B，备份 `bak-20261202-2206`，22:06 上线，health 200；线上 spec 4,915,160 B / 3945 paths 与仓库一致；上线后全量探测 3945 全 ok、零未注册。
+
+### 32.4 三个域的处理模式已经稳定
+
+| 域 | 病灶 | 手法 |
+| --- | --- | --- |
+| mobile | 有 handler 无注解 / 别名缺文档 | 58 注解 + 19 影子函数 |
+| core | routes 层整体无注解 | 69 影子函数集中登记 |
+| erp | 注解路径缺前缀 + 未登记 | 补前缀 + 登记 41 + 9 影子函数 + 5 豁免 |
+
+共同前提只有一条：**先实测，再动手**。mobile 那 18 条如果按静态报告直接改注解，就是一次 18 条的文档删除事故。

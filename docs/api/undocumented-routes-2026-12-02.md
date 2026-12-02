@@ -14,6 +14,28 @@
 > 既虚高了「文档有 / 线上无」1187 条，也漏掉了真实未文档化的 349 条。本轮修掉抽取器的方法前缀识别
 > （`axum::routing::get(...)` 此前整条漏抽，少抽 1028 条），并用运行时探测做二次甄别。
 
+
+## 进度（2026-12-02 晚）
+
+| 域 | 原缺口 | 已补 | 剩余 | 说明 |
+| --- | --- | --- | --- | --- |
+| mobile | 65 | 65 | 0 | 58 注解 + 19 别名影子函数，b41 上线 |
+| core | 52 | 48 | 0 | 4 条文档端点（/core/docs、/core/swagger）豁免，b42 上线 |
+| erp | 43 | 38 | 0 | 5 条 `get(stub)` 冒烟误报兜底豁免，b43 上线 |
+| master-data | 29 | 0 | 29 | 下一批 |
+| gis | 27 | 0 | 27 | |
+| mes | 18 | 0 | 18 | |
+| finance | 15 | 0 | 15 | |
+| 其他 | 46 | 0 | 46 | hrm 8、ai 6、lims 6、crm 5、portal 5 等 |
+
+累计补齐 151 条，剩余 144 条。
+
+erp 的 5 条豁免说明：`svc/erp/src/modules/mod.rs` 的 `smoke_false_positive_stub_routes()` 为
+`/db/changes/{id}`、`/master-data-refs/archived/{id}`、`/master-data-refs/pending-destruction/{id}`、
+`/vehicles/{id}/requests/{rid}`、`/system/dict-types/{id}/items/{item_id}` 注册了空数据兜底，
+注释明确写「真实端点（无多余段）均已 200，这些多探路径注册空数据兜底，避免误报裸 404」。
+它们不是业务端点，写进契约会污染文档，故豁免。
+
 ## 待补业务端点（295 条，按域）
 
 ### /api/mobile（65）
