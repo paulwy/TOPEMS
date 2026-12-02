@@ -148,3 +148,20 @@
   `~/.cargo/config.toml` 的 `[profile.*]`；已固化为脚本 **A0 前置断言**（`9552f5df0`）；
   负向用例已验：用户级 release strip 非 none 时 exit=2 并给出改法。
 - 共用 `CARGO_TARGET_DIR` 在 strip 参数变更时会触发全量重编（本次 15m48s 即含全量），属预期成本。
+
+### 11.4 磁盘收口（12-02 11:48）
+
+| 项 | 处理 | 结果 |
+|---|---|---|
+| `target/debug` | 删除（49G，`incremental` 已为 0） | 17s 完成，未影响运行中服务 |
+| `target/release` | 保留 | 4.6G，发布共用缓存 |
+| 解包残留目录 | 随 `disk-guard --force` 清理 | 回收约 1G |
+| 磁盘水位 | 143G used / 59G 可用（71%） | **96G used / 106G 可用（48%）** |
+| `com.topems.disk-guard` | 发现脚本文件不存在、长期空跑失败 | 已补齐 `scripts/ops/reliability/disk-guard.sh`（`ff7ef7d06`），kickstart 验证 err 为空 |
+
+disk-guard 的取舍：可用 <20G 才动手；只清 cargo 下载缓存（30 天未访问）、旧发布包（保留 2 个）、
+解包残留、旧构建日志；`target/debug` 仅 >25G 且无 cargo 进程时才清；`target/release`、`bin/`、
+`backups/`、`topems-build` 永不触碰。支持 `--dry-run`。
+
+> 这同时解释了 12-02 上午那次"构建跑到一半 `target/` 被删"的事故：守护作业本身是坏的，
+> 实际动手的是人工 `rm -rf`。以后磁盘压力由脚本按门限处理，不再靠人拍脑袋删目录。
