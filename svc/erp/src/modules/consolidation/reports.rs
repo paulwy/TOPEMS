@@ -208,7 +208,7 @@ pub async fn get_report_lines(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/consolidation/reports/export-report",
+    path = "/erp/consolidation/reports/{reportId}/export",
     tag = "ConsolidationReports",
     operation_id = "export_report",
     responses(

@@ -291,6 +291,20 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:purchase-requisition:read"])),
+    path = "/purchase-requisitions/landing-board",
+    params(
+        ("only" = Option<String>, Query, description = "筛选：risk 只看需要处理的"),
+        ("stale_days" = Option<i32>, Query, description = "停留超过多少天算卡住，1-90，默认 3")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
 async fn landing_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -608,6 +622,17 @@ async fn convert_one(state: &ApiState, tenant: Uuid, id: &str, dry_run: bool) ->
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:purchase-requisition:write"])),
+    path = "/purchase-requisitions/landing-convert",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "参数错误"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
 async fn landing_convert(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

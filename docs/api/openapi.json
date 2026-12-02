@@ -163511,6 +163511,86 @@
           }
         ]
       }
+    },
+    "/api/scm/purchase-requisitions/landing-board": {
+      "get": {
+        "tags": [
+          "SCM"
+        ],
+        "operationId": "landing_board",
+        "parameters": [
+          {
+            "name": "only",
+            "in": "query",
+            "description": "筛选：risk 只看需要处理的",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stale_days",
+            "in": "query",
+            "description": "停留超过多少天算卡住，1-90，默认 3",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/scm/purchase-requisitions/landing-convert": {
+      "post": {
+        "tags": [
+          "SCM"
+        ],
+        "operationId": "landing_convert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "参数错误"
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "scm:purchase-requisition:write"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
