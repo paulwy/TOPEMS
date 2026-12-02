@@ -46,11 +46,24 @@ interface ApiPerformance {
 }
 
 export interface DatabaseMetrics {
+  service_name: string;
+  /** 连接池配置上限 */
+  pool_size: number;
+  pool_idle: number;
+  /** 池内已占用连接数 */
   connections: number;
   max_connections: number;
+  /** 当前库活跃会话数 */
+  active_transactions: number;
+  /** 当前库累计事务数（pg_stat_database） */
   query_count: number;
+  /** 执行超过 5s 的活跃查询数 */
   slow_query_count: number;
+  /** 平均会话存活时长（秒） */
+  connection_duration: number;
+  /** 活跃查询平均已耗时长（秒） */
   avg_query_time: number;
+  /** 共享块缓存命中率（%） */
   cache_hit_rate: number;
 }
 

@@ -4,12 +4,14 @@ use axum::{
     Json, Router,
 };
 use serde::{Deserialize, Serialize};
+use sqlx::Row;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 
 #[derive(Debug, Serialize)]
@@ -34,13 +36,43 @@ pub struct SystemMetricsResponse {
 #[derive(Debug, Serialize)]
 pub struct DatabaseMetricsResponse {
     pub service_name: String,
+    /// 连接池配置上限
     pub pool_size: u32,
     pub pool_idle: usize,
+    /// 池内已占用连接数（前端「数据库连接数」卡片）
+    pub connections: u32,
+    /// 池配置的最大连接数（前端契约字段）
+    pub max_connections: u32,
+    /// 当前 datname 下活跃会话数（pg_stat_activity）
     pub active_transactions: i64,
+    /// 当前库累计事务数（pg_stat_database xact_commit + xact_rollback）
     pub query_count: i64,
+    /// 当前库执行超过 5s 的活跃查询数
     pub slow_query_count: i64,
+    /// 当前库平均会话存活时长（秒）
     pub connection_duration: f64,
+    /// 当前库活跃查询的平均已耗时长（秒）
+    pub avg_query_time: f64,
+    /// 当前库共享块缓存命中率（%）
+    pub cache_hit_rate: f64,
 }
+
+/// 真实数据库指标快照：全部来自 pg_stat_activity / pg_stat_database，
+/// 不用任何硬编码占位值。查询失败时降级为 0 并记 warn。
+const DB_SNAPSHOT_SQL: &str = "SELECT \
+    (SELECT count(*) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid())::bigint AS active_transactions, \
+    (SELECT coalesce(sum(xact_commit + xact_rollback), 0) FROM pg_stat_database \
+      WHERE datname = current_database())::bigint AS query_count, \
+    (SELECT count(*) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid() \
+        AND now() - query_start > interval '5 seconds')::bigint AS slow_query_count, \
+    (SELECT coalesce(avg(extract(epoch FROM now() - backend_start)), 0) FROM pg_stat_activity \
+      WHERE datname = current_database())::float8 AS connection_duration, \
+    (SELECT coalesce(avg(extract(epoch FROM now() - query_start)), 0) FROM pg_stat_activity \
+      WHERE datname = current_database() AND state = 'active' AND pid <> pg_backend_pid())::float8 AS avg_query_time, \
+    (SELECT coalesce(sum(blks_hit)::float8 / nullif(sum(blks_hit + blks_read), 0) * 100.0, 0) \
+      FROM pg_stat_database WHERE datname = current_database())::float8 AS cache_hit_rate";
 
 #[derive(Debug, Serialize)]
 pub struct ApiPerformance {
@@ -400,16 +432,52 @@ pub async fn get_system_metrics_history(
 pub async fn get_database_metrics(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<DatabaseMetricsResponse> {
     let pool_stats = state.db.stats();
+
+    let mut active_transactions = 0i64;
+    let mut query_count = 0i64;
+    let mut slow_query_count = 0i64;
+    let mut connection_duration = 0.0f64;
+    let mut avg_query_time = 0.0f64;
+    let mut cache_hit_rate = 0.0f64;
+
+    let mut guard = txn_arc.lock().await;
+    match guard.as_mut() {
+        Some(txn) => match state.db.scope_with(txn).await {
+            Ok(mut scope) => match sqlx::query(DB_SNAPSHOT_SQL).fetch_one(&mut scope).await {
+                Ok(row) => {
+                    active_transactions = row.try_get("active_transactions").unwrap_or(0);
+                    query_count = row.try_get("query_count").unwrap_or(0);
+                    slow_query_count = row.try_get("slow_query_count").unwrap_or(0);
+                    connection_duration = row.try_get("connection_duration").unwrap_or(0.0);
+                    avg_query_time = row.try_get("avg_query_time").unwrap_or(0.0);
+                    cache_hit_rate = row.try_get("cache_hit_rate").unwrap_or(0.0);
+                }
+                Err(e) => tracing::warn!(error = %e, "读取 pg_stat 数据库指标失败，降级为 0"),
+            },
+            Err(e) => tracing::warn!(error = %e, "打开数据库指标作用域失败，降级为 0"),
+        },
+        None => tracing::warn!("数据库指标缺少请求事务，pg_stat 指标降级为 0"),
+    }
+    drop(guard);
+
+    let occupied = pool_stats
+        .size
+        .saturating_sub(u32::try_from(pool_stats.idle).unwrap_or(0));
     let metrics = DatabaseMetricsResponse {
         service_name: "topems-monitor".to_string(),
         pool_size: pool_stats.size,
         pool_idle: pool_stats.idle,
-        active_transactions: 5,
-        query_count: 12345,
-        slow_query_count: 3,
-        connection_duration: 120.5,
+        connections: occupied,
+        max_connections: pool_stats.max,
+        active_transactions,
+        query_count,
+        slow_query_count,
+        connection_duration,
+        avg_query_time,
+        cache_hit_rate,
     };
 
     ApiResponse::success(metrics, "获取数据库指标成功")
