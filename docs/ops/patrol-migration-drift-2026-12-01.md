@@ -14,7 +14,16 @@
 | 状态词表 | `audit-status-vocabulary.mjs --gate` | 代码里出现未登记的状态字面量（先在代码里找来源，确认后再 `--write-report`） |
 | 远端未合并插队 | `git ls-tree origin/main -- database/migrations` 对比账本 | 已进远端仓库、账本没有、且序号 `< max`——**本地还没 pull 也能发现** |
 
-输出契约：首行 `PATROL_RESULT=GREEN|RED`；RED 时每条一行 `REASON: ...`，并附 `HINT`（改号 + 补 FORCE/GRANT + 登记 manifest 的固定工序）。
+输出契约：首行 `PATROL_RESULT=GREEN|RED|ERROR`。
+
+| 首行 | 退出码 | 含义 | 包装脚本行为 |
+|---|---|---|---|
+| `GREEN` | 0 | 三项全过 | 只追加 `ops/patrol/patrol.log` |
+| `RED` | 1 | 真有插队/状态词表命中，每条一行 `REASON: ...` + `HINT` | 写 `patrol-last-red.log`（只含本次输出）+ 系统通知 |
+| `ERROR` | 3 | 库连不上 / 正在启动 / 账本读不到，`REASON: DB-UNREACHABLE ...` | 写 `patrol-last-error.log` + 另一条通知，**不写 last-red** |
+
+> `ERROR` 是 2026-12-02 22:49 误报的产物：Postgres 恰好在重启，巡检撞上 `FATAL: the database system is starting up`，被记成 MIG-ORDER RED。现在账本查询先做预检（`PGCONNECT_TIMEOUT=5`，退避 3/6/9 秒重试 4 次），只在真拿到 ledger_max 后才跑三项判据；中途连接失效也归到 `DB-UNREACHABLE`，不会伪造成插队。
+
 
 ```bash
 # 手动跑
@@ -31,7 +40,7 @@ bash scripts/ci/patrol-migration-drift.sh --no-fetch
 
 | 层 | 频率 | 位置 | 作用 |
 |---|---|---|---|
-| launchd | **每 30 分钟** | `~/Library/LaunchAgents/com.topems.patrol-migration-drift.plist`（仓库副本 `ops/launchd/`）+ `scripts/ci/patrol-launchd-wrapper.sh` | 真跑巡检；RED 写 `ops/patrol/patrol-last-red.log` 并弹 macOS 通知 |
+| launchd | **每 30 分钟** | `~/Library/LaunchAgents/com.topems.patrol-migration-drift.plist`（仓库副本 `ops/launchd/`）+ `scripts/ci/patrol-launchd-wrapper.sh` | 真跑巡检；RED 写 `ops/patrol/patrol-last-red.log` 并弹 macOS 通知，ERROR 写 `patrol-last-error.log` 不动 last-red |
 | 定时任务（AI） | 每小时 07 分 | 豆包定时任务「插队巡检」 | 读最新状态并推到对话；若 GREEN 但 `patrol-last-red.log` 在 60 分钟内，会读它汇报 |
 
 > 为什么不是 30 分钟一个 AI 任务：平台限制 `minExecInterval=3600` 秒，`*/30` 会被拒（`custom frequency parse failed`）。所以 30 分钟用 launchd 落地，AI 侧按平台允许的最小间隔 1 小时做推送。
