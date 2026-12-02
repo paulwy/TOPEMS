@@ -1788,3 +1788,113 @@ GET  /api/openapi.json                → 3794 paths
 | 提交 | `3e91ec6add`（11 文件） |
 | 部署 | b38，18:41 上线，health 200 |
 | spec | `docs/api/openapi.json` 3794 paths / 5204 ops，与线上内嵌一致 |
+
+---
+
+## 28. 源码注解补齐与运行时契约归零（12-02 b39 → b40）
+
+§27 补进 spec 的 44 条里，11 条是同一 handler 挂多条路径（utoipa 的 `#[utoipa::path]` 只能写一个 path，注解结构上盖不住别名），剩下 30 条是单一 handler，可以真正补注解。本轮补了 29 条源码注解、顺手挖出 6 条「把函数名/动作名当 path」的坏注解，并把运行时探测换到生产机本地直连，拿到第一份零漂移基线。
+
+### 28.1 29 条源码注解（另修正 5 条坏注解，合计 34 处 path 声明变动）
+
+| crate | 条数 | 涉及 |
+| --- | --- | --- |
+| rd | 12 | `change_management::{create,update,delete}_change_request`、`material::{create,update,delete}_material_test`、`patent::{create,update,delete}_patent`、`research_cost::{create_cost,update_cost,delete_cost}` |
+| hrm | 7 | `performance::{create,update,delete}_{review,goal}`、`payroll::create_payroll_detail` |
+| core | 3 | `master::handlers::{create,update,delete}_ref_handler`（`/mdm/refs`） |
+| ticket | 3 | `feedback_compat::{list_feedbacks, response_feedback, delete_feedback}` |
+| lims | 1 | `update_print_config`（PUT `/print-config`；注意 `/print-config/default` 是另一条真实路由） |
+| qms | 1 | `quality_task::report_defect`（POST `/defect-records`） |
+| srm | 1 | `quotation::delete_quotation` |
+| scm | 1 | `supplier_certificate::list_by_supplier` |
+
+一次性踩到的坑：判断「某 handler 有没有注解」不能只看函数前 45 行——相邻函数的注解正好落在那个窗口里，会误判成「已有注解」，编译时才报 `cannot find __path_update_review`。以后只认编译结果。
+
+### 28.2 erp 五条「handler 名当 path」
+
+全局扫 `path = "/[^"]*-handler"` 扫出 5 条，全部在 erp master-data-refs 域，spec 里也存在这 5 条假路径：
+
+| 坏注解 path | 真实路由 |
+| --- | --- |
+| `/erp/master-data-refs/list-schemas-handler` | `/erp/master-data-refs/metadata/schemas` |
+| `/erp/master-data-refs/get-relations-handler` | `/erp/master-data-refs/metadata/relations` |
+| `/erp/master-data-refs/get-lineage-graph-handler` | `/erp/master-data-refs/lineage/graph` |
+| `/erp/master-data-refs/get-audit-findings-handler` | `/erp/master-data-refs/audit/findings` |
+| `/erp/master-data-refs/get-audit-scorecard-handler` | `/erp/master-data-refs/audit/scorecard` |
+
+改完后 spec 里 2 条与已有正确条目合并，paths 3794→3792、ops 5204→5202。这类错误的危害是**文档承诺一个根本不存在的 URL**，外部集成方照着接必 404，且因为路径以 `-handler` 结尾，人工 review 很容易当成内部命名放过。
+
+### 28.3 T146 两条新路由 + 第 6 条同类错误
+
+覆盖率门禁报出 2 条新漂移：T146 合进来的 `/api/scm/purchase-requisitions/landing-board`（GET）与 `landing-convert`（POST）只挂了路由、没写注解。补注解并注册进 `ScmApiDoc`。
+
+同一轮里 `erp/consolidation/reports.rs` 的 `export_report` 也被揪出来：真实路由是 `/reports/{reportId}/export`，注解写成 `/reports/export-report`。这是第 6 条「动作名当路径」，与 28.2 同类，改回真实路径后假路径从 spec 移除。
+
+### 28.4 spec / 基线 / 门禁
+
+```
+spec      3792 paths / 5202 ops  →  3794 paths / 5204 ops
+地板线    3792 / 5202            →  3794 / 5204（--update 抬线）
+覆盖率基线 912 / 1187 / 2099      →  912 / 1187 / 2099（重算，未变）
+```
+
+```
+spec-floor-check.mjs        → OK（3794 / 5204）
+check-openapi-coverage.cjs  → PASS（新出现漂移 0）
+spec-superset-check.mjs     → OK（新增 2，均为真实路由；丢失 0）
+```
+
+### 28.5 探测口径换了一次：生产机本地直连
+
+上一轮从本机走公网探测，得到 1009 条「方法缺失」，事后看几乎全是 **HTTP 502**——探测时段正好在生产机构建，CPU 被打满，nginx 等后端超时。公网路径本身也不稳：本机到 CF 回源的 `/api/core/health` 要 2.4–4.5 秒，而生产机本地直连 8099 只要 14–30 毫秒。
+
+本轮改成把 spec、token、探测脚本拷到生产机，`BASE=http://127.0.0.1:8099` 直连跑：
+
+```
+# b39 上线后（spec 3792）
+probe 3792 paths → http://127.0.0.1:8099, conc=32
+结果：ok 3792；未注册 0；方法缺失 0；未知 0；失败 0；耗时 3s
+
+# b40 上线后（spec 3794，含 T146 两条）
+probe 3794 paths → http://127.0.0.1:8099, conc=32
+结果：ok 3794；未注册 0；方法缺失 0；未知 0；失败 0；耗时 1s
+```
+
+阴性对照（防 CORS 兜底把假路径也判成存在）：
+
+```
+OPTIONS /api/nonexistent-xyz                → 404
+OPTIONS /api/rd/definitely-not-here         → 404
+OPTIONS /api/wms/inventory                  → 405 allow: GET,HEAD,POST
+OPTIONS /api/plugin/plugins/abc/install     → 405 allow: POST
+OPTIONS /api/plugins/abc/install            → 404（重复别名已删，预期）
+```
+
+这是迄今第一份「零幻影、零未注册、零方法缺失」的运行时基线，说明 §22–§27 的契约收敛在路由层面真的对上了。
+
+另外记一条经验：**构建期间不要做运行时探测**。单机生产上 `cargo build --release` 会把 10 核打满（load 5min 曾到 33），服务响应退化到秒级，nginx 超时直接返回 502，整片路径会被误判成不存在。
+
+### 28.6 部署
+
+```
+b39  commit 6c922f1a9e（29 条新注解 + erp 五条修正）
+     构建 12m28s，二进制 328,352,288 B
+     备份 bin/topems-server.bak-20261202-2025
+     20:25 重启，health 200
+     线上 /api/openapi.json → 3792 paths / 5202 ops，-handler 残留 0
+
+b40  commit 63f8b9d88a（T146 两条 + export_report 修正）
+     构建 8m53s，二进制 328,299,728 B
+     备份 bin/topems-server.bak-20261202-2105
+     21:05 重启，health 200
+     线上 /api/openapi.json → 3794 paths / 5204 ops，export-report 已消失，
+     landing-board / landing-convert 已在
+```
+
+### 28.7 还没收掉的
+
+| 项 | 事实 | 归属 |
+| --- | --- | --- |
+| 11 条别名复用 | `im::mute_room`、`im::pin_message`、`create_record`（8 path）、`create_review`（2）、`generate_barcode`（2）、`create_process`/`update_process`/`delete_process`（各 3）、`create_phase`（4）、`create_sync_record`（2）、`create_plan`（7） | 只能靠 spec 显式声明；要根治得拆 handler 或收敛别名路由 |
+| 「动作名当 path」是否还有 | 本轮按 `-handler` 后缀扫到 5 条，又撞到 1 条 `export-report`；后缀扫描扫不到这类，需要按「注解 path 不在路由表里」做交叉校验 | 建议把该交叉校验做进 CI（现有覆盖率门禁只比对 live 抽取，注解写错但路由存在时会漏） |
+| 5xx 与幻影的区分 | 现有探测把 5xx 当「path 存在」，但构建期大面积 502 会污染结论 | 探测结果应单列 5xx 计数，超过阈值直接判探测无效 |
