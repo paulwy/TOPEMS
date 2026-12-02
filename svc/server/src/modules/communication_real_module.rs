@@ -485,6 +485,12 @@ impl CommunicationRealModule {
                     "/notification/channels/{id}/metrics",
                     admin_only(get(notification::get_channel_metrics)),
                 );
+            // push-config 渠道详情 GET：此前只挂了 PUT/DELETE 桩，GET 缺路由
+            // （线上 OPTIONS Allow 只有 delete/put）。真 handler 在 communication crate。
+            r = r.route(
+                "/push-config/channels/{id}",
+                get(notification::get_channel),
+            );
             for p in NOTIF_STUB_GET {
                 r = r.route(p, get(comm_stub));
             }

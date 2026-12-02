@@ -57,6 +57,11 @@ const REPORT_ONLY = Boolean(arg('report-only', false));
 const BASELINE_PATH = arg('baseline', null);
 const UPDATE_BASELINE = Boolean(arg('update-baseline', false));
 const JSON_OUT = arg('json', null);
+// 认证轮次：匿名 OPTIONS 命中 401/403 时，带 token 复探一次——
+// axum 的 401 不带 Allow 头，匿名探测会把「已声明但需鉴权」的路径误判成方法缺失。
+const TOKEN_ARG = arg('token', process.env.TOPEMS_TOKEN || null);
+const USER_ARG = arg('user', process.env.TOPEMS_USER || null);
+const PASS_ARG = arg('pass', process.env.TOPEMS_PASS || null);
 const UA = 'Mozilla/5.0 (topems-openapi-routes-check)';
 const TENANT = '00000000-0000-0000-0000-000000000001';
 
@@ -78,14 +83,34 @@ async function loadSpec() {
   return r.json();
 }
 
-async function probeAllowOnce(p) {
+async function login() {
+  if (TOKEN_ARG) return String(TOKEN_ARG);
+  if (!USER_ARG || !PASS_ARG) return null;
+  try {
+    const r = await fetch(`${BASE}/api/core/iam/auth/login`, {
+      method: 'POST',
+      headers: { 'User-Agent': UA, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: String(USER_ARG), password: String(PASS_ARG) }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    return j?.data?.access_token || j?.access_token || null;
+  } catch (e) {
+    console.error(`登录失败，跳过敏认轮次：${e && e.message ? e.message : e}`);
+    return null;
+  }
+}
+
+async function probeAllowOnce(p, token) {
   const url = `${BASE}${concretize(p)}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
+    const headers = { 'User-Agent': UA, 'X-Tenant-Id': TENANT };
+    if (token) headers.Authorization = `Bearer ${token}`;
     const r = await fetch(url, {
       method: 'OPTIONS',
-      headers: { 'User-Agent': UA, 'X-Tenant-Id': TENANT },
+      headers,
       signal: ctrl.signal,
     });
     const allow = (r.headers.get('allow') || '')
@@ -101,11 +126,11 @@ async function probeAllowOnce(p) {
 }
 
 // 网络抖动很常见（Cloudflare/连接池），失败重试一次再下结论
-async function probeAllow(p) {
-  let r = await probeAllowOnce(p);
+async function probeAllow(p, token) {
+  let r = await probeAllowOnce(p, token);
   if (r.status === 0) {
     await new Promise((res) => setTimeout(res, 400));
-    r = await probeAllowOnce(p);
+    r = await probeAllowOnce(p, token);
   }
   return r;
 }
@@ -136,10 +161,23 @@ async function pool(items, limit, worker) {
     .filter(([p]) => p.startsWith('/api/'))
     .filter(([p]) => (MODULE_FILTER ? p.startsWith(`/api/${MODULE_FILTER}/`) : true));
 
-  console.log(`spec: ${entries.length} 个 path，目标 ${BASE}，并发 ${CONCURRENCY}`);
+  const AUTH_TOKEN = await login();
+  console.log(
+    `spec: ${entries.length} 个 path，目标 ${BASE}，并发 ${CONCURRENCY}，认证复探=${AUTH_TOKEN ? '开' : '关'}`,
+  );
 
   const results = await pool(entries, CONCURRENCY, async ([p, ops]) => {
-    const { status, allow, error } = await probeAllow(p);
+    let { status, allow, error } = await probeAllow(p, null);
+    let authRetry = false;
+    if (AUTH_TOKEN && (status === 401 || status === 403)) {
+      const r2 = await probeAllow(p, AUTH_TOKEN);
+      if (r2.status !== 0) {
+        status = r2.status;
+        allow = r2.allow;
+        error = r2.error;
+        authRetry = true;
+      }
+    }
     const declared = methodsOf(ops);
     // 服务端对 GET 往往不单列 HEAD；GET 视为隐含 HEAD
     const effective = new Set(allow);
@@ -153,7 +191,7 @@ async function pool(items, limit, worker) {
         : allow.filter(
             (m) => !['HEAD', 'OPTIONS'].includes(m) && !declared.includes(m),
           );
-    return { path: p, status, allow, declared, phantom, undeclared, error };
+    return { path: p, status, allow, declared, phantom, undeclared, error, authRetry };
   });
 
   const phantoms = results.filter((r) => r.phantom.length);
@@ -164,13 +202,13 @@ async function pool(items, limit, worker) {
   const missingPath = phantoms.filter((r) => r.status === 404);
   const missingMethod = phantoms.filter((r) => r.status !== 404);
   console.log(
-    `\n结果：path ${results.length} 个；整条路径未注册 ${missingPath.length} 个；方法缺失 ${missingMethod.length} 个；未文档化 ${undeclareds.length} 个；探测失败 ${errors.length} 个`,
+    `\n结果：path ${results.length} 个；整条路径未注册 ${missingPath.length} 个；方法缺失 ${missingMethod.length} 个；未文档化 ${undeclareds.length} 个；探测失败 ${errors.length} 个；认证复探 ${results.filter((r) => r.authRetry).length} 个`,
   );
 
   if (phantoms.length) {
     console.log('\n== 幻影端点（spec 声明、路由未挂 → 线上必 405/404）==');
     for (const r of phantoms) {
-      console.log(`  ${r.path}  声明=${r.declared.join('/')}  实际=${r.allow.join('/') || '无'}  幻影=${r.phantom.join('/')}  HTTP=${r.status}`);
+      console.log(`  ${r.path}  声明=${r.declared.join('/')}  实际=${r.allow.join('/') || '无'}  幻影=${r.phantom.join('/')}  HTTP=${r.status}${r.authRetry ? '  [auth]' : ''}`);
     }
   }
   if (undeclareds.length) {
