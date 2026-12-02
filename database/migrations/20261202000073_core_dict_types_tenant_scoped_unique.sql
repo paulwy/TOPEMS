@@ -17,7 +17,6 @@
 -- 回滚：见 database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql。
 -- ============================================================================
 
-BEGIN;
 
 -- 1) 删除 code 单列唯一约束（内联 UNIQUE 生成的约束名通常为 core_dict_types_code_key）
 DO $$
@@ -96,4 +95,3 @@ BEGIN
     RAISE NOTICE '字典类型唯一键已收敛为 (tenant_id, code)';
 END $$;
 
-COMMIT;

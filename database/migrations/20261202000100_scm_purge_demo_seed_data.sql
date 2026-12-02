@@ -18,7 +18,6 @@
 -- 幂等：指纹删除，重复执行无副作用。
 -- ============================================================================
 
-BEGIN;
 
 DO $$
 DECLARE
@@ -96,4 +95,3 @@ BEGIN
         c_contract, c_citems, c_po, c_poitems, c_appt, c_inbound, c_snap, c_mov, c_supprod;
 END $$;
 
-COMMIT;
