@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 998
-    ledger_rows_14digit: 984
+    ledger_rows: 999
+    ledger_rows_14digit: 985
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000400"
+    anchor: "20261202000500"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -59,6 +59,10 @@ ledger_evidence:
       本窗口新建 monitor schema 与 8 张 monitor 表（3 告警规则 + 5 指标/SLO），
       均 RLS 开启 + FORCE + 单条 rls_tenant_isolation 策略 + topems_app 四授权已核；
       以 topems_app 实测：同租户可见 1 行、跨租户可见 0 行，事务已回滚、残留 0
+      2026-12-02 18:56 apply-forward 窗口（--only 20261202000500）应用后复核：
+      999 行 / max 20261202000500 / failed 0 / 14 位 985 / 旧 3 位 14；
+      恢复被 batch2 误删的 public.alerts（14 列 + RLS FORCE + 1 策略 + topems_app 四授权 + 6 索引），
+      /api/monitor/alerts 与 /alerts/statistics 由 500 转 200
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1216,6 +1220,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000500"
+    file: "database/migrations/20261202000500_restore_public_alerts.sql"
+    status: applied
+    ledger_evidence: "2026-12-02 18:56 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，本版本即当前 max）"
+    effect: "恢复 public.alerts（monitor 告警实例表）：14 列按 HEAD 代码取证（ALERT_ITEM_JSON 投影 + rule_engine INSERT + 抑制窗口查询），RLS 租户隔离 + FORCE + 单策略 + topems_app 四授权 + 6 个部分索引 + updated_at 触发器"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    note: "2026-12-02 补：public.alerts 被 20261119110000_drop_dead_tables_batch2:162 当死表 DROP（归档 0 行、当时仅 5 列）；11-15 的 B 类迁移又误判 title/message/service_name 等 7 列「代码无引用」。本迁移按代码真实读写重建，不改代码"
   - version: "20261202000400"
     file: "database/migrations/20261202000400_monitor_metrics_slo.sql"
     status: applied
