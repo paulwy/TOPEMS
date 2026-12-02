@@ -23,7 +23,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 默认回溯窗口（月）。
 const DEFAULT_MONTHS: i32 = 12;
@@ -147,11 +147,7 @@ async fn draft_one(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -200,11 +196,7 @@ async fn draft_batch(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

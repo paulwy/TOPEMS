@@ -30,7 +30,7 @@ use uuid::Uuid;
 
 use super::material_order::{block_reason, expected_date, quote_total};
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 运算刚出来的建议是 pending，人工确认过的是 confirmed，两种都还能转单。
 const OPEN_STATUSES: [&str; 2] = ["pending", "confirmed"];
@@ -121,11 +121,7 @@ async fn order_board(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -291,11 +287,7 @@ async fn to_orders(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

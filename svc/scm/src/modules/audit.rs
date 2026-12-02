@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::models::audit_log::AuditLog;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::current_request_tenant;
 use topems_shared_core::response::ApiResponse;
@@ -53,11 +53,7 @@ pub async fn list_audit_logs(
     Query(params): Query<ListAuditLogsQuery>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:audit:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:audit:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -171,11 +167,7 @@ pub async fn get_audit_log(
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<AuditLog> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:audit:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:audit:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;

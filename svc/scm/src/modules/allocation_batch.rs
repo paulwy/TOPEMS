@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::{count_i64, count_usize};
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 数量容差：numeric(15,3) 下 0.0005 以内算相等。
 const QTY_EPSILON: f64 = 0.0005;
@@ -115,11 +115,7 @@ pub async fn list_batches(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<BatchListQuery>,
 ) -> ApiResponse<Vec<BatchRow>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:read") {
         return e.0;
     }
 
@@ -355,11 +351,7 @@ pub async fn batch_detail(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:read") {
         return e.0;
     }
 
@@ -395,11 +387,7 @@ pub async fn verify_batch(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<BatchDetail> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier-quota:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-quota:write") {
         return e.0;
     }
 

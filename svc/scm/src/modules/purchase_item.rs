@@ -18,7 +18,7 @@ use crate::models::purchase_item::{
     CreatePurchaseItemRequest, PurchaseItem, UpdatePurchaseItemRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -97,11 +97,7 @@ pub async fn list_items(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-item:read",
-        &ModulePermission::PurchaseItemRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-item:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -203,11 +199,7 @@ pub async fn create_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-item:write",
-        &ModulePermission::PurchaseItemWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-item:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -373,11 +365,7 @@ pub async fn get_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-item:read",
-        &ModulePermission::PurchaseItemRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-item:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -438,11 +426,7 @@ pub async fn update_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-item:write",
-        &ModulePermission::PurchaseItemWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-item:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -630,11 +614,7 @@ pub async fn delete_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-item:write",
-        &ModulePermission::PurchaseItemWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-item:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

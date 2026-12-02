@@ -32,7 +32,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/quality-loss", get(quality_loss_overview))
@@ -204,11 +204,7 @@ pub async fn quality_loss_overview(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<QualityLossQuery>,
 ) -> ApiResponse<QualityLossOverview> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
 

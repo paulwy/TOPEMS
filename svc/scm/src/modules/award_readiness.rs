@@ -32,7 +32,7 @@ use uuid::Uuid;
 
 use super::ApiState;
 use crate::shared::cast::count_i64;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 /// 一次最多批定这么多份，定标不可逆，手滑代价大。
 const AWARD_LIMIT: usize = 20;
@@ -474,11 +474,7 @@ async fn readiness(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:price-comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:price-comparison:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -851,11 +847,7 @@ async fn award(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:price-comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:price-comparison:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

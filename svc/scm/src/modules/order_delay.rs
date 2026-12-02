@@ -39,7 +39,7 @@ use topems_shared_core::response::ApiResponse;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const QTY_EPSILON: f64 = 0.0005;
 
@@ -188,11 +188,7 @@ pub async fn delay_ledger(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-order:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -525,11 +521,7 @@ pub async fn urge(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-order:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -656,11 +648,7 @@ pub async fn promise(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-order:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -786,11 +774,7 @@ pub async fn followups(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-order:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

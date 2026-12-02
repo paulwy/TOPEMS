@@ -11,7 +11,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
@@ -60,11 +60,7 @@ pub async fn overview(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:dashboard:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -252,11 +248,7 @@ pub async fn purchase_inbound_outbound_stats(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:dashboard:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -420,11 +412,7 @@ pub async fn supplier_performance(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:dashboard:read",
-        &ModulePermission::SupplierEvaluationRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:dashboard:read") {
         return e.0;
     }
     let mut guard = txn_arc.lock().await;
@@ -630,11 +618,7 @@ pub async fn real_time_status(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:dashboard:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -767,11 +751,7 @@ pub async fn generate_replenishment_snapshots(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:dashboard:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:dashboard:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

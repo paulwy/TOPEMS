@@ -10,7 +10,7 @@ use topems_shared_boundary::only_own_schema_query;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::response::PaginationParams;
@@ -267,11 +267,7 @@ pub async fn calculate_turnover(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -469,11 +465,7 @@ pub async fn turnover_days(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -601,11 +593,7 @@ pub async fn abc_analysis(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -750,11 +738,7 @@ pub async fn turnover_trend(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -883,11 +867,7 @@ pub async fn get_turnover_detail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:inventory-turnover:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:inventory-turnover:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

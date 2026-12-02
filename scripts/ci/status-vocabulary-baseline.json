@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T02:41:27.784Z",
+  "generated_at": "2026-12-02T04:59:00.933Z",
   "frontend": {
     "admin": {
       "value_count": 15,
@@ -3325,7 +3325,7 @@
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:338",
             "apps/web/src/components/scm/MrpPlanPage.tsx:498",
-            "svc/scm/src/modules/freeze_disposition.rs:611"
+            "svc/scm/src/modules/freeze_disposition.rs:599"
           ]
         },
         {
@@ -3354,7 +3354,7 @@
           "samples": [
             "apps/web/src/components/scm/ScmDeliveryAppointmentPage.tsx:265",
             "apps/web/src/components/scm/ScmIncomingNoticePage.tsx:105",
-            "svc/scm/src/modules/delivery_receipt.rs:243"
+            "svc/scm/src/modules/delivery_receipt.rs:232"
           ]
         },
         {
@@ -3381,8 +3381,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:204",
-            "svc/scm/src/modules/dashboard_kpi.rs:211",
-            "svc/scm/src/modules/incoming_notice_closure.rs:215"
+            "svc/scm/src/modules/dashboard_kpi.rs:207",
+            "svc/scm/src/modules/incoming_notice_closure.rs:211"
           ]
         },
         {
@@ -3391,8 +3391,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:265",
-            "svc/scm/src/modules/dashboard_kpi.rs:212",
-            "svc/scm/src/modules/data_sync.rs:697"
+            "svc/scm/src/modules/dashboard_kpi.rs:208",
+            "svc/scm/src/modules/data_sync.rs:689"
           ]
         },
         {
@@ -3411,8 +3411,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:400",
-            "svc/scm/src/modules/supplier_blacklist.rs:644",
-            "svc/scm/src/modules/supplier_blacklist.rs:985"
+            "svc/scm/src/modules/supplier_blacklist.rs:640",
+            "svc/scm/src/modules/supplier_blacklist.rs:969"
           ]
         },
         {
@@ -3431,7 +3431,7 @@
           "samples": [
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:355",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:704"
+            "svc/scm/src/modules/supplier_profile.rs:700"
           ]
         }
       ],
@@ -8227,8 +8227,8 @@
           "covered": false,
           "samples": [
             "svc/scm/src/modules/contract_activation.rs:262",
-            "svc/scm/src/modules/freeze_review.rs:229",
-            "svc/scm/src/modules/freeze_review.rs:537"
+            "svc/scm/src/modules/freeze_review.rs:225",
+            "svc/scm/src/modules/freeze_review.rs:529"
           ]
         },
         {
@@ -8247,8 +8247,8 @@
           "covered": false,
           "samples": [
             "svc/scm/src/event_handlers/mod.rs:804",
-            "svc/scm/src/modules/delivery_receipt.rs:1045",
-            "svc/scm/src/modules/inbound_receipt.rs:303"
+            "svc/scm/src/modules/delivery_receipt.rs:1007",
+            "svc/scm/src/modules/inbound_receipt.rs:295"
           ]
         },
         {
@@ -8268,7 +8268,7 @@
           "samples": [
             "svc/scm/src/models/price_comparison.rs:159",
             "svc/scm/src/modules/award_readiness.rs:230",
-            "svc/scm/src/modules/inquiry_quick_quote.rs:269"
+            "svc/scm/src/modules/inquiry_quick_quote.rs:261"
           ]
         },
         {
@@ -8277,8 +8277,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:265",
-            "svc/scm/src/modules/dashboard_kpi.rs:212",
-            "svc/scm/src/modules/data_sync.rs:697"
+            "svc/scm/src/modules/dashboard_kpi.rs:208",
+            "svc/scm/src/modules/data_sync.rs:689"
           ]
         },
         {
@@ -8288,7 +8288,7 @@
           "samples": [
             "apps/web/src/components/scm/ScmDeliveryAppointmentPage.tsx:265",
             "apps/web/src/components/scm/ScmIncomingNoticePage.tsx:105",
-            "svc/scm/src/modules/delivery_receipt.rs:243"
+            "svc/scm/src/modules/delivery_receipt.rs:232"
           ]
         },
         {
@@ -8307,8 +8307,8 @@
           "covered": false,
           "samples": [
             "svc/scm/src/models/supplier.rs:115",
-            "svc/scm/src/modules/supplier_blacklist.rs:882",
-            "svc/scm/src/modules/supplier_cert_escalation.rs:486"
+            "svc/scm/src/modules/supplier_blacklist.rs:870",
+            "svc/scm/src/modules/supplier_cert_escalation.rs:474"
           ]
         },
         {
@@ -8327,8 +8327,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/ScmIncomingInspectionPage.tsx:204",
-            "svc/scm/src/modules/dashboard_kpi.rs:211",
-            "svc/scm/src/modules/incoming_notice_closure.rs:215"
+            "svc/scm/src/modules/dashboard_kpi.rs:207",
+            "svc/scm/src/modules/incoming_notice_closure.rs:211"
           ]
         },
         {
@@ -8336,9 +8336,9 @@
           "count": 4,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/order_fulfillment.rs:451",
-            "svc/scm/src/modules/order_fulfillment.rs:485",
-            "svc/scm/src/modules/purchase_order_change.rs:666"
+            "svc/scm/src/modules/order_fulfillment.rs:443",
+            "svc/scm/src/modules/order_fulfillment.rs:477",
+            "svc/scm/src/modules/purchase_order_change.rs:654"
           ]
         },
         {
@@ -8347,8 +8347,8 @@
           "covered": false,
           "samples": [
             "apps/web/src/components/scm/SupplierBlacklistDialog.tsx:400",
-            "svc/scm/src/modules/supplier_blacklist.rs:644",
-            "svc/scm/src/modules/supplier_blacklist.rs:985"
+            "svc/scm/src/modules/supplier_blacklist.rs:640",
+            "svc/scm/src/modules/supplier_blacklist.rs:969"
           ]
         },
         {
@@ -8356,9 +8356,9 @@
           "count": 3,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:800",
-            "svc/scm/src/modules/inquiry_award.rs:606",
-            "svc/scm/src/modules/inquiry_award.rs:726"
+            "svc/scm/src/modules/award_readiness.rs:796",
+            "svc/scm/src/modules/inquiry_award.rs:598",
+            "svc/scm/src/modules/inquiry_award.rs:714"
           ]
         },
         {
@@ -8368,7 +8368,7 @@
           "samples": [
             "apps/web/src/components/scm/SwitchSupplierDialog.tsx:355",
             "svc/scm/src/modules/supplier_exit.rs:279",
-            "svc/scm/src/modules/supplier_profile.rs:704"
+            "svc/scm/src/modules/supplier_profile.rs:700"
           ]
         },
         {
@@ -8395,8 +8395,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:786",
-            "svc/scm/src/modules/inquiry_award.rs:592"
+            "svc/scm/src/modules/award_readiness.rs:782",
+            "svc/scm/src/modules/inquiry_award.rs:584"
           ]
         },
         {
@@ -8404,8 +8404,8 @@
           "count": 2,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/award_readiness.rs:802",
-            "svc/scm/src/modules/inquiry_award.rs:608"
+            "svc/scm/src/modules/award_readiness.rs:798",
+            "svc/scm/src/modules/inquiry_award.rs:600"
           ]
         },
         {
@@ -8415,7 +8415,7 @@
           "samples": [
             "apps/web/src/components/scm/InquiryQuoteComparisonDialog.tsx:338",
             "apps/web/src/components/scm/MrpPlanPage.tsx:498",
-            "svc/scm/src/modules/freeze_disposition.rs:611"
+            "svc/scm/src/modules/freeze_disposition.rs:599"
           ]
         },
         {
@@ -8433,7 +8433,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/data_sync.rs:1737"
+            "svc/scm/src/modules/data_sync.rs:1709"
           ]
         },
         {
@@ -8441,7 +8441,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/data_sync.rs:1764"
+            "svc/scm/src/modules/data_sync.rs:1736"
           ]
         },
         {
@@ -8449,7 +8449,7 @@
           "count": 1,
           "covered": true,
           "samples": [
-            "svc/scm/src/modules/mrp_plan.rs:830"
+            "svc/scm/src/modules/mrp_plan.rs:806"
           ]
         },
         {
@@ -8476,7 +8476,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/supplier_certificate.rs:526"
+            "svc/scm/src/modules/supplier_certificate.rs:514"
           ]
         },
         {
@@ -8484,7 +8484,7 @@
           "count": 1,
           "covered": false,
           "samples": [
-            "svc/scm/src/modules/switch_execute.rs:860"
+            "svc/scm/src/modules/switch_execute.rs:844"
           ]
         },
         {

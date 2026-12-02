@@ -22,7 +22,7 @@ use topems_shared_core::TopemsError;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/purchase-items/quick-order", post(quick_order))
@@ -106,18 +106,10 @@ async fn quick_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-item:write",
-        &ModulePermission::PurchaseItemWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-item:write") {
         return e.0;
     }
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

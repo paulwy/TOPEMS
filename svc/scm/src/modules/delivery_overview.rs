@@ -24,9 +24,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{
-    check_permission, check_scm_code, require_tenant_bind, ModulePermission,
-};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/delivery-appointments/overview", get(delivery_overview))
@@ -99,7 +97,7 @@ pub fn schedule_bucket(days: i64) -> u8 {
 
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["scm:read"])),
+    security(("BearerAuth" = ["scm:supplier-delivery:read"])),
     path = "/delivery-appointments/overview",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -112,7 +110,7 @@ pub async fn delivery_overview(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
-    if let Err(e) = check_scm_code(&claims, "scm:read", &ModulePermission::PurchaseOrderRead) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier-delivery:read") {
         return e.0;
     }
 
@@ -128,16 +126,6 @@ pub async fn delivery_overview(
             return ApiResponse::server_error("rls transaction unavailable");
         }
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierDeliveryAppointmentRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

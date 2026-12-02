@@ -29,7 +29,7 @@ use topems_shared_boundary::only_own_schema_query;
 use topems_shared_core::response::ApiResponse;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_core::error::TopemsError;
 
 pub fn create_routes() -> Router<ApiState> {
@@ -139,11 +139,7 @@ pub async fn supply_summary(
             return ApiResponse::from(TopemsError::Internal("请求事务作用域创建失败".to_string()));
         }
     };
-    match check_scm_code(
-        &claims,
-        "scm:dashboard:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:dashboard:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

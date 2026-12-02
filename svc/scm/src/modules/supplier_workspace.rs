@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use super::supplier_profile::resolve_supplier;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const LINE_LIMIT: i32 = 20;
 
@@ -118,11 +118,7 @@ pub async fn workspace(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:supplier:read") {
         return e.0;
     }
     if let Err(e) = require_tenant_bind(&claims) {

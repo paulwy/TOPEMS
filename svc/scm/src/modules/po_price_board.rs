@@ -37,7 +37,8 @@ use uuid::Uuid;
 
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::cast::count_i64;
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const DEFAULT_DAYS: i32 = 180;
 const MAX_LINES: usize = 500;
@@ -272,7 +273,7 @@ pub(crate) async fn load_rows(
     ))
     .bind(tenant)
     .bind(days)
-    .bind(MAX_LINES as i64)
+    .bind(count_i64(MAX_LINES))
     .fetch_all(&mut *scope)
     .await?;
 
@@ -328,11 +329,7 @@ async fn price_board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -360,18 +357,19 @@ async fn price_board(
         let _ = t.commit().await;
     }
 
-    let total = rows.len() as i64;
-    let count = |a: PriceAction| rows.iter().filter(|r| r.next_action == a).count() as i64;
+    let total = count_i64(rows.len());
+    let count = |a: PriceAction| count_i64(rows.iter().filter(|r| r.next_action == a).count());
     let ok = count(PriceAction::Ok);
     let watch = count(PriceAction::Watch);
     let high = count(PriceAction::High);
     let low = count(PriceAction::Low);
     let no_baseline = count(PriceAction::NoBaseline);
     let zero = count(PriceAction::Zero);
-    let ready = rows
+    let ready_count = rows
         .iter()
         .filter(|r| r.can_revise && r.avg_price.is_some())
-        .count() as i64;
+        .count();
+    let ready = count_i64(ready_count);
     let overpay = round2(
         rows.iter()
             .filter(|r| {
@@ -721,11 +719,7 @@ async fn revise_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<ReviseRequest>,
 ) -> ApiResponse<ReviseSummary> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -756,8 +750,8 @@ async fn revise_batch(
         }
         results.push(out);
     }
-    let revised = results.iter().filter(|r| r.ok).count() as i64;
-    let skipped = results.len() as i64 - revised;
+    let revised = count_i64(results.iter().filter(|r| r.ok).count());
+    let skipped = count_i64(results.len()) - revised;
     let before_amount = round2(before_amount);
     let after_amount = round2(after_amount);
     let hint = if req.dry_run {
@@ -768,7 +762,7 @@ async fn revise_batch(
 
     ApiResponse::success(
         ReviseSummary {
-            requested: items.len() as i64,
+            requested: count_i64(items.len()),
             revised,
             skipped,
             dry_run: req.dry_run,

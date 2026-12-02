@@ -31,7 +31,7 @@ use topems_shared_db::ScopedTxn;
 use uuid::Uuid;
 
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub const FOLLOWUP_TYPES: [&str; 2] = ["replacement", "deduction"];
 
@@ -200,11 +200,7 @@ pub async fn list_followups(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Path(return_id): Path<String>,
 ) -> ApiResponse<Vec<FollowupRow>> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:incoming-notice:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:incoming-notice:read") {
         return e.0;
     }
 
@@ -269,11 +265,7 @@ pub async fn list_all_followups(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<FollowupQuery>,
 ) -> ApiResponse<FollowupList> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:incoming-notice:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:incoming-notice:read") {
         return e.0;
     }
 
@@ -496,11 +488,7 @@ pub async fn create_followup(
     Path(return_id): Path<String>,
     Json(req): Json<CreateFollowupRequest>,
 ) -> ApiResponse<CreateFollowupResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:incoming-notice:write",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:incoming-notice:write") {
         return e.0;
     }
 
@@ -825,11 +813,7 @@ pub async fn waive_followup(
     Path(followup_id): Path<String>,
     Json(req): Json<WaiveFollowupRequest>,
 ) -> ApiResponse<CreateFollowupResult> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:incoming-notice:write",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:incoming-notice:write") {
         return e.0;
     }
 

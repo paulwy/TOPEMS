@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use super::inquiry_quick_quote::line_total;
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
@@ -123,11 +123,7 @@ pub async fn get_quote_detail(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:comparison:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -242,11 +238,7 @@ pub async fn replace_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:comparison:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -443,11 +435,7 @@ pub async fn withdraw_quote(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:comparison:write",
-        &ModulePermission::PriceComparisonWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:comparison:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

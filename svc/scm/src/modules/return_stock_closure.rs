@@ -30,7 +30,7 @@ use uuid::Uuid;
 use super::receipt_board::begin_tenant_txn;
 use super::ApiState;
 use crate::shared::cast::count_i64;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 const POST_LIMIT: usize = 50;
 const GAP_EPS: f64 = 0.01;
@@ -310,11 +310,7 @@ async fn board(
         Some(t) => t,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
@@ -423,11 +419,7 @@ async fn post_batch(
     Extension(claims): Extension<Claims>,
     Json(req): Json<PostRequest>,
 ) -> ApiResponse<PostSummary> {
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:purchase-order:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:purchase-order:write") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {

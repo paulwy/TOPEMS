@@ -14,7 +14,7 @@ use crate::models::supplier_admission::{
     AuditRequest, CreateSupplierAdmissionRequest, SupplierAdmission, SupplierAdmissionQueryParams,
     UpdateSupplierAdmissionRequest,
 };
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -62,11 +62,7 @@ pub async fn list_admissions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -171,11 +167,7 @@ pub async fn create_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -259,11 +251,7 @@ pub async fn get_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:read",
-        &ModulePermission::SupplierRead,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -332,11 +320,7 @@ pub async fn update_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -458,11 +442,7 @@ pub async fn delete_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -533,11 +513,7 @@ pub async fn submit_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -615,11 +591,7 @@ pub async fn approve_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -707,11 +679,7 @@ pub async fn reject_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -799,11 +767,7 @@ pub async fn audit_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -932,11 +896,7 @@ pub async fn activate_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:supplier:write",
-        &ModulePermission::SupplierWrite,
-    ) {
+    match check_scm_code(&claims, "scm:supplier:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

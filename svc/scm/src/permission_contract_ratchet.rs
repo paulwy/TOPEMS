@@ -249,49 +249,41 @@ mod tests {
         );
     }
 
-    /// B415 债务登记：这些 main 侧并行批次新增的模块仍在走模块级 check_permission，
-    /// 尚未映射到细码（细分域码未入典，硬改会造出不可授予的码）。棘轮要求：
-    /// ①不得出现名单外的新文件名；②名单里的文件一旦改造完必须从名单删除（否则测试报陈旧项）。
-    const LEGACY_MODULE_CHECK_DEBT: &[&str] = &[]; // B392 本轮清零：模块级 check 已全部改造为细码门
-
+    /// B393：模块级入口彻底下线——任何模块文件都不得再出现 `check_permission`，
+    /// 也不得再传 `ModulePermission::*` 作为兼容参数。
+    ///
+    /// 旧守卫只匹配单行 `check_permission(&state.db, &claims,`，对 cargo fmt 折行后的
+    /// 多行调用完全失明；B393 改造时正是靠这条盲区发现了 7 处残留。这里先去掉空白再判定。
     #[test]
-    fn all_scm_handlers_use_code_level_check() {
-        let mut leftovers = Vec::new();
+    fn no_module_level_permission_entry_left() {
+        let mut bad = Vec::new();
         for path in module_files() {
             let src = fs::read_to_string(&path).expect("读取模块文件失败");
-            if src.contains("check_permission(&state.db, &claims,") {
-                leftovers.push(path.file_name().unwrap().to_string_lossy().to_string());
+            let flat: String = src.chars().filter(|c| !c.is_whitespace()).collect();
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            for needle in [
+                "check_permission(",
+                "ModulePermission::",
+                "check_scm_code(&claims,\"scm:read\"",
+                "check_scm_code(&claims,\"scm:write\"",
+                "check_scm_code(&claims,\"scm:approve\"",
+            ] {
+                if flat.contains(needle) {
+                    bad.push(format!("{name} 仍含 {needle}"));
+                }
             }
         }
-        let unexpected: Vec<&String> = leftovers
-            .iter()
-            .filter(|f| !LEGACY_MODULE_CHECK_DEBT.contains(&f.as_str()))
-            .collect();
         assert!(
-            unexpected.is_empty(),
-            "出现未登记的模块级 check_permission（声明与执行会再次分叉）：{unexpected:?}；如确属存量债务请登记到 LEGACY_MODULE_CHECK_DEBT 并挂 B415"
-        );
-        let mut stale: Vec<&str> = LEGACY_MODULE_CHECK_DEBT
-            .iter()
-            .copied()
-            .filter(|f| !leftovers.iter().any(|l| l == f))
-            .collect();
-        stale.sort_unstable();
-        assert!(
-            stale.is_empty(),
-            "B415 债务名单存在已改造完/已删除的陈旧项，请删除：{stale:?}"
+            bad.is_empty(),
+            "B393：检出模块级权限入口残留（声明/执行会再次分叉）：{bad:?}"
         );
     }
 
     #[test]
     fn destructive_deletes_require_admin() {
-        for (file, declared, legacy) in [
-            ("supplier.rs", "scm:supplier:admin", "ModulePermission::All"),
-            (
-                "purchase_order.rs",
-                "scm:purchase-order:admin",
-                "ModulePermission::All",
-            ),
+        for (file, declared) in [
+            ("supplier.rs", "scm:supplier:admin"),
+            ("purchase_order.rs", "scm:purchase-order:admin"),
         ] {
             let src = fs::read_to_string(scm_root().join("src/modules").join(file))
                 .expect("读取模块文件失败");
@@ -306,16 +298,16 @@ mod tests {
                 "{file}::{fn_name} 必须是细码 {declared}"
             );
             let flat: String = src.chars().filter(|c| !c.is_whitespace()).collect();
-            let needle = format!("check_scm_code(&claims,\"{declared}\",&{legacy})");
+            let needle = format!("check_scm_code(&claims,\"{declared}\")");
             assert!(
                 flat.contains(&needle),
-                "{file}::{fn_name} 的兼容码必须是 {legacy}（删除类操作不得被 write 码放行）"
+                "{file}::{fn_name} 必须是 {declared}（删除类操作不得被 write 码放行）"
             );
         }
     }
 
     #[test]
-    fn check_scm_code_helper_keeps_legacy_compat_order() {
+    fn check_scm_code_has_no_module_fallback() {
         let src = fs::read_to_string(scm_root().join("src/shared/permission.rs"))
             .expect("读取 shared/permission.rs 失败");
         for needle in [
@@ -323,12 +315,16 @@ mod tests {
             "claims.is_superuser",
             "claims.has_permission(\"scm:admin\")",
             "claims.has_permission(code)",
-            "claims.has_permission(&legacy.to_shared().to_string())",
-            "权限不足：需要 {} 权限",
         ] {
             assert!(
                 src.contains(needle),
                 "check_scm_code 缺少关键分支：{needle}"
+            );
+        }
+        for forbidden in ["ScmPermission", "ModulePermission", "to_shared", "legacy"] {
+            assert!(
+                !src.contains(forbidden),
+                "B393：check_scm_code 不得再保留模块级兜底（出现 {forbidden}）"
             );
         }
     }

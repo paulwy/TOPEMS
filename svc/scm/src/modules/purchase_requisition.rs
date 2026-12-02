@@ -18,7 +18,7 @@ use crate::models::purchase_requisition::{
     CreatePurchaseRequisitionRequest, PurchaseRequisition, PurchaseRequisitionQueryParams,
     UpdatePurchaseRequisitionRequest,
 };
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -86,11 +86,7 @@ pub async fn list_requisitions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -196,11 +192,7 @@ pub async fn create_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -305,11 +297,7 @@ pub async fn get_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -379,11 +367,7 @@ pub async fn update_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -495,11 +479,7 @@ pub async fn delete_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -568,11 +548,7 @@ pub async fn submit_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -650,11 +626,7 @@ pub async fn approve_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:approve",
-        &ModulePermission::PurchaseOrderApprove,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:approve") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -813,11 +785,7 @@ pub async fn reject_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:approve",
-        &ModulePermission::PurchaseOrderApprove,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:approve") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -904,11 +872,7 @@ pub async fn cancel_requisition(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1166,11 +1130,7 @@ pub async fn convert_to_order(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1446,11 +1406,7 @@ pub async fn list_requisition_items(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:read",
-        &ModulePermission::PurchaseOrderRead,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:read") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1523,11 +1479,7 @@ pub async fn create_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1662,11 +1614,7 @@ pub async fn update_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -1776,11 +1724,7 @@ pub async fn delete_requisition_item(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_scm_code(
-        &claims,
-        "scm:purchase-requisition:write",
-        &ModulePermission::PurchaseOrderWrite,
-    ) {
+    match check_scm_code(&claims, "scm:purchase-requisition:write") {
         Ok(_) => {}
         Err(e) => return e.0,
     }

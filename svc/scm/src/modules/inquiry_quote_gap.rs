@@ -20,7 +20,7 @@ use uuid::Uuid;
 
 use super::sourcing_rules::{count_submitted_suppliers, load_min_suppliers_for_rfq};
 use super::ApiState;
-use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind};
 
 pub fn create_routes() -> Router<ApiState> {
     Router::new().route("/sourcing/inquiry-quotes/{id}/gap", get(gap_view))
@@ -91,11 +91,7 @@ pub async fn gap_view(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    if let Err(e) = check_scm_code(
-        &claims,
-        "scm:comparison:read",
-        &ModulePermission::PriceComparisonRead,
-    ) {
+    if let Err(e) = check_scm_code(&claims, "scm:comparison:read") {
         return e.0;
     }
     let tenant = match require_tenant_bind(&claims) {
