@@ -390,3 +390,9 @@ export type {
 } from './businessMetric';
 
 export type { AlertTemplate, AlertTemplateInput, NotificationChannel } from './template';
+
+export type { AlertThreshold, ThresholdRequest, AlertEvaluationResult } from './threshold';
+
+export type { PluginInfo, PluginHealth, PluginPermission, HealthStatus } from './plugin';
+
+export type { MonitorList, MonitorPagedList } from './metrics';
