@@ -1412,3 +1412,90 @@ A 类明细（注解 path ↔ live path）：
 | 效果 | 抽取 5186→5188；`logs/node` 伪漂移根因消除（不再靠基线掩盖） |
 | 门禁 | coverage PASS（missing 1040 / extra 1221，总数 2261 不变）、floor OK（3752/5105） |
 | 债务清单 | 47 条 undeclared 已分类到 handler 级，A/B/C 三类处置路径明确 |
+
+---
+
+## 24. 聚合出口侦查：能力早就有，入口指错了（2026-12-02 晚）
+
+§22.6 与 §23.3 都判断「聚合出口未接通，需另设计」。开工后侦查发现这个判断不完整——聚合成品其实已经在跑，只是**两个入口指向了不同的东西**。
+
+### 24.1 三处 OpenAPI 出口
+
+| 出口 | 实现 | 内容 | 生产实测 |
+| --- | --- | --- | --- |
+| `GET /api/openapi.json` | `svc/server/src/registry.rs:371` `include_str!("docs/api/openapi.json")` | 全量，编译期内嵌 | **200，4.72MB，3752 paths，title「TOPEMS 模块化单体 API 文档」** ✅ |
+| `GET /api-docs/openapi.json` | `svc/portal/src/embedded.rs:1153` `ApiDoc::openapi()` | portal 自身子集 | 40 paths，title「TOPEMS-portal API」❌ |
+| `cargo run --bin openapi-gen` | `svc/server/src/bin/openapi_gen.rs` | 静态合并 27 个域 ApiDoc 写回 `docs/api/openapi.json` | 未跑通（见 24.3） |
+
+也就是说：**全量 spec 从 b35 起就已经在生产 200 可取了**，`/api-docs`（Redoc 页面）却把用户导向那份 40 条的 portal 子集——文档入口看起来「整个系统只有 portal 一个域」。
+
+### 24.2 修复：两处入口同源
+
+把 portal 那条路由从「序列化自己的 ApiDoc」改为「内嵌仓库内 docs/api/openapi.json」，与 registry 同源：
+
+```rust
+.route("/api-docs/openapi.json", get(|| async {
+    (StatusCode::OK,
+     [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+     include_str!("../../../docs/api/openapi.json"))
+}))
+```
+
+代价是 portal crate 内嵌 4.7MB（二进制从 322MB 增至约 327MB），换两处入口永远一致、且不再需要单独维护 portal 的文档视图。
+
+### 24.3 为什么没有用 openapi-gen 重生成
+
+`openapi-gen` 是现成的 27 域合并器，带 `normalize_path` 前缀补齐（正好能治 §23.2 里 A 类 13 条「注解缺 `/api/<域>` 前缀」）。但它的核心逻辑是：
+
+```rust
+// 仅保留 ∈ 注解集 或 SERVER_OWNED 白名单的既有 /api/ 前缀 key
+.filter(|(k, _)| k.starts_with("/api/")
+    && (anno_paths.contains_key(k.as_str()) || SERVER_OWNED.contains(&k.as_str())))
+```
+
+即**用注解集反向裁剪 base**。而当前注解覆盖率不足（§23.2 的 47 条里有 30 条根本无注解或注解错），直接跑会把大量真实端点（手工维护但无 utoipa 注解的）删掉。加上全量编译 server bin 需 15 分钟以上，投入产出不成立。
+
+结论：`openapi-gen` 在**注解覆盖率达标前不可跑**，应先把它改成「只增不减」模式（base 全保留，注解集只补新路径），再作为日常生成器。这条留作下一批。
+
+### 24.4 交付
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | `7a6e3c2c51` feat(docs): /api-docs/openapi.json 改回全量 spec |
+| 构建 | b36（生产增量构建中） |
+| 生效判据 | `GET /api-docs/openapi.json` 返回 3752 paths、title 与 `/api/openapi.json` 一致 |
+
+### 24.5 部署与实测（b36）
+
+| 项 | 值 |
+| --- | --- |
+| 构建 | b36，6m31s，备份 `bin/topems-server.bak-20261202-1446` |
+| 二进制 | 327,082,384 B（b35 为 322,557,856，+4.5MB 即内嵌 spec 体积） |
+| 健康 | `api/core/health` → 200 |
+
+内网实测（`127.0.0.1:8099`，带 reviewer token + 租户头）：
+
+```
+GET /api-docs/openapi.json → 200，4,721,600 B
+    title「TOPEMS 模块化单体 API 文档」/ paths 3752   ← 与 /api/openapi.json 完全同源 ✅
+无 token                  → 401（认证前置，未变）
+```
+
+### 24.6 新发现：公网 `/api-docs/*` 被 SPA fallback 吞掉
+
+公网 `https://www.topmap.net/api-docs/openapi.json` 返回 200 但是 **7204 字节的前端 index.html**，不是 JSON。
+
+原因：nginx 只有 `location /api/ { proxy_pass ... }`，而 `/api-docs/...` 不匹配 `/api/`（是 `api-docs` 不是 `api`），于是落到 `location /` 的 SPA `try_files` → index.html。这意味着**文档页面（Redoc 与 JSON）从公网一直不可达**，之前「/api-docs 返回 40 path」的结论是从内网 8099 端口测得的，不等于公网行为。
+
+处置：本轮未改 nginx（属于对外暴露面变更，需单独决定）。若要在公网开放文档，最小改动是在 server 配置里补一条：
+
+```nginx
+location /api-docs {
+    proxy_pass http://127.0.0.1:8099;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+注意两点：① `/api-docs/openapi.json` 后端要求认证，公网开放后未登录访问仍是 401，不会裸奔；② `/api-docs`（Redoc 页）是纯 HTML，公网开放即公开可读。
