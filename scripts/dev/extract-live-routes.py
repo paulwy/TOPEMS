@@ -68,6 +68,20 @@ CRATE_PREFIX: dict[str, str] = {
     "shared-core": "",
 }
 
+# ─── crate → 模块 nest 段（源码目录特征 → 实际挂载子前缀） ─────────────────
+# 只登记「模块 router 内部写短路径、父 router 用 .nest() 挂子段」的 crate。
+# 未登记 crate 或未命中文件特征时，仍按 CRATE_PREFIX 直拼。
+NEST_SEGMENTS: dict[str, list[tuple[str, str]]] = {
+    "unified-core": [
+        ("/modules/doc/", "/doc"),
+        ("/routes/doc.rs", "/doc"),
+        ("/modules/flow/", "/flow"),
+        ("/routes/flow.rs", "/flow"),
+        ("/modules/file/", "/file"),
+        ("/routes/file.rs", "/file"),
+    ],
+}
+
 # ─── 正则：匹配 .route( ... ) 调用 ──────────────────────────────────────
 # 捕获组：
 #   1 = 路径字符串字面量内容
@@ -110,7 +124,7 @@ def resolve_crate(file_path: str, repo_root: str) -> str | None:
     return None
 
 
-def compute_full_path(path: str, crate: str) -> str:
+def compute_full_path(path: str, crate: str, rel_file: str = "") -> str:
     """根据 crate 前缀规则计算 full_path。"""
     if path.startswith("/api/") or path.startswith("/api-docs"):
         # 硬编码全路径，不拼前缀
@@ -128,6 +142,17 @@ def compute_full_path(path: str, crate: str) -> str:
     # 静态抽取看不到这层 nest，会把 /push-config/* 记成 /api/push-config/*（线上不存在）。
     if crate == "server" and path.startswith("/push-config"):
         return "/api/communication/notification" + path
+    # lims 独立入口 `svc/lims/src/main.rs` 的路由全部写死 `/lims/...`，BFF 以 `/api` 前缀
+    # nest 出去；再拼 crate 前缀 /api/lims 会得到 `/api/lims/lims/...`（线上 404，
+    # 实测 `/api/lims/lims/samples/lifecycle` 404，而 `/api/lims/samples/lifecycle` 405 存活）。
+    if crate == "lims" and path.startswith("/lims/"):
+        return "/api" + path
+    # 部分 crate 的模块 router 由父 router nest 到子段，`.route()` 里写的是短路径，
+    # 静态抽取看不到 nest 层 → 少一层前缀（如 /documents 实为 /api/core/doc/documents）。
+    # 按源文件目录还原 nest 段；未命中的文件仍按 crate 前缀直拼。
+    for marker, segment in NEST_SEGMENTS.get(crate, ()):
+        if marker in rel_file:
+            return prefix.rstrip("/") + segment + path
     # 拼接：prefix + path（注意 path 以 / 开头）
     return prefix.rstrip("/") + path
 
@@ -203,7 +228,7 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
         # 链式方法：.route("/x", get(a).post(b).put(c).delete(d))
         # ROUTE_RE 只匹配到第一个方法调用；其后紧跟的 `.<verb>(...)` 属于同一路由，
         # 必须逐个补抽，否则这些方法在 live 集合里凭空消失（openapi 侧会被判“文档多出”）。
-        full_path = compute_full_path(path, crate)
+        full_path = compute_full_path(path, crate, os.path.relpath(filepath, repo_root))
         if not full_path:
             continue
         for method, handler in _iter_route_methods(m, content):

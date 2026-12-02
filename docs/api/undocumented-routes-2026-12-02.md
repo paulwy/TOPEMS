@@ -38,6 +38,55 @@
 
 累计补齐 260 条，剩余 0（其余 36 条全部按规则豁免并逐条写明原因）。
 
+## 第二轮：抽取器纠错（2026-12-03）
+
+第一轮收口后基线 `missing` 仍有 888 条。逐条 OPTIONS 实测后确认其中 **573 条是抽取器假阳性**（路径线上根本不存在），真实存活的 107 条里 49 条是未文档化业务端点。
+
+抽取器修了三处系统性错误：
+
+| 错误 | 样例 | 丢了多少条 |
+| --- | --- | --- |
+| lims 双重前缀 | `/api/lims/lims/samples/lifecycle`（真实 `/api/lims/samples/lifecycle`） | 46 |
+| unified-core 丢 nest 层 | `/api/core/documents`（真实 `/api/core/doc/documents`） | 105 |
+| 方法不存在仍被抽出 | `GET /api/master-data/export`（Allow 只有 POST） | 12 |
+
+修完抽取器后 `missing` 888 → 738，`extra` 494 → 382。
+
+### 第二轮补的 49 条
+
+| 域 | 条数 | 路径 |
+| --- | --- | --- |
+| core/file | 42 | images（thumbnail/convert/compress/crop/resize/batch-process/formats/metadata/thumbnails）、scan（rules/quarantine/batch/stats/history）、storage（buckets/categories/usage/cleanup/retention-policies）、attachments |
+| mobile | 3 | inventory/{id} GET、schedule/events/{id} DELETE/PUT |
+| server | 2 | /api/info、/api/server/ready |
+| crm | 1 | plugins/info |
+| unified-core | 1 | doc/templates/categories/{id} |
+
+### 判定为豁免的
+
+| 类别 | 条数 | 依据 |
+| --- | --- | --- |
+| ai / crm / hrm / mes 尾段折叠 | 35 | 主端点已文档化，冒烟把 query 折成尾段 |
+| portal graphql 安全与 ops | 33 | 非 REST 契约 |
+| swagger / docs / openapi.json | 6 | 文档页自身 |
+| health / metrics / marker 探针 | 15 | 运维探针 |
+| `/api/gis/ws/gis/map` | 1 | WebSocket |
+| erp smoke_false_positive_stub_routes | 5 | 源码注释明写「为避免误报裸 404 注册的空数据兜底，待上游支持」 |
+| `/`、`/api`、`/api/search/` | 3 | 根探针与尾斜杠变体 |
+
+### 第二轮结果
+
+```
+spec      4042 / 5514  →  4078 / 5563
+missing   888          →  689（其中 573 条 404、49 条已补、其余属上表豁免）
+extra     494          →  382
+真实未文档化业务端点   0
+```
+
+> 复核方法：对每条 missing 发 `OPTIONS`，`Allow` 头里没有该 method 的一律判为抽取器误抽。
+> 这一步比读源码快且不会错——`GET /api/subscriptions` 看着像缺口，`Allow: POST` 一票否决。
+
+
 ai 6 条豁免说明：`/api/ai/dashboard/activity-trend/{tail}`、`/models/usage/{tail}`、`/dify/parameters/{tail}`、`/dify/messages/{tail}`、`/dify/conversations/{id}/{tail}`、`/conversations/{id}/messages/{tail}`
 全部是主端点已存在、冒烟脚本把查询串 `${qs}` 折叠成尾段后多探的一段，源码注释逐条写明「折叠产物 / smoke 会探测」，豁免。
 

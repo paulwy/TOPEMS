@@ -25,6 +25,8 @@ use utoipa::OpenApi;
     _doc_server_modules,
     _doc_communication_subscriptions_create,
     _doc_canary_config,
+    _doc_bf_api_info_get,
+    _doc_bf_api_server_ready_get,
 ))]
 struct DashboardDoc;
 
@@ -77,6 +79,22 @@ fn _doc_communication_subscriptions_create() {}
     responses((status = 200, description = "微前端灰度配置（当前返回空数组，前端期望裸数组）"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_canary_config() {}
+
+#[utoipa::path(
+    get,
+    path = "/api/info",
+    tag = "server",
+    responses((status = 200, description = "服务名与版本信息"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_info_get() {}
+
+#[utoipa::path(
+    get,
+    path = "/api/server/ready",
+    tag = "server",
+    responses((status = 200, description = "就绪探针（依赖连通的模块清单）"), (status = 503, description = "依赖未就绪")),
+)]
+fn _doc_bf_api_server_ready_get() {}
 
 fn normalize_path(path: &str, domain: &str) -> String {
     // 已带完整前缀（/api/... 或非域路径如 /mcp）保留

@@ -775,7 +775,8 @@ pub struct VehicleRequest {
         crate::modules::openapi::_doc_addressbook_shared_id_get,
         crate::modules::openapi::_doc_addressbook_shared_id_delete,
         crate::modules::openapi::_doc_internal_searchable_snapshot_get,
-        crate::modules::openapi::_doc_master_data_matching_duplicates_get,),
+        crate::modules::openapi::_doc_master_data_matching_duplicates_get,
+    ),
     components(
         schemas(
             Asset,
@@ -848,6 +849,8 @@ pub struct VehicleRequest {
     )
 )]
 pub struct ErpApiDoc;
+
+
 
 /// 文档用：/api/erp/addressbook/batch/update（POST）
 #[utoipa::path(

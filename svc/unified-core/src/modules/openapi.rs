@@ -700,7 +700,51 @@ pub struct Permission {
         crate::modules::openapi::_doc_versions_statistics_get,
         crate::modules::openapi::_doc_versions_version_get,
         crate::modules::openapi::_doc_versions_version_put,
-        crate::modules::openapi::_doc_versions_version_delete,),
+        crate::modules::openapi::_doc_versions_version_delete,
+        crate::modules::openapi::_doc_core_file_images_thumbnail_post,
+        crate::modules::openapi::_doc_core_file_images_id_thumbnails_get,
+        crate::modules::openapi::_doc_core_file_images_id_thumbnails_tid_delete,
+        crate::modules::openapi::_doc_core_file_images_id_convert_post,
+        crate::modules::openapi::_doc_core_file_images_id_compress_post,
+        crate::modules::openapi::_doc_core_file_images_id_crop_post,
+        crate::modules::openapi::_doc_core_file_images_id_resize_post,
+        crate::modules::openapi::_doc_core_file_images_batch_process_post,
+        crate::modules::openapi::_doc_core_file_images_formats_get,
+        crate::modules::openapi::_doc_core_file_images_id_metadata_get,
+        crate::modules::openapi::_doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete,
+        crate::modules::openapi::_doc_core_file_health_get,
+        crate::modules::openapi::_doc_core_file_scan_id_post,
+        crate::modules::openapi::_doc_core_file_scan_id_get,
+        crate::modules::openapi::_doc_core_file_scan_id_history_get,
+        crate::modules::openapi::_doc_core_file_scan_batch_post,
+        crate::modules::openapi::_doc_core_file_scan_rules_get,
+        crate::modules::openapi::_doc_core_file_scan_rules_post,
+        crate::modules::openapi::_doc_core_file_scan_rules_id_put,
+        crate::modules::openapi::_doc_core_file_scan_rules_id_delete,
+        crate::modules::openapi::_doc_core_file_scan_quarantine_get,
+        crate::modules::openapi::_doc_core_file_scan_quarantine_id_release_post,
+        crate::modules::openapi::_doc_core_file_scan_quarantine_id_delete,
+        crate::modules::openapi::_doc_core_file_scan_stats_get,
+        crate::modules::openapi::_doc_core_file_storage_buckets_get,
+        crate::modules::openapi::_doc_core_file_storage_buckets_post,
+        crate::modules::openapi::_doc_core_file_storage_buckets_id_get,
+        crate::modules::openapi::_doc_core_file_storage_buckets_id_put,
+        crate::modules::openapi::_doc_core_file_storage_buckets_id_delete,
+        crate::modules::openapi::_doc_core_file_storage_buckets_id_files_get,
+        crate::modules::openapi::_doc_core_file_storage_categories_get,
+        crate::modules::openapi::_doc_core_file_storage_categories_post,
+        crate::modules::openapi::_doc_core_file_storage_categories_id_put,
+        crate::modules::openapi::_doc_core_file_storage_categories_id_delete,
+        crate::modules::openapi::_doc_core_file_storage_usage_get,
+        crate::modules::openapi::_doc_core_file_storage_cleanup_post,
+        crate::modules::openapi::_doc_core_file_storage_retention_policies_get,
+        crate::modules::openapi::_doc_core_file_storage_retention_policies_post,
+        crate::modules::openapi::_doc_core_file_attachments_get,
+        crate::modules::openapi::_doc_core_file_attachments_id_get,
+        crate::modules::openapi::_doc_core_file_attachments_id_delete,
+        crate::modules::openapi::_doc_core_file_attachments_id_download_get,
+        crate::modules::openapi::_doc_bf_api_core_doc_templates_categories_id_get,
+    ),
     tags(
         (name = "IAM", description = "身份与访问管理 - 用户、角色、权限管理"),
         (name = "IAM-Auth", description = "认证接口 - 登录、注册、Token刷新"),
@@ -728,6 +772,439 @@ pub struct Permission {
     )
 )]
 pub struct IamApiDoc;
+
+/// 文档用：GET /api/core/doc/templates/categories/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/doc/templates/categories/{id}",
+    tag = "Core-Doc",
+    responses((status = 200, description = "get /api/core/doc/templates/categories/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_core_doc_templates_categories_id_get() {}
+
+
+
+/// 文档用：POST /api/core/file/images/thumbnail
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/thumbnail",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/thumbnail"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_thumbnail_post() {}
+
+/// 文档用：GET /api/core/file/images/{id}/thumbnails
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/thumbnails",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/images/{id}/thumbnails"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_thumbnails_get() {}
+
+/// 文档用：DELETE /api/core/file/images/{id}/thumbnails/{tid}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/thumbnails/{tid}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/images/{id}/thumbnails/{tid}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_thumbnails_tid_delete() {}
+
+/// 文档用：POST /api/core/file/images/{id}/convert
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/convert",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/{id}/convert"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_convert_post() {}
+
+/// 文档用：POST /api/core/file/images/{id}/compress
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/compress",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/{id}/compress"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_compress_post() {}
+
+/// 文档用：POST /api/core/file/images/{id}/crop
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/crop",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/{id}/crop"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_crop_post() {}
+
+/// 文档用：POST /api/core/file/images/{id}/resize
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/resize",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/{id}/resize"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_resize_post() {}
+
+/// 文档用：POST /api/core/file/images/batch-process
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/batch-process",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/images/batch-process"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_batch_process_post() {}
+
+/// 文档用：GET /api/core/file/images/formats
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/formats",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/images/formats"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_formats_get() {}
+
+/// 文档用：GET /api/core/file/images/{id}/metadata
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/images/{id}/metadata",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/images/{id}/metadata"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_images_id_metadata_get() {}
+
+/// 文档用：DELETE /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete() {}
+
+/// 文档用：GET /api/core/file/health
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/health",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/health"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_health_get() {}
+
+/// 文档用：POST /api/core/file/scan/{id}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/scan/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_id_post() {}
+
+/// 文档用：GET /api/core/file/scan/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/scan/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_id_get() {}
+
+/// 文档用：GET /api/core/file/scan/{id}/history
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/{id}/history",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/scan/{id}/history"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_id_history_get() {}
+
+/// 文档用：POST /api/core/file/scan/batch
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/batch",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/scan/batch"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_batch_post() {}
+
+/// 文档用：GET /api/core/file/scan/rules
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/rules",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/scan/rules"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_rules_get() {}
+
+/// 文档用：POST /api/core/file/scan/rules
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/rules",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/scan/rules"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_rules_post() {}
+
+/// 文档用：PUT /api/core/file/scan/rules/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/rules/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "put /api/core/file/scan/rules/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_rules_id_put() {}
+
+/// 文档用：DELETE /api/core/file/scan/rules/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/rules/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/scan/rules/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_rules_id_delete() {}
+
+/// 文档用：GET /api/core/file/scan/quarantine
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/quarantine",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/scan/quarantine"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_quarantine_get() {}
+
+/// 文档用：POST /api/core/file/scan/quarantine/{id}/release
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/quarantine/{id}/release",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/scan/quarantine/{id}/release"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_quarantine_id_release_post() {}
+
+/// 文档用：DELETE /api/core/file/scan/quarantine/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/quarantine/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/scan/quarantine/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_quarantine_id_delete() {}
+
+/// 文档用：GET /api/core/file/scan/stats
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/scan/stats",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/scan/stats"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_scan_stats_get() {}
+
+/// 文档用：GET /api/core/file/storage/buckets
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/buckets"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_get() {}
+
+/// 文档用：POST /api/core/file/storage/buckets
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/storage/buckets"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_post() {}
+
+/// 文档用：GET /api/core/file/storage/buckets/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_id_get() {}
+
+/// 文档用：PUT /api/core/file/storage/buckets/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "put /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_id_put() {}
+
+/// 文档用：DELETE /api/core/file/storage/buckets/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/storage/buckets/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_id_delete() {}
+
+/// 文档用：GET /api/core/file/storage/buckets/{id}/files
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/buckets/{id}/files",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/buckets/{id}/files"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_buckets_id_files_get() {}
+
+/// 文档用：GET /api/core/file/storage/categories
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/categories",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/categories"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_categories_get() {}
+
+/// 文档用：POST /api/core/file/storage/categories
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/categories",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/storage/categories"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_categories_post() {}
+
+/// 文档用：PUT /api/core/file/storage/categories/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/categories/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "put /api/core/file/storage/categories/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_categories_id_put() {}
+
+/// 文档用：DELETE /api/core/file/storage/categories/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/categories/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/storage/categories/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_categories_id_delete() {}
+
+/// 文档用：GET /api/core/file/storage/usage
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/usage",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/usage"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_usage_get() {}
+
+/// 文档用：POST /api/core/file/storage/cleanup
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/cleanup",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/storage/cleanup"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_cleanup_post() {}
+
+/// 文档用：GET /api/core/file/storage/retention-policies
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/retention-policies",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/storage/retention-policies"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_retention_policies_get() {}
+
+/// 文档用：POST /api/core/file/storage/retention-policies
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/storage/retention-policies",
+    tag = "Core-File",
+    responses((status = 200, description = "post /api/core/file/storage/retention-policies"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_storage_retention_policies_post() {}
+
+/// 文档用：GET /api/core/file/attachments
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/attachments",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/attachments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_attachments_get() {}
+
+/// 文档用：GET /api/core/file/attachments/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/attachments/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/attachments/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_attachments_id_get() {}
+
+/// 文档用：DELETE /api/core/file/attachments/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/attachments/{id}",
+    tag = "Core-File",
+    responses((status = 200, description = "delete /api/core/file/attachments/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_attachments_id_delete() {}
+
+/// 文档用：GET /api/core/file/attachments/{id}/download
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/core/file/attachments/{id}/download",
+    tag = "Core-File",
+    responses((status = 200, description = "get /api/core/file/attachments/{id}/download"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_core_file_attachments_id_download_get() {}
+
 
 /// 文档用：/api/core/business-tools（GET）
 #[utoipa::path(

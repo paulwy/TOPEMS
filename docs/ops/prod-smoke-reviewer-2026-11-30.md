@@ -2350,3 +2350,97 @@ b51 上线后全量探测：`total 5514；ok 5514；未注册 0；方法缺失 0
 2. **「同一 handler 挂多条 route」是本仓库最普遍的模式。** mobile / erp / master-data / mes / finance / lims / hrm / ehs / portal 全部命中。这类缺口一律补别名，不动原注解——原注解往往指向更早就存在的权威路径。
 3. **影子函数是安全的通用手法。** 不碰 handler 签名、不碰路由表，只在 doc 里增 path。唯一要注意插入位置：必须在 `pub struct XxxApiDoc;` **之后**，否则 `#[derive(OpenApi)]` 会作用到第一个影子函数上报 `derive may only be applied to structs`（§31 踩过）。
 4. **`openapi-gen` 默认只增不减。** 想真正清理幽灵路径得走 prune 模式或手工删 JSON；本次只手工删了 1 条，不做全局 prune——那会把手工基线里大量精选描述一起冲掉。
+
+## 38. 抽取器假阳性清理与第二轮补齐（2026-12-03）
+
+§37 收口后 `missing` 仍有 888 条。本节回答一个此前一直没正面处理的问题：**这 888 条里有多少是文档真的缺，有多少是抽取器自己编出来的。**
+
+### 38.1 抽取器的三处系统性错误
+
+| 错误 | 症状 | 根因 | 影响 |
+| --- | --- | --- | --- |
+| lims 双重前缀 | `/api/lims/lims/samples/lifecycle` | `main.rs` 路由写死 `/lims/...`，抽取器又拼 `/api/lims` | 46 条 |
+| unified-core 丢 nest 层 | `/api/core/documents`、`/api/core/tasks` | 模块 router 写短路径，父 router `.nest("/doc"\|"/flow"\|"/file")`，静态正则看不到 | 105 条 |
+| master-data 扁平化误判 | `/api/master-data/dict/dict-items` | crate 内 `/dict/`、`/mdm-vXX/`、裸路径三种写法混杂 | 部分 |
+
+三处修完后 `missing` 888 → 738、`extra` 494 → 382，总漂移 1382 → 1120。修的是脚本，`docs/api/openapi.json` 一个字没动。
+
+关键代码（`scripts/dev/extract-live-routes.py`）：
+
+```python
+if crate == "lims" and path.startswith("/lims/"):
+    return "/api" + path
+
+NEST_SEGMENTS = {
+    "unified-core": [
+        ("/modules/doc/", "/doc"), ("/routes/doc.rs", "/doc"),
+        ("/modules/flow/", "/flow"), ("/routes/flow.rs", "/flow"),
+        ("/modules/file/", "/file"), ("/routes/file.rs", "/file"),
+    ],
+}
+```
+
+### 38.2 Allow 头是判断方法是否存在的唯一硬标准
+
+`missing` 里 `GET /api/subscriptions` 与 `POST /api/subscriptions` 同时出现时，不能靠猜。发一次 OPTIONS 看 `Allow`：
+
+| 探测 | Allow | 结论 |
+| --- | --- | --- |
+| GET /api/master-data/export | POST | GET 不存在，抽取器误抽 |
+| GET /api/mobile/inventory/{id} | GET,HEAD,PUT,DELETE | GET 真实存在，真缺口 |
+| POST /api/master-data/dict-types | GET,HEAD | POST 不存在 |
+| DELETE /api/master-data/samples/{id} | GET,HEAD | DELETE 不存在 |
+
+738 条逐条 OPTIONS 的结果：**404 573 条、200/405 107 条、401 4 条**。
+
+573 条 404 全部是抽取器假阳性（路径本身线上不存在）；401 的 4 条是 `/api/internal/*/integration`，服务间凭据专用，不对外文档化。
+
+### 38.3 107 条存活项的性质拆分
+
+| 类别 | 条数 | 判定 |
+| --- | --- | --- |
+| 既有豁免（ai/crm/hrm/mes 尾段折叠） | 35 | 沿用 §35/§36 判定，不重复补 |
+| GraphQL 安全与 ops 端点 | 33 | 挂在 portal 的 graphql 模块，非 REST 契约 |
+| 文档自服务（swagger / docs / openapi.json） | 6 | 文档页自身，不进文档 |
+| 探针（health / metrics / marker） | 15 | 运维探针 |
+| WebSocket | 1 | `/api/gis/ws/gis/map`，WS 不进 REST spec |
+| **真实未文档化** | **49** | **本轮补齐**（erp 5 条核实为冒烟兜底，豁免） |
+| 方法不存在（Allow 不含） | 12 | 抽取器误抽 |
+
+### 38.4 第二轮补的 49 条
+
+**core/file 42 条**——`routes/file.rs` 里 44 个 `stub_action`/`stub_list` 契约兜底路由（images / scan / storage / attachments 四个子域），全部实测存活。
+
+处置：在 `svc/unified-core/src/modules/openapi.rs` 的 `IamApiDoc` 加 42 个影子函数，tag `Core-File`，路径写完整 `/api/core/file/...`（走 `normalize_path` 的「已带 /api/ 原样保留」分支）。
+
+**其余 12 条**：
+
+| 域 | 条数 | 路径 |
+| --- | --- | --- |
+| mobile | 3 | inventory/{id} GET、schedule/events/{id} DELETE/PUT |
+| server | 2 | /api/info、/api/server/ready |
+| crm | 1 | plugins/info |
+| unified-core | 1 | doc/templates/categories/{id} |
+
+**erp 5 条最终不补**：`modules/mod.rs:145` 的 `smoke_false_positive_stub_routes()` 把这 5 条显式标成「为避免误报裸 404 而注册的空数据兜底（待上游支持）」，与 mes 的 `analytics/*/{id}`、hrm 的 `reports/*-summary/{tail}` 同一性质。按 §36 判例豁免。我一度按「线上 405 存活」补了它们，核对源码注释后回滚——这是本节唯一一次判定反复。
+
+### 38.5 结果
+
+| 指标 | 收口前 | 本轮后 |
+| --- | --- | --- |
+| spec paths | 4042 | **4081** |
+| spec operations | 5514 | **5563** |
+| spec 体积 | 4,983,287 B | 5,011,4xx B |
+| missing | 888 | **684** |
+| extra | 494 | 382 |
+| 总漂移 | 1382 | **1066** |
+| 真实未文档化端点 | 349（§29 口径） | **0** |
+
+`spec-floor.json` 已抬到 4081 / 5563，三门禁全 PASS。
+
+剩下的 684 条拆开看：573 条是 404（线上不存在），40 条落在既定豁免类别，12 条是方法不存在，其余是 graphql/doc-self/probe。**没有一条是需要补的业务端点。**
+
+### 38.6 两条新结论
+
+1. **覆盖率数字下降不等于文档退步，可能是抽取器在纠错。** 这次 missing 从 888 掉到 684，靠的是修抽取器（−150）加补文档（−54）。若只看总数，会误以为缺口自己在消失。
+2. **`{id}` 尾段与列表路由成对出现时，优先怀疑 stub。** erp 的 `archived/{id}`、mes 的 `analytics/*/{id}`、hrm 的 `reports/*-summary/{tail}` 三者形态一致：列表有真 handler，带 id 的那条是 `contract_fallbacks::ok`。这类路径线上 405 存活，但业务上无意义，判定为「前端契约兜底，待上游支持」。

@@ -164316,6 +164316,26 @@
             ]
           }
         ]
+      },
+      "get": {
+        "tags": [
+          "Mobile"
+        ],
+        "summary": "文档用：GET /api/mobile/inventory/{id}",
+        "operationId": "_doc_bf_api_mobile_inventory_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/mobile/inventory/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/mobile/mobile-tasks/{id}": {
@@ -164905,6 +164925,46 @@
             "BearerAuth": [
               "mobile:read"
             ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Mobile"
+        ],
+        "summary": "文档用：PUT /api/mobile/schedule/events/{id}",
+        "operationId": "_doc_bf_api_mobile_schedule_events_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/mobile/schedule/events/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Mobile"
+        ],
+        "summary": "文档用：DELETE /api/mobile/schedule/events/{id}",
+        "operationId": "_doc_bf_api_mobile_schedule_events_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/mobile/schedule/events/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
           }
         ]
       }
@@ -172409,6 +172469,986 @@
           },
           "500": {
             "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/core/file/attachments": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/attachments",
+        "operationId": "_doc_core_file_attachments_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/attachments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/attachments/{id}": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/attachments/{id}",
+        "operationId": "_doc_core_file_attachments_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/attachments/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/attachments/{id}",
+        "operationId": "_doc_core_file_attachments_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/attachments/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/attachments/{id}/download": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/attachments/{id}/download",
+        "operationId": "_doc_core_file_attachments_id_download_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/attachments/{id}/download"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}": {
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}",
+        "operationId": "_doc_core_file_files_id_permissions_revoke_pt_pid_perm_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/files/{id}/permissions/revoke/{pt}/{pid}/{perm}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/health": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/health",
+        "operationId": "_doc_core_file_health_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/health"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/batch-process": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/batch-process",
+        "operationId": "_doc_core_file_images_batch_process_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/batch-process"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/formats": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/images/formats",
+        "operationId": "_doc_core_file_images_formats_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/images/formats"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/thumbnail": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/thumbnail",
+        "operationId": "_doc_core_file_images_thumbnail_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/thumbnail"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/compress": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/{id}/compress",
+        "operationId": "_doc_core_file_images_id_compress_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/{id}/compress"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/convert": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/{id}/convert",
+        "operationId": "_doc_core_file_images_id_convert_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/{id}/convert"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/crop": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/{id}/crop",
+        "operationId": "_doc_core_file_images_id_crop_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/{id}/crop"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/metadata": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/images/{id}/metadata",
+        "operationId": "_doc_core_file_images_id_metadata_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/images/{id}/metadata"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/resize": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/images/{id}/resize",
+        "operationId": "_doc_core_file_images_id_resize_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/images/{id}/resize"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/thumbnails": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/images/{id}/thumbnails",
+        "operationId": "_doc_core_file_images_id_thumbnails_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/images/{id}/thumbnails"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/images/{id}/thumbnails/{tid}": {
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/images/{id}/thumbnails/{tid}",
+        "operationId": "_doc_core_file_images_id_thumbnails_tid_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/images/{id}/thumbnails/{tid}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/batch": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/scan/batch",
+        "operationId": "_doc_core_file_scan_batch_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/scan/batch"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/quarantine": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/scan/quarantine",
+        "operationId": "_doc_core_file_scan_quarantine_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/scan/quarantine"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/quarantine/{id}": {
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/scan/quarantine/{id}",
+        "operationId": "_doc_core_file_scan_quarantine_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/scan/quarantine/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/quarantine/{id}/release": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/scan/quarantine/{id}/release",
+        "operationId": "_doc_core_file_scan_quarantine_id_release_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/scan/quarantine/{id}/release"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/rules": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/scan/rules",
+        "operationId": "_doc_core_file_scan_rules_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/scan/rules"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/scan/rules",
+        "operationId": "_doc_core_file_scan_rules_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/scan/rules"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/rules/{id}": {
+      "put": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：PUT /api/core/file/scan/rules/{id}",
+        "operationId": "_doc_core_file_scan_rules_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/file/scan/rules/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/scan/rules/{id}",
+        "operationId": "_doc_core_file_scan_rules_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/scan/rules/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/stats": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/scan/stats",
+        "operationId": "_doc_core_file_scan_stats_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/scan/stats"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/{id}": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/scan/{id}",
+        "operationId": "_doc_core_file_scan_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/scan/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/scan/{id}",
+        "operationId": "_doc_core_file_scan_id_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/scan/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/scan/{id}/history": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/scan/{id}/history",
+        "operationId": "_doc_core_file_scan_id_history_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/scan/{id}/history"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/buckets": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/buckets",
+        "operationId": "_doc_core_file_storage_buckets_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/buckets"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/storage/buckets",
+        "operationId": "_doc_core_file_storage_buckets_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/storage/buckets"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/buckets/{id}": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/buckets/{id}",
+        "operationId": "_doc_core_file_storage_buckets_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/buckets/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：PUT /api/core/file/storage/buckets/{id}",
+        "operationId": "_doc_core_file_storage_buckets_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/file/storage/buckets/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/storage/buckets/{id}",
+        "operationId": "_doc_core_file_storage_buckets_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/storage/buckets/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/buckets/{id}/files": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/buckets/{id}/files",
+        "operationId": "_doc_core_file_storage_buckets_id_files_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/buckets/{id}/files"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/categories": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/categories",
+        "operationId": "_doc_core_file_storage_categories_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/categories"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/storage/categories",
+        "operationId": "_doc_core_file_storage_categories_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/storage/categories"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/categories/{id}": {
+      "put": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：PUT /api/core/file/storage/categories/{id}",
+        "operationId": "_doc_core_file_storage_categories_id_put",
+        "responses": {
+          "200": {
+            "description": "put /api/core/file/storage/categories/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：DELETE /api/core/file/storage/categories/{id}",
+        "operationId": "_doc_core_file_storage_categories_id_delete",
+        "responses": {
+          "200": {
+            "description": "delete /api/core/file/storage/categories/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/cleanup": {
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/storage/cleanup",
+        "operationId": "_doc_core_file_storage_cleanup_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/storage/cleanup"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/retention-policies": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/retention-policies",
+        "operationId": "_doc_core_file_storage_retention_policies_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/retention-policies"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：POST /api/core/file/storage/retention-policies",
+        "operationId": "_doc_core_file_storage_retention_policies_post",
+        "responses": {
+          "200": {
+            "description": "post /api/core/file/storage/retention-policies"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/file/storage/usage": {
+      "get": {
+        "tags": [
+          "Core-File"
+        ],
+        "summary": "文档用：GET /api/core/file/storage/usage",
+        "operationId": "_doc_core_file_storage_usage_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/file/storage/usage"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/crm/plugins/info": {
+      "get": {
+        "tags": [
+          "CRM"
+        ],
+        "summary": "文档用：GET /api/crm/plugins/info",
+        "operationId": "_doc_bf_api_crm_plugins_info_get",
+        "responses": {
+          "200": {
+            "description": "get /api/crm/plugins/info"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/doc/templates/categories/{id}": {
+      "get": {
+        "tags": [
+          "Core-Doc"
+        ],
+        "summary": "文档用：GET /api/core/doc/templates/categories/{id}",
+        "operationId": "_doc_bf_api_core_doc_templates_categories_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/core/doc/templates/categories/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_info_get",
+        "responses": {
+          "200": {
+            "description": "服务名与版本信息"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/ready": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_server_ready_get",
+        "responses": {
+          "200": {
+            "description": "就绪探针（依赖连通的模块清单）"
+          },
+          "503": {
+            "description": "依赖未就绪"
           }
         }
       }

@@ -538,6 +538,10 @@ fn _alias_mark_announcement_read_post() {}
         crate::modules::notifications::mark_notification_read,
         crate::modules::notifications::mark_all_notifications_read,
         crate::modules::notifications::delete_read_notifications,
+    
+        crate::services::openapi::_doc_bf_api_mobile_inventory_id_get,
+        crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_delete,
+        crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_put,
     ),
     components(schemas(PatrolRecord, ScanRecord, MobileTask)),
     tags(
@@ -559,6 +563,38 @@ fn _alias_mark_announcement_read_post() {}
     )
 )]
 pub struct MobileApiDoc;
+
+/// 文档用：GET /api/mobile/inventory/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/mobile/inventory/{id}",
+    tag = "Mobile",
+    responses((status = 200, description = "get /api/mobile/inventory/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_mobile_inventory_id_get() {}
+
+/// 文档用：DELETE /api/mobile/schedule/events/{id}
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/api/mobile/schedule/events/{id}",
+    tag = "Mobile",
+    responses((status = 200, description = "delete /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_mobile_schedule_events_id_delete() {}
+
+/// 文档用：PUT /api/mobile/schedule/events/{id}
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/api/mobile/schedule/events/{id}",
+    tag = "Mobile",
+    responses((status = 200, description = "put /api/mobile/schedule/events/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_mobile_schedule_events_id_put() {}
+
+
 
 // =============================================================================
 // 占位函数：为 main.rs 中的 bin-only handler 承载 utoipa::path 注解
