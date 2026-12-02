@@ -2290,3 +2290,53 @@ b46：见下节部署数据。
 `scripts/ci/check-openapi-coverage.cjs` 的 938 条 missing 仍含大量静态假阳性（§29 已证 815 条 404 是抽取器造出来的）。按域剩余字面数：finance 15、hrm 8、ai 6、lims 6、crm 5、portal 5、ehs 4、dashboard 3、scm 2、communication / monitor / plugins / qms / canary / server / subscriptions 各 1。
 
 下一轮仍按同一节奏：逐域 OPTIONS 实测 → 分「真缺口 / 别名 / 兜底 / WS / 文档端点」→ 只补真缺口和别名。
+
+---
+
+## 37. 剩余 14 域收口（b49 ~ b51）：349 条清单归零
+
+### 37.1 各域处理与判定
+
+| 域 | 缺口 | 补入 | 豁免 | 病灶与手法 |
+| --- | --- | --- | --- | --- |
+| finance | 15 | 15 | 0 | 同一 handler 挂多条 route，注解只写一条；v60 四个 handler 完全无注解。15 个影子函数 |
+| lims | 6 | 6 | 0 | report.rs 5 个 handler 无注解；`generate_report` 另挂 GET `/uncertainty-projects/{id}/report`；`record_lifecycle_event` 同时挂 `POST /lims/samples/lifecycle`（main.rs）与 `POST /samples/lifecycle-event`（模块路由） |
+| hrm | 8 | 5 | 6 | `/roles` 5 个 handler 无注解、实现是「待上游支持」空壳，但路径与方法是真实契约；`reports/*-summary/{tail}` 是冒烟折叠尾段 |
+| ai | 6 | 0 | 6 | 主端点均已文档化，6 条全是 `${qs}` 折叠出的尾段 |
+| crm | 5 | 0 | 5 | `sales-funnel/*/{tail}` 同属折叠兜底，源码注释直写「契约冒烟把可选 query 折叠成 /{id}」 |
+| portal | 5 | 4 | 1 | embedded.rs 挂载 4 条真实端点（实测 200）；graphiql 是 GraphQL 调试页 |
+| ehs | 4 | 4 | 0 | exam-plans / exam-records 是前端契约名，历史 check-plans / check-records 为权威实现，两套别名并存 |
+| dashboard | 3 | 3 | 0 | server 进程内 dashboard_module，完全不走域 crate、无任何注解 |
+| scm | 2 | 2 | 0 | draft-from-coverage / -batch 无注解 |
+| monitor | 1 | 1 | 0 | `get_infrastructure_health` **注解早就写好了**，只是没登记到 MonitorApiDoc |
+| qms | 1 | 1 | 0 | `quality-tasks/{id}/status` 无注解 |
+| server / canary / communication | 3 | 3 | 0 | server 层内联路由（platform_module / registry / communication_real_module） |
+| plugins | 1 | 0 | 1 | `internal/marker` 是 `get(|| async {"ok"})` 探针 |
+
+### 37.2 三个新发现的坑
+
+**① 写错前缀会被立即证伪，但会留在 spec 里。**
+`/api/communication/subscriptions` 我先按模块归属写成这个前缀，实测 **404**，真实路径是根级 `/api/subscriptions`。改注解后重新生成，旧 path 依然在——生成器默认「只增不减」，删注解不会删 path，必须手工从 spec 删除并同步下调 floor。floor 文件因此留下「4043→4042 手改」的记录。
+
+**② monitor 那 1 条不是缺口，是漏登记。**
+`health_check.rs:412` 早就有 `#[\"utoipa::path\"] path = \"/api/monitor/infrastructure\"`，只是 `MonitorApiDoc` 的 `paths(...)` 里没有它。这种「注解齐全但没登记」的形态和「完全没有注解」在覆盖率报告里长得一模一样，只能靠读源码区分。
+
+**③ server 自有模块没有 doc。**
+`svc/server/src/modules/dashboard_module.rs`、`platform_module.rs`、`registry.rs` 的路由直接在 server crate 里挂，不经过任何域 crate，`openapi_gen` 里也没有对应条目。处置是在 `openapi_gen.rs` 内联一个 `DashboardDoc`（后扩为 server 自有端点集合），merge 时 domain 传 `dashboard`。
+
+### 37.3 最终结果
+
+```
+spec      4000 → 4042 paths / 5462 → 5514 ops（本轮共 +42 / +52）
+线上      b49 已验 4024/5490 全 ok；b51 装最终 4042/5514
+门禁      floor 4042/5514；coverage PASS；superset OK
+基线      missing 1198 → 888（−310），extra 恒 494
+清单      349 条缺口：补齐 260 条，豁免 89 条（逐条写明原因），剩余 0
+```
+
+### 37.4 收口后的四条硬结论
+
+1. **覆盖率报告只能用来发现，不能用来定罪。** 815 条 404 是抽取器造的假阳性（§29），18 条 mobile 注解差点被误改（§30），文字相同但性质不同的路径遍布全清单。每一条都要 OPTIONS 实测。
+2. **「同一 handler 挂多条 route」是本仓库最普遍的模式。** mobile / erp / master-data / mes / finance / lims / hrm / ehs / portal 全部命中。这类缺口一律补别名，不动原注解——原注解往往指向更早就存在的权威路径。
+3. **影子函数是安全的通用手法。** 不碰 handler 签名、不碰路由表，只在 doc 里增 path。唯一要注意插入位置：必须在 `pub struct XxxApiDoc;` **之后**，否则 `#[derive(OpenApi)]` 会作用到第一个影子函数上报 `derive may only be applied to structs`（§31 踩过）。
+4. **`openapi-gen` 默认只增不减。** 想真正清理幽灵路径得走 prune 模式或手工删 JSON；本次只手工删了 1 条，不做全局 prune——那会把手工基线里大量精选描述一起冲掉。
