@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 1000
-    ledger_rows_14digit: 986
+    ledger_rows: 1001
+    ledger_rows_14digit: 987
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000600"
+    anchor: "20261202000700"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -1231,8 +1231,8 @@ entries:
 pending_forward_patches:
   - version: "20261202000700"
     file: "database/migrations/20261202000700_monitor_threshold_permissions.sql"
-    status: to_apply
-    ledger_evidence: ""
+    status: applied
+    ledger_evidence: "2026-12-02 20:30 生产 topems_prod 经 apply-forward（本机模式 --db topems_prod --anchor 20261202000600 --only 20261202000700 --prod，无破坏性语句）应用成功：应用 1 条、无失败；账本 1001 行 / max 20261202000700 / failed 0 / 14 位 987 / 旧 3 位 14；复查 core_permissions 两条码入库、admin 与 monitor_manager 各绑定 2 条（生产无 superadmin 角色行）"
     effect: "monitor:threshold:read / monitor:threshold:admin 两条码入 core_permissions（此前仅存在于 svc/monitor 的 6 处 utoipa security 声明与前端 navItem，字典无码，运维无法授予）；按既有监控管理员口径授予 admin / superadmin / monitor_manager（与 monitor 其余 16 码持有人一致）；前端阈值页 requiredPermissions 由借用 monitor:rule:* 改为 monitor:threshold:read，schema permissionResource 改为 monitor:threshold"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅两条幂等 INSERT（core_permissions 按 code + deleted_at IS NULL 判重，core_role_permissions 按 role+permission 判重）"
     note: "2026-12-02 新增：平台阈值入口落地后遗留的权限码缺口收口；运行时门不变（svc/server monitor_real_module 仍为模块门 + 写方法 monitor 写门），补码只让细粒度授权/审计可用并修复 navItem 声明码查不到导致 monitor_manager 菜单被挡的问题。dev 已应用（2 码 + 6 条角色绑定），check-no-runtime-permission-insert PASS，menu 权限闸门残留的 crm:funnel/scoring/segmentation:read 三码属既有缺口不在本批"
