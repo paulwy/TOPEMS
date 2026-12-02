@@ -15,6 +15,29 @@
 
 set -u
 
+# 「源码比二进制新」是否真有内容改动。
+# `git checkout` 会把工作区所有文件 mtime 刷成当下，刚切完分支就满屏「改动未生效」；
+# 只有该文件相对 HEAD 存在未提交改动，才算真的没编进去。
+source_really_changed() {
+  local f="$1"
+  if git -C "$ROOT" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$ROOT" diff --quiet HEAD -- "$f" 2>/dev/null && return 1
+    return 0
+  fi
+  return 0
+}
+
+# 在「比二进制新」的源文件里挑出第一个真有改动的（跳过 checkout 造成的 mtime 抖动）
+newer_changed_src() {
+  local f
+  while IFS= read -r f; do
+    [[ -z "$f" ]] && continue
+    source_really_changed "$f" && { printf '%s' "$f"; return 0; }
+  done < <(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null)
+  return 1
+}
+
+
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
@@ -83,12 +106,14 @@ for spec in "${SPECS[@]}"; do
     if (( VERBOSE )) && ! has_marker "$bin" "$ROOT"; then
       echo "      note: 产物内未找到本仓路径串（release 路径重映射，仅参考）"
     fi
-    newest="$(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null | head -1)"
+    newest="$(newer_changed_src || true)"
     if [[ -n "$newest" ]]; then
       echo "FAIL  $svc 源码更新于二进制之后（${newest#"$srcdir"/}），改动未编译"
       FAIL=$((FAIL + 1))
       continue
     fi
+    (( VERBOSE )) && [[ -n "$(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null | head -1)" ]] \
+      && echo "      note: 有源文件 mtime 更新但内容与 HEAD 一致（checkout 所致，不算改动未编译）"
     echo "PASS  $svc 含标记「${marker}」且源码未更新"
     (( VERBOSE )) && echo "      bin=$bin ($(date -r "$bin" '+%m-%d %H:%M:%S'))"
     continue
@@ -122,7 +147,7 @@ for spec in "${SPECS[@]}"; do
   if has_marker "$bin" "$marker"; then
     line="PASS  $svc:$port 含标记「${marker}」"
     # 源比二进制新 → 跑的不是当前工作区代码（不判失败，只提示）
-    newest="$(find "$srcdir" -name '*.rs' -newer "$bin" 2>/dev/null | head -1)"
+    newest="$(newer_changed_src || true)"
     [[ -n "$newest" ]] && line+="  · WARN 源码更新于二进制之后（${newest#"$srcdir"/}），改动未生效"
     echo "$line"
     if (( VERBOSE )); then
