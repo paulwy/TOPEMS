@@ -86,7 +86,8 @@ ROUTE_RE = re.compile(
     r'|r#"(?P<path_raw>[^"]*)"#)'
     r'\s*,\s*'
     # 方法调用：get(...) / post(...) / put(...) / delete(...) / patch(...)
-    r'(?P<method>get|post|put|delete|patch)\s*\(\s*'
+    # 方法可能带模块前缀：`axum::routing::get(...)`、`routing::post(...)`
+    r'(?:[A-Za-z_]\w*::)*(?P<method>get|post|put|delete|patch)\s*\(\s*'
     # handler 表达式（非贪婪，到第一个未转义右括号前停止）
     r'(?P<handler>[^)]*?)'
     r'\s*\)'

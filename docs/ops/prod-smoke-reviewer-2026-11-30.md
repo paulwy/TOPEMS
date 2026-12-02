@@ -1898,3 +1898,71 @@ b40  commit 63f8b9d88a（T146 两条 + export_report 修正）
 | 11 条别名复用 | `im::mute_room`、`im::pin_message`、`create_record`（8 path）、`create_review`（2）、`generate_barcode`（2）、`create_process`/`update_process`/`delete_process`（各 3）、`create_phase`（4）、`create_sync_record`（2）、`create_plan`（7） | 只能靠 spec 显式声明；要根治得拆 handler 或收敛别名路由 |
 | 「动作名当 path」是否还有 | 本轮按 `-handler` 后缀扫到 5 条，又撞到 1 条 `export-report`；后缀扫描扫不到这类，需要按「注解 path 不在路由表里」做交叉校验 | 建议把该交叉校验做进 CI（现有覆盖率门禁只比对 live 抽取，注解写错但路由存在时会漏） |
 | 5xx 与幻影的区分 | 现有探测把 5xx 当「path 存在」，但构建期大面积 502 会污染结论 | 探测结果应单列 5xx 计数，超过阈值直接判探测无效 |
+
+---
+
+## 29. 覆盖率门禁的测量误差：静态抽取 ≠ 运行时（12-02）
+
+§28.7 提「把『注解 path 不在路由表』做进 CI」。动手做才发现，**问题不在注解，在测量工具**。
+
+### 29.1 抽取器漏抽 1028 条
+
+`scripts/dev/extract-live-routes.py` 的 `ROUTE_RE` 只认 `get(...)`，不认 `axum::routing::get(...)`。AI 域的对话路由全部写成后者，于是整条被跳过——`/api/ai/conversations` 这类真实端点从来没进过 live 集合。
+
+修法是把方法捕获改成允许模块前缀：
+
+```python
+r'(?:[A-Za-z_]\w*::)*(?P<method>get|post|put|delete|patch)\s*\(\s*'
+```
+
+效果：抽取量 5110 → 6138 条（+1028）。
+
+### 29.2 基线的数字其实是错的
+
+```
+               修前            修后
+live 路由      4916（归一化）   5895
+openapi 有/live 无   1187        494   ← 693 条是漏抽造成的假象
+live 有/openapi 无    912       1198
+```
+
+也就是说，此前反复引用的「1187 条文档有、线上无」，有 693 条是**抽取器没抽到**，不是文档写多了。同时漏掉的还有 286 条真实未文档化端点。
+
+### 29.3 静态抽取里还有 815 条根本不存在的路径
+
+修完抽取器后，「live 有 / spec 无」共 1164 条（去重）。逐条到生产机发 `OPTIONS` 甄别：
+
+```
+探测 1164：存在 349；404 815；失败 0；1s
+```
+
+815 条 404 说明这些路由**源码里写了 `.route(...)`，但运行时没挂载**（unified-core 的 `/api/core/templates`、`/api/core/users` 是最典型的两组，各几十条）。静态抽取只能证明「代码里有这个字符串」，证明不了「app 里挂上了」。
+
+结论：**覆盖率门禁不能拿静态抽取当运行时真值**。`missing_in_openapi` 需要运行时复核才能认定为「真缺口」，`extra_in_openapi` 同理。
+
+### 29.4 349 条真实缺口已落成清单
+
+| 类 | 条数 | 处理 |
+| --- | --- | --- |
+| 业务端点 | 295 | 补注解，见 [undocumented-routes-2026-12-02.md](../api/undocumented-routes-2026-12-02.md) |
+| health / metrics / GraphQL / internal / 系统杂项 | 54 | 建议豁免，不进业务契约 |
+
+按域：mobile 65、core 52、erp 43、master-data 29、gis 27、mes 18、finance 15，其余零散。前五个域占 216/295，是下一批的主战场。
+
+### 29.5 基线重算与门禁
+
+```
+覆盖率基线  912 / 1187 / 2099  →  1198 / 494 / 1692（--gen-baseline）
+```
+
+```
+check-openapi-coverage.cjs  → PASS（新出现漂移 0）
+spec-floor-check.mjs        → OK（3794 / 5204，未变）
+spec-superset-check.mjs     → OK（未变）
+```
+
+基线数字变了但 spec 没动，纯粹是测量工具修正——这一点必须在评审时讲清楚，否则会被当成契约回退。
+
+### 29.6 留一个原则
+
+> 契约门禁里凡是「线上有没有」的判断，最终都要靠一次真实 HTTP 请求落地。静态抽取适合做**发现**（快、全），不适合做**裁决**。
