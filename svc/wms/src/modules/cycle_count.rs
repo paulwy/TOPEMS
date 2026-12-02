@@ -147,6 +147,16 @@ pub async fn list_cycle_count_configs(
 }
 
 /// 创建循环盘点配置
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/cycle-counts",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "wms"
+)]
 pub async fn create_cycle_count_config(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -348,6 +358,19 @@ pub async fn get_cycle_count_config(
 }
 
 /// 更新循环盘点配置
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/cycle-counts/{id}",
+    params(
+        ("id" = String, Path, description = "盘点配置 ID")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "wms"
+)]
 pub async fn update_cycle_count_config(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -450,6 +473,19 @@ pub async fn update_cycle_count_config(
 }
 
 /// 删除循环盘点配置
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/cycle-counts/{id}",
+    params(
+        ("id" = String, Path, description = "盘点配置 ID")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "wms"
+)]
 pub async fn delete_cycle_count_config(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,

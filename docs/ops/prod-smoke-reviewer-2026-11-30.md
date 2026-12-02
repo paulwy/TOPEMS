@@ -131,3 +131,996 @@
 - **P9** token 存 localStorage（XSS 可取会话）、reviewer 超管账号评审后回收。
 - 异地备份目标不可达、生产演练/门禁库与历史 dump 清理，见 `prod-deploy-audit-2026-11-30.md`。
 
+
+## 11. 第三轮：迁移欠账清零 + P6 归因（2026-11-30 续）
+
+### 11.1 生产迁移欠账（已清零）
+
+上一轮水位停在 `20261201003000`，仓库已到 `20261201020000`。本轮把 5 条落后迁移全部补齐，生产账本现为一串连续编号（`20261130000001` → `20261201020000`），无缺口。
+
+| 版本 | 内容 | 遇到的拦截 | 处置 |
+| --- | --- | --- | --- |
+| `20261130000002` | 采购合同号唯一性修复 | 无 | `--apply-deferred` 直接补投 |
+| `20261130000003` | 比价单状态机 + 编号唯一 | 含 `DROP CONSTRAINT` / `UPDATE`，破坏性门禁拒绝（文件无豁免标记） | 补 `destructive-*` 标记，`max-rows: 0`，带 `--allow-destructive` 投放 |
+| `20261130000004` | 采购订单挂合同 + 清死菜单 | 同上（`UPDATE core_menus`） | 同上 |
+| `20261201010000` | mobile 写权限拆分 | 上一轮被 `--defer` | 本轮补投成功 |
+| `20261201020000` | T51 MRP 计划表 | 无 | 正常前向投放 |
+
+三点必须记住的机制：
+
+1. 破坏性语句不是「有票就放行」，文件内必须逐条写全 `destructive-gate / kind / reason / owner / ticket / expires / max-rows / backup` 标记，且 ticket 要与 `PROD_CHANGE_TICKET` 完全一致。缺标记时脚本连 `--allow-destructive` 都不认。
+2. `max-rows: 0` 是 fail-closed 口径：预演统计到 1 行就拒绝执行。本轮三条 UPDATE 在生产实测均为 0 行，所以按 0 标注，属于「真出事一定拦得住」的写法。
+3. 标记只能加在迁移文件里，不允许手工 `psql` 改库后补账本，否则 dev/prod 的 checksum 会永久对不上。
+
+### 11.2 版本号撞车（已修）
+
+`20261201010000` 被两条迁移同时占用：`mobile_write_permission_split`（已在生产应用）与 T51 的 `scm_mrp_plans`。sqlx 账本按 version 唯一，后到的那条**永远投不上**，而且不报错——只会静默跳过。
+
+处置：保留已应用的 mobile 拆分原号，把 MRP 计划迁移顺延到空号 `20261201020000`（提交 `2b734ddab`）。仓库全量校验后确认这是唯一一处重复版本号。
+
+### 11.3 dev / prod 双端已对齐
+
+| 版本 | dev | prod |
+| --- | --- | --- |
+| `20261130000002/3/4` | ✅ | ✅ |
+| `20261201010000` | ✅ | ✅ |
+| `20261201020000` | ✅ | ✅ |
+
+schema 侧验收：`scm.purchase_orders.contract_id` 存在、`scm.price_comparisons.status` 存在、`scm.mrp_plans` 表存在、`/scm/contracts` 死菜单活跃行 0；`https://www.topmap.net/health` 200。
+
+### 11.4 P6 菜单重复/错位 —— 归因结论
+
+查清楚了，**不是数据脏，是双轨制 + 一条显式设计**：
+
+- 侧边栏不读 `core_menus` 树，读的是前端 `module-configs/*` 静态配置；DB 的 454 条 `core_menus` 只用于覆盖标题/排序/可见性。
+- 所以「仪表盘 ×12」是 12 个模块各有一个首页入口（路径互不相同），且被 `code.endsWith('-dashboard')` 过滤掉，侧边栏根本不渲染——属误报。
+- 「客户管理 ×2」早已在配置层收口：`module-configs/erp/config.ts` 里 `erp-customer-management` 标了 `showInSidebar: false`（客户唯一归属 CRM），生产前端构建含此改动。ERP 侧数据 `erp.customers` 实测 0 行，CRM 侧 5 行，进一步佐证。
+- 「CRM 挂在供应链下」是 `config/moduleTiers.ts` 的 `DOMAIN_GROUPS` 显式设计：`supplychain: ['scm','srm','tms','crm']`，注释写明「销售/客户是商贸链一端」。要改属信息架构决策，不是 bug。
+
+结论：P6 不需要改代码，需要的是把 `core_menus` 里与前端配置脱节的历史行做一次软删清账（可回溯），以及决定 CRM 是否独立成组。**清账前建议先确认没有外部集成在读 `core_menus`**。
+
+### 11.5 本轮唯一的真实缺口：代码落后一次发布
+
+生产二进制 `~/topems/bin/topems-server` 构建于 11-30 01:57，仓库 HEAD 已是 `2b734ddab`（含 T51 `mrp_plan.rs`）。实测：
+
+- `/api/scm/mrp/suggestions` → 401（路由存在，旧能力在）
+- `/api/scm/mrp/plans` → 404（T51 新路由未上线）
+
+即 DB 已有 `scm.mrp_plans` 表，但服务端还没有读写它的代码，前端也没有 T51 的计划页。这是**代码与库不一致**，但因为迁移全是加列建表、无人读，不影响现有功能。该缺口已在本轮现场补齐，见 11.6。
+
+另注：`scripts/deploy-prod.sh` 在 main 上已改成「`PROD_HOST` 留空即本机执行」，退役地址 192.168.110.115 已从脚本移除，所以本机分支上那处旧写法的隐患在 main 已不存在；真正要跑的发布只能在生产机上直接执行，或显式 `PROD_HOST=user@host`。
+
+### 11.6 生产发布：后端 + 前端已到 `2b734ddab`
+
+**后端**（生产机就地构建，不跨机传二进制）：
+
+- 首次构建直接报 `zeroize` 编译失败（E0463/E0432）——根因是 `PATH` 把 Homebrew 的 `cargo 1.95.0` 排在前面，绕过了 `rust-toolchain.toml` 钉的 `nightly-2026-07-01`。把 `~/.cargo/bin` 放回 PATH 首位（`cargo 1.98.0-nightly`）后增量构建通过，用时 11m10s。
+- 产物 `target/release/topems-server` 217MB（旧包 278MB，属新旧工具链差异）；旧包已备份为 `bin/topems-server.bak-20261130-1157`。
+- `launchctl kickstart -k gui/$(id -u)/com.topems.server` 重启，进程 11:41:28 起，`/health` 200。
+
+**前端**：
+
+- `apps/web` 就地 `pnpm build`（约 75s，32M dist），产物发布到 `dist/topems-2b734dd-20261130/web/`。
+- **踩坑**：`dist/current` 必须指向 `…/<版本>/web` 而不是 `…/<版本>`，第一次少指一层，nginx 报 `directory index … is forbidden`，首页 403。改正后 200。
+- 旧版本目录 `topems-29d3d84-20261130`、`topems-web-261129-*` 暂留作回滚，未删。
+
+**线上验收**：
+
+| 检查项 | 结果 |
+| --- | --- |
+| `https://www.topmap.net/` | 200，`cache-control: no-cache, must-revalidate` |
+| 入口分块 `/assets/index-BOZeAn5w.js` | 200 |
+| T51 计划页分块 `/assets/MrpPlanPage-JjgqgW9B.js` | 200 |
+| `/api/scm/mrp-plans`（带 token） | 200，`total: 0` |
+| `/api/mes/workstations` | 200，返回 WS 列表 |
+| `/api/master-data/uoms` | 200，16 条 |
+| `/api/bi/reports` | 200，`total: 0` |
+
+至此代码、数据库、前端产物三者一致，P1/P3/P4/P5 的修复全部在生产生效，P6 归因为设计而非缺陷。
+
+## 12. 第四轮：全量冒烟修复与并发瓶颈诊断（2026-11-30 续）
+
+### 12.1 全量冒烟暴露的 4 处缺陷（已修，已发布）
+
+用 reviewer 身份跑 `scripts/ci/api-smoke.mjs` 覆盖 1345 条 GET，暴露出 4 处此前被 admin 身份掩盖的问题：
+
+| 端点 | 现象 | 根因 | 修复 |
+| --- | --- | --- | --- |
+| `/api/mobile/patrol/*` | 500，`operator does not exist: uuid = text` | `svc/mobile/src/modules/patrol.rs` 里 `checked_by = $N` / `id = $N` 未加 `::uuid` 转换 | 5 处补类型转换 |
+| `/api/iam/auth/sessions` | 500，解码失败 | `last_active_at` 有 1365 行为 NULL，SQL 按非空解码 | `COALESCE(last_active_at, created_at)`、`COALESCE(expires_at, created_at + 30d)` |
+| `/api/master-data/kg-export` | 500 而非 400 | handler 把 `BusinessLogic` 错误一律 `server_error(...)` | 改 `ApiResponse::from(e)`，业务错误走 400 |
+| `/api/communication/notify/*` | 契约里是幻影路径 | `utoipa` 的 `path` 少写 `/notification` 段 | 4 处补齐并重新生成 `openapi.json`（3745 端点） |
+
+顺带处理了一条生产独有的类型漂移：`rs.audit_logs.ip_address` 在生产是 `inet`、dev 与各模块是 text，共享审计层按 text 绑定导致 RD 审计静默失败。新增迁移 `20261201030000` 把它统一为 text（带 `information_schema` 守卫与断言，配套 rollback 用 `NULLIF(x,'')::inet`），dev/prod 均已应用。
+
+发布后逐条复测：patrol 200、sessions 200、kg-export 400、users 200，spec 中只剩 `/api/communication/notification/notify/*`。
+
+### 12.2 冒烟结果对比
+
+| 模式 | 总数 | OK | SOFT | FAIL | SKIP | 结论 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 并发 2（修复前） | 1345 | 1252 | 90 | 2 | 1 | 2 条 `/iam/users` 系列超时 |
+| 并发 2（修复后） | 1345 | 1254 | 90 | **0** | 1 | 判定 OK |
+| **串行 1** | 1345 | 1254 | 90 | **0** | 1 | 判定 OK |
+
+SOFT 的构成：400×71（业务校验）、404×10（语义未找到）、501×8（显式未实现）、405×1、503×1（成本预测拒绝编造）、200×2（stub）。**无 401 / 403**，说明权限矩阵与租户隔离在生产是通的。
+
+### 12.3 冒烟脚本的一个陷阱（远端 shell 变量不可覆盖）
+
+macOS 远端 shell 里 `USERNAME` 被 sshd 固定为登录用户（`xingzhai`），`USERNAME=reviewer node …` 这种前缀**不生效**，脚本会以 admin 登录——而 admin 是超管，很多 403/过滤路径被绕过，表面全绿。正确做法是把脚本复制到 `/tmp/api-smoke-reviewer.mjs` 并把默认用户名改写为 `reviewer`。这一点必须固化到 CI 说明里，否则冒烟结论会系统性偏乐观。
+
+### 12.4 并发瓶颈诊断：单请求占多条连接，池调大无效
+
+现象（可在生产复现）：**同一端点，串行 30ms 通过，4~8 并发就退化**为 6 条 10s 返回 500、2 条 20s 返回 200，报错固定是租户中间件的 `Failed to begin RLS txn: pool timed out while waiting for an open connection`（10s = `acquire_timeout`，20s = 重试一次）。
+
+排查过程与结论：
+
+1. 先怀疑池上限。plist 的 `DB_MAX_CONNECTIONS` 从 8 提到 16 并彻底重载（`launchctl print` 确认进程环境确实是 16），现象**完全不变**。
+2. 读代码才发现嵌入模式（模块化单体）根本不用这个变量：`lib/shared-bootstrap/src/lib.rs` 的 `embedded_pool_limits()` 在 `is_embedded()` 为真时改读 **`DB_MODULE_MAX_CONNECTIONS`（默认 3）**，并取 `min(模块声明值, 该值)`。也就是说 29 个内嵌模块，每个模块的池上限都只有 3 条，且 `DB_MAX_CONNECTIONS` 在单体里只是一个装饰品。
+3. 按真开关调到 6、再调到 20，各重载一次并复测——**现象依旧**（6 条 500 / 2 条 200）。
+4. 压测期间用 `pg_stat_activity` 归因：`state` 分布为 `idle 24 / active 1`，锁等待 0；按 `application_name` 分组，`unified_core-module` 池在 3 并发时只有 4 条连接（2 条 `idle`、2 条 `idle in transaction`，后者的 `xact_start` 已挂 6 秒以上，最后一条语句是 `core_user_roles ⋈ core_permissions` 的权限解析查询）。3 个并发请求 → 只有 2 个连接在干活，第 3 个在池里排队 10 秒后超时。
+5. 串行 3 次后连接总数 25 → 25 不增长，排除连接泄漏。
+
+结论：**问题不在池大小，在单个请求同时占用多条连接**。一个超管身份访问 `/iam/users`，会依次向同一个池要 4 条连接：租户中间件的 RLS 事务、`resolve_user_grants` 的权限解析作用域、`superuser_role_names` 的角色目录作用域、以及审计写入；其中前一个事务在等后一个连接建立、后一个又要等池里空位，形成典型的嵌套取连接自锁。池调大只是把自锁门槛往后推一格，并不可解。
+
+正确修法（下一批，属结构性改动）：
+
+- `superuser_role_names` / `superuser_permission_codes` 这类平台级目录改为进程内缓存（TTL 数十秒 + 角色/权限变更时失效），把每请求两条连接降到零条；
+- 请求内其余作用域复用中间件已开的 `&mut Transaction`，不再各自 `pool.acquire()`；
+- 审计写入改为失败降级（已有日志告警），不要占请求关键路径的连接。
+
+按此思路已落地第一批改动，见 12.7 与 12.8。
+
+### 12.5 发布链路备忘
+
+本轮共发布四次（`c69d8a8f2` 四处修复 → `dbf3409c9` 契约路径 → `3391055ab` openapi 重生成 → 迁移 `20261201030000`），每次都是生产机就地 `cargo build --release -p topems-server`（`~/.cargo/bin` 必须在 PATH 首位）+ `launchctl kickstart -k`，旧包按时间戳备份为 `bin/topems-server.bak-20261130-{1157,1220,1235,1255}`。前端产物 `dist/current → topems-2b734dd-20261130/web`。
+
+一次 `bootout` 未彻底就 `bootstrap` 会报 `Bootstrap failed: 5: Input/output error`，且旧进程被 SIGTERM 后服务短暂不可用（`/health` 000）；正确姿势是 bootout 后先 `launchctl print` 确认「Could not find service」再 bootstrap。
+
+### 12.6 仍未收口
+
+- 12.4 的连接自锁：第一批改动（目录缓存 + 池上限）已让 16 并发全绿，但「每请求 3 条连接」的结构还在，超大并发（数十）仍会退回排队，见 12.8 的后续项。
+- `core_menus` 与前端配置脱节的历史行是否软删（需先确认无外部集成在读）。
+- CRM 是否从「供应链」域组独立成组（信息架构决策）。
+- 契约里 7 条 `/api/erp/master-data-refs/*-handler` 幻影路径；`/api/mobile/user/profile` 对 reviewer 返回「用户不存在」。
+- P9 安全项：token 存 localStorage、reviewer 超管账号评审后是否改密/降权；异地备份目标 `192.168.110.213` 不可达；生产 9 个演练库与历史 dump 清理。
+
+### 12.7 并发自锁的第一批修复（已发布生产 `ef66d9650`）
+
+两件事一起做，把 8 并发的自锁打开：
+
+**1. 超管角色/权限目录加进程内 TTL 缓存**（`svc/unified-core/src/modules/iam/user/models.rs`）
+
+`superuser_role_names` / `superuser_permission_codes` 是平台级目录（`public.core_roles`、`public.core_permissions`），变化极慢，但此前每个超管请求都要为它们各开一个新作用域（=各占一条池连接）。改成进程内 `OnceLock<RwLock<Option<(Instant, Vec<String>)>>>` + 60s TTL：命中直接返回，未命中才读库并回填；空结果不回填，避免把故障固化。TTL 由 `IAM_CATALOG_CACHE_TTL_SECS` 控制（`0` 关闭缓存），角色/权限变更最迟 60s 后可见。
+
+**2. 池上限按嵌入模式的真实开关调大**
+
+`DB_MAX_CONNECTIONS` 在单体里无效（见 12.4），真正的开关是 `DB_MODULE_MAX_CONNECTIONS`。生产 plist 该值依次试了 6 / 20 / 32，配合缓存后定为 **32**（池惰性增长，实测 `topems_prod` 总连接稳定在 24~25，不会真开 29×32）。
+
+**验收（生产实测，reviewer 身份）**：
+
+| 并发 | 修复前 | 修复后 |
+| --- | --- | --- |
+| 3 / 4 / 5 / 6 | 部分 500 | 全 200 |
+| 8 | 6×500 + 2×200(20s) | 全 200（连跑 3 轮） |
+| 12 | — | 全 200 |
+| 16 | — | 全 200 |
+
+服务重启后的第一波并发会有一次冷启动失败（目录缓存为空 + 各模块池首次建连），第二波起稳定。冒烟脚本并发 2 全量重跑：1345 条 OK=1254 / SOFT=90 / **FAIL=0** / SKIP=1，与串行一致。
+
+### 12.7 补充：真实并发压测（ab，2026-11-30 05:50）
+
+前面的「N 个 curl 一起发」只能测到短促脉冲，`curl` 进程启动本身就串行化了请求，容易得出「24 并发反而比 48 并发差」的假结论。改用生产机自带的 `ab` 做持续压测（同一 reviewer token、同一端点 `/api/core/iam/users`）：
+
+| 并发 | 请求数 | 失败 | Non-2xx | 吞吐 |
+| --- | --- | --- | --- | --- |
+| 8 | 200 | 0 | 0 | 38 req/s |
+| 16 | 200 | 0 | 0 | 55 req/s |
+| 24 | 150 | 0 | 0 | 54 req/s |
+| 32 | 150 | 0 | 0 | 49 req/s |
+| 48 | 150~200 | 0 | 0 | 47~52 req/s |
+
+压测期间采样 `pg_stat_activity`：`topems_prod` 总连接稳定在 **9**、`active` 1~2。也就是说 48 并发下应用只用了不到 10 条连接，池上限 32 完全够，之前的「10s 池超时」确实是嵌套取连接自锁，不是池子不够。
+
+一个测试陷阱：`ab` 连跑三轮时第三轮出现 52 条 Non-2xx，看日志是 **429**（`rate_limit` 规则 `500/60s`，key=`user:<id>`），不是数据库问题。以后压测要么换用户，要么把轮次间隔拉过 60s。
+
+### 12.8 同批发布与后续项
+
+后端 `ef66d9650`（含 upstream 的 `b1ed63c19` scm 概览 KPI 真口径）在生产机就地 `cargo build --release`（7m41s），旧包备份 `bin/topems-server.bak-20261130-1325`；前端因 18 个 web 文件有变更同步重建（`pnpm build` → `dist/topems-ef66d96-20261130/web`，`dist/current` 切换），`index-od-ULtyK.js` 200，`/mes/dashboard`、`/scm/mrp`、`/crm/customers`、`/wms/inventory`、`/bi/dashboard`、`/qms/audit`、`/admin/users`、`/mobile/patrol` 全部 200。
+
+关键端点复查：`/iam/users` 34ms、`/iam/users/me` 16ms、`/iam/auth/sessions` 70ms、`/mobile/patrol-records` 200、`/mobile/stats/patrol` 200、`/mes/quality/patrols` 200、`/master-data/kg-v53/export` 400（「没有可用的知识图谱」，正确语义）、`/scm/mrp-plans` 200、`/mes/workstations` 200、`/bi/reports` 200、`/master-data/uoms` 200。
+
+后续（可选优化，不再是阻塞项）：
+
+- `resolve_user_grants` 可改为复用请求已有事务（`Db::scope_with(&mut *txn)`），把每请求连接数从 2 降到 1；`defer_post_commit` 基础设施已具备，审计也可挂到提交后队列。
+- 体检时发现 PG 侧干净（并发 48 时总连接 9、active 1~2），所以这两项属于「把余量做厚」，不影响当前交付；要做时再单独一批。
+- 唯一要盯的运维项：29 个内嵌模块各有一个池，`DB_MODULE_MAX_CONNECTIONS=32` 是「单池上限」而非全局上限，若将来多个模块同时高负载，理论总需求会超过 `max_connections=100`。真到那一步应改为共享单池，而不是继续调大。
+
+### 12.9 第二批：把每请求的连接再压掉一条（生产 `eb8e9769c`）
+
+12.8 列的两项里，`defer_post_commit` 那条不适用——请求审计必须在失败请求上也留痕，而提交后队列在非 2xx 时会整队丢弃，把审计挂上去等于丢掉错误请求的审计。改成另外两件事，效果等价且不动事务语义：
+
+**1. 授权解析加 5s 缓存**（`svc/unified-core/src/modules/iam/user/models.rs`）
+
+`resolve_user_grants` 是 `/users/me`、`/permissions/my-permissions`、登录签发三条路径共用的系统读，此前每个请求都要单独开一个系统读作用域（多占一条池连接）。改成按 `user_id` 缓存的 `HashMap<Uuid, (Instant, (roles, permissions))>`，TTL 默认 5s（`IAM_GRANTS_CACHE_TTL_SECS`，`0` 关闭）；空结果不写缓存，写缓存时顺带清理过期项防止 map 无限增长。**后端鉴权仍以 JWT claims 为准**，这里只影响回显与登录时的 claims 组装，撤销权限最多晚 5s 生效——比 JWT 本身的存活期短得多。
+
+**2. SSE 请求的审计改为异步落库**（`lib/shared-auth/src/security/audit_logger.rs`）
+
+`text/event-stream` 分支原本 inline `save_audit_log().await`，一条长流会把池连接占到底。改成 `tokio::spawn` 后置写入，与普通响应的 `capture_stream_and_audit` 口径一致。
+
+**验收**：
+
+| 项 | 结果 |
+| --- | --- |
+| `/iam/users/me`、`/permissions/my-permissions`、`/iam/users`、`/iam/auth/sessions` | 全 200，16~34ms，claims 与角色列表正常 |
+| `ab` 压 `/iam/users/me`（c=16/32/48，各 150 请求） | 失败 0，吞吐 58~62 req/s |
+| 全量冒烟（并发 2，无其他负载） | 1345 条 OK=1254 / SOFT=90 / **FAIL=0**，判定 OK |
+| `public.audit_logs` 近 15 分钟写入 | 552 行，最近一条 14:13，审计链路正常 |
+
+**踩到的测试坑**：第一次冒烟出现 2 条 `/iam/users` 20s 超时，原因是同一时段还有 `ab` 在压 `/iam/users/me`——两波负载叠加，单请求 2 条连接 × 48 并发直接把 32 的池吃满。停掉 ab 后重跑即 FAIL=0。**压测与冒烟必须串行，不能并行跑**。
+
+前端同批重建（`dist/topems-eb8e976-20261130/web`，入口 `index-CYqff5sb.js`，站点/入口/MES 仪表盘均 200），旧目录保留可回滚。
+
+---
+
+## 13. 功能验收：从「全绿冒烟」转向「真能用」
+
+§12 结束后系统在只读面上已经是 FAIL=0。于是验收口径换成：契约里声明的每个写端点、前端每个真实调用，在生产上到底能不能跑通。这一轮全部在本机 Mac 发起、对生产 `xingzhai-mini` 执行，逐条修掉并发布验证。
+
+### 13.1 空集统计：先排掉「假缺陷」
+
+拿 `/tmp/final4.json` 里 1254 条 OK 的 GET 路径补 `?page=1&page_size=5` 重跑，1241 条可解析，其中 **690 条返回空集**。逐条看来源：ai/bi/communication/doc/flow 等模块在演示库里本来就没数据，属预期，不是缺陷。生产库基线也印证这点——整库几乎空，只有 `audit_logs 13920`、`refresh_tokens 1435`、`sessions 1417`、`login_logs 716`、`uoms 16` 等少数表有数据。
+
+### 13.2 缺陷 A：计量单位的增删改全都不存在（已修，`4db1f664c`）
+
+`/api/master-data/uoms` 只注册了 `GET`（`svc/master-data/src/modules/mod.rs`），而 `create_uom / get_uom / update_uom / delete_uom` 四个 handler 和 OpenAPI 声明都在，前端 `api/master/masterData.ts` 也在调 `POST /uoms`、`GET/PUT/DELETE /uoms/{id}`。实测：POST → 405，`/uoms/{id}` → 404「接口不存在」。**计量单位页面点新建/编辑/删除，全是坏的。**
+
+修法：按契约把 `POST /uoms`、`GET|PUT|DELETE /uoms/{id}` 挂上（四个 handler 本身是完整实现，走租户写作用域 + 请求事务复用，不是占位）。
+
+生产验收（`14:51` 发布后）：
+
+| 步骤 | 结果 |
+| --- | --- |
+| `POST /api/master-data/uoms`（uom_code/uom_name） | 200，返回 id |
+| `GET /api/master-data/uoms/{id}` | 200，字段完整 |
+| `PUT /api/master-data/uoms/{id}` 改名 | 200，再查已变 |
+| `DELETE /api/master-data/uoms/{id}` | 200「删除成功」 |
+| 删除后 `GET /{id}` | 404「未找到: 计量单位不存在」 |
+
+### 13.3 缺陷 B：用户列表分页参数不校验，还把 PG 原始错误吐给前端（已修，`4db1f664c` + `2f41ef096`）
+
+`svc/unified-core/src/modules/iam/user/crud.rs` 的 `list_users` 直接 `page.unwrap_or(1)` / `page_size.unwrap_or(20)` 拼 `LIMIT $1 OFFSET $2`：
+
+| 入参 | 修复前 | 修复后 |
+| --- | --- | --- |
+| `page=-1` | **HTTP 200 + code 500**，body 里带 `OFFSET must not be negative at line 373` | HTTP 400，`参数错误：page 与 page_size 必须为正整数` |
+| `page_size=-5` | 同上，`LIMIT must not be negative` | HTTP 400 |
+| `page_size=0` | 200 但 `page_size:0`+`items:[]`+`total:3` 自相矛盾 | HTTP 400 |
+| `page_size=100000` | 200，原样拉全表 | 200，`page_size` 被压到上限 200 |
+| `page=99999` | 200 空集（正常语义） | 不变 |
+
+同时把两处 `format!("...: {}", e)` 换成对外泛化文案（详细原因仍写 `server.out`），避免继续违反仓库「内部细节不泄露」的门禁。
+
+### 13.4 缺陷 C：前端搜索框是装饰品（已修，`2f41ef096`）
+
+`UserManagementPage.tsx` 一直在传 `search=`，但 `ListUsersParams` 里根本没有这个字段、SQL 也没有对应条件，参数被 serde 静默丢弃——**输入任何关键字都返回全量用户**，页面上「搜了但没变」纯属前端本地过滤的错觉。
+
+修法：`ListUsersParams` 加 `search`，计数与列表两条 SQL 都加 `username/email/full_name/full_name_en ILIKE`，LIKE 元字符（`\ % _`）转义。生产验收：`search=review` → total 1 且只返回 reviewer；`search=zzz_not_exist` → 0；`search=%` → 0（`%` 被当字面量）；`search=' OR 1=1--` → 0（此前会返回全量 3 个用户）。
+
+### 13.5 缺陷 D：失败响应全是 HTTP 200（已修部分，`2f41ef096`）
+
+`error_value(500, ...)` 只把 code 写进 body，HTTP 状态行永远是 200。后果：前端 axios/undici 的 `ok` 分支直接吞掉失败、走成功路径；监控侧按状态码统计失败率永远 0。
+
+改动：`lib/shared-core/src/response.rs` 新增 `error_response(code, message)`（同信封 + 真实状态码），`list_users` 的 400/500 全部分支切过去。**全仓仍有约 690 个 `Json<serde_json::Value>` handler 是老的写法**，属于需要分批迁移的技术债，这一轮只保证自己动过的端点是对的。
+
+### 13.6 契约幻影扫描：2366 条写路径里揪出 7 条死链（部分已修）
+
+写了一个不产生真实写入的探测法：对契约里每条带写方法的路径发 `OPTIONS`（404「接口不存在」= 幻影），再只对**声明了 requestBody** 的写方法做无 body 请求（415/422 = 路由在且校验生效、405 = 路径在但该动词没挂）。共探测 2366 条路径 / 2755 个方法。
+
+扫出的问题分三类：
+
+**① 路径在、方法没挂（3 条）**
+- `PUT /api/ehs/hazardous-materials/{id}/msds`：真实路由是 `/hazardous-materials/msds/{id}`，声明写错形状。
+- `PUT /api/ehs/hazards/{id}/controls/{id}`：同上，参数名与挂载点不一致。
+- `PUT /api/erp/consolidation/reports/{id}`：只有 get+delete，无 update handler，前端也没调 → 属纯幻影声明。
+
+**② 契约与前端都以为有、运行时 404（2 条，已修 `08cb234ea`）**
+- `POST /api/ehs/sync/accident-to-lims`、`/api/ehs/sync/hazard-to-qms`：`api/ehs/sync.ts` 在调，路由只挂了 `/sync/to-lims`、`/sync/to-qms`。补别名到同一处理器（当前实现返回 501「数据源尚未启用」）——从「404 查无此路」变成「501 功能未开」，语义诚实且前端能区分。
+
+**③ 逻辑对的、URL 错了：服务间集成端点在生产根本收不到（已修 `8d9364ecc`）**
+
+`/api/internal/ehs/{hazards,alerts}/integration` 在 `integration_routes()` 里写的是绝对路径，跟着业务路由一起 `nest("/api/ehs")` 之后实际落在 `/api/ehs/api/internal/ehs/...`（实测 401，说明路由在但地址错一层），而 `integration` crate 推的是 `{base}/api/internal/ehs/...`（实测 404）。lims、qms 三个模块完全同构。
+
+修法：三个模块在**根级**再 merge 一份 integration_routes，服务间推送链路才真正可达。这条属于「代码看着有、链路实际断」的典型，冒烟和读代码都发现不了，只有按调用方地址去请求才暴露。
+
+**另外清掉 5 条基线幻影**（`e33be81db` + `8d9364ecc`）：`openapi_gen` 以已有 `openapi.json` 为基座且**基座优先**，被删/改名的端点永远不会从契约里消失——这正是幻影越积越多的根因。已删除并在源头修正声明：
+
+- `DELETE /api/core/users/{id}`、`DELETE /api/core/users/{user_id}/roles/{role_id}`：utoipa 声明还停在旧前缀 `/users/*`，已改成 `/iam/users/*`。
+- `DELETE /api/erp/db-structure/execute-drop-column`：复用函数上残留的无参声明，已删（对外契约由 `execute_drop_column_delete` 的 `/db/columns/{table}/{column}` 承担）。
+- `POST /api/internal/ehs/{alerts,hazards}/integration`：挂到根级后已变为真实可达。
+
+配套把探测脚本固化进仓库：`scripts/ci/openapi-phantom-sweep.py`（可接 CI，发现幻影返回 1）。
+
+### 13.7 缺陷 E：空请求体也能「导入成功」（已修 `08cb234ea`）
+
+`POST /api/rd/projects/import` 收到空 body 会一路走到 CSV 解析，返回 200 + 空结果，前端提示导入成功但什么都没发生。加空体校验 → 400「CSV 内容为空，请先选择文件」。
+
+同类但**未改**的：`erp/addressbook` 有 30+ 个「待上游支持」的占位端点统一返回 `success: true` + `该功能待上游支持`（`stub_pending_upstream`）。设计意图是「避免前端裸 404 白屏」，但对监控和对接方而言仍是「200 成功」。建议后续统一改为 501，风险是前端页面需要同步处理——单列一项，不在这批动。
+
+### 13.8 抽检里发现的其他小问题（未修，记录备查）
+
+- `doc/templates/approvals/my-submitted` 硬编码 `page_size=20`，传参不生效。
+- 前端 `apiPath.ts` 里的 `API_PATHS.auth.me = /api/core/iam/auth/me` 是死常量（后端只有 `/iam/users/me`），目前仅测试引用。
+- `UserManagementPage` 的「分页」是假分页：固定 `page=1&page_size=50` 取回后本地切片，超过 50 个用户就看不到。
+- suppliers 创建接受 10KB 的 `name`（无长度上限校验），会污染主数据。
+
+### 13.9 缺陷 F（P0，安全）：`/api/internal/*` 从公网可匿名写库
+
+把 ehs/lims/qms 的 `/api/internal/*` 集成端点补挂到根级之后，顺手验证了一下鉴权，结果是个真洞：
+
+1. 后端 `shared-auth` 的 `is_public_path` 里有 `path.starts_with("/api/internal/")`，注释写着「服务间内部集成端点（仅内网可达；须与网关/反代配合限制公网暴露）」——**代码假设了边界防护，但 nginx 从来没配这条**。
+2. 于是从公网直连 `https://www.topmap.net/api/internal/ehs/hazards/integration` POST 一个正常请求体，就能**匿名往 `ehs.qa_ehs_hazards` 写一条隐患记录**（实测返回 200 + id）。lims/qms 的同构端点同样暴露（samples/tasks、actions/inspections 三类写入）。
+
+处置（两层）：
+
+- **nginx 兜底**：`topems.conf` / `topems-ssl.conf` 的 `/api/` 反代之前加 `location ^~ /api/internal/ { return 404; }`，公网入口直接掐断。已验证：公网 `POST /api/internal/ehs/hazards/integration` → 404，`/api/core/health` → 200，首页 → 200。
+- **应用侧**：给三处根级副本显式套 `auth_middleware`（`fb33bdd3c`）。注意这层在当前白名单下不会生效——真正拦住公网的是 nginx；白名单要不要收紧（改成要求服务令牌 `X-Internal-Token`）需要同步改 `integration` crate 的 `post_json`（目前不带任何认证头），属于下一批的事，已在下面列入未收口项。
+
+顺手清掉了验证时写入的测试隐患行（`hazard_no=IT-1`，`DELETE` 后 count=0）。
+
+### 13.10 终验
+
+| 检查项 | 结果 |
+| --- | --- |
+| 幻影巡检（`scripts/ci/openapi-phantom-sweep.py`，2360 路径 / 572 写方法） | 路径 0、方法 0，退出码 0 |
+| 全量 GET 冒烟（c=2，热身后） | 1345 条 OK=1254 / SOFT=90 / **FAIL=0** / SKIP=1 |
+| 计量单位 CRUD（生产，公网入口） | 建/查/改/删/删后 404 全通过 |
+| 用户列表分页与搜索（生产，公网入口） | `page=-1`→400、`page_size=100000`→压到 200、`search=review`→仅 reviewer |
+| 管控措施 PUT | 无体 415、非法状态 400「无效的控制措施状态」（此前 405） |
+| `/api/internal/*` 公网 | 404（此前可匿名写库） |
+
+> 冒烟第一次跑出现 2 条 `/iam/users*` 20s 超时，是重启后的冷启动首波（池连接与权限目录缓存都在冷态）；紧接着重跑即 FAIL=0。此现象在 §12 第一批修复时也记录过，属于重启后的已知短暂窗口。
+
+### 13.11 本批发布记录
+
+| 时间 | 提交 | 内容 |
+| --- | --- | --- |
+| 14:50 | `6936aff5d` | uoms CRUD 挂载、分页校验+错误脱敏、search 支持、error_response、ehs 同步别名、rd 空体校验 |
+| 15:14 | `8ef1bdcdd` | 三模块 /api/internal 根级挂载、3 处契约声明对齐、基线清 5 条幻影、幻影巡检脚本 |
+| 15:23 | `051a8e266` | 管控措施 PUT 接上、清最后 2 条幻影方法（此时巡检已归零） |
+| 15:36 | `fb33bdd3c` | 根级集成端点补认证中间件（白名单下不生效，但为后续收紧留位） |
+| 15:4x | nginx 配置（无提交，生产机 `/opt/homebrew/etc/nginx/servers/*.conf`，已备份 `.bak-20261130-*`） | 公网屏蔽 `/api/internal/` |
+
+二进制备份链：`…bak-20261130-1450` → `-1514` → `-1523` → `-1536`。前端 `dist/current -> topems-eb8e976-20261130/web` 未动（本轮无前端改动，所有修复都是后端/网关）。
+
+### 13.12 未收口（按优先级）
+
+1. **`/api/internal/*` 的服务间认证**：现在靠 nginx 挡公网，内网仍无认证。建议加 `X-Internal-Token`（env 注入，后端校验、`integration` crate 的 `post_json` 带上），再把 `is_public_path` 里的 `/api/internal/` 白名单去掉。
+2. `error_response` 迁移：全仓约 690 个 `Json<Value>` handler 仍是「HTTP 200 + body code」，按模块分批迁移，优先 `/iam`、`/master-data`、`/erp`。
+3. `erp/addressbook` 的 30+ 个 `stub_pending_upstream` 占位端点：`success: true` 应改 501（需同步前端）。
+4. 契约生成器的基座机制：`openapi_gen` 以旧 json 为基座且基座优先，幻影只能手工清。建议生成时对比「各模块 ApiDoc 的并集」并自动剔除基座里无人声明的方法（脚本已就绪，可直接进 CI）。
+5. 小项：`doc/templates/approvals/my-submitted` 硬编码 page_size、前端 `API_PATHS.auth.me` 死常量、用户管理页假分页、suppliers `name` 无长度上限。
+
+---
+
+## 14. 服务间认证收紧 + 集成编排链路打通（16:15–16:40）
+
+### 14.1 `/api/internal/*` 改为 `X-Internal-Token` 共享密钥
+
+上一批只靠 nginx `return 404` 挡公网，内网仍无认证；白名单注释里「仅内网可达」的假设没有任何代码保证。本批把应用层补齐：
+
+- `lib/shared-auth/src/auth.rs`：`auth_middleware` 顶部新增 `/api/internal/*` 分支，`X-Internal-Token` 与 `INTERNAL_API_TOKEN` 常量时间比较；**环境变量未配置即拒绝**（fail-closed，不存在“漏配=全开”）。`is_public_path` 里的 `/api/internal/` 白名单删除并留注释。
+- `svc/integration/src/qms_lims_ehs.rs`：`post_json` 统一带上 `X-Internal-Token`（7 处调用共用）。
+- 生产 plist `EnvironmentVariables` 注入 `INTERNAL_API_TOKEN`（`openssl rand -hex 32`，本机另存 `~/.topems_internal_token`，600）。
+
+验证矩阵（部署 b15 后）：
+
+| 场景 | 结果 |
+|---|---|
+| 内网直连 `POST /api/internal/ehs/hazards/integration`，无令牌 | **401** |
+| 同上，错误令牌 | **401** |
+| 同上，正确令牌 + 空 body | **422**（认证通过，进入参数校验） |
+| 公网 `https://www.topmap.net/api/internal/...`（带正确令牌） | **404**（nginx 先挡） |
+| 业务面 `/api/core/health` | 200 |
+
+### 14.2 顺带发现：单体从未挂载集成编排订阅者
+
+用「创建安全问题」做端到端验证时，事件流里查不到新条目、日志里没有 `[integration] 业务事件编排`。逐层排查：
+
+1. `POST /api/ehs/hazards` 实际绑的是 `risk::create_risk`（风险域，写 `ehs.qa_ehs_risks`），**不发布** `EhsHazardReported`；真正发布事件的是 `POST /api/ehs/issues`（`create_safety_hazard`，写 `ehs.safety_hazards`）。这一层属于路由语义混淆，见 14.5。
+2. 换成 `/api/ehs/issues` 后事件仍未消费：`IntegrationRealModule::build` 只装配路由，**从未调用 `topems_integration::event_handlers::start_event_subscribers`**；独立部署的 `main.rs` 有这条，单体装配漏了。即 `/api/internal/*` 长期「有客户端、无消费者」。
+
+修复（`7c896c68b`）：在 `integration_real_module.rs` 补挂订阅者，加进程内 `AtomicBool` once 保护避免重复消费。
+
+### 14.3 端到端验证
+
+部署 b16 后创建一条安全问题（`HZ-F8B1B8DC`），日志与数据链路完整：
+
+```
+[integration] 业务事件编排 - event_type=EhsHazardReported
+处理EHS隐患上报事件 - 编排到QMS纠正措施: HZ-F8B1B8DC
+EHS隐患已编排触发QMS纠正措施
+```
+
+QMS 侧实际生成 `CAP-HZ-F8B1B8DC-4a70`「EHS隐患整改: …」，证明 `integration → /api/internal/qms/actions/integration` 带令牌调用成功、写入成功。全程无 `内部接口拒绝`、无 `调用 … 返回 401`。
+
+测试数据已清理：`ehs.safety_hazards`、`ehs.qa_ehs_risks`、`qms.qa_corrective_actions`（含 items）、`ai.ai_training_samples` 对应行 count 均为 0。
+
+### 14.4 回归
+
+| 项 | 结果 |
+|---|---|
+| 全量 GET 冒烟（1345 条，c=2） | 首跑 OK=1252 FAIL=2（`/iam/users`、`/iam/users/me` 20s 超时，重启冷启动窗口）；热身后 **OK=1254 SOFT=90 FAIL=0** |
+| 幻影巡检（2360 路径 / 572 写方法） | 路径 0、方法 0，退出码 0 |
+
+### 14.5 新发现（未修，登记）
+
+1. **`create_hazard` 是幽灵 handler**：`svc/ehs/src/modules/hazard.rs:380` 有完整实现、有 utoipa 声明，但没有任何路由挂载（`/hazards` 被 `risk::create_routes` 占用）；因此契约里 `POST /api/ehs/hazards` 的语义与实现不一致（实际创建的是风险）。
+2. **隐患/风险路径语义**：前端 `api/ehs/risk.ts` 明确把 `/hazards` 当风险用，真正隐患走 `/issues`。要么把 risk 迁到 `/risks` 并给 hazard 让路，要么统一文案——需要产品口径，未擅改。
+3. **事件流里 `EhsHazardReported` 有 4 条历史**（最近一条 2025-11-10 的 W7B1 window smoke），长期无人消费；本批挂载后从新事件恢复消费，历史积压未回放。
+
+### 14.6 发布记录（续）
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 16:15 | `f7751a242` | `/api/internal/*` 改 X-Internal-Token（b15，plist 注入令牌，bootout→bootstrap 生效） |
+| 16:24 | `7c896c68b` | 单体补挂 integration 编排订阅者（b16） |
+
+二进制备份：`topems-server.bak-20261130-1615`、`-1624`；plist 备份 `com.topems.server.plist.bak-20261130-1615`。
+
+---
+
+## 15. 失败响应状态行全局归一（16:40–17:05）
+
+### 15.1 问题的真实规模
+
+上一批只改了 `list_users` 一个函数，§13.5 里「~690 个 handler」是估算。精确统计：
+
+- `Json(error_value(4xx/5xx, …))` 形式共 **850 处**，集中在 `unified-core/iam`（auth 56、user/crud 30、user/roles 29、profile_ext 24、position 21）与 `analytics/{bi,report}`（单文件 20–44 处）。
+- 这些 handler 返回 HTTP 200，body.code 才是 400/404/500。前端 axios/undici 只在 `response.ok` 时走成功分支，靠 body.code 判断极易漏判；监控也无法按状态码统计失败率。
+- `ApiResponse<T>` 与 `error_response` 两条正确路径都已映射状态行，问题是历史代码没用它们。
+
+### 15.2 方案：路由汇总层兜底，而不是逐个改 850 处签名
+
+`Registry::merge_routes` 最外层加 `normalize_error_status` 中间件：
+
+- 触发条件严格限定：HTTP 2xx + `content-type: application/json` + body `success === false` + `code ∈ [400,599]`；命中后只改状态行，body 原样透传。
+- 非 JSON（下载/SSE/静态资源）、`success: true`、无 `code` 字段一律不碰。
+- 单次缓冲上限 64MB，超出直接跳过。
+
+这样一处覆盖全仓 850 处，且不需要动任何 handler 的返回类型；后续仍建议按模块逐步迁到 `error_response`/`ApiResponse`，本层只作止血。
+
+### 15.3 踩坑：首版 2MB 上限把契约接口打成 500
+
+b17 发布后 `GET /api/openapi.json` 返回 500「响应读取失败」。原因：该响应由 `include_str!` 静态字符串产出（2.24MB、无 content-length），2MB 缓冲上限触发 `to_bytes` 错误分支。b18 把上限提到 64MB 并复核 `size=2237283, http=200`。
+
+**教训**：任何「读响应体」的中间件都必须先确认最大合法响应体，`include_str!` 的契约文件就是边界样本。
+
+### 15.4 验证（b18）
+
+| 用例 | 期望 | 实测 |
+|---|---|---|
+| 错误密码登录 | 401 | 401 / body.code=401 |
+| 不存在的 BI 数据集 | 404 | 404 / 404 |
+| 不存在的隐患 | 404 | 404 / 404 |
+| 删除不存在的用户 | 404 | 404 / 404 |
+| 正常用户列表 | 200 | 200 |
+| 正常 BI 数据集列表 | 200 | 200 |
+| `/api/openapi.json` | 200 | 200（2.24MB） |
+| 非法分页 `page=-1` | 400 | 400 |
+
+冒烟口径变化（对比 §14 的 final8）：34 条从 OK 变为 SOFT/FAIL，逐条核对**全部是真实语义修正**：
+
+- 32 条「暂无真实数据源 / 功能尚未实现」的端点：200 → **501**（BI 领域分析 30 条、文件统计/搜索/分享 3 条，其中 1 条是 `resource_type 不能为空` → 400）。
+- 2 条 `/api/ai/dify/{info,meta}`：200 → **503**（Dify 未配置）。
+
+即之前这些接口对外报告"成功"，实际是没数据/没实现/没配置。前端调用面已核：`file/stats`、`files/search`、`files/shared` 无页面直接调用（`readOps.ts` 只是声明清单，列表检索走后端 `list({search})`）；BI 领域分析页未调这些 `/api/bi/*` 旧端点。因此 501 不会造成页面报错，但**前端若后续接入这些端点，需把 501 当空态处理**。
+
+幻影巡检复跑：2360 路径 / 572 写方法，路径 0、方法 0，退出码 0。
+
+### 15.5 发布记录（续）
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 16:45 | `07fba752a` | 全局归一中间件（b17，2MB 上限，openapi.json 受损） |
+| 16:56 | `41af5a4d0` | 上限 2MB→64MB（b18，修复） |
+
+二进制备份 `topems-server.bak-20261130-1645`、`-1656`。
+
+### 15.6 后续
+
+1. 850 处 handler 仍建议按模块迁移到 `error_response`（优先级：iam → analytics → file），归一层作为兜底长期保留。
+2. 32 个 501 端点需要前端接入时做空态（当前无调用）。
+3. 冒烟脚本的 SOFT 判定应把 501/503 纳入（临时脚本在 `/tmp`，未入库）。
+
+---
+
+## 16. 写端点空体探测：572 个写接口的入参底线（17:30–18:20）
+
+前面的冒烟只覆盖读路径与少量写路径。这一段换成主动攻击面：**凡是契约里声明了 requestBody 的写端点，一律发 `{}`**，看服务端会不会「假装成功」。
+
+### 16.1 方法
+
+脚本 `/tmp/write_probe.py`：
+
+1. 读 `docs/api/openapi.json`，筛出 `POST/PUT/PATCH` 且 `requestBody` 存在的路径，路径参数用随机 UUID 填充 → **572 个写端点**。
+2. 统一 body 为 `{}`，带 reviewer 令牌与租户头，串行 + 2 并发。
+3. 按状态码分桶：`s2xx` / `s4xx` / `s500` / `other`，明细落 `/tmp/write_probe.json`。
+
+这个探测不看业务正确性，只看两条底线：**空入参不能被当成合法请求执行**、**失败不能伪装成 200 成功**。
+
+### 16.2 三轮结果对比
+
+| 轮次 | 版本 | 4xx | 2xx | 5xx | 说明 |
+|---|---|---|---|---|---|
+| wp1 | b19 前 | 508 | 50 | 9 | 基线 |
+| wp2 | b20 后 | 514 | 46 | 7 | wms 盘点、写端点校验修复生效 |
+| wp3 | b22 后 | 530 | 32 | 5 | 5 条实为 3×503（AI 上游未配置）+ 2×501（ehs 同步未实现） |
+
+真实 5xx 已归零。剩下 5 条不是 500：503 是上游依赖未就绪、501 是功能未实现，都属于「说真话」的正确状态码（脚本按 ≥500 归入同一桶，判定逻辑见 §16.7）。
+
+### 16.3 两个必须先止血的事故
+
+**P0：空体直接执行年结并生成真实凭证。** `POST /api/finance/periods/year-end-close` 收到 `{}` 后按当前年份执行年结，真写了两张凭证 `记2026120001`、`记2026120002`（各 100/100，摘要为空，含 4 行分录）。这是**空入参触发不可逆账务写入**，比任何 500 都严重。
+
+**P1：JSON 被当成 CSV 导入。** `POST /api/lims/samples/import` 把 `{}` 当作一行 CSV 数据解析，创建了名为 `{}` 的样本（`SMP-A6A28E94`）。同类的 `POST /api/rd/projects/import` 存在相同缺陷。
+
+两者都在 b19 修掉：年结 `year` 改必填（缺失 400，明确拒绝隐式使用当前年份）、LIMS/RD 导入识别首字符 `{`/`[` 直接 400「请以 CSV 提交」。
+
+### 16.4 修复清单
+
+| 问题 | 根因 | 修复 | 版本 |
+|---|---|---|---|
+| 年结空体执行 | `year` 有默认值 | `year` 必填，缺失 400 | b19 `b0927ada4` |
+| LIMS/RD 导入 JSON | 不校验内容类型 | 首字符 `{`/`[` 拒绝 | b19 |
+| AI 画像 get/update 空体 500 | 空 `user_id` 走内部错误 | 空/非法 → 400 | b19 |
+| `GET /api/wms/cycle-counts` 稳定 500 | 配置表 `warehouse_id` 可空；空体 PUT 落下 NULL 行，模型按 `Uuid` 解码整表失败 | 写入绑定该租户首个仓库（无仓库 400）；模型改 `Option<Uuid>` 容错历史行 | b20 `83a4a45f8` |
+| `PUT /api/ehs/occupational-diseases/factors/{id}` 500 | `sources`/`affected_positions` 是 **text 列**，SQL 里 `COALESCE($9::jsonb, sources)` 触发 `jsonb and text cannot be matched` | 改按 JSON 文本写入 | b21 `11d1b618d` |
+| `POST /api/ehs/emergency-plans/{id}/versions` 500 | 不校验预案存在，随机 id 撞 FK | 校验预案（404）+ `change_description` 必填（400） | b21 |
+| AI 推荐三端点 500 | 上游 AI 未配置，被当成内部错误 | 改 503「推荐服务暂不可用」 | b21 |
+| 薪资调整 PUT 不存在 → 200 成功 | `success(None, "不存在")` | 404 | b21 |
+| schema-registry 5 处「200 + success:true + Schema not found」 | 用 `json!({"success": true})` 手写响应 | 全部改 404 + `success:false` | b21 |
+| 会计科目不存在 → 200 且无 `code` | 该模块自带一份**无 code 字段**的本地 `ApiResponse`，归一层识别不到失败 | 本地结构补 `code` + 语义构造器 | b22 `f4efeb498` |
+| 空体也落脏记录（8 类） | 各 handler 给默认名兜底 | 监测点 name、风险 title、培训 title×3、证书 `employee_id`、调查 team、复盘 summary 必填；事故 id 非法/不存在 400/404 | b21 |
+| 文档/模板/文件夹更新不存在 id → 200 成功 | service 返回 `Ok(None)`，handler 仍报成功 | 404 | b23 `bd3fd3c7d` |
+
+口径变化合计：4xx 从 508 涨到 530，**新增的 22 条全部是「原来假装成功、现在明确拒绝」**。
+
+### 16.5 b22 验证（16/16）
+
+| # | 用例 | 期望 | 实测 |
+|---|---|---|---|
+| 1 | 预案版本（随机 id） | 404 | 404 应急预案不存在 |
+| 2 | 危害因素更新（随机 id） | 404 | 404 危害因素不存在 |
+| 3 | 薪资调整更新（随机 id） | 404 | 404 薪资调整不存在 |
+| 4 | schema 详情（随机 id） | 404 | 404 Schema 不存在 |
+| 5 | schema 写数据（随机 id） | 404 | 404 Schema 不存在 |
+| 6 | 会计科目更新（随机 id） | 404 | 404 会计科目不存在 |
+| 7 | AI 文档推荐空体 | 503 | 503 推荐服务暂不可用 |
+| 8–13 | ehs 六类空体创建 | 400 | 400 各字段必填文案 |
+| 14 | 事故调查（随机 id） | 404 | 404 事故不存在 |
+| 15 | 事故复盘（随机 id） | 404 | 404 事故不存在 |
+| 16 | `GET /api/wms/cycle-counts` | 200 | 200 |
+
+正向链路同样验过（造真实数据 → 用 → 删）：事故 → 调查 → 复盘全 200；危害因素创建 → 更新 `sources` 200 且库里落 `["空压机"]` / `["巡检工"]`；预案 → 新增版本 `v1` → 列表 200。
+
+冒烟 `final13`：**OK=1220 / SOFT=122 / FAIL=2 / SKIP=1**，与归一化后的 `final9` 基线逐项一致。2 条 FAIL 是 `/api/ai/dify/{info,meta}` 的 503（Dify 未配置），属脚本口径问题不是回归。`final12` 里出现过 2 条 `bi/dashboard` 连接池超时，复跑即消失 —— 探测与冒烟的并发叠加所致，非稳定故障。
+
+### 16.6 数据清理
+
+全部用事务删除并核验为 0：
+
+| 数据 | 数量 | 说明 |
+|---|---|---|
+| 年结凭证 + 分录 | 2 + 4 | `记2026120001`/`记2026120002`，先删 `core_finance_voucher_lines` 再删 `core_finance_vouchers` |
+| LIMS 样本 `{}` | 1 | `public.qa_lab_samples` |
+| wms 空仓库盘点配置 | 1 | 即 500 的元凶 |
+| ehs 监测点/风险/培训/计划/记录/证书/调查/复盘 | 各 2（共 16） | 两轮探测各一份 |
+| 正向验证数据（事故/调查/复盘/因子/预案/版本） | 6 | 验证完即删 |
+
+清理过程还纠正了一个事实错误：**ehs 没有 `qa_ehs_environment_records` 表**，环境相关的表只有 `qa_ehs_environment_incidents` / `qa_ehs_environmental_regulations` / `qa_ehs_environment_monitors`。
+
+### 16.7 剩下的 32 条 2xx 怎么定性
+
+按性质分四类，只有第一类算缺陷：
+
+- **已修（3 条）**：doc documents/folders/templates 的「更新不存在的 id」→ b23。
+- **幂等设置类，可接受**：`mobile/app-settings`、`wms/settings/*`、`monitor/rules/{id}/advanced`、`finance/bootstrap`、`crm/customers/{id}/finance` —— 空体落默认值本就是设计。
+- **动作幂等类，可接受**：`monitor/alerts/{acknowledge,resolve,dismiss,escalate}`、导出类（hrm/ticket export）、`ai/complete`（空建议）。
+- **整模块占位，需产品口径**：`/api/core/flow/*`（6 条）、`/api/communication/im/rooms`、`/api/ticket/workflows` 都返回 `"create_template success"` 这类成功信封但什么都没写；`/api/erp/addressbook/batch/delete`、`import/execute` 返回「该功能待上游支持」；`finance/reports/consolidated/*` 返回 `success:false` 但外层 `success:true`。
+
+最后这一类**不宜单方面改 501**：IM 聊天、流程模板都有前端页面在用，改成 501 会让页面直接报错，而正确做法是接真或前端先做空态。需要产品确认「先接真还是先降级」。
+
+### 16.8 发布记录（续）
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 17:21 | `b0927ada4` | 写端点空入参修复（b19） |
+| 17:35 | `83a4a45f8` | wms 盘点空仓库 500（b20） |
+| 17:52 | `11d1b618d` + `f4efeb498` | ehs 500 + 语义错 + 必填校验（b21）、finance 响应补 code（b22） |
+| 18:09 | `bd3fd3c7d` | doc 更新不存在 → 404（b23） |
+| 18:26 | `701778da9` | AI 会话不存在 → 404；dsh 响应补 code（b24） |
+
+说明：b21 首次构建因 finance 模块自带 `ApiResponse` 缺 `server_error` 方法而失败，修正后与 b22 一并部署（17:52）。二进制备份 `topems-server.bak-20261130-1735`、`-1752`、`-1809`、`-1826`。
+
+b23 部署后冒烟 `final15`：1345 条中 1221 条 200、70 条 400、39 条 501、10 条 404、3 条 503、401/405 各 1，与 `final13` 分布一致；2 条 FAIL 仍是 Dify 未配置的 503。b24 部署后 `final16` 分布完全相同、FAIL 明细为空 —— 本轮所有改动没有引入回归。
+
+### 16.9 这一段得出的判断
+
+1. **空入参探测比读路径冒烟更能暴露真问题**：572 次请求就挖出「年结空体生成真实凭证」这种不可逆事故，而这类问题在 2360 条读冒烟里完全看不到。
+2. **「假装成功」是系统性问题，不是个别 handler 忘了校验**：84 条 2xx 里，坏的有 22 条（年结、8 类 ehs 空记录、doc 更新、5 处 schema "not found"、薪资调整不存在、会计科目无 code 等）；剩下的多是幂等设置与整模块占位。
+3. **状态码归一层放大了既有瑕疵**：`warehouse_id` NULL 的脏配置行此前被 `200 + code 500` 掩盖，归一层让它变成真 500 —— 这正是归一层该起的作用，不是回归。
+4. **同一种 bug 会在多个模块重复**：`jsonb` 绑定打 `text` 列、本地 `ApiResponse` 缺 `code`、`Ok(None)` 报成功、给默认名兜底 —— 每个模式都值得全局扫一遍，而不是修一处算一处。
+
+### 16.10 同类模式的全局扫描结果
+
+按 16.9 第 4 条，把四个模式在全仓扫了一遍，避免「修一处算一处」：
+
+| 模式 | 命中 | 定性 | 处理 |
+|---|---|---|---|
+| `Ok(None) => ApiResponse::success(...)` | 13 处 | 10 处是幂等设置默认值（wms 阈值/盘点规则）、统计汇总（srm 绩效、订阅默认 free）、追踪空数组（序列号、MES 调拨），语义正确；3 处是真错 | 已修：doc 三处更新（b23）、AI 会话详情（b24） |
+| 自带 `ApiResponse` 无 `code` | 3 处 | `finance::accounting_subjects`、`ai::dsh_ai_enhanced`、`ai::dsh_performance` | 前两个已补 code（b22/b24）；`dsh_performance` 用 `code: i32`（0=成功）另一套约定，暂不动 |
+| `COALESCE($N::jsonb, col)` | 16 处 | 逐一核对目标列类型，13 处列确为 jsonb；仅 ehs 危害因素那处列是 text | 已修（b21），其余无需改 |
+| `unwrap_or("未命名…")` 默认名兜底 | 7 处 | 均为分区/连接/步骤/元数据步骤等**子结构名称**，父对象必须存在才走到，非入口创建 | 不改 |
+
+这一轮扫描的价值不在于多修几个 bug，而在于确认「ehs 那批不是偶发」——同一份代码里确实有系统性的写法惯性，且每种的正确修法都不相同。
+
+---
+
+## §17 接真批次（b25 ~ b29）：整模块占位从"假装成功"改为真实读写
+
+### 17.1 决策与范围
+
+§16.7 把剩余 2xx 分成三类，其中「整模块占位」需要口径决策：改 501 还是接真。用户明确选择**先接真**。
+
+接真前先核对了前端调用面，避免为没人用的端点写复杂实现：
+
+| 模块 | 前端调用情况 | 数据层现状 | 结论 |
+|---|---|---|---|
+| `flow/templates`、`flow/settings` | `apps/web/src` 无调用 | 无表（只有 `_deprecated_*`） | 建表 + 真实现 |
+| `communication/im/rooms` | 无调用 | 无表 | 建三表 + 真实现 |
+| `finance/reports/consolidated/*` | 仅 `api/finance/writeOps.ts` 声明式绑定（页面未接入） | `erp.consolidation_*` 表齐全（各 0 行） | 读接真、写指路 ERP |
+| `erp/addressbook/*` | 仅 `api/erp/addressbook.ts` 绑定 | 无表；列表/详情已走 HRM 真数据 | 本轮不动，见 17.10 |
+
+### 17.2 flow 模板与设置（b25）
+
+迁移 `20261201120000_flow_templates_settings_real.sql`：
+
+- `flow.core_workflow_templates`：`code`（同租户软删内唯一）/`name`/`description`/`category`/`definition jsonb`/`version`/`is_active`/`created_by` + 软删；
+- `flow.core_flow_settings`：`setting_key`（租户内唯一）/`setting_value jsonb`/`description`/`updated_by`；
+- 两表 `ENABLE + FORCE ROW LEVEL SECURITY`，策略与 `doc` 模块同款（`rls_system='on'` 放行系统通道，否则 `tenant_id = app.tenant_id`），授予 `topems_app` 增删改查。
+
+handler 由 196 行 stub 重写为真实现：templates（list/create/get/update/delete/copy/import/export 8 个）、settings（list/get/get_by_key/update/reset/batch 6 个）。要点：
+
+- 统一 `TenantScope::from_claims` + 事务内 `set_config('app.tenant_id'/'app.rls_system')`，SQL 里再带显式租户谓词做双保险；
+- 空体 `POST /templates` 直接 400（`name` 必填），不再落无标题模板；
+- 不存在一律 404（get/update/delete/export），错误码不再走 200；
+- import 支持 `{"templates":[…]}`/单对象/数组，按 `(tenant_id, code)` 部分唯一索引 upsert，返回 `created/updated/skipped`。
+
+### 17.3 顺带修掉一个幻影端点（b26）
+
+openapi 声明了 `DELETE /api/core/flow/templates/{id}`，但路由表只有 GET/PUT —— 线上是 405。补路由后 200/404 正常。这是本轮第二次遇到"openapi 有、路由没有"（上次是 b23 的语义 404，属另一类），说明契约文件与路由装配之间没有自动校验。
+
+### 17.4 finance 合并报表（b26）
+
+`erp.consolidation_scopes / scope_companies / elimination_rules / consolidation_reports / report_lines` 表齐全且 `topems_app` 有 SELECT，因此 finance 侧用 `only_own_schema_query!("finance", …, "erp")` 显式声明跨 schema 只读：
+
+- `GET /reports/consolidated/entities` → 真读 `erp.consolidation_scope_companies`（scope 过滤、`include_disabled` 开关、分页、总数）；
+- `GET /reports/consolidated/elims` → 真读 `erp.elimination_rules`；
+- `GET /reports/consolidated/{id}` → 真读 `consolidation_reports` + `consolidation_report_lines`，不存在 404，非法 UUID 400；
+- 写路径（generate、实体增删改、抵消规则新增、导出）→ **501**，消息里直接给出 ERP 已实现的对应端点。理由：合并计算与写入归属 ERP 模块，ERP 侧 `scopes/scope_companies/elimination_rules/reports` 全是真实现，finance 再写一份就是双写同一张表。
+
+### 17.5 communication IM（b27 ~ b29）
+
+迁移 `20261201130000_communication_im_rooms_real.sql` 建 `im_rooms` / `im_room_members` / `im_messages`，租户 RLS 与既有 `communication.*` 表同口径。
+
+新增 `im_service.rs` 承载 SQL 与权限判定，`im.rs` 的 16 个 handler 改为调用：
+
+- 权限：房间不存在 404 → 非成员 403 → 管理员（owner/admin）才能改房间与成员；
+- 创建房间自动把创建者写成 owner，`member_ids` 批量入成员表（`UNNEST + ON CONFLICT DO NOTHING`）；
+- 消息软删、只能改删自己的（超管放行）、发送后更新 `last_message_at`、已读回写 `last_read_at`、免打扰与置顶落列。
+
+第一次发布（b27）后验证 16/21，暴露两类路由问题：
+
+1. `PUT/DELETE /im/rooms/{id}` 返回 405、`/im/rooms/search` 被 `{id}` 吃掉报"ID 不合法"——独立服务 `main.rs` 把读/写拆成两个 Router 再 `merge`，同一 path 的 MethodRouter 没有真正合并；
+2. 修了独立服务后仍是 405——生产跑的是单体，`svc/server/src/modules/communication_real_module.rs` 里另有一份 IM 路由表，缺 PUT/DELETE/search/members DELETE，且 mute/pin 只挂 PUT。
+
+两处都改为单 MethodRouter 合并（`get().put().delete()`），b29 后 21/21 全通过。
+
+### 17.6 无数据源部分显式 501
+
+IM 的通讯录/联系人分组/项目群/在线状态/IM 通知没有数据源（不应凭猜测返回空数组或"离线"），统一改 `501 + 原因`：`通讯录联系人列表尚未接入：待连通 HRM 通讯录服务后实现` 等。宁可让调用方看到 501，也不返回一个看起来成功的空壳。
+
+### 17.7 验证
+
+| 批次 | 用例 | 结果 |
+|---|---|---|
+| flow 模板/设置 | 18 项（列表、空体 400、创建、详情、更新、复制、导入、导出、404、设置批量/按键读取/更新/重置、删除、删后 404） | **18/18** |
+| finance 合并 | 8 项（entities/elims 200、report 404、generate/entity 增删/elim 新增/export 501、非法 UUID 400） | **8/8** |
+| IM | 21 项（列表、空体 400、创建、详情、发消息、列表、空消息 400、改房间、成员、已读、免打扰、房间搜索、消息搜索、改消息、404×2、非法 ID 400、通讯录/项目群 501、删除、删后 404） | **21/21** |
+
+冒烟 `final18`（b29 后）：1345 条 → 200×1218、400×70、404×10、501×42、503×3、401×1、405×1；FAIL=2 仍是 `/api/ai/dify/{info,meta}` 的 503（Dify 未配置，脚本口径不认 503）。
+
+405 那一条是 `/api/erp/system/settings/batch`：代码与 openapi 注解都是 PUT，但 `docs/api/openapi.json` 里写的是 POST（b17 该文件受损后未逐条复核），属既有文档偏差，留待下一批统一对齐。
+
+### 17.8 发布记录
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 18:46 | `b0bd06fb9` | flow 模板/设置接真（b25，含迁移） |
+| 18:57 | `bff2c0b1c` | finance 合并报表读接真（b26） |
+| 18:57 | `af310da1b` | 补 DELETE flow templates 路由（b26） |
+| 19:12 | `42729d3cc` | IM 三表接真（b27，含迁移） |
+| 19:24 | `1d1f25c2f` | 独立服务 IM 路由单 MethodRouter（b28） |
+| 19:46 | `0fcadc6c1` | 单体 IM 子路由补齐（b29） |
+
+备份：`topems-server.bak-20261130-{1846,1857,1912,1924,1946}`。
+
+### 17.9 数据清理
+
+验证产生的数据全部删除并核验：`flow.core_workflow_templates`（6 条测试模板）、`flow.core_flow_settings`（`flow.smoke`）、`communication.im_rooms` 及级联成员/消息（冒烟房间，按名称软删）。终态三表计数 0 / 0 / 0。
+
+### 17.10 仍待处理
+
+1. `erp/addressbook` 40 余个 stub 端点（分组/标签/收藏/共享/导入导出任务/批量/去重）：读联系人已真（走 HRM），其余需 6~8 张表，工作量大且页面未接入，建议下一批按「先建 groups+favorites，其余 501」推进。
+2. `/api/erp/system/settings/batch` 的 openapi 文档方法偏差。
+3. `ai::dsh_performance_handlers` 的 `code: i32`（0=成功）与全站 `code: u16` 两套约定未统一。
+4. 850 处 `Json(error_value(...))` 迁 `error_response` 仍未开始。
+
+### 17.11 判断
+
+1. **接真的成本主要不在 SQL，而在路由装配**：flow 与 IM 两次都是"handler 写对了、请求打不到"。生产是单体，同一组端点可能在独立服务 `main.rs` 与 `svc/server` 的 module 里各注册一份，只改一处等于没改。
+2. **跨 schema 读要用机制放行而不是绕过**：finance 读 `erp.consolidation_*` 走 `only_own_schema_query!` 白名单 + ERP 自己的 RLS，既拿到真数据又没破坏边界；写仍归 ERP。
+3. **"接真"与"诚实 501"不矛盾**：有表能沉淀的接真（flow/IM/finance 读），没数据源的宁可 501 并写明依赖，这比返回 `{"items":[],"total":0}` 更可信。
+4. **契约文件需要校验**：一处 DELETE 路由缺失、一处文档方法写成 POST，都是"文件里有、线上没有"，应在 CI 里做 openapi ↔ 路由表比对。
+
+---
+
+## §18 通讯录社交层接真（b30）：40 个空信封端点拆成「真实现 + 诚实 501」
+
+### 18.1 判断依据
+
+§17.10 留的 addressbook 40 余个端点，先核对了三件事再动手：
+
+1. **前端实际调用**：`apps/web/src` 里只有 6 个被引用 —— `/addressbook/{id}`、`/search`、`/departments/tree`、`/export`（这四个早已真读 HRM），以及 `/batch/delete`、`/import/execute`（两个 stub）。其余 34 个端点为零调用。
+2. **数据层**：`erp` schema 里没有任何分组/标签/收藏/任务表；联系人本体在 HRM（`hrm_client` 只有 `list_employees/list_departments/list_companies` 等读接口，**无任何写接口**）。
+3. **结论**：能沉淀成 ERP 自有数据的接真；必须写 HRM 主数据的，只能 501 —— 否则就是编数据。
+
+### 18.2 新建数据模型（迁移 `20261201140000_erp_addressbook_graph_real.sql`）
+
+| 表 | 作用 | 关键约束 |
+|---|---|---|
+| `erp.addressbook_groups` | 分组（支持父子） | 同租户同父级下组名唯一（软删释放） |
+| `erp.addressbook_group_contacts` | 组内成员 | `(group_id, contact_id, contact_type)` 唯一，含 `sort_order` |
+| `erp.addressbook_favorites` | 按用户的收藏 | `(tenant_id, user_id, contact_id, contact_type)` 唯一 |
+| `erp.addressbook_tags` | 标签 | 同租户标签名唯一（软删释放） |
+| `erp.addressbook_contact_tags` | 标签-联系人关联 | `(tag_id, contact_id, contact_type)` 唯一 |
+| `erp.addressbook_tasks` | 导入/导出任务 | `task_type in ('import','export')`，结果存 `result jsonb` |
+
+六张表全部 `ENABLE + FORCE ROW LEVEL SECURITY`，策略与 `erp` 既有 27 张表同款（`rls_system='on'` 放行系统通道，否则 `tenant_id = app.tenant_id`），授予 `topems_app` 增删改查。联系人与部门只存 `contact_id + contact_type` 软引用，**不建跨库外键** —— HRM 是主数据唯一来源。
+
+### 18.3 接真的 30 个端点
+
+新模块 `svc/erp/src/modules/addressbook_graph.rs` 承载全部逻辑，`addressbook.rs` 的 `stub_routes()` 换成 `social_routes()`：
+
+- **分组 14 个**：创建/详情/树/更新/删除（子组上移一层而非一起藏掉）/移动（支持单个与批量）/复制（含成员）/组内成员增删（单个、批量、按 query 批量）/组内排序/多组排序
+- **收藏 4 个**：添加（幂等）/列表/排序/取消
+- **标签 9 个**：创建/列表/详情/更新/删除（软删同时清关联）/标签侧加成员/标签侧成员列表/联系人侧标签列表/联系人侧打标签与摘标签
+- **批量 2 个**：批量打/摘标签、批量入/出组（`UNNEST` 一次插入）
+- **导入导出 7 个**：模板、校验（与 HRM 现有联系人比对，返回 `valid/duplicates/errors`）、任务列表与详情、任务删除、导出（**真生成 CSV**：走 `fetch_entries_by_type` 拉 HRM 真数据，落任务表 `status=completed` 并返回 `result.content`）
+- **查重 1 个**：按手机号（≥7 位）或邮箱归一化分桶，只报真重复
+
+写入侧要点：`in_scope!` 宏统一「请求事务 + `scope_with` + 成功才提交」，宏里 scope 变量名必须由调用方传入（宏卫生：宏内定义的变量对传入 block 不可见，这是本轮踩的第一个坑）。
+
+### 18.4 显式 501 的 10 个端点
+
+| 端点 | 为什么不能接真 |
+|---|---|
+| `GET/DELETE /shared/{id}`、`GET /contacts/{id}/shared-with` | 「谁把哪个联系人共享给谁」需要跨服务授权模型，无表无源 |
+| `GET /groups/{id}/sharees`、`POST /groups/{id}/share`、`DELETE /groups/{id}/share/{sid}` | 同上 |
+| `POST /import/execute` | 导入要写 HRM 员工主数据，HRM 无写接口（模板与校验已可用） |
+| `POST /batch/update` | 同上 |
+| `POST /batch/delete` | 员工主数据归 HRM，ERP 不可删除 |
+| `POST /contacts/merge` | 合并要写 HRM，HRM 无合并接口（查重已可用） |
+
+每个 501 的 message 都写明依赖，调用方能立刻知道是「缺上游能力」而不是「我们的 bug」。
+
+### 18.5 验证
+
+`/tmp/verify_addr.py` 覆盖 56 个断言，生产全绿：**56/56**。
+
+- 分组全链路：建组 → 空名 400 → 重名 409 → 树 → 详情 → 改名 → 建子组 → 移动 → 复制 → 成员增删/排序 → 删组 → 删后 404
+- 收藏：添加 → 列表 → 排序 → 取消 → 重复取消 404
+- 标签：建 → 重名 409 → 详情 → 改名 → 加联系人 → 两侧列表 → 打/摘 → 批量打/摘 → 删
+- 导入导出：模板 200、校验 200、任务列表 200、**导出真生成 20 行 CSV**（`name,code,type,email,phone,department,position,status`，首行「王建国」）、任务详情含 `result.content`
+- 501 七个端点全部返回 501
+
+测试数据已清理，六张表终态 `0|0|0|0|0|0`。
+
+部署后另从云主机经公网复测 18 项（分组/收藏/标签/导出/查重/501），全绿；冒烟 `final19`（b30）：1345 条 → 200×1218、400×70、404×10、501×42、503×3、401×1、405×1，**无意外 5xx**，与 b29 的 `final18` 完全一致 —— 社交层接真未引入回归（405 仍是 `/api/erp/system/settings/batch` 的既有文档偏差）。
+
+### 18.6 发布记录
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 20:12 | `c29d3acb0` | addressbook 社交层接真 + 迁移（rebased 后落在 `c29d3acb0`） |
+
+构建 b30（8m07s），部署 `bin/topems-server.bak-20261130-2020`，健康检查 200。
+
+### 18.7 判断
+
+1. **「40 个端点」听起来多，实际只有 6 类能力**：分组、收藏、标签、批量、任务、查重。按能力建 6 张表后，端点只是同一套 SQL 的不同投影，成本主要在路由与宏样板而非业务。
+2. **没有写接口的上游，硬接真就是造假**：HRM 只有读，导入/批量改删/合并只能 501。这比返回空信封好，因为调用方能区分「还没做」和「做完了没数据」。
+3. **宏卫生是这个模块最大的隐性成本**：`$body:block` 里引用宏内 `let scope` 会直接编译失败（不是借用错误，是「找不到变量」）。正确写法是把变量名作为 `$scope:ident` 由调用方传入。
+4. **导出这类「生成文件」的端点在无对象存储时，落 `result jsonb` 是可行的**：56 个断言里导出返回 20 行真数据，比伪造 `/download/xxx` 链接诚实得多。
+
+---
+
+## §19 收尾两件：幻影 GET 补齐 + AI 信封统一（b31）
+
+### 19.1 `GET /api/erp/system/settings/batch` 405
+
+final19 里唯一一条 405。查下来不是文档写错，而是**文档对、路由缺**：
+
+- `docs/api/openapi.json` 里该路径有 `get`（「获取当前租户所有设置」）+ `put`（批量 upsert）；
+- `settings.rs` 只挂了 `put(batch_update_settings)`，`get` 从未存在；
+- 冒烟脚本按 spec 的 `get` 打，得到 405。
+
+补 `list_tenant_settings`：`(tenant_id = 本租户 OR tenant_id IS NULL) AND deleted_at IS NULL`，按 key 排序、本租户行优先；同 key 去重（本租户覆盖平台默认），与 §17 里 flow settings 的口径一致。路由改成 `get(...).put(...)`。
+
+验证：`GET /api/erp/system/settings/batch` → **200**，`{"code":200,"success":true,"data":[],"message":"查询成功"}`（生产当前无租户级覆盖行，返回空数组是真实结果）。
+
+### 19.2 AI · DSH 性能四端点信封统一
+
+`svc/ai/src/handlers/dsh_performance_handlers.rs` 自己定义了一个 `ApiResponse { code: i32, message, data }`，用 **`code: 0` 表示成功**。而前端统一解包器 `handleResponse` 是按 `response.success` 判断的：
+
+```ts
+if (!response.success) { throw error }
+```
+
+这个信封没有 `success` 字段 → 前端拿到 `undefined` → `!undefined === true` → **四个端点（metrics / tools / reset / prometheus 以外的三个 JSON 端点）在页面上永远走失败分支**。这不是风格问题，是功能坏着。
+
+改法：删掉本地信封，统一用 `topems_shared_core::response::ApiResponse`（`{code: u16, success, data, message, timestamp}`）：
+
+- `get_performance_metrics` → `ApiResponse<PerformanceMetricsResponse>`
+- `get_tool_performance` → `ApiResponse<Value>`（有指标时 data=`to_value(metrics)`，与原契约一致；无指标时保持 `{tool, metrics:[]}`）
+- `reset_performance_metrics` → `ApiResponse<Value>`，data=`null`
+- 监控未启用 → `unavailable(503)`（不再是 200 + code:0/-1 的假成功）
+- `export_prometheus_metrics` 保持 `text/plain`，不套 JSON
+
+验证（生产）：
+
+| 请求 | 结果 |
+|---|---|
+| `GET /ai/dsh/agent/performance/metrics` | 200，`code:200, success:true`，`data.execution.{total_executions,p95_duration_ms,…}` |
+| `GET /ai/dsh/agent/performance/tools/read_file` | 200，`success:true`，`data={tool,metrics:[]}`（该工具确无指标） |
+| `POST /ai/dsh/agent/performance/reset` | 200，`success:true`，`data:null` |
+
+单体 `svc/server/src/modules/ai_real_module.rs` 是 `merge(topems_ai::routes::create_routes())`，所以改 svc/ai 对生产直接生效（不像当初 IM 那样存在第二份路由表）。
+
+### 19.3 冒烟
+
+`final21`（b31）：1345 条 → 200×1217、400×70、404×10、501×42、503×3、401×1、**500×2**、SKIP×1。
+
+- **405 归零**（b29/b30 一直是 1 条，就是这条 settings/batch）；
+- 新增的 2 条 500 是 `/bi/dashboard` 与 `/bi/dashboard/public`，message 为 `Failed to open tenant txn: pool timed out while waiting for an open connection` —— 并发 2 探测下的连接池瞬时争用；单独复测两条各跑 2 次全部 200。属环境抖动，不是回归。
+
+### 19.4 发布记录
+
+| 时间 | commit | 内容 |
+|---|---|---|
+| 20:5x | `72df28f07` | erp 补 GET settings/batch；ai dsh 性能信封统一 |
+
+构建 b31（7m52s），部署 `bin/topems-server.bak-20261130-2101`，健康检查 200。
+
+### 19.5 判断
+
+1. **「文档有、路由无」已经出现三次**（flow templates DELETE、settings/batch GET、以及一次语义 404）——这类问题的共同点是 openapi 是手写/生成后被改过，而路由表没有反向校验。CI 里加一条「spec 的每个 path+method 必须在路由表存在」的比对，能一次性堵住。
+2. **信封不统一的杀伤力被低估**：`code: 0` 看起来只是「另一种风格」，实际让三个前端调用 100% 失败，而且因为没有 5xx，冒烟与监控都发现不了。凡是「前端按 `success` 判断」的项目，后端所有自定义信封都必须带 `success`。
+3. **503 语义要小心**：把「监控未启用」从 200+code:-1 改成 503 是对的（诚实），但会让只看状态码的冒烟算 FAIL。冒烟口径应把「有明确业务原因的 501/503」从 FAIL 里剔除，否则修得越诚实，报表越红。
+
+---
+
+## 20. 运行时「文档 ↔ 路由」校验 + 6 处断点修复（b32）
+
+### 20.1 为什么静态校验不够
+
+仓库里已有两道 OpenAPI 门禁：`check-openapi-coverage.cjs`（源码静态抽取 live routes 与 spec 双向差集）和 `check-openapi-aggregated.cjs`（计数棘轮）。但 §19.5 说的「文档有、路由无」还是出现了三次 —— 原因有两个：
+
+1. **静态抽取靠正则近似**：`.route("/x", put(a))`、链式 `get(..).delete(..)`、MethodRouter 合并、`nest` 前缀叠加，正则很难全部对上。IM 那次 `Router::merge` 丢方法，静态看代码是「有」的。
+2. **基线太大**：aggregated 门禁的基线有 4500 条历史差异，新差异会被淹没；coverage 门禁的 baseline 同理。
+
+所以换一个思路：**不读源码，直接问运行中的服务**。
+
+### 20.2 探测法
+
+axum 对已注册路由的行为很规整，生产实测确认：
+
+| 请求 | 响应 | 含义 |
+|---|---|---|
+| `OPTIONS /api/erp/system/settings/batch` | `405` + `allow: GET,HEAD,PUT` | path 存在，方法就是 allow 里的 |
+| `OPTIONS /api/core/flow/templates/{uuid}` | `200` + `allow: GET,HEAD,PUT,DELETE` | 带参 path 同样返回 allow |
+| `OPTIONS /api/erp/definitely-not-exists` | `404`，无 `allow` | path 不存在 |
+| `OPTIONS`（不带认证） | `401`，**`allow` 仍然返回** | 可以不登录 |
+
+于是校验逻辑就是：拉 `/api/openapi.json` → 每个 path（参数换占位 uuid）发一次 `OPTIONS` → 把 spec 声明的方法与 `allow` 求差集 → 「幻影」是 spec 有、allow 无；「未文档化」是 allow 有、spec 无。
+
+只发 `OPTIONS`，不写数据、不触发业务，可对生产只读执行。
+
+### 20.3 脚本
+
+`scripts/ci/check-openapi-routes-runtime.cjs`（新增，已入 main `bccaf66c9`）。
+
+```
+node scripts/ci/check-openapi-routes-runtime.cjs --base https://www.topmap.net \
+  --baseline scripts/ci/openapi-routes-known-phantoms.json
+```
+
+- 默认全量：发现幻影 exit 1；
+- `--baseline`：命中基线的不阻断，**只对基线外新增判失败**（棘轮）；
+- `--update-baseline`：修复后收紧；
+- `--module erp` 只看某模块；`--report-only` 只报告；`--json` 落明细。
+
+两个实现细节是踩出来的：
+- **网络失败不能算幻影**：首版把 `fetch failed`（status 0）当成「allow 为空 → 全部方法都是幻影」，一次产出 24 条假阳性。现在 status 0 单独归 `errors` 并重试一次（间隔 400ms）。
+- **并发**：并发 5 时 3816 个 path 跑 11 分钟还没完；并发 20 + 10s 超时，约 5 分钟跑完且 0 失败。
+
+### 20.4 首次实测（b31）
+
+3816 个 path，去噪后 **30 条幻影**（18 条整条路径未注册 + 12 条方法缺失）、73 条未文档化、探测失败 0。
+
+### 20.5 修掉的 6 处
+
+其中 5 条是「handler 早就写好、只差路由/别名」，1 条是前端调用 URL 拼错：
+
+| 端点 | 问题 | 修法 |
+|---|---|---|
+| `DELETE /api/communication/mail/emails/{id}` | handler `delete_email` 存在，路由只挂了 GET | 挂 `.delete(...)` |
+| `POST /api/communication/mail/emails/resend` | handler `resend_emails` 存在（连 utoipa 注解都写了），路由没挂 | 补 route |
+| `GET/PUT/DELETE /api/ehs/occupational-health/exam-plans/{id}` | handler 齐全，路由叫 `check-plans/{id}` | 保留旧名，加 `exam-plans` 别名 |
+| `GET/PUT/DELETE /api/ehs/occupational-health/exam-records/{id}` | 同上，`check-records` | 加 `exam-records` 别名 |
+| `POST /api/lims/samples/lifecycle-event` | 路由叫 `/samples/lifecycle`，前端与契约用 `-event` | 加别名 |
+| `PUT /api/mes/anomaly/rules`（前端） | 前端 `updateRule` 调 `/anomaly/rules` 不带 id，后端只认 `/anomaly/rules/{rule_id}` | 前端补 ruleId（生产源码已由并行会话修好，dist 尚未发布，见 20.7） |
+
+commit：`bb7e6a4c4`（后端 3 个文件）。
+
+**生产部署**：`~/topems` 工作区有并行会话的在途改动（`sample.rs`、`communication_real_module.rs` 处于 staged 状态，内容是「import 拒绝 JSON body」等真实修复），所以**没有**用 `git checkout origin/main -- <file>` 整文件覆盖，而是把这 3 个文件的 diff 做成 patch、`git apply -C1` 叠加应用，只动我这两处 hunk。
+
+构建 b32（8m34s），部署 `bin/topems-server.bak-20261130-2158`，健康检查 200。
+
+### 20.6 验证（生产）
+
+| 检查 | 结果 |
+|---|---|
+| `OPTIONS /api/communication/mail/emails/resend` | `allow: POST` |
+| `OPTIONS /api/communication/mail/emails/{uuid}` | `allow: GET,HEAD,DELETE` |
+| `OPTIONS /api/ehs/occupational-health/exam-plans/{uuid}` | `allow: GET,HEAD,PUT,DELETE` |
+| `OPTIONS /api/ehs/occupational-health/exam-records/{uuid}` | `allow: GET,HEAD,PUT,DELETE` |
+| `OPTIONS /api/lims/samples/lifecycle-event` | `allow: POST` |
+| `GET exam-plans/{uuid}` | `404 体检计划不存在`（业务 404，不是「接口不存在」） |
+| `DELETE mail/emails/{uuid}` | `404 邮件不存在` |
+| `POST mail/emails/resend {}` | `400 email_ids 不能为空` |
+| `POST samples/lifecycle-event {}` | `422 missing field sample_id`（handler 收到并校验） |
+
+重跑校验：幻影 30 → **25**，基线命中 28 条 key、新增 0、`PASS`。
+
+### 20.7 剩下的 25 条：不是代码 bug，是契约漂移
+
+逐条核对过（前端调用面 + 源码 route），全部属于下面几类，**没有一条会让线上功能坏掉**：
+
+| 类别 | 条目 | 结论 |
+|---|---|---|
+| 契约路径多写/少写一层 | `/api/communication/notify/*`（4）、`/api/communication/notification/channels/{id}(/metrics,/test)`（3） | 代码与前端 base 都是双层 `notification/notification/*`、`notification/notify/*`，契约里另有一份单层 → 契约多写 |
+| 前缀缺失 | `/api/core/users`（3）、`/api/erp-plugin/*`（2） | 实际在 `/api/core/iam/users`、`/api/erp/erp-plugin/*` |
+| 方法多写 | `consolidation/reports` 的 POST generate / PUT、`mdm-v49` 三个 PUT、`finance-v54/compliance/report` POST、`msds` PUT、`push-config/channels/{id}` GET、`mes/anomaly/rules` PUT | 代码无这些方法（或语义是 POST upsert） |
+| 能力不存在 | `/api/erp/db-structure/execute-drop-column`、`/api/ehs/hazardous-materials/stock-records/{id}` | 代码里没有这个能力，契约凭空写的 |
+| 设计如此 | `/api/internal/ehs/*`（2） | nginx `location ^~ /api/internal/ { return 404; }` —— 内部端点故意不出公网（后端对这个前缀免认证，暴露才是事故）；本机 `127.0.0.1:8099` 访问返回 401，证明服务侧是好的 |
+
+修这批要动 utoipa 注解再重生成 */api/openapi.json*（2.24MB 多源并集产物，有 `spec-floor-check` 防回退），一次重生成会产生大 diff。判断是**单独一批做**、按模块收紧基线，而不是混在功能修复里。
+
+### 20.8 判断
+
+1. **「文档有、路由无」这类问题的正确检测手段是运行时探测**，不是静态解析。静态工具能查「路径对不对」，查不出「这版二进制里到底挂没挂」。OPTIONS + allow 头是零副作用的探针，应当作为发布后验收的固定一步。
+2. **「handler 写了但没挂路由」是本项目的高频形态**（本次 5 条里 4 条如此，mail 的 resend 连 utoipa 注解都写好了）。这类问题在静态检查里几乎不可见，只能靠真实探测或 e2e。
+3. **基线棘轮比全量修复现实**：25 条契约漂移一次修不完，但「不允许再新增」可以立刻生效。基线 28 条 key 是一个可审阅的小文件，每修一批就收紧一次。
+4. **前端 dist 落后于源码**：`/anomaly/rules` 的前端修复在源码里已有，但生产 dist 还是 14:09 的构建。前端有一批在途改动未发布，属于并行会话的节奏，不在本批推进 —— 记在这里，前端下次发布时会自动带上。

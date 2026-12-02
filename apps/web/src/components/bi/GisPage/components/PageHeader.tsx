@@ -72,7 +72,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             variant='contained'
             sx={{
               bgcolor: 'info.main',
-              '&:hover': { bgcolor: 'cyan.dark' },
+              '&:hover': { bgcolor: 'cyan.700' },
             }}
             startIcon={<Plus size={16} />}
             onClick={onCreate}
