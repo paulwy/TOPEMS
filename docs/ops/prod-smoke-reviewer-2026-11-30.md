@@ -2428,19 +2428,32 @@ NEST_SEGMENTS = {
 
 | 指标 | 收口前 | 本轮后 |
 | --- | --- | --- |
-| spec paths | 4042 | **4081** |
+| spec paths | 4042 | **4078** |
 | spec operations | 5514 | **5563** |
-| spec 体积 | 4,983,287 B | 5,011,4xx B |
+| spec 体积 | 4,983,287 B | 5,009,627 B |
 | missing | 888 | **684** |
 | extra | 494 | 382 |
 | 总漂移 | 1382 | **1066** |
 | 真实未文档化端点 | 349（§29 口径） | **0** |
 
-`spec-floor.json` 已抬到 4081 / 5563，三门禁全 PASS。
+`spec-floor.json` 已抬到 4078 / 5563，三门禁全 PASS。
 
 剩下的 684 条拆开看：573 条是 404（线上不存在），40 条落在既定豁免类别，12 条是方法不存在，其余是 graphql/doc-self/probe。**没有一条是需要补的业务端点。**
 
-### 38.6 两条新结论
+### 38.6 部署（b52）
+
+| 项 | 值 |
+| --- | --- |
+| 构建 | 本机 release，11m08s，`-j 6` |
+| 二进制 | 328,599,472 B |
+| 备份 | `bak-20261203-0740` |
+| 上线 | 07:40，health 200 |
+| 线上 spec | 5,009,627 B，4078 paths / 5563 ops，与仓库逐字节一致 |
+| 全量探测 | `total 5563；ok 5563；未注册 0；方法缺失 0；失败 0` |
+
+构建中途踩了一次共享 target 缓存不一致：release 侧 `topems-shared-db` 的 rlib 是旧版（上游 `9117b3bea4` 刚把 `metric_count/metric_f64/metric_rows` 三个宏下沉到该 crate），srm 报 `no metric_count in the root`，而单独 `cargo check -p topems-srm` 却通过。`cargo clean -p topems-shared-db` 后重编即恢复。**同一 CARGO_TARGET_DIR 被多会话共用时，release 与 check 的缓存可能不同步，报的错会互相矛盾。**
+
+### 38.7 两条新结论
 
 1. **覆盖率数字下降不等于文档退步，可能是抽取器在纠错。** 这次 missing 从 888 掉到 684，靠的是修抽取器（−150）加补文档（−54）。若只看总数，会误以为缺口自己在消失。
 2. **`{id}` 尾段与列表路由成对出现时，优先怀疑 stub。** erp 的 `archived/{id}`、mes 的 `analytics/*/{id}`、hrm 的 `reports/*-summary/{tail}` 三者形态一致：列表有真 handler，带 id 的那条是 `contract_fallbacks::ok`。这类路径线上 405 存活，但业务上无意义，判定为「前端契约兜底，待上游支持」。
