@@ -84,15 +84,19 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
     queryFn: async () => {
       const params: Record<string, unknown> = {
         page: currentPage,
-        per_page: PER_PAGE,
+        page_size: PER_PAGE,
       };
-      if (searchQuery) params.query = searchQuery;
-      if (filterLevel !== 'all') params.level = filterLevel;
+      if (filterLevel !== 'all') params.severity = filterLevel;
       if (filterStatus !== 'all') params.status = filterStatus;
 
       const response = await monitoringApi.listAlerts(params as never);
       if (response.success && response.data) {
-        return { items: response.data.items || [], total: response.data.total || 0 };
+        const items = response.data.items || [];
+        // 后端 /alerts 不支持关键词检索，这里只对当前页做本地过滤，total 仍是服务端总数
+        const visible = searchQuery
+          ? items.filter((a) => a.title?.includes(searchQuery) || a.message?.includes(searchQuery))
+          : items;
+        return { items: visible, total: response.data.total || 0 };
       }
       return { items: [], total: 0 };
     },
@@ -349,9 +353,24 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
     [toggleRuleMutation]
   );
 
-  const handleExport = useCallback(() => {
-    monitoringApi.exportAlerts({ format: 'excel' });
-  }, []);
+  const handleExport = useCallback(async () => {
+    try {
+      const blob = await monitoringApi.exportAlerts({});
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `alerts-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (err: unknown) {
+      addNotification({
+        type: 'error',
+        message: `${i18n.t('pages.monitoring_alert_page.k0')} ${extractErrorMessage(err)}`,
+      });
+    }
+  }, [addNotification]);
 
   const getLevelIcon = useCallback((level: string) => {
     switch (level) {
@@ -392,7 +411,9 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
 
   const getStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
+      active: i18n.t('pages.monitoring_alert_page.k12'),
       pending: i18n.t('pages.monitoring_alert_page.k12'),
+      suppressed: i18n.t('pages.monitoring_alert_page.k16'),
       acknowledged: i18n.t('pages.monitoring_alert_page.k13'),
       resolved: i18n.t('pages.monitoring_alert_page.k14'),
       escalated: i18n.t('pages.monitoring_alert_page.k15'),
@@ -452,15 +473,15 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
   const alertColumns: ColumnDef<Alert>[] = useMemo(
     () => [
       {
-        id: 'level',
+        id: 'severity',
         label: i18n.t('pages.monitoring_alert_page.k33'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {getLevelIcon(row.level)}
+            {getLevelIcon(row.severity)}
             <Chip
-              label={getLevelLabel(row.level)}
+              label={getLevelLabel(row.severity)}
               size='small'
-              color={getLevelColor(row.level)}
+              color={getLevelColor(row.severity)}
             />
           </Box>
         ),
@@ -489,23 +510,23 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
         ),
       },
       {
-        id: 'source',
+        id: 'service_name',
         label: i18n.t('pages.monitoring_alert_page.k36'),
         render: (row) => (
           <Chip
-            label={row.source}
+            label={row.service_name}
             size='small'
           />
         ),
       },
       {
-        id: 'created_at',
+        id: 'timestamp',
         label: i18n.t('pages.monitoring_alert_page.k37'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Clock className='w-4 h-4' />
             <Typography variant='body2'>
-              {new Date(row.created_at).toLocaleString('zh-CN')}
+              {new Date(row.timestamp).toLocaleString('zh-CN')}
             </Typography>
           </Box>
         ),
@@ -616,6 +637,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
         options: [
           { value: 'all', label: i18n.t('pages.monitoring_alert_page.k23') },
           { value: 'critical', label: i18n.t('pages.monitoring_alert_page.k24') },
+          { value: 'error', label: i18n.t('pages.monitoring_alert_page.k11') },
           { value: 'warning', label: i18n.t('pages.monitoring_alert_page.k25') },
           { value: 'info', label: i18n.t('pages.monitoring_alert_page.k26') },
         ],
@@ -627,9 +649,10 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
         value: filterStatus,
         options: [
           { value: 'all', label: i18n.t('pages.monitoring_alert_page.k29') },
-          { value: 'pending', label: i18n.t('pages.monitoring_alert_page.k30') },
+          { value: 'active', label: i18n.t('pages.monitoring_alert_page.k12') },
           { value: 'acknowledged', label: i18n.t('pages.monitoring_alert_page.k31') },
           { value: 'resolved', label: i18n.t('pages.monitoring_alert_page.k32') },
+          { value: 'suppressed', label: i18n.t('pages.monitoring_alert_page.k16') },
         ],
       },
     ],
@@ -672,7 +695,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
   const renderAlertRowActions = useCallback(
     (row: Alert) => (
       <Box sx={{ display: 'flex', gap: 1 }}>
-        {row.status === 'pending' && (
+        {row.status === 'active' && (
           <Button
             size='small'
             onClick={() => handleAcknowledge(row.id)}
@@ -692,7 +715,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
             {i18n.t('pages.monitoring_alert_page.k23')}
           </Button>
         )}
-        {row.status !== 'escalated' && row.status !== 'resolved' && (
+        {row.status !== 'resolved' && row.status !== 'suppressed' && (
           <Button
             size='small'
             onClick={() => handleEscalate(row.id)}
@@ -773,14 +796,14 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                         variant='body2'
                         color='textSecondary'
                       >
-                        {i18n.t('pages.monitoring_alert_page.k13')}
+                        {i18n.t('pages.monitoring_alert_page.k12')}
                       </Typography>
                       <Typography
                         variant='h4'
                         sx={{ fontWeight: 'bold' }}
                         color='error'
                       >
-                        {alertStats.pending_count}
+                        {alertStats.active}
                       </Typography>
                     </div>
                   </Box>
@@ -791,20 +814,20 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
               <Card>
                 <CardContent>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                    <AlertTriangle className='w-6 h-6 text-yellow-600' />
+                    <Clock className='w-6 h-6 text-yellow-600' />
                     <div>
                       <Typography
                         variant='body2'
                         color='textSecondary'
                       >
-                        {i18n.t('pages.monitoring_alert_page.k14')}
+                        {i18n.t('pages.monitoring_alert_page.k13')}
                       </Typography>
                       <Typography
                         variant='h4'
                         sx={{ fontWeight: 'bold' }}
                         color='warning'
                       >
-                        {alertStats.today_count}
+                        {alertStats.acknowledged}
                       </Typography>
                     </div>
                   </Box>
@@ -821,14 +844,14 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                         variant='body2'
                         color='textSecondary'
                       >
-                        {i18n.t('pages.monitoring_alert_page.k15')}
+                        {i18n.t('pages.monitoring_alert_page.k14')}
                       </Typography>
                       <Typography
                         variant='h4'
                         sx={{ fontWeight: 'bold' }}
                         color='success'
                       >
-                        {alertStats.resolved_count}
+                        {alertStats.resolved}
                       </Typography>
                     </div>
                   </Box>
@@ -851,7 +874,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                         variant='h4'
                         sx={{ fontWeight: 'bold' }}
                       >
-                        {alertStats.rule_count}
+                        {alertStats.suppressed}
                       </Typography>
                     </div>
                   </Box>

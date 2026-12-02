@@ -1,44 +1,46 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
+/** 规则表单沿用的旧等级枚举（待规则条件构造器重做时统一） */
 export type AlertSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type AlertStatus = 'pending' | 'acknowledged' | 'resolved' | 'escalated';
+
+/** 告警记录等级（后端 metric 告警 severity 集合） */
+export type AlertRecordSeverity = 'critical' | 'error' | 'warning' | 'info';
+/** 告警记录状态（后端 public.alerts.status 契约） */
+export type AlertRecordStatus = 'active' | 'acknowledged' | 'resolved' | 'suppressed';
 export type AlertType =
   'security' | 'performance' | 'system' | 'business' | 'compliance' | 'integration';
 
+/**
+ * 告警记录（后端 public.alerts 投影，GET /api/monitor/alerts）
+ * 字段与 svc/monitor/src/modules/monitor/alerts.rs 的 ALERT_ITEM_JSON 一致：
+ * 没有 type / level / source / description / affected_* / metadata / resolution_note；
+ * 等级用 severity（critical/error/warning/info），来源用 service_name，时间用 timestamp。
+ */
 export interface Alert {
   id: string;
-  type: AlertType;
-  severity: AlertSeverity;
-  level: string;
-  status: AlertStatus;
+  tenant_id: string;
+  service_name: string;
+  severity: AlertRecordSeverity | string;
+  status: AlertRecordStatus | string;
   title: string;
-  description: string;
   message: string;
-  source?: string;
-  source_id?: string;
-  affected_users?: string[];
-  affected_services?: string[];
-  metadata?: Record<string, unknown>;
-  acknowledged_by?: string;
-  acknowledged_at?: string;
-  resolved_by?: string;
-  resolved_at?: string;
-  resolution_note?: string;
-  created_at: string;
-  updated_at: string;
+  timestamp: string;
+  acknowledged_at?: string | null;
+  acknowledged_by?: string | null;
+  resolved_at?: string | null;
+  resolved_by?: string | null;
 }
 
 export interface AlertQueryParams {
   page?: number;
   page_size?: number;
-  type?: AlertType;
-  severity?: AlertSeverity;
-  status?: AlertStatus;
-  source?: string;
-  start_date?: string;
-  end_date?: string;
-  search?: string;
+  /** 支持逗号分隔多值（后端 string_to_array） */
+  severity?: string;
+  status?: string;
+  service_name?: string;
+  /** 仅导出用：excel / csv */
   format?: string;
 }
 
@@ -49,25 +51,33 @@ interface PaginatedAlerts {
   page_size: number;
 }
 
+/**
+ * 告警统计（GET /api/monitor/alerts/statistics）
+ * by_service / by_severity / by_status 是「值 → 条数」对象；
+ * top_services 是数组；没有 pending_count / today_count / rule_count / byType / trend / mttr。
+ */
 export interface AlertStats {
+  total: number;
+  active: number;
+  acknowledged: number;
+  resolved: number;
+  suppressed: number;
+  critical: number;
+  error: number;
+  warning: number;
+  info: number;
   total_alerts: number;
-  pending_alerts: number;
-  pending_count: number;
-  today_count: number;
-  resolved_count: number;
-  rule_count: number;
-  acknowledged_alerts: number;
+  active_alerts: number;
   resolved_alerts: number;
-  critical_alerts: number;
-  high_alerts: number;
-  medium_alerts: number;
-  low_alerts: number;
-  byType: Array<{ type: AlertType; count: number }>;
-  bySeverity: Array<{ severity: AlertSeverity; count: number }>;
-  by_source: Array<{ source: string; count: number }>;
-  trend: Array<{ date: string; count: number }>;
-  mttr: number;
-  avg_response_time: number;
+  critical_count: number;
+  error_count: number;
+  warning_count: number;
+  info_count: number;
+  avg_resolution_time_minutes: number;
+  by_service: Record<string, number>;
+  by_severity: Record<string, number>;
+  by_status: Record<string, number>;
+  top_services: Array<{ service_name: string; alert_count: number }>;
 }
 
 export interface AlertRule {
@@ -154,13 +164,9 @@ export const monitoringApi = {
     const queryParams = new URLSearchParams();
     if (params?.page) queryParams.append('page', params.page.toString());
     if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
-    if (params?.type) queryParams.append('type', params.type);
     if (params?.severity) queryParams.append('severity', params.severity);
     if (params?.status) queryParams.append('status', params.status);
-    if (params?.source) queryParams.append('source', params.source);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.search) queryParams.append('search', params.search);
+    if (params?.service_name) queryParams.append('service_name', params.service_name);
 
     return apiClient.monitor.get<PaginatedAlerts>(`/alerts?${queryParams.toString()}`);
   },
@@ -194,26 +200,16 @@ export const monitoringApi = {
     return apiClient.monitor.post(`/alerts/${id}/dismiss`, data);
   },
 
-  getAlertStats: async (params?: {
-    start_date?: string;
-    end_date?: string;
-  }): Promise<ApiResponse<AlertStats>> => {
-    const queryParams = new URLSearchParams();
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-
-    return apiClient.monitor.get<AlertStats>(`/alerts/statistics?${queryParams.toString()}`);
+  /** 统计接口不接受筛选参数（后端按整租户汇总） */
+  getAlertStats: async (): Promise<ApiResponse<AlertStats>> => {
+    return apiClient.monitor.get<AlertStats>('/alerts/statistics');
   },
 
   exportAlerts: async (params?: AlertQueryParams): Promise<Blob> => {
     const queryParams = new URLSearchParams();
-    if (params?.type) queryParams.append('type', params.type);
     if (params?.severity) queryParams.append('severity', params.severity);
     if (params?.status) queryParams.append('status', params.status);
-    if (params?.source) queryParams.append('source', params.source);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
-    if (params?.search) queryParams.append('search', params.search);
+    if (params?.service_name) queryParams.append('service_name', params.service_name);
 
     const response = await apiClient.monitor.get(`/alerts/export?${queryParams.toString()}`, {
       responseType: 'blob',

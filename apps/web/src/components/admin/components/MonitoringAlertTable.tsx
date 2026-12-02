@@ -109,7 +109,9 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
   };
   const getStatusLabel = (status: string) => {
     const labels: Record<string, string> = {
+      active: i18n.t('admin.monitoring_alert.pending'),
       pending: i18n.t('admin.monitoring_alert.pending'),
+      suppressed: i18n.t('admin.monitoring_alert.dismissed'),
       acknowledged: i18n.t('admin.monitoring_alert.acknowledged'),
       resolved: i18n.t('admin.monitoring_alert.resolved'),
       escalated: i18n.t('admin.monitoring_alert.escalated'),
@@ -124,11 +126,11 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
         label: i18n.t('admin.monitoring_alert.level'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {getLevelIcon(row.level)}
+            {getLevelIcon(row.severity)}
             <Chip
-              label={getLevelLabel(row.level)}
+              label={getLevelLabel(row.severity)}
               size='small'
-              color={getLevelColor(row.level) as ChipProps['color']}
+              color={getLevelColor(row.severity) as ChipProps['color']}
             />
           </Box>
         ),
@@ -157,23 +159,23 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
         ),
       },
       {
-        id: 'source',
+        id: 'service_name',
         label: i18n.t('admin.monitoring_alert.source'),
         render: (row) => (
           <Chip
-            label={row.source}
+            label={row.service_name}
             size='small'
           />
         ),
       },
       {
-        id: 'created_at',
+        id: 'timestamp',
         label: i18n.t('admin.monitoring_alert.time'),
         render: (row) => (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Clock className='w-4 h-4' />
             <Typography variant='body2'>
-              {new Date(row.created_at).toLocaleString('zh-CN')}
+              {new Date(row.timestamp).toLocaleString('zh-CN')}
             </Typography>
           </Box>
         ),
@@ -198,7 +200,7 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
         key: 'acknowledge',
         label: i18n.t('admin.monitoring_alert_page.confirm_btn'),
         onClick: (row) => onAcknowledge(row.id),
-        show: (row) => row.status === 'pending',
+        show: (row) => row.status === 'active',
       },
       {
         key: 'resolve',
@@ -211,7 +213,7 @@ export const MonitoringAlertTable: React.FC<MonitoringAlertTableProps> = ({
         label: i18n.t('admin.monitoring_alert_page.upgrade'),
         color: 'error',
         onClick: (row) => onEscalate(row.id),
-        show: (row) => row.status !== 'escalated' && row.status !== 'resolved',
+        show: (row) => row.status !== 'resolved' && row.status !== 'suppressed',
       },
     ],
     [onAcknowledge, onResolve, onEscalate]
