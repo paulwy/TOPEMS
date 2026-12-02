@@ -59,6 +59,7 @@ pub mod mrp_suggestion_coverage;
 pub mod mrp_suggestion_order;
 pub mod mrp_suggestion_status;
 pub mod openapi;
+pub mod order_approval;
 pub mod order_delay;
 pub mod order_fulfillment;
 pub mod po_inbound;
@@ -186,6 +187,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inquiry_supplier::create_routes())
         .merge(inquiry_award::create_routes())
         .merge(award_readiness::create_routes())
+        .merge(order_approval::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())

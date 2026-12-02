@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { Ban, Clock, List, PackageCheck, Pencil, ShieldAlert } from 'lucide-react';
+import { Ban, Clock, List, PackageCheck, Pencil, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -19,6 +19,7 @@ import AllocationBatchDialog from '@/components/scm/AllocationBatchDialog';
 import OrderFulfillmentDialog from '@/components/scm/OrderFulfillmentDialog';
 import OrderDelayDialog from '@/components/scm/OrderDelayDialog';
 import DraftReadinessDialog from '@/components/scm/DraftReadinessDialog';
+import OrderApprovalDialog from '@/components/scm/OrderApprovalDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -144,6 +145,8 @@ export default function ScmPurchaseOrderPage() {
   const [terminateTarget, setTerminateTarget] = useState<PurchaseOrder | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [draftReadyOpen, setDraftReadyOpen] = useState(false);
+  // T139：待审批单的审批体检 + 批量审批
+  const [approvalOpen, setApprovalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
@@ -302,6 +305,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.draft_readiness.k0')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<ShieldCheck size={16} />}
+                onClick={() => setApprovalOpen(true)}
+              >
+                {i18n.t('scm.order_approval.k0')}
+              </Button>
               <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
                 {i18n.t('scm.allocation_batch.k0')}
               </Button>
@@ -330,6 +341,14 @@ export default function ScmPurchaseOrderPage() {
       <DraftReadinessDialog
         open={draftReadyOpen}
         onClose={() => setDraftReadyOpen(false)}
+      />
+
+      <OrderApprovalDialog
+        open={approvalOpen}
+        onClose={() => setApprovalOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_ORDERS });
+        }}
       />
 
       <PurchaseOrderItemsDialog
