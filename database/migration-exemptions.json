@@ -288,6 +288,17 @@
       ],
       "evidence": "dev _sqlx_migrations 首跑失败日志 new row violates row-level security policy for table core_permissions；补 set_config 后 apply-forward --anchor 20261202000900 --only 20261202000910 成功（1 条无失败），账本 max=20261202000910/1013 行；两码入库并授予 admin/superadmin/qms_manager 共 6 条绑定；validate.sh Errors 0 / Checksum errors 0 / Duplicate versions 0；gen-manifest --check 无漂移。",
       "approved": true
+    },
+    {
+      "id": "B20261203-120000-destructive-marker",
+      "date": "2026-12-03",
+      "committer": "paulwy",
+      "reason": "20261202120000 已在 dev 应用（账本 20261202120000），生产待投。为通过 prod 破坏性闸门（UPDATE 命中 0 行），在迁移内紧邻语句前补 destructive-gate 标记块（gate/kind/reason/owner/ticket/expires/max-rows/backup）。SQL 语义、执行计划与幂等性均未改变，仅新增注释行；checksums 同步。",
+      "files": [
+        "20261202120000_supplier_category_normalize_direct_material.sql"
+      ],
+      "evidence": "生产 topems_prod 核实 category='direct_material' 且 deleted_at is null 命中 0 行（mdm_suppliers 共 6 行，无该分类）；备份 /tmp/suppliers_6rows_20261203.dump（18949 字节）；check-destructive-sql.mjs --approve-ticket CHG-2026-1203-SUPPLIER-NORMALIZE PASS。",
+      "approved": true
     }
   ]
 }

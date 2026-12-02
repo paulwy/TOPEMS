@@ -14,6 +14,14 @@
 
 SET LOCAL app.rls_system = 'on';
 
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 供应商分类归一 direct_material 并入 raw_material，生产已于 2026-12-03 核实命中 0 行
+-- destructive-owner: paulwy
+-- destructive-ticket: CHG-2026-1203-SUPPLIER-NORMALIZE
+-- destructive-expires: 2026-12-31
+-- destructive-max-rows: 0
+-- destructive-backup: /tmp/suppliers_6rows_20261203.dump
 UPDATE master_data.mdm_suppliers
 SET category = 'raw_material',
     updated_at = NOW()
