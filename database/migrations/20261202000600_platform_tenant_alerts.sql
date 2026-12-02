@@ -20,6 +20,14 @@
 -- ============================================================================
 
 -- 1) 全局阈值回填为平台租户，并收紧为 NOT NULL
+-- destructive-gate: allow
+-- destructive-kind: UPDATE
+-- destructive-reason: 把 NULL 全局阈值的归属统一回填为平台租户（全零 UUID），消掉第三态，行数按生产实测声明
+-- destructive-owner: monitor
+-- destructive-ticket: MONITOR-PLATFORM-TENANT-20261202
+-- destructive-expires: 2027-01-15
+-- destructive-max-rows: 0
+-- destructive-backup: 窗口前 pg_dump -t public.monitor_thresholds（生产实测 0 行）
 UPDATE public.monitor_thresholds
    SET tenant_id = '00000000-0000-0000-0000-000000000000'
  WHERE tenant_id IS NULL;
