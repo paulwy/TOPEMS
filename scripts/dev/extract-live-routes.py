@@ -203,6 +203,31 @@ def _iter_route_methods(match, content: str):
         pos = close_after
 
 
+NEST_RE = re.compile(r'\.nest\(\s*"(?P<seg>[^"]+)"\s*,', re.MULTILINE)
+
+
+def _collect_nest_blocks(content: str) -> list[tuple[int, int, str]]:
+    """收集同文件内 `.nest("seg", <router>)` 的作用域：返回 (open_paren, end, seg)。
+
+    模块 router 常在同一文件里先 `.nest("/mdm-v66", Router::new()...route(...))` 再被 merge，
+    静态抽取只看 `.route()` 会丢掉 nest 层，产出 `/api/master-data/assets/{id}/tags 这种
+    线上 404 的假路径（真实是 `/api/master-data/mdm-v66/assets/{id}/tags`）。
+    """
+    blocks = []
+    for m in NEST_RE.finditer(content):
+        op = content.index("(", m.start())
+        end = _skip_balanced_call(content, op)
+        blocks.append((op, end, m.group("seg")))
+    return blocks
+
+
+def _nest_prefix_at(pos: int, blocks: list[tuple[int, int, str]]) -> str:
+    """返回包含 pos 的 nest 链拼接前缀，外层在前。"""
+    inside = [(op, seg) for op, end, seg in blocks if op < pos < end]
+    inside.sort(key=lambda x: x[0])
+    return "".join(seg.rstrip("/") for _, seg in inside)
+
+
 def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
     """从单个 Rust 文件抽取路由。"""
     crate = resolve_crate(filepath, repo_root)
@@ -218,6 +243,7 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
     # 审计 CSV 确实包含 tests 目录下的路由，所以不跳过
 
     results = []
+    nest_blocks = _collect_nest_blocks(content)
     for m in ROUTE_RE.finditer(content):
         path = m.group("path") if m.group("path") is not None else m.group("path_raw")
 
@@ -228,7 +254,10 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
         # 链式方法：.route("/x", get(a).post(b).put(c).delete(d))
         # ROUTE_RE 只匹配到第一个方法调用；其后紧跟的 `.<verb>(...)` 属于同一路由，
         # 必须逐个补抽，否则这些方法在 live 集合里凭空消失（openapi 侧会被判“文档多出”）。
-        full_path = compute_full_path(path, crate, os.path.relpath(filepath, repo_root))
+        nest_prefix = _nest_prefix_at(m.start(), nest_blocks)
+        full_path = compute_full_path(
+            nest_prefix + path, crate, os.path.relpath(filepath, repo_root)
+        )
         if not full_path:
             continue
         for method, handler in _iter_route_methods(m, content):

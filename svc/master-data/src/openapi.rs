@@ -457,7 +457,27 @@ fn _detailed_health() {}
         crate::openapi::_doc_uoms_id_get,
         crate::openapi::_doc_uoms_id_put,
         crate::openapi::_doc_uoms_id_delete,
-        crate::openapi::_doc_version_diff_get,),
+        crate::openapi::_doc_version_diff_get,
+        crate::openapi::_doc_bf_api_master_data_kg_v53_export_id_get,
+        crate::openapi::_doc_bf_api_master_data_kg_v53_similar_id_id2_get,
+        crate::openapi::_doc_bf_api_master_data_kg_v53_subgraph_id_id2_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v54_audit_log_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v54_audit_user_id_id2_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v54_permissions_resource_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v54_version_history_id_id2_id3_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v54_version_id_id2_id3_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v56_continuity_plans_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v56_dr_failover_history_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v56_recovery_points_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v57_graph_neighbors_id_id2_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v57_graph_subgraph_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v57_tags_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v60_lifecycle_policies_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v60_lineage_export_id_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v60_lineage_id_downstream_id2_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get,
+        crate::openapi::_doc_bf_api_master_data_mdm_v60_metadata_search_id_get,
+    ),
     tags(
         (name = "quality_v51", description = "数据质量闭环 + 自动修复 + AI 治理 API"),
         (name = "lineage_v52", description = "数据血缘 + 影响分析 API"),
@@ -479,6 +499,198 @@ fn _detailed_health() {}
     )
 )]
 pub struct MasterDataApiDoc;
+
+/// 文档用：GET /api/master-data/kg-v53/export/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/kg-v53/export/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/kg-v53/export/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_kg_v53_export_id_get() {}
+
+/// 文档用：GET /api/master-data/kg-v53/similar/{id}/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/kg-v53/similar/{id}/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/kg-v53/similar/{id}/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_kg_v53_similar_id_id2_get() {}
+
+/// 文档用：GET /api/master-data/kg-v53/subgraph/{id}/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/kg-v53/subgraph/{id}/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/kg-v53/subgraph/{id}/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_kg_v53_subgraph_id_id2_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v54/audit/log/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v54/audit/log/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v54/audit/log/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v54_audit_log_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v54/audit/user/{id}/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v54/audit/user/{id}/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v54/audit/user/{id}/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v54_audit_user_id_id2_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v54/permissions/resource/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v54/permissions/resource/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v54/permissions/resource/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v54_permissions_resource_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v54_version_history_id_id2_id3_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v54/version/{id}/{id2}/{id3}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v54/version/{id}/{id2}/{id3}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v54/version/{id}/{id2}/{id3}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v54_version_id_id2_id3_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v56/continuity/plans/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v56/continuity/plans/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v56/continuity/plans/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v56_continuity_plans_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v56/dr/failover/history/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v56/dr/failover/history/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v56/dr/failover/history/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v56_dr_failover_history_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v56/recovery/points/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v56/recovery/points/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v56/recovery/points/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v56_recovery_points_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v57/graph/neighbors/{id}/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v57/graph/neighbors/{id}/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v57/graph/neighbors/{id}/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v57_graph_neighbors_id_id2_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v57/graph/subgraph/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v57/graph/subgraph/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v57/graph/subgraph/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v57_graph_subgraph_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v57/tags/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v57/tags/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v57/tags/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v57_tags_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v60/lifecycle/policies/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v60/lifecycle/policies/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v60/lifecycle/policies/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v60_lifecycle_policies_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v60/lineage/export/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v60/lineage/export/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v60/lineage/export/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v60_lineage_export_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v60/lineage/{id}/downstream/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v60/lineage/{id}/downstream/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v60/lineage/{id}/downstream/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v60_lineage_id_downstream_id2_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v60/lineage/{id}/upstream/{id2}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v60/lineage/{id}/upstream/{id2}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v60/lineage/{id}/upstream/{id2}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v60/metadata/search/{id}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/master-data/mdm-v60/metadata/search/{id}",
+    tag = "Master Data",
+    responses((status = 200, description = "get /api/master-data/mdm-v60/metadata/search/{id}"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_bf_api_master_data_mdm_v60_metadata_search_id_get() {}
+
+
 
 /// 文档用：/api/master-data/ai/predict（POST）
 #[utoipa::path(

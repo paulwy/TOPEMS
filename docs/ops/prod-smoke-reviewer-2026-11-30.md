@@ -2457,3 +2457,94 @@ NEST_SEGMENTS = {
 
 1. **覆盖率数字下降不等于文档退步，可能是抽取器在纠错。** 这次 missing 从 888 掉到 684，靠的是修抽取器（−150）加补文档（−54）。若只看总数，会误以为缺口自己在消失。
 2. **`{id}` 尾段与列表路由成对出现时，优先怀疑 stub。** erp 的 `archived/{id}`、mes 的 `analytics/*/{id}`、hrm 的 `reports/*-summary/{tail}` 三者形态一致：列表有真 handler，带 id 的那条是 `contract_fallbacks::ok`。这类路径线上 405 存活，但业务上无意义，判定为「前端契约兜底，待上游支持」。
+
+## 39. 第三轮：nest 上下文解析与版本化路径补齐（2026-12-03）
+
+§38 修完三处错误后 missing 689。抽样发现 master-data 的 265 条 404 全是同一形态：
+`DELETE /api/master-data/assets/{id}/tags` 看着完全正常，线上却 404。
+
+根因在源码：
+
+```rust
+.nest(
+    "/mdm-v66",
+    Router::new()
+        .route("/assets/{id}/tags", post(...).delete(...))
+```
+
+`.nest()` 与 `.route()` 在同一个文件里，但抽取器只看 `.route()`，把 nest 段整个丢掉。实测
+`/api/master-data/mdm-v66/assets/{id}/tags` 返回 400 + `Allow: POST,DELETE`（400 是路径参数解析失败，路由本身存在）。
+
+### 39.1 加同文件 nest 作用域解析
+
+```python
+NEST_RE = re.compile(r'\.nest\(\s*"(?P<seg>[^"]+)"\s*,', re.MULTILINE)
+
+def _collect_nest_blocks(content):
+    blocks = []
+    for m in NEST_RE.finditer(content):
+        op = content.index("(", m.start())
+        blocks.append((op, _skip_balanced_call(content, op), m.group("seg")))
+    return blocks
+
+def _nest_prefix_at(pos, blocks):
+    inside = [(op, seg) for op, end, seg in blocks if op < pos < end]
+    inside.sort(key=lambda x: x[0])          # 外层在前
+    return "".join(seg.rstrip("/") for _, seg in inside)
+```
+
+跨文件的 nest（`routes/mod.rs` 里 `.nest("/flow", flow::flow_routes(state))`，路由体在 `routes/flow.rs`）仍需 §38 的
+`NEST_SEGMENTS` 硬编码，两套机制并存。
+
+修完后 missing **689 → 440**、extra **382 → 99**，总漂移 1071 → 539。**spec 依然一个字没动。**
+
+### 39.2 新暴露的 19 条版本化路径
+
+nest 修正后，master-data 的 `/mdm-vXX/*` 路径才第一次进入 live 集合。实测 20 条存活，其中 19 条是真缺口：
+
+| 段 | 条数 | 样例 |
+| --- | --- | --- |
+| kg-v53 | 3 | export/{id}、similar/{id}/{id}、subgraph/{id}/{id} |
+| mdm-v54 | 5 | audit/log/{id}、audit/user/{id}/{id}、permissions/resource/{id}、version/{id}/{id}/{id}、version/history/{id}/{id}/{id} |
+| mdm-v56 | 3 | continuity/plans/{id}、dr/failover/history/{id}、recovery/points/{id} |
+| mdm-v57 | 3 | graph/neighbors/{id}/{id}、graph/subgraph/{id}、tags/{id} |
+| mdm-v60 | 5 | lifecycle/policies/{id}、lineage/export/{id}、lineage/{id}/upstream|downstream/{id}、metadata/search/{id} |
+
+spec 里已有 208 条 `/mdm-vXX` 路径、14 条 `/kg-v53` 路径，说明版本化前缀是 master-data 的主流文档形态，这 19 条属于漏登记，直接补。
+
+第 20 条 `GET /api/master-data/internal/searchable-snapshot` 是内部端点，豁免。多参数路径按 utoipa 要求重命名为 `{id}/{id2}/{id3}`（同一 path 内参数名不能重复）。
+
+### 39.3 一次误判：把归一化 key 当真实路径
+
+清理「文档有、live 无」时，我把 extra 列表里的 `GET /api/core/monitor/analysis/nodes` 拿去探测，得到 404，判为幽灵路径并从 spec 删除、下调 floor。
+
+**这个判断是错的。** `check-openapi-coverage.cjs` 的 `normalizePath` 有一段历史别名折叠：
+
+```js
+const canonical = p.replace(/^\/api\/core\/(flow|iam)\//, '/api/core/');
+```
+
+spec 里真实是 `/api/core/flow/monitor/analysis/nodes`，归一化后才变成 `/api/core/monitor/analysis/nodes`。拿归一化 key 去发 HTTP 请求，路径本身就不存在——404 是必然的，与文档质量无关。
+
+已恢复 floor 到 4097 / 5582，并在 `spec-floor.json` 的 note 里留了记录。
+
+**教训：探测只能用 spec 里的原始 path，不能用覆盖率脚本归一化后的 key。** 两者差一个 `flow/iam` 前缀折叠。
+
+### 39.4 结果
+
+| 指标 | §38 后 | 本轮后 |
+| --- | --- | --- |
+| spec paths | 4078 | **4097** |
+| spec operations | 5563 | **5582** |
+| spec 体积 | 5,009,627 B | 5,021,307 B |
+| missing | 689 | **421** |
+| extra | 382 | **99** |
+| 总漂移 | 1071 | **520** |
+
+421 条 missing 的构成：311 条 404（源码写了 route 但运行时未挂载的真死代码）、64 条属既定豁免类别、46 条是方法不存在。
+
+### 39.5 剩余 311 条死路由值得单独立项
+
+这批路径在源码里能找到 `.route()`，线上稳定 404。它们不是文档问题，是**代码卫生问题**：子 router 写了但没 merge 进主 router，或者被后来的重构替换掉而遗留。
+
+建议单独做一次「死路由清理」：按文件聚合输出清单，逐个子 router 确认是否应该挂载——挂载就补 merge，不挂载就删代码。这次不做，因为它会改动路由表，超出文档收口的范围。

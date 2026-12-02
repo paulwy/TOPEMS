@@ -173452,6 +173452,424 @@
           }
         }
       }
+    },
+    "/api/master-data/kg-v53/export/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/kg-v53/export/{id}",
+        "operationId": "_doc_bf_api_master_data_kg_v53_export_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/kg-v53/export/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/kg-v53/similar/{id}/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/kg-v53/similar/{id}/{id2}",
+        "operationId": "_doc_bf_api_master_data_kg_v53_similar_id_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/kg-v53/similar/{id}/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/kg-v53/subgraph/{id}/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/kg-v53/subgraph/{id}/{id2}",
+        "operationId": "_doc_bf_api_master_data_kg_v53_subgraph_id_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/kg-v53/subgraph/{id}/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v54/audit/log/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v54/audit/log/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v54_audit_log_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v54/audit/log/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v54/audit/user/{id}/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v54/audit/user/{id}/{id2}",
+        "operationId": "_doc_bf_api_master_data_mdm_v54_audit_user_id_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v54/audit/user/{id}/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v54/permissions/resource/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v54/permissions/resource/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v54_permissions_resource_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v54/permissions/resource/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}",
+        "operationId": "_doc_bf_api_master_data_mdm_v54_version_history_id_id2_id3_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v54/version/history/{id}/{id2}/{id3}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v54/version/{id}/{id2}/{id3}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v54/version/{id}/{id2}/{id3}",
+        "operationId": "_doc_bf_api_master_data_mdm_v54_version_id_id2_id3_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v54/version/{id}/{id2}/{id3}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v56/continuity/plans/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v56/continuity/plans/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v56_continuity_plans_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v56/continuity/plans/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v56/dr/failover/history/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v56/dr/failover/history/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v56_dr_failover_history_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v56/dr/failover/history/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v56/recovery/points/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v56/recovery/points/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v56_recovery_points_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v56/recovery/points/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v57/graph/neighbors/{id}/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v57/graph/neighbors/{id}/{id2}",
+        "operationId": "_doc_bf_api_master_data_mdm_v57_graph_neighbors_id_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v57/graph/neighbors/{id}/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v57/graph/subgraph/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v57/graph/subgraph/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v57_graph_subgraph_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v57/graph/subgraph/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v57/tags/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v57/tags/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v57_tags_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v57/tags/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v60/lifecycle/policies/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v60/lifecycle/policies/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v60_lifecycle_policies_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v60/lifecycle/policies/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v60/lineage/export/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v60/lineage/export/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v60_lineage_export_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v60/lineage/export/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v60/lineage/{id}/downstream/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v60/lineage/{id}/downstream/{id2}",
+        "operationId": "_doc_bf_api_master_data_mdm_v60_lineage_id_downstream_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v60/lineage/{id}/downstream/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v60/lineage/{id}/upstream/{id2}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v60/lineage/{id}/upstream/{id2}",
+        "operationId": "_doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v60/lineage/{id}/upstream/{id2}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/master-data/mdm-v60/metadata/search/{id}": {
+      "get": {
+        "tags": [
+          "Master Data"
+        ],
+        "summary": "文档用：GET /api/master-data/mdm-v60/metadata/search/{id}",
+        "operationId": "_doc_bf_api_master_data_mdm_v60_metadata_search_id_get",
+        "responses": {
+          "200": {
+            "description": "get /api/master-data/mdm-v60/metadata/search/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
