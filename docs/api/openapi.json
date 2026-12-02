@@ -171195,6 +171195,354 @@
           }
         ]
       }
+    },
+    "/api/finance/audit-v52/alerts/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_audit_v52_alert_acknowledge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/finance/audit-v52/alerts/{id}/acknowledge"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v55/payments": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v55_payments",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/finance-v55/payments"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v57/anomaly/detect": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v57_anomaly_detect",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/finance-v57/anomaly/detect"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v58/forecast/scenario": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v58_forecast_scenario",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/finance-v58/forecast/scenario"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v58/forecast/scenarios": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v58_forecast_scenarios",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/finance-v58/forecast/scenarios"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v59/stress/scenario": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v59_stress_scenario",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/finance-v59/stress/scenario"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v59/stress/scenarios": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v59_stress_scenarios",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/finance-v59/stress/scenarios"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v60/alerts/active": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v60_alerts_active",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/finance-v60/alerts/active"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v60/decision/compare": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v60_decision_compare",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/finance-v60/decision/compare"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v60/decision/scenario": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v60_decision_scenario",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/finance-v60/decision/scenario"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/finance-v60/decision/scenarios": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v60_decision_scenarios",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/finance-v60/decision/scenarios"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/forecast-v53/budget/anomalies": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_v53_budget_anomalies",
+        "responses": {
+          "200": {
+            "description": "post /api/finance/forecast-v53/budget/anomalies"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/forecasting/alerts": {
+      "get": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_forecasting_alerts",
+        "responses": {
+          "200": {
+            "description": "get /api/finance/forecasting/alerts"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/forecasting/alerts/{alert_id}/acknowledge": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_forecasting_alert_acknowledge",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "description": "alert_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/finance/forecasting/alerts/{alert_id}/acknowledge"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/finance/forecasting/alerts/{alert_id}/resolve": {
+      "post": {
+        "tags": [
+          "Auto-Backfill"
+        ],
+        "operationId": "_doc_forecasting_alert_resolve",
+        "parameters": [
+          {
+            "name": "alert_id",
+            "in": "path",
+            "description": "alert_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/finance/forecasting/alerts/{alert_id}/resolve"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {

@@ -646,6 +646,21 @@ use crate::modules::*;
         crate::modules::settlement_center::handlers::reject_difference,
         crate::modules::risk_v54::acknowledge_alert_handler,
         crate::modules::settlement_center::handlers::get_statistics,
+        crate::openapi::_doc_audit_v52_alert_acknowledge,
+        crate::openapi::_doc_v55_payments,
+        crate::openapi::_doc_v57_anomaly_detect,
+        crate::openapi::_doc_v58_forecast_scenario,
+        crate::openapi::_doc_v58_forecast_scenarios,
+        crate::openapi::_doc_v59_stress_scenario,
+        crate::openapi::_doc_v59_stress_scenarios,
+        crate::openapi::_doc_v60_alerts_active,
+        crate::openapi::_doc_v60_decision_compare,
+        crate::openapi::_doc_v60_decision_scenario,
+        crate::openapi::_doc_v60_decision_scenarios,
+        crate::openapi::_doc_v53_budget_anomalies,
+        crate::openapi::_doc_forecasting_alerts,
+        crate::openapi::_doc_forecasting_alert_acknowledge,
+        crate::openapi::_doc_forecasting_alert_resolve,
 ),
     tags(
         (name = "Finance", description = "财务管理"),
@@ -682,6 +697,140 @@ use crate::modules::*;
     )
 )]
 pub struct ApiDoc;
+
+
+// ==================== 别名路径文档补齐（2026-12-02）====================
+// 这些路径与已登记 handler 共用同一实现（一条 handler 挂多条 route，注解只写了其中一条）。
+// 用影子函数补别名，不改动原 handler。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/audit-v52/alerts/{id}/acknowledge",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "post /api/finance/audit-v52/alerts/{id}/acknowledge"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_audit_v52_alert_acknowledge() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v55/payments",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v55/payments"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v55_payments() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v57/anomaly/detect",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v57/anomaly/detect"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v57_anomaly_detect() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v58/forecast/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v58/forecast/scenario"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v58_forecast_scenario() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v58/forecast/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v58/forecast/scenarios"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v58_forecast_scenarios() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v59/stress/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v59/stress/scenario"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v59_stress_scenario() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v59/stress/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v59/stress/scenarios"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v59_stress_scenarios() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/alerts/active",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/alerts/active"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v60_alerts_active() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/compare",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/compare"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v60_decision_compare() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/scenario",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/finance-v60/decision/scenario"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v60_decision_scenario() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/finance-v60/decision/scenarios",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/finance-v60/decision/scenarios"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v60_decision_scenarios() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/forecast-v53/budget/anomalies",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/forecast-v53/budget/anomalies"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_v53_budget_anomalies() {}
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/forecasting/alerts",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "get /api/finance/forecasting/alerts"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_forecasting_alerts() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/forecasting/alerts/{alert_id}/acknowledge",
+    tag = "Auto-Backfill",
+    params(
+        ("alert_id" = String, Path, description = "alert_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/acknowledge"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_forecasting_alert_acknowledge() {}
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/forecasting/alerts/{alert_id}/resolve",
+    tag = "Auto-Backfill",
+    params(
+        ("alert_id" = String, Path, description = "alert_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/forecasting/alerts/{alert_id}/resolve"), (status = 500, description = "服务内部错误")),
+)]
+fn _doc_forecasting_alert_resolve() {}
 
 #[cfg(test)]
 mod openapi_ratchet_tests {

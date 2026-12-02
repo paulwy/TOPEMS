@@ -2152,3 +2152,141 @@ b43：构建 5m44s，二进制 328,254,784 B，备份 `bak-20261202-2206`，22:0
 | erp | 注解路径缺前缀 + 未登记 | 补前缀 + 登记 41 + 9 影子函数 + 5 豁免 |
 
 共同前提只有一条：**先实测，再动手**。mobile 那 18 条如果按静态报告直接改注解，就是一次 18 条的文档删除事故。
+
+---
+
+## 33. master-data 域补文档（29 条）
+
+### 33.1 版本化路径与扁平路径双挂
+
+29 条逐条 OPTIONS **全部 405 存活**。但 spec 里 master-data 已有 241 条，其中大量带版本段（`mdm-v54`、`mdm-v55`、`quality-v51`、`kg-v53`、`dict`），与清单里的扁平路径（`/api/master-data/dashboard/recent`）字面对不上。
+
+根因在 `svc/master-data/src/modules/mod.rs`：一整套「v74 扁平契约补齐」把真实路由**直接挂根路径**，handler 就近复用版本化 handler。所以同一个函数挂两条路径（版本化 + 扁平），与客户端的 path 命名习惯对齐。
+
+性质与 mobile/erp 的别名完全相同 → **不改注解，补扁平别名**。
+
+### 33.2 兜底壳与真实 handler 并存
+
+29 条里有几处路径同时挂了 `contract_fallbacks`（`list` / `array` / `ok` 返回空数据或 `{success:true}`），初看像假端点。逐条对源码后确认这些路径另有真实 handler：
+
+| 路径 | 真实 handler |
+| --- | --- |
+| `/dashboard/recent` | `master_plugin::list_recent_activities` |
+| `/lineage/refresh` | `lineage_v52::refresh_lineage` |
+| `/recovery/points/{id}` | `disaster_v56::get_recovery_point` |
+| `/lifecycle/policies/{id}` | `metadata_v60::get_policy` |
+
+兜底只在真实 handler 之前垫一层，不是唯一实现。因此**全部按真实端点补文档**，不豁免。
+
+### 33.3 结果
+
+```
+spec  3945 → 3974 paths / 5401 → 5433 ops（+29 / +32）
+形态  32 个影子函数覆盖 29 条路径，tag MasterData
+实测  3974 全 ok，零未注册
+门禁  floor 3974/5433；coverage PASS；superset OK
+基线  missing 1001 → 969
+```
+
+b44：二进制 328,279,520 B，备份 `bak-20261202-2235`，22:35 上线，health 200；线上 spec 4,929,712 B / 3974 paths 与仓库一致；全量探测 3974 全 ok。
+
+---
+
+## 34. gis 域补文档（26 条 + 1 条 WS 豁免）
+
+### 34.1 清单里混了一个 WebSocket
+
+27 条里 26 条 OPTIONS 405 存活，`/api/gis/ws/gis/map` 单独判定：源码 `svc/gis/src/modules/websocket.rs` 路由是 `/ws/gis/map`，而 `/ws/gis` 已有注解，说明这是同一 upgrade 端点的重复探测。**豁免**——OpenAPI 描述不了 WS 升级语义。
+
+剩余 26 条全部在 `svc/gis/src/embedded.rs`（单文件挂载）。参数名从源码取：`{id}`、`{device_code}`、`{layer_id}`。
+
+### 34.2 一次写入彻底没执行
+
+中途本机执行环境掉线约 4 分钟。恢复后没有盲目重放，而是先核验：文件干净、`_doc_` 计数为 0 —— 那次写入**完全没生效**。随后按同一批内容重做，成功。
+
+> 教训：跨环境/掉线场景下，写操作的结果永远先核验再重试，不能假设「发了就是做了」。
+
+### 34.3 结果
+
+```
+spec  3974 → 4000 paths / 5433 → 5462 ops（+26 / +29）
+形态  29 个影子函数覆盖 26 条，flat path + 生成器自动加 /api/gis 前缀
+实测  4000 全 ok，零未注册
+门禁  floor 4000/5462；coverage PASS；superset OK
+基线  missing 969 → 943
+```
+
+b45：构建期间生产机整体掉线一次（详见 §34.4），恢复后重建耗时约 9 分钟，二进制 328,300,240 B，备份 `bak-20261202-2302`，23:02 上线，health 200；线上 spec 4,953,871 B / 4000 paths 与仓库**逐字节一致**；全量探测 5462 操作全 ok、零未注册。
+
+### 34.4 生产机整机崩溃与恢复
+
+b45 首次构建期间（22:44–22:49）生产机整体失联：SSH 先 `Connection closed by remote host`、后 `Connection refused`，ping 不通，公网 `www.topmap.net/api/core/health` 返回 **530**（Cloudflare 回源失败），`nc` 探 22 端口关闭。此前该机 load 已达 50–112（编译 + 定时任务叠加），判定为资源耗尽型崩溃/重启。
+
+处置过程：
+
+1. 本机 ARP 表一度 `xingzhaidemini.lan (192.168.110.61) at (incomplete)`。用 254 个并发 ping 扫网段后 ARP 恢复（`d0:11:e5:cc:86:b7`），确认是网卡休眠/ARP 老化，不是换 IP。
+2. 机器自行重启（uptime 31s，load 112），约 2 分钟后 LaunchAgent `com.topems.server` 把服务拉起，health 200。等 load 从 112 降到 10.69 才重建，并改用 `-j 6` 限制并行。
+3. 重启清空 `/tmp`：`token-local.txt`、`probe-local.cjs`、`spec-*.json`、`routes-*.json` 全部消失。重新登录取 token（566 B）scp 回去；探测脚本重写并落到本机 `~/topems-probe.cjs` 稳定位置，不再只留 `/tmp`。
+
+**遗留风险**：单机 10 核跑 release 构建 + 定时任务，load 峰值 112 已越过安全边界。后续构建前必须先看 `uptime`，并固定 `-j 6`。
+
+---
+
+## 35. mes 域（1 条真实缺口 + 17 条兜底豁免）
+
+### 35.1 18 条里只有 1 条是能力
+
+| 类别 | 条数 | 依据 |
+| --- | --- | --- |
+| 真实缺口 | 1（2 操作） | `/production/orders` |
+| 契约兜底豁免 | 17 | 模板带可选路径段 |
+
+`/api/mes/production/orders`（GET + POST）在 `svc/mes/src/modules/production_order.rs:53` 有明确注释：
+
+> v1.85 别名路由：mobile MesApi 契约路径为 /production/orders，MES 权威路径为 /orders，补别名兼容层对齐契约（后续契约统一时收敛）
+
+handler `list_production_orders` / `create_production_orders` 已有指向 `/orders` 的注解，所以只需补别名。
+
+17 条 `{_id}` 形态（`/analytics/capacity-utilization/{_id}` 等）在 `svc/mes/src/modules/analytics.rs` 等处的注释写明「前端契约兜底：模板带可选路径段 `{id}`，实际无路径参数 — 待上游支持」。它们与真实路径挂同一 handler，写成文档等于承认一个不存在的路径参数，**豁免**。
+
+### 35.2 结果
+
+```
+spec  4000 → 4001 paths / 5462 → 5464 ops（+1 / +2）
+形态  2 个影子函数 _doc_production_orders_get / _post，tag MES
+门禁  floor 4001/5464；coverage PASS；superset OK
+基线  missing 943 → 938
+```
+
+b46：见下节部署数据。
+
+---
+
+## 36. 六域收口总账
+
+| 域 | 缺口 | 豁免 | 补入 | 版本 | 累计 paths/ops |
+| --- | --- | --- | --- | --- | --- |
+| mobile | 65 | 0 | 65 | b41 | 3859 / 5281 |
+| core | 52 | 4（文档端点） | 48 | b42 | 3907 / 5350 |
+| erp | 43 | 5（假端点） | 38 | b43 | 3945 / 5401 |
+| master-data | 29 | 0 | 29 | b44 | 3974 / 5433 |
+| gis | 27 | 1（WS） | 26 | b45 | 4000 / 5462 |
+| mes | 18 | 17（可选段） | 1 | b46 | 4001 / 5464 |
+
+覆盖率基线 missing：1198 → 938（−260），extra 恒 494。
+
+### 36.1 判定规则（可复用）
+
+一条路径要不要写进文档，只看它是不是**真实业务能力**：
+
+1. **注解 path 与路由表不符 + 实测 405** → 是别名，补不是改。
+2. **实测 404** → 才可能是坏注解（§28 那 5 条 erp `*-handler`）。
+3. **注释自称「契约兜底 / 待上游支持 / 多探了一段」** → 豁免，但要写清原因。
+4. **WebSocket upgrade 端点** → 豁免，OpenAPI 描述不了。
+5. **文档端点自身**（docs/openapi.json/swagger） → 豁免。
+
+### 36.2 剩余待甄别
+
+`scripts/ci/check-openapi-coverage.cjs` 的 938 条 missing 仍含大量静态假阳性（§29 已证 815 条 404 是抽取器造出来的）。按域剩余字面数：finance 15、hrm 8、ai 6、lims 6、crm 5、portal 5、ehs 4、dashboard 3、scm 2、communication / monitor / plugins / qms / canary / server / subscriptions 各 1。
+
+下一轮仍按同一节奏：逐域 OPTIONS 实测 → 分「真缺口 / 别名 / 兜底 / WS / 文档端点」→ 只补真缺口和别名。

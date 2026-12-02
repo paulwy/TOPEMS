@@ -22,19 +22,26 @@
 | mobile | 65 | 65 | 0 | 58 注解 + 19 别名影子函数，b41 上线 |
 | core | 52 | 48 | 0 | 4 条文档端点（/core/docs、/core/swagger）豁免，b42 上线 |
 | erp | 43 | 38 | 0 | 5 条 `get(stub)` 冒烟误报兜底豁免，b43 上线 |
-| master-data | 29 | 0 | 29 | 下一批 |
-| gis | 27 | 0 | 27 | |
-| mes | 18 | 0 | 18 | |
-| finance | 15 | 0 | 15 | |
+| master-data | 29 | 29 | 0 | 32 个影子函数补扁平契约别名，b44 上线 |
+| gis | 27 | 26 | 0 | 1 条 WebSocket upgrade 豁免，b45 上线 |
+| mes | 18 | 1 | 0 | 17 条「模板带可选段」兜底豁免，b46 上线 |
+| finance | 15 | 0 | 15 | 下一批 |
 | 其他 | 46 | 0 | 46 | hrm 8、ai 6、lims 6、crm 5、portal 5 等 |
 
-累计补齐 151 条，剩余 144 条。
+累计补齐 195 条，剩余 61 条（其中 master-data/gis/mes 的豁免共 23 条已在括号内标注）。
 
 erp 的 5 条豁免说明：`svc/erp/src/modules/mod.rs` 的 `smoke_false_positive_stub_routes()` 为
 `/db/changes/{id}`、`/master-data-refs/archived/{id}`、`/master-data-refs/pending-destruction/{id}`、
 `/vehicles/{id}/requests/{rid}`、`/system/dict-types/{id}/items/{item_id}` 注册了空数据兜底，
 注释明确写「真实端点（无多余段）均已 200，这些多探路径注册空数据兜底，避免误报裸 404」。
 它们不是业务端点，写进契约会污染文档，故豁免。
+
+mes 的 17 条豁免说明：`/analytics/capacity-utilization/{_id}`、`/analytics/kanban/{_id}`、
+`/traceability/...` 等形态，源码注释写明「前端契约兜底：模板带可选路径段 `{id}`，实际无路径参数 — 待上游支持」，
+与真实路径挂同一 handler。写成文档等于承认一个不存在的路径参数，故豁免。
+唯一真实缺口 `/production/orders` 是 v1.85 mobile 契约别名（权威 `/orders`），已补入。
+
+gis 的 1 条豁免：`/api/gis/ws/gis/map` 是 WebSocket upgrade 端点，OpenAPI 描述不了升级语义。
 
 ## 待补业务端点（295 条，按域）
 
