@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 975
-    ledger_rows_14digit: 961
+    ledger_rows: 996
+    ledger_rows_14digit: 982
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000065"
+    anchor: "20261202000200"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -50,6 +50,10 @@ ledger_evidence:
       975 行 / max 20261202000055 / failed 0 / 14 位 961 / 旧 3 位 14
       20261202000056（T89 交期延误催办表，原号 20261201200000 插队改号）应用后复核：
       976 行 / max 20261202000056 / failed 0 / 14 位 962 / 旧 3 位 14
+      2026-12-02 18:04 apply-forward 窗口（--only 20261202000072,073,100,101,200；--defer 20261202000300,20261202000400）应用后复核：
+      996 行 / max 20261202000200 / failed 0 / 14 位 982 / 旧 3 位 14；
+      本窗口新建 doc.document_shares / doc.document_checkouts（RLS 开启 + FORCE + topems_app 四授权已核），
+      B-07 演示数据清退生效（HT-DEMO-T56 合同与 3 张 PO-INB-T57 采购单已删）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1223,8 +1227,8 @@ pending_forward_patches:
     note: "2026-12-02 新增：T146 monitor 规则体系落地（rules CRUD / scheduled-trigger / escalation / routing / templates / suppression / advanced），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
   - version: "20261202000200"
     file: "database/migrations/20261202000200_core_doc_shares_checkouts.sql"
-    status: to_apply
-    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T145 文档协作前向补丁待 apply-forward"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
     effect: "新建 doc.document_shares（文档共享关系）+ doc.document_checkouts（文档签出登记），各带 RLS 租户隔离策略与索引；支撑 GET /api/core/doc/documents/shared-with-me 与 /documents/my-checkouts"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
     note: "2026-12-02 补登记：T145 契约缺口补齐（doc 共享/签出一对读端点需真实数据模型），status to_apply（本地 dev 库已手工应用验证，生产待 apply-forward）"
@@ -3968,29 +3972,29 @@ pending_forward_patches:
     note: "2026-12-02 补登记：T130 并行带入迁移，manifest 漏登；本次按 gen-manifest.sh --check 漂移补录，status to_apply（未应用）"
   - version: "20261202000072"
     file: "database/migrations/20261202000072_scm_declared_permission_codes.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261202000065）"
-    effect: "待人工补写：说明本迁移建/改了什么"
-    destructive_scan: "待人工补写：确认无 DELETE/UPDATE/TRUNCATE/DROP TABLE"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
+    effect: "SCM 细码一次性入 core_permissions（55 条 scm:* 声明码，INSERT 幂等）+ 按角色批量写 core_role_permissions；消除 utoipa 宣告码与 core_permissions 长期不一致"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP；仅 INSERT INTO core_permissions / core_role_permissions（幂等）"
     note: "regen-assets 自动补登 2026-12-02；effect/destructive_scan 需人工补齐后再 apply-forward"
   - version: "20261202000073"
     file: "database/migrations/20261202000073_core_dict_types_tenant_scoped_unique.sql"
-    status: to_apply
-    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；本地工作区未跟踪，随种子收敛批次待 apply-forward"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
     effect: "core_dict_types 唯一键由 code 全局唯一放宽为 (tenant_id, code) 租户内唯一：删除 code 单列唯一约束（存在则删，幂等跳过）+ 建唯一索引 ux_core_dict_types_tenant_code(tenant_id, code) + 保留普通索引 idx_core_dict_types_code；支持多租户自建同 code 字典，RLS 仍按 tenant 过滤可见性；配套回滚 database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 DROP CONSTRAINT（唯一约束）+ CREATE UNIQUE INDEX / CREATE INDEX IF NOT EXISTS；只放宽约束，不删除数据"
     note: "2026-12-02 登记：工作区草案原版本号 20261201210000；首次顺延至 72 后与远端 main 合入的 20261202000072_scm_declared_permission_codes.sql 撞号，再次避让改号至 73；与 B-07 purge 20261202000100 错开。Rust 写入点仍用 ON CONFLICT (code) 的冲突项见 seed-governance-decisions-2026-12-01.md D1，待种子批次一并收敛"
   - version: "20261202000100"
     file: "database/migrations/20261202000100_scm_purge_demo_seed_data.sql"
-    status: to_apply
-    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；本地工作区未跟踪，随 B-07 演示数据清退批次待 apply-forward"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
     effect: "生产库清退 6 批前向演示种子（合同 HT-DEMO-T56 / 采购单 PO-INB-T57-001..003、PO-DEMO-T60 / 预约 DA-DEMO-T60 / 库存快照与流水 / 供应商报价 SP-Q-T63-01/02）：先断挂接（contract_id 置空）→ 子表 → 父表按精确 UUID/单号/日期指纹删除；非生产库 RAISE NOTICE 跳过，保留演示数据供联调截图"
     destructive_scan: "含 DELETE（合同明细/合同头/预约/入库快照/订单明细/采购单/库存快照/流水/报价），全部带生产守卫 current_database() ~* '(prod|production)'，非生产直接 RETURN；指纹精确（UUID/单号/日期/租户），幂等可重放；不 DROP TABLE/TRUNCATE"
     note: "2026-12-02 登记：B-07 配套清退迁移；不改动 6 条已应用演示迁移本身（避免触发 sqlx checksum 失败）。生产库名是否命中守卫需在预发/生产 SELECT current_database() 核对"
   - version: "20261202000101"
     file: "database/migrations/20261202000101_scm_purchase_anomalies_menu.sql"
-    status: to_apply
-    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261202000065）"
+    status: applied
+    ledger_evidence: "2026-12-02 18:04 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，max 前移至该版本）；本窗口 --only 072/073/100/101/200，--defer 300/400"
     effect: "补登 T144 采购异常总览菜单：global 行插入 core_menus（挂 scm_business 组，path /scm/purchase-anomalies，权限 scm:purchase_order:read，icon ShieldAlert，sort_order 7），NOT EXISTS 幂等"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅幂等 INSERT（NOT EXISTS 守卫，可重复执行）"
     note: "2026-12-02 补登：T144 前端页面/后端端点已入库而 DB 菜单种子漏登；dev 事务内空跑 INSERT 0 1、二次 0 0 幂等、回滚无残留，effect/destructive_scan 已人工补齐"
