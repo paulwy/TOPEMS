@@ -201,7 +201,7 @@ const IM_STUB_DELETE: &[&str] = &[
 ];
 
 // ===== 邮件子域兜底路径 =====
-const MAIL_STUB_GET: &[&str] = &["/health"];
+const MAIL_STUB_GET: &[&str] = &[];
 
 /// 真实 Communication 模块：持有完整业务路由
 pub struct CommunicationRealModule {
@@ -557,6 +557,7 @@ impl CommunicationRealModule {
         // ===== 邮件子路由（前端 base /api/communication/mail） =====
         let mail_router = {
             let mut r = Router::new()
+                .route("/health", get(mail::mail_health))
                 .route("/emails", get(mail::list_emails).post(mail::send_email))
                 // 前端 api/mail 调 DELETE /emails/{id} 与 POST /emails/resend，
                 // handler 早已实现（delete_email / resend_emails），此前只是没挂路由 → 405
