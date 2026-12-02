@@ -129,6 +129,79 @@ function runScan() {
     }
   }
 
+  /**
+   * 采集「位置决定语义」的状态字面量。只认三种高置信形态，不做「函数体内所有字符串」的宽采集：
+   *   1) 状态枚举的 as_str/from_str 映射：impl 名含 Status，行形如 `Self::X => "active"`；
+   *   2) 状态判定函数的纯返回字面量：fn 名含 status 且返回 String/&'static str，行形如 `"warning".to_string()`；
+   *   3) 状态 match 分支：match 目标含 status，分支行形如 `"warning" => ...`。
+   * 刻意不认 State（AgentState/state 变量是数据载体，会带出 "user"/"hi" 这类误报），也跳过 test_ 前缀函数。
+   */
+  function scanRustContexts(file, svc, text, seen) {
+    const lines = text.split('\n');
+    let inStatusImpl = false;
+    let statusFnRet = false; // 当前 fn 是否「状态函数且返回字符串」
+    let implDepthClosed = false;
+
+    const BARE_RETURN = /^\s*(?:\{|return\s+)?\s*"([a-z][a-z0-9_]*)"(?:\.to_string\(\)|\.to_owned\(\)|\.into\(\))?;?\s*\}?\s*$/;
+    const ARM = /^\s*(?:Self::[A-Za-z0-9_]+|_)\s*=>\s*"([a-z][a-z0-9_]*)"/;
+    const ARM_LEFT = /^\s*"([a-z][a-z0-9_]*)"\s*=>/;
+
+    for (let i = 0; i < lines.length; i++) {
+      const no = i + 1;
+      const raw = lines[i];
+      const code = raw.replace(/\/\/.*$/, '');
+      if (/^\s*(\/\/|\*|#)/.test(raw)) continue;
+
+      if (/^\s*impl(?:<[^>]*>)?\s+([A-Za-z0-9_]+)/.test(code)) {
+        inStatusImpl = /status/i.test(RegExp.$1) && !/^state/i.test(RegExp.$1);
+        implDepthClosed = false;
+      } else if (/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:const\s+)?fn\s+([A-Za-z0-9_]+)/.test(code)) {
+        const name = RegExp.$1;
+        const isTest = /^test_/.test(name) || /_test$/.test(name);
+        statusFnRet = !isTest && /status/i.test(name) && /->\s*(?:String|&'?\s*static\s+str|&str)/.test(code);
+      } else if (/^\s{0,4}\}/.test(code)) {
+        if (/^\}/.test(code)) inStatusImpl = false;
+        statusFnRet = false;
+      }
+
+      let value = null;
+      const armM = ARM.exec(code);
+      if (armM) {
+        let subjectHasStatus = false;
+        for (let k = i; k >= Math.max(0, i - 8); k--) {
+          const mM = /\bmatch\s+(.+?)\s*\{/.exec(lines[k]);
+          if (mM) {
+            subjectHasStatus = /status/i.test(mM[1]);
+            break;
+          }
+        }
+        if (subjectHasStatus || inStatusImpl) value = armM[1];
+      }
+      if (value === null) {
+        const leftM = ARM_LEFT.exec(code);
+        if (leftM) {
+          for (let k = i; k >= Math.max(0, i - 8); k--) {
+            const mM = /\bmatch\s+(.+?)\s*\{/.exec(lines[k]);
+            if (mM) {
+              if (/status/i.test(mM[1])) value = leftM[1];
+              break;
+            }
+          }
+        }
+      }
+      if (value === null && statusFnRet) {
+        const retM = BARE_RETURN.exec(code);
+        if (retM) value = retM[1];
+      }
+      if (value === null) continue;
+
+      const key = `${no}|${value}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      record(be, svc, value, `${path.relative(ROOT, file)}:${no}`);
+    }
+  }
+
   const webFiles = walk(path.join(ROOT, 'apps/web/src'), []);
   scan(webFiles, FE_PATTERNS, fe, 'fe');
 
@@ -148,14 +221,19 @@ function runScan() {
       const rel = path.relative(svcRoot, file).split(path.sep);
       const svc = rel[0];
       const text = fs.readFileSync(file, 'utf8');
+      const seen = new Set();
       for (const re of BE_PATTERNS) {
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(text)) !== null) {
           const line = text.slice(0, m.index).split('\n').length;
+          const key = `${line}|${m[1]}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
           record(be, svc, m[1], `${path.relative(ROOT, file)}:${line}`);
         }
       }
+      scanRustContexts(file, svc, text, seen);
     }
   }
 }
@@ -186,6 +264,32 @@ if (args.includes('--selftest')) {
     );
     write('apps/web/src/components/orders/List.test.tsx', "if (x.status === 'test_only') {}\n");
     write('svc/wms/src/lib.rs', 'let status = "receiving";\n');
+    write(
+      'svc/monitor/src/slo.rs',
+      [
+        'fn compute_status(x: f64) -> String {',
+        '    if x > 0.9 {',
+        '        "healthy".to_string()',
+        '    } else {',
+        '        "warning".to_string()',
+        '    }',
+        '}',
+        "pub fn slo_status_from_compliance(x: f64) -> &'static str {",
+        '    if x > 0.9 {',
+        '        "healthy"',
+        '    } else {',
+        '        "warning"',
+        '    }',
+        '}',
+        'fn tally(s: &str) {',
+        '    match s.status.as_str() {',
+        '        "healthy" => {}',
+        '        "warning" => {}',
+        '    }',
+        '}',
+        'fn unrelated() -> String { "not_a_status_literal".to_string() }',
+      ].join('\n') + '\n'
+    );
 
     ROOT = tmp;
     fe.clear();
@@ -195,9 +299,11 @@ if (args.includes('--selftest')) {
 
     const feVals = [...(fe.get('orders') || new Map()).keys()].sort().join(',');
     const beVals = [...(be.get('wms') || new Map()).keys()].sort().join(',');
+    const monVals = [...(be.get('monitor') || new Map()).keys()].sort().join(',');
     if (feVals !== 'pending,picking') bad.push(`前端值集期望 pending,picking，实际 ${feVals || '(空)'}`);
     if (beVals !== 'receiving') bad.push(`后端值集期望 receiving，实际 ${beVals || '(空)'}`);
-    for (const banned of ['commented_out', 'not_a_status', 'test_only', 'string']) {
+    if (monVals !== 'healthy,warning') bad.push(`后端 status 语境值集期望 healthy,warning，实际 ${monVals || '(空)'}`);
+    for (const banned of ['commented_out', 'not_a_status', 'test_only', 'string', 'not_a_status_literal']) {
       const hit = [...fe.values()].some((m) => m.has(banned)) || [...be.values()].some((m) => m.has(banned));
       if (hit) bad.push(`不该入词表的值被收录：${banned}`);
     }
