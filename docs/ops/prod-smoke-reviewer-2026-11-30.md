@@ -1499,3 +1499,37 @@ location /api-docs {
 ```
 
 注意两点：① `/api-docs/openapi.json` 后端要求认证，公网开放后未登录访问仍是 401，不会裸奔；② `/api-docs`（Redoc 页）是纯 HTML，公网开放即公开可读。
+
+### 24.7 修正 §24.6：文档页一直可用，坑在回源端口
+
+§24.6 判断「文档页从公网一直不可达」是错的，实测推翻：
+
+| 路径 | 公网 | 内容 |
+| --- | --- | --- |
+| `GET /api/docs` | **200** 一直可用 | Swagger UI（954 B 内嵌页），`url: '/api/openapi.json'` |
+| `GET /api/openapi.json` | 200 | 全量 spec，3752 paths / 4.72 MB |
+| `GET /api-docs` | 200 但内容是前端 index.html（7204 B） | 被 SPA fallback 吞 |
+
+也就是说文档体系本来就是通的，只是入口叫 `/api/docs`；`/api-docs`（带横线）是个从来没人维护的歧义路径。
+
+**为什么在 ssl.conf 加规则不生效**：先在本机 `--resolve` 直连 443 测出 301、公网仍 200，两边结果矛盾。查 access.log 与响应头后确认：**Cloudflare 回源走的是 80 端口**（`topems.conf`），不是 443（`topems-ssl.conf`）。本机 80 端口 `/api-docs` 实测 200 + 7204 B，与公网完全一致——即公网请求命中的是 80 那份配置，而我第一次只改了 443 那份。
+
+**处置**：`topems.conf` 与 `topems-ssl.conf` 同步补两条别名，并用 `absolute_redirect off` 让 Location 保持相对（否则 nginx 按回源的 http scheme 生成 `http://` 绝对地址，浏览器要多跳一次 http→https）：
+
+```nginx
+location = /api-docs { absolute_redirect off; return 301 /api/docs; }
+location = /api-docs/openapi.json { absolute_redirect off; return 301 /api/openapi.json; }
+```
+
+实测（公网）：
+
+```
+/api-docs                 → 301 → https://www.topmap.net/api/docs
+/api-docs/openapi.json    → 301 → https://www.topmap.net/api/openapi.json
+跟随跳转                   → 200，4,721,600 B，3752 paths
+/api/docs                 → 200（Swagger UI）
+```
+
+配置备份：`topems.conf.bak-*`、`topems-ssl.conf.bak-*`。
+
+**此事的教训**：这台机器上 443 与 80 是两套并行配置，而外部入口由 Cloudflare 决定走哪个端口。只改一边会出现「本机测通、公网没变」的假象 —— 以后所有 nginx 变更必须两边同步，并以公网实测为准。
