@@ -231,8 +231,8 @@ pub struct ImMessageEventPayload {
 
 - [✅] `ImMessageEvent(op=sent)` 入 Stream，房间/消息字段齐全，缺租户被拒。生产端 `send_message` 提交后发布、桥接缺租户/合法 room_id 拒收已有单测；本机联调实测 Stream 出现 `op=sent` 条目且成员侧收到 `im_message` 帧。
 - [✅] 成员可订阅 `im:room:{id}`，非成员拒订（4003）；仅订阅该房间的在线连接收到 `im_message`，跨租户/非成员不收。网关鉴权钩子（HTTP 回调 + 60s 缓存，故障保守拒订）与解析/隔离单测就位；本机联调实测 A/B 成员订阅成功、C 非成员 4003 拒订、B 实时收到 A 的 sent 帧。
-- [🟡] 前端单例一条连接；进/出房订阅同步，当前房间实时追加、按 `message_id` 去重、自己消息不回环重复。`useImWebSocket` 复用 `webSocketService`、订阅生命周期/幂等合并/回环去重已落地，typecheck/eslint/通知组件测试绿；双标签/双账号真实去重待浏览器侧实跑。
-- [✅] 断线重连后订阅重建 + 消息补齐；WS 断开时低频拉取兜底生效，常态无 15s 消息轮询。重连补偿拉基线、断连回退 15s 轮询已落地；本机联调实测 B 断开重连后重订成功，REST 拉历史基线命中此前消息（前端断连回退轮询路径待浏览器侧复核）。
+- [🟡] 前端单例一条连接；进/出房订阅同步，当前房间实时追加、按 `message_id` 去重、自己消息不回环重复。`useImWebSocket` 复用 `webSocketService`、订阅生命周期/幂等合并/回环去重已落地，typecheck/eslint/通知组件测试绿；静态复核确认切房退订旧频道、订阅新频道，非当前房间帧只刷新房间列表不并入消息流；双标签/双账号真实去重仍待浏览器侧实跑。
+- [✅] 断线重连后订阅重建 + 消息补齐；WS 断开时低频拉取兜底生效，常态无 15s 消息轮询。重连补偿拉基线、断连回退 15s 轮询已落地；本机联调实测 B 断开重连后重订成功，REST 拉历史基线命中此前消息；前端断连轮询回退路径经静态复核确认（在线撤轮询、`isConnected=false` 回退 15s），真实浏览器断连边沿表现待真机。
 - [✅] 已读回执（`op=read`）回写成员表 `last_read_at` 并广播到房间频道；前端进入/切换房间上报已读。**⬜** 未读计数扣减、未读角标、事件增量累加与基线拉取归二期（见 §八）。
 - [✅] typecheck / 前端相关 vitest / 后端单测 / 既有门禁本轮跑绿：communication/unified-core `cargo check`+clippy(`-D warnings`)+fmt 0 告警；web typecheck/eslint 0 错误、通知组件 21 测试通过、i18n/vocab/manifest 门禁 PASS。既有基线红（openapi 通知/mail 路径断言、service-map 漂移、contract-gate/perm-matrix 缺口）非本轮引入，未在本期收口。
 
