@@ -1464,7 +1464,7 @@ mod tests {
         // 重序列化，必须逐字节还原同一原文（依赖 serde_json preserve_order 保留键序），
         // 否则 HMAC 原文漂移，订阅帧被 -32001 拒订。
         use topems_shared_auth::auth::{sign_message, verify_message_signature};
-        let secret = "e2e-preserve-order-secret-0123456789";
+        let secret = "test-secret-0123456789abcdef0123456789abcdef";
 
         // 与前端 sendJsonRpc 同构：插入序 jsonrpc, id, method, params。
         let frame = json!({

@@ -94,6 +94,8 @@ paths = [
 regexes = [
   '''test-jwt-secret-key-for-testing-only-32chars''',
   '''e2e-jwt-secret-key-for-testing-only-32chars''',
+  # IM WS 签名往返单测的本地占位 HMAC secret（测试桩，非真实密钥）
+  '''e2e-preserve-order-secret''',
   '''topems_e2e_secret''',
   '''topems_test_secret''',
   # 本地开发默认口令基线（文档/docker-compose/脚本示例，非生产密钥）
