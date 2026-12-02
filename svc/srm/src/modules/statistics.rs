@@ -4,6 +4,7 @@ use std::sync::Arc;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
+use topems_shared_db::{metric_count, metric_f64, metric_rows};
 
 use crate::models::Supplier;
 use topems_shared_auth::auth::Claims;
@@ -192,69 +193,71 @@ pub async fn get_statistics(
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
 
-    let total_suppliers = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.suppliers WHERE status != 'deleted'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_suppliers = metric_count!(
+        &mut **txn,
+        "total_suppliers",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.suppliers WHERE status != 'deleted'",
+            "srm"
+        )
+    );
 
-    let active_suppliers = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.suppliers WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let active_suppliers = metric_count!(
+        &mut **txn,
+        "active_suppliers",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.suppliers WHERE status = 'active'",
+            "srm"
+        )
+    );
 
-    let total_evaluations = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_evaluations",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_evaluations = metric_count!(
+        &mut **txn,
+        "total_evaluations",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_evaluations",
+            "srm"
+        )
+    );
 
-    let avg_score = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+    let avg_score = metric_f64!(
+        &mut **txn,
+        "avg_score",
+        only_own_schema_query!(
         "srm",
         "SELECT AVG(overall_score) FROM srm.supplier_evaluations WHERE overall_score IS NOT NULL",
         "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(None)
-    .unwrap_or(0.0);
+    )
+    );
 
-    let total_contracts = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_contracts",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_contracts = metric_count!(
+        &mut **txn,
+        "total_contracts",
+        only_own_schema_query!("srm", "SELECT COUNT(*) FROM srm.supplier_contracts", "srm")
+    );
 
-    let active_contracts = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_contracts WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let active_contracts = metric_count!(
+        &mut **txn,
+        "active_contracts",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_contracts WHERE status = 'active'",
+            "srm"
+        )
+    );
 
-    let total_products = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_products WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_products = metric_count!(
+        &mut **txn,
+        "total_products",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_products WHERE status = 'active'",
+            "srm"
+        )
+    );
 
     let stats = serde_json::json!({
         "total_suppliers": total_suppliers,
@@ -291,154 +294,140 @@ pub async fn get_detailed_statistics(
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
 
-    let total_suppliers = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.suppliers WHERE status != 'deleted'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_suppliers = metric_count!(
+        &mut **txn,
+        "total_suppliers",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.suppliers WHERE status != 'deleted'",
+            "srm"
+        )
+    );
 
-    let active_suppliers = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.suppliers WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let active_suppliers = metric_count!(
+        &mut **txn,
+        "active_suppliers",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.suppliers WHERE status = 'active'",
+            "srm"
+        )
+    );
 
-    let total_evaluations = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_evaluations",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_evaluations = metric_count!(
+        &mut **txn,
+        "total_evaluations",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_evaluations",
+            "srm"
+        )
+    );
 
-    let avg_score = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+    let avg_score = metric_f64!(
+        &mut **txn,
+        "avg_score",
+        only_own_schema_query!(
         "srm",
         "SELECT AVG(overall_score) FROM srm.supplier_evaluations WHERE overall_score IS NOT NULL",
         "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(None)
-    .unwrap_or(0.0);
-
-    let total_contracts = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_contracts",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
-
-    let active_contracts = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_contracts WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
-
-    let total_products = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.supplier_products WHERE status = 'active'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
-
-    let total_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.purchase_orders",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
-
-    let total_order_amount = sqlx::query_scalar::<_, Option<f64>>(
-        only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0) FROM srm.purchase_orders WHERE status != 'cancelled'", "srm"),
     )
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(Some(0.0))
-    .unwrap_or(0.0);
+    );
 
-    let pending_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.purchase_orders WHERE status = 'pending'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let total_contracts = metric_count!(
+        &mut **txn,
+        "total_contracts",
+        only_own_schema_query!("srm", "SELECT COUNT(*) FROM srm.supplier_contracts", "srm")
+    );
 
-    let completed_orders = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
-        "srm",
-        "SELECT COUNT(*) FROM srm.purchase_orders WHERE status = 'completed'",
-        "srm"
-    ))
-    .fetch_one(&mut **txn)
-    .await
-    .unwrap_or(0);
+    let active_contracts = metric_count!(
+        &mut **txn,
+        "active_contracts",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_contracts WHERE status = 'active'",
+            "srm"
+        )
+    );
 
-    let supplier_by_category = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
+    let total_products = metric_count!(
+        &mut **txn,
+        "total_products",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.supplier_products WHERE status = 'active'",
+            "srm"
+        )
+    );
+
+    let total_orders = metric_count!(
+        &mut **txn,
+        "total_orders",
+        only_own_schema_query!("srm", "SELECT COUNT(*) FROM srm.purchase_orders", "srm")
+    );
+
+    let total_order_amount = metric_f64!(&mut **txn, "total_order_amount", only_own_schema_query!("srm", "SELECT COALESCE(SUM(total_amount), 0) FROM srm.purchase_orders WHERE status != 'cancelled'", "srm"));
+
+    let pending_orders = metric_count!(
+        &mut **txn,
+        "pending_orders",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.purchase_orders WHERE status = 'pending'",
+            "srm"
+        )
+    );
+
+    let completed_orders = metric_count!(
+        &mut **txn,
+        "completed_orders",
+        only_own_schema_query!(
+            "srm",
+            "SELECT COUNT(*) FROM srm.purchase_orders WHERE status = 'completed'",
+            "srm"
+        )
+    );
+
+    let supplier_by_category = metric_rows!((String, i64); &mut **txn, "supplier_by_category", only_own_schema_query!(
         "srm",
         "SELECT category, COUNT(*) FROM srm.suppliers WHERE status != 'deleted' GROUP BY category",
         "srm"
     ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
     .into_iter()
     .map(|(cat, count)| serde_json::json!({"category": cat, "count": count}))
     .collect::<Vec<_>>();
 
-    let supplier_by_status = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "srm",
-        "SELECT status, COUNT(*) FROM srm.suppliers GROUP BY status",
-        "srm"
-    ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
-    .collect::<Vec<_>>();
+    let supplier_by_status =
+        metric_rows!((String, i64); &mut **txn, "supplier_by_status", only_own_schema_query!(
+            "srm",
+            "SELECT status, COUNT(*) FROM srm.suppliers GROUP BY status",
+            "srm"
+        ))
+        .into_iter()
+        .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
+        .collect::<Vec<_>>();
 
-    let contract_by_status = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "srm",
-        "SELECT status, COUNT(*) FROM srm.supplier_contracts GROUP BY status",
-        "srm"
-    ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
-    .collect::<Vec<_>>();
+    let contract_by_status =
+        metric_rows!((String, i64); &mut **txn, "contract_by_status", only_own_schema_query!(
+            "srm",
+            "SELECT status, COUNT(*) FROM srm.supplier_contracts GROUP BY status",
+            "srm"
+        ))
+        .into_iter()
+        .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
+        .collect::<Vec<_>>();
 
-    let order_by_status = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
-        "srm",
-        "SELECT status, COUNT(*) FROM srm.purchase_orders GROUP BY status",
-        "srm"
-    ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
-    .collect::<Vec<_>>();
+    let order_by_status =
+        metric_rows!((String, i64); &mut **txn, "order_by_status", only_own_schema_query!(
+            "srm",
+            "SELECT status, COUNT(*) FROM srm.purchase_orders GROUP BY status",
+            "srm"
+        ))
+        .into_iter()
+        .map(|(status, count)| serde_json::json!({"status": status, "count": count}))
+        .collect::<Vec<_>>();
 
-    let evaluation_score_distribution = sqlx::query_as::<_, (String, i64)>(only_own_schema_query!(
+    let evaluation_score_distribution = metric_rows!((String, i64); &mut **txn, "evaluation_score_distribution", only_own_schema_query!(
         "srm",
         "SELECT \
             CASE \
@@ -455,37 +444,32 @@ pub async fn get_detailed_statistics(
         ORDER BY range",
         "srm"
     ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
     .into_iter()
     .map(|(range, count)| serde_json::json!({"range": range, "count": count}))
     .collect::<Vec<_>>();
 
-    let monthly_order_trend = sqlx::query_as::<_, (String, i64, f64)>(only_own_schema_query!(
-        "srm",
-        "SELECT \
-            TO_CHAR(created_at, 'YYYY-MM') as month, \
-            COUNT(*) as order_count, \
-            COALESCE(SUM(total_amount), 0) as total_amount \
-        FROM srm.purchase_orders \
-        WHERE created_at >= NOW() - INTERVAL '12 months' \
-        GROUP BY TO_CHAR(created_at, 'YYYY-MM') \
-        ORDER BY month",
-        "srm"
-    ))
-    .fetch_all(&mut **txn)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .map(|(month, order_count, total_amount)| {
-        serde_json::json!({
-            "month": month,
-            "order_count": order_count,
-            "total_amount": total_amount
+    let monthly_order_trend =
+        metric_rows!((String, i64, f64); &mut **txn, "monthly_order_trend", only_own_schema_query!(
+            "srm",
+            "SELECT \
+                TO_CHAR(created_at, 'YYYY-MM') as month, \
+                COUNT(*) as order_count, \
+                COALESCE(SUM(total_amount), 0) as total_amount \
+            FROM srm.purchase_orders \
+            WHERE created_at >= NOW() - INTERVAL '12 months' \
+            GROUP BY TO_CHAR(created_at, 'YYYY-MM') \
+            ORDER BY month",
+            "srm"
+        ))
+        .into_iter()
+        .map(|(month, order_count, total_amount)| {
+            serde_json::json!({
+                "month": month,
+                "order_count": order_count,
+                "total_amount": total_amount
+            })
         })
-    })
-    .collect::<Vec<_>>();
+        .collect::<Vec<_>>();
 
     let detailed_stats = serde_json::json!({
         "basic": {
@@ -545,7 +529,7 @@ pub async fn get_suppliers_with_stats(
             let mut result = Vec::new();
 
             for supplier in suppliers {
-                let product_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                let product_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "srm",
                     "SELECT COUNT(*) FROM srm.supplier_products WHERE supplier_id = $1",
                     "srm"
@@ -553,9 +537,20 @@ pub async fn get_suppliers_with_stats(
                 .bind(supplier.id)
                 .fetch_one(&mut **txn)
                 .await
-                .unwrap_or(0);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::warn!(
+                            error = %e,
+                            metric = "supplier_product_count",
+                            supplier_id = %supplier.id,
+                            "指标查询失败，降级为 0"
+                        );
+                        0
+                    }
+                };
 
-                let contract_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                let contract_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "srm",
                     "SELECT COUNT(*) FROM srm.supplier_contracts WHERE supplier_id = $1",
                     "srm"
@@ -563,9 +558,20 @@ pub async fn get_suppliers_with_stats(
                 .bind(supplier.id)
                 .fetch_one(&mut **txn)
                 .await
-                .unwrap_or(0);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::warn!(
+                            error = %e,
+                            metric = "supplier_contract_count",
+                            supplier_id = %supplier.id,
+                            "指标查询失败，降级为 0"
+                        );
+                        0
+                    }
+                };
 
-                let eval_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+                let eval_count = match sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                     "srm",
                     "SELECT COUNT(*) FROM srm.supplier_evaluations WHERE supplier_id = $1",
                     "srm"
@@ -573,15 +579,37 @@ pub async fn get_suppliers_with_stats(
                 .bind(supplier.id)
                 .fetch_one(&mut **txn)
                 .await
-                .unwrap_or(0);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::warn!(
+                            error = %e,
+                            metric = "supplier_eval_count",
+                            supplier_id = %supplier.id,
+                            "指标查询失败，降级为 0"
+                        );
+                        0
+                    }
+                };
 
-                let avg_score = sqlx::query_scalar::<_, Option<f64>>(
+                let avg_score = match sqlx::query_scalar::<_, Option<f64>>(
                     only_own_schema_query!("srm", "SELECT AVG(overall_score) FROM srm.supplier_evaluations WHERE supplier_id = $1 AND overall_score IS NOT NULL", "srm")
                 )
                 .bind(supplier.id)
                 .fetch_one(&mut **txn)
                 .await
-                .unwrap_or(None);
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::warn!(
+                            error = %e,
+                            metric = "supplier_avg_score",
+                            supplier_id = %supplier.id,
+                            "指标查询失败，平均分置空"
+                        );
+                        None
+                    }
+                };
 
                 let stats = serde_json::json!({
                     "supplier": supplier,

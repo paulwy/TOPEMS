@@ -4,12 +4,11 @@
 //! 从 public.qa_lab_samples / public.qa_lab_tasks / public.qa_lab_records / public.qa_lab_instruments
 //! 聚合统计数据返回。
 
-use crate::modules::metric_count;
 use axum::{extract::State, routing::get, Extension, Router};
 use serde::Serialize;
-use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use topems_shared_db::metric_count;
 
 use crate::shared::AppState;
 

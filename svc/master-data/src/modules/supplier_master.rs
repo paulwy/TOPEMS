@@ -573,15 +573,23 @@ pub async fn create_supplier(
             // 补 tenant_id：从 s 里没有，单独查一次（轻量，仅后台同步用）
             let db = state.db.clone();
             let sno = s.supplier_no.clone();
-            let tenant_id = sqlx::query_scalar::<_, Option<Uuid>>(
+            let tenant_id = match sqlx::query_scalar::<_, Option<Uuid>>(
                 "SELECT tenant_id FROM master_data.mdm_suppliers WHERE supplier_no = $1 AND deleted_at IS NULL",
             )
             .bind(&sno)
             .fetch_optional(&mut db_scope)
             .await
-            .ok()
-            .flatten()
-            .flatten();
+            {
+                Ok(v) => v.flatten(),
+                Err(e) => {
+                    tracing::warn!(
+                        error = %e,
+                        supplier_no = %sno,
+                        "补 tenant_id 失败，下游同步将不带租户"
+                    );
+                    None
+                }
+            };
             let mut payload = payload;
             payload.tenant_id = tenant_id;
             spawn_mdm_to_downstream(db, payload, SyncOp::Create);

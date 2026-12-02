@@ -1,9 +1,8 @@
-use crate::modules::metric_count;
 use axum::{extract::State, routing::get, Extension, Router};
 use serde::Serialize;
-use sqlx::Row;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
+use topems_shared_db::metric_count;
 
 use crate::shared::AppState;
 

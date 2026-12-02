@@ -11,6 +11,7 @@ pub mod database;
 pub mod datetime_text;
 pub mod decimal;
 pub mod master_data_refs;
+pub mod metrics;
 pub mod query_optimizer;
 pub mod reconciliation_log;
 pub mod repository;

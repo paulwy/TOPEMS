@@ -501,7 +501,10 @@ async fn load_supplier_index(db: &Db) -> HashMap<Uuid, Option<sqlx::types::chron
         )
         .fetch_all(&mut scope)
         .await
-        .unwrap_or_default();
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "读取供应商投影索引失败，按空索引处理（会触发全量重写）");
+            Vec::new()
+        });
     for (id, ts) in rows {
         index.insert(id, ts);
     }
@@ -621,12 +624,16 @@ pub async fn backfill_projections_with(
     // backfill 前差距：投影已有行数（全量计数走系统读作用域）
     let before: i64 = match db.scope_read_system().await {
         Ok(mut scope) => {
-            sqlx::query_scalar("SELECT count(*) FROM public.search_entity_projections")
+            match sqlx::query_scalar("SELECT count(*) FROM public.search_entity_projections")
                 .fetch_optional(&mut scope)
                 .await
-                .ok()
-                .flatten()
-                .unwrap_or(0)
+            {
+                Ok(v) => v.flatten().unwrap_or(0),
+                Err(e) => {
+                    tracing::warn!(error = %e, "统计投影条数失败，降级为 0");
+                    0
+                }
+            }
         }
         Err(_) => 0,
     };
@@ -754,7 +761,10 @@ pub async fn backfill_projections_with(
             .bind(&type_list)
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default(),
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "读取现有投影失败，跳过本轮过期投影清理");
+                Vec::new()
+            }),
             Err(_) => Vec::new(),
         };
         for (entity_type, entity_id) in existing {
@@ -789,12 +799,16 @@ pub async fn backfill_projections_with(
     }
     let after: i64 = match db.scope_read_system().await {
         Ok(mut scope) => {
-            sqlx::query_scalar("SELECT count(*) FROM public.search_entity_projections")
+            match sqlx::query_scalar("SELECT count(*) FROM public.search_entity_projections")
                 .fetch_optional(&mut scope)
                 .await
-                .ok()
-                .flatten()
-                .unwrap_or(0)
+            {
+                Ok(v) => v.flatten().unwrap_or(0),
+                Err(e) => {
+                    tracing::warn!(error = %e, "统计投影条数失败，降级为 0");
+                    0
+                }
+            }
         }
         Err(_) => 0,
     };
@@ -878,7 +892,10 @@ pub async fn reconcile_suppliers_once(db: &Db) -> bool {
             )
             .fetch_all(&mut scope)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "读取待清理供应商投影失败，跳过本轮清理（可能残留已删条目）");
+                Vec::new()
+            });
             for entity_id in existing {
                 if keep.contains(&("supplier".to_string(), entity_id)) {
                     continue;

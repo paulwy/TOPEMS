@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-02",
-  "count": 635,
+  "count": 606,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -1489,16 +1489,9 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "85ccb9ab18854f72",
-      "file": "svc/master-data/src/modules/supplier_master.rs",
-      "line": 550,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "aeb23c6cbcf85439",
       "file": "svc/master-data/src/modules/supplier_master.rs",
-      "line": 702,
+      "line": 749,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
@@ -3066,7 +3059,7 @@
     {
       "fp": "7172cfb59c4d9d11",
       "file": "svc/search/src/handlers.rs",
-      "line": 585,
+      "line": 775,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
@@ -3081,202 +3074,6 @@
       "fp": "115fb678286b1cff",
       "file": "svc/srm/src/modules/bidding.rs",
       "line": 652,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b1f259529174ac49",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 201,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "86db4ff7fba59f89",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 210,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "00ebed3d0c705116",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 219,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c7229b9a86a00178",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 228,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9133dd6cc9934918",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 238,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "364eaa5e7b0e410d",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 247,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d8d1671f0de178b6",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 256,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b1f259529174ac49",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 300,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "86db4ff7fba59f89",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 309,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "00ebed3d0c705116",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 318,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c7229b9a86a00178",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 327,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9133dd6cc9934918",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 337,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5d0c5322186cf6dc",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 346,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "7be2bc33254d43f8",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 355,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a2bb1c178080871e",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 364,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "5a8395c5a8999044",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 371,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "13082d03c850d1f8",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 381,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "06d9c648639a0e6e",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 390,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c0b4c54d414c30d6",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 399,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1c07cb941ac6a595",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 411,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1d3509528798f1ef",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 423,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "46cb2ac035fe9a91",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 435,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "026f8da6ce0d3e27",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 459,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d837f4221b506714",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 478,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "112794efecaca473",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 555,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "3f39ef258d81a993",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 565,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9165653f52ff60ba",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 575,
-      "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d86a1d1d2c7b2221",
-      "file": "svc/srm/src/modules/statistics.rs",
-      "line": 583,
       "rule": "silent-db-default",
       "since": "2026-12-02"
     },
