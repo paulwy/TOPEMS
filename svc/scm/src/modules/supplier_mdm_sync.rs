@@ -436,7 +436,7 @@ async fn supplier_label(
     tenant: Uuid,
     id: Uuid,
 ) -> Option<(String, String)> {
-    let row = sqlx::query(only_own_schema_query!(
+    let row = match sqlx::query(only_own_schema_query!(
         "scm",
         r#"
         SELECT COALESCE(supplier_no, code, '') AS supplier_no, name
@@ -447,8 +447,14 @@ async fn supplier_label(
     .bind(tenant)
     .fetch_optional(&mut **txn)
     .await
-    .ok()
-    .flatten()?;
+    {
+        // 读失败按「供应商缺失」处理会静默跳过同步，必须留痕
+        Ok(row) => row?,
+        Err(e) => {
+            tracing::warn!(error = %e, supplier_id = %id, "读取供应商编号/名称失败，按缺失处理");
+            return None;
+        }
+    };
     Some((
         row.try_get("supplier_no").unwrap_or_default(),
         row.try_get("name").unwrap_or_default(),

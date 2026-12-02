@@ -149,22 +149,31 @@ async fn add_line(
         )));
     }
 
-    let last_price: Option<f64> = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
-        "scm",
-        r#"
+    // 无历史成交价是正常业务态（RowNotFound），真故障要留痕而不是当成「没有历史价」
+    let last_price: Option<f64> = match sqlx::query_scalar::<_, Option<f64>>(
+        only_own_schema_query!(
+            "scm",
+            r#"
         SELECT unit_price::float8 FROM scm.purchase_items
         WHERE product_code = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
           AND unit_price IS NOT NULL AND unit_price > 0
         ORDER BY created_at DESC, id DESC
         LIMIT 1
         "#
-    ))
+        ),
+    )
     .bind(code)
     .bind(tenant)
     .fetch_one(&mut **txn)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(sqlx::Error::RowNotFound) => None,
+        Err(e) => {
+            tracing::warn!(error = %e, product_code = %code, "读取历史成交价失败，按无历史价处理");
+            None
+        }
+    };
 
     let price = match resolved_price(req.unit_price, last_price) {
         Some(p) => p,

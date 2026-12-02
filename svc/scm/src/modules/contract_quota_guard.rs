@@ -558,16 +558,21 @@ pub async fn detach_contract(
         Err(e) => return ApiResponse::from(TopemsError::internal("解挂失败", e)),
     };
     let detached = crate::shared::cast::count_i64(updated.len());
-    let amount: f64 = sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
+    // 金额统计失败不能降级成 0：会把「已摘掉 N 张单（0 元）」写进提示，金额假为零
+    let amount: f64 = match sqlx::query_scalar::<_, Option<f64>>(only_own_schema_query!(
         "scm",
         "SELECT COALESCE(SUM(total_amount), 0)::float8 FROM scm.purchase_orders WHERE id = ANY($1)"
     ))
     .bind(&targets)
     .fetch_one(&mut **txn)
     .await
-    .ok()
-    .flatten()
-    .unwrap_or(0.0);
+    {
+        Ok(v) => v.unwrap_or(0.0),
+        Err(e) => {
+            tracing::error!(error = %e, "统计解挂金额失败");
+            return ApiResponse::from(TopemsError::internal("统计解挂金额失败", e));
+        }
+    };
 
     if let Some(t) = guard.take() {
         let _ = t.commit().await;

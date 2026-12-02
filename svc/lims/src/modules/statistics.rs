@@ -1,3 +1,4 @@
+use crate::modules::metric_count;
 use axum::{extract::State, routing::get, Extension, Router};
 use serde::Serialize;
 use sqlx::Row;
@@ -60,121 +61,95 @@ pub async fn get_statistics(
         }
     };
 
-    let total_samples = sqlx::query("SELECT COUNT(*) FROM public.qa_lab_samples")
-        .fetch_one(&mut scope)
-        .await
-        .ok()
-        .and_then(|row| row.try_get::<i64, _>(0).ok())
-        .unwrap_or(0);
+    let total_samples = metric_count!(
+        &mut scope,
+        "total_samples",
+        "SELECT COUNT(*) FROM public.qa_lab_samples"
+    );
 
-    let pending_samples =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'received'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let pending_samples = metric_count!(
+        &mut scope,
+        "pending_samples",
+        "SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'received'"
+    );
 
-    let testing_samples =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'testing'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let testing_samples = metric_count!(
+        &mut scope,
+        "testing_samples",
+        "SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'testing'"
+    );
 
-    let completed_samples =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'completed'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let completed_samples = metric_count!(
+        &mut scope,
+        "completed_samples",
+        "SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'completed'"
+    );
 
-    let cancelled_samples =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'cancelled'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let cancelled_samples = metric_count!(
+        &mut scope,
+        "cancelled_samples",
+        "SELECT COUNT(*) FROM public.qa_lab_samples WHERE status = 'cancelled'"
+    );
 
-    let total_tasks = sqlx::query("SELECT COUNT(*) FROM public.qa_lab_tasks")
-        .fetch_one(&mut scope)
-        .await
-        .ok()
-        .and_then(|row| row.try_get::<i64, _>(0).ok())
-        .unwrap_or(0);
+    let total_tasks = metric_count!(
+        &mut scope,
+        "total_tasks",
+        "SELECT COUNT(*) FROM public.qa_lab_tasks"
+    );
 
-    let pending_tasks =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'pending'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let pending_tasks = metric_count!(
+        &mut scope,
+        "pending_tasks",
+        "SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'pending'"
+    );
 
-    let in_progress_tasks =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'in_progress'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let in_progress_tasks = metric_count!(
+        &mut scope,
+        "in_progress_tasks",
+        "SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'in_progress'"
+    );
 
-    let completed_tasks =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'completed'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let completed_tasks = metric_count!(
+        &mut scope,
+        "completed_tasks",
+        "SELECT COUNT(*) FROM public.qa_lab_tasks WHERE status = 'completed'"
+    );
 
-    let total_processes = sqlx::query("SELECT COUNT(*) FROM public.qa_lab_processes")
-        .fetch_one(&mut scope)
-        .await
-        .ok()
-        .and_then(|row| row.try_get::<i64, _>(0).ok())
-        .unwrap_or(0);
+    let total_processes = metric_count!(
+        &mut scope,
+        "total_processes",
+        "SELECT COUNT(*) FROM public.qa_lab_processes"
+    );
 
-    let total_instruments = sqlx::query("SELECT COUNT(*) FROM public.qa_lab_instruments")
-        .fetch_one(&mut scope)
-        .await
-        .ok()
-        .and_then(|row| row.try_get::<i64, _>(0).ok())
-        .unwrap_or(0);
+    let total_instruments = metric_count!(
+        &mut scope,
+        "total_instruments",
+        "SELECT COUNT(*) FROM public.qa_lab_instruments"
+    );
 
-    let normal_instruments =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'normal'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let normal_instruments = metric_count!(
+        &mut scope,
+        "normal_instruments",
+        "SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'normal'"
+    );
 
-    let calibration_instruments =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'calibration'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let calibration_instruments = metric_count!(
+        &mut scope,
+        "calibration_instruments",
+        "SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'calibration'"
+    );
 
-    let maintenance_instruments =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'maintenance'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let maintenance_instruments = metric_count!(
+        &mut scope,
+        "maintenance_instruments",
+        "SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'maintenance'"
+    );
 
-    let disabled_instruments =
-        sqlx::query("SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'disabled'")
-            .fetch_one(&mut scope)
-            .await
-            .ok()
-            .and_then(|row| row.try_get::<i64, _>(0).ok())
-            .unwrap_or(0);
+    let disabled_instruments = metric_count!(
+        &mut scope,
+        "disabled_instruments",
+        "SELECT COUNT(*) FROM public.qa_lab_instruments WHERE status = 'disabled'"
+    );
 
     let _ = scope.commit().await;
 

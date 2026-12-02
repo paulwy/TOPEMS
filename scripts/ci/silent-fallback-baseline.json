@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-02",
-  "count": 677,
+  "count": 643,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -1209,97 +1209,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "70ef860496d8d211",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 77,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d66f6c08f204849a",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 85,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "338236c0337ab516",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 93,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "6cf91b7528278632",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 102,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "ce11f2b4a80deed8",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 110,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "22ce8078c0662c45",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 118,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "bdcd062516965f4b",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 126,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "ab61b93b81baedc2",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 134,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1b8f9fbda0c0bae4",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 142,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "c8741491b85a0a1c",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 150,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "9defda28037e320c",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 158,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "275a3bcb56f87bae",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 166,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f75f657f270cef90",
-      "file": "svc/lims/src/modules/dashboard.rs",
-      "line": 173,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "77fd1549030929d4",
       "file": "svc/lims/src/modules/instrument_data/statistics.rs",
       "line": 46,
@@ -1353,104 +1262,6 @@
       "file": "svc/lims/src/modules/instrument_data/statistics.rs",
       "line": 96,
       "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "31df0eecbce760e5",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 73,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "eb656364676f7ad1",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 81,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "23132359c2d7b287",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 89,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "90a3d7587eef75d3",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 97,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b3e5b791b4a24c8f",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 104,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "cf7ea59ab7ca8dda",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 112,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "7ed0c8136838e45c",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 120,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "98ff4776fb4af418",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 128,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a945d1d1c988c59d",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 135,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "7e21c2d8378381fa",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 142,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "04389d92bfb3c70c",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 150,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1bcb168594962790",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 158,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "a1ec03e071fb76fa",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 166,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "937f30e915d1cf02",
-      "file": "svc/lims/src/modules/statistics.rs",
-      "line": 174,
-      "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
@@ -2637,13 +2448,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "847e2b5fa7a959fc",
-      "file": "svc/scm/src/modules/contract_quota_guard.rs",
-      "line": 567,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "1fc453947c70b17e",
       "file": "svc/scm/src/modules/data_sync.rs",
       "line": 475,
@@ -2742,16 +2546,9 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "e7f75d590ba88056",
-      "file": "svc/scm/src/modules/draft_line_fill.rs",
-      "line": 165,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "7b080fd592cdfae3",
       "file": "svc/scm/src/modules/draft_line_fill.rs",
-      "line": 355,
+      "line": 364,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
@@ -3045,29 +2842,8 @@
     {
       "fp": "eb3d237bfedf6c63",
       "file": "svc/scm/src/modules/requisition_integrity.rs",
-      "line": 775,
+      "line": 790,
       "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "691b6682f4a9f016",
-      "file": "svc/scm/src/modules/requisition_integrity.rs",
-      "line": 474,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "f3013e0bc0fa88c1",
-      "file": "svc/scm/src/modules/requisition_integrity.rs",
-      "line": 499,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "1b5180c81b63ea6d",
-      "file": "svc/scm/src/modules/requisition_integrity.rs",
-      "line": 521,
-      "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
@@ -3148,13 +2924,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "2470358fa492af01",
-      "file": "svc/scm/src/modules/supplier_mdm_status_sync.rs",
-      "line": 591,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "4079684097e1a6d2",
       "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
       "line": 342,
@@ -3162,16 +2931,9 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "f142aba49580bed5",
-      "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
-      "line": 449,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "b3335ddd00a37e52",
       "file": "svc/scm/src/modules/supplier_mdm_sync.rs",
-      "line": 556,
+      "line": 562,
       "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
