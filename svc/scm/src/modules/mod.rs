@@ -39,6 +39,7 @@ pub mod incoming_return_followup;
 pub mod incoming_return_order;
 pub mod incoming_return_settlement;
 pub mod inquiry_award;
+pub mod inquiry_funnel;
 pub mod inquiry_order;
 pub mod inquiry_quick_quote;
 pub mod inquiry_quote_gap;
@@ -183,6 +184,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(purchase_inquiry::create_routes())
         .merge(inquiry_supplier::create_routes())
         .merge(inquiry_award::create_routes())
+        .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())
         .merge(supplier_evaluation::create_routes())

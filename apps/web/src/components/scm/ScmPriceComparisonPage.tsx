@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Box, Button, Stack, Typography } from '@mui/material';
-import { CheckCircle2, List, Scale, Sparkles } from 'lucide-react';
+import { CheckCircle2, List, PackageCheck, Scale, Sparkles } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -15,6 +15,7 @@ import type {
 import PriceComparisonCompareDialog from '@/components/scm/PriceComparisonCompareDialog';
 import PriceComparisonItemsDialog from '@/components/scm/PriceComparisonItemsDialog';
 import PriceAnomalyDialog from '@/components/scm/PriceAnomalyDialog';
+import InquiryFunnelDialog from '@/components/scm/InquiryFunnelDialog';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -44,6 +45,7 @@ export default function ScmPriceComparisonPage() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [itemsTarget, setItemsTarget] = useState<PriceComparison | null>(null);
   const [anomalyOpen, setAnomalyOpen] = useState(false);
+  const [funnelOpen, setFunnelOpen] = useState(false);
 
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: [priceComparisonSchema.entity] });
@@ -97,23 +99,33 @@ export default function ScmPriceComparisonPage() {
 
   const rowActionGuard = useCallback(
     (action: 'edit' | 'delete', row: Record<string, unknown>) =>
-      action === 'edit' || action === 'delete'
-        ? DRAFT_ONLY.includes(String(row.status))
-        : true,
+      action === 'edit' || action === 'delete' ? DRAFT_ONLY.includes(String(row.status)) : true,
     []
   );
 
   const headerContent = useMemo(
     () => (
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
-        <Stack spacing={0.25} sx={{ flex: 1, minWidth: 240 }}>
-          <Typography variant='subtitle2'>
-            {i18n.t('scm.price_comparison.k55')}
-          </Typography>
-          <Typography variant='caption' color='text.secondary'>
+        <Stack
+          spacing={0.25}
+          sx={{ flex: 1, minWidth: 240 }}
+        >
+          <Typography variant='subtitle2'>{i18n.t('scm.price_comparison.k55')}</Typography>
+          <Typography
+            variant='caption'
+            color='text.secondary'
+          >
             {i18n.t('scm.price_comparison.k74')}
           </Typography>
         </Stack>
+        <Button
+          variant='outlined'
+          size='small'
+          startIcon={<PackageCheck size={16} />}
+          onClick={() => setFunnelOpen(true)}
+        >
+          {i18n.t('scm.inquiry_funnel.k25')}
+        </Button>
         <Button
           variant='outlined'
           size='small'
@@ -166,8 +178,18 @@ export default function ScmPriceComparisonPage() {
         onClose={() => setItemsTarget(null)}
       />
 
+      <InquiryFunnelDialog
+        open={funnelOpen}
+        onClose={() => setFunnelOpen(false)}
+        onChanged={refresh}
+      />
+
       {anomalyOpen ? (
-        <PriceAnomalyDialog open onClose={() => setAnomalyOpen(false)} onChanged={refresh} />
+        <PriceAnomalyDialog
+          open
+          onClose={() => setAnomalyOpen(false)}
+          onChanged={refresh}
+        />
       ) : null}
     </>
   );
