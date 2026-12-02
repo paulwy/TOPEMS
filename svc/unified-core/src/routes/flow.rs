@@ -363,7 +363,6 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             "/monitor/analysis/departments",
             get(modules::flow::monitor::get_department_stats),
         )
-        .route("/monitor/logs/node/{id}/{sub}", get(stub_list))
         .route(
             "/monitor/sla-compliance",
             get(modules::flow::monitor::get_sla_compliance),

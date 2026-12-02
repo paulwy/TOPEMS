@@ -134,7 +134,11 @@ do_deploy() {
   log "已备份旧二进制：${bak}"
   install -m 755 "$ROOT/target/release/topems-server" "$BIN"
   log "已替换二进制：$(stat -f '%z bytes' "$BIN")"
-  if ! do_restart || ! do_verify; then
+  # 用子 shell 包住：do_restart / do_verify 内部用 die（= exit）报错，直接调用
+  # 会让整个脚本退出，`||` 分支永远走不到 —— 2026-12-02 实测：新二进制启动
+  # panic（路由冲突），30s 端口未就绪，脚本直接 die，既没回滚也没有后续提示，
+  # 服务就这么停在半死状态。子 shell 把 exit 变成可捕获的返回码，回滚才生效。
+  if ! ( do_restart && do_verify ); then
     log "发布后校验失败，自动回滚"
     cp -p "$bak" "$BIN"
     do_restart || log "回滚后重启仍失败，需人工介入"
