@@ -142,7 +142,7 @@ interface InboundDialogState {
 export default function ScmPurchaseOrderPage() {
   const { t } = useTranslation('scm');
   // T101：从画像/工作台跳进来时带着单号，落地即筛到那一笔
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('keyword') ?? searchParams.get('supplier') ?? undefined;
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
@@ -164,6 +164,19 @@ export default function ScmPurchaseOrderPage() {
   // T141：待收入库单的收货体检 + 批量收货
   const [receiptBoardOpen, setReceiptBoardOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  // T144：从「采购异常总览」跳进来时带 ?check=，落地直接打开对应体检面板
+  useEffect(() => {
+    const check = searchParams.get('check');
+    if (!check) return;
+    if (check === 'approval') setApprovalOpen(true);
+    else if (check === 'transfer') setTransferOpen(true);
+    else if (check === 'receipt') setReceiptBoardOpen(true);
+    else return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('check');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
   const { data: allocationBatches } = useQuery({

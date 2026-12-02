@@ -209,7 +209,7 @@ struct ReturnRow {
     last_no: Option<String>,
 }
 
-async fn load_rows(
+pub(crate) async fn load_rows(
     scope: &mut topems_shared_db::ScopedTxn<'_>,
     tenant: Uuid,
 ) -> Result<Vec<ClosureRow>, sqlx::Error> {

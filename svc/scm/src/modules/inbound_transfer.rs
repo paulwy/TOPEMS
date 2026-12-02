@@ -252,7 +252,7 @@ fn board_hint(total: i64, ready: i64, retry: i64, fix: i64, done: i64, broken: i
     parts.join("，")
 }
 
-async fn load_rows(
+pub(crate) async fn load_rows(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant: Uuid,
 ) -> Result<Vec<TransferRow>, sqlx::Error> {

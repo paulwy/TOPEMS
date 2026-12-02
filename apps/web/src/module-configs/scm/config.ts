@@ -117,6 +117,14 @@ interface ScmOverviewPageProps {
   filters?: Record<string, unknown>;
 }
 
+/** ScmPurchaseAnomaliesPage 路由 Props · 模板=dashboard */
+interface ScmPurchaseAnomaliesPageProps {
+  /** 总览视图类型 */
+  variant?: 'overview' | 'executive';
+  /** 全局筛选条件（天数等） */
+  filters?: Record<string, unknown>;
+}
+
 /** ScmInventoryTurnoverPage 路由 Props · 模板=stats */
 interface ScmInventoryTurnoverPageProps {
   /** 统计面板展示的指标列表 */
@@ -192,6 +200,7 @@ export const SCM_PATHS = {
   root: '/scm',
   dashboard: '/scm/dashboard',
   purchaseOrders: '/scm/purchase-orders',
+  purchaseAnomalies: '/scm/purchase-anomalies',
   purchaseRequisition: '/scm/purchase-requisition',
   purchaseInquiry: '/scm/purchase-inquiry',
   supplierQuote: '/scm/supplier-quote',
@@ -245,6 +254,21 @@ export const scmModuleConfig: RouteModuleConfig = {
       requiredPermissions: ['scm:dashboard:read'],
       action: 'read',
     } satisfies RouteConfigV2<DashboardPageProps>,
+    {
+      path: SCM_PATHS.purchaseAnomalies,
+      element: lazyWithRetry(
+        () => import('@/components/scm/ScmPurchaseAnomaliesPage'),
+        'ScmPurchaseAnomaliesPage'
+      ),
+      module: 'scm',
+      code: 'scm-purchase-anomalies',
+      title: i18n.t('scm.nav.scm-purchase-anomalies'),
+      titleKey: 'scm.nav.scm-purchase-anomalies',
+      template: 'dashboard',
+      group: 'business',
+      requiredPermissions: ['scm:purchase_order:read'],
+      action: 'read',
+    } satisfies RouteConfigV2<ScmPurchaseAnomaliesPageProps>,
     {
       path: SCM_PATHS.purchaseOrders,
       element: lazyWithRetry(
@@ -654,6 +678,18 @@ export const scmNavConfig: ModuleNavConfig = {
       group: 'overview',
       showInTabs: true,
       description: i18n.t('scm.nav.scm-dashboard_desc'),
+    },
+    {
+      code: 'scm-purchase-anomalies',
+      label: i18n.t('scm.nav.scm-purchase-anomalies'),
+      labelKey: 'scm.nav.scm-purchase-anomalies',
+      icon: 'ShieldAlert',
+      path: SCM_PATHS.purchaseAnomalies,
+      permission: 'scm:purchase_order:read',
+      order: 0,
+      group: 'business',
+      showInTabs: true,
+      description: i18n.t('scm.nav.scm-purchase-anomalies_desc'),
     },
     {
       code: 'scm-purchase-orders',

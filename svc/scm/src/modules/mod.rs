@@ -66,6 +66,7 @@ pub mod order_fulfillment;
 pub mod po_inbound;
 pub mod price_anomaly;
 pub mod price_comparison;
+pub mod purchase_anomaly_board;
 pub mod purchase_contract;
 pub mod purchase_contract_approval_status;
 pub mod purchase_contract_status;

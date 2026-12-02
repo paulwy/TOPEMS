@@ -220,7 +220,7 @@ struct SnapshotRow {
     last_name: Option<String>,
 }
 
-async fn load_rows(
+pub(crate) async fn load_rows(
     scope: &mut topems_shared_db::ScopedTxn<'_>,
     tenant: Uuid,
     days: i32,

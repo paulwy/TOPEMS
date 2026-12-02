@@ -281,7 +281,7 @@ fn board_hint(total: i64, ready: i64, review: i64, blocked: i64, amount: f64) ->
     parts.join("，")
 }
 
-async fn load_rows(
+pub(crate) async fn load_rows(
     scope: &mut ScopedTxn<'_>,
     tenant: Uuid,
 ) -> Result<Vec<ApprovalRow>, sqlx::Error> {

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatNumber } from '@/utils/format';
 import {
   Alert,
@@ -261,6 +262,16 @@ const MovementTable: React.FC<{ rows: InventoryMovementLine[] }> = ({ rows }) =>
 export default function ScmInventoryLedgerPage() {
   const [tab, setTab] = useState(0);
   const [reconcileOpen, setReconcileOpen] = useState(false);
+
+  // T144：从「采购异常总览」跳进来时带 ?check=stock，落地直接打开入库对账面板
+  const [searchParams, setSearchParams] = useSearchParams();
+  useEffect(() => {
+    if (searchParams.get('check') !== 'stock') return;
+    setReconcileOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('check');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const [movementType, setMovementType] = useState('');
   const [keyword, setKeyword] = useState('');
 

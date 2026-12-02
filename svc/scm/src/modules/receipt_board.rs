@@ -223,7 +223,7 @@ fn board_hint(
     parts.join("，")
 }
 
-async fn load_rows(
+pub(crate) async fn load_rows(
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant: Uuid,
 ) -> Result<Vec<ReceiptRow>, sqlx::Error> {

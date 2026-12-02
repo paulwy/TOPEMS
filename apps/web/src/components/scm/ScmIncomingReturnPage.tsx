@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { formatMoney } from '@/utils/format';
 import {
   Alert,
@@ -16,7 +16,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { CheckCircle, PackageCheck, Truck, Wallet } from 'lucide-react';
+import { CheckCircle, PackageCheck, Truck, Undo2, Wallet } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -28,6 +28,7 @@ import type { RowAction } from '@/components/templates/list/types';
 import { incomingReturnSchema } from '@/schemas/scm';
 import { scmApi } from '@/api/scm';
 import ReturnSettlementDialog from './ReturnSettlementDialog';
+import ReturnStockClosureDialog from './ReturnStockClosureDialog';
 import type {
   ReturnOrder,
   ReturnOrderSummary,
@@ -194,10 +195,24 @@ const ScmIncomingReturnPage: React.FC = () => {
 
   // T127：退货单出去了，钱怎么回来得有账——退款/换货/折让/核销
   const [settleOpen, setSettleOpen] = useState(false);
+  const [closureOpen, setClosureOpen] = useState(false);
   const [closingReady, setClosingReady] = useState(false);
+
   // T101：从画像/工作台跳进来时带着单号或供应商名，落地即筛到那一笔
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('keyword') ?? searchParams.get('supplier') ?? undefined;
+
+  // T144：从「采购异常总览」跳进来时带 ?check=return|settle，落地直接开对应面板
+  useEffect(() => {
+    const check = searchParams.get('check');
+    if (!check) return;
+    if (check === 'return') setClosureOpen(true);
+    else if (check === 'settle') setSettleOpen(true);
+    else return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('check');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const closeAllReady = async () => {
     setClosingReady(true);
     try {
@@ -466,6 +481,16 @@ const ScmIncomingReturnPage: React.FC = () => {
         }
         breadcrumbs={[{ label: 'SCM' }, { label: t('scm.incoming_return.k0') }]}
       />
+
+      {closureOpen ? (
+        <ReturnStockClosureDialog
+          open
+          onClose={() => setClosureOpen(false)}
+          onChanged={() => {
+            void queryClient.invalidateQueries();
+          }}
+        />
+      ) : null}
 
       {settleOpen ? (
         <ReturnSettlementDialog open={settleOpen} onClose={() => setSettleOpen(false)} />

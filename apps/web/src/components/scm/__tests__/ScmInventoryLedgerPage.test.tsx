@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import ScmInventoryLedgerPage from '@/components/scm/ScmInventoryLedgerPage';
 
@@ -88,14 +89,22 @@ vi.mock('@/i18n', () => ({ default: { t: (key: string) => key } }));
 
 describe('ScmInventoryLedgerPage', () => {
   it('渲染标题与四张概况卡', () => {
-    render(<ScmInventoryLedgerPage />);
+    render(
+      <MemoryRouter>
+        <ScmInventoryLedgerPage />
+      </MemoryRouter>
+    );
     expect(screen.getByText('scm.inventory_ledger.k0')).toBeTruthy();
     expect(screen.getByText('7')).toBeTruthy();
     expect(screen.getByText('302,200.00')).toBeTruthy();
   });
 
   it('库存快照表展示物料、仓库与流水净额', () => {
-    render(<ScmInventoryLedgerPage />);
+    render(
+      <MemoryRouter>
+        <ScmInventoryLedgerPage />
+      </MemoryRouter>
+    );
     expect(screen.getByText('RM-1001')).toBeTruthy();
     expect(screen.getByText('冷轧钢板 SPCC 1.2mm')).toBeTruthy();
     expect(screen.getByText('原材料仓库')).toBeTruthy();
@@ -103,7 +112,11 @@ describe('ScmInventoryLedgerPage', () => {
   });
 
   it('页签切换到库存流水后展示流水号与类型', async () => {
-    render(<ScmInventoryLedgerPage />);
+    render(
+      <MemoryRouter>
+        <ScmInventoryLedgerPage />
+      </MemoryRouter>
+    );
     const tab = screen.getByText('scm.inventory_ledger.k30');
     tab.click();
     expect(await screen.findByText('MV-INB-PO-INB-T57-002')).toBeTruthy();
