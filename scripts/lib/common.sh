@@ -21,6 +21,15 @@ BACKOFF_FACTOR=${BACKOFF_FACTOR:-2}
 # 单次启动等待端口就绪的最长时间（秒）；unified-core 冷启动含 30 张表 schema 自检，实测 ~18s
 READY_TIMEOUT=${READY_TIMEOUT:-60}
 
+# Rust 工具链 PATH 兜底：非登录/非交互 shell（如 `wsl bash topems.sh`）不读取
+# .profile/.bashrc 时，若 ~/.cargo/bin 下存在 cargo 但尚未入 PATH，自动前置；
+# 并补齐 CARGO_HOME / RUSTUP_HOME。幂等、跨平台，不覆盖已存在的环境变量。
+if [ -z "${CARGO_HOME:-}" ]; then export CARGO_HOME="$HOME/.cargo"; fi
+if [ -z "${RUSTUP_HOME:-}" ]; then export RUSTUP_HOME="$HOME/.rustup"; fi
+if [ -x "$HOME/.cargo/bin/cargo" ] && ! command -v cargo >/dev/null 2>&1; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
+
 # 服务配置
 
 load_services_config() {
@@ -118,6 +127,7 @@ detect_os() {
 }
 
 _is_windows() { [ "$(detect_os)" = "windows" ]; }
+_is_darwin()  { [ "$(detect_os)" = "macos" ]; }
 
 
 check_port() {
@@ -171,10 +181,68 @@ get_service_pid() {
         # Windows/Git Bash: use netstat for the real Windows PID (MSYS ps PID is not usable)
         pid=$(get_port_pid "$port" | head -1)
     else
-        pid=$(lsof -ti:${port} 2>/dev/null || true)
+        # 只取 LISTEN 套接字的首个 PID：不加 -sTCP:LISTEN 会把"连到该端口"的客户端也算进来（TASK-11）
+        pid=$(lsof -ti:${port} -sTCP:LISTEN 2>/dev/null | sort -u | head -1 || true)
     fi
-    [ -z "$pid" ] && pid=$(ps aux | grep -v grep | grep "$executable_name" | awk '{print $2}' 2>/dev/null || true)
+    [ -z "$pid" ] && pid=$(ps aux | grep -v grep | grep "$executable_name" | awk '{print $2}' 2>/dev/null | head -1 || true)
     echo "$pid"
+}
+
+# 服务名别名归一（TASK-05）：返回 services.conf 主名；无法映射时输出空串
+_resolve_service_name() {
+    local name=$1 canon=""
+    case "$name" in
+        analytics|analytics-service|bi-service) canon=bi ;;
+        unified-core|unified_core|unifiedcore|core|iam-service) canon=iam ;;
+    esac
+    if [ -n "$canon" ] && [ -n "$(get_service_port "$canon")" ]; then
+        echo "$canon"
+    fi
+    return 0
+}
+
+# 同端口 PID 数量（多实例判定，TASK-11）
+get_service_pid_count() {
+    local port=$2
+    if _is_windows; then
+        get_port_pid "$port" 2>/dev/null | sort -u | wc -l | tr -d ' '
+    else
+        lsof -ti:"${port}" -sTCP:LISTEN 2>/dev/null | sort -u | wc -l | tr -d ' '
+    fi
+    return 0
+}
+
+
+# 进程可执行文件真实路径（Linux 读 /proc，其他平台返回空）
+get_pid_exe() {
+    local pid=$1 exe=""
+    [ -z "$pid" ] && return 0
+    # Linux: /proc/<pid>/exe 最快且无权限门槛
+    if [ "$(detect_os)" = "linux" ] && [ -L "/proc/$pid/exe" ]; then
+        exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null || true)
+    fi
+    # macOS 无 /proc（BSD ps/lsof 是唯一途径）；Linux 兜底同样适用
+    if [ -z "$exe" ] && command -v lsof >/dev/null 2>&1; then
+        exe=$(lsof -p "$pid" -a -d txt -F n 2>/dev/null | sed -n 's/^n//p' | head -1)
+    fi
+    [ -n "$exe" ] && echo "$exe"
+    return 0
+}
+
+# 服务归属（TASK-07）：repo=仓库 target/release，systemd=/opt/topems/bin，other=其他，unknown=无法判定
+service_owner() {
+    local service_name=$1 port=$2
+    local pid exe
+    pid=$(get_service_pid "$service_name" "$port")
+    [ -z "$pid" ] && { echo unknown; return 0; }
+    exe=$(get_pid_exe "$pid")
+    [ -z "$exe" ] && { echo unknown; return 0; }
+    case "$exe" in
+        */target/release/*) echo repo ;;
+        */opt/topems/bin/*) echo systemd ;;
+        *) echo other ;;
+    esac
+    return 0
 }
 
 # 加载环境变量
@@ -222,14 +290,14 @@ _check_sqlx_cache_freshness() {
     local a
     for a in "${args[@]}"; do
         case "$a" in
-            --skip-sqlx-check|--online) skip=1 ;;
+            --skip-sqlx-check|--online|--force) skip=1 ;;
         esac
     done
     if [ "${SQLX_CHECK_SKIP:-0}" = "1" ]; then
         skip=1
     fi
     if [ "$skip" -eq 1 ]; then
-        detail "已跳过 SQLx 缓存新鲜度校验（--skip-sqlx-check / --online / SQLX_CHECK_SKIP=1）"
+        detail "已跳过 SQLx 缓存新鲜度校验（--skip-sqlx-check / --online / --force / SQLX_CHECK_SKIP=1）"
         return 0
     fi
     if [ "$_SQLX_CHECKED" -eq 1 ]; then

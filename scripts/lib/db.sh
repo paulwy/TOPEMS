@@ -7,13 +7,19 @@ parse_database_url() {
     # 本机默认走 socket 认证（不内嵌任何口令）：postgres:///topems 由当前 OS 用户连接；
     # 生产/远端经 DATABASE_URL 显式注入，禁止把带口令的连接串写成默认值。
     local db_url=${DATABASE_URL:-"postgres:///topems"}
+    # 归一化：兼容 postgresql:// 写法（libpq 两种 scheme 等价，旧解析只认 postgres://），
+    # 并剥离 ?sslmode=... 等查询参数，避免污染库名
+    case "$db_url" in
+        postgresql://*) db_url="postgres://${db_url#postgresql://}" ;;
+    esac
+    db_url=${db_url%%\?*}
     # 格式: postgres://user:password@host:port/database
     DB_USER=$(echo "$db_url" | sed -n 's|postgres://\([^:]*\):.*|\1|p')
     DB_PASSWORD=$(echo "$db_url" | sed -n 's|postgres://[^:]*:\([^@]*\)@.*|\1|p')
     DB_HOST=$(echo "$db_url" | sed -n 's|.*@\([^:]*\):.*|\1|p')
     DB_PORT=$(echo "$db_url" | sed -n 's|.*@.*:\([0-9]*\)/.*|\1|p')
     DB_NAME=$(echo "$db_url" | sed -n 's|.*/\([^/]*\)$|\1|p')
-    DB_USER=${DB_USER:-$(id -un)}
+    DB_USER=${DB_USER:-topems}
     DB_HOST=${DB_HOST:-localhost}
     DB_PORT=${DB_PORT:-5432}
     DB_NAME=${DB_NAME:-topems}
@@ -33,7 +39,17 @@ find_psql_bin() {
             if [ -x "$pg_dir/psql" ]; then p="$pg_dir/psql"; break; fi
         done
     fi
+    # macOS: brew 前缀可能不在 PATH（GUI 启动的终端尤其常见），Postgres.app 同理
+    if [ -z "$p" ] && _is_darwin; then
+        local d
+        for d in /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin \
+                 /Applications/Postgres.app/Contents/Versions/*/bin \
+                 /opt/homebrew/bin /usr/local/bin; do
+            if [ -x "$d/psql" ]; then p="$d/psql"; break; fi
+        done
+    fi
     [ -n "$p" ] && echo "$p"
+    return 0
 }
 
 # 分层检查 PostgreSQL 是否就绪（跨平台）
@@ -63,7 +79,7 @@ db_is_ready() {
         esac
     fi
 
-    if [ -n "$psql_cmd" ] && PGPASSWORD=$DB_PASSWORD "$psql_cmd" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; then
+    if [ -n "$psql_cmd" ] && PGCONNECT_TIMEOUT=5 PGPASSWORD=$DB_PASSWORD "$psql_cmd" -w -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -c "SELECT 1;" >/dev/null 2>&1; then
         return 0
     fi
     return 2
@@ -79,13 +95,23 @@ find_redis_cli() {
             if [ -x "$rdir/redis-cli.exe" ]; then rcli="$rdir/redis-cli.exe"; break; fi
         done
     fi
+    # macOS: brew 前缀可能不在 PATH
+    if [ -z "$rcli" ] && _is_darwin; then
+        local d
+        for d in /opt/homebrew/opt/redis/bin /usr/local/opt/redis/bin /opt/homebrew/bin /usr/local/bin; do
+            if [ -x "$d/redis-cli" ]; then rcli="$d/redis-cli"; break; fi
+        done
+    fi
     [ -n "$rcli" ] && echo "$rcli"
+    return 0
 }
 
 # 从 REDIS_URL 提取密码（无密码输出空）
 
 redis_auth_arg() {
     [ -n "$REDIS_URL" ] && echo "$REDIS_URL" | sed -n 's|redis://:\([^@]*\)@.*|\1|p'
+    # 恒返回 0：调用处常写 rpass=$(redis_auth_arg)，返回 1 会被 set -e 判为失败
+    return 0
 }
 
 # Redis 是否就绪（带密码 ping，跨平台）
@@ -177,7 +203,8 @@ db_status() {
     local rc=$?
     if [ "$rc" -eq 0 ]; then
         success "PostgreSQL 运行中并接受连接"
-        [ -n "$psql_cmd" ] && PGPASSWORD=$DB_PASSWORD "$psql_cmd" -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT version();" 2>/dev/null | head -1
+        # -w：禁止 psql 从 /dev/tty 读口令（否则无口令时会触发 SIGTTIN 挂起）
+        [ -n "$psql_cmd" ] && PGCONNECT_TIMEOUT=5 PGPASSWORD=$DB_PASSWORD "$psql_cmd" -w -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -t -c "SELECT version();" 2>/dev/null | head -1
         case "$(detect_os)" in
             windows)
                 local pid

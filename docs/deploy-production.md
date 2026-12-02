@@ -280,16 +280,24 @@ ssh xingzhai@192.168.110.115 "/opt/homebrew/bin/psql -U topems_prod -d topems_pr
 | `--seed-positions` | 只插入标准岗位（不清库，需要先有部门） |
 | `--seed-roles` | 只插入默认角色（不清库，3 个系统内置角色） |
 | `--seed-dict` | 只插入系统字典（不清库，6 类 HR 枚举） |
+| `--seed-settings` | 只插入系统参数（不清库，4 个默认参数：密码策略/会话超时/上传上限） |
+
+> `--reset-db` 会自动依次执行 部门 → 岗位 → 角色 → 字典 → 系统参数，并在结尾跑
+> 汇总校验；任一 seed 失败即中止（严格模式 `-v ON_ERROR_STOP=1`），重置前会先
+> `pg_dump --data-only` 备份到 `/tmp/topems-pre-reset-*.sql`。
+> **生产不执行任何 `seed_demo_*`**（演示种子自带生产库守卫，库名匹配即报错）。
 
 #### 默认角色（3 个）
 
-| 角色编码 | 角色名称 | 权限范围 |
-|---|---|---|
-| `super_admin` | 超级管理员 | 所有权限（`["*"]`），admin 用户默认关联 |
-| `dept_manager` | 部门经理 | 本部门员工管理、审批（hrm/attendance/recruitment 读写） |
-| `employee` | 普通员工 | 基础自助（个人信息查看、请假申请、工资条查看） |
+权威表是 `public.core_roles`（无 `code` 列，唯一键为 `name`，系统角色挂在 nil 平台租户）。
 
-#### 系统字典（6 类，26 项）
+| 角色名称 | 说明 | 权限范围 |
+|---|---|---|
+| `super_admin` | 超级管理员 | 绑定 `core_permissions` 全部权限，admin 用户默认关联 |
+| `dept_manager` | 部门经理 | 人事/考勤/招聘域的三段权限码（读写） |
+| `employee` | 普通员工 | 基础自助（个人信息、请假、工资条查看） |
+
+#### 系统字典（6 类，24 项）
 
 | 字典类型 | 编码 | 包含项 |
 |---|---|---|
@@ -300,17 +308,19 @@ ssh xingzhai@192.168.110.115 "/opt/homebrew/bin/psql -U topems_prod -d topems_pr
 | 婚姻状况 | `marital_status` | 未婚、已婚、离异、丧偶 |
 | 学历 | `education` | 大专、本科、硕士、博士 |
 
-seed 文件位置：`database/seeds/standard_departments.sql`、`database/seeds/standard_positions.sql`、`database/seeds/default_roles.sql`、`database/seeds/default_dict_data.sql`
+seed 文件位置：`database/seeds/standard_departments.sql`、`standard_positions.sql`、
+`default_roles.sql`、`default_dict_data.sql`、`system_settings.sql`（清单与执行顺序见
+[`database/seeds/README.md`](../database/seeds/README.md)）。
 
 ### 4.5.4 验证登录
 
 
 
 ```
-ssh xingzhai@192.168.110.115 "curl -s -X POST http://localhost:8099/api/core/iam/auth/login \
+ssh xingzhai@$PROD_HOST "curl -s -X POST http://localhost:8099/api/core/iam/auth/login \
   -H 'Content-Type: application/json' \
-  -d '{\"username\":\"admin\",\"password\":\"admin123\"}'"
-# 返回 success=true + access_token 即成功
+  -d '{\"username\":\"admin\",\"password\":\"<管理员密码>\"}'"
+# 返回 success=true + access_token 即成功（密码请从部署交付单取，勿在文档/群聊中记录明文）
 ```
 
 ## 4.6 数据库迁移入口（唯一）

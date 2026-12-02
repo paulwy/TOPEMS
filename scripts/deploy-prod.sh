@@ -42,6 +42,7 @@ LAUNCHD_LABEL="com.topems.server"
 HEALTH_URL="http://127.0.0.1:8099/api/server/health"   # 进程默认只监听回环（BIND_ADDR 缺省 127.0.0.1）
 HEALTH_TIMEOUT=60  # 秒
 PSQL_PATH="/opt/homebrew/bin/psql"
+PG_DUMP_PATH="/opt/homebrew/bin/pg_dump"
 DB_NAME="topems_prod"
 DB_USER="topems_prod"
 # 本机直连 prod 库（unix socket）；远端模式下经 ssh 以 DB_USER 连接
@@ -87,6 +88,7 @@ SEED_DEPTS=false
 SEED_POSITIONS=false
 SEED_ROLES=false
 SEED_DICT=false
+SEED_SETTINGS=false
 FORCE=false
 
 while [ $# -gt 0 ]; do
@@ -247,6 +249,8 @@ if [ -n "$PROD_HOST" ]; then
 else
   PSQL_PROD_PREFIX="$PSQL_PATH -h $PROD_LOCAL_PGHOST -U $PROD_LOCAL_USER -d $DB_NAME"
 fi
+# 种子/重置使用严格模式：任一 SQL 错误立即失败（psql 默认会继续执行并返回 0）
+PSQL_STRICT="$PSQL_PROD_PREFIX -v ON_ERROR_STOP=1"
 PROD_MIG_COUNT=$(run_prod "$PSQL_PROD_PREFIX -Atc 'SELECT count(*) FROM _sqlx_migrations'" 2>/dev/null | head -1 | tr -d ' ')
 PROD_MIG_COUNT=${PROD_MIG_COUNT:-?}
 info "迁移账本: 本地 $LOCAL_MIG_COUNT 个迁移文件 / 生产 $PROD_MIG_COUNT 条"
@@ -267,6 +271,13 @@ if [ "$DO_RESET_DB" = true ]; then
     read -p "确认重置？(y/N) " ans
     [ "$ans" = "y" ] || exit 0
   fi
+
+  # 重置前备份（data-only）：备份失败直接中止，避免“先清库再发现备份不可用”
+  BACKUP_FILE="/tmp/topems-pre-reset-$(date +%Y%m%d-%H%M%S).sql"
+  info "重置前备份 -> $BACKUP_FILE"
+  run_prod "$PG_DUMP_PATH -U $DB_USER -d $DB_NAME --data-only --column-inserts --no-owner > $BACKUP_FILE" \
+    || error "重置前备份失败，已中止（备份目标：${BACKUP_FILE}）"
+  run_prod "test -s $BACKUP_FILE" || error "重置前备份为空，已中止（备份目标：${BACKUP_FILE}）"
 
   # 生成重置 SQL（只清数据，不 seed）
   cat > /tmp/topems-reset-only.sql << 'SQL_EOF'
@@ -292,29 +303,64 @@ UNION ALL SELECT 'after reset: positions', count(*) FROM hrm.positions WHERE del
 SQL_EOF
 
   push_prod /tmp/topems-reset-only.sql /tmp/topems-reset-only.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/topems-reset-only.sql"
-  info "数据库重置完成"
+  run_prod "$PSQL_STRICT -f /tmp/topems-reset-only.sql"
+  info "数据库重置完成（备份：${BACKUP_FILE}）"
 
-  # 重置后自动 seed 部门+岗位+角色+字典
-  info "插入标准部门+岗位+角色+字典 seed..."
+  # 重置后自动 seed 部门+岗位+角色+字典+系统参数（严格模式：任一文件失败立即中止）
+  info "插入标准部门+岗位+角色+字典+系统参数 seed..."
   push_prod $LOCAL_REPO/database/seeds/standard_departments.sql /tmp/seed_departments.sql
   push_prod $LOCAL_REPO/database/seeds/standard_positions.sql /tmp/seed_positions.sql
   push_prod $LOCAL_REPO/database/seeds/default_roles.sql /tmp/seed_roles.sql
   push_prod $LOCAL_REPO/database/seeds/default_dict_data.sql /tmp/seed_dict.sql
   push_prod $LOCAL_REPO/database/seeds/system_settings.sql /tmp/seed_settings.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_departments.sql"
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_positions.sql"
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_roles.sql"
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_dict.sql"
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_settings.sql"
-  info "标准部门+岗位+角色+字典+系统参数 seed 完成"
+  run_prod "$PSQL_STRICT -f /tmp/seed_departments.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_positions.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_roles.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_dict.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_settings.sql"
+
+  # 汇总校验：角色/部门/岗位/字典/参数必须达到最小基线
+  cat > /tmp/topems-seed-verify.sql << 'SQL_EOF'
+DO $$
+DECLARE
+    c INTEGER;
+BEGIN
+    SELECT count(*) INTO c FROM public.core_roles
+     WHERE name IN ('super_admin','dept_manager','employee') AND deleted_at IS NULL;
+    IF c < 3 THEN RAISE EXCEPTION '角色 seed 缺失：期望 3，实际 %', c; END IF;
+
+    SELECT count(*) INTO c FROM hrm.departments
+     WHERE id LIKE '11111111-1111-1111-1111-111111111%' AND deleted_at IS NULL;
+    IF c < 23 THEN RAISE EXCEPTION '部门 seed 缺失：期望 23，实际 %', c; END IF;
+
+    SELECT count(*) INTO c FROM hrm.positions
+     WHERE id LIKE '22222222-2222-2222-2222-2222222220%' AND deleted_at IS NULL;
+    IF c < 20 THEN RAISE EXCEPTION '岗位 seed 缺失：期望 20，实际 %', c; END IF;
+
+    SELECT count(*) INTO c FROM public.core_dict_types
+     WHERE code IN ('gender','employee_status','department_type','position_level','marital_status','education')
+       AND deleted_at IS NULL;
+    IF c < 6 THEN RAISE EXCEPTION '字典类型缺失：期望 6，实际 %', c; END IF;
+
+    SELECT count(*) INTO c FROM public.core_tenant_settings
+     WHERE tenant_id = '00000000-0000-0000-0000-000000000001'
+       AND setting_key IN ('security.password_min_length','security.password_require_complexity',
+                           'security.session_timeout_minutes','file.upload_max_size_mb');
+    IF c < 4 THEN RAISE EXCEPTION '系统参数缺失：期望 4，实际 %', c; END IF;
+
+    RAISE NOTICE 'seed 总校验通过';
+END $$;
+SQL_EOF
+  push_prod /tmp/topems-seed-verify.sql /tmp/topems-seed-verify.sql
+  run_prod "$PSQL_STRICT -f /tmp/topems-seed-verify.sql"
+  info "标准部门+岗位+角色+字典+系统参数 seed 完成（已通过汇总校验）"
 fi
 
 # ── 只插入标准部门（不清库）──
 if [ "$SEED_DEPTS" = true ]; then
   info "=== 插入标准部门 seed ==="
   push_prod $LOCAL_REPO/database/seeds/standard_departments.sql /tmp/seed_departments.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_departments.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_departments.sql"
   info "标准部门 seed 完成"
 fi
 
@@ -322,7 +368,7 @@ fi
 if [ "$SEED_POSITIONS" = true ]; then
   info "=== 插入标准岗位 seed ==="
   push_prod $LOCAL_REPO/database/seeds/standard_positions.sql /tmp/seed_positions.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_positions.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_positions.sql"
   info "标准岗位 seed 完成"
 fi
 
@@ -330,7 +376,7 @@ fi
 if [ "$SEED_ROLES" = true ]; then
   info "=== 插入默认角色 seed ==="
   push_prod $LOCAL_REPO/database/seeds/default_roles.sql /tmp/seed_roles.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_roles.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_roles.sql"
   info "默认角色 seed 完成"
 fi
 
@@ -338,7 +384,7 @@ fi
 if [ "$SEED_DICT" = true ]; then
   info "=== 插入系统字典 seed ==="
   push_prod $LOCAL_REPO/database/seeds/default_dict_data.sql /tmp/seed_dict.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_dict.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_dict.sql"
   info "系统字典 seed 完成"
 fi
 
@@ -346,7 +392,7 @@ fi
 if [ "$SEED_SETTINGS" = true ]; then
   info "=== 插入系统参数 seed ==="
   push_prod $LOCAL_REPO/database/seeds/system_settings.sql /tmp/seed_settings.sql
-  run_prod "$PSQL_PROD_PREFIX -f /tmp/seed_settings.sql"
+  run_prod "$PSQL_STRICT -f /tmp/seed_settings.sql"
   info "系统参数 seed 完成"
 fi
 
