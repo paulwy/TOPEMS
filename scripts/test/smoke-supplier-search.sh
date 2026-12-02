@@ -17,6 +17,18 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
+# .env 是未跟踪文件：在 worktree 里跑时 $ROOT 下没有，回落到主仓（git-common-dir 的上一级）
+ENV_FILE="${ENV_FILE:-}"
+if [[ -z "$ENV_FILE" ]]; then
+  for c in "$ROOT/.env" "$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/../.env"; do
+    [[ -f "$c" ]] && { ENV_FILE="$c"; break; }
+  done
+fi
+if [[ -z "$ENV_FILE" || ! -f "$ENV_FILE" ]]; then
+  echo "  FAIL 找不到 .env（worktree 里跑请带 ENV_FILE=<主仓>/.env）"
+  echo; echo "SMOKE FAILED (1 项)"; exit 1
+fi
+
 GW="${GW:-http://127.0.0.1:8099}"
 SEARCH="${SEARCH:-http://127.0.0.1:8082}"
 IAM="${IAM:-http://127.0.0.1:8000}"
@@ -81,10 +93,10 @@ print("  PASS  %d 条均含「分类」「信用」（示例：%s | %s）"
 }
 
 echo "== 4. 投影行数"
-PW="$(grep -E '^MIGRATE_URL' .env | sed -E 's#.*topems_owner:([^@]*)@.*#\1#')"
+PW="$(grep -E '^MIGRATE_URL' "$ENV_FILE" | sed -E 's#.*topems_owner:([^@]*)@.*#\1#')"
 proj() {
   # 以 rls_system 旁路读计数：topems_owner 受 FORCE RLS 约束，不设 GUC 会少算行数
-  PGPASSWORD="$PW" psql -h 127.0.0.1 -U topems_owner -d topems -tAc "SET app.rls_system='on'; $1" 2>/dev/null \
+  PGCONNECT_TIMEOUT=8 PGPASSWORD="$PW" psql -w -h 127.0.0.1 -U topems_owner -d topems -tAc "SET app.rls_system='on'; $1" 2>/tmp/smoke_psql_err.$$ \
     | grep -v '^SET$' | tr -d ' '
 }
 n0000="$(proj "SELECT count(*) FROM public.search_entity_projections WHERE entity_type='supplier' AND tenant_id='00000000-0000-0000-0000-000000000000';")"
@@ -92,19 +104,32 @@ n0001="$(proj "SELECT count(*) FROM public.search_entity_projections WHERE entit
 [[ "$n0000" == "1" ]] && pass "公共行（…0000）供应商投影 = 1" || fail "公共行供应商投影 = ${n0000:-<空>}（期望 1）"
 # 期望值取自在册数（不写死，避免新增供应商后误报）
 n_active="$(proj "SELECT count(*) FROM master_data.mdm_suppliers WHERE tenant_id='00000000-0000-0000-0000-000000000001' AND deleted_at IS NULL;")"
-[[ -n "$n_active" ]] || fail "在册供应商数查询失败"
+if [[ -z "$n_active" ]]; then
+  fail "在册供应商数查询失败"
+  [[ -s /tmp/smoke_psql_err.$$ ]] && sed 's/^/        psql: /' /tmp/smoke_psql_err.$$
+fi
+rm -f /tmp/smoke_psql_err.$$
 [[ "$n0001" == "$n_active" ]] && pass "业务租户（…0001）供应商投影 = ${n0001}（与在册数一致）" \
   || fail "业务租户供应商投影 = ${n0001:-<空>}（在册 ${n_active:-<空>}，期望相等）"
 
 echo "== 5. 事件流"
 # 口令从 .env 的 REDIS_URL 取（redis://:<pass>@host:port），不依赖 /tmp 下的临时文件
-RP="$(grep -E '^REDIS_URL' .env 2>/dev/null | sed -E 's#.*redis://[^:]*:([^@]*)@.*#\1#' | head -1)"
-RC=(redis-cli -a "$RP" --no-auth-warning)
+RP="$(grep -E '^REDIS_URL' "$ENV_FILE" 2>/dev/null | sed -E 's#.*redis://[^:]*:([^@]*)@.*#\1#' | head -1)"
+rcl() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 5 redis-cli -a "$RP" --no-auth-warning "$@"
+  else
+    redis-cli -a "$RP" --no-auth-warning "$@"
+  fi
+}
+if ! rcl PING 2>/dev/null | grep -q PONG; then
+  fail "redis PING 失败（ENV_FILE=${ENV_FILE}），事件流断言跳过"
+fi
 STREAM="topems:stream:events:SearchableEntityChanged"
 GROUP="search-group"
-consumers="$("${RC[@]}" XINFO CONSUMERS "$STREAM" "$GROUP" 2>/dev/null | grep -c '^name$')"
-pending="$("${RC[@]}" XPENDING "$STREAM" "$GROUP" 2>/dev/null | head -1 | tr -dc '0-9')"
-lag="$("${RC[@]}" XINFO GROUPS "$STREAM" 2>/dev/null | paste - - | grep -w lag | awk '{print $2}' | tr -dc '0-9')"
+consumers="$(rcl XINFO CONSUMERS "$STREAM" "$GROUP" 2>/dev/null | grep -c '^name$')"
+pending="$(rcl XPENDING "$STREAM" "$GROUP" 2>/dev/null | head -1 | tr -dc '0-9')"
+lag="$(rcl XINFO GROUPS "$STREAM" 2>/dev/null | paste - - | grep -w lag | awk '{print $2}' | tr -dc '0-9')"
 [[ "$consumers" == "1" ]] && pass "${GROUP} 消费者数 = 1" || fail "${GROUP} 消费者数 = ${consumers}（期望 1）"
 [[ "${pending:-0}" == "0" ]] && pass "pending = 0" || fail "pending = ${pending:-?}"
 [[ "${lag:-0}" == "0" ]] && pass "lag = 0" || fail "lag = ${lag:-?}"
