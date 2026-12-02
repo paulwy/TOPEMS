@@ -199807,12 +199807,7 @@
         "type": "object",
         "description": "Alert template for notifications",
         "required": [
-          "id",
-          "name",
-          "channels",
-          "subject_template",
-          "body_template",
-          "variables"
+          "name"
         ],
         "properties": {
           "body_template": {
@@ -199838,6 +199833,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "is_default": {
+            "type": "boolean"
           }
         }
       },

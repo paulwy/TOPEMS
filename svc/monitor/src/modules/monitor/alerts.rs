@@ -33,7 +33,7 @@ pub struct AlertRule {
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
 
-#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Serialize, Deserialize, ToSchema, Default)]
 pub struct RuleCondition {
     pub field: String,
     pub operator: String,
@@ -45,6 +45,7 @@ pub struct RuleCondition {
 pub struct RuleAction {
     pub action_type: String,
     pub target: Option<String>,
+    #[serde(default)]
     pub config: serde_json::Value,
 }
 
@@ -53,10 +54,17 @@ pub struct AlertRuleRequest {
     pub name: String,
     pub description: Option<String>,
     pub service_name: Option<String>,
+    #[serde(default = "default_severity")]
     pub severity: String,
+    #[serde(default)]
     pub condition: RuleCondition,
+    #[serde(default)]
     pub actions: Vec<RuleAction>,
     pub enabled: Option<bool>,
+}
+
+fn default_severity() -> String {
+    "warning".to_string()
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -132,23 +140,44 @@ pub struct RouteCondition {
 /// Alert template for notifications
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct AlertTemplate {
+    #[serde(default)]
     pub id: String,
     pub name: String,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
     pub channels: Vec<String>,
+    #[serde(default)]
     pub subject_template: String,
+    #[serde(default)]
     pub body_template: String,
+    #[serde(default)]
     pub variables: Vec<String>,
+    #[serde(default)]
+    pub is_default: bool,
 }
 
 /// Alert suppression rule
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct SuppressionRule {
+    #[serde(default)]
     pub id: String,
     pub name: String,
     pub description: Option<String>,
+    #[serde(default)]
     pub conditions: Vec<SuppressionCondition>,
+    #[serde(default = "default_suppression_minutes")]
     pub duration_minutes: i32,
+    #[serde(default = "default_true")]
     pub enabled: bool,
+}
+
+fn default_suppression_minutes() -> i32 {
+    60
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -935,6 +964,13 @@ pub async fn dismiss_alert(
 }
 
 // Alert Rules API
+/// monitor.alert_rules 行的统一 JSON 投影（与 AlertRule 结构字段一一对应）
+const RULE_ITEM_JSON: &str = "jsonb_build_object('id', id, 'tenant_id', tenant_id, 'name', name, 'description', description, 'service_name', service_name, 'severity', severity, 'condition', condition_json, 'actions', actions, 'enabled', enabled, 'created_at', created_at, 'updated_at', updated_at)";
+
+fn rule_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("告警规则不存在".to_string()))
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -945,87 +981,41 @@ pub async fn dismiss_alert(
     ),
 )]
 pub async fn list_rules(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> ApiResponse<Vec<AlertRule>> {
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let rules = vec![
-        AlertRule {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "响应时间告警规则".to_string(),
-            description: Some("当服务响应时间超过阈值时触发告警".to_string()),
-            service_name: Some("topems-pm".to_string()),
-            severity: "warning".to_string(),
-            condition: RuleCondition {
-                field: "response_time".to_string(),
-                operator: "gt".to_string(),
-                value: serde_json::json!(150),
-                comparison_type: Some("milliseconds".to_string()),
-            },
-            actions: vec![
-                RuleAction {
-                    action_type: "notification".to_string(),
-                    target: Some("admin".to_string()),
-                    config: serde_json::json!({ "channel": "email" }),
-                },
-                RuleAction {
-                    action_type: "webhook".to_string(),
-                    target: None,
-                    config: serde_json::json!({ "url": "https://example.com/webhook" }),
-                },
-            ],
-            enabled: true,
-            created_at: chrono::Utc::now() - chrono::Duration::days(7),
-            updated_at: chrono::Utc::now() - chrono::Duration::days(1),
-        },
-        AlertRule {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "数据库连接池告警".to_string(),
-            description: Some("当数据库连接池使用率超过80%时触发告警".to_string()),
-            service_name: None,
-            severity: "error".to_string(),
-            condition: RuleCondition {
-                field: "connection_pool_usage".to_string(),
-                operator: "gt".to_string(),
-                value: serde_json::json!(80),
-                comparison_type: Some("percentage".to_string()),
-            },
-            actions: vec![RuleAction {
-                action_type: "notification".to_string(),
-                target: Some("dba-team".to_string()),
-                config: serde_json::json!({ "channel": "slack" }),
-            }],
-            enabled: true,
-            created_at: chrono::Utc::now() - chrono::Duration::days(14),
-            updated_at: chrono::Utc::now(),
-        },
-        AlertRule {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "库存预警规则".to_string(),
-            description: Some("当物料库存低于安全库存时触发告警".to_string()),
-            service_name: Some("topems-wms".to_string()),
-            severity: "info".to_string(),
-            condition: RuleCondition {
-                field: "stock_level".to_string(),
-                operator: "lt".to_string(),
-                value: serde_json::json!(500),
-                comparison_type: None,
-            },
-            actions: vec![RuleAction {
-                action_type: "notification".to_string(),
-                target: Some("warehouse-manager".to_string()),
-                config: serde_json::json!({ "channel": "sms" }),
-            }],
-            enabled: false,
-            created_at: chrono::Utc::now() - chrono::Duration::days(30),
-            updated_at: chrono::Utc::now() - chrono::Duration::days(10),
-        },
-    ];
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询告警规则失败", e)),
+    };
 
-    ApiResponse::success(rules, "获取规则列表成功")
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {RULE_ITEM_JSON} AS item FROM monitor.alert_rules \
+         WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
+            ApiResponse::success(serde_json::json!(items), "获取规则列表成功")
+        }
+        Err(e) => {
+            tracing::error!("查询告警规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询告警规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1039,26 +1029,56 @@ pub async fn list_rules(
     ),
 )]
 pub async fn create_rule(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AlertRuleRequest>,
-) -> ApiResponse<AlertRule> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let rule = AlertRule {
-        id: Uuid::new_v4(),
-        tenant_id,
-        name: req.name,
-        description: req.description,
-        service_name: req.service_name,
-        severity: req.severity,
-        condition: req.condition,
-        actions: req.actions,
-        enabled: req.enabled.unwrap_or(true),
-        created_at: chrono::Utc::now(),
-        updated_at: chrono::Utc::now(),
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "规则名称不能为空".to_string(),
+        ));
+    }
+    let condition = serde_json::to_value(&req.condition).unwrap_or_else(|_| serde_json::json!({}));
+    let actions = serde_json::to_value(&req.actions).unwrap_or_else(|_| serde_json::json!([]));
+    let enabled = req.enabled.unwrap_or(true);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建告警规则失败", e)),
     };
 
-    ApiResponse::success(rule, "规则创建成功")
+    let row = sqlx::query(assert_sql(format!(
+        "INSERT INTO monitor.alert_rules \
+           (tenant_id, name, description, service_name, severity, condition_json, actions, enabled, created_by) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
+         RETURNING {RULE_ITEM_JSON} AS item"
+    )))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&req.service_name)
+    .bind(&req.severity)
+    .bind(&condition)
+    .bind(&actions)
+    .bind(enabled)
+    .bind(&claims.username)
+    .fetch_one(&mut scope)
+    .await;
+
+    match row {
+        Ok(r) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "规则创建成功"),
+        Err(e) => {
+            tracing::error!("创建告警规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("创建告警规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1075,35 +1095,40 @@ pub async fn create_rule(
     ),
 )]
 pub async fn get_rule(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<AlertRule> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let rule = AlertRule {
-        id,
-        tenant_id,
-        name: "响应时间告警规则".to_string(),
-        description: Some("当服务响应时间超过阈值时触发告警".to_string()),
-        service_name: Some("topems-pm".to_string()),
-        severity: "warning".to_string(),
-        condition: RuleCondition {
-            field: "response_time".to_string(),
-            operator: "gt".to_string(),
-            value: serde_json::json!(150),
-            comparison_type: Some("milliseconds".to_string()),
-        },
-        actions: vec![RuleAction {
-            action_type: "notification".to_string(),
-            target: Some("admin".to_string()),
-            config: serde_json::json!({ "channel": "email" }),
-        }],
-        enabled: true,
-        created_at: chrono::Utc::now() - chrono::Duration::days(7),
-        updated_at: chrono::Utc::now(),
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询告警规则失败", e)),
     };
 
-    ApiResponse::success(rule, "获取规则详情成功")
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {RULE_ITEM_JSON} AS item FROM monitor.alert_rules \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "获取规则详情成功")
+        }
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("查询告警规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询告警规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1121,27 +1146,52 @@ pub async fn get_rule(
     ),
 )]
 pub async fn update_rule(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
     Json(req): Json<AlertRuleRequest>,
-) -> ApiResponse<AlertRule> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let rule = AlertRule {
-        id,
-        tenant_id,
-        name: req.name,
-        description: req.description,
-        service_name: req.service_name,
-        severity: req.severity,
-        condition: req.condition,
-        actions: req.actions,
-        enabled: req.enabled.unwrap_or(true),
-        created_at: chrono::Utc::now() - chrono::Duration::days(7),
-        updated_at: chrono::Utc::now(),
+    let condition = serde_json::to_value(&req.condition).unwrap_or_else(|_| serde_json::json!({}));
+    let actions = serde_json::to_value(&req.actions).unwrap_or_else(|_| serde_json::json!([]));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新告警规则失败", e)),
     };
 
-    ApiResponse::success(rule, "规则更新成功")
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE monitor.alert_rules SET \
+           name = $3, description = $4, service_name = $5, severity = $6, \
+           condition_json = $7, actions = $8, enabled = COALESCE($9, enabled), updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {RULE_ITEM_JSON} AS item"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(&req.name)
+    .bind(&req.description)
+    .bind(&req.service_name)
+    .bind(&req.severity)
+    .bind(&condition)
+    .bind(&actions)
+    .bind(req.enabled)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "规则更新成功"),
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("更新告警规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新告警规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1158,11 +1208,40 @@ pub async fn update_rule(
     ),
 )]
 pub async fn delete_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({ "id": id.to_string() }), "规则删除成功")
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("删除告警规则失败", e)),
+    };
+
+    let row = sqlx::query(
+        "UPDATE monitor.alert_rules SET deleted_at = NOW(), updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL RETURNING id",
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(_)) => {
+            ApiResponse::success(serde_json::json!({ "id": id.to_string() }), "规则删除成功")
+        }
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("删除告警规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("删除告警规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1179,31 +1258,12 @@ pub async fn delete_rule(
     ),
 )]
 pub async fn enable_rule(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<AlertRule> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let rule = AlertRule {
-        id,
-        tenant_id,
-        name: "响应时间告警规则".to_string(),
-        description: Some("当服务响应时间超过阈值时触发告警".to_string()),
-        service_name: Some("topems-pm".to_string()),
-        severity: "warning".to_string(),
-        condition: RuleCondition {
-            field: "response_time".to_string(),
-            operator: "gt".to_string(),
-            value: serde_json::json!(150),
-            comparison_type: Some("milliseconds".to_string()),
-        },
-        actions: vec![],
-        enabled: true,
-        created_at: chrono::Utc::now() - chrono::Duration::days(7),
-        updated_at: chrono::Utc::now(),
-    };
-
-    ApiResponse::success(rule, "规则已启用")
+) -> ApiResponse<serde_json::Value> {
+    toggle_rule_enabled(state, claims, txn_arc, id, true, "规则已启用").await
 }
 
 #[utoipa::path(
@@ -1220,34 +1280,52 @@ pub async fn enable_rule(
     ),
 )]
 pub async fn disable_rule(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
-) -> ApiResponse<AlertRule> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let rule = AlertRule {
-        id,
-        tenant_id,
-        name: "响应时间告警规则".to_string(),
-        description: Some("当服务响应时间超过阈值时触发告警".to_string()),
-        service_name: Some("topems-pm".to_string()),
-        severity: "warning".to_string(),
-        condition: RuleCondition {
-            field: "response_time".to_string(),
-            operator: "gt".to_string(),
-            value: serde_json::json!(150),
-            comparison_type: Some("milliseconds".to_string()),
-        },
-        actions: vec![],
-        enabled: false,
-        created_at: chrono::Utc::now() - chrono::Duration::days(7),
-        updated_at: chrono::Utc::now(),
-    };
-
-    ApiResponse::success(rule, "规则已禁用")
+) -> ApiResponse<serde_json::Value> {
+    toggle_rule_enabled(state, claims, txn_arc, id, false, "规则已禁用").await
 }
 
-// Advanced Alert Rule Handlers
+async fn toggle_rule_enabled(
+    state: AppState,
+    claims: Claims,
+    txn_arc: RlsTxnCell,
+    id: Uuid,
+    enabled: bool,
+    success_msg: &'static str,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新规则状态失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE monitor.alert_rules SET enabled = $3, updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {RULE_ITEM_JSON} AS item"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(enabled)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), success_msg),
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("更新规则状态失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新规则状态失败", e))
+        }
+    }
+}
 
 #[utoipa::path(
     get,
@@ -1444,6 +1522,111 @@ pub async fn get_alert_timeline(
     )
 }
 
+fn default_schedule() -> serde_json::Value {
+    serde_json::json!({
+        "enabled": false,
+        "cron_expression": serde_json::Value::Null,
+        "timezone": serde_json::Value::Null,
+        "window_start": serde_json::Value::Null,
+        "window_end": serde_json::Value::Null
+    })
+}
+
+fn default_escalation() -> serde_json::Value {
+    serde_json::json!({ "enabled": false, "levels": [] })
+}
+
+fn default_routing() -> serde_json::Value {
+    serde_json::json!({ "rules": [] })
+}
+
+/// 读取规则某一高级配置列（schedule / escalation / routing），列空时回默认值
+async fn read_rule_config(
+    state: &AppState,
+    claims: &Claims,
+    txn_arc: &RlsTxnCell,
+    id: Uuid,
+    column: &str,
+    default: serde_json::Value,
+) -> Result<serde_json::Value, ApiResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Err(empty_scope_error());
+    };
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| ApiResponse::from(TopemsError::internal("读取规则配置失败", e)))?;
+
+    let sql = format!(
+        "SELECT COALESCE({column}, 'null'::jsonb) AS cfg FROM monitor.alert_rules \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    );
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(tenant_id)
+        .fetch_optional(&mut scope)
+        .await;
+
+    match row {
+        Ok(Some(r)) => {
+            let cfg: serde_json::Value = r.try_get("cfg").unwrap_or(serde_json::Value::Null);
+            Ok(if cfg.is_null() { default } else { cfg })
+        }
+        Ok(None) => Err(rule_not_found()),
+        Err(e) => {
+            tracing::error!("读取规则配置失败: {}", e);
+            Err(ApiResponse::from(TopemsError::internal(
+                "读取规则配置失败",
+                e,
+            )))
+        }
+    }
+}
+
+/// 写入规则某一高级配置列，返回落库后的配置
+async fn write_rule_config(
+    state: &AppState,
+    claims: &Claims,
+    txn_arc: &RlsTxnCell,
+    id: Uuid,
+    column: &str,
+    value: serde_json::Value,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新规则配置失败", e)),
+    };
+
+    let sql = format!(
+        "UPDATE monitor.alert_rules SET {column} = $3, updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING COALESCE({column}, 'null'::jsonb) AS cfg"
+    );
+    let row = sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(tenant_id)
+        .bind(&value)
+        .fetch_optional(&mut scope)
+        .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("cfg"), "规则配置已更新"),
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("更新规则配置失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新规则配置失败", e))
+        }
+    }
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -1458,19 +1641,24 @@ pub async fn get_alert_timeline(
     ),
 )]
 pub async fn get_scheduled_trigger(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
-) -> ApiResponse<ScheduledTrigger> {
-    let trigger = ScheduledTrigger {
-        enabled: true,
-        cron_expression: Some("0 */5 * * * *".to_string()),
-        timezone: Some("Asia/Shanghai".to_string()),
-        window_start: Some("09:00".to_string()),
-        window_end: Some("18:00".to_string()),
-    };
-
-    ApiResponse::success(trigger, "获取定时触发配置成功")
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    match read_rule_config(
+        &state,
+        &claims,
+        &txn_arc,
+        id,
+        "schedule",
+        default_schedule(),
+    )
+    .await
+    {
+        Ok(cfg) => ApiResponse::success(cfg, "获取定时触发配置成功"),
+        Err(resp) => resp,
+    }
 }
 
 #[utoipa::path(
@@ -1488,12 +1676,21 @@ pub async fn get_scheduled_trigger(
     ),
 )]
 pub async fn update_scheduled_trigger(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
     Json(req): Json<ScheduledTrigger>,
-) -> ApiResponse<ScheduledTrigger> {
-    ApiResponse::success(req, "定时触发配置已更新")
+) -> ApiResponse<serde_json::Value> {
+    if let Some(ref cron) = req.cron_expression {
+        if cron.trim().is_empty() {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "cron 表达式不能为空".to_string(),
+            ));
+        }
+    }
+    let value = serde_json::to_value(&req).unwrap_or_else(|_| default_schedule());
+    write_rule_config(&state, &claims, &txn_arc, id, "schedule", value).await
 }
 
 #[utoipa::path(
@@ -1510,53 +1707,24 @@ pub async fn update_scheduled_trigger(
     ),
 )]
 pub async fn get_escalation(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
-) -> ApiResponse<AlertEscalation> {
-    let escalation = AlertEscalation {
-        enabled: true,
-        levels: vec![
-            EscalationLevel {
-                level: 1,
-                name: "Level 1 - 通知".to_string(),
-                delay_minutes: 15,
-                actions: vec![RuleAction {
-                    action_type: "notification".to_string(),
-                    target: Some("on_call".to_string()),
-                    config: serde_json::json!({"channel": "email"}),
-                }],
-                notify_users: Some(vec!["on_call@company.com".to_string()]),
-                auto_resolve: Some(false),
-            },
-            EscalationLevel {
-                level: 2,
-                name: "Level 2 - 升级".to_string(),
-                delay_minutes: 30,
-                actions: vec![RuleAction {
-                    action_type: "notification".to_string(),
-                    target: Some("manager".to_string()),
-                    config: serde_json::json!({"channel": "sms"}),
-                }],
-                notify_users: Some(vec!["manager@company.com".to_string()]),
-                auto_resolve: Some(false),
-            },
-            EscalationLevel {
-                level: 3,
-                name: "Level 3 - 紧急".to_string(),
-                delay_minutes: 60,
-                actions: vec![RuleAction {
-                    action_type: "webhook".to_string(),
-                    target: None,
-                    config: serde_json::json!({"url": "https://emergency.company.com/webhook"}),
-                }],
-                notify_users: Some(vec!["cto@company.com".to_string()]),
-                auto_resolve: Some(false),
-            },
-        ],
-    };
-
-    ApiResponse::success(escalation, "获取告警升级配置成功")
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    match read_rule_config(
+        &state,
+        &claims,
+        &txn_arc,
+        id,
+        "escalation",
+        default_escalation(),
+    )
+    .await
+    {
+        Ok(cfg) => ApiResponse::success(cfg, "获取升级配置成功"),
+        Err(resp) => resp,
+    }
 }
 
 #[utoipa::path(
@@ -1574,12 +1742,34 @@ pub async fn get_escalation(
     ),
 )]
 pub async fn update_escalation(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
     Json(req): Json<AlertEscalation>,
-) -> ApiResponse<AlertEscalation> {
-    ApiResponse::success(req, "告警升级配置已更新")
+) -> ApiResponse<serde_json::Value> {
+    let mut levels = req.levels;
+    levels.sort_by_key(|l| l.level);
+    for (idx, level) in levels.iter().enumerate() {
+        let expected_level = i32::try_from(idx).unwrap_or(i32::MAX).saturating_add(1);
+        if level.level != expected_level {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "升级层级必须从 1 连续编号，第 {} 项为 {}",
+                expected_level, level.level
+            )));
+        }
+        if level.delay_minutes < 0 {
+            return ApiResponse::from(TopemsError::ValidationFailed(
+                "升级延迟不能为负数".to_string(),
+            ));
+        }
+    }
+    let normalized = AlertEscalation {
+        enabled: req.enabled,
+        levels,
+    };
+    let value = serde_json::to_value(&normalized).unwrap_or_else(|_| default_escalation());
+    write_rule_config(&state, &claims, &txn_arc, id, "escalation", value).await
 }
 
 #[utoipa::path(
@@ -1596,40 +1786,15 @@ pub async fn update_escalation(
     ),
 )]
 pub async fn get_routing(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
-) -> ApiResponse<AlertRouting> {
-    let routing = AlertRouting {
-        rules: vec![
-            RoutingRule {
-                id: "1".to_string(),
-                name: "严重告警路由".to_string(),
-                conditions: vec![RouteCondition {
-                    field: "severity".to_string(),
-                    operator: "eq".to_string(),
-                    value: serde_json::json!("critical"),
-                }],
-                action: "route".to_string(),
-                target: "emergency-channel".to_string(),
-                priority: 1,
-            },
-            RoutingRule {
-                id: "2".to_string(),
-                name: "性能告警路由".to_string(),
-                conditions: vec![RouteCondition {
-                    field: "service_type".to_string(),
-                    operator: "eq".to_string(),
-                    value: serde_json::json!("performance"),
-                }],
-                action: "route".to_string(),
-                target: "performance-team".to_string(),
-                priority: 2,
-            },
-        ],
-    };
-
-    ApiResponse::success(routing, "获取告警路由配置成功")
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
+) -> ApiResponse<serde_json::Value> {
+    match read_rule_config(&state, &claims, &txn_arc, id, "routing", default_routing()).await {
+        Ok(cfg) => ApiResponse::success(cfg, "获取路由配置成功"),
+        Err(resp) => resp,
+    }
 }
 
 #[utoipa::path(
@@ -1647,15 +1812,36 @@ pub async fn get_routing(
     ),
 )]
 pub async fn update_routing(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
     Json(req): Json<AlertRouting>,
-) -> ApiResponse<AlertRouting> {
-    ApiResponse::success(req, "告警路由配置已更新")
+) -> ApiResponse<serde_json::Value> {
+    for rule in &req.rules {
+        if rule.action.trim().is_empty() || rule.target.trim().is_empty() {
+            return ApiResponse::from(TopemsError::ValidationFailed(format!(
+                "路由规则「{}」缺少 action 或 target",
+                rule.name
+            )));
+        }
+    }
+    let value = serde_json::to_value(&req).unwrap_or_else(|_| default_routing());
+    write_rule_config(&state, &claims, &txn_arc, id, "routing", value).await
 }
 
-// Template Management
+const TEMPLATE_ITEM_JSON: &str = "jsonb_build_object('id', id, 'name', name, 'description', description, 'channels', channels, 'subject_template', subject_template, 'body_template', body_template, 'variables', variables, 'is_default', is_default, 'enabled', enabled, 'created_at', created_at, 'updated_at', updated_at)";
+
+const SUPPRESSION_ITEM_JSON: &str = "jsonb_build_object('id', id, 'name', name, 'description', description, 'conditions', conditions, 'duration_minutes', duration_minutes, 'enabled', enabled, 'created_at', created_at, 'updated_at', updated_at)";
+
+fn template_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("通知模板不存在".to_string()))
+}
+
+fn suppression_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("抑制规则不存在".to_string()))
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -1666,29 +1852,41 @@ pub async fn update_routing(
     ),
 )]
 pub async fn list_templates(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-) -> ApiResponse<Vec<AlertTemplate>> {
-    let templates = vec![
-        AlertTemplate {
-            id: "1".to_string(),
-            name: "邮件告警模板".to_string(),
-            channels: vec!["email".to_string()],
-            subject_template: "[{{severity}}] {{service_name}} - {{title}}".to_string(),
-            body_template: "告警详情:\n服务: {{service_name}}\n严重程度: {{severity}}\n描述: {{message}}\n时间: {{timestamp}}".to_string(),
-            variables: vec!["severity".to_string(), "service_name".to_string(), "title".to_string(), "message".to_string(), "timestamp".to_string()],
-        },
-        AlertTemplate {
-            id: "2".to_string(),
-            name: "Slack告警模板".to_string(),
-            channels: vec!["slack".to_string()],
-            subject_template: "".to_string(),
-            body_template: ":warning: *{{severity}} Alert*\n*Service:* {{service_name}}\n{{message}}".to_string(),
-            variables: vec!["severity".to_string(), "service_name".to_string(), "message".to_string()],
-        },
-    ];
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询通知模板失败", e)),
+    };
 
-    ApiResponse::success(templates, "获取告警模板列表成功")
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {TEMPLATE_ITEM_JSON} AS item FROM monitor.alert_templates \
+         WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY is_default DESC, created_at DESC"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
+            ApiResponse::success(serde_json::json!(items), "获取模板列表成功")
+        }
+        Err(e) => {
+            tracing::error!("查询通知模板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询通知模板失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1702,11 +1900,59 @@ pub async fn list_templates(
     ),
 )]
 pub async fn create_template(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<AlertTemplate>,
-) -> ApiResponse<AlertTemplate> {
-    ApiResponse::success(req, "告警模板创建成功")
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "模板名称不能为空".to_string(),
+        ));
+    }
+    if req.channels.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "模板至少要选择一个通知渠道".to_string(),
+        ));
+    }
+    let channels = serde_json::to_value(&req.channels).unwrap_or_else(|_| serde_json::json!([]));
+    let variables = serde_json::to_value(&req.variables).unwrap_or_else(|_| serde_json::json!([]));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建通知模板失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "INSERT INTO monitor.alert_templates \
+           (tenant_id, name, description, channels, subject_template, body_template, variables, is_default) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) \
+         RETURNING {TEMPLATE_ITEM_JSON} AS item"
+    )))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&channels)
+    .bind(&req.subject_template)
+    .bind(&req.body_template)
+    .bind(&variables)
+    .bind(req.is_default)
+    .fetch_one(&mut scope)
+    .await;
+
+    match row {
+        Ok(r) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "模板创建成功"),
+        Err(e) => {
+            tracing::error!("创建通知模板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("创建通知模板失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1723,20 +1969,38 @@ pub async fn create_template(
     ),
 )]
 pub async fn get_template(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-) -> ApiResponse<AlertTemplate> {
-    let template = AlertTemplate {
-        id,
-        name: "邮件告警模板".to_string(),
-        channels: vec!["email".to_string()],
-        subject_template: "[{{severity}}] {{service_name}} - {{title}}".to_string(),
-        body_template: "告警详情:\n服务: {{service_name}}\n严重程度: {{severity}}\n描述: {{message}}\n时间: {{timestamp}}".to_string(),
-        variables: vec!["severity".to_string(), "service_name".to_string(), "title".to_string(), "message".to_string(), "timestamp".to_string()],
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询通知模板失败", e)),
     };
 
-    ApiResponse::success(template, "获取告警模板成功")
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {TEMPLATE_ITEM_JSON} AS item FROM monitor.alert_templates \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(&id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "获取模板成功"),
+        Ok(None) => template_not_found(),
+        Err(e) => {
+            tracing::error!("查询通知模板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询通知模板失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1754,12 +2018,58 @@ pub async fn get_template(
     ),
 )]
 pub async fn update_template(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
     Json(req): Json<AlertTemplate>,
-) -> ApiResponse<AlertTemplate> {
-    ApiResponse::success(req, "告警模板更新成功")
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "模板名称不能为空".to_string(),
+        ));
+    }
+    let channels = serde_json::to_value(&req.channels).unwrap_or_else(|_| serde_json::json!([]));
+    let variables = serde_json::to_value(&req.variables).unwrap_or_else(|_| serde_json::json!([]));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新通知模板失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE monitor.alert_templates SET \
+           name = $3, description = $4, channels = $5, subject_template = $6, \
+           body_template = $7, variables = $8, is_default = $9, updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {TEMPLATE_ITEM_JSON} AS item"
+    )))
+    .bind(&id)
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&channels)
+    .bind(&req.subject_template)
+    .bind(&req.body_template)
+    .bind(&variables)
+    .bind(req.is_default)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "模板更新成功"),
+        Ok(None) => template_not_found(),
+        Err(e) => {
+            tracing::error!("更新通知模板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新通知模板失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1776,14 +2086,40 @@ pub async fn update_template(
     ),
 )]
 pub async fn delete_template(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"id": id}), "告警模板删除成功")
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("删除通知模板失败", e)),
+    };
+
+    let row = sqlx::query(
+        "UPDATE monitor.alert_templates SET deleted_at = NOW(), updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL RETURNING id",
+    )
+    .bind(&id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(_)) => ApiResponse::success(serde_json::json!({ "id": id }), "模板删除成功"),
+        Ok(None) => template_not_found(),
+        Err(e) => {
+            tracing::error!("删除通知模板失败: {}", e);
+            ApiResponse::from(TopemsError::internal("删除通知模板失败", e))
+        }
+    }
 }
 
-// Suppression Rules
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -1794,23 +2130,41 @@ pub async fn delete_template(
     ),
 )]
 pub async fn list_suppression_rules(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-) -> ApiResponse<Vec<SuppressionRule>> {
-    let rules = vec![SuppressionRule {
-        id: "1".to_string(),
-        name: "计划内维护窗口".to_string(),
-        description: Some("在计划维护期间抑制相关告警".to_string()),
-        conditions: vec![SuppressionCondition {
-            field: "maintenance_window".to_string(),
-            operator: "eq".to_string(),
-            value: serde_json::json!(true),
-        }],
-        duration_minutes: 120,
-        enabled: true,
-    }];
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询抑制规则失败", e)),
+    };
 
-    ApiResponse::success(rules, "获取抑制规则列表成功")
+    let rows = sqlx::query(assert_sql(format!(
+        "SELECT {SUPPRESSION_ITEM_JSON} AS item FROM monitor.alert_suppression_rules \
+         WHERE tenant_id = $1 AND deleted_at IS NULL ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| r.get::<serde_json::Value, _>("item"))
+                .collect();
+            ApiResponse::success(serde_json::json!(items), "获取抑制规则列表成功")
+        }
+        Err(e) => {
+            tracing::error!("查询抑制规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询抑制规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1824,11 +2178,57 @@ pub async fn list_suppression_rules(
     ),
 )]
 pub async fn create_suppression_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SuppressionRule>,
-) -> ApiResponse<SuppressionRule> {
-    ApiResponse::success(req, "抑制规则创建成功")
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "抑制规则名称不能为空".to_string(),
+        ));
+    }
+    if req.duration_minutes <= 0 {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "抑制时长必须大于 0 分钟".to_string(),
+        ));
+    }
+    let conditions =
+        serde_json::to_value(&req.conditions).unwrap_or_else(|_| serde_json::json!([]));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建抑制规则失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "INSERT INTO monitor.alert_suppression_rules \
+           (tenant_id, name, description, conditions, duration_minutes, enabled) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
+         RETURNING {SUPPRESSION_ITEM_JSON} AS item"
+    )))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&conditions)
+    .bind(req.duration_minutes)
+    .bind(req.enabled)
+    .fetch_one(&mut scope)
+    .await;
+
+    match row {
+        Ok(r) => ApiResponse::success(r.get::<serde_json::Value, _>("item"), "抑制规则创建成功"),
+        Err(e) => {
+            tracing::error!("创建抑制规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("创建抑制规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1845,24 +2245,40 @@ pub async fn create_suppression_rule(
     ),
 )]
 pub async fn get_suppression_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
-) -> ApiResponse<SuppressionRule> {
-    let rule = SuppressionRule {
-        id,
-        name: "计划内维护窗口".to_string(),
-        description: Some("在计划维护期间抑制相关告警".to_string()),
-        conditions: vec![SuppressionCondition {
-            field: "maintenance_window".to_string(),
-            operator: "eq".to_string(),
-            value: serde_json::json!(true),
-        }],
-        duration_minutes: 120,
-        enabled: true,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询抑制规则失败", e)),
     };
 
-    ApiResponse::success(rule, "获取抑制规则成功")
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {SUPPRESSION_ITEM_JSON} AS item FROM monitor.alert_suppression_rules \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(&id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "获取抑制规则成功")
+        }
+        Ok(None) => suppression_not_found(),
+        Err(e) => {
+            tracing::error!("查询抑制规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询抑制规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1880,12 +2296,63 @@ pub async fn get_suppression_rule(
     ),
 )]
 pub async fn update_suppression_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<String>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<String>,
     Json(req): Json<SuppressionRule>,
-) -> ApiResponse<SuppressionRule> {
-    ApiResponse::success(req, "抑制规则更新成功")
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "抑制规则名称不能为空".to_string(),
+        ));
+    }
+    if req.duration_minutes <= 0 {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "抑制时长必须大于 0 分钟".to_string(),
+        ));
+    }
+    let conditions =
+        serde_json::to_value(&req.conditions).unwrap_or_else(|_| serde_json::json!([]));
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新抑制规则失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE monitor.alert_suppression_rules SET \
+           name = $3, description = $4, conditions = $5, duration_minutes = $6, \
+           enabled = $7, updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {SUPPRESSION_ITEM_JSON} AS item"
+    )))
+    .bind(&id)
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&conditions)
+    .bind(req.duration_minutes)
+    .bind(req.enabled)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "抑制规则更新成功")
+        }
+        Ok(None) => suppression_not_found(),
+        Err(e) => {
+            tracing::error!("更新抑制规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新抑制规则失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1902,14 +2369,53 @@ pub async fn update_suppression_rule(
     ),
 )]
 pub async fn delete_suppression_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<String>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({"id": id}), "抑制规则删除成功")
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("删除抑制规则失败", e)),
+    };
+
+    let row = sqlx::query(
+        "UPDATE monitor.alert_suppression_rules SET deleted_at = NOW(), updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL RETURNING id",
+    )
+    .bind(&id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(_)) => ApiResponse::success(serde_json::json!({ "id": id }), "抑制规则删除成功"),
+        Ok(None) => suppression_not_found(),
+        Err(e) => {
+            tracing::error!("删除抑制规则失败: {}", e);
+            ApiResponse::from(TopemsError::internal("删除抑制规则失败", e))
+        }
+    }
 }
 
-// Advanced Rule Handler
+const ADVANCED_RULE_JSON: &str = r#"jsonb_build_object(
+    'basic', jsonb_build_object(
+        'id', id, 'tenant_id', tenant_id, 'name', name, 'description', description,
+        'service_name', service_name, 'severity', severity, 'condition', condition_json,
+        'actions', actions, 'enabled', enabled, 'created_at', created_at, 'updated_at', updated_at
+    ),
+    'scheduled_trigger', COALESCE(schedule, '{"enabled": false}'::jsonb),
+    'escalation', COALESCE(escalation, '{"enabled": false, "levels": []}'::jsonb),
+    'routing', COALESCE(routing, '{"rules": []}'::jsonb),
+    'template', template,
+    'suppression', suppression
+)"#;
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["monitor:read"])),
@@ -1924,45 +2430,41 @@ pub async fn delete_suppression_rule(
     ),
 )]
 pub async fn get_advanced_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Path(id): Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    let advanced = serde_json::json!({
-        "basic": {
-            "id": id.to_string(),
-            "name": "响应时间告警规则",
-            "description": "当服务响应时间超过阈值时触发告警",
-            "severity": "warning",
-            "enabled": true
-        },
-        "scheduled_trigger": {
-            "enabled": true,
-            "cron_expression": "0 */5 * * * *",
-            "timezone": "Asia/Shanghai",
-            "window_start": "09:00",
-            "window_end": "18:00"
-        },
-        "escalation": {
-            "enabled": true,
-            "levels": [
-                {
-                    "level": 1,
-                    "name": "通知",
-                    "delay_minutes": 15,
-                    "actions": [{"action_type": "notification", "target": "on_call"}]
-                },
-                {
-                    "level": 2,
-                    "name": "升级",
-                    "delay_minutes": 30,
-                    "actions": [{"action_type": "notification", "target": "manager"}]
-                }
-            ]
-        }
-    });
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询高级规则配置失败", e)),
+    };
 
-    ApiResponse::success(advanced, "获取高级规则配置成功")
+    let row = sqlx::query(assert_sql(format!(
+        "SELECT {ADVANCED_RULE_JSON} AS item FROM monitor.alert_rules \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => ApiResponse::success(
+            r.get::<serde_json::Value, _>("item"),
+            "获取高级规则配置成功",
+        ),
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("查询高级规则配置失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询高级规则配置失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -1980,12 +2482,98 @@ pub async fn get_advanced_rule(
     ),
 )]
 pub async fn update_advanced_rule(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
-    Path(_id): Path<Uuid>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Path(id): Path<Uuid>,
     Json(req): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(req, "高级规则配置已更新")
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let basic = req.get("basic").cloned().unwrap_or(serde_json::json!({}));
+
+    let name = basic
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    let description = basic
+        .get("description")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let service_name = basic
+        .get("service_name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let severity = basic
+        .get("severity")
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string());
+    let condition = basic.get("condition").filter(|v| !v.is_null()).cloned();
+    let actions = basic.get("actions").filter(|v| !v.is_null()).cloned();
+    let enabled = basic.get("enabled").and_then(|v| v.as_bool());
+    let schedule = req
+        .get("scheduled_trigger")
+        .filter(|v| !v.is_null())
+        .cloned();
+    let escalation = req.get("escalation").filter(|v| !v.is_null()).cloned();
+    let routing = req.get("routing").filter(|v| !v.is_null()).cloned();
+    let template = req.get("template").filter(|v| !v.is_null()).cloned();
+    let suppression = req.get("suppression").filter(|v| !v.is_null()).cloned();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新高级规则配置失败", e)),
+    };
+
+    let row = sqlx::query(assert_sql(format!(
+        "UPDATE monitor.alert_rules SET \
+           name = COALESCE($3::text, name), \
+           description = COALESCE($4::text, description), \
+           service_name = COALESCE($5::text, service_name), \
+           severity = COALESCE($6::text, severity), \
+           condition_json = COALESCE($7::jsonb, condition_json), \
+           actions = COALESCE($8::jsonb, actions), \
+           enabled = COALESCE($9::bool, enabled), \
+           schedule = COALESCE($10::jsonb, schedule), \
+           escalation = COALESCE($11::jsonb, escalation), \
+           routing = COALESCE($12::jsonb, routing), \
+           template = COALESCE($13::jsonb, template), \
+           suppression = COALESCE($14::jsonb, suppression), \
+           updated_at = NOW() \
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL \
+         RETURNING {ADVANCED_RULE_JSON} AS item"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(name)
+    .bind(description)
+    .bind(service_name)
+    .bind(severity)
+    .bind(condition)
+    .bind(actions)
+    .bind(enabled)
+    .bind(schedule)
+    .bind(escalation)
+    .bind(routing)
+    .bind(template)
+    .bind(suppression)
+    .fetch_optional(&mut scope)
+    .await;
+
+    match row {
+        Ok(Some(r)) => {
+            ApiResponse::success(r.get::<serde_json::Value, _>("item"), "高级规则配置已更新")
+        }
+        Ok(None) => rule_not_found(),
+        Err(e) => {
+            tracing::error!("更新高级规则配置失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新高级规则配置失败", e))
+        }
+    }
 }
 
 #[cfg(test)]
