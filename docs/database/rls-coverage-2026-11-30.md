@@ -6,7 +6,7 @@
 ## 结论
 
 - **L1 有 tenant 列却无策略（真裸奔）**：0 张
-- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：54 张
+- L2 弃用 / 归档表（`_deprecated_*`、`_archive_*`，不必补）：55 张
 - L3 无租户列（字典 / 全局配置 / 日志，RLS 不适用）：155 张
 
 口径说明：`topems_app` 不是表 owner、不是 superuser、不走 BYPASSRLS，而这些表对它有完整 DML 权限——所以 L1 的每一张都是**真实的跨租户可读写面**，不是「策略写了但没生效」这种伪问题。
@@ -72,6 +72,7 @@
 | `public._archive_core_doc_documents` |
 | `public._archive_core_doc_folders` |
 | `public._archive_core_doc_templates` |
+| `public._archive_ctu_20261125_163913` |
 | `public._deprecated_qa_ehs_hazards_20261130` |
 
 ## L3：无租户列（按 schema 汇总）
@@ -132,6 +133,10 @@
 
 标准模板在会话没设 `app.tenant_id` 时判假（0 行）；这类策略显式判空后放行，等于**任何后台任务、运维直连都能看到全表**。只允许出现在必须脱离请求上下文的系统路径。
 
-无。
+| 表 | 策略 | 命令 | 状态 |
+| --- | --- | --- | --- |
+| `iam.tenant_permissions` | `tenant_isolation_tenant_permissions` | ALL | 已登记 |
+| `master_data.mdm_suppliers` | `tenant_isolation_mdm_suppliers` | ALL | 已登记 |
+| `master_data.mdm_sync_dead_letter` | `tenant_isolation_mdm_sync_dead_letter` | ALL | 已登记 |
 
 L3 不代表「漏建」：这些表没有租户维度列，按设计就是全局表。若其中有应当隔离却漏了 tenant_id 列的，属于建模问题，不在 RLS 这一层解决。
