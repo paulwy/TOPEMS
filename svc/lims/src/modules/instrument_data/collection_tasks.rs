@@ -50,7 +50,9 @@ pub async fn trigger_collection(
     };
 
     let task_row = sqlx::query(
-        "SELECT id::TEXT, task_no, task_name, instrument_id::TEXT, protocol FROM lims.qa_lims_collection_tasks WHERE deleted_at IS NULL AND id = $1",
+        // instrument_id 保持 uuid 原生类型传出：下方按 Option<Uuid> 解码并回绑写入 instrument_data 表；
+        // 此处不得再 ::TEXT，否则 sqlx 按 Uuid 解 text 列会 ColumnDecode 失败。
+        "SELECT id::TEXT, task_no, task_name, instrument_id, protocol FROM lims.qa_lims_collection_tasks WHERE deleted_at IS NULL AND id = $1",
     )
     .bind(task_id)
     .fetch_optional(&mut scope)
