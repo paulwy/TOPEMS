@@ -14,7 +14,7 @@
 --   · 代码侧所有 `WHERE code = $1` 查询都在 RLS 事务内执行，天然限定到本租户。
 --
 -- 兼容性：本迁移只放宽约束，不删除任何数据；历史数据中 code 全局唯一，故不会冲突。
--- 回滚：见 database/rollback/20261202000072_core_dict_types_tenant_scoped_unique.sql。
+-- 回滚：见 database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql。
 -- ============================================================================
 
 BEGIN;

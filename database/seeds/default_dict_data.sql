@@ -12,7 +12,7 @@
 --     因此可兼容历史上由不同来源创建的同 code 字典类型（不会因 ID 不同而 FK 失败）。
 --   · 条目 tenant_id 跟随父类型，避免“类型在 A 租户、条目在 B 租户”的撕裂。
 --
--- 模型约束（20261202000072 迁移后）：core_dict_types 唯一键为
+-- 模型约束（20261202000073 迁移后）：core_dict_types 唯一键为
 --   (tenant_id, code) 租户内唯一（code 单列全局唯一约束已删除）；本 seed 只覆盖默认租户，
 --   新租户开通需走后续 tenant_provisioning（见 docs/database/seed-data-audit-2026-12-01.md）。
 --

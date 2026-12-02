@@ -46,7 +46,7 @@
 | 项 | 上一版文档的假设 | 核对后的实际代码 | 处置 |
 |---|---|---|---|
 | 种子文件 | 仍在 HEAD 旧版本（`iam.roles`、固定 `4444…`） | 已是整改版：`default_roles.sql` 写 `core_roles`；`default_dict_data.sql` 用 `ON CONFLICT (tenant_id, code)` + 默认租户 | 文档 §0 更正；D1 的“种子改键”从待办改为已完成 |
-| D1 迁移 | 仅有草案 | `20261202000072_core_dict_types_tenant_scoped_unique.sql` + rollback 均在**工作区**（未提交、未执行） | 保留编号；补“Rust 写入点仍用 `ON CONFLICT (code)`”这一冲突项 |
+| D1 迁移 | 仅有草案 | `20261202000073_core_dict_types_tenant_scoped_unique.sql` + rollback 均在**工作区**（未提交、未执行） | 保留编号；补“Rust 写入点仍用 `ON CONFLICT (code)`”这一冲突项 |
 | 演示迁移 | `20261201020000` 演示库存 + 无 purge | 上游 `732e56c8d` 把 3 条改号为 `20261202*`（另有 3 条仍是 `2026120104/05/06`）；purge 迁移在工作区未跟踪 | 本文不重复该议题，仅验收引用编号 |
 | 字典种子幂等键 | `ON CONFLICT (code)` | 已改为 `(tenant_id, code)`（`default_dict_data.sql:37`） | 若先执行 D1 迁移再跑种子则一致；顺序见 §6 |
 | Rust 播种 | 函数在 `seed.rs:21`，`ON CONFLICT (code)` | 函数在 `seed.rs:31`，写入点 `seed.rs:62` 仍是 `ON CONFLICT (code)` | **D1 必须先修此处**，否则手动 `seed_dict_replay` 在迁移后会报“无匹配唯一约束” |
@@ -74,7 +74,7 @@
 - 各租户可创建同 code 的自建字典，互不阻塞；
 - 可见性仍由 RLS 决定（`tenant_id` 精确相等或系统通道），**不放开跨租户读**。
 
-### 2.3 迁移方案（已在工作区：`20261202000072_core_dict_types_tenant_scoped_unique.sql`）
+### 2.3 迁移方案（已在工作区：`20261202000073_core_dict_types_tenant_scoped_unique.sql`）
 
 ```sql
 BEGIN;
@@ -111,7 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_core_dict_types_code
 COMMIT;
 ```
 
-回滚：`database/rollback/20261202000072_core_dict_types_tenant_scoped_unique.rollback.sql`
+回滚：`database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql`
 （`DROP INDEX ux_core_dict_types_tenant_code` → `ADD CONSTRAINT core_dict_types_code_key UNIQUE (code)`；若已有跨租户同 code，回滚会失败，需先人工清理）。
 
 ### 2.4 必须同步的改动（含当前状态）
@@ -314,7 +314,7 @@ SELECT count(*) AS rows,
 | 步骤 | 内容 | 文件 | 状态 | 风险 |
 |---|---|---|---|---|
 | 0 | 重放审计附录 F 整改（角色/字典/演示种子/部署脚本/门禁） | `database/seeds/*`、`scripts/*` | **已完成**（工作区） | 低 |
-| 1 | D1 迁移 + 回滚（编号 `20261202000072`）+ 种子改键 | 迁移/回滚各 1；种子已改 | 迁移已就位，**待提交/待执行** | 低（只放宽约束） |
+| 1 | D1 迁移 + 回滚（编号 `20261202000073`）+ 种子改键 | 迁移/回滚各 1；种子已改 | 迁移已就位，**待提交/待执行** | 低（只放宽约束） |
 | 2 | D1 同步：`seed.rs:62` 写入点改键（随 D2 一起做） | `svc/master-data/.../seed.rs` | **未做** | 中（需 `cargo check`） |
 | 3 | D2 委派改造 | `seed.rs`、`legacy.rs` 注释 | 未做 | 中（需 `cargo check`） |
 | 4 | D3 部门归属回填 | `standard_departments.sql` | 未做 | 低（有 NOTICE 兜底） |
@@ -349,7 +349,7 @@ SELECT count(*) AS rows,
 
 **生产灰度**
 
-- [ ] `20261202000072` 在灰度库执行，`pg_indexes` 中出现 `ux_core_dict_types_tenant_code`；
+- [ ] `20261202000073` 在灰度库执行，`pg_indexes` 中出现 `ux_core_dict_types_tenant_code`；
 - [ ] 应用侧字典创建/查询回归（含多租户新建 `gender`）；
 - [ ] 观察 24h 无 `duplicate key value violates unique constraint`（旧约束名）告警。
 
@@ -393,7 +393,7 @@ SELECT count(*) AS rows,
 | 初始化进度唯一约束 | `database/migrations/20260810000003_v69_unify_organization_id.sql:142-161`（Part G，`idx_init_status_tenant_step_unique`） |
 | 初始化进度旧播种迁移 | `database/migrations/20261020000025_hrm_seed_default_org_init_status.sql:28` |
 | 应用层进度自愈 | `svc/hrm/src/modules/setup.rs:169` |
-| D1 迁移 / 回滚 | `database/migrations/20261202000072_core_dict_types_tenant_scoped_unique.sql`、`database/rollback/20261202000072_core_dict_types_tenant_scoped_unique.rollback.sql` |
+| D1 迁移 / 回滚 | `database/migrations/20261202000073_core_dict_types_tenant_scoped_unique.sql`、`database/rollback/20261202000073_core_dict_types_tenant_scoped_unique.rollback.sql` |
 | 演示清退（工作区，未跟踪） | `database/migrations/20261202000100_scm_purge_demo_seed_data.sql` |
 | 种子门禁 | `scripts/ci/check-seed-quality.mjs`、`scripts/ci/seed-quality-baseline.json` |
 | 只读对账 | `scripts/checks/seed-reconcile.sql` |

@@ -1,5 +1,5 @@
 -- ============================================================================
--- 回滚：20261202000072_core_dict_types_tenant_scoped_unique.sql
+-- 回滚：20261202000073_core_dict_types_tenant_scoped_unique.sql
 --
 -- 恢复 `core_dict_types.code` 全局唯一。⚠️ 若已有多个租户定义了相同 code，
 -- 本回滚会因唯一键冲突失败——需先人工确认并清理重复 code 后再执行。
