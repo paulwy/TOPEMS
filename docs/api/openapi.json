@@ -37762,6 +37762,34 @@
             ]
           }
         ]
+      },
+      "post": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "create_stock_record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStockRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "ehs:write"
+            ]
+          }
+        ]
       }
     },
     "/api/ehs/hazardous-materials/movements/{id}": {
@@ -38018,6 +38046,34 @@
           {
             "BearerAuth": [
               "ehs:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "create_msds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMsdsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "ehs:write"
             ]
           }
         ]
@@ -46477,27 +46533,6 @@
         ],
         "summary": "GET /lineage/graph — 获取血缘图谱",
         "operationId": "get_lineage_graph_handler",
-        "responses": {
-          "200": {
-            "description": "操作成功"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "erp:read"
-            ]
-          }
-        ]
-      }
-    },
-    "/api/erp/master-data-refs/get-popular-entries-handler": {
-      "get": {
-        "tags": [
-          "MasterDataRefs"
-        ],
-        "summary": "GET /catalog/popular — 获取热门条目",
-        "operationId": "get_popular_entries_handler",
         "responses": {
           "200": {
             "description": "操作成功"
@@ -154183,6 +154218,631 @@
         ]
       }
     },
+    "/api/ehs/hazardous-materials/inventory": {
+      "post": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "create_material",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMaterialRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "ehs:write"
+            ]
+          }
+        ],
+        "x-alias-of": "/api/ehs/hazardous-materials"
+      },
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "get_inventory_summary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "ehs:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/audit-logs/export": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "operationId": "export_audit_logs",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "description": "操作类型过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity_type",
+            "in": "query",
+            "description": "资源类型过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user_id",
+            "in": "query",
+            "description": "用户ID过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "状态过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "description": "开始时间（ISO8601）",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "description": "结束时间（ISO8601）",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "审计日志 CSV 导出",
+            "content": {
+              "text/csv": {}
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/ehs/hazardous-materials/search": {
+      "get": {
+        "tags": [
+          "ehs"
+        ],
+        "operationId": "search_materials",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "关键词：名称/物料编号/CAS 号/UN 号/危险类别",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "分类过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "返回条数上限，默认50，最大200",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "ehs:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/monitor/alerts/export": {
+      "get": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "export_alerts",
+        "parameters": [
+          {
+            "name": "severity",
+            "in": "query",
+            "description": "严重级别过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "状态过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "service_name",
+            "in": "query",
+            "description": "服务名过滤",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "告警 CSV 导出",
+            "content": {
+              "text/csv": {}
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "monitor:alert:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/monitor/alerts/test": {
+      "post": {
+        "tags": [
+          "alerts"
+        ],
+        "operationId": "send_test_alert",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "monitor:alert:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approvals/batch/approve": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "operationId": "batch_approve_approvals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:approvals:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approvals/batch/reject": {
+      "post": {
+        "tags": [
+          "approvals"
+        ],
+        "operationId": "batch_reject_approvals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:approvals:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approvals/my-approvals": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "operationId": "list_my_approvals",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "任务状态",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "description": "优先级",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:approvals:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approvals/my-requests": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "operationId": "list_my_requests",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "实例状态",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:approvals:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approvals/stats": {
+      "get": {
+        "tags": [
+          "approvals"
+        ],
+        "operationId": "get_approval_stats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:approvals:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/core/doc/documents/my-checkouts": {
+      "get": {
+        "tags": [
+          "Doc"
+        ],
+        "operationId": "list_my_checkouts",
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "查询失败"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "unified-core:doc:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/core/doc/documents/shared-with-me": {
+      "get": {
+        "tags": [
+          "Doc"
+        ],
+        "operationId": "list_shared_with_me",
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "查询失败"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "unified-core:doc:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/core/flow/tasks/due-soon": {
+      "get": {
+        "tags": [
+          "Flow-Task"
+        ],
+        "operationId": "due_soon_tasks",
+        "parameters": [
+          {
+            "name": "hours",
+            "in": "query",
+            "description": "到期窗口小时数，默认72，范围1-720",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "assignee_id",
+            "in": "query",
+            "description": "处理人ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "页码，默认1",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "每页条数，默认20，最大100",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_PaginatedResponse_WorkflowTask"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "unified-core:flow:task:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/erp/master-data-refs/catalog/popular": {
+      "get": {
+        "tags": [
+          "MasterDataRefs"
+        ],
+        "summary": "GET /catalog/popular — 获取热门条目",
+        "operationId": "get_popular_entries_handler",
+        "responses": {
+          "200": {
+            "description": "操作成功"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "erp:read"
+            ]
+          }
+        ]
+      }
+    },
     "/api/bi/analytics/development": {
       "get": {
         "tags": [
@@ -156677,37 +157337,6 @@
           }
         ],
         "x-alias-of": "/api/ehs/environmental-compliance/evaluations/{id}"
-      }
-    },
-    "/api/ehs/hazardous-materials/inventory": {
-      "post": {
-        "tags": [
-          "ehs"
-        ],
-        "operationId": "create_material",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateMaterialRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": [
-              "ehs:write"
-            ]
-          }
-        ],
-        "x-alias-of": "/api/ehs/hazardous-materials"
       }
     },
     "/api/ehs/hazardous-materials/inventory/{id}": {
@@ -207124,6 +207753,205 @@
             }
           },
           "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateMsdsRequest": {
+        "type": "object",
+        "properties": {
+          "accidental_release_measures": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disposal_considerations": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ecological_info": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emergency_phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exposure_control": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fire_fighting_measures": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_aid_measures": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "handling_and_storage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hazard_identification": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hazard_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ingredients": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "other_info": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "physical_chemical_properties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "product_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "regulatory_info": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stability_reactivity": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toxicological_info": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transport_info": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CreateStockRecordRequest": {
+        "type": "object",
+        "required": [
+          "material_id",
+          "record_type",
+          "quantity"
+        ],
+        "properties": {
+          "batch_no": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "material_id": {
+            "type": "string"
+          },
+          "operation_time": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "type": "number",
+            "format": "double"
+          },
+          "recipient": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "record_type": {
+            "type": "string"
+          },
+          "related_order": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remarks": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to_location": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
             "type": [
               "string",
               "null"

@@ -10,7 +10,7 @@ export const erpReadOps2 = {
   classificationListCategories: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/master-data/classification/categories'),
   queryRecords: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.get('/master-data-refs/query-records-handler'),
+    apiClient.erp.get('/master-data-refs/metadata/records'),
   listInferenceRules: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/master-data/knowledge/inference-rules'),
   listDictItems: async (): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -18,7 +18,7 @@ export const erpReadOps2 = {
   mdmServiceList: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/master-data/services'),
   listComplianceRules: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.get('/master-data-refs/list-compliance-rules-handler'),
+    apiClient.erp.get('/master-data-refs/audit/rules'),
   listArchiveRecords: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/mdm-v49/archive/records'),
   listConflicts: async (): Promise<ApiResponse<Record<string, unknown>>> =>

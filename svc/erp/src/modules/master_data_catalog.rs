@@ -675,7 +675,7 @@ pub async fn get_catalog_stats_handler(State(state): State<ApiState>) -> ApiResp
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/master-data-refs/get-popular-entries-handler",
+    path = "/erp/master-data-refs/catalog/popular",
     tag = "MasterDataRefs",
     operation_id = "get_popular_entries_handler",
     responses(

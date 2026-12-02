@@ -1207,6 +1207,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000200"
+    file: "database/migrations/20261202000200_core_doc_shares_checkouts.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T145 文档协作前向补丁待 apply-forward"
+    effect: "新建 doc.document_shares（文档共享关系）+ doc.document_checkouts（文档签出登记），各带 RLS 租户隔离策略与索引；支撑 GET /api/core/doc/documents/shared-with-me 与 /documents/my-checkouts"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、GRANT"
+    note: "2026-12-02 补登记：T145 契约缺口补齐（doc 共享/签出一对读端点需真实数据模型），status to_apply（本地 dev 库已手工应用验证，生产待 apply-forward）"
   - version: "20261109100100"
     file: "database/migrations/20261109100100_p3_drift_mdm_suppliers.sql"
     status: applied

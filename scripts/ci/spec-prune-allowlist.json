@@ -1298,6 +1298,10 @@
       "path": "/api/mes/anomaly/rules",
       "method": "PUT",
       "reason": "实测 allow 头无 PUT（2026-12-02 OPTIONS，allow=GET,HEAD）"
+    },
+    {
+      "path": "/api/erp/master-data-refs/get-popular-entries-handler",
+      "reason": "注解把 handler 名当成了路径；真实路由是 /api/erp/master-data-refs/catalog/popular（master_data_refs.rs:569 挂载 get_popular_entries_handler）。2026-12-02 修正注解并验证新路径已进 spec，旧幻影路径删除。判定依据为路由注册代码一致性，未做 curl 实测"
     }
   ]
 }

@@ -73,7 +73,7 @@ export const erpWriteApi = {
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.post('/master-data-refs/reports/templates', data ?? {}),
   listGeneratedReports: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.get('/master-data-refs/list-generated-reports-handler'),
+    apiClient.erp.get('/master-data-refs/reports/generated'),
   getGeneratedReport: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/master-data-refs/reports/generated/{report_id}'),
   exportEliminationWorksheet: async (

@@ -401,6 +401,7 @@ pub struct VehicleRequest {
         // Audit / database
         crate::modules::audit::list_audit_logs,
         crate::modules::audit::audit_log_stats,
+        crate::modules::audit::export_audit_logs,
         crate::modules::audit::get_audit_log,
         crate::modules::db_structure::list_tables,
         crate::modules::db_structure::get_table_detail,

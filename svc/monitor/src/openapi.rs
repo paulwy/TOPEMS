@@ -49,6 +49,8 @@ use utoipa::OpenApi;
         crate::modules::monitor::slo::resolve_slo_violation,
         // alerts
         crate::modules::monitor::alerts::list_alerts,
+        crate::modules::monitor::alerts::export_alerts,
+        crate::modules::monitor::alerts::send_test_alert,
         crate::modules::monitor::alerts::get_alert,
         crate::modules::monitor::alerts::update_alert,
         crate::modules::monitor::alerts::get_alert_statistics,

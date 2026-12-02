@@ -1,5 +1,7 @@
 use axum::{
     extract::{Extension, Path, Query, State},
+    http::{header, StatusCode},
+    response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -8,8 +10,11 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::AppState;
+use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 // Alert Rule Types
@@ -254,6 +259,8 @@ pub fn create_routes() -> Router<AppState> {
         .route("/alerts", get(list_alerts))
         .route("/alerts/{id}", get(get_alert).post(update_alert))
         .route("/alerts/statistics", get(get_alert_statistics))
+        .route("/alerts/export", get(export_alerts))
+        .route("/alerts/test", post(send_test_alert))
         .route("/alerts/acknowledge", post(acknowledge_alerts))
         .route("/alerts/resolve", post(resolve_alerts))
         .route("/alerts/{id}/acknowledge", post(acknowledge_alert))
@@ -1840,5 +1847,267 @@ mod tests {
         assert!(severity_rank("error") > severity_rank("warning"));
         assert!(severity_rank("warning") > severity_rank("info"));
         assert!(severity_rank("info") > severity_rank("unknown"));
+    }
+}
+
+// ==================== 告警导出 / 测试告警（V91 补齐前端契约） ====================
+
+fn csv_field(v: &str) -> String {
+    if v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r') {
+        format!("\"{}\"", v.replace('"', "\"\""))
+    } else {
+        v.to_string()
+    }
+}
+
+fn csv_response(body: String, filename: &str) -> Response {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{}\"", filename),
+            ),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn export_failure(msg: &str) -> Response {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        [(
+            header::CONTENT_TYPE,
+            "application/json; charset=utf-8".to_string(),
+        )],
+        format!("{{\"code\":500,\"message\":\"{}\"}}", msg),
+    )
+        .into_response()
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TestAlertRequest {
+    pub service_name: Option<String>,
+    pub severity: Option<String>,
+    pub title: Option<String>,
+    pub message: Option<String>,
+    pub channel: Option<String>,
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["monitor:alert:read"])),
+    path = "/api/monitor/alerts/export",
+    tag = "alerts",
+    params(
+        ("severity" = Option<String>, Query, description = "严重级别过滤"),
+        ("status" = Option<String>, Query, description = "状态过滤"),
+        ("service_name" = Option<String>, Query, description = "服务名过滤")
+    ),
+    responses((status = 200, description = "告警 CSV 导出", content_type = "text/csv")),
+)]
+pub async fn export_alerts(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<AlertQueryParams>,
+) -> Response {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return export_failure("数据库事务上下文缺失");
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("打开告警导出作用域失败: {}", e);
+            return export_failure("导出告警失败");
+        }
+    };
+
+    let fetched = sqlx::query(
+        r#"
+        SELECT id, service_name, severity, status, title, message,
+               acknowledged_at, acknowledged_by, resolved_at, resolved_by, created_at
+        FROM public.alerts
+        WHERE tenant_id = $1 AND deleted_at IS NULL
+          AND ($2::text IS NULL OR severity = $2)
+          AND ($3::text IS NULL OR status = $3)
+          AND ($4::text IS NULL OR service_name = $4)
+        ORDER BY created_at DESC
+        LIMIT 10000
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(&params.severity)
+    .bind(&params.status)
+    .bind(&params.service_name)
+    .fetch_all(&mut scope)
+    .await;
+
+    match fetched {
+        Ok(rows) => {
+            let mut out = String::from("\u{feff}告警ID,服务,级别,状态,标题,内容,创建时间,确认时间,确认人,解决时间,解决人\n");
+            for r in &rows {
+                let created: Option<chrono::DateTime<chrono::Utc>> = r.try_get("created_at").ok();
+                let acked: Option<chrono::DateTime<chrono::Utc>> =
+                    r.try_get("acknowledged_at").ok();
+                let resolved: Option<chrono::DateTime<chrono::Utc>> = r.try_get("resolved_at").ok();
+                let id: Option<Uuid> = r.try_get("id").ok();
+                out.push_str(&format!(
+                    "{},{},{},{},{},{},{},{},{},{},{}\n",
+                    csv_field(&id.map(|v| v.to_string()).unwrap_or_default()),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("service_name")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("severity")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("status")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("title")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("message")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(&created.map(|v| v.to_rfc3339()).unwrap_or_default()),
+                    csv_field(&acked.map(|v| v.to_rfc3339()).unwrap_or_default()),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("acknowledged_by")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                    csv_field(&resolved.map(|v| v.to_rfc3339()).unwrap_or_default()),
+                    csv_field(
+                        r.try_get::<Option<String>, _>("resolved_by")
+                            .ok()
+                            .flatten()
+                            .as_deref()
+                            .unwrap_or("")
+                    ),
+                ));
+            }
+            csv_response(out, "alerts.csv")
+        }
+        Err(e) => {
+            tracing::error!("导出告警失败: {}", e);
+            export_failure("导出告警失败")
+        }
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["monitor:alert:write"])),
+    path = "/api/monitor/alerts/test",
+    tag = "alerts",
+    request_body = serde_json::Value,
+    responses((status = 200, description = "OK", body = serde_json::Value)),
+)]
+pub async fn send_test_alert(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<TestAlertRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let severity = req
+        .severity
+        .as_deref()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| matches!(s.as_str(), "info" | "warning" | "error" | "critical"))
+        .unwrap_or_else(|| "info".to_string());
+    let service_name = req
+        .service_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("topems-monitor")
+        .to_string();
+    let title = req
+        .title
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("测试告警")
+        .to_string();
+    let message = req
+        .message
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("这是一条由告警测试按钮生成的测试告警，用于验证告警链路。")
+        .to_string();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失：请求事务未注入",
+            sqlx::Error::Protocol("RLS 事务缺失".into()),
+        ));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("发送测试告警失败", e)),
+    };
+
+    let inserted = sqlx::query(
+        r#"
+        INSERT INTO public.alerts (tenant_id, service_name, severity, status, title, message)
+        VALUES ($1, $2, $3, 'active', $4, $5)
+        RETURNING id, created_at
+        "#,
+    )
+    .bind(tenant_id)
+    .bind(&service_name)
+    .bind(&severity)
+    .bind(&title)
+    .bind(&message)
+    .fetch_one(&mut scope)
+    .await;
+
+    match inserted {
+        Ok(row) => {
+            let id: Uuid = row.try_get("id").unwrap_or_default();
+            let created_at: Option<chrono::DateTime<chrono::Utc>> = row.try_get("created_at").ok();
+            ApiResponse::success(
+                serde_json::json!({
+                    "alertId": id,
+                    "persisted": true,
+                    "delivered": false,
+                    "channel": req.channel,
+                    "createdAt": created_at,
+                    "note": "测试告警已落库（public.alerts）；当前未配置邮件/IM 通知渠道，故未投递外部消息"
+                }),
+                "测试告警已生成",
+            )
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("发送测试告警失败", e)),
     }
 }

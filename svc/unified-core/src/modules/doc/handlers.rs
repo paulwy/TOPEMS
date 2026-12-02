@@ -12,6 +12,7 @@ use super::services::{
 };
 use crate::middleware::permission::require_permission;
 use crate::AppState;
+use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -110,6 +111,153 @@ pub async fn list_documents(
     match service.list_documents(&mut scope).await {
         Ok(documents) => ApiResponse::success(documents, "查询成功"),
         Err(e) => ApiResponse::from(TopemsError::internal("list_documents", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:doc:read"])),
+    path = "/api/core/doc/documents/shared-with-me",
+    tag = "Doc",
+    responses(
+        (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_shared_with_me(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let user_id = match Uuid::parse_str(claims.sub.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("无效的用户标识"),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化共享文档事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "初始化共享文档事务作用域失败".to_string(),
+            ));
+        }
+    };
+
+    let fetched = sqlx::query(
+        r#"
+        SELECT jsonb_build_object(
+                   'shareId', s.id,
+                   'permission', s.permission,
+                   'sharedBy', s.shared_by,
+                   'sharedAt', s.shared_at,
+                   'expiresAt', s.expires_at,
+                   'documentId', d.id,
+                   'title', d.title,
+                   'contentType', d.content_type,
+                   'status', d.status,
+                   'version', d.version,
+                   'folderId', d.folder_id,
+                   'createdBy', d.created_by,
+                   'updatedAt', d.updated_at
+               ) AS item
+        FROM doc.document_shares s
+        JOIN doc.documents d ON d.id = s.document_id AND d.deleted_at IS NULL
+        WHERE s.deleted_at IS NULL
+          AND s.shared_with_user_id = $1
+          AND (s.expires_at IS NULL OR s.expires_at > now())
+        ORDER BY s.shared_at DESC
+        LIMIT 200
+        "#,
+    )
+    .bind(user_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match fetched {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .filter_map(|r| r.try_get::<serde_json::Value, _>("item").ok())
+                .collect();
+            ApiResponse::success(serde_json::Value::Array(items), "查询成功")
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("list_shared_with_me", e)),
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:doc:read"])),
+    path = "/api/core/doc/documents/my-checkouts",
+    tag = "Doc",
+    responses(
+        (status = 200, description = "查询成功", body = serde_json::Value),
+        (status = 500, description = "查询失败"),
+    ),
+)]
+pub async fn list_my_checkouts(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let user_id = match Uuid::parse_str(claims.sub.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("无效的用户标识"),
+    };
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化签出文档事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "初始化签出文档事务作用域失败".to_string(),
+            ));
+        }
+    };
+
+    let fetched = sqlx::query(
+        r#"
+        SELECT jsonb_build_object(
+                   'checkoutId', c.id,
+                   'checkedOutAt', c.checked_out_at,
+                   'expiresAt', c.expires_at,
+                   'note', c.note,
+                   'documentId', d.id,
+                   'title', d.title,
+                   'status', d.status,
+                   'version', d.version,
+                   'createdBy', d.created_by,
+                   'updatedAt', d.updated_at
+               ) AS item
+        FROM doc.document_checkouts c
+        JOIN doc.documents d ON d.id = c.document_id AND d.deleted_at IS NULL
+        WHERE c.deleted_at IS NULL
+          AND c.released_at IS NULL
+          AND c.checked_out_by = $1
+        ORDER BY c.checked_out_at DESC
+        LIMIT 200
+        "#,
+    )
+    .bind(user_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    match fetched {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .filter_map(|r| r.try_get::<serde_json::Value, _>("item").ok())
+                .collect();
+            ApiResponse::success(serde_json::Value::Array(items), "查询成功")
+        }
+        Err(e) => ApiResponse::from(TopemsError::internal("list_my_checkouts", e)),
     }
 }
 
@@ -695,6 +843,14 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
     let read = Router::new()
         .route("/documents", axum::routing::get(list_documents))
         .route("/documents/{document_id}", axum::routing::get(get_document))
+        .route(
+            "/documents/shared-with-me",
+            axum::routing::get(list_shared_with_me),
+        )
+        .route(
+            "/documents/my-checkouts",
+            axum::routing::get(list_my_checkouts),
+        )
         .route("/folders", axum::routing::get(list_folders))
         .route("/folders/{folder_id}", axum::routing::get(get_folder))
         .route(

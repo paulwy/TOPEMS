@@ -1,7 +1,12 @@
 //! Hazardous material management - Materials, inventory, MSDS, and warehouse records
 use crate::modules::hazardous_material_status::HazardousMaterialStatus;
 
-use axum::{extract::State, http::HeaderMap, routing::*, Extension, Json, Router};
+use axum::{
+    extract::{Query, State},
+    http::HeaderMap,
+    routing::*,
+    Extension, Json, Router,
+};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::Row;
@@ -52,8 +57,9 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/hazardous-materials/inventory",
-            get(list_materials).post(create_material),
+            get(get_inventory_summary).post(create_material),
         )
+        .route("/hazardous-materials/search", get(search_materials))
         .route(
             "/hazardous-materials/inventory/{id}",
             get(get_material)
@@ -311,6 +317,197 @@ pub async fn list_materials(
     };
     let list: Vec<HazardousMaterial> = rows.iter().map(material_from_row).collect();
     ApiResponse::success(list, "获取危险品列表成功")
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MaterialSearchQuery {
+    pub q: Option<String>,
+    pub category: Option<String>,
+    pub limit: Option<i64>,
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/search",
+    tag = "ehs",
+    params(
+        ("q" = Option<String>, Query, description = "关键词：名称/物料编号/CAS 号/UN 号/危险类别"),
+        ("category" = Option<String>, Query, description = "分类过滤"),
+        ("limit" = Option<i64>, Query, description = "返回条数上限，默认50，最大200")
+    ),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn search_materials(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Query(params): Query<MaterialSearchQuery>,
+) -> ApiResponse<Vec<HazardousMaterial>> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.hazardous_material.search_materials",
+        "ehs.qa_ehs_hazardous_materials",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open material search scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let keyword = params
+        .q
+        .as_deref()
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .map(|k| format!("%{}%", k));
+    let category = params
+        .category
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty());
+    let limit = params.limit.unwrap_or(50).clamp(1, 200);
+
+    let rows = sqlx::query(
+        r#"
+        SELECT id::text AS id, material_no, name, category,
+               CASE WHEN jsonb_typeof(hazard_class::jsonb) = 'array'
+                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class::jsonb) elem)
+                    ELSE NULL END AS hazard_class,
+               un_number, cas_no, specification, unit, description, hazards::text AS hazards,
+               storage_requirements, handling_requirements, emergency_measures,
+               safety_data_sheet AS msds_url, status,
+               created_at AS created_at, updated_at AS updated_at,
+               tenant_id::text AS tenant_id
+        FROM ehs.qa_ehs_hazardous_materials
+        WHERE deleted_at IS NULL
+          AND ($1::text IS NULL OR name ILIKE $1 OR material_no ILIKE $1
+               OR COALESCE(cas_no, '') ILIKE $1 OR COALESCE(un_number, '') ILIKE $1
+               OR COALESCE(hazard_class, '') ILIKE $1)
+          AND ($2::text IS NULL OR category = $2)
+          AND ($3::uuid IS NULL OR tenant_id = $3)
+        ORDER BY name ASC
+        LIMIT $4
+        "#,
+    )
+    .bind(&keyword)
+    .bind(category)
+    .bind(tenant_scope.tenant_id())
+    .bind(limit)
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let list: Vec<HazardousMaterial> = rows.iter().map(material_from_row).collect();
+            ApiResponse::success(list, "危险品检索成功")
+        }
+        Err(e) => {
+            tracing::error!("Failed to search materials: {}", e);
+            ApiResponse::server_error("危险品检索失败")
+        }
+    }
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory",
+    tag = "ehs",
+    responses((status = 200, description = "OK", body = serde_json::Value)),
+)]
+pub async fn get_inventory_summary(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+) -> ApiResponse<serde_json::Value> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.hazardous_material.inventory_summary",
+        "ehs.qa_ehs_hazardous_materials",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open inventory scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+
+    let rows = sqlx::query(
+        r#"
+        SELECT jsonb_build_object(
+                   'materialId', m.id,
+                   'materialNo', m.material_no,
+                   'name', m.name,
+                   'unit', m.unit,
+                   'category', m.category,
+                   'currentStock', m.current_stock,
+                   'minStock', m.min_stock,
+                   'maxStock', m.max_stock,
+                   'totalIn', COALESCE(SUM(CASE WHEN r.record_type = 'in' THEN r.quantity END), 0),
+                   'totalOut', COALESCE(SUM(CASE WHEN r.record_type = 'out' THEN r.quantity END), 0),
+                   'recordCount', COUNT(r.id),
+                   'lastMovementAt', MAX(r.operation_time),
+                   'stockStatus', CASE
+                       WHEN m.current_stock IS NULL THEN 'unknown'
+                       WHEN m.min_stock IS NOT NULL AND m.current_stock < m.min_stock THEN 'below_min'
+                       WHEN m.max_stock IS NOT NULL AND m.current_stock > m.max_stock THEN 'above_max'
+                       ELSE 'normal' END
+               ) AS item
+        FROM ehs.qa_ehs_hazardous_materials m
+        LEFT JOIN ehs.qa_ehs_stock_records r
+               ON r.material_id = m.id AND r.deleted_at IS NULL
+        WHERE m.deleted_at IS NULL
+          AND ($1::uuid IS NULL OR m.tenant_id = $1)
+        GROUP BY m.id
+        ORDER BY m.name ASC
+        LIMIT 500
+        "#,
+    )
+    .bind(tenant_scope.tenant_id())
+    .fetch_all(&mut scope)
+    .await;
+
+    match rows {
+        Ok(rows) => {
+            let items: Vec<serde_json::Value> = rows
+                .iter()
+                .map(|r| {
+                    r.try_get::<serde_json::Value, _>("item")
+                        .unwrap_or_default()
+                })
+                .collect();
+            let below_min = items
+                .iter()
+                .filter(|i| i.get("stockStatus").and_then(|v| v.as_str()) == Some("below_min"))
+                .count();
+            let above_max = items
+                .iter()
+                .filter(|i| i.get("stockStatus").and_then(|v| v.as_str()) == Some("above_max"))
+                .count();
+            let total = items.len();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "summary": { "totalMaterials": total, "belowMin": below_min, "aboveMax": above_max }
+                }),
+                "危险品库存汇总获取成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("Failed to aggregate inventory: {}", e);
+            ApiResponse::server_error("危险品库存汇总失败")
+        }
+    }
 }
 #[utoipa::path(
     post,

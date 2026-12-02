@@ -14,7 +14,7 @@ export const erpReadApi = {
   getArchivePolicy: async (): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.erp.get('/mdm-v49/get-archive-policy'),
   getPopularEntries: async (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.erp.get('/master-data-refs/get-popular-entries-handler'),
+    apiClient.erp.get('/master-data-refs/catalog/popular'),
   graphqlEndpoint: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

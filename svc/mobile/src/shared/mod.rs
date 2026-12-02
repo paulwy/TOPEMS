@@ -91,8 +91,9 @@ impl FromRef<AppState> for TypedServiceClient<CrmApi> {
 }
 use crate::modules::app_settings::{get_app_settings, update_app_settings};
 use crate::modules::approval::{
-    approve_approval_task, delegate_approval_task, get_approval_history, get_approval_task,
-    get_pending_approval_tasks, list_approval_tasks, reject_approval_task,
+    approve_approval_task, batch_approve_approvals, batch_reject_approvals, delegate_approval_task,
+    get_approval_history, get_approval_stats, get_approval_task, get_pending_approval_tasks,
+    list_approval_tasks, list_my_approvals, list_my_requests, reject_approval_task,
 };
 use crate::modules::approval_enhanced::{
     create_approval_delegation, create_approval_template, delete_approval_delegation,
@@ -436,6 +437,24 @@ pub fn build_protected_routes(_state: AppState) -> Router<AppState> {
         .route(
             "/approvals/{id}/delegate",
             axum::routing::post(delegate_approval_task),
+        )
+        // 审批增强（我的 / 统计 / 批量）：直查 core_workflow_tasks|instances（RLS），补齐前端契约 V91
+        .route(
+            "/approvals/my-approvals",
+            axum::routing::get(list_my_approvals),
+        )
+        .route(
+            "/approvals/my-requests",
+            axum::routing::get(list_my_requests),
+        )
+        .route("/approvals/stats", axum::routing::get(get_approval_stats))
+        .route(
+            "/approvals/batch/approve",
+            axum::routing::post(batch_approve_approvals),
+        )
+        .route(
+            "/approvals/batch/reject",
+            axum::routing::post(batch_reject_approvals),
         )
         // Workbench Routes
         .route("/workbench", axum::routing::get(get_workbench_data))

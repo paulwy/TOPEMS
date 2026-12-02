@@ -1092,3 +1092,123 @@ pub async fn overdue_tasks(
 ) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
     list_tasks(State(state), Extension(txn_arc), Query(params)).await
 }
+
+#[derive(Debug, Deserialize)]
+pub struct DueSoonParams {
+    pub hours: Option<i64>,
+    pub assignee_id: Option<String>,
+    pub page: Option<i64>,
+    pub page_size: Option<i64>,
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["unified-core:flow:task:read"])),
+    path = "/api/core/flow/tasks/due-soon",
+    tag = "Flow-Task",
+    params(
+        ("hours" = Option<i64>, Query, description = "到期窗口小时数，默认72，范围1-720"),
+        ("assignee_id" = Option<String>, Query, description = "处理人ID"),
+        ("page" = Option<i64>, Query, description = "页码，默认1"),
+        ("page_size" = Option<i64>, Query, description = "每页条数，默认20，最大100"),
+    ),
+    responses(
+        (status = 200, description = "查询成功", body = ApiResponse<PaginatedResponse<WorkflowTask>>),
+    ),
+)]
+pub async fn due_soon_tasks(
+    State(state): State<AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Query(params): Query<DueSoonParams>,
+) -> ApiResponse<PaginatedResponse<WorkflowTask>> {
+    let hours = params.hours.unwrap_or(72).clamp(1, 720);
+    let page = params.page.unwrap_or(1).max(1);
+    let page_size = params.page_size.unwrap_or(20).clamp(1, 100);
+    let offset = (page - 1) * page_size;
+    let assignee_uuid = params
+        .assignee_id
+        .as_deref()
+        .and_then(|s| Uuid::parse_str(s).ok());
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::Internal("数据库事务上下文缺失".to_string()));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(scope) => scope,
+        Err(e) => {
+            tracing::error!("初始化即将到期任务事务作用域失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询即将到期任务失败".to_string()));
+        }
+    };
+
+    let total: i64 = match sqlx::query_scalar(
+        r#"SELECT COUNT(*) FROM public.core_workflow_tasks t
+           WHERE t.deleted_at IS NULL
+             AND t.status IN ('pending','claimed')
+             AND t.due_time IS NOT NULL
+             AND t.due_time >= NOW()
+             AND t.due_time <= NOW() + ($1 * INTERVAL '1 hour')
+             AND ($2::uuid IS NULL OR t.assignee_id = $2)"#,
+    )
+    .bind(hours)
+    .bind(assignee_uuid)
+    .fetch_one(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询即将到期任务总数失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal("查询即将到期任务失败".to_string()));
+        }
+    };
+
+    let items = match sqlx::query_as::<_, WorkflowTask>(
+        r#"SELECT t.id, t.tenant_id, t.instance_id, t.node_id, t.assignee_id, t.status, t.comment, t.priority, t.due_time, t.created_at, t.completed_at, t.claimed_at,
+                  COALESCE(u.full_name, u.username) AS assignee_name,
+                  COALESCE(nd.node_display, t.node_id) AS node_name
+           FROM public.core_workflow_tasks t
+           LEFT JOIN iam.users u ON u.id = t.assignee_id
+           LEFT JOIN LATERAL (
+               SELECT v.definition AS def
+               FROM public.core_workflow_instances i
+               JOIN public.core_workflow_versions v ON v.workflow_id = i.workflow_id AND v.isactive = true
+               WHERE i.id = t.instance_id
+               LIMIT 1
+           ) inst ON TRUE
+           LEFT JOIN LATERAL (
+               SELECT e->>'name' AS node_display
+               FROM jsonb_array_elements(inst.def->'nodes') e
+               WHERE e->>'id' = t.node_id
+               LIMIT 1
+           ) nd ON TRUE
+           WHERE t.deleted_at IS NULL
+             AND t.status IN ('pending','claimed')
+             AND t.due_time IS NOT NULL
+             AND t.due_time >= NOW()
+             AND t.due_time <= NOW() + ($1 * INTERVAL '1 hour')
+             AND ($2::uuid IS NULL OR t.assignee_id = $2)
+           ORDER BY t.due_time ASC
+           LIMIT $3 OFFSET $4"#,
+    )
+    .bind(hours)
+    .bind(assignee_uuid)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await
+    {
+        Ok(v) => v,
+        Err(e) => {
+            tracing::error!("查询即将到期任务列表失败: {}", e);
+            return ApiResponse::from(TopemsError::Internal(
+                "查询即将到期任务失败".to_string(),
+            ));
+        }
+    };
+
+    ApiResponse::success(
+        PaginatedResponse::new(items, total, page, page_size),
+        "查询成功",
+    )
+}

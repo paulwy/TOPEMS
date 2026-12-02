@@ -59,6 +59,7 @@ pub fn flow_routes(state: &AppState) -> Router<AppState> {
             get(modules::flow::task::high_priority_tasks),
         )
         .route("/tasks/overdue", get(modules::flow::task::overdue_tasks))
+        .route("/tasks/due-soon", get(modules::flow::task::due_soon_tasks))
         .route("/tasks/{id}", get(modules::flow::task::get_task))
         .route("/workflows", get(modules::flow::workflow::list_workflows))
         .route(

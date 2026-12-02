@@ -445,6 +445,7 @@ pub struct Permission {
         crate::modules::flow::task::get_task_stats,
         crate::modules::flow::task::high_priority_tasks,
         crate::modules::flow::task::overdue_tasks,
+        crate::modules::flow::task::due_soon_tasks,
         // ===== Flow module - workflow =====
         crate::modules::flow::workflow::list_workflows,
         crate::modules::flow::workflow::get_workflow,
@@ -507,6 +508,8 @@ pub struct Permission {
         crate::modules::flow::statistics::get_statistics,
         // ===== Doc module =====
         crate::modules::doc::handlers::list_documents,
+        crate::modules::doc::handlers::list_shared_with_me,
+        crate::modules::doc::handlers::list_my_checkouts,
         crate::modules::doc::handlers::get_document,
         crate::modules::doc::handlers::create_document,
         crate::modules::doc::handlers::update_document,
