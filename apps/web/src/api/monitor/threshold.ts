@@ -1,63 +1,102 @@
+/**
+ * Monitor · 监控阈值 API 绑定
+ *
+ * 后端: svc/monitor/src/modules/monitor/alert_evaluator.rs
+ * 路由（统一前缀 /api/monitor）:
+ *   GET    /thresholds
+ *   POST   /thresholds
+ *   GET    /thresholds/{id}
+ *   PUT    /thresholds/{id}
+ *   DELETE /thresholds/{id}
+ *   POST   /thresholds/evaluate   无请求体，评估当前租户全部启用阈值
+ *
+ * 说明：后端阈值是「单指标 + 单阈值 + 运算符 + 严重度」模型
+ * （metric_type / operator / threshold_value / severity），
+ * 不是「warning_value + critical_value 双阈值」。
+ */
+
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 
-interface Threshold {
+/** 后端 MetricType 枚举，序列化为 CamelCase */
+export type MetricType =
+  | 'CpuUsage'
+  | 'MemoryUsage'
+  | 'DiskUsage'
+  | 'ResponseTime'
+  | 'ErrorRate'
+  | 'RequestCount'
+  | 'ActiveConnections'
+  | 'DatabasePoolUsage';
+
+/** 后端 ThresholdOperator 枚举，序列化为 CamelCase */
+export type ThresholdOperator =
+  'GreaterThan' | 'GreaterThanOrEqual' | 'LessThan' | 'LessThanOrEqual' | 'Equal' | 'NotEqual';
+
+export interface AlertThreshold {
   id: string;
-  metric_name: string;
-  metric_code?: string;
-  operator: '>' | '>=' | '<' | '<=' | '==' | '!=';
-  warning_value: number;
-  critical_value: number;
-  unit?: string;
-  service_name?: string;
-  evaluation_interval_seconds?: number;
-  comparison_window_seconds?: number;
-  status?: 'active' | 'inactive';
+  name: string;
+  metric_type: MetricType;
+  operator: ThresholdOperator;
+  threshold_value: number;
+  severity: string;
+  service_name: string | null;
+  enabled: boolean;
+  description: string | null;
   created_at: string;
   updated_at: string;
 }
 
-interface ThresholdEvaluateResult {
-  metric_name: string;
+export interface ThresholdRequest {
+  name: string;
+  metric_type: MetricType;
+  operator: ThresholdOperator;
+  threshold_value: number;
+  severity: string;
+  service_name?: string | null;
+  enabled?: boolean | null;
+  description?: string | null;
+}
+
+/** 单条阈值的评估结果（POST /thresholds/evaluate 返回数组） */
+export interface AlertEvaluationResult {
+  threshold_id: string;
+  threshold_name: string;
+  metric_type: MetricType;
   current_value: number;
-  status: 'normal' | 'warning' | 'critical';
-  warning_threshold: number;
-  critical_threshold: number;
-  exceeded_by?: number;
+  threshold_value: number;
+  operator: ThresholdOperator;
+  /** 是否触发告警 */
+  triggered: boolean;
+  severity: string;
+  service_name: string | null;
 }
 
 export const thresholdApi = {
-  list: (params?: {
-    metric_name?: string;
-    service_name?: string;
-    status?: string;
-  }): Promise<ApiResponse<Threshold[]>> => {
-    return apiClient.monitor.get('/thresholds', { params });
+  /** 列表不返回分页包装，直接返回数组 */
+  list: (): Promise<ApiResponse<AlertThreshold[]>> => {
+    return apiClient.monitor.get('/thresholds');
   },
 
-  get: (id: string): Promise<ApiResponse<Threshold>> => {
+  get: (id: string): Promise<ApiResponse<AlertThreshold>> => {
     return apiClient.monitor.get(`/thresholds/${id}`);
   },
 
-  create: (data: Partial<Threshold>): Promise<ApiResponse<Threshold>> => {
+  create: (data: ThresholdRequest): Promise<ApiResponse<AlertThreshold>> => {
     return apiClient.monitor.post('/thresholds', data);
   },
 
-  update: (id: string, data: Partial<Threshold>): Promise<ApiResponse<Threshold>> => {
+  update: (id: string, data: ThresholdRequest): Promise<ApiResponse<AlertThreshold>> => {
     return apiClient.monitor.put(`/thresholds/${id}`, data);
   },
 
-  delete: (id: string): Promise<ApiResponse<void>> => {
+  delete: (id: string): Promise<ApiResponse<{ id: string }>> => {
     return apiClient.monitor.delete(`/thresholds/${id}`);
   },
 
-  evaluate: (data: {
-    metric_name: string;
-    current_value: number;
-    warning_value: number;
-    critical_value: number;
-  }): Promise<ApiResponse<ThresholdEvaluateResult>> => {
-    return apiClient.monitor.post('/thresholds/evaluate', data);
+  /** 无请求体：后端加载全部启用阈值并对照真实采集快照评估 */
+  evaluate: (): Promise<ApiResponse<AlertEvaluationResult[]>> => {
+    return apiClient.monitor.post('/thresholds/evaluate');
   },
 };
 

@@ -19,14 +19,18 @@
  */
 
 import apiClient from '../client';
-import type { BusinessMetric, BusinessMetricRequest, BusinessMetricQuery } from './metrics';
+import type {
+  BusinessMetric,
+  BusinessMetricRequest,
+  BusinessMetricQuery,
+  MonitorList,
+} from './metrics';
 import {
   toOpenApiParams,
   toOpenApiRequestBody,
   type AdaptedQuery,
   type AdaptedRequestBody,
   type TypedApiResponse,
-  type TypedPaginatedResponse,
 } from '@topems/shared-types';
 
 export const metricTypedApi = {
@@ -36,7 +40,7 @@ export const metricTypedApi = {
    */
   list: async (
     params?: AdaptedQuery<'list_business_metrics'> | BusinessMetricQuery
-  ): Promise<TypedPaginatedResponse<BusinessMetric>> => {
+  ): Promise<TypedApiResponse<MonitorList<BusinessMetric>>> => {
     return apiClient.monitor.get('/business-metrics', {
       params: params ? toOpenApiParams(params as Record<string, unknown>) : undefined,
     });
