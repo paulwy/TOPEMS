@@ -174,6 +174,17 @@ pub async fn pause_production_order(
 // ===== 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 今日生产订单（前端 GET /production/orders/today → MES 列表按日期字段过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/orders/today",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_today_production_orders(
     State(client): State<TypedServiceClient<MesApi>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -209,6 +220,17 @@ pub async fn get_today_production_orders(
 }
 
 /// 工位订单（前端 GET /production/workstations/{wid}/orders → MES 列表按工位过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/workstations/{workstationId}/orders",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_workstation_orders(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(workstation_id): axum::extract::Path<String>,
@@ -337,6 +359,17 @@ pub async fn list_equipment(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/production/equipment/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_equipment(
     State(client): State<TypedServiceClient<MesApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,

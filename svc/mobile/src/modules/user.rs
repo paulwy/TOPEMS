@@ -521,6 +521,17 @@ fn base64_decode(s: &str) -> Result<Vec<u8>, ()> {
 }
 
 /// 修改密码（前端 POST /user/change-password → 转发 unified-core /api/core/iam/users/{id}/password）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/user/change-password",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn change_password(
     headers: HeaderMap,
     State(auth_state): State<AuthState>,
@@ -579,6 +590,17 @@ pub async fn change_password(
 // ===== user 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 用户详情（前端 GET /user/{id} → mobile_users 按 id 查询）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/user/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_user_by_id(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -666,6 +688,17 @@ pub struct ListUsersParams {
 }
 
 /// 用户列表（前端 GET /user → 分页 + keyword/departmentId 过滤；status 无字段忽略）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/user",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_users(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -754,6 +787,17 @@ pub async fn list_users(
 }
 
 /// 部门成员（前端 GET /user/department/{departmentId} → 按 department 过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/user/department/{departmentId}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_department_members(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -827,6 +871,17 @@ pub async fn get_department_members(
 }
 
 /// 更新用户状态（前端 PUT /user/{id}/status → mobile_users 无 status 字段，占位校验存在性）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/user/{id}/status",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_user_status(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -899,6 +954,17 @@ pub async fn update_user_status(
 }
 
 /// 用户权限（前端 GET /user/permissions → 移动端基础权限集）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/user/permissions",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_permissions(
     headers: HeaderMap,
     State(auth_state): State<AuthState>,

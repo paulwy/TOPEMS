@@ -421,6 +421,17 @@ pub async fn get_task_stats(
 }
 
 /// 最近动态（前端 GET /dashboard/activities?limit=N → 聚合最近任务记录）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/activities",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_recent_activities(
     State(auth_state): State<AuthState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -504,6 +515,17 @@ pub async fn get_recent_activities(
 // ===== 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 快捷操作（前端 GET /dashboard/quick-actions → 内置业务快捷入口）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/quick-actions",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_quick_actions() -> impl IntoResponse {
     let actions = serde_json::json!([
         { "id": "scan", "title": "扫码", "icon": "scan", "url": "/scan", "order": 1 },
@@ -525,6 +547,17 @@ pub struct KpiParams {
 }
 
 /// KPI 指标（前端 GET /dashboard/kpis?period= → 本地表聚合）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/kpis",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_dashboard_kpis(
     State(auth_state): State<AuthState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -608,6 +641,17 @@ pub struct ChartParams {
 }
 
 /// 图表数据（前端 GET /dashboard/charts → 近 7 天任务趋势）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/charts",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_dashboard_charts(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -682,6 +726,17 @@ pub async fn get_dashboard_charts(
 }
 
 /// 告警列表（前端 GET /dashboard/alerts → 空列表占位，告警需告警中心接入）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/alerts",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_dashboard_alerts() -> impl IntoResponse {
     (
         StatusCode::OK,
@@ -690,6 +745,17 @@ pub async fn get_dashboard_alerts() -> impl IntoResponse {
 }
 
 /// 确认告警（前端 POST /dashboard/alerts/{id}/acknowledge → 占位兜底）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/dashboard/alerts/{id}/acknowledge",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn acknowledge_alert(
     State(auth_state): State<AuthState>,
     headers: HeaderMap,

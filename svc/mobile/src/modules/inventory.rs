@@ -130,6 +130,17 @@ pub async fn get_inventory_item(
 }
 
 /// 更新库存（前端 PUT /inventory/{id} → WmsApi.update_inventory）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/inventory/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_inventory_item(
     State(client): State<TypedServiceClient<WmsApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -151,6 +162,17 @@ pub async fn update_inventory_item(
 }
 
 /// 删除库存（前端 DELETE /inventory/{id} → WmsApi.delete_inventory）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/inventory/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_inventory_item(
     State(client): State<TypedServiceClient<WmsApi>>,
     axum::extract::Path(id): axum::extract::Path<String>,
@@ -171,6 +193,17 @@ pub async fn delete_inventory_item(
 }
 
 /// 低库存列表（前端 GET /inventory/low-stock → WMS /inventory/low-stock）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/inventory/low-stock",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_low_stock_items(
     State(client): State<TypedServiceClient<WmsApi>>,
 ) -> ApiResponse<serde_json::Value> {
@@ -187,6 +220,17 @@ pub async fn list_low_stock_items(
 }
 
 /// 扫码查库存（前端 GET /inventory/scan?barcode= → 列表内按条码/编码过滤）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/inventory/scan",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn scan_inventory(
     State(client): State<TypedServiceClient<WmsApi>>,
     Query(params): Query<ScanInventoryParams>,

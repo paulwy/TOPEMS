@@ -168,6 +168,17 @@ pub async fn list_documents(
 }
 
 /// 文档分类（前端 GET /documents/categories → 内置业务分类）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/documents/categories",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_document_categories() -> impl IntoResponse {
     let categories = serde_json::json!([
         { "id": "general", "name": "通用文档" },

@@ -46,6 +46,17 @@ fn extract_data(value: &Value) -> Value {
     value.get("data").cloned().unwrap_or(value.clone())
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/notifications",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_notifications(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -101,6 +112,17 @@ pub async fn list_notifications(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/notifications/unread-count",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_unread_count(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -154,6 +176,17 @@ pub async fn get_unread_count(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/notifications/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_notification(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -191,6 +224,17 @@ pub async fn get_notification(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/notifications/{id}/read",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn mark_notification_read(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -225,6 +269,17 @@ pub async fn mark_notification_read(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/notifications/read-all",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn mark_all_notifications_read(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -257,6 +312,17 @@ pub async fn mark_all_notifications_read(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/notifications/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_notification(
     State(auth_state): State<AuthState>,
     State(notification_client): State<TypedServiceClient<NotificationApi>>,
@@ -287,6 +353,17 @@ pub async fn delete_notification(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/notifications/read",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_read_notifications(
     State(auth_state): State<AuthState>,
     headers: HeaderMap,

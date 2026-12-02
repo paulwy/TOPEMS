@@ -347,6 +347,17 @@ pub async fn update_push_token(
 }
 
 /// 我的设备列表（前端 GET /device → mobile.devices）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/device",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn list_my_devices(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -418,6 +429,17 @@ pub async fn list_my_devices(
 // ===== 死代码端点轻量兜底（2026-10-05，页面未调用，占位实现防 404）=====
 
 /// 设备详情（前端 GET /device/{id} → mobile.devices 按 id 查询）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/device/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_device_by_id(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -491,6 +513,17 @@ pub async fn get_device_by_id(
 }
 
 /// 更新设备（前端 PUT /device/{id} → 更新 app_version/os_version/is_active 等）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_device(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -567,6 +600,17 @@ pub async fn update_device(
 }
 
 /// 注销设备（前端 DELETE /device/{id}）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn unregister_device(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -633,6 +677,17 @@ pub async fn unregister_device(
 }
 
 /// 激活设备（前端 POST /device/{id}/activate）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/{id}/activate",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn activate_device(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -699,6 +754,17 @@ pub async fn activate_device(
 }
 
 /// 停用设备（前端 POST /device/{id}/disable）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/{id}/disable",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn disable_device(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -765,6 +831,17 @@ pub async fn disable_device(
 }
 
 /// 推送测试（前端 POST /device/{id}/test-push → 占位兜底，真实推送需推送网关）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/device/{id}/test-push",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn test_push_device(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -826,6 +903,17 @@ pub async fn test_push_device(
 }
 
 /// 设备统计（前端 GET /device/stats → mobile.devices 聚合）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/device/stats",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_device_stats(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,

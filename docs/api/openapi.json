@@ -163591,6 +163591,2416 @@
           }
         ]
       }
+    },
+    "/api/mobile/attendance/today": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "今日考勤（前端 GET /attendance/today → HRM 考勤记录按日期过滤）",
+        "operationId": "get_today_attendance",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/attendance/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "考勤记录详情（前端 GET /attendance/{id} → HRM 记录按 id 过滤）",
+        "operationId": "get_attendance_record_by_id",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "更新考勤记录（前端 PUT /attendance/{id} → 占位兜底）",
+        "operationId": "update_attendance_record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "删除考勤记录（前端 DELETE /attendance/{id} → 占位兜底）",
+        "operationId": "delete_attendance_record",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/activities": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "最近动态（前端 GET /dashboard/activities?limit=N → 聚合最近任务记录）",
+        "operationId": "get_recent_activities",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/alerts": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "告警列表（前端 GET /dashboard/alerts → 空列表占位，告警需告警中心接入）",
+        "operationId": "get_dashboard_alerts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/alerts/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "确认告警（前端 POST /dashboard/alerts/{id}/acknowledge → 占位兜底）",
+        "operationId": "acknowledge_alert",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/charts": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "图表数据（前端 GET /dashboard/charts → 近 7 天任务趋势）",
+        "operationId": "get_dashboard_charts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/kpis": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "KPI 指标（前端 GET /dashboard/kpis?period= → 本地表聚合）",
+        "operationId": "get_dashboard_kpis",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/quick-actions": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "快捷操作（前端 GET /dashboard/quick-actions → 内置业务快捷入口）",
+        "operationId": "get_quick_actions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "我的设备列表（前端 GET /device → mobile.devices）",
+        "operationId": "list_my_devices",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/stats": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "设备统计（前端 GET /device/stats → mobile.devices 聚合）",
+        "operationId": "get_device_stats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "设备详情（前端 GET /device/{id} → mobile.devices 按 id 查询）",
+        "operationId": "get_device_by_id",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "更新设备（前端 PUT /device/{id} → 更新 app_version/os_version/is_active 等）",
+        "operationId": "update_device",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "注销设备（前端 DELETE /device/{id}）",
+        "operationId": "unregister_device",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/{id}/activate": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "激活设备（前端 POST /device/{id}/activate）",
+        "operationId": "activate_device",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/{id}/disable": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "停用设备（前端 POST /device/{id}/disable）",
+        "operationId": "disable_device",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/{id}/test-push": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "推送测试（前端 POST /device/{id}/test-push → 占位兜底，真实推送需推送网关）",
+        "operationId": "test_push_device",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/documents/categories": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "文档分类（前端 GET /documents/categories → 内置业务分类）",
+        "operationId": "get_document_categories",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/inventory/low-stock": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "低库存列表（前端 GET /inventory/low-stock → WMS /inventory/low-stock）",
+        "operationId": "list_low_stock_items",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/inventory/scan": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "扫码查库存（前端 GET /inventory/scan?barcode= → 列表内按条码/编码过滤）",
+        "operationId": "scan_inventory",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/inventory/{id}": {
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "更新库存（前端 PUT /inventory/{id} → WmsApi.update_inventory）",
+        "operationId": "update_inventory_item",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "删除库存（前端 DELETE /inventory/{id} → WmsApi.delete_inventory）",
+        "operationId": "delete_inventory_item",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/mobile-tasks/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "get_task",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "update_task",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "delete_task",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "list_notifications",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications/read": {
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "delete_read_notifications",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications/read-all": {
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "mark_all_notifications_read",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications/unread-count": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "get_unread_count",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "get_notification",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "delete_notification",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/notifications/{id}/read": {
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "mark_notification_read",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/production/equipment/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "get_equipment",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/production/orders/today": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "今日生产订单（前端 GET /production/orders/today → MES 列表按日期字段过滤）",
+        "operationId": "get_today_production_orders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/production/workstations/{workstationId}/orders": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "工位订单（前端 GET /production/workstations/{wid}/orders → MES 列表按工位过滤）",
+        "operationId": "get_workstation_orders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/attending": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "我参与的事件（前端 GET /schedule/events/attending → 空列表占位，需 attendees 表）",
+        "operationId": "list_attending_events",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/month": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "本月事件（前端 GET /schedule/events/month?year=&month=）",
+        "operationId": "list_month_events",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/my": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "我的事件（前端 GET /schedule/events/my → 查表全量分页）",
+        "operationId": "list_my_events",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/today": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "今日事件（前端 GET /schedule/events/today）",
+        "operationId": "list_today_events",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/week": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "本周事件（前端 GET /schedule/events/week）",
+        "operationId": "list_week_events",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "事件详情（前端 GET /schedule/events/{id}）",
+        "operationId": "get_schedule_event",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/{id}/attendees": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "添加参与者（前端 POST /schedule/events/{id}/attendees → 占位兜底）",
+        "operationId": "add_event_attendee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/{id}/attendees/{userId}": {
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "移除参与者（前端 DELETE /schedule/events/{id}/attendees/{userId} → 占位兜底）",
+        "operationId": "remove_event_attendee",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events/{id}/status": {
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "更新事件状态（前端 PUT /schedule/events/{id}/status → 占位兜底）",
+        "operationId": "update_event_status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/batch/status": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "批量更新状态（前端 /task/batch/status）",
+        "operationId": "batch_update_status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/my": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "我的任务（仅本人 assignee，较 get_all_tasks 更严格）",
+        "operationId": "get_my_tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/overdue": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "逾期任务（due_date 已过且未完成）",
+        "operationId": "get_overdue_tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/pending": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "待办任务（status = pending）",
+        "operationId": "get_pending_tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/search": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "搜索任务（标题模糊匹配）",
+        "operationId": "search_tasks",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/{id}/complete": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "完成任务（前端 /task/{id}/complete 无 body）",
+        "operationId": "complete_task",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/{id}/reopen": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "重新打开任务",
+        "operationId": "reopen_task",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "用户列表（前端 GET /user → 分页 + keyword/departmentId 过滤；status 无字段忽略）",
+        "operationId": "list_users",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user/change-password": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "修改密码（前端 POST /user/change-password → 转发 unified-core /api/core/iam/users/{id}/password）",
+        "operationId": "change_password",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user/department/{departmentId}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "部门成员（前端 GET /user/department/{departmentId} → 按 department 过滤）",
+        "operationId": "get_department_members",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user/permissions": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "用户权限（前端 GET /user/permissions → 移动端基础权限集）",
+        "operationId": "get_permissions",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "用户详情（前端 GET /user/{id} → mobile_users 按 id 查询）",
+        "operationId": "get_user_by_id",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/user/{id}/status": {
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "summary": "更新用户状态（前端 PUT /user/{id}/status → mobile_users 无 status 字段，占位校验存在性）",
+        "operationId": "update_user_status",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/history": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_get_approval_history_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_list_approval_tasks_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks/pending": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_get_pending_approval_tasks_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_get_approval_task_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks/{id}/approve": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_approve_approval_task_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks/{id}/delegate": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_delegate_approval_task_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/approval/tasks/{id}/reject": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_reject_approval_task_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/barcode/scan": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_scan_barcode_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/announcements": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_list_announcements_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/dashboard/announcements/{id}/read": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_mark_announcement_read_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/my": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_list_my_devices_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/device/register": {
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_register_device_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/schedule/events": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_list_calendar_events_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_create_calendar_event_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_get_all_tasks_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_create_task_post",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/mobile/task/{id}": {
+      "get": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_get_task_get",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:read"
+            ]
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_update_task_put",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "mobile"
+        ],
+        "operationId": "_alias_delete_task_delete",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "mobile:write"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {

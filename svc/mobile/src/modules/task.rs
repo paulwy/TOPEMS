@@ -234,6 +234,17 @@ pub async fn get_all_tasks(
     __mobile_response
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/mobile-tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_task(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -411,6 +422,17 @@ pub async fn create_task(
     __mobile_response
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/mobile-tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_task(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -659,6 +681,17 @@ pub async fn update_task_status(
     __mobile_response
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/mobile-tasks/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_task(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -730,6 +763,17 @@ pub async fn delete_task(
 // ===== 页面级缺口补充 handler（前端 task.ts 单数路径对齐，2026-10-05）=====
 
 /// 我的任务（仅本人 assignee，较 get_all_tasks 更严格）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task/my",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_my_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -802,6 +846,17 @@ pub async fn get_my_tasks(
 }
 
 /// 待办任务（status = pending）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task/pending",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_pending_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -874,6 +929,17 @@ pub async fn get_pending_tasks(
 }
 
 /// 逾期任务（due_date 已过且未完成）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task/overdue",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_overdue_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -946,6 +1012,17 @@ pub async fn get_overdue_tasks(
 }
 
 /// 完成任务（前端 /task/{id}/complete 无 body）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task/{id}/complete",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn complete_task(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -1015,6 +1092,17 @@ pub async fn complete_task(
 }
 
 /// 重新打开任务
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task/{id}/reopen",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn reopen_task(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -1084,6 +1172,17 @@ pub async fn reopen_task(
 }
 
 /// 搜索任务（标题模糊匹配）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/task/search",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn search_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -1159,6 +1258,17 @@ pub async fn search_tasks(
 }
 
 /// 批量更新状态（前端 /task/batch/status）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/task/batch/status",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn batch_update_status(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
