@@ -35,6 +35,10 @@ import { execFileSync } from 'node:child_process';
 const ROOT = process.cwd();
 const ARCHIVE = process.env.ARCHIVE_PATH || join(ROOT, 'database/migrations-archive.tsv');
 const MIGRATIONS_DIR = join(ROOT, 'database/migrations');
+// 归档/判读表引用的历史空档，文件已退役隔离在 migrations/retired/、演练隔离在
+// database/drills/（与 migrations 平级）；存在性检索需覆盖这两个隔离子目录
+// （迁移执行链仍只扫顶层 migrations/*.sql，不在此放宽）。
+const ARCHIVE_EXTRA_DIRS = [join(MIGRATIONS_DIR, 'retired'), join(ROOT, 'database/drills')];
 
 const REQUIRED_COLS = ['version', 'description', 'status', 'reason_category', 'reason', 'evidence', 'decided_on'];
 const STATUSES = new Set(['archived', 'replayable-not-applied']);
@@ -80,7 +84,15 @@ if (!existsSync(ARCHIVE)) {
     if (missing.length) fail(`表头缺列：${missing.join(', ')}`);
     if (rows.length === 0) fail('归档表无数据行');
 
-    const files = existsSync(MIGRATIONS_DIR) ? readdirSync(MIGRATIONS_DIR) : [];
+    const fileVersions = new Set();
+  const collectSqlVersions = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const f of readdirSync(dir)) {
+      if (f.endsWith('.sql')) fileVersions.add(f.split('_')[0]);
+    }
+  };
+  collectSqlVersions(MIGRATIONS_DIR);
+  for (const dir of ARCHIVE_EXTRA_DIRS) collectSqlVersions(dir);
     const seen = new Set();
 
     for (const r of rows) {
@@ -91,7 +103,7 @@ if (!existsSync(ARCHIVE)) {
         }
         if (seen.has(r.version)) fail(`${tag}: version 重复`);
         seen.add(r.version);
-        if (!files.some((f) => f.startsWith(`${r.version}_`) && f.endsWith('.sql'))) {
+        if (!fileVersions.has(r.version)) {
             fail(`${tag}: database/migrations 下找不到 ${r.version}_*.sql`);
         }
         if (!STATUSES.has(r.status)) fail(`${tag}: status 非法（${r.status}）`);
@@ -125,7 +137,7 @@ if (!existsSync(ARCHIVE)) {
             if (!TRIAGE_CLASSES.has(r.class)) fail(`${tag}: class 非法（${r.class}）`);
             if (!r.reason) fail(`${tag}: reason 为空`);
             if (!/^\d{4}-\d{2}-\d{2}$/.test(r.decided_on)) fail(`${tag}: decided_on 非 YYYY-MM-DD`);
-            if (!files.some((f) => f.startsWith(`${r.version}_`) && f.endsWith('.sql'))) {
+            if (!fileVersions.has(r.version)) {
                 fail(`${tag}: database/migrations 下找不到 ${r.version}_*.sql`);
             }
             if (seen.has(r.version)) fail(`${tag}: 与归档表版本重复（归档与判读互斥）`);
