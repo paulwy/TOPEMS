@@ -533,7 +533,11 @@ fn main() {
     added.sort();
     println!(
         "openapi.json 合并完成（{}）：共 {} 端点（完整前缀 {} 个），相对 base 新增 {} 条",
-        if prune { "prune 模式" } else { "只增不减" },
+        if prune {
+            "prune 模式"
+        } else {
+            "只增不减"
+        },
         count,
         full,
         added.len()
