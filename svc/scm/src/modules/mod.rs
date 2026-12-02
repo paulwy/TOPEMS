@@ -82,6 +82,7 @@ pub mod purchase_requisition_status;
 pub mod quality_loss_ledger;
 pub mod quota_allocation;
 pub mod quote_revision;
+pub mod receipt_board;
 pub mod requisition_auto_convert;
 pub mod requisition_integrity;
 pub mod return_followup_closure;
@@ -190,6 +191,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(award_readiness::create_routes())
         .merge(order_approval::create_routes())
         .merge(inbound_transfer::create_routes())
+        .merge(receipt_board::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())

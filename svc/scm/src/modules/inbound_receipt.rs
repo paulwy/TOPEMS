@@ -376,6 +376,54 @@ pub async fn receive_inbound_order(
         Err(e) => return e.0,
     };
 
+    let outcome = match apply_receipt(&mut scope, tenant_bind, order_id).await {
+        Ok(v) => v,
+        Err((code, msg)) => {
+            drop(scope);
+            if let Some(t) = guard.take() {
+                let _ = t.rollback().await;
+            }
+            return ApiResponse::error(code, &msg);
+        }
+    };
+
+    drop(scope);
+    if let Some(t) = guard.take() {
+        if let Err(e) = t.commit().await {
+            tracing::error!("rls commit failed: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
+    }
+
+    let out = ReceiveResult {
+        id: order_id.to_string(),
+        order_number: outcome.order_number,
+        received_at: chrono::Utc::now().format("%Y-%m-%d %H:%M").to_string(),
+        movement_no: outcome.movement_no,
+        purchase_order_completed: outcome.purchase_order_completed,
+    };
+    ApiResponse::success(
+        serde_json::to_value(out).unwrap_or_else(|_| serde_json::json!({})),
+        "入库单收货成功",
+    )
+}
+
+/// 一张入库单的收货动作（T141 抽出来给批量收货复用）。
+///
+/// 三步在同一事务里：快照 `pending -> received`、写 `purchase_in` 库存流水、
+/// 采购订单 `confirmed -> completed`。任何一步失败由调用方回滚。
+pub(crate) struct ReceiptOutcome {
+    pub order_number: String,
+    pub quantity: f64,
+    pub movement_no: String,
+    pub purchase_order_completed: bool,
+}
+
+pub(crate) async fn apply_receipt(
+    scope: &mut topems_shared_db::ScopedTxn<'_>,
+    tenant_bind: uuid::Uuid,
+    order_id: uuid::Uuid,
+) -> Result<ReceiptOutcome, (u16, String)> {
     // 行锁：并发点两次「确认收货」时，第二次会看到 received 直接 409。
     let current = sqlx::query(only_own_schema_query!(
         "scm",
@@ -389,24 +437,23 @@ pub async fn receive_inbound_order(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .fetch_optional(&mut scope)
-    .await;
+    .fetch_optional(&mut *scope)
+    .await
+    .map_err(|e| (500, format!("查询入库单失败: {e}")))?;
 
     let current = match current {
-        Ok(Some(row)) => row,
-        Ok(None) => return ApiResponse::not_found("入库单不存在"),
-        Err(e) => return ApiResponse::server_error(&format!("查询入库单失败: {e}")),
+        Some(row) => row,
+        None => return Err((404, "入库单不存在".to_string())),
     };
 
     let status: String = current.try_get("status").unwrap_or_default();
     if !can_receive(&status) {
-        return ApiResponse::server_error("该入库单不是待收货状态，无法重复收货");
+        return Err((409, "该入库单不是待收货状态，无法重复收货".to_string()));
     }
 
     let order_number: String = current.try_get("order_number").unwrap_or_default();
     let quantity: f64 = current.try_get("quantity").unwrap_or(0.0);
     let purchase_order_id: Option<uuid::Uuid> = current.try_get("purchase_order_id").ok();
-    let supplier_id: Option<uuid::Uuid> = current.try_get("supplier_id").ok();
     let warehouse_id: Option<uuid::Uuid> = current.try_get("warehouse_id").ok();
 
     let updated = sqlx::query(only_own_schema_query!(
@@ -420,27 +467,19 @@ pub async fn receive_inbound_order(
     ))
     .bind(order_id)
     .bind(tenant_bind)
-    .execute(&mut scope)
+    .execute(&mut *scope)
     .await;
 
     match updated {
         Ok(r) if r.rows_affected() == 0 => {
-            // 0 行命中（状态已被并发改动）：本次没有写入，显式回滚收尾。
-            drop(scope);
-            if let Some(t) = guard.take() {
-                let _ = t.rollback().await;
-            }
-            return ApiResponse::server_error("入库单状态已被其他操作改变，请刷新后重试");
+            return Err((409, "入库单状态已被其他操作改变，请刷新后重试".to_string()));
         }
         Ok(_) => {}
-        Err(e) => return ApiResponse::server_error(&format!("更新入库单失败: {e}")),
+        Err(e) => return Err((500, format!("更新入库单失败: {e}"))),
     }
 
     // 库存流水快照：movement_no 固定派生自入库单号，重复收货已被上面的守卫挡住。
-    //
-    // T59：流水原来 item_name/item_code 全 NULL，库存台账里只有一串数字，
-    // 看不出"这批货是什么"。这里取采购明细首行补物料名与单位，
-    // 若能按名称精确匹配到库存快照，再补 item_code / item_id。
+    // T59：取采购明细首行补物料名与单位，能按名称匹配到库存快照再补 item_code / item_id。
     let mut item_name: Option<String> = None;
     let mut unit: Option<String> = None;
     let mut item_code: Option<String> = None;
@@ -458,7 +497,7 @@ pub async fn receive_inbound_order(
             "#
         ))
         .bind(po_id)
-        .fetch_optional(&mut scope)
+        .fetch_optional(&mut *scope)
         .await;
 
         if let Ok(Some(row)) = detail {
@@ -482,7 +521,7 @@ pub async fn receive_inbound_order(
         ))
         .bind(&name)
         .bind(tenant_bind)
-        .fetch_optional(&mut scope)
+        .fetch_optional(&mut *scope)
         .await;
 
         if let Ok(Some(row)) = matched {
@@ -516,19 +555,12 @@ pub async fn receive_inbound_order(
     .bind(unit.clone())
     .bind(order_id)
     .bind(tenant_bind)
-    .execute(&mut scope)
+    .execute(&mut *scope)
     .await;
 
     if let Err(e) = movement {
-        // 入库单状态已改到 received，流水没落下来 → 必须整单退回；显式回滚让中止可审计。
         tracing::error!("写库存流水失败，回滚本次收货: {e}");
-        drop(scope);
-        if let Some(t) = guard.take() {
-            if let Err(re) = t.rollback().await {
-                tracing::error!("写库存流水失败后回滚事务失败: {}", re);
-            }
-        }
-        return ApiResponse::server_error(&format!("写库存流水失败: {e}"));
+        return Err((500, format!("写库存流水失败: {e}")));
     }
 
     // 采购订单闭环：confirmed -> completed，并记实际到货日。
@@ -546,28 +578,21 @@ pub async fn receive_inbound_order(
         ))
         .bind(po_id)
         .bind(tenant_bind)
-        .execute(&mut scope)
+        .execute(&mut *scope)
         .await;
 
         match r {
             Ok(res) => purchase_order_completed = res.rows_affected() > 0,
-            Err(e) => return ApiResponse::server_error(&format!("回写采购订单失败: {e}")),
+            Err(e) => return Err((500, format!("回写采购订单失败: {e}"))),
         }
     }
 
-    let _ = supplier_id;
-
-    let out = ReceiveResult {
-        id: order_id.to_string(),
+    Ok(ReceiptOutcome {
         order_number,
-        received_at: chrono::Utc::now().format("%Y-%m-%d %H:%M").to_string(),
+        quantity,
         movement_no,
         purchase_order_completed,
-    };
-    ApiResponse::success(
-        serde_json::to_value(out).unwrap_or_else(|_| serde_json::json!({})),
-        "入库单收货成功",
-    )
+    })
 }
 
 #[cfg(test)]

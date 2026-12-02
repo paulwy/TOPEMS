@@ -2,7 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatNumber } from '@/utils/format';
 import { Box, Dialog, DialogActions, DialogContent, DialogTitle, Button, Paper, Stack } from '@mui/material';
 import { Alert, CircularProgress } from '@mui/material';
-import { Ban, Clock, List, PackageCheck, PackageOpen, Pencil, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  Ban,
+  ClipboardCheck,
+  Clock,
+  List,
+  PackageCheck,
+  PackageOpen,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
@@ -21,6 +31,7 @@ import OrderDelayDialog from '@/components/scm/OrderDelayDialog';
 import DraftReadinessDialog from '@/components/scm/DraftReadinessDialog';
 import OrderApprovalDialog from '@/components/scm/OrderApprovalDialog';
 import InboundTransferDialog from '@/components/scm/InboundTransferDialog';
+import ReceiptBoardDialog from '@/components/scm/ReceiptBoardDialog';
 import { allocationBatchApi } from '@/api/scm/allocationBatch';
 import { purchaseOrderIntegrity } from '@/api/scm/purchaseOrderIntegrity';
 import type { IntegrityOverview } from '@/api/scm/purchaseOrderIntegrity';
@@ -150,6 +161,8 @@ export default function ScmPurchaseOrderPage() {
   const [approvalOpen, setApprovalOpen] = useState(false);
   // T140：已审批单的转单体检 + 批量转入库
   const [transferOpen, setTransferOpen] = useState(false);
+  // T141：待收入库单的收货体检 + 批量收货
+  const [receiptBoardOpen, setReceiptBoardOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // 配额分单批次里"有差异"的数量：非 0 就在订单页顶部提示，点开可核对
@@ -324,6 +337,14 @@ export default function ScmPurchaseOrderPage() {
               >
                 {i18n.t('scm.inbound_transfer.k0')}
               </Button>
+              <Button
+                size='small'
+                variant='outlined'
+                startIcon={<ClipboardCheck size={16} />}
+                onClick={() => setReceiptBoardOpen(true)}
+              >
+                {i18n.t('scm.receipt_board.k0')}
+              </Button>
               <Button size='small' variant='outlined' onClick={() => setBatchOpen(true)}>
                 {i18n.t('scm.allocation_batch.k0')}
               </Button>
@@ -367,6 +388,14 @@ export default function ScmPurchaseOrderPage() {
         onClose={() => setTransferOpen(false)}
         onChanged={() => {
           void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.SCM.PURCHASE_ORDERS });
+        }}
+      />
+
+      <ReceiptBoardDialog
+        open={receiptBoardOpen}
+        onClose={() => setReceiptBoardOpen(false)}
+        onChanged={() => {
+          void queryClient.invalidateQueries();
         }}
       />
 
