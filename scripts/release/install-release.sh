@@ -74,12 +74,15 @@ restart
 log "[4/6] 已替换并重启 $LABEL"
 
 # ---------- 5 探针 ----------
+# 窗口 120s：kickstart -k 先等旧进程优雅停机（实测 ~13s），新进程再初始化
+# 31 个模块与 DB 池（实测 ~18s），两者相加已顶到旧 30s 门限，2026-12-02 因此
+# 误判失败并把刚装好的二进制回滚掉。放宽到 120s，真挂的进程仍会在窗口结束时暴露。
 ok=0
-for _ in $(seq 1 15); do
+for _ in $(seq 1 60); do
   [ "$(probe_bff)" = "200" ] && { ok=1; break; }
   sleep 2
 done
-[ "$ok" = "1" ] || fail "BFF /health 未在 30s 内恢复"
+[ "$ok" = "1" ] || fail "BFF /health 未在 120s 内恢复"
 
 bff="$(probe_bff)"; ngx="$(probe_nginx)"; menu="$(probe_menu)"
 log "[5/6] 探针: BFF=$bff nginx=$ngx menu-gate-exit=$menu"
