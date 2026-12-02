@@ -1,8 +1,8 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。新增路由若出现在 live 但不在 openapi，且不在此白名单中 → CI 失败。",
-  "generated_at": "2026-12-02T15:29:48.634Z",
+  "generated_at": "2026-12-02T16:03:12.911Z",
   "live_routes_count": 5895,
-  "openapi_paths_count": 5471,
+  "openapi_paths_count": 5477,
   "gaps": {
     "missing_in_openapi": [
       "DELETE /api/ai/dify/conversations/{p}/{p}",
@@ -315,9 +315,6 @@
       "GET /api/lims/lims/test-methods/{p}",
       "GET /api/lims/lims/test-methods/{p}/versions",
       "GET /api/lims/metrics",
-      "GET /api/lims/reports",
-      "GET /api/lims/reports/{p}",
-      "GET /api/lims/reports/{p}/export-pdf",
       "GET /api/locations/geofences",
       "GET /api/master-data/",
       "GET /api/master-data/ai/insights",
@@ -714,9 +711,6 @@
       "POST /api/lims/lims/tasks/{p}/result",
       "POST /api/lims/lims/test-methods",
       "POST /api/lims/lims/test-methods/{p}/new-version",
-      "POST /api/lims/reports/generate",
-      "POST /api/lims/reports/{p}/approve",
-      "POST /api/lims/samples/lifecycle-event",
       "POST /api/locations/message",
       "POST /api/master-data/ai/suggest",
       "POST /api/master-data/ai/suggestions/{p}/approve",

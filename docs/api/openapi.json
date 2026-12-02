@@ -171675,6 +171675,182 @@
           }
         ]
       }
+    },
+    "/api/lims/reports": {
+      "get": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "_doc_lims_reports_list",
+        "responses": {
+          "200": {
+            "description": "get /api/lims/reports"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:report:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/lims/reports/generate": {
+      "post": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "_doc_lims_reports_generate",
+        "responses": {
+          "200": {
+            "description": "post /api/lims/reports/generate"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:report:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/lims/reports/{id}": {
+      "get": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "_doc_lims_reports_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/lims/reports/{id}"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:report:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/lims/reports/{id}/approve": {
+      "post": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "_doc_lims_reports_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "post /api/lims/reports/{id}/approve"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:report:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/lims/reports/{id}/export-pdf": {
+      "get": {
+        "tags": [
+          "report"
+        ],
+        "operationId": "_doc_lims_reports_export_pdf",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "get /api/lims/reports/{id}/export-pdf"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:report:read"
+            ]
+          }
+        ]
+      }
+    },
+    "/api/lims/samples/lifecycle-event": {
+      "post": {
+        "tags": [
+          "sample"
+        ],
+        "operationId": "record_lifecycle_event",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": [
+              "lims:sample:write"
+            ]
+          }
+        ]
+      }
     }
   },
   "components": {
