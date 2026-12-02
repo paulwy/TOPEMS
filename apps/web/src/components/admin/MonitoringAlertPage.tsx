@@ -1,22 +1,4 @@
-import {
-  Card,
-  CardContent,
-  Chip,
-  Typography,
-  Box,
-  TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
-  Grid,
-  Button,
-  Switch,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-} from '@mui/material';
+import { Card, CardContent, Chip, Typography, Box, Grid, Button, Switch } from '@mui/material';
 import i18n from '@/i18n';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -35,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PageContainer } from '@/components/common';
 import { monitoringApi } from '@/api/admin/monitoring';
+import { MonitoringAlertRuleForm } from '@/components/admin/components/MonitoringAlertRuleForm';
 import type {
   Alert,
   AlertRule,
@@ -104,14 +87,11 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
     staleTime: 5 * 60 * 1000,
   });
 
-  const rulesQuery = useQuery<{ items: AlertRule[]; total: number }>({
+  const rulesQuery = useQuery<AlertRule[]>({
     queryKey: QUERY_KEYS.AD_HOC.ADMIN_MONITORING_RULES_BASE,
     queryFn: async () => {
       const response = await monitoringApi.listAlertRules();
-      if (response.success && response.data) {
-        return { items: response.data.items || [], total: response.data.total || 0 };
-      }
-      return { items: [], total: 0 };
+      return response.success && response.data ? response.data : [];
     },
     enabled: activeTab === 'rules',
     staleTime: 5 * 60 * 1000,
@@ -137,7 +117,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
   });
 
   const alerts = alertsQuery.data?.items ?? [];
-  const rules = rulesQuery.data?.items ?? [];
+  const rules = rulesQuery.data ?? [];
   const systemHealth = healthQuery.data ?? null;
   const alertStats = alertStatsQuery.data ?? null;
 
@@ -554,44 +534,41 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
         render: (row) => <Typography sx={{ fontWeight: 'medium' }}>{row.name}</Typography>,
       },
       {
-        id: 'level',
+        id: 'severity',
         label: i18n.t('pages.monitoring_alert_page.k41'),
         render: (row) => (
           <Chip
-            label={getLevelLabel(row.level)}
+            label={getLevelLabel(row.severity)}
             size='small'
-            color={getLevelColor(row.level)}
+            color={getLevelColor(row.severity)}
           />
         ),
       },
       {
         id: 'condition',
         label: i18n.t('pages.monitoring_alert_page.k42'),
-        render: (row) => <Typography variant='body2'>{row.condition}</Typography>,
+        render: (row) => (
+          <Typography variant='body2'>
+            {`${row.condition?.field ?? '—'} ${row.condition?.operator ?? ''} ${
+              row.condition?.value === undefined ? '' : String(row.condition.value)
+            }`}
+          </Typography>
+        ),
       },
       {
-        id: 'notification_channels',
+        id: 'actions',
         label: i18n.t('pages.monitoring_alert_page.k43'),
         render: (row) => (
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {row.notification_channels?.includes('email') && (
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
+            {(row.actions ?? []).map((action, index) => (
               <Chip
-                label={i18n.t('pages.monitoring_alert_page.k47')}
+                key={`${action.action_type}-${index}`}
+                label={
+                  action.target ? `${action.action_type}: ${action.target}` : action.action_type
+                }
                 size='small'
               />
-            )}
-            {row.notification_channels?.includes('sms') && (
-              <Chip
-                label={i18n.t('pages.monitoring_alert_page.k48')}
-                size='small'
-              />
-            )}
-            {row.notification_channels?.includes('internal') && (
-              <Chip
-                label={i18n.t('pages.monitoring_alert_page.k49')}
-                size='small'
-              />
-            )}
+            ))}
           </Box>
         ),
       },
@@ -1195,74 +1172,12 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
         </Grid>
       </Grid>
 
-      <Dialog
+      <MonitoringAlertRuleForm
         open={ruleDialogOpen}
+        editingRule={editingRule}
         onClose={() => setRuleDialogOpen(false)}
-        maxWidth='md'
-      >
-        <DialogTitle>
-          {editingRule
-            ? i18n.t('pages.monitoring_alert_page.k70')
-            : i18n.t('pages.monitoring_alert_page.k69')}
-        </DialogTitle>
-        <DialogContent>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 2 }}>
-            <TextField
-              fullWidth
-              label={i18n.t('pages.monitoring_alert_page.k71')}
-              defaultValue={editingRule?.name}
-              placeholder={i18n.t('pages.monitoring_alert_page.k72')}
-            />
-            <TextField
-              fullWidth
-              label={i18n.t('pages.monitoring_alert_page.k73')}
-              defaultValue={editingRule?.condition}
-              placeholder={i18n.t('pages.monitoring_alert_page.k37')}
-            />
-            <FormControl fullWidth>
-              <InputLabel>{i18n.t('pages.monitoring_alert_page.k74')}</InputLabel>
-              <Select
-                defaultValue={editingRule?.level || 'warning'}
-                label={i18n.t('pages.monitoring_alert_page.k75')}
-              >
-                <MenuItem value='info'>{i18n.t('pages.monitoring_alert_page.k76')}</MenuItem>
-                <MenuItem value='warning'>{i18n.t('pages.monitoring_alert_page.k77')}</MenuItem>
-                <MenuItem value='critical'>{i18n.t('pages.monitoring_alert_page.k78')}</MenuItem>
-              </Select>
-            </FormControl>
-            <FormControl fullWidth>
-              <InputLabel>{i18n.t('pages.monitoring_alert_page.k79')}</InputLabel>
-              <Select
-                defaultValue={editingRule?.notification_channels?.[0] || 'internal'}
-                label={i18n.t('pages.monitoring_alert_page.k80')}
-              >
-                <MenuItem value='internal'>{i18n.t('pages.monitoring_alert_page.k81')}</MenuItem>
-                <MenuItem value='email'>{i18n.t('pages.monitoring_alert_page.k82')}</MenuItem>
-                <MenuItem value='sms'>{i18n.t('pages.monitoring_alert_page.k83')}</MenuItem>
-              </Select>
-            </FormControl>
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setRuleDialogOpen(false)}>
-            {i18n.t('pages.monitoring_alert_page.k84')}
-          </Button>
-          <Button
-            onClick={() => {
-              if (editingRule) {
-                saveRuleMutation.mutate({ id: editingRule.id, data: {} });
-              } else {
-                saveRuleMutation.mutate({ data: {} as CreateAlertRuleRequest });
-              }
-            }}
-            variant='contained'
-          >
-            {editingRule
-              ? i18n.t('pages.monitoring_alert_page.k86')
-              : i18n.t('pages.monitoring_alert_page.k85')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        onSave={(params) => saveRuleMutation.mutate(params)}
+      />
     </PageContainer>
   );
 };
