@@ -1335,7 +1335,7 @@ pub fn get_queue_stats() -> serde_json::Value {
 /// 不触库：只报模块自身装配状态，避免把 DB 抖动误报成 mail 服务故障。
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["mail:read"])),
+    security(("BearerAuth" = ["communication:mail:read"])),
     path = "/api/communication/mail/health",
     tag = "email",
     responses(
