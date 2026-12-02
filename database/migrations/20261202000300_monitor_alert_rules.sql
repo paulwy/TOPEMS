@@ -8,6 +8,7 @@
 -- 说明：定时触发/升级/路由是规则的子配置，且只有整块 PUT 语义，用 jsonb 列而不是拆三张表，
 --       避免为"1:1 子资源"引入三张永远单行的表。
 
+CREATE SCHEMA IF NOT EXISTS monitor;
 GRANT USAGE ON SCHEMA monitor TO topems_app;
 
 CREATE TABLE IF NOT EXISTS monitor.alert_rules (

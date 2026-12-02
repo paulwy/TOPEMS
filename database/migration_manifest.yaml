@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 996
-    ledger_rows_14digit: 982
+    ledger_rows: 998
+    ledger_rows_14digit: 984
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000200"
+    anchor: "20261202000400"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -54,6 +54,11 @@ ledger_evidence:
       996 行 / max 20261202000200 / failed 0 / 14 位 982 / 旧 3 位 14；
       本窗口新建 doc.document_shares / doc.document_checkouts（RLS 开启 + FORCE + topems_app 四授权已核），
       B-07 演示数据清退生效（HT-DEMO-T56 合同与 3 张 PO-INB-T57 采购单已删）
+      2026-12-02 18:36 apply-forward 窗口（--only 20261202000300,400，无 defer）应用后复核：
+      998 行 / max 20261202000400 / failed 0 / 14 位 984 / 旧 3 位 14；
+      本窗口新建 monitor schema 与 8 张 monitor 表（3 告警规则 + 5 指标/SLO），
+      均 RLS 开启 + FORCE + 单条 rls_tenant_isolation 策略 + topems_app 四授权已核；
+      以 topems_app 实测：同租户可见 1 行、跨租户可见 0 行，事务已回滚、残留 0
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1213,17 +1218,17 @@ entries:
 pending_forward_patches:
   - version: "20261202000400"
     file: "database/migrations/20261202000400_monitor_metrics_slo.sql"
-    status: to_apply
-    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T147 monitor 业务指标 / SLO 去假数据补丁待 apply-forward"
+    status: applied
+    ledger_evidence: "2026-12-02 18:36 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，本版本即当前 max）"
     effect: "新建 monitor.business_metrics（指标定义 + 最近观测值，UNIQUE(tenant_id, code) WHERE deleted_at IS NULL）+ monitor.business_metric_points（趋势点）+ monitor.slos（SLO 配置 + 评估快照，window 保留字改名 time_window）+ monitor.slo_violations（FK→monitor.slos ON DELETE CASCADE）+ monitor.slo_points（趋势点）；五表均带 RLS 租户隔离策略、FORCE RLS、索引，业务指标与 SLO 主表带 updated_at 触发器；支撑 /api/monitor/business-metrics 8 个端点与 /api/monitor/slos 10 个端点由 seed 假数据转真表"
     destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；不含 CREATE SCHEMA（schema 由 bootstrap_schemas.sql 预置，本文件仅 GRANT USAGE）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
     note: "2026-12-02 新增：T147 monitor 业务指标 + SLO 落地（metrics CRUD/summary/trend/kpi、slos CRUD/summary/budget/trend/violations/resolve），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
   - version: "20261202000300"
     file: "database/migrations/20261202000300_monitor_alert_rules.sql"
-    status: to_apply
-    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T146 monitor 告警规则建表前的补丁待 apply-forward"
+    status: applied
+    ledger_evidence: "2026-12-02 18:36 生产 topems_prod 经 apply-forward 应用成功（账本 success 行存在，anchor 20261202000200 → 本版本）；本窗口 --only 300,400、无 defer"
     effect: "新建 monitor.alert_rules（规则主表，condition/actions + schedule/escalation/routing/template/suppression 四块 jsonb 由列承载）+ monitor.alert_templates + monitor.alert_suppression_rules；三表均带 RLS 租户隔离策略、FORCE RLS、updated_at 触发器与索引；支撑 /api/monitor/rules 全组 21 个端点由 mock 转真表"
-    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；不含 CREATE SCHEMA（schema 由 bootstrap_schemas.sql 预置，本文件仅 GRANT USAGE）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅 CREATE SCHEMA IF NOT EXISTS monitor（幂等，2026-12-02 补：bootstrap_schemas.sql 未预置 monitor，缺此句首次应用会 GRANT USAGE 失败）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
     note: "2026-12-02 新增：T146 monitor 规则体系落地（rules CRUD / scheduled-trigger / escalation / routing / templates / suppression / advanced），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
   - version: "20261202000200"
     file: "database/migrations/20261202000200_core_doc_shares_checkouts.sql"
