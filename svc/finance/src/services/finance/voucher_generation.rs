@@ -465,16 +465,31 @@ impl FinanceService {
                     .and_then(|v| v.as_str())
                     .unwrap_or("debit");
 
-                // Look up account by code
-                let account: Option<(Uuid, String)> = sqlx::query_as(
+                // Look up account by code；查询失败与「科目不存在」必须分开处理
+                let account: Option<(Uuid, String)> = match sqlx::query_as(
                     only_own_schema_query!("finance", "SELECT id, name FROM finance.core_finance_accounts WHERE tenant_id = $1 AND code = $2"),
                 )
                 .bind(tenant_id)
                 .bind(account_code)
                 .fetch_optional(&mut scope)
                 .await
-                .ok()
-                .flatten();
+                {
+                    Ok(v) => v,
+                    Err(e) => {
+                        tracing::error!(
+                            error = %e,
+                            source_no = %source_no,
+                            account_code = %account_code,
+                            "生成凭证：查询会计科目失败"
+                        );
+                        errors.push(format!(
+                            "源记录 {} 行 {}: 查询账户代码 {} 失败",
+                            source_no, line_no, account_code
+                        ));
+                        lines_ok = false;
+                        break;
+                    }
+                };
 
                 let (account_id, account_name) = match account {
                     Some((id, name)) => (id, name),

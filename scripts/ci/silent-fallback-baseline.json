@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-02",
-  "count": 643,
+  "count": 635,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -964,41 +964,6 @@
       "since": "2026-12-02"
     },
     {
-      "fp": "ff0512d9e220e0af",
-      "file": "svc/finance/src/modules/mod.rs",
-      "line": 7773,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "70b976771c93871e",
-      "file": "svc/finance/src/modules/mod.rs",
-      "line": 7784,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "6f5f275d8e15b2ed",
-      "file": "svc/finance/src/modules/mod.rs",
-      "line": 7906,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "b941e56ad7c4c770",
-      "file": "svc/finance/src/modules/mod.rs",
-      "line": 7917,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "8b3cf756e5a19578",
-      "file": "svc/finance/src/modules/mod.rs",
-      "line": 8001,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
       "fp": "d315bd1fe8619b61",
       "file": "svc/finance/src/modules/risk_v59.rs",
       "line": 360,
@@ -1115,13 +1080,6 @@
       "file": "svc/finance/src/services/finance/reconciliation.rs",
       "line": 1144,
       "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "d25cab6d755a8ac4",
-      "file": "svc/finance/src/services/finance/voucher_generation.rs",
-      "line": 475,
-      "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
@@ -4069,20 +4027,6 @@
       "file": "svc/unified-core/src/modules/iam/user/crud.rs",
       "line": 691,
       "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "80fa59d71c93398e",
-      "file": "svc/unified-core/src/modules/iam/user/models.rs",
-      "line": 167,
-      "rule": "silent-db-ok-swallow",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "ef74d583926062a2",
-      "file": "svc/unified-core/src/modules/iam/user/models.rs",
-      "line": 184,
-      "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {

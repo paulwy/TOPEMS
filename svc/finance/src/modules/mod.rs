@@ -7764,26 +7764,57 @@ pub async fn import_opening_balances(
             Ok(s) => s,
             Err(e) => return crate::shared::err_resp(e),
         };
-        let subject_name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+        let subject_name: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
             "finance",
             "SELECT name FROM finance.core_finance_accounts WHERE code = $1 AND is_enabled = true LIMIT 1"
         ))
         .bind(&subject_code)
         .fetch_optional(&mut read_scope)
         .await
-        .ok()
-        .flatten();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(
+                    error = %e,
+                    subject_code = %subject_code,
+                    "期初余额导入：查询会计科目名称失败"
+                );
+                let _ = read_scope.rollback().await;
+                failed_count += 1;
+                errors.push(format!("第 {} 行: 查询会计科目失败", idx + 1));
+                continue;
+            }
+        };
 
         // P3：期初行必须带 account_id（报表按 id 归集并做一致性校验）。
-        let account_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+        // 查询失败不能降级成「无 account_id」，否则会写入缺 id 的期初行。
+        let account_id: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
             "finance",
             "SELECT id FROM finance.core_finance_accounts WHERE code = $1 LIMIT 1"
         ))
         .bind(&subject_code)
         .fetch_optional(&mut read_scope)
         .await
-        .ok()
-        .flatten();
+        {
+            Ok(v) => v,
+            Err(e) => {
+                tracing::error!(
+                    error = %e,
+                    subject_code = %subject_code,
+                    "期初余额导入：查询会计科目 id 失败"
+                );
+                let _ = read_scope.rollback().await;
+                failed_count += 1;
+                errors.push(format!("第 {} 行: 查询会计科目失败", idx + 1));
+                continue;
+            }
+        };
+        if account_id.is_none() {
+            tracing::warn!(
+                subject_code = %subject_code,
+                "期初余额导入：科目存在但未取到 account_id"
+            );
+        }
         // 只读校验：用回滚收尾保存点，等价于原 read-only 事务「无写入即结束」，
         // 且即使查询报错也能把连接从 aborted 状态恢复，不影响后续行。
         let _ = read_scope.rollback().await;
@@ -7896,27 +7927,34 @@ pub async fn create_opening_balances(
         .get("credit_balance")
         .and_then(|v| v.as_f64())
         .unwrap_or(0.0);
-    // 科目名称（查不到则空）
-    let subject_name: Option<String> = sqlx::query_scalar(only_own_schema_query!(
+    // 科目名称（查不到则空）；查询失败必须报错，不能当成「科目不存在」
+    let subject_name: Option<String> = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT name FROM finance.core_finance_accounts WHERE code = $1 AND is_enabled = true LIMIT 1"
     ))
     .bind(&subject_code)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询会计科目失败", e)),
+    };
 
     // P3：期初行必须带 account_id（报表按 id 归集并做一致性校验）。
-    let account_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
+    let account_id: Option<Uuid> = match sqlx::query_scalar(only_own_schema_query!(
         "finance",
         "SELECT id FROM finance.core_finance_accounts WHERE code = $1 LIMIT 1"
     ))
     .bind(&subject_code)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询会计科目失败", e)),
+    };
+    if account_id.is_none() {
+        tracing::warn!(subject_code = %subject_code, "期初余额写入：科目存在但未取到 account_id");
+    }
 
     let id = Uuid::new_v4();
     let now = Utc::now();
@@ -7989,8 +8027,8 @@ pub async fn set_opening_balance(
         Err(e) => return crate::shared::err_resp(e),
     };
 
-    // 由科目 id 解析 code/name
-    let subject: Option<(String, Option<String>)> = sqlx::query_as(
+    // 由科目 id 解析 code/name；查询失败是 500，不能伪装成「科目不存在」
+    let subject: Option<(String, Option<String>)> = match sqlx::query_as(
         only_own_schema_query!(
             "finance",
             "SELECT code, name FROM finance.core_finance_accounts WHERE id = $1 AND is_enabled = true LIMIT 1"
@@ -7999,8 +8037,10 @@ pub async fn set_opening_balance(
     .bind(account_id)
     .fetch_optional(&mut scope)
     .await
-    .ok()
-    .flatten();
+    {
+        Ok(v) => v,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询会计科目失败", e)),
+    };
     let Some((subject_code, subject_name)) = subject else {
         return ApiResponse::not_found("科目不存在");
     };
