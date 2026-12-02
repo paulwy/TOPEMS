@@ -524,13 +524,13 @@
     {
      "from": "*",
      "to": "assigned",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1255",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1265",
      "fn": "assign_rfid_tag"
     },
     {
      "from": "*",
      "to": "unused",
-     "where": "svc/lims/src/modules/sample_barcode.rs:1337",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1347",
      "fn": "unassign_rfid_tag"
     }
    ],

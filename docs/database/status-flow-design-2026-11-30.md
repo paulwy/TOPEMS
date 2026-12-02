@@ -300,7 +300,7 @@
 值集：`active`
 
 初始值：
-- `active` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:448` · `create_collection_task()`
+- `active` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:450` · `create_collection_task()`
 
 ### `lims.qa_lims_instrument_data.status`
 
@@ -308,7 +308,7 @@
 
 初始值：
 - `pending` ← `svc/lims/src/modules/instrument_data/instrument_data_crud.rs:272` · `create_instrument_data()`
-- `collected` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:116` · `trigger_collection()`
+- `collected` ← `svc/lims/src/modules/instrument_data/collection_tasks.rs:118` · `trigger_collection()`
 
 ### `lims.qa_lims_parse_rules.status`
 
@@ -348,11 +348,11 @@
 值集：`unused`、`assigned`
 
 初始值：
-- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1157` · `create_rfid_tag()`
+- `unused` ← `svc/lims/src/modules/sample_barcode.rs:1167` · `create_rfid_tag()`
 
 迁移边：
-- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1255` · `assign_rfid_tag()`
-- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1337` · `unassign_rfid_tag()`
+- 任意 → `assigned` ← `svc/lims/src/modules/sample_barcode.rs:1265` · `assign_rfid_tag()`
+- 任意 → `unused` ← `svc/lims/src/modules/sample_barcode.rs:1347` · `unassign_rfid_tag()`
 
 ### `lims.qa_lims_sample_barcodes.status`
 
