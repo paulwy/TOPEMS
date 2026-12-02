@@ -23,21 +23,23 @@ import type { ApiResponse } from '../client';
 
 export interface PerformanceTrendPoint {
   timestamp: string;
-  avg_response_time: number;
+  /** 时延无采集源（未接入 APM/Prometheus），后端返回 null */
+  avg_response_time: number | null;
   request_count: number;
   error_rate: number;
-  p95_response_time: number;
-  p99_response_time: number;
+  p95_response_time: number | null;
+  p99_response_time: number | null;
 }
 
 export interface ServicePerformance {
   service_name: string;
-  avg_response_time: number;
+  /** 时延无采集源，后端返回 null */
+  avg_response_time: number | null;
   request_count: number;
   error_count: number;
   error_rate: number;
-  p95_response_time: number;
-  p99_response_time: number;
+  p95_response_time: number | null;
+  p99_response_time: number | null;
   /** 可用率百分比 */
   availability: number;
   status: string;
@@ -57,9 +59,10 @@ export interface SlowQuery {
 export interface PerformanceSummary {
   total_requests: number;
   total_errors: number;
-  overall_avg_response_time: number;
-  overall_p95_response_time: number;
-  overall_p99_response_time: number;
+  /** 时延无采集源，后端返回 null */
+  overall_avg_response_time: number | null;
+  overall_p95_response_time: number | null;
+  overall_p99_response_time: number | null;
   error_rate: number;
   services: ServicePerformance[];
   slow_queries: SlowQuery[];

@@ -54,6 +54,9 @@ async fn main() -> anyhow::Result<()> {
             .unwrap_or_else(|_| "http://localhost:8099".to_string()),
     };
 
+    // 性能采样：每 60s 记录本服务累计请求/错误数，供 /performance/trend|summary 差分
+    modules::monitor::metrics::spawn_perf_sampler(app_state.metrics.clone());
+
     // 告警规则执行引擎：周期评估 monitor.alert_rules / monitor_thresholds 并落 public.alerts
     modules::monitor::rule_engine::spawn_rule_engine(app_state.clone());
 
