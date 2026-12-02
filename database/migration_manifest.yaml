@@ -3987,3 +3987,10 @@ pending_forward_patches:
     effect: "生产库清退 6 批前向演示种子（合同 HT-DEMO-T56 / 采购单 PO-INB-T57-001..003、PO-DEMO-T60 / 预约 DA-DEMO-T60 / 库存快照与流水 / 供应商报价 SP-Q-T63-01/02）：先断挂接（contract_id 置空）→ 子表 → 父表按精确 UUID/单号/日期指纹删除；非生产库 RAISE NOTICE 跳过，保留演示数据供联调截图"
     destructive_scan: "含 DELETE（合同明细/合同头/预约/入库快照/订单明细/采购单/库存快照/流水/报价），全部带生产守卫 current_database() ~* '(prod|production)'，非生产直接 RETURN；指纹精确（UUID/单号/日期/租户），幂等可重放；不 DROP TABLE/TRUNCATE"
     note: "2026-12-02 登记：B-07 配套清退迁移；不改动 6 条已应用演示迁移本身（避免触发 sqlx checksum 失败）。生产库名是否命中守卫需在预发/生产 SELECT current_database() 核对"
+  - version: "20261202000101"
+    file: "database/migrations/20261202000101_scm_purchase_anomalies_menu.sql"
+    status: to_apply
+    ledger_evidence: "自动补登：账本无 success 行（version > 锚点 20261202000065）"
+    effect: "补登 T144 采购异常总览菜单：global 行插入 core_menus（挂 scm_business 组，path /scm/purchase-anomalies，权限 scm:purchase_order:read，icon ShieldAlert，sort_order 7），NOT EXISTS 幂等"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；仅幂等 INSERT（NOT EXISTS 守卫，可重复执行）"
+    note: "2026-12-02 补登：T144 前端页面/后端端点已入库而 DB 菜单种子漏登；dev 事务内空跑 INSERT 0 1、二次 0 0 幂等、回滚无残留，effect/destructive_scan 已人工补齐"
