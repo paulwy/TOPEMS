@@ -1207,6 +1207,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000400"
+    file: "database/migrations/20261202000400_monitor_metrics_slo.sql"
+    status: to_apply
+    ledger_evidence: "尚未在任何环境应用（账本无 success 行）；随 T147 monitor 业务指标 / SLO 去假数据补丁待 apply-forward"
+    effect: "新建 monitor.business_metrics（指标定义 + 最近观测值，UNIQUE(tenant_id, code) WHERE deleted_at IS NULL）+ monitor.business_metric_points（趋势点）+ monitor.slos（SLO 配置 + 评估快照，window 保留字改名 time_window）+ monitor.slo_violations（FK→monitor.slos ON DELETE CASCADE）+ monitor.slo_points（趋势点）；五表均带 RLS 租户隔离策略、FORCE RLS、索引，业务指标与 SLO 主表带 updated_at 触发器；支撑 /api/monitor/business-metrics 8 个端点与 /api/monitor/slos 10 个端点由 seed 假数据转真表"
+    destructive_scan: "无 DELETE/UPDATE/TRUNCATE/DROP TABLE；不含 CREATE SCHEMA（schema 由 bootstrap_schemas.sql 预置，本文件仅 GRANT USAGE）、CREATE TABLE IF NOT EXISTS、CREATE INDEX IF NOT EXISTS、CREATE POLICY、CREATE TRIGGER、GRANT"
+    note: "2026-12-02 新增：T147 monitor 业务指标 + SLO 落地（metrics CRUD/summary/trend/kpi、slos CRUD/summary/budget/trend/violations/resolve），status to_apply（本地 dev 库已手工应用并端到端验证，生产待 apply-forward）"
   - version: "20261202000300"
     file: "database/migrations/20261202000300_monitor_alert_rules.sql"
     status: to_apply

@@ -16,6 +16,8 @@ use uuid::Uuid;
 use crate::AppState;
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::get_tenant_id_from_claims;
+use topems_shared_auth::middleware::tenant::RlsTxnCell;
+use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
 // ==================== 类型定义 ====================
@@ -202,184 +204,115 @@ pub fn budget_remaining_percent(remaining: f64, total: f64) -> f64 {
     }
 }
 
-fn seed_slos(tenant_id: Uuid) -> Vec<Slo> {
-    let now = Utc::now();
-    vec![
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "CRM 服务可用性".to_string(),
-            description: Some("CRM 服务月度可用性目标".to_string()),
-            service_name: "topems-crm".to_string(),
-            slo_type: "availability".to_string(),
-            target: 99.9,
-            window: "30d".to_string(),
-            current_value: 99.95,
-            compliance_rate: 99.95,
-            error_budget_total: 43.2,
-            error_budget_consumed: 12.5,
-            error_budget_remaining: 30.7,
-            burn_rate: 0.7,
-            status: "healthy".to_string(),
-            owner: Some("ops-team".to_string()),
-            created_at: now - chrono::Duration::days(60),
-            updated_at: now,
-        },
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "订单 API 延迟 P99".to_string(),
-            description: Some("订单 API P99 响应时间".to_string()),
-            service_name: "topems-crm".to_string(),
-            slo_type: "latency".to_string(),
-            target: 200.0,
-            window: "7d".to_string(),
-            current_value: 156.0,
-            compliance_rate: 99.5,
-            error_budget_total: 100.0,
-            error_budget_consumed: 35.0,
-            error_budget_remaining: 65.0,
-            burn_rate: 1.2,
-            status: "warning".to_string(),
-            owner: Some("backend-team".to_string()),
-            created_at: now - chrono::Duration::days(30),
-            updated_at: now,
-        },
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "生产数据采集完整性".to_string(),
-            description: Some("MES 生产数据采集成功率".to_string()),
-            service_name: "topems-mes".to_string(),
-            slo_type: "throughput".to_string(),
-            target: 99.5,
-            window: "30d".to_string(),
-            current_value: 99.7,
-            compliance_rate: 99.7,
-            error_budget_total: 216.0,
-            error_budget_consumed: 65.0,
-            error_budget_remaining: 151.0,
-            burn_rate: 0.5,
-            status: "healthy".to_string(),
-            owner: Some("mes-team".to_string()),
-            created_at: now - chrono::Duration::days(90),
-            updated_at: now,
-        },
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "支付错误率".to_string(),
-            description: Some("支付服务错误率".to_string()),
-            service_name: "topems-finance".to_string(),
-            slo_type: "error_rate".to_string(),
-            target: 0.1,
-            window: "7d".to_string(),
-            current_value: 0.25,
-            compliance_rate: 92.3,
-            error_budget_total: 100.0,
-            error_budget_consumed: 88.0,
-            error_budget_remaining: 12.0,
-            burn_rate: 4.5,
-            status: "critical".to_string(),
-            owner: Some("finance-team".to_string()),
-            created_at: now - chrono::Duration::days(20),
-            updated_at: now,
-        },
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "AI 推理可用性".to_string(),
-            description: Some("AI 服务推理可用性".to_string()),
-            service_name: "topems-ai".to_string(),
-            slo_type: "availability".to_string(),
-            target: 99.0,
-            window: "30d".to_string(),
-            current_value: 99.4,
-            compliance_rate: 99.4,
-            error_budget_total: 720.0,
-            error_budget_consumed: 320.0,
-            error_budget_remaining: 400.0,
-            burn_rate: 1.5,
-            status: "warning".to_string(),
-            owner: Some("ai-team".to_string()),
-            created_at: now - chrono::Duration::days(45),
-            updated_at: now,
-        },
-        Slo {
-            id: Uuid::new_v4(),
-            tenant_id,
-            name: "WMS 出库 API 延迟 P95".to_string(),
-            description: Some("WMS 出库 API P95 响应时间".to_string()),
-            service_name: "topems-wms".to_string(),
-            slo_type: "latency".to_string(),
-            target: 300.0,
-            window: "7d".to_string(),
-            current_value: 248.0,
-            compliance_rate: 99.8,
-            error_budget_total: 100.0,
-            error_budget_consumed: 18.0,
-            error_budget_remaining: 82.0,
-            burn_rate: 0.6,
-            status: "healthy".to_string(),
-            owner: Some("wms-team".to_string()),
-            created_at: now - chrono::Duration::days(15),
-            updated_at: now,
-        },
-    ]
-}
-
-fn seed_violations(_tenant_id: Uuid) -> Vec<SloViolation> {
-    let now = Utc::now();
-    vec![
-        SloViolation {
-            id: Uuid::new_v4(),
-            slo_id: Uuid::new_v4(),
-            slo_name: "支付错误率".to_string(),
-            service_name: "topems-finance".to_string(),
-            violation_type: "fast_burn".to_string(),
-            severity: "critical".to_string(),
-            start_time: now - chrono::Duration::hours(2),
-            end_time: None,
-            duration_minutes: 120,
-            current_value: 0.25,
-            target_value: 0.1,
-            description: "错误率持续超过目标,1h 燃烧率 4.5x".to_string(),
-            resolved: false,
-        },
-        SloViolation {
-            id: Uuid::new_v4(),
-            slo_id: Uuid::new_v4(),
-            slo_name: "订单 API 延迟 P99".to_string(),
-            service_name: "topems-crm".to_string(),
-            violation_type: "target_breach".to_string(),
-            severity: "warning".to_string(),
-            start_time: now - chrono::Duration::hours(6),
-            end_time: Some(now - chrono::Duration::hours(3)),
-            duration_minutes: 180,
-            current_value: 285.0,
-            target_value: 200.0,
-            description: "P99 延迟超过 200ms 目标,持续 3 小时".to_string(),
-            resolved: true,
-        },
-        SloViolation {
-            id: Uuid::new_v4(),
-            slo_id: Uuid::new_v4(),
-            slo_name: "AI 推理可用性".to_string(),
-            service_name: "topems-ai".to_string(),
-            violation_type: "budget_exhausted".to_string(),
-            severity: "critical".to_string(),
-            start_time: now - chrono::Duration::days(1),
-            end_time: None,
-            duration_minutes: 1440,
-            current_value: 99.4,
-            target_value: 99.0,
-            description: "错误预算消耗接近 50%".to_string(),
-            resolved: false,
-        },
-    ]
-}
-
 // ==================== 路由处理器 ====================
+
+const SLO_COLUMNS: &str = "id, tenant_id, name, description, service_name, slo_type, target, \
+     time_window, current_value, compliance_rate, error_budget_total, error_budget_consumed, \
+     error_budget_remaining, burn_rate, burn_rate_1h, burn_rate_6h, burn_rate_24h, status, owner, \
+     created_at, updated_at";
+
+const VIOLATION_COLUMNS: &str = "id, slo_id, slo_name, service_name, violation_type, severity, \
+     start_time, end_time, duration_minutes, current_value, target_value, description, resolved";
+
+fn empty_scope_error() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::internal(
+        "数据库事务上下文缺失：请求事务未注入",
+        sqlx::Error::Protocol("RLS 事务缺失".into()),
+    ))
+}
+
+fn slo_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound("SLO 不存在".to_string()))
+}
+
+fn violation_not_found() -> ApiResponse<serde_json::Value> {
+    ApiResponse::from(TopemsError::ResourceNotFound(
+        "SLO 违规记录不存在".to_string(),
+    ))
+}
+
+fn row_to_slo(row: &sqlx::postgres::PgRow) -> Option<Slo> {
+    use sqlx::Row;
+    Some(Slo {
+        id: row.try_get("id").ok()?,
+        tenant_id: row.try_get("tenant_id").ok()?,
+        name: row.try_get("name").ok()?,
+        description: row.try_get("description").ok()?,
+        service_name: row.try_get("service_name").ok()?,
+        slo_type: row.try_get("slo_type").ok()?,
+        target: row.try_get("target").ok()?,
+        window: row.try_get("time_window").ok()?,
+        current_value: row.try_get("current_value").ok()?,
+        compliance_rate: row.try_get("compliance_rate").ok()?,
+        error_budget_total: row.try_get("error_budget_total").ok()?,
+        error_budget_consumed: row.try_get("error_budget_consumed").ok()?,
+        error_budget_remaining: row.try_get("error_budget_remaining").ok()?,
+        burn_rate: row.try_get("burn_rate").ok()?,
+        status: row.try_get("status").ok()?,
+        owner: row.try_get("owner").ok()?,
+        created_at: row.try_get("created_at").ok()?,
+        updated_at: row.try_get("updated_at").ok()?,
+    })
+}
+
+fn row_to_violation(row: &sqlx::postgres::PgRow) -> Option<SloViolation> {
+    use sqlx::Row;
+    Some(SloViolation {
+        id: row.try_get("id").ok()?,
+        slo_id: row.try_get("slo_id").ok()?,
+        slo_name: row.try_get("slo_name").ok()?,
+        service_name: row.try_get("service_name").ok()?,
+        violation_type: row.try_get("violation_type").ok()?,
+        severity: row.try_get("severity").ok()?,
+        start_time: row.try_get("start_time").ok()?,
+        end_time: row.try_get("end_time").ok()?,
+        duration_minutes: row.try_get("duration_minutes").ok()?,
+        current_value: row.try_get("current_value").ok()?,
+        target_value: row.try_get("target_value").ok()?,
+        description: row.try_get("description").ok()?,
+        resolved: row.try_get("resolved").ok()?,
+    })
+}
+
+fn slo_burn_rate_columns(row: &sqlx::postgres::PgRow) -> (f64, f64, f64) {
+    use sqlx::Row;
+    (
+        row.try_get("burn_rate_1h").unwrap_or(0.0),
+        row.try_get("burn_rate_6h").unwrap_or(0.0),
+        row.try_get("burn_rate_24h").unwrap_or(0.0),
+    )
+}
+
+async fn fetch_slos(
+    state: &AppState,
+    claims: &Claims,
+    txn_arc: &RlsTxnCell,
+) -> Result<Vec<sqlx::postgres::PgRow>, ApiResponse<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(claims);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return Err(empty_scope_error());
+    };
+    let mut scope = state
+        .db
+        .scope_with(txn)
+        .await
+        .map_err(|e| ApiResponse::from(TopemsError::internal("查询 SLO 失败", e)))?;
+
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {SLO_COLUMNS} FROM monitor.slos
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+         ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return Err(ApiResponse::from(TopemsError::internal("查询 SLO 失败", e)));
+    }
+    fetched.map_err(|e| ApiResponse::from(TopemsError::internal("查询 SLO 失败", e)))
+}
 
 #[utoipa::path(
     get,
@@ -390,53 +323,60 @@ fn seed_violations(_tenant_id: Uuid) -> Vec<SloViolation> {
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_wrap)]
 pub async fn list_slos(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<SloQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let slos = seed_slos(tenant_id);
 
-    let filtered: Vec<Slo> = slos
-        .into_iter()
-        .filter(|s| {
-            if let Some(svc) = &query.service_name {
-                if svc != "all" && s.service_name != *svc {
-                    return false;
-                }
-            }
-            if let Some(t) = &query.slo_type {
-                if t != "all" && s.slo_type != *t {
-                    return false;
-                }
-            }
-            if let Some(st) = &query.status {
-                if st != "all" && s.status != *st {
-                    return false;
-                }
-            }
-            if let Some(kw) = &query.keyword {
-                if !kw.is_empty()
-                    && !s.name.to_lowercase().contains(&kw.to_lowercase())
-                    && !s.service_name.to_lowercase().contains(&kw.to_lowercase())
-                {
-                    return false;
-                }
-            }
-            true
-        })
-        .collect();
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 SLO 失败", e)),
+    };
 
-    let total = filtered.len() as i64;
-    ApiResponse::success(
-        serde_json::json!({
-            "items": filtered,
-            "total": total,
-        }),
-        "获取 SLO 列表成功",
-    )
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {SLO_COLUMNS} FROM monitor.slos
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+           AND ($2::text IS NULL OR ($2 <> 'all' AND service_name = $2))
+           AND ($3::text IS NULL OR ($3 <> 'all' AND slo_type = $3))
+           AND ($4::text IS NULL OR ($4 <> 'all' AND status = $4))
+           AND ($5::text IS NULL OR $5 = ''
+                OR lower(name) LIKE '%' || lower($5) || '%'
+                OR lower(service_name) LIKE '%' || lower($5) || '%')
+         ORDER BY created_at DESC"
+    )))
+    .bind(tenant_id)
+    .bind(query.service_name.as_deref())
+    .bind(query.slo_type.as_deref())
+    .bind(query.status.as_deref())
+    .bind(query.keyword.as_deref())
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 SLO 失败", e));
+    }
+
+    match fetched {
+        Ok(rows) => {
+            let slos: Vec<Slo> = rows.iter().filter_map(row_to_slo).collect();
+            let total = i64::try_from(slos.len()).unwrap_or(i64::MAX);
+            ApiResponse::success(
+                serde_json::json!({ "items": slos, "total": total }),
+                "获取 SLO 列表成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("查询 SLO 失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询 SLO 失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -453,37 +393,49 @@ pub async fn list_slos(
     ),
 )]
 pub async fn get_slo(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
-) -> ApiResponse<Slo> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let slos = seed_slos(tenant_id);
-    let slo = slos
-        .into_iter()
-        .find(|s| s.id == id)
-        .unwrap_or_else(|| Slo {
-            id,
-            tenant_id,
-            name: "未知 SLO".to_string(),
-            description: None,
-            service_name: "unknown".to_string(),
-            slo_type: "availability".to_string(),
-            target: 99.0,
-            window: "30d".to_string(),
-            current_value: 0.0,
-            compliance_rate: 0.0,
-            error_budget_total: 0.0,
-            error_budget_consumed: 0.0,
-            error_budget_remaining: 0.0,
-            burn_rate: 0.0,
-            status: "critical".to_string(),
-            owner: None,
-            created_at: Utc::now(),
-            updated_at: Utc::now(),
-        });
 
-    ApiResponse::success(slo, "获取 SLO 详情成功")
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 SLO 失败", e)),
+    };
+
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {SLO_COLUMNS} FROM monitor.slos
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 SLO 失败", e));
+    }
+
+    match fetched {
+        Ok(Some(row)) => match row_to_slo(&row) {
+            Some(slo) => ApiResponse::success(serde_json::json!(slo), "获取 SLO 详情成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "查询 SLO 失败",
+                sqlx::Error::Protocol("SLO 行字段解析失败".into()),
+            )),
+        },
+        Ok(None) => slo_not_found(),
+        Err(e) => {
+            tracing::error!("查询 SLO 失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询 SLO 失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -497,36 +449,64 @@ pub async fn get_slo(
     ),
 )]
 pub async fn create_slo(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SloRequest>,
-) -> ApiResponse<Slo> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let now = Utc::now();
-    let compliance = 100.0;
-    let burn = 0.0;
-    let slo = Slo {
-        id: Uuid::new_v4(),
-        tenant_id,
-        name: req.name,
-        description: req.description,
-        service_name: req.service_name,
-        slo_type: req.slo_type,
-        target: req.target,
-        window: req.window,
-        current_value: 0.0,
-        compliance_rate: compliance,
-        error_budget_total: 100.0,
-        error_budget_consumed: 0.0,
-        error_budget_remaining: 100.0,
-        burn_rate: burn,
-        status: compute_status(compliance, burn),
-        owner: req.owner,
-        created_at: now,
-        updated_at: now,
+    let name = req.name.trim().to_string();
+    let service_name = req.service_name.trim().to_string();
+    let slo_type = req.slo_type.trim().to_string();
+    if name.is_empty() || service_name.is_empty() || slo_type.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "SLO 名称、服务名、类型均不能为空".to_string(),
+        ));
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("创建 SLO 失败", e)),
     };
 
-    ApiResponse::success(slo, "SLO 创建成功")
+    let inserted = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "INSERT INTO monitor.slos
+           (tenant_id, name, description, service_name, slo_type, target, time_window, owner)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING {SLO_COLUMNS}"
+    )))
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&service_name)
+    .bind(&slo_type)
+    .bind(req.target)
+    .bind(req.window.trim())
+    .bind(&req.owner)
+    .fetch_one(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("创建 SLO 失败", e));
+    }
+
+    match inserted {
+        Ok(row) => match row_to_slo(&row) {
+            Some(slo) => ApiResponse::success(serde_json::json!(slo), "SLO 创建成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "创建 SLO 失败",
+                sqlx::Error::Protocol("SLO 行字段解析失败".into()),
+            )),
+        },
+        Err(e) => {
+            tracing::error!("创建 SLO 失败: {}", e);
+            ApiResponse::from(TopemsError::internal("创建 SLO 失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -544,35 +524,68 @@ pub async fn create_slo(
     ),
 )]
 pub async fn update_slo(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
     Json(req): Json<SloRequest>,
-) -> ApiResponse<Slo> {
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let now = Utc::now();
-    let slo = Slo {
-        id,
-        tenant_id,
-        name: req.name,
-        description: req.description,
-        service_name: req.service_name,
-        slo_type: req.slo_type,
-        target: req.target,
-        window: req.window,
-        current_value: 0.0,
-        compliance_rate: 100.0,
-        error_budget_total: 100.0,
-        error_budget_consumed: 0.0,
-        error_budget_remaining: 100.0,
-        burn_rate: 0.0,
-        status: "healthy".to_string(),
-        owner: req.owner,
-        created_at: now - chrono::Duration::days(1),
-        updated_at: now,
+    let name = req.name.trim().to_string();
+    let service_name = req.service_name.trim().to_string();
+    let slo_type = req.slo_type.trim().to_string();
+    if name.is_empty() || service_name.is_empty() || slo_type.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "SLO 名称、服务名、类型均不能为空".to_string(),
+        ));
+    }
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("更新 SLO 失败", e)),
     };
 
-    ApiResponse::success(slo, "SLO 更新成功")
+    let updated = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "UPDATE monitor.slos SET
+           name = $3, description = $4, service_name = $5, slo_type = $6,
+           target = $7, time_window = $8, owner = $9, updated_at = now()
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+         RETURNING {SLO_COLUMNS}"
+    )))
+    .bind(id)
+    .bind(tenant_id)
+    .bind(&name)
+    .bind(&req.description)
+    .bind(&service_name)
+    .bind(&slo_type)
+    .bind(req.target)
+    .bind(req.window.trim())
+    .bind(&req.owner)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("更新 SLO 失败", e));
+    }
+
+    match updated {
+        Ok(Some(row)) => match row_to_slo(&row) {
+            Some(slo) => ApiResponse::success(serde_json::json!(slo), "SLO 更新成功"),
+            None => ApiResponse::from(TopemsError::internal(
+                "更新 SLO 失败",
+                sqlx::Error::Protocol("SLO 行字段解析失败".into()),
+            )),
+        },
+        Ok(None) => slo_not_found(),
+        Err(e) => {
+            tracing::error!("更新 SLO 失败: {}", e);
+            ApiResponse::from(TopemsError::internal("更新 SLO 失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -589,11 +602,45 @@ pub async fn update_slo(
     ),
 )]
 pub async fn delete_slo(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(serde_json::json!({ "id": id.to_string() }), "SLO 删除成功")
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("删除 SLO 失败", e)),
+    };
+
+    let deleted = sqlx::query(
+        "UPDATE monitor.slos SET deleted_at = now(), updated_at = now()
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL RETURNING id",
+    )
+    .bind(id)
+    .bind(tenant_id)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("删除 SLO 失败", e));
+    }
+
+    match deleted {
+        Ok(Some(_)) => {
+            ApiResponse::success(serde_json::json!({ "id": id.to_string() }), "SLO 删除成功")
+        }
+        Ok(None) => slo_not_found(),
+        Err(e) => {
+            tracing::error!("删除 SLO 失败: {}", e);
+            ApiResponse::from(TopemsError::internal("删除 SLO 失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -605,18 +652,48 @@ pub async fn delete_slo(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_wrap,
-    clippy::cast_precision_loss
-)]
 pub async fn get_slo_summary(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> ApiResponse<SloSummary> {
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
-    let slos = seed_slos(tenant_id);
-    let violations = seed_violations(tenant_id);
+
+    let rows = match fetch_slos(&state, &claims, &txn_arc).await {
+        Ok(rows) => rows,
+        Err(resp) => return resp,
+    };
+    let slos: Vec<Slo> = rows.iter().filter_map(row_to_slo).collect();
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 SLO 摘要失败", e)),
+    };
+
+    let fetched_violations = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {VIOLATION_COLUMNS} FROM monitor.slo_violations
+         WHERE tenant_id = $1 AND deleted_at IS NULL
+         ORDER BY start_time DESC LIMIT 10"
+    )))
+    .bind(tenant_id)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 SLO 摘要失败", e));
+    }
+
+    let recent_violations: Vec<SloViolation> = match fetched_violations {
+        Ok(rows) => rows.iter().filter_map(row_to_violation).collect(),
+        Err(e) => {
+            tracing::error!("查询 SLO 违规记录失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询 SLO 摘要失败", e));
+        }
+    };
 
     let mut healthy = 0i64;
     let mut warning = 0i64;
@@ -634,20 +711,20 @@ pub async fn get_slo_summary(
     let avg_compliance = if slos.is_empty() {
         0.0
     } else {
-        compliance_sum / slos.len() as f64
+        compliance_sum / f64::from(u32::try_from(slos.len()).unwrap_or(u32::MAX))
     };
 
     let summary = SloSummary {
-        total_slos: slos.len() as i64,
+        total_slos: i64::try_from(slos.len()).unwrap_or(i64::MAX),
         healthy_count: healthy,
         warning_count: warning,
         critical_count: critical,
         avg_compliance,
         slos,
-        recent_violations: violations,
+        recent_violations,
     };
 
-    ApiResponse::success(summary, "获取 SLO 摘要成功")
+    ApiResponse::success(serde_json::json!(summary), "获取 SLO 摘要成功")
 }
 
 #[utoipa::path(
@@ -659,50 +736,55 @@ pub async fn get_slo_summary(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
+#[allow(
+    clippy::as_conversions,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    clippy::cast_precision_loss
+)]
 pub async fn get_slo_budget(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
-) -> ApiResponse<Vec<SloBudget>> {
-    let tenant_id = get_tenant_id_from_claims(&claims);
-    let slos = seed_slos(tenant_id);
-    let now = Utc::now();
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let rows = match fetch_slos(&state, &claims, &txn_arc).await {
+        Ok(rows) => rows,
+        Err(resp) => return resp,
+    };
 
-    let budgets: Vec<SloBudget> = slos
-        .into_iter()
-        .map(|s| {
-            let remaining_percent = if s.error_budget_total > 0.0 {
-                (s.error_budget_remaining / s.error_budget_total) * 100.0
+    let now = Utc::now();
+    let budgets: Vec<SloBudget> = rows
+        .iter()
+        .filter_map(|row| {
+            let slo = row_to_slo(row)?;
+            let (burn_1h, burn_6h, burn_24h) = slo_burn_rate_columns(row);
+            let remaining_percent =
+                budget_remaining_percent(slo.error_budget_remaining, slo.error_budget_total);
+            let projected_exhaustion = if burn_24h > 0.0 && slo.error_budget_remaining > 0.0 {
+                let hours = slo.error_budget_remaining / burn_24h;
+                Some(now + chrono::Duration::minutes((hours * 60.0) as i64))
             } else {
-                0.0
+                None
             };
-            SloBudget {
-                slo_id: s.id,
-                slo_name: s.name,
-                service_name: s.service_name,
-                window: s.window.clone(),
-                total_budget: s.error_budget_total,
-                consumed: s.error_budget_consumed,
-                remaining: s.error_budget_remaining,
+            Some(SloBudget {
+                slo_id: slo.id,
+                slo_name: slo.name,
+                service_name: slo.service_name,
+                window: slo.window,
+                total_budget: slo.error_budget_total,
+                consumed: slo.error_budget_consumed,
+                remaining: slo.error_budget_remaining,
                 remaining_percent,
-                burn_rate_1h: s.burn_rate * 0.5,
-                burn_rate_6h: s.burn_rate * 0.8,
-                burn_rate_24h: s.burn_rate,
-                projected_exhaustion: if s.burn_rate > 0.0 {
-                    Some(
-                        now + chrono::Duration::hours(
-                            (s.error_budget_remaining / s.burn_rate) as i64,
-                        ),
-                    )
-                } else {
-                    None
-                },
-                status: s.status,
-            }
+                burn_rate_1h: burn_1h,
+                burn_rate_6h: burn_6h,
+                burn_rate_24h: burn_24h,
+                projected_exhaustion,
+                status: slo.status,
+            })
         })
         .collect();
 
-    ApiResponse::success(budgets, "获取 SLO 错误预算成功")
+    ApiResponse::success(serde_json::json!(budgets), "获取 SLO 错误预算成功")
 }
 
 #[utoipa::path(
@@ -714,14 +796,15 @@ pub async fn get_slo_budget(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(clippy::as_conversions)]
 pub async fn get_slo_trend(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<SloTrendQuery>,
 ) -> ApiResponse<Vec<SloTrendPoint>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
     let period = query.period.unwrap_or_else(|| "7d".to_string());
-    let hours = match period.as_str() {
+    let hours: i32 = match period.as_str() {
         "1h" => 1,
         "6h" => 6,
         "24h" => 24,
@@ -730,25 +813,57 @@ pub async fn get_slo_trend(
         _ => 168,
     };
 
-    let now = Utc::now();
-    let mut points = Vec::new();
-    let mut remaining = 100.0;
-    for i in (0..hours).rev() {
-        let timestamp = now - chrono::Duration::hours(i as i64);
-        let wave = ((i as f64) * 0.1).sin() * 0.5;
-        let compliance = 99.5 + wave;
-        let burn = 0.05 + (((i as f64) * 0.05).cos() * 0.02).abs();
-        remaining = (remaining - burn).max(0.0);
-        points.push(SloTrendPoint {
-            timestamp,
-            compliance_rate: compliance,
-            error_budget_remaining: remaining,
-            current_value: 99.5 + wave,
-            target_value: 99.9,
-        });
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return ApiResponse::from(TopemsError::internal(
+            "数据库事务上下文缺失：请求事务未注入",
+            sqlx::Error::Protocol("RLS 事务缺失".into()),
+        ));
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 SLO 趋势失败", e)),
+    };
+
+    let fetched = sqlx::query(
+        "SELECT compliance_rate, error_budget_remaining, current_value, target_value, recorded_at
+         FROM monitor.slo_points
+         WHERE tenant_id = $1 AND slo_id = $2
+           AND recorded_at >= now() - make_interval(hours => $3)
+         ORDER BY recorded_at ASC",
+    )
+    .bind(tenant_id)
+    .bind(query.slo_id)
+    .bind(hours)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 SLO 趋势失败", e));
     }
 
-    ApiResponse::success(points, "获取 SLO 趋势成功")
+    match fetched {
+        Ok(rows) => {
+            use sqlx::Row;
+            let points: Vec<SloTrendPoint> = rows
+                .iter()
+                .filter_map(|row| {
+                    Some(SloTrendPoint {
+                        timestamp: row.try_get("recorded_at").ok()?,
+                        compliance_rate: row.try_get("compliance_rate").ok()?,
+                        error_budget_remaining: row.try_get("error_budget_remaining").ok()?,
+                        current_value: row.try_get("current_value").ok()?,
+                        target_value: row.try_get("target_value").ok()?,
+                    })
+                })
+                .collect();
+            ApiResponse::success(points, "获取 SLO 趋势成功")
+        }
+        Err(e) => {
+            tracing::error!("查询 SLO 趋势失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询 SLO 趋势失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -760,50 +875,86 @@ pub async fn get_slo_trend(
         (status = 200, description = "OK"),
     ),
 )]
-#[allow(
-    clippy::as_conversions,
-    clippy::cast_possible_truncation,
-    clippy::cast_possible_wrap,
-    clippy::cast_sign_loss
-)]
 pub async fn list_slo_violations(
-    State(_state): State<AppState>,
+    State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     Query(query): Query<SloViolationQuery>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
     let page = query.page.unwrap_or(1).max(1);
-    let page_size = query.page_size.unwrap_or(20).min(100);
+    let page_size = query.page_size.unwrap_or(20).clamp(1, 100);
     let offset = (page - 1) * page_size;
 
-    let mut violations = seed_violations(tenant_id);
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("查询 SLO 违规记录失败", e)),
+    };
 
-    if let Some(sid) = query.slo_id {
-        violations.retain(|v| v.slo_id == sid);
-    }
-    if let Some(svc) = &query.service_name {
-        violations.retain(|v| v.service_name == *svc);
-    }
-    if let Some(resolved) = query.resolved {
-        violations.retain(|v| v.resolved == resolved);
+    let filter_sql = "tenant_id = $1 AND deleted_at IS NULL
+           AND ($2::uuid IS NULL OR slo_id = $2)
+           AND ($3::text IS NULL OR service_name = $3)
+           AND ($4::bool IS NULL OR resolved = $4)";
+
+    let total_rows = sqlx::query_scalar::<_, i64>(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM monitor.slo_violations WHERE {filter_sql}"
+    )))
+    .bind(tenant_id)
+    .bind(query.slo_id)
+    .bind(query.service_name.as_deref())
+    .bind(query.resolved)
+    .fetch_one(&mut scope)
+    .await;
+
+    let total = match total_rows {
+        Ok(total) => total,
+        Err(e) => {
+            let _ = scope.commit().await;
+            tracing::error!("查询 SLO 违规记录失败: {}", e);
+            return ApiResponse::from(TopemsError::internal("查询 SLO 违规记录失败", e));
+        }
+    };
+
+    let fetched = sqlx::query(sqlx::AssertSqlSafe(format!(
+        "SELECT {VIOLATION_COLUMNS} FROM monitor.slo_violations
+         WHERE {filter_sql}
+         ORDER BY start_time DESC LIMIT $5 OFFSET $6"
+    )))
+    .bind(tenant_id)
+    .bind(query.slo_id)
+    .bind(query.service_name.as_deref())
+    .bind(query.resolved)
+    .bind(page_size)
+    .bind(offset)
+    .fetch_all(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("查询 SLO 违规记录失败", e));
     }
 
-    let total = violations.len() as i64;
-    let items: Vec<SloViolation> = violations
-        .into_iter()
-        .skip(offset as usize)
-        .take(page_size as usize)
-        .collect();
-
-    ApiResponse::success(
-        serde_json::json!({
-            "items": items,
-            "total": total,
-            "page": page,
-            "page_size": page_size,
-        }),
-        "获取 SLO 违规记录成功",
-    )
+    match fetched {
+        Ok(rows) => {
+            let items: Vec<SloViolation> = rows.iter().filter_map(row_to_violation).collect();
+            ApiResponse::success(
+                serde_json::json!({
+                    "items": items,
+                    "total": total,
+                    "page": page,
+                    "page_size": page_size,
+                }),
+                "获取 SLO 违规记录成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("查询 SLO 违规记录失败: {}", e);
+            ApiResponse::from(TopemsError::internal("查询 SLO 违规记录失败", e))
+        }
+    }
 }
 
 #[utoipa::path(
@@ -820,18 +971,58 @@ pub async fn list_slo_violations(
     ),
 )]
 pub async fn resolve_slo_violation(
-    State(_state): State<AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
     axum::extract::Path(id): axum::extract::Path<Uuid>,
 ) -> ApiResponse<serde_json::Value> {
-    ApiResponse::success(
-        serde_json::json!({
-            "id": id.to_string(),
-            "resolved": true,
-            "resolved_at": Utc::now().to_rfc3339(),
-        }),
-        "SLO 违规已处理",
+    let tenant_id = get_tenant_id_from_claims(&claims);
+
+    let mut guard = txn_arc.lock().await;
+    let Some(txn) = guard.as_mut() else {
+        return empty_scope_error();
+    };
+    let mut scope = match state.db.scope_with(txn).await {
+        Ok(s) => s,
+        Err(e) => return ApiResponse::from(TopemsError::internal("处理 SLO 违规失败", e)),
+    };
+
+    let fetched = sqlx::query(
+        "UPDATE monitor.slo_violations
+         SET resolved = TRUE, resolved_at = now(), resolved_by = $3, updated_at = now()
+         WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL AND resolved = FALSE
+         RETURNING id, resolved_at",
     )
+    .bind(id)
+    .bind(tenant_id)
+    .bind(&claims.username)
+    .fetch_optional(&mut scope)
+    .await;
+
+    if let Err(e) = scope.commit().await {
+        return ApiResponse::from(TopemsError::internal("处理 SLO 违规失败", e));
+    }
+
+    match fetched {
+        Ok(Some(row)) => {
+            use sqlx::Row;
+            let resolved_at: chrono::DateTime<Utc> =
+                row.try_get("resolved_at").unwrap_or_else(|_| Utc::now());
+            ApiResponse::success(
+                serde_json::json!({
+                    "id": id.to_string(),
+                    "resolved": true,
+                    "resolved_at": resolved_at.to_rfc3339(),
+                }),
+                "SLO 违规已处理",
+            )
+        }
+        Ok(None) => violation_not_found(),
+        Err(e) => {
+            tracing::error!("处理 SLO 违规失败: {}", e);
+            ApiResponse::from(TopemsError::internal("处理 SLO 违规失败", e))
+        }
+    }
 }
 
 // ==================== 路由注册 ====================
