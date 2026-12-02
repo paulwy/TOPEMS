@@ -30,11 +30,11 @@ scope: >-
 
 ledger_evidence:
   current_prod:
-    ledger_rows: 999
-    ledger_rows_14digit: 985
+    ledger_rows: 1000
+    ledger_rows_14digit: 986
     ledger_rows_legacy_3digit: 14
     failed_rows: 0
-    anchor: "20261202000500"
+    anchor: "20261202000600"
     source: >-
       docs/audit/2026-11/prod-schema-drift-2026-11-09.md:§2.1；2026-11-15 生产账本只读复核
       （684 行 / max 20261115130000，failed 0）；2026-11-18 RLS 严格化窗口执行后复核
@@ -63,6 +63,15 @@ ledger_evidence:
       999 行 / max 20261202000500 / failed 0 / 14 位 985 / 旧 3 位 14；
       恢复被 batch2 误删的 public.alerts（14 列 + RLS FORCE + 1 策略 + topems_app 四授权 + 6 索引），
       /api/monitor/alerts 与 /alerts/statistics 由 500 转 200
+      2026-12-02 20:1x apply-forward 窗口（--ssh-host xingzhai-mini --only 20261202000600，
+      --allow-destructive 票据 MONITOR-PLATFORM-TENANT-20261202）应用后复核：
+      1000 行 / max 20261202000600 / failed 0 / 14 位 986 / 旧 3 位 14；
+      本窗口把 monitor_thresholds.tenant_id 收紧为 NOT NULL（NULL 全局阈值回填平台租户），
+      thresholds 补 4 条细粒度策略（读放行本租户 + 平台、写仅本租户或系统通道），
+      public.alerts 追加 alerts_platform_read 只读策略；
+      以 SET LOCAL ROLE topems_app 实测（事务回滚、测试行已删、残留 0）：
+      租户 0001 可见平台阈值 1 行、告警 2 行；写平台阈值 / ack 平台告警 / 删平台告警均 0 行；
+      租户 0002 仅见平台告警 1 行、平台阈值 1 行（看不到 0001 行）
   baseline_snapshot:
     file: "database/baseline/prod_ledger_20261105235700.sql"
     ledger_rows: 576
@@ -1222,7 +1231,9 @@ entries:
 pending_forward_patches:
   - version: "20261202000600"
     file: "database/migrations/20261202000600_platform_tenant_alerts.sql"
-    status: to_apply
+    status: applied
+    ledger_evidence: "2026-12-02 20:1x 生产 topems_prod 经 apply-forward（SSH 模式 + --allow-destructive=20261202000600，票据 MONITOR-PLATFORM-TENANT-20261202）应用成功：预演 UPDATE 0 行 / 上限 0，账本 success 行存在，本版本即当前 max 20261202000600"
+
     effect: "monitor_thresholds.tenant_id 由可空改为 NOT NULL：原 NULL 全局阈值回填平台租户（全零 UUID，同 shared-db PLATFORM_TENANT_ID）；阈值表在既有 rls_tenant_isolation 之上补 select/insert/update/delete 四条细粒度策略（读放行本租户 + 平台，写仅本租户或系统通道，平台阈值只能走超管/系统通道维护）；public.alerts 追加 alerts_platform_read SELECT 策略，平台级告警对所有租户只读可见，写策略保持 rls_tenant_isolation 不变"
     destructive_scan: "含 UPDATE（仅回填 tenant_id IS NULL 的全局阈值，幂等）与 ALTER COLUMN SET NOT NULL；无 DELETE/TRUNCATE/DROP TABLE；策略均为 DROP POLICY IF EXISTS 后重建；无 CREATE SCHEMA"
     note: "2026-12-02 新增：全局阈值/平台告警归属收口（rule_engine 对全局阈值由「跳过」改为落平台告警；alerts 列表/详情带 scope，平台告警仅平台/超管 ack/resolve）；本地 dev 库已应用并端到端验证（平台阈值命中→平台告警、租户列表 scope=platform 可见、租户直写平台行 0 行、超管批量 ack processed=1），RLS 快照同批更新（alerts +1 条、thresholds +4 条），生产待 apply-forward"
