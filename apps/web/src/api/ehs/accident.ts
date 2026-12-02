@@ -33,7 +33,21 @@ export const accidentApi = {
   },
 
   createAccident: async (data: CreateAccidentRequest): Promise<ApiResponse<Accident>> => {
-    return apiClient.ehs.post<Accident>('/incidents', data);
+    // /incidents 的 DTO（CreateAccidentRequest）字段是 accident_type/severity/
+    // occurred_at/economic_loss，而事故表单用的是 category/level/accident_date/
+    // direct_loss —— 直接透传会 422 missing field `severity`
+    const src = data as unknown as Record<string, unknown>;
+    return apiClient.ehs.post<Accident>('/incidents', {
+      title: data.title,
+      description: data.description ?? undefined,
+      accident_type: data.accident_type ?? (src.category as string | undefined) ?? undefined,
+      severity: data.severity ?? String(src.level ?? ''),
+      location: data.location ?? undefined,
+      occurred_at: data.occurred_at ?? (src.accident_date as string | undefined),
+      casualties: data.casualties ?? undefined,
+      economic_loss: data.economic_loss ?? (src.direct_loss as number | undefined),
+      reported_by: data.reported_by ?? undefined,
+    });
   },
 
   updateAccident: async (

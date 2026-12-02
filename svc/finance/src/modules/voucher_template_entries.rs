@@ -46,6 +46,16 @@ pub struct ReorderEntriesRequest {
     pub entry_ids: Vec<Uuid>,
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates/{template_id}/entries",
+    tag = "Auto-Backfill",
+    params(
+        ("template_id" = String, Path, description = "template_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/voucher-templates/{template_id}/entries"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn list_entries(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -78,13 +88,27 @@ pub async fn list_entries(
         .fetch_all(&mut scope)
             .await
             .unwrap_or_default();
-            let _ = scope.commit().await;
+            if let Err(e) = scope.commit().await {
+                tracing::error!("list_entries 提交事务失败: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
             ApiResponse::success(lines, "查询成功")
         }
         Err(e) => crate::shared::err_resp(e),
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher-templates/{template_id}/entries/{entry_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("template_id" = String, Path, description = "template_id"),
+        ("entry_id" = String, Path, description = "entry_id"),
+    ),
+    responses((status = 200, description = "get /api/finance/voucher-templates/{template_id}/entries/{entry_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_entry(
     State(state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -108,7 +132,10 @@ pub async fn get_entry(
     .fetch_optional(&mut scope)
     .await
     .unwrap_or(None);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_entry 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
     match line {
         Some(l) => ApiResponse::success(l, "查询成功"),
         None => ApiResponse::not_found("模板分录不存在"),

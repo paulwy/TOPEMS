@@ -192,7 +192,7 @@ const ApprovalHeader: React.FC<ApprovalHeaderProps> = ({ approval, theme }) => {
             >
               <MessageSquare
                 size={16}
-                style={{ color: theme.palette.text.disabled, marginTop: 2 }}
+                style={{ color: theme.palette.text.disabled, marginTop: 'var(--space-0-5)' }}
               />
               <Typography variant='body2'>{approval.comment}</Typography>
             </Stack>

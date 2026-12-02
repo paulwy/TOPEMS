@@ -17,9 +17,12 @@
  */
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = process.cwd();
+const rootIdx = process.argv.indexOf('--root');
+const ROOT =
+  rootIdx >= 0 && process.argv[rootIdx + 1] ? resolve(process.argv[rootIdx + 1]) : process.cwd();
 const MODULES_DIR = join(ROOT, 'svc', 'server', 'src', 'modules');
 const JSON_MODE = process.argv.includes('--json');
 
@@ -32,6 +35,41 @@ function writeGates(text) {
 const serviceDirs = readdirSync(join(ROOT, 'svc'), { withFileTypes: true })
   .filter((d) => d.isDirectory() && d.name !== 'server')
   .map((d) => d.name);
+
+// ---- --selftest：双分支反证（造一个迷你仓库，红/绿各一次）----
+if (process.argv.includes('--selftest')) {
+  const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import('node:fs');
+  const os = await import('node:os');
+  const { execFileSync } = await import('node:child_process');
+  const self = fileURLToPath(import.meta.url);
+  const run = (dir) => {
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [self, '--root', dir], { encoding: 'utf8', stdio: 'pipe' }) };
+    } catch (e) {
+      return { code: e.status ?? 1, out: `${e.stdout ?? ''}${e.stderr ?? ''}` };
+    }
+  };
+  const tmp = mkdtempSync(join(os.tmpdir(), 'mwp-'));
+  mkdirSync(join(tmp, 'svc', 'probe_svc', 'src'), { recursive: true });
+  mkdirSync(join(tmp, 'svc', 'server', 'src', 'modules'), { recursive: true });
+  writeFileSync(
+    join(tmp, 'svc', 'probe_svc', 'src', 'main.rs'),
+    '.layer(middleware::from_fn(require_module_write("probe_mod")));\n',
+  );
+  const monolith = join(tmp, 'svc', 'server', 'src', 'modules', 'probe_svc_real_module.rs');
+  writeFileSync(monolith, '.layer(middleware::from_fn(require_module_access("probe_mod")));\n');
+  const r1 = run(tmp);
+  // 补上同名写门再跑：如果这条守卫永远红，第二条会是 1，说明它不是「在判」而是「在拒」
+  writeFileSync(monolith, '.layer(middleware::from_fn(require_module_write("probe_mod")));\n');
+  const r2 = run(tmp);
+  const ok = r1.code === 1 && /probe_mod/.test(r1.out) && r2.code === 0;
+  console.log(
+    `[selftest] 缺写门 rc=${r1.code}（期望 1）/ 补写门后 rc=${r2.code}（期望 0）：` +
+      (ok ? '双分支正确' : '判据失灵'),
+  );
+  rmSync(tmp, { recursive: true, force: true });
+  process.exit(ok ? 0 : 1);
+}
 
 const failures = [];
 let checked = 0;

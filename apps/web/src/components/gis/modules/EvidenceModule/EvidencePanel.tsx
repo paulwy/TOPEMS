@@ -237,14 +237,14 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               border: 1,
               borderColor: 'divider',
               borderRadius: 8,
-              '&:hover': { bgcolor: 'primary.light', borderColor: 'primary.light' },
+              '&:hover': { bgcolor: 'primary.50', borderColor: 'primary.light' },
               textTransform: 'none',
             }}
           >
             <Box sx={{ p: 12, bgcolor: 'primary.lightest', borderRadius: 'full' }}>
               <Camera
                 size={24}
-                sx={{ color: 'primary.dark' }}
+                sx={{ color: 'primary.700' }}
               />
             </Box>
             <Typography
@@ -270,11 +270,11 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               border: 1,
               borderColor: 'divider',
               borderRadius: 8,
-              '&:hover': { bgcolor: 'success.light', borderColor: 'success.light' },
+              '&:hover': { bgcolor: 'success.50', borderColor: 'success.light' },
               textTransform: 'none',
             }}
           >
-            <Box sx={{ p: 12, bgcolor: 'success.lighter', borderRadius: 'full' }}>
+            <Box sx={{ p: 12, bgcolor: 'success.50', borderRadius: 'full' }}>
               <Mic
                 size={24}
                 style={{ color: theme.palette.success.dark }}
@@ -303,14 +303,14 @@ const EvidencePanel: React.FC<EvidencePanelProps> = ({
               border: 1,
               borderColor: 'divider',
               borderRadius: 8,
-              '&:hover': { bgcolor: 'secondary.light', borderColor: 'secondary.light' },
+              '&:hover': { bgcolor: 'secondary.50', borderColor: 'secondary.light' },
               textTransform: 'none',
             }}
           >
             <Box sx={{ p: 12, bgcolor: 'secondary.lightest', borderRadius: 'full' }}>
               <Video
                 size={24}
-                sx={{ color: 'secondary.dark' }}
+                sx={{ color: 'secondary.700' }}
               />
             </Box>
             <Typography

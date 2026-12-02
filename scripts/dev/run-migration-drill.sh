@@ -152,25 +152,6 @@ done
 
 # ---- HEAD 干净检出：迁移/基线/校验全部来自 HEAD，避免带进共享工作树在途迁移 ----
 HEAD_SHA="$(git -C "$SOURCE_ROOT" rev-parse HEAD)"
-
-# 演练被强杀（SIGKILL / 会话中断 / timeout -s KILL）时 EXIT trap 不执行，会留下
-# topems-drill-head.XXXXXX 与 .git/worktrees 元数据，多次堆积可占数十 G。
-# 开跑前清掉「3 小时前的陈旧演练目录且当前没有演练进程」，只碰本脚本自己创建的目录。
-sweep_stale_drill_worktrees() {
-    if pgrep -f "run-migration-drill.sh" | grep -qv "^$$\$"; then
-        return 0  # 还有别的演练在跑，不动手
-    fi
-    local d
-    for d in "${TMPDIR:-/tmp}"/topems-drill-head.*; do
-        [[ -d "$d" ]] || continue
-        [[ -n "$(find "$d" -maxdepth 0 -mmin +180 2>/dev/null)" ]] || continue
-        git -C "$SOURCE_ROOT" worktree remove --force "$d" >/dev/null 2>&1 || rm -rf "$d"
-        echo "[worktree] 已清理陈旧演练目录 $d"
-    done
-    git -C "$SOURCE_ROOT" worktree prune >/dev/null 2>&1 || true
-}
-sweep_stale_drill_worktrees
-
 DRILL_WORKTREE="$(mktemp -d "${TMPDIR:-/tmp}/topems-drill-head.XXXXXX")"
 rmdir "$DRILL_WORKTREE" 2>/dev/null || {
     echo "FAIL: 无法准备 worktree 目录 ${DRILL_WORKTREE}" >&2
@@ -178,7 +159,6 @@ rmdir "$DRILL_WORKTREE" 2>/dev/null || {
 }
 cleanup_worktree() {
     git -C "$SOURCE_ROOT" worktree remove --force "$DRILL_WORKTREE" >/dev/null 2>&1 || rm -rf "$DRILL_WORKTREE"
-    git -C "$SOURCE_ROOT" worktree prune >/dev/null 2>&1 || true
 }
 if ! git -C "$SOURCE_ROOT" worktree add --detach --quiet "$DRILL_WORKTREE" "$HEAD_SHA"; then
     echo "FAIL: 无法在 ${DRILL_WORKTREE} 创建 HEAD(${HEAD_SHA}) 的干净检出" >&2
@@ -202,7 +182,7 @@ done
 ROOT="$DRILL_WORKTREE"
 cd "$ROOT"
 echo "[worktree] HEAD ${HEAD_SHA} → ${DRILL_WORKTREE}；迁移/基线/校验只读该检出"
-trap 'cleanup_worktree' EXIT INT TERM HUP
+trap 'cleanup_worktree' EXIT
 
 for dir in "${SVC_DIRS[@]:-}"; do
     [[ -z "$dir" ]] && continue
@@ -233,6 +213,17 @@ if ! IDENT="$(psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -tAc \
     2>"$CONN_ERR")"; then
     echo "FAIL: 连不上 PostgreSQL（来源 ${DSN_SOURCE}；目标 ${ADMIN_DSN_SHOWN}）" >&2
     sed -n '1,3p' "$CONN_ERR" >&2 || true
+    # 角色缺 LOGIN 与「口令错 / pg_hba 不匹配」是两类问题，混在一起会把人引去查口令。
+    if grep -qi 'not permitted to log in' "$CONN_ERR"; then
+        BAD_ROLE="$(grep -oE 'role "[^"]+"' "$CONN_ERR" | head -1 | sed -E 's/role "(.*)"/\1/')"
+        rm -f "$CONN_ERR"
+        cat >&2 <<EOF
+  根因：不是口令/pg_hba 问题，而是角色缺 LOGIN 属性（rolcanlogin=false），psql 直接拒绝连接。
+  修法（需 superuser）：ALTER ROLE "${BAD_ROLE:-<角色>}" LOGIN;
+  或重跑 scripts/dev/bootstrap-migration-drill-template.sh（它现在会自检角色能力并补 LOGIN）。
+EOF
+        exit 1
+    fi
     rm -f "$CONN_ERR"
     cat >&2 <<'EOF'
   怎么设置（任选其一）：
@@ -259,8 +250,11 @@ FAIL: 该连接会 BYPASSRLS，校验恒真 —— 拒绝在特权角色上执�
     1) 用非特权角色 + 口令：export MIGRATION_DRILL_DB_URL='postgresql://<角色>@127.0.0.1:5432/postgres'
        并 export PGPASSWORD=<口令>；该角色需具备 CREATEDB（演练要建临时库），例如 topems_test_runner。
     2) 仅本地演练显式豁免：MIGRATION_DRILL_ALLOW_SUPERUSER=1（CI 不得设置，结论不可用于发布判定）。
-  已知限制：anchor 基线快照含 CREATE EXTENSION（如 vector），非特权角色无法恢复（实测
-            permission denied to create extension）；该限制与门禁判定无关，需 DBA 侧解决。
+  前置条件（2026-12-01 实测通过）：演练角色需 LOGIN + CREATEDB；anchor 快照里的
+            CREATE EXTENSION 由 scripts/dev/bootstrap-migration-drill-template.sh 预先装进
+            模板库（逐扩展 IF NOT EXISTS），恢复时扩展已存在，因此**不需要** superuser。
+            2026-12-01 之前「非特权角色无法恢复快照」的记录，根因是角色缺 LOGIN 连不上库，
+            并非权限不足——已修正。
 EOF
         exit 1
     fi
@@ -321,6 +315,23 @@ restore_forced_rls() {
     if [[ -s "$FORCE_RLS_SQL" ]]; then
         psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$FORCE_RLS_SQL" || return 1
     fi
+}
+
+# 基线 pg_dump 剥离了 CREATE SCHEMA（schema 唯一入口是 bootstrap_schemas.sql），
+# 前向迁移按治理规则不得自建 schema。隔离库恢复快照后，需补齐快照未含的预置 schema
+# （如 archive/file/im），否则归档类迁移建表会报 "schema does not exist"。
+# 演练角色是隔离库属主，可自建 schema；这里不带 AUTHORIZATION（属主留库属主），
+# schema 属主角色名不属 drill 门禁校验范围（终态只比对策略/表/权限码）。
+ensure_preset_schemas() {
+    local BOOTSTRAP_SQL="$ROOT/database/scripts/bootstrap_schemas.sql"
+    [[ -f "$BOOTSTRAP_SQL" ]] || { echo "FAIL: 缺 ${BOOTSTRAP_SQL}" >&2; return 1; }
+    local n=0 sch
+    while IFS= read -r sch; do
+        [[ -n "$sch" ]] || continue
+        psql "$DSN" -v ON_ERROR_STOP=1 -q -c "CREATE SCHEMA IF NOT EXISTS \"$sch\"" || return 1
+        n=$((n+1))
+    done < <(grep -E '^[[:space:]]*CREATE SCHEMA IF NOT EXISTS [a-z_]+' "$BOOTSTRAP_SQL" | grep -oE 'CREATE SCHEMA IF NOT EXISTS [a-z_]+' | awk '{print $6}' | sort -u)
+    echo "  ↳ 预置 schema 清单 ${n} 个（IF NOT EXISTS，已存在的跳过）"
 }
 
 TOTAL_START=$(date +%s)
@@ -405,6 +416,7 @@ capture_and_disable_forced_rls || { echo "FAIL: 临时关闭 FORCE RLS 失败" >
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER_SQL" >/dev/null || { echo "FAIL: 账本恢复失败" >&2; exit 1; }
 gzip -dc "$DATA_GZ" | psql "$DSN" -v ON_ERROR_STOP=1 -q >/dev/null || { echo "FAIL: 参考数据恢复失败" >&2; exit 1; }
 restore_forced_rls || { echo "FAIL: 恢复 FORCE RLS 失败" >&2; exit 1; }
+ensure_preset_schemas || { echo "FAIL: 预置 schema 失败" >&2; exit 1; }
 LEDGER_MAX="$(psql "$DSN" -tAc "SELECT max(version) FROM _sqlx_migrations WHERE success")"
 [[ "$LEDGER_MAX" == "$ANCHOR" ]] || { echo "FAIL: 账本 max(version)=${LEDGER_MAX}，与锚点 ${ANCHOR} 不一致" >&2; exit 1; }
 phase_end "恢复基线"
@@ -434,6 +446,7 @@ capture_and_disable_forced_rls || { echo "FAIL: 重放前临时关闭 FORCE RLS 
 psql "$DSN" -v ON_ERROR_STOP=1 -q -f "$LEDGER_SQL" >/dev/null
 gzip -dc "$DATA_GZ" | psql "$DSN" -v ON_ERROR_STOP=1 -q >/dev/null
 restore_forced_rls || { echo "FAIL: 重放前恢复 FORCE RLS 失败" >&2; exit 1; }
+ensure_preset_schemas || { echo "FAIL: 重放前预置 schema 失败" >&2; exit 1; }
 bash scripts/migration/apply-forward.sh --dsn "$DSN" --drill-gate-guc-auto >/dev/null || { echo "FAIL: 重放前向迁移失败" >&2; exit 1; }
 phase_end "up-down-up"
 
@@ -458,7 +471,12 @@ else
         [[ "$v" -gt "$W9_VERSION" ]] || continue
         fwd="$(ls "$ROOT/database/migrations/${v}"_*.sql 2>/dev/null | head -1 || true)"
         [[ -n "$fwd" ]] || continue
-        if grep -qE 'erp\.(company_readable|parent_visible_company_ids|current_company_id)' "$fwd"; then
+        # 纳入两类 W9 链依赖方（均须先于 W9 回滚、后于 W9 重放）：
+        #   ① 前向引用 W9 公司级函数（company_readable/parent_visible_company_ids/current_company_id）；
+        #   ② 在既有 erp 表上叠加并列 *_public_read 读策略（后建）。回滚 W9/W14 链前须先撤它，
+        #      否则回滚件/前向前置断言会把共存策略误判为非预期；重放时由前向幂等重建。
+        if grep -qE 'erp\.(company_readable|parent_visible_company_ids|current_company_id)' "$fwd" \
+           || grep -qE "'_public_read'" "$fwd"; then
             W9_DEPENDENT_VERSIONS+=("$v")
         fi
     done < <(ls "$ROOT"/database/rollback/*.rollback.sql 2>/dev/null | sort -r)

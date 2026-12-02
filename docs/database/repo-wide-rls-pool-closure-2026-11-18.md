@@ -249,10 +249,10 @@
 | 1 | `svc/rd/src/event_handlers/mod.rs:189,245`（`rs_formulas` / `rs_experiments` 的 `COUNT(*)`） | payload 无 `tenant_id` 字段，查询结果只进日志做诊断，无数据读写 | 若要改为按租户计数或参与业务判断 |
 | 2 | `svc/rd/src/repositories/project_repository.rs:11`（`ProjectRepository`） | 全仓无实例化，无调用点，改它无收益 | 接入路由/服务时补 `Db + scope_with` |
 | 3 | `database/migrations/20261118090000_...sql:22-24`（`public.user_settings`） | 无 `tenant_id` 列，隔离维度是 `user_id`；需先定 `app.user_id` 之类 GUC 约定 | GUC 约定落地后单独出迁移 |
-| 4 | ehs 站级豁免 57 处（`tenant_middleware_no_txn`；`accident` 7 / `occupational_health` 7 / `hazard` 6 / `environmental_compliance` 5 / `training` 4 / `safety` 4 等，见 `docs/quality/m1-acceptance-2026-11-16.md:338`） | 请求不建事务，只能自开显式租户作用域；改造需换中间件并重写全站 handler，属独立波次 | 换 `tenant_middleware` 并全站重写时 |
+| 4 | ehs 站级豁免 57 处（`tenant_middleware_no_txn`；`accident` 7 / `occupational_health` 7 / `hazard` 6 / `environmental_compliance` 5 / `training` 4 / `safety` 4 等，见 `docs/audit/2026-11/m1-acceptance-2026-11-16.md:338`） | 请求不建事务，只能自开显式租户作用域；改造需换中间件并重写全站 handler，属独立波次 | 换 `tenant_middleware` 并全站重写时 |
 | 5 | wms 走 B 路线（`TODO.md:292-294` DEC-WMS-B-01/02/03） | 需独立上线窗口、20 线程同 SKU 压测、业务方书面 p99/锁等待阈值，三项均未就绪 | 窗口日期 + 压测数据 + 阈值书面确认 |
 | 6 | M-3 `PostCommitQueue`（`TODO.md:300`） | 2026-11-16 已定案不推广，保持 finance `settlement_center` 5 处试点 | 观测 ≥4 周且 `discarded=0`、发布失败率不高于基线、事件丢失样本为 0 |
-| 7 | T-3 离线编译（`docs/quality/下一步执行总计划-2026-11-16.md:82`） | 已完成，作为所有批次的前置判据保留 | 无 |
+| 7 | T-3 离线编译（`docs/audit/2026-11/下一步执行总计划-2026-11-16.md:82`） | 已完成，作为所有批次的前置判据保留 | 无 |
 | 8 | `svc/erp/src/modules/searchable_projection.rs:157`（`emit_after_commit` 16 处调用） | 写事务提交后按主键读快照拼事件 payload，读的是本请求刚写的实体，不构成跨租户请求读面 | 若改成按条件批量读、或事件里需要租户过滤 |
 | 9 | `svc/qms/src/modules/integration.rs:70-100,127` | 绑定 `PLATFORM_TENANT_ID` 显式常量，属平台语料通道，不写裸零 UUID | 若该表改为业务租户维度 |
 | 10 | `svc/unified-core` IAM/versioning/automation 100 处 | 操作 `iam.users`、`core_roles`、`core_permissions`、版本与自动化规则等无 `tenant_id` 的平台表；租户关系在 `core_tenant_users` | 平台表新增 `tenant_id` 时同步改造 |

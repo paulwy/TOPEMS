@@ -11,8 +11,8 @@ import {
   Pagination,
   Select,
   Tabs,
-} from '@/components/redesign';
-import type { DataTableColumn } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
 import { authApi, resourceAclApi } from '@/api/iam';
 import type {
   ResourceAclEffect,

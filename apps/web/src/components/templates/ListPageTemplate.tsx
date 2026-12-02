@@ -31,6 +31,8 @@ import {
   LinearProgress,
 } from '@mui/material';
 import i18n from '@/i18n';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { resolveDetailPathPattern } from '@/routes/detailPathMap';
 import {
   AlertTriangle as WarningIcon,
   MoreHorizontal,
@@ -830,14 +832,29 @@ export function ListPageTemplate<
   }, [crud, formMode, currentRecord, formSubmitting, handleFormSubmit, closeForm, renderAutoForm]);
   // 是否有表单（renderForm 或 formFields）
   const hasForm = !!(crud?.renderForm || crud?.formFields);
+  // 详情路由兜底：路由表里存在 `<当前路径>/:id` 时，行点击直接进详情页
+  // 优先级：显式 onRowClick > crud 表单（弹层查看）> 详情路由 > 无行为
+  const location = useLocation();
+  const navigate = useNavigate();
+  const resolvedDetailBasePath = useMemo(() => {
+    const pattern = resolveDetailPathPattern(location.pathname);
+    return pattern ? pattern.replace(/\/:id$/, '') : undefined;
+  }, [location.pathname]);
   // crud 模式下自动推断行点击行为
   const resolvedOnRowClick = useMemo(() => {
     if (onRowClick) return onRowClick;
     if (crud && hasForm && crud.clickRowToView !== false) {
       return (row: T) => openViewForm(row);
     }
+    if (resolvedDetailBasePath) {
+      return (row: T) => {
+        const id = getRowId?.(row) ?? (row as unknown as Record<string, unknown>)?.id;
+        if (id === undefined || id === null || id === '') return;
+        navigate(`${resolvedDetailBasePath}/${encodeURIComponent(String(id))}`);
+      };
+    }
     return;
-  }, [onRowClick, crud, hasForm, openViewForm]);
+  }, [onRowClick, crud, hasForm, openViewForm, resolvedDetailBasePath, navigate, getRowId]);
   // crud 模式下自动推断双击行编辑行为
   const resolvedOnRowDoubleClick = useMemo(() => {
     if (crud && hasForm && crud.doubleClickToEdit !== false) {
@@ -857,6 +874,18 @@ export function ListPageTemplate<
     };
     return actions ? [...actions, createAction] : [createAction];
   }, [crud, actions, openCreateForm, hasForm]);
+  // 空态 CTA：页面没显式给 emptyActionButton 时，若 crud 有新建表单入口就复用它。
+  // 这样空表页不再只是一行灰色「暂无数据，点击添加按钮创建新记录」——那句话里的
+  // 「添加按钮」其实只存在于工具栏，空态本身点不动，属于引导失效。
+  const resolvedEmptyActionButton = useMemo(() => {
+    if (emptyActionButton) return emptyActionButton;
+    if (!hasForm || !crud || crud.showCreateButton === false) return undefined;
+    return {
+      label: crud.createButtonText || i18n.t('templates.list_page_template.k13'),
+      icon: <Plus size={18} />,
+      onClick: openCreateForm,
+    };
+  }, [emptyActionButton, hasForm, crud, openCreateForm]);
   // 兼容旧版扁平化分页属性；启用 internalListState 时用内部状态补全
   const resolvedPagination =
     pagination ||
@@ -1546,7 +1575,7 @@ export function ListPageTemplate<
       treeTableData={treeTableData}
       emptyMessage={emptyMessage}
       emptyIcon={emptyIcon}
-      emptyActionButton={emptyActionButton}
+      emptyActionButton={resolvedEmptyActionButton}
       visibleColumns={visibleColumns}
       selectable={selectable}
       isBatchSelectionEnabled={isBatchSelectionEnabled}
@@ -2154,7 +2183,8 @@ export function ListPageTemplate<
         // 表格视图（默认）
         <TableContainer
           component={Paper}
-          sx={{ borderRadius: 3 }}
+          // 窄视口下显式允许横向滚动，避免列被容器裁掉（A-16）
+          sx={{ borderRadius: 3, overflowX: 'auto' }}
         >
           <Table>
             {renderTableHead()}
@@ -2219,7 +2249,7 @@ export function ListPageTemplate<
         </DialogTitle>
         <DialogContent sx={{ mt: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <WarningIcon sx={{ color: 'warning.main', fontSize: 28 }} />
+            <WarningIcon sx={{ color: 'warning.700', fontSize: 28 }} />
             <Typography variant='body1'>
               {i18n.t('templates.listPage.k6')} <strong>{selectedIds.size}</strong>{' '}
               {i18n.t('templates.listPage.k7')}

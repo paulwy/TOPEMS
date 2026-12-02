@@ -1,7 +1,7 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
 // 2026-11-26：此文件是 v74「端点绑定」占位（页面未接入）。动作型接口按后端实际方法对齐为 POST，
-// 之前用 GET 只会拿到 405。详见 docs/dev/api-contract-audit-20261126.md
+// 之前用 GET 只会拿到 405。详见 docs/developer/api-contract-audit-20261126.md
 
 // ── v74 下线候选分流·批2（finance 写端点补绑，2026-10-29）──
 // method 语义推导：create/add/publish→POST、update/activate→PUT、delete/remove→DELETE、get/list/stats→GET
@@ -47,7 +47,7 @@ export const financeWriteApi = {
   batchUpdateDiff: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.put('/reconciliation/items/diff/batch', data ?? {}),
+    apiClient.finance.post('/reconciliation/items/diff/batch', data ?? {}),
   createAlertRule: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
@@ -62,10 +62,8 @@ export const financeWriteApi = {
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>
     apiClient.finance.post('/approvals/approve', data ?? {}),
-  exportTemplate: async (
-    data?: Record<string, unknown>
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.finance.post('/voucher-templates/{template_id}/export', data ?? {}),
+  exportTemplate: async (templateId: string): Promise<ApiResponse<Record<string, unknown>>> =>
+    apiClient.finance.get(`/voucher-templates/${templateId}/export`),
   importVouchers: async (
     data?: Record<string, unknown>
   ): Promise<ApiResponse<Record<string, unknown>>> =>

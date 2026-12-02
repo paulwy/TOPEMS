@@ -534,6 +534,26 @@ pub async fn cancel_destruction(
     }
 }
 
+/// V38.0 AC-10: 执行销毁（软删除，DELETE 语义）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["erp:master-data:read"])),
+    path = "/api/erp/master-data-refs/{master_data_id}/destroy",
+    tag = "Master Data",
+    operation_id = "destroy_master_data_ref_delete",
+    params(("masterDataId" = String, Path, description = "主数据ID")),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn destroy_master_data_ref_delete(
+    state: State<ApiState>,
+    claims: Extension<Claims>,
+    path: Path<String>,
+    txn: Extension<RlsTxnCell>,
+    body: Json<DestroyRequest>,
+) -> ApiResponse<MasterDataRef> {
+    destroy_master_data_ref(state, claims, path, txn, body).await
+}
+
 /// V38.0 AC-10: 执行销毁（软删除）
 #[utoipa::path(
     post,
@@ -692,7 +712,7 @@ pub async fn list_archived(
     }
 
     sql.push_str(&format!(
-        " ORDER BY archived_at DESC LIMIT ${} OFFSET ${}",
+        " ORDER BY archived_at DESC LIMIT ${}::bigint OFFSET ${}::bigint",
         param_idx,
         param_idx + 1
     ));
@@ -774,7 +794,7 @@ pub async fn list_pending_destruction(
     }
 
     sql.push_str(&format!(
-        " ORDER BY destroy_scheduled_at ASC LIMIT ${} OFFSET ${}",
+        " ORDER BY destroy_scheduled_at ASC LIMIT ${}::bigint OFFSET ${}::bigint",
         param_idx,
         param_idx + 1
     ));

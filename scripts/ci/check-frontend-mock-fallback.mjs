@@ -18,6 +18,7 @@
  *   node scripts/ci/check-frontend-mock-fallback.mjs --root <dir>  # 指定扫描根（自测用）
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,25 +58,90 @@ function walk(dir, out = []) {
   return out;
 }
 
-const violations = new Map(); // key: relativePath::patternId  -> [{line, text}]
-
-for (const file of walk(scanRoot)) {
-  const rel = path.relative(repoRoot, file).split(path.sep).join('/');
-  const lines = fs.readFileSync(file, 'utf8').split('\n');
-  lines.forEach((line, idx) => {
-    // 行内注释里的说明不算违规（例如指向 TODO / 解释为何删除）
-    if (/^\s*(\/\/|\*)/.test(line)) return;
-    // stories 不参与生产构建
-    if (rel.endsWith('.stories.tsx')) return;
-    for (const p of PATTERNS) {
-      if (p.re.test(line)) {
-        const key = `${rel}::${p.id}`;
-        if (!violations.has(key)) violations.set(key, []);
-        violations.get(key).push({ line: idx + 1, text: line.trim().slice(0, 120) });
+/**
+ * 纯扫描：返回 Map<`相对路径::patternId`, [{line,text}]>
+ * 键默认相对 repoRoot（基线就是这个口径）；当 root 落在 repoRoot 之外时退回相对 root，
+ * 这样 --selftest 造的临时 fixture 也能拿到稳定键名。
+ */
+function scan(root) {
+  const violations = new Map();
+  const relOf = (file) => {
+    const r = path.relative(repoRoot, file);
+    const base = r.startsWith('..') ? path.relative(root, file) : r;
+    return base.split(path.sep).join('/');
+  };
+  for (const file of walk(root)) {
+    const rel = relOf(file);
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, idx) => {
+      // 行内注释里的说明不算违规（例如指向 TODO / 解释为何删除）
+      if (/^\s*(\/\/|\*|\/\*)/.test(line)) return; // 整行注释：// 、jsdoc 续行、单行 /* */
+      // stories 不参与生产构建
+      if (rel.endsWith('.stories.tsx')) return;
+      for (const p of PATTERNS) {
+        if (p.re.test(line)) {
+          const key = `${rel}::${p.id}`;
+          if (!violations.has(key)) violations.set(key, []);
+          violations.get(key).push({ line: idx + 1, text: line.trim().slice(0, 120) });
+        }
       }
-    }
-  });
+    });
+  }
+  return violations;
 }
+
+// ---------------------------------------------------------------- selftest
+// 这条门禁判定的是「有没有在生产路径里回退假数据」，误判的代价是拦死正常代码。
+// 四态：干净放行 / catch 返回 mock 命中 / __tests__ 跳过 / 注释行放行。
+if (args.includes('--selftest')) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mock-gate-selftest-'));
+  const bad = [];
+  try {
+    fs.mkdirSync(path.join(tmp, 'pages'), { recursive: true });
+    fs.mkdirSync(path.join(tmp, '__tests__'), { recursive: true });
+
+    fs.writeFileSync(
+      path.join(tmp, 'pages', 'clean.tsx'),
+      'export const A = () => null;\nconst x = mockConfig;\n',
+      'utf8'
+    );
+    const cleanN = scan(tmp).size;
+
+    fs.writeFileSync(
+      path.join(tmp, 'pages', 'bad.tsx'),
+      'try { await api.list(); } catch { return mockOrders; }\n',
+      'utf8'
+    );
+    const badN = scan(tmp).size;
+
+    fs.writeFileSync(
+      path.join(tmp, '__tests__', 'bad.test.tsx'),
+      'catch { return mockOrders; }\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmp, 'pages', 'commented.tsx'),
+      '// catch { return mockOrders; }\n/* return mockThings; */\n',
+      'utf8'
+    );
+    const afterN = scan(tmp).size;
+
+    if (cleanN !== 0) bad.push(`干净文件：期望 0 处，实际 ${cleanN} 处（mockConfig 不该算违规）`);
+    if (badN !== 1) bad.push(`catch 返回 mock：期望 1 处，实际 ${badN} 处`);
+    if (afterN !== 1) bad.push(`__tests__/注释行：期望仍为 1 处，实际 ${afterN} 处（跳过规则失效）`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  if (bad.length) {
+    console.error('[mock-gate] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[mock-gate] SELFTEST PASS：干净放行 / catch 返回 mock 命中 / 测试与注释跳过');
+  process.exit(0);
+}
+
+const violations = scan(scanRoot);
 
 const baseline = fs.existsSync(baselinePath)
   ? JSON.parse(fs.readFileSync(baselinePath, 'utf8'))

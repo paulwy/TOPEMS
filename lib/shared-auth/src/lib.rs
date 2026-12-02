@@ -21,7 +21,7 @@ pub use auth::{
     auth_middleware, check_permission, check_role, generate_jwt_token, generate_refresh_token,
     invalidate_all_permission_caches, invalidate_user_permission_cache, permission_version,
     require_all_permissions, require_any_permission, require_superuser, token_permission_version,
-    verify_jwt_token, AuthState, Claims, PermissionResolver,
+    verify_internal_token, verify_jwt_token, AuthState, Claims, PermissionResolver,
 };
 pub use company_context::CompanyContext;
 pub use middleware::{

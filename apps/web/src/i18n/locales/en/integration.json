@@ -557,5 +557,8 @@
   "integration.nav.integration-lims-qms_desc": "LIMS-QMS",
   "integration.nav.integration-mes-erp_desc": "MES-ERP",
   "integration.nav.integration-wms-scm_desc": "WMS-SCM",
-  "integration.nav.integration-settings_desc": "Settings"
+  "integration.nav.integration-settings_desc": "Settings",
+  "integration.integration_dashboard_page.last_sync": "Last sync",
+  "integration.integration_dashboard_page.event_count": "Integration events",
+  "integration.integration_dashboard_page.failed_by_system": "Failures by system"
 }

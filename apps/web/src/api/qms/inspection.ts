@@ -12,7 +12,11 @@ import type {
   InspectionAudit,
   QmsPaginatedResponse,
 } from './types';
-import { adaptInspectionToFrontend, adaptInspectionToBackend } from './adapters';
+import {
+  adaptInspectionToFrontend,
+  adaptInspectionToBackend,
+  normalizeAdapterInput,
+} from './adapters';
 
 export const inspectionApi = {
   listChecks: async (query?: {
@@ -53,7 +57,7 @@ export const inspectionApi = {
   createCheck: async (
     data: CreateQualityCheckRequest
   ): Promise<ApiResponse<QualityCheck | undefined>> => {
-    const backendData = adaptInspectionToBackend(data);
+    const backendData = adaptInspectionToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<QualityInspectionBackend>('/checks', backendData);
     return {
       ...response,

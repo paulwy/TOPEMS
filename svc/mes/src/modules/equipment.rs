@@ -819,7 +819,14 @@ pub async fn maintenance_equipment(
     let now = Utc::now();
     let today =
         chrono::NaiveDate::from_ymd_opt(now.year(), now.month(), now.day()).unwrap_or_default();
-    let next_maintenance_date = today + chrono::Duration::days(30);
+    // 维保周期取「设备阈值」设置（未配置时回落 30 天）
+    let thresholds =
+        crate::modules::module_settings::load(&mut scope, tenant_id, "equipment_threshold").await;
+    let maintenance_interval_days =
+        crate::modules::module_settings::get_i64(&thresholds, "maintenance_interval_days")
+            .filter(|d| (1..=3650).contains(d))
+            .unwrap_or(30);
+    let next_maintenance_date = today + chrono::Duration::days(maintenance_interval_days);
 
     let result = sqlx::query(
         r#"

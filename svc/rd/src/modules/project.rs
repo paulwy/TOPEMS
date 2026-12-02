@@ -1201,6 +1201,16 @@ pub async fn import_projects(
         Some(t) => t,
         None => return ApiResponse::bad_request("缺少租户上下文，无法导入项目"),
     };
+    // 空 body 曾直接走到 csv 解析、以 200 + 空结果「成功」返回，前端拿到成功
+    // 却什么都没导入。空上传必须显式报错。
+    if bytes.is_empty() {
+        return ApiResponse::bad_request("CSV 内容为空，请先选择文件");
+    }
+    // 与 lims 同理：JSON 体会被 csv::Reader 当成「只有表头」的文件，返回 total=0 的
+    // 成功结果。这里按首字节拒绝，避免前端把 JSON 误发到 CSV 入口时静默成功。
+    if matches!(bytes.first(), Some(b'{') | Some(b'[')) {
+        return ApiResponse::bad_request("请以 CSV 文件上传，请求体不能是 JSON");
+    }
     let mut rdr = csv::Reader::from_reader(&bytes[..]);
     let _ = match rdr.headers() {
         Ok(h) => h.clone(),

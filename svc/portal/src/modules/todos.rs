@@ -19,7 +19,6 @@ use topems_shared_db::scope::Db;
 use crate::{
     models::{NewTodo, Todo},
     shared::AppState,
-    utils::user_context::extract_bearer_token,
 };
 
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
@@ -331,13 +330,12 @@ pub async fn get_todos(
         Err(resp) => return resp,
     };
     let user_id = &claims.sub;
-    let token = extract_bearer_token(&headers);
 
     // 本地待办走请求级 RLS 事务（SQL 依赖 app.tenant_id）；HTTP 聚合再并发执行。
     let local_todos = load_local_todos(&state.db, &txn_arc, user_id, tenant_id).await;
     let (notification_todos, workflow_todos) = tokio::join!(
-        fetch_notification_todos(&state, token.as_deref()),
-        fetch_workflow_todos(&state, token.as_deref()),
+        fetch_notification_todos(&state, &headers),
+        fetch_workflow_todos(&state, &headers),
     );
 
     let mut all_todos = local_todos;
@@ -363,11 +361,8 @@ fn priority_order(priority: &str) -> u8 {
     }
 }
 
-async fn fetch_notification_todos(state: &AppState, token: Option<&str>) -> Vec<Todo> {
-    let mut client = state.notification_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+async fn fetch_notification_todos(state: &AppState, headers: &axum::http::HeaderMap) -> Vec<Todo> {
+    let client = crate::shared::user_scoped_client(&state.notification_client, headers);
     match client.get_unread().await {
         Ok(notifications) => notifications
             .iter()
@@ -407,11 +402,8 @@ async fn fetch_notification_todos(state: &AppState, token: Option<&str>) -> Vec<
     }
 }
 
-async fn fetch_workflow_todos(state: &AppState, token: Option<&str>) -> Vec<Todo> {
-    let mut client = state.workflow_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+async fn fetch_workflow_todos(state: &AppState, headers: &axum::http::HeaderMap) -> Vec<Todo> {
+    let client = crate::shared::user_scoped_client(&state.workflow_client, headers);
     match client.get_my_pending_tasks(1, 20).await {
         Ok(resp) => resp
             .items

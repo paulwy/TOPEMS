@@ -571,7 +571,7 @@ const DocumentCenterPage: React.FC = () => {
               sx={{
                 color: 'primary.main',
                 cursor: 'pointer',
-                '&:hover': { color: 'primary.dark' },
+                '&:hover': { color: 'primary.700' },
               }}
             >
               {i18n.t('pages.document_center_page.k0')}
@@ -587,7 +587,7 @@ const DocumentCenterPage: React.FC = () => {
                       : {
                           color: 'primary.main',
                           cursor: 'pointer',
-                          '&:hover': { color: 'primary.dark' },
+                          '&:hover': { color: 'primary.700' },
                         }
                   }
                 >
@@ -634,7 +634,7 @@ const DocumentCenterPage: React.FC = () => {
                   transition: 'all 0.2s',
                 }}
               >
-                <Folder sx={{ width: 40, height: 40, color: 'warning.main', mb: 1.5 }} />
+                <Folder sx={{ width: 40, height: 40, color: 'warning.700', mb: 1.5 }} />
                 <Typography
                   variant='body2'
                   sx={{

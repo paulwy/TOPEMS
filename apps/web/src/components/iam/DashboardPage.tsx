@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Users, ShieldCheck, KeyRound, ArrowRight } from 'lucide-react';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { DashboardTemplate } from '@/components/templates';
 import type { StatCard, ChartCard, QuickAction } from '@/components/templates';
 import { useTranslation } from 'react-i18next';
@@ -106,6 +107,20 @@ export const DashboardPage: React.FC = () => {
       onClick: () => navigate(IAM_PATHS.resourceAcl),
     },
   ];
+
+  if (usersQuery.isError) {
+    return (
+      <PageContainer title={t('iam.dashboard_page.title')}>
+        <ErrorState
+          onRetry={() => {
+            void usersQuery.refetch();
+            void rolesQuery.refetch();
+            void permissionsQuery.refetch();
+          }}
+        />
+      </PageContainer>
+    );
+  }
 
   return (
     <PageContainer

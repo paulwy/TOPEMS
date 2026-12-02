@@ -142,33 +142,46 @@ export interface ContactQueryParams extends PaginationParams {
 
 export interface Opportunity {
   id: string;
+  opp_no?: string;
   name: string;
   customer_id?: string;
+  customer_name?: string;
   value?: number;
   stage: string;
   win_rate?: number;
   close_date?: string;
+  owner_id?: string;
+  owner_name?: string;
   notes?: string;
   created_at: string;
   updated_at: string;
 }
 
 export interface CreateOpportunityRequest {
+  opp_no?: string;
   name: string;
+  customer_name?: string;
   customer_id?: string;
-  value?: number;
+  value?: number | string;
   win_rate?: number;
   close_date?: string;
+  owner_id?: string;
+  priority?: string;
   notes?: string;
 }
 
 export interface UpdateOpportunityRequest {
+  opp_no?: string;
   name?: string;
+  customer_name?: string;
   customer_id?: string;
-  value?: number;
+  value?: number | string;
   stage?: string;
   win_rate?: number;
   close_date?: string;
+  owner_id?: string;
+  priority?: string;
+  status?: string;
   notes?: string;
 }
 

@@ -53,6 +53,66 @@ export const MeetingManagementPage: React.FC = () => {
     },
   };
 
+  const formFields = [
+    {
+      key: 'title',
+      label: t('oa.meeting_management_page.k1'),
+      type: 'text' as const,
+      required: true,
+      colSpan: 2,
+    },
+    {
+      key: 'type',
+      label: t('oa.meeting_management_page.k2'),
+      type: 'select' as const,
+      required: true,
+      defaultValue: 'internal',
+      options: [
+        { value: 'internal', label: t('oa.meeting_type.internal') },
+        { value: 'external', label: t('oa.meeting_type.external') },
+        { value: 'recurring', label: t('oa.meeting_type.recurring') },
+      ],
+    },
+    {
+      key: 'location',
+      label: t('oa.meeting_management_page.k6'),
+      type: 'text' as const,
+      placeholder: t('oa.meeting_management_page.k6'),
+    },
+    {
+      key: 'start_time',
+      label: t('oa.meeting_management_page.k4'),
+      type: 'date' as const,
+      required: true,
+    },
+    {
+      key: 'end_time',
+      label: t('oa.meeting_management_page.k5'),
+      type: 'date' as const,
+      required: true,
+    },
+    {
+      key: 'description',
+      label: t('oa.meeting_management_page.k11'),
+      type: 'textarea' as const,
+      rows: 3,
+      colSpan: 2,
+    },
+  ];
+
+  const transformFormData = (formData: Record<string, unknown>) => {
+    const toDateTime = (value: unknown, fallbackTime: string) => {
+      if (typeof value !== 'string' || !value) return undefined;
+      const datePart = value.slice(0, 10);
+      return `${datePart}T${fallbackTime}:00+08:00`;
+    };
+    return {
+      ...formData,
+      start_time: toDateTime(formData.start_time, '09:00'),
+      end_time: toDateTime(formData.end_time, '18:00'),
+    };
+  };
+
   const rowActions: RowAction<Meeting>[] = [
     {
       key: 'join',
@@ -146,6 +206,9 @@ export const MeetingManagementPage: React.FC = () => {
         api: crudApi,
         queryKey: 'oa-meetings',
         searchParamName: 'search',
+        formFields,
+        formColCount: 2,
+        transformFormData,
       }}
       columns={columns}
       filters={filters}

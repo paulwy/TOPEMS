@@ -92,6 +92,9 @@ pub struct UpdatePurchaseContractRequest {
     pub delivery_terms: Option<String>,
     pub status: Option<String>,
     pub remarks: Option<String>,
+    /// 签署方（此前更新请求里没有这个字段，改签署方不生效）
+    #[serde(default)]
+    pub signed_by: Option<String>,
     pub items: Option<Vec<CreatePurchaseContractItemRequest>>,
 }
 
@@ -100,6 +103,9 @@ pub struct PurchaseContractQueryParams {
     pub page: Option<i64>,
     pub page_size: Option<i64>,
     pub status: Option<String>,
+    /// 关键字：合同号 / 合同名称 / 供应商名称 模糊匹配
+    #[serde(default)]
+    pub search: Option<String>,
     pub supplier_id: Option<String>,
     pub contract_type: Option<String>,
     pub start_date: Option<String>,
@@ -317,6 +323,7 @@ mod tests {
             payment_terms: None,
             delivery_terms: None,
             status: None,
+            signed_by: None,
             remarks: None,
             items: None,
         };
@@ -337,6 +344,7 @@ mod tests {
             payment_terms: Some("net60".to_string()),
             delivery_terms: None,
             status: Some("approved".to_string()),
+            signed_by: Some("manager".to_string()),
             remarks: None,
             items: None,
         };

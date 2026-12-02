@@ -240,7 +240,12 @@ pub async fn run_optimization(
         .strategy
         .clone()
         .unwrap_or_else(|| "frequency".into());
-    let _ = strategy;
+    // 策略是入参而非摆设：未登记的策略直接拒，避免「传了 abc 却按 frequency 跑」
+    if !matches!(strategy.as_str(), "frequency" | "abc" | "affinity") {
+        return ApiResponse::bad_request(&format!(
+            "不支持的优化策略: {strategy}（仅支持 frequency/abc/affinity）"
+        ));
+    }
 
     // 读取启用中的规则（无规则时诚实返回空结果，不生成占位建议）
     let rules = sqlx::query_as::<_, (Uuid, String)>(
@@ -289,7 +294,7 @@ pub async fn run_optimization(
                    r.rule_type,
                    (z.location_ids->>0)::uuid,
                    z.name,
-                   r.rule_type,
+                   r.rule_type || ':' || $5::text,
                    0.6,
                    0.0,
                    $3::varchar
@@ -316,6 +321,7 @@ pub async fn run_optimization(
         .bind(params.warehouse_id)
         .bind(SlottingSuggestionStatus::DEFAULT.as_db_str())
         .bind(tenant)
+        .bind(&strategy)
         .execute(&mut **txn)
         .await
         .map(|r| r.rows_affected() as i64)
@@ -333,6 +339,7 @@ pub async fn run_optimization(
         serde_json::json!({
             "task_id": Uuid::new_v4().to_string(),
             "suggestions_count": suggestion_count,
+            "strategy": strategy,
             "degraded": degraded,
             "message": degraded_message,
         }),

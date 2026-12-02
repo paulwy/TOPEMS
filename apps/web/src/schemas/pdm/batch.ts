@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadPdmProductOptions } from '@/schemas/dynamicLoaders';
 
 export const batchSchema: EntitySchema = {
   entity: 'pdm_batch',
@@ -14,6 +15,15 @@ export const batchSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'pdm:batch',
 
+  // 批 10：product_id 为 uuid 外键，改产品下拉
+  dynamicOptions: [
+    {
+      field: 'product_id',
+      queryKey: ['pdm', 'products', 'forBatch'],
+      loader: loadPdmProductOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'batch_no',
@@ -26,16 +36,24 @@ export const batchSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 64 }],
     },
     {
+      name: 'product_id',
+      label: i18n.t('pdm.batch.k3'),
+      type: 'select',
+      required: true,
+      listWidth: 160,
+    },
+    {
       name: 'product_name',
       label: i18n.t('pdm.batch.k3'),
       type: 'text',
-      required: true,
+      required: false,
+      hideInForm: true,
       sortable: true,
       listWidth: 160,
       validation: [{ type: 'maxLength', value: 256 }],
     },
     {
-      name: 'plannedQuantity',
+      name: 'quantity',
       label: i18n.t('pdm.batch.k4'),
       type: 'number',
       listWidth: 120,
@@ -59,18 +77,21 @@ export const batchSchema: EntitySchema = {
     },
     {
       name: 'actual_quantity',
+      hideInForm: true,
       label: i18n.t('pdm.batch.k12'),
       type: 'number',
       showInList: false,
     },
     {
       name: 'formula_id',
+      hideInForm: true,
       label: i18n.t('pdm.batch.k13'),
       type: 'text',
       showInList: false,
     },
     {
       name: 'process_id',
+      hideInForm: true,
       label: i18n.t('pdm.batch.k14'),
       type: 'text',
       showInList: false,
@@ -94,6 +115,7 @@ export const batchSchema: EntitySchema = {
     },
     {
       name: 'operator',
+      hideInForm: true,
       label: i18n.t('pdm.batch.k20'),
       type: 'text',
       showInList: false,
@@ -111,7 +133,7 @@ export const batchSchema: EntitySchema = {
       showInList: false,
     },
     {
-      name: 'remarks',
+      name: 'notes',
       label: i18n.t('pdm.batch.k23'),
       type: 'textarea',
       showInList: false,
@@ -136,7 +158,7 @@ export const batchSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['batch_no', 'product_name', 'plannedQuantity', 'unit', 'status', 'created_at'],
+    columns: ['batch_no', 'product_name', 'quantity', 'unit', 'status', 'created_at'],
     searchFields: ['batch_no', 'product_name'],
     pageSize: 10,
     statusBadge: {
@@ -175,11 +197,7 @@ export const batchSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('pdm.batch.k36'),
-      fields: ['batch_no', 'product_name', 'plannedQuantity', 'unit'],
-    },
-    {
-      title: i18n.t('pdm.batch.k37'),
-      fields: ['formula_id', 'process_id', 'operator'],
+      fields: ['batch_no', 'product_id', 'quantity', 'unit'],
     },
     {
       title: i18n.t('pdm.batch.k38'),
@@ -187,7 +205,7 @@ export const batchSchema: EntitySchema = {
     },
     {
       title: i18n.t('pdm.batch.k39'),
-      fields: ['remarks'],
+      fields: ['notes'],
     },
   ],
 

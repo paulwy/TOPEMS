@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadPdmProductOptions } from '@/schemas/dynamicLoaders';
 
 export const bomSchema: EntitySchema = {
   entity: 'pdm_bom',
@@ -13,6 +14,15 @@ export const bomSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'pdm:bom',
+
+  // 批 10：product_id 为 uuid 外键，改产品下拉
+  dynamicOptions: [
+    {
+      field: 'product_id',
+      queryKey: ['pdm', 'products', 'forBom'],
+      loader: loadPdmProductOptions,
+    },
+  ],
 
   fields: [
     {
@@ -36,7 +46,8 @@ export const bomSchema: EntitySchema = {
     {
       name: 'product_id',
       label: i18n.t('pdm.bom.id_1'),
-      type: 'text',
+      type: 'select',
+      required: true,
       showInList: false,
     },
     {

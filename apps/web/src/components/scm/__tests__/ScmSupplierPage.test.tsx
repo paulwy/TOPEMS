@@ -1,6 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import ScmSupplierPage from '@/components/scm/ScmSupplierPage';
 
@@ -29,14 +30,22 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+// T99 起页面用 useNavigate 做画像动作直达，测试需要 Router 上下文
+const renderPage = () =>
+  render(
+    <MemoryRouter>
+      <ScmSupplierPage />
+    </MemoryRouter>
+  );
+
 describe('ScmSupplierPage', () => {
   it('渲染 CrudPage 并传入正确的 schema', () => {
-    render(<ScmSupplierPage />);
+    renderPage();
     expect(document.querySelector('[data-testid="schema-name"]')?.textContent).toBe('supplier');
   });
 
   it('渲染 2 个面包屑', () => {
-    render(<ScmSupplierPage />);
+    renderPage();
     expect(document.querySelector('[data-testid="breadcrumbs"]')?.textContent).toBe('2');
   });
 });

@@ -229,5 +229,6 @@
   "system.menu_management.delete_group_title": "删除分组",
   "system.menu_management.delete_menu_title": "删除菜单项",
   "system.menu_management.delete_group_msg": "确认删除分组「{{name}}」？其下菜单项将一并受影响。",
-  "system.menu_management.delete_menu_msg": "确认删除菜单项「{{name}}」？"
+  "system.menu_management.delete_menu_msg": "确认删除菜单项「{{name}}」？",
+  "system_settings": "系统设置"
 }

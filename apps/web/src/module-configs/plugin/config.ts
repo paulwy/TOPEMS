@@ -35,12 +35,10 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: PLUGIN_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/plugin/DashboardPage'), 'DashboardPage'),
   module: 'plugin',
-  get title() {
-    return i18n.t('plugin.nav.plugin-dashboard');
-  },
+  title: i18n.t('plugin.nav.plugin-dashboard'),
   titleKey: 'plugin.nav.plugin-dashboard',
-  code: 'plugin-dashboard',
-  requiredPermissions: ['plugin:dashboard:read'],
+  code: 'plugin-registry-dashboard',
+  requiredPermissions: ['plugin-registry:dashboard:read'],
   action: 'read',
   template: 'dashboard',
   group: 'overview',
@@ -53,11 +51,9 @@ const pluginMarketplaceRoute: RouteConfigV2<PluginMarketplacePageProps> = {
     'PluginMarketplacePage'
   ),
   module: 'plugin',
-  get title() {
-    return i18n.t('plugin.nav.plugin-marketplace');
-  },
+  title: i18n.t('plugin.nav.plugin-marketplace'),
   titleKey: 'plugin.nav.plugin-marketplace',
-  code: 'plugin-marketplace',
+  code: 'plugin-registry-marketplace',
   // P4-D: 浏览市场无需权限
   requiredPermissions: [],
   action: 'read',
@@ -69,11 +65,9 @@ const pluginUploadRoute: RouteConfigV2<PluginUploadPageProps> = {
   path: PLUGIN_PATHS.upload,
   element: lazyWithRetry(() => import('@/components/plugin/PluginUploadPage'), 'PluginUploadPage'),
   module: 'plugin',
-  get title() {
-    return i18n.t('plugin.nav.plugin-upload');
-  },
+  title: i18n.t('plugin.nav.plugin-upload'),
   titleKey: 'plugin.nav.plugin-upload',
-  code: 'plugin-upload',
+  code: 'plugin-registry-upload',
   // 写操作保留 admin 权限
   requiredPermissions: ['admin:plugin:write'],
   action: 'write',
@@ -85,11 +79,9 @@ const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
   path: PLUGIN_PATHS.detail,
   element: lazyWithRetry(() => import('@/components/plugin/PluginDetailPage'), 'PluginDetailPage'),
   module: 'plugin',
-  get title() {
-    return i18n.t('plugin.nav.plugin-detail');
-  },
+  title: i18n.t('plugin.nav.plugin-detail'),
   titleKey: 'plugin.nav.plugin-detail',
-  code: 'plugin-detail',
+  code: 'plugin-registry-detail',
   requiredPermissions: [],
   action: 'read',
   template: 'detail',
@@ -99,9 +91,7 @@ const pluginDetailRoute: RouteConfigV2<PluginDetailPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const pluginModuleConfig: RouteModuleConfig = {
   code: 'plugin',
-  get name() {
-    return i18n.t('shared.config.plugin_name');
-  },
+  name: i18n.t('shared.config.plugin_name'),
   nameKey: 'shared.config.plugin_name',
   icon: 'Puzzle',
   path: PLUGIN_PATHS.root,
@@ -109,9 +99,7 @@ export const pluginModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 21,
-  get description() {
-    return i18n.t('plugin.nav.module_name_desc');
-  },
+  description: i18n.t('plugin.nav.module_name_desc'),
   // P4-D: 权限降级 — 扩展市场对所有已登录用户可见
   // 仅管理操作（上传/发布）仍需 admin 权限
   permission: undefined,
@@ -121,9 +109,7 @@ export const pluginModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const pluginNavConfig: ModuleNavConfig = {
   code: 'plugin',
-  get name() {
-    return i18n.t('plugin.nav.module_name');
-  },
+  name: i18n.t('plugin.nav.module_name'),
   nameKey: 'plugin.nav.module_name',
   icon: 'Puzzle',
   path: PLUGIN_PATHS.root,
@@ -133,47 +119,35 @@ export const pluginNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 21,
-  get description() {
-    return i18n.t('plugin.nav.module_name_desc');
-  },
+  description: i18n.t('plugin.nav.module_name_desc'),
   navItems: [
     {
-      code: 'plugin-dashboard',
-      get label() {
-        return i18n.t('plugin.nav.plugin-dashboard');
-      },
+      code: 'plugin-registry-dashboard',
+      label: i18n.t('plugin.nav.plugin-dashboard'),
       labelKey: 'plugin.nav.plugin-dashboard',
       icon: 'LayoutDashboard',
       path: PLUGIN_PATHS.dashboard,
-      permission: 'plugin:dashboard:read',
+      permission: 'plugin-registry:dashboard:read',
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('plugin.nav.plugin-dashboard_desc');
-      },
+      description: i18n.t('plugin.nav.plugin-dashboard_desc'),
     },
     {
-      code: 'plugin-marketplace',
-      get label() {
-        return i18n.t('plugin.nav.plugin-marketplace');
-      },
+      code: 'plugin-registry-marketplace',
+      label: i18n.t('plugin.nav.plugin-marketplace'),
       labelKey: 'plugin.nav.plugin-marketplace',
       icon: 'ShoppingCart',
       path: PLUGIN_PATHS.marketplace,
-      permission: 'plugin:marketplace:read',
+      permission: 'plugin-registry:marketplace:read',
       order: 1,
       group: 'setting',
       showInTabs: true,
-      get description() {
-        return i18n.t('plugin.nav.plugin-marketplace_desc');
-      },
+      description: i18n.t('plugin.nav.plugin-marketplace_desc'),
     },
     {
-      code: 'plugin-upload',
-      get label() {
-        return i18n.t('plugin.nav.plugin-upload');
-      },
+      code: 'plugin-registry-upload',
+      label: i18n.t('plugin.nav.plugin-upload'),
       labelKey: 'plugin.nav.plugin-upload',
       icon: 'Upload',
       path: PLUGIN_PATHS.upload,
@@ -182,9 +156,7 @@ export const pluginNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInTabs: true,
-      get description() {
-        return i18n.t('plugin.nav.plugin-upload_desc');
-      },
+      description: i18n.t('plugin.nav.plugin-upload_desc'),
     },
   ],
 };

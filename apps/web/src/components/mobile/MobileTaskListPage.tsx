@@ -41,6 +41,7 @@ import { mobileApi } from '@/api/mobile';
 import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { MobilePageTemplate } from '@/components/templates';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';
 
 interface Task {
   id: string;
@@ -102,6 +103,7 @@ const mapApiTaskToTask = (apiTask: ApiTask): Task => {
 };
 const pageSize = 10;
 const MobileTaskListPage: React.FC = () => {
+  const unreadNotificationCount = useUnreadNotificationCount();
   const theme = useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(0);
@@ -213,7 +215,7 @@ const MobileTaskListPage: React.FC = () => {
       id: 'complete',
       icon: <CheckSquare className={styles.il5} />,
       label: i18n.t('mobile.mobile_task_list_page.k13'),
-      color: theme.palette.success.main,
+      color: theme.palette.success[700],
       onClick: () => {},
     },
     {
@@ -277,7 +279,6 @@ const MobileTaskListPage: React.FC = () => {
       id: 'approval',
       label: i18n.t('mobile.mobile_task_list_page.k18'),
       icon: <CheckSquare className={styles.il10} />,
-      badge: 3,
     },
     {
       id: 'profile',
@@ -300,7 +301,7 @@ const MobileTaskListPage: React.FC = () => {
         showMenu: false,
         showSearch: true,
         showNotifications: true,
-        notificationCount: 5,
+        notificationCount: unreadNotificationCount,
       }}
     >
       <Box sx={{ px: 2, pt: 2 }}>

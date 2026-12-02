@@ -1,0 +1,423 @@
+{
+  "description": "状态值集分类：primitive 指可复用的基元枚举名，null 表示该值集是业务专用（不提炼基元）。新增值集必须在此登记，否则 check-status-enums 失败。",
+  "set_count": 63,
+  "sets": {
+    "accepted|active|approved|archived|cancelled|completed|error|failed|inactive|not_found|paid|pending|processing|rejected|success|unknown": {
+      "primitive": null,
+      "tables": [
+        "crm.contacts.status",
+        "crm.crm_master_data_refs.status",
+        "crm.customer_finance.status",
+        "crm.customers.status"
+      ]
+    },
+    "accepted|active|archived|destroyed|inactive|pending|pending_destruction|rejected": {
+      "primitive": null,
+      "tables": [
+        "erp.asset_categories.status",
+        "erp.inventory.status",
+        "erp.materials.status",
+        "erp.suppliers.status"
+      ]
+    },
+    "accepted|approved|cancelled|completed|pending|processing|rejected": {
+      "primitive": null,
+      "tables": [
+        "crm.returns.status"
+      ]
+    },
+    "accepted|pending|rejected": {
+      "primitive": null,
+      "tables": [
+        "erp.elimination_candidates.status"
+      ]
+    },
+    "acknowledged|active|approved|archived|cancelled|completed|draft|exhausted|failed|frozen|inactive|issued|overdue|paid|pending|processing|rejected|resolved|rolled_back|submitted|written_off": {
+      "primitive": null,
+      "tables": [
+        "finance.core_finance_accounts.status",
+        "finance.erp_collection_records.status",
+        "finance.financial_reports.status"
+      ]
+    },
+    "acknowledged|active|archived|draft|inactive|pending|resolved": {
+      "primitive": null,
+      "tables": [
+        "finance.finance_v60_alerts.status"
+      ]
+    },
+    "acknowledged|active|archived|inactive|open|pending": {
+      "primitive": null,
+      "tables": [
+        "qms.qa_alert_messages.status"
+      ]
+    },
+    "active|approved|archived|draft|inactive": {
+      "primitive": null,
+      "tables": [
+        "finance.reconciliation_snapshots.status"
+      ]
+    },
+    "active|approved|archived|draft|inactive|rejected": {
+      "primitive": null,
+      "tables": [
+        "finance.settlement_snapshots.status"
+      ]
+    },
+    "active|approved|archived|inactive|pending": {
+      "primitive": null,
+      "tables": [
+        "wms.purchase_order_snapshots.status"
+      ]
+    },
+    "active|archived|awarded|cancelled|closed|draft|in_progress|inactive|published": {
+      "primitive": null,
+      "tables": [
+        "srm.inquiries.status",
+        "srm.suppliers.status"
+      ]
+    },
+    "active|archived|blacklisted|inactive|pending_review|rejected|suspended": {
+      "primitive": null,
+      "tables": [
+        "tms.tms_carriers.status"
+      ]
+    },
+    "active|archived|cancelled|completed|expired|inactive|pending|planned|terminated": {
+      "primitive": null,
+      "tables": [
+        "hrm.companies.status",
+        "hrm.departments.status",
+        "hrm.employees.status",
+        "hrm.initialization_status.status",
+        "hrm.positions.status"
+      ]
+    },
+    "active|archived|cancelled|completed|inactive|planned": {
+      "primitive": null,
+      "tables": [
+        "hrm.training_records.status"
+      ]
+    },
+    "active|archived|cancelled|inactive": {
+      "primitive": null,
+      "tables": [
+        "master_data.mdm_subscriptions.status",
+        "master_data.mdm_supplier_categories.status",
+        "master_data.mdm_suppliers.status",
+        "master_data.uoms.status"
+      ]
+    },
+    "active|archived|completed|draft|failed|inactive|ongoing|pending|suspected": {
+      "primitive": null,
+      "tables": [
+        "ehs.safety_hazards.status"
+      ]
+    },
+    "active|archived|completed|failed|inactive|processing|rolled_back": {
+      "primitive": null,
+      "tables": [
+        "finance.finance_u8_import_records.status"
+      ]
+    },
+    "active|archived|completed|failed|inactive|running": {
+      "primitive": null,
+      "tables": [
+        "analytics.report_execution_records.status"
+      ]
+    },
+    "active|archived|destroyed|inactive|pending_destruction": {
+      "primitive": null,
+      "tables": [
+        "erp.erp_master_data_refs.status"
+      ]
+    },
+    "active|archived|draft|inactive": {
+      "primitive": "LIFECYCLE_STATE",
+      "tables": [
+        "ehs.qa_ehs_environmental_regulations.status"
+      ]
+    },
+    "active|archived|exhausted|frozen|inactive": {
+      "primitive": null,
+      "tables": [
+        "finance.budgets.status"
+      ]
+    },
+    "active|archived|failed|inactive|pending|success": {
+      "primitive": null,
+      "tables": [
+        "integration.mes_erp_sync_logs.status"
+      ]
+    },
+    "active|archived|failed|inactive|pending|success|triggered": {
+      "primitive": null,
+      "tables": [
+        "integration.integration_sync_logs.status"
+      ]
+    },
+    "active|archived|inactive": {
+      "primitive": null,
+      "tables": [
+        "pdm.pdm_master_data_refs.status"
+      ]
+    },
+    "active|archived|inactive|maintenance": {
+      "primitive": null,
+      "tables": [
+        "tms.tms_vehicles.status"
+      ]
+    },
+    "active|archived|inactive|paid|pending": {
+      "primitive": null,
+      "tables": [
+        "crm.billing_records.status"
+      ]
+    },
+    "active|archived|inactive|pending": {
+      "primitive": "LIFECYCLE",
+      "tables": [
+        "ehs.health_records.status",
+        "iam.roles.status",
+        "iam.users.status"
+      ]
+    },
+    "active|archived|inactive|suspected": {
+      "primitive": null,
+      "tables": [
+        "ehs.qa_ehs_disease_cases.status"
+      ]
+    },
+    "active|archived|inactive|suspended": {
+      "primitive": null,
+      "tables": [
+        "tms.tms_drivers.status"
+      ]
+    },
+    "active|archived|inactive|written_off": {
+      "primitive": null,
+      "tables": [
+        "finance.erp_payment_records.status"
+      ]
+    },
+    "active|available|inactive": {
+      "primitive": null,
+      "tables": [
+        "mes.work_stations.status"
+      ]
+    },
+    "active|cancelled|completed|expired|failed|in_progress|on_hold|pending|revoked|sent": {
+      "primitive": null,
+      "tables": [
+        "mobile.mobile_push_notifications.status"
+      ]
+    },
+    "active|deployed|draft|inactive|published": {
+      "primitive": null,
+      "tables": [
+        "public.core_dict_items.status",
+        "public.core_dict_types.status",
+        "public.core_menu_groups.status",
+        "public.core_menus.status",
+        "public.core_tenant_users.status",
+        "public.core_tenants.status",
+        "public.core_workflows.status"
+      ]
+    },
+    "active|expired|pending|terminated": {
+      "primitive": null,
+      "tables": [
+        "hrm.contracts.status"
+      ]
+    },
+    "active|expired|revoked": {
+      "primitive": null,
+      "tables": [
+        "mobile.approval_delegations.status"
+      ]
+    },
+    "active|inactive": {
+      "primitive": "ACTIVE_INACTIVE",
+      "tables": [
+        "ehs.qa_ehs_env_monitor_types.status",
+        "ehs.qa_ehs_env_regulation_categories.status",
+        "ehs.qa_ehs_material_categories.status",
+        "ehs.qa_ehs_plan_categories.status",
+        "rs.project_members.status"
+      ]
+    },
+    "active|inactive|maintenance": {
+      "primitive": null,
+      "tables": [
+        "ai.ai_models.status"
+      ]
+    },
+    "approved|archived|draft|testing": {
+      "primitive": null,
+      "tables": [
+        "rs.formulas.status"
+      ]
+    },
+    "approved|closed|rejected|submitted|under_review": {
+      "primitive": null,
+      "tables": [
+        "rs.change_requests.status"
+      ]
+    },
+    "approved|draft": {
+      "primitive": null,
+      "tables": [
+        "scm.price_comparisons.status"
+      ]
+    },
+    "approved|draft|paid|rejected|submitted": {
+      "primitive": null,
+      "tables": [
+        "finance.expenses.status"
+      ]
+    },
+    "approved|pending|rejected": {
+      "primitive": "APPROVAL",
+      "tables": [
+        "qms.qa_apqp_approvals.status",
+        "rs.formulas.approval_status"
+      ]
+    },
+    "calculated|cancelled|draft": {
+      "primitive": null,
+      "tables": [
+        "scm.mrp_plans.status"
+      ]
+    },
+    "cancelled|closed|containment|in_progress|initiated|permanent_action|root_cause|verified": {
+      "primitive": null,
+      "tables": [
+        "qms.qa_eightd_reports.status"
+      ]
+    },
+    "cancelled|closed|in_progress|open|pending|resolved": {
+      "primitive": null,
+      "tables": [
+        "ticket.core_tickets.status"
+      ]
+    },
+    "cancelled|completed|in_design|in_pilot|in_production|planning": {
+      "primitive": null,
+      "tables": [
+        "qms.qa_apqp_projects.status"
+      ]
+    },
+    "cancelled|completed|in_progress|on_hold|pending": {
+      "primitive": null,
+      "tables": [
+        "mobile.mobile_tasks.status"
+      ]
+    },
+    "cancelled|completed|in_progress|paused|pending": {
+      "primitive": null,
+      "tables": [
+        "mes.work_orders.status"
+      ]
+    },
+    "cancelled|completed|in_progress|paused|pending|released|running|scheduled|transferred": {
+      "primitive": null,
+      "tables": [
+        "mes.production_orders.status",
+        "mes.quality_inspections.status"
+      ]
+    },
+    "cancelled|completed|in_progress|pending|verified": {
+      "primitive": null,
+      "tables": [
+        "qms.qa_corrective_actions.status"
+      ]
+    },
+    "cancelled|completed|in_progress|planned": {
+      "primitive": null,
+      "tables": [
+        "rs.change_orders.status"
+      ]
+    },
+    "cancelled|completed|pending|released|running|scheduled": {
+      "primitive": null,
+      "tables": [
+        "mes.production_schedules.status"
+      ]
+    },
+    "cancelled|draft|issued|overdue|paid": {
+      "primitive": null,
+      "tables": [
+        "finance.sales_invoices.status"
+      ]
+    },
+    "cancelled|failed|pending|sent": {
+      "primitive": null,
+      "tables": [
+        "mobile.push_notifications.status"
+      ]
+    },
+    "closed|identified|mitigated": {
+      "primitive": null,
+      "tables": [
+        "pm.project_risks.status"
+      ]
+    },
+    "completed|failed|in_progress|paused|planned": {
+      "primitive": null,
+      "tables": [
+        "rs.experiments.status"
+      ]
+    },
+    "completed|failed|ongoing": {
+      "primitive": null,
+      "tables": [
+        "ehs.training_records.status"
+      ]
+    },
+    "completed|in_progress|pending": {
+      "primitive": "TASK_PROGRESS",
+      "tables": [
+        "qms.qa_apqp_phases.status",
+        "qms.qa_apqp_tasks.status",
+        "qms.qa_audit_tasks.status"
+      ]
+    },
+    "completed|in_progress|pending|transferred": {
+      "primitive": null,
+      "tables": [
+        "mes.wips.status"
+      ]
+    },
+    "confirmed|disputed|eliminated|unmatched": {
+      "primitive": null,
+      "tables": [
+        "erp.internal_transactions.elimination_status"
+      ]
+    },
+    "declined|invited|quoted": {
+      "primitive": null,
+      "tables": [
+        "scm.purchase_inquiry_suppliers.status"
+      ]
+    },
+    "error|failed|not_found|pending|success|unknown": {
+      "primitive": null,
+      "tables": [
+        "crm.audit_logs.status"
+      ]
+    },
+    "success": {
+      "primitive": null,
+      "tables": [
+        "integration.crm_erp_sync.sync_status",
+        "integration.crm_scm_sync.sync_status",
+        "integration.erp_wms_sync.sync_status",
+        "integration.hrm_finance_sync.sync_status",
+        "integration.lims_qms_sync.sync_status",
+        "integration.mes_erp_sync.sync_status",
+        "integration.mes_qms_sync.sync_status",
+        "integration.wms_scm_sync.sync_status"
+      ]
+    }
+  }
+}

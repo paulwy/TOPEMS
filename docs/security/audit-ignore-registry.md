@@ -9,7 +9,19 @@
 | RUSTSEC-2026-0253 | 2026-10-07 | lru 0.16.4 | unsound（catch_unwind+panic Drop 路径） | 本仓无触发用法，随 async-graphql 滚动消除 | — |
 | RUSTSEC-2026-0387 | 2026-10-28 | crypto-bigint 0.5.5 | Timing（常数时间操作差异） | ES 算法零使用（仅 RS256/HS256/None），见下 | 待 jsonwebtoken 滚动升级 |
 | RUSTSEC-2026-0459 | 2026-11-19 | libsqlite3-sys 0.30.1 | SQLite 未初始化页缓存内存读取（CVE-2026-119375） | sqlite 后端未启用，仅 lock 惰性解析、不编译不链接，见下 | 待 sqlx 改用 libsqlite3-sys >=0.39 |
+| RUSTSEC-2026-0620 | 2026-11-29 | curve25519-dalek 4.1.3 | AVX-512 后端标量乘错误 | 仅 nightly+AVX-512IFMA/VL 触达，本项目 stable 默认 serial/simd；无 patched 版本 | 待 ed25519-dalek 升级 curve25519-dalek 修复版 |
 | RUSTSEC-2026-0543 | 2026-11-26 | chrono 0.4.x | unmaintained（无已知漏洞） | 无 patched 版本；跨 26 服务时间类型迁移需专项，见下 | 完成 jiff/time 迁移 |
+
+## RUSTSEC-2026-0620 详细理由（curve25519-dalek 4.1.3，2026-11-29）
+
+- **引入链**：`jsonwebtoken 10.4.0` → `ed25519-dalek 2.2.0` → `curve25519-dalek 4.1.3`。
+- **公告范围**：RUSTSEC-2026-0620 覆盖 `1.1.0–5.0.0` 全部版本，暂无 patched 版本；
+  `ed25519-dalek 2.2.0` 约束 `curve25519-dalek = "^4"`，无法单独升级到 5.x。
+- **暴露面为空**：仅 AVX-512 后端受影响；4.x 需要 nightly 工具链且运行 CPU 具备
+  `avx512ifma + avx512vl` 才会启用该后端。本项目 CI 与发布均使用 stable，
+  默认走 `serial` / `simd`（AVX2），不触达受影响路径；`x25519` 不受影响。
+- **解除条件**：`ed25519-dalek` 升级到依赖并启用 curve25519-dalek 修复版本后，
+  删除 `.cargo/audit.toml`、`deny.toml` 与本表条目。
 
 ## RUSTSEC-2026-0459 详细理由（libsqlite3-sys 0.30.1，2026-11-19）
 

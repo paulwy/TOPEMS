@@ -229,6 +229,78 @@ impl std::fmt::Display for ModulePermission {
     }
 }
 
+// ===== B391：移动端写操作按路径细分权限码 =====
+//
+// 背景：`:8070` 与单体 BFF 的写门是「非只读方法一律要 mobile:admin」，
+// 导致审批员/设备管理员/普通巡检员要么全是管理员、要么完全不能写。
+// 这里给出唯一的路径→权限码映射，两个写门必须共用（禁止各自复制一份）。
+
+/// 移动端管理伞码：拥有它即通过全部移动端写门（与改造前等价）。
+pub const MOBILE_WRITE_ADMIN: &str = "mobile:admin";
+/// 审批动作：approve / reject / delegate、审批模板与委托的增删改。
+pub const MOBILE_WRITE_APPROVAL: &str = "mobile:approval:write";
+/// 设备与推送：设备注册/改/注销/激活/禁用/测试推送、推送 token/配置/模板/广播。
+pub const MOBILE_WRITE_DEVICE: &str = "mobile:device:manage";
+/// 个人设置：用户设置、应用设置、资料/头像、快捷方式、离线同步策略。
+pub const MOBILE_WRITE_SETTINGS: &str = "mobile:settings:write";
+/// 业务写入兜底：巡检、任务、考勤、扫码、质检、生产、库存、OA、媒体、离线同步。
+pub const MOBILE_WRITE_BUSINESS: &str = "mobile:write";
+
+/// 去掉 `/api/mobile`、`/api/core/mobile/v1` 前缀，得到业务路径。
+pub fn strip_mobile_api_prefix(path: &str) -> &str {
+    let p = path.split('?').next().unwrap_or(path);
+    for prefix in ["/api/core/mobile/v1", "/api/mobile"] {
+        if let Some(rest) = p.strip_prefix(prefix) {
+            return if rest.is_empty() { "/" } else { rest };
+        }
+    }
+    p
+}
+
+/// 移动端写操作所需的权限码（唯一口径）。
+pub fn required_mobile_write_code(raw_path: &str) -> &'static str {
+    let path = strip_mobile_api_prefix(raw_path);
+    let is = |p: &str| path == p || path.starts_with(&format!("{p}/"));
+    if is("/approvals") || is("/approval") || path.starts_with("/approval/") {
+        return MOBILE_WRITE_APPROVAL;
+    }
+    if is("/devices")
+        || is("/device")
+        || is("/push")
+        || path.starts_with("/push/")
+        || path.starts_with("/devices/")
+        || path.starts_with("/device/")
+    {
+        return MOBILE_WRITE_DEVICE;
+    }
+    if is("/user/settings")
+        || is("/app-settings")
+        || is("/user/profile")
+        || is("/user/avatar")
+        || is("/shortcuts")
+        || is("/offline/sync-policy")
+    {
+        return MOBILE_WRITE_SETTINGS;
+    }
+    MOBILE_WRITE_BUSINESS
+}
+
+/// 判定移动端写请求是否放行；返回 `Some(需要码)` 表示拒绝。
+pub fn mobile_write_denial(claims: Option<&Claims>, raw_path: &str) -> Option<&'static str> {
+    let Some(claims) = claims else {
+        return Some(required_mobile_write_code(raw_path));
+    };
+    if claims.is_superuser || claims.has_permission(MOBILE_WRITE_ADMIN) {
+        return None;
+    }
+    let need = required_mobile_write_code(raw_path);
+    if claims.has_permission(need) {
+        None
+    } else {
+        Some(need)
+    }
+}
+
 pub async fn check_module_permission<T>(
     _db: &PgPool,
     claims: &Claims,

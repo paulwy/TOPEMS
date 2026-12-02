@@ -10,7 +10,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
   return { ...actual, useParams: () => ({ id: 'SC001' }) };
 });
 
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   scheduleApi: {
     get: vi.fn().mockResolvedValue({
       success: true,

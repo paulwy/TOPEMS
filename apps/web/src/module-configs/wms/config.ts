@@ -85,9 +85,7 @@ const wmsDashboardRoute: RouteConfigV2<WmsDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/DashboardPage'), 'DashboardPage'),
   module: 'wms',
   code: 'wms-dashboard',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -103,10 +101,8 @@ const warehouseManagementRoute: RouteConfigV2<WarehouseManagementPageProps> = {
   ),
   module: 'wms',
   code: 'wms-warehouses',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
-  titleKey: 'wms.nav.wms-dashboard',
+  title: i18n.t('wms.nav.wms-warehouses'),
+  titleKey: 'wms.nav.wms-warehouses',
   template: 'list',
   group: 'master',
   requiredPermissions: ['wms:warehouse:read'],
@@ -118,9 +114,7 @@ const locationManagementRoute: RouteConfigV2<LocationPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/LocationPage'), 'LocationPage'),
   module: 'wms',
   code: 'wms-locations',
-  get title() {
-    return i18n.t('wms.nav.wms-locations');
-  },
+  title: i18n.t('wms.nav.wms-locations'),
   titleKey: 'wms.nav.wms-locations',
   template: 'tree',
   group: 'master',
@@ -133,9 +127,7 @@ const inboundRoute: RouteConfigV2<InboundPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/InboundPage'), 'InboundPage'),
   module: 'wms',
   code: 'wms-inbound',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'process',
@@ -154,9 +146,7 @@ const wmsInboundDetailRoute: RouteConfigV2<WmsInboundDetailPageProps> = {
   ),
   module: 'wms',
   code: 'wms-inbound-detail',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
@@ -169,9 +159,7 @@ const outboundRoute: RouteConfigV2<OutboundPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/OutboundPage'), 'OutboundPage'),
   module: 'wms',
   code: 'wms-outbound',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'process',
@@ -187,9 +175,7 @@ const wmsOutboundDetailRoute: RouteConfigV2<WmsOutboundDetailPageProps> = {
   ),
   module: 'wms',
   code: 'wms-outbound-detail',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
@@ -202,9 +188,7 @@ const inventoryRoute: RouteConfigV2<InventoryPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/InventoryPage'), 'InventoryPage'),
   module: 'wms',
   code: 'wms-items',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'analytics',
@@ -220,9 +204,7 @@ const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
   ),
   module: 'wms',
   code: 'wms-supplier-management',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'list',
   group: 'master',
@@ -235,9 +217,7 @@ const supplierDetailRoute: RouteConfigV2<SupplierDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/wms/SupplierDetailPage'), 'SupplierDetailPage'),
   module: 'wms',
   code: 'wms-supplier-detail',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'master',
@@ -253,9 +233,7 @@ const wmsStockTakeDetailRoute: RouteConfigV2<WmsStockTakeDetailPageProps> = {
   ),
   module: 'wms',
   code: 'wms-stocktake-detail',
-  get title() {
-    return i18n.t('wms.nav.wms-dashboard');
-  },
+  title: i18n.t('wms.nav.wms-dashboard'),
   titleKey: 'wms.nav.wms-dashboard',
   template: 'detail',
   group: 'business',
@@ -268,9 +246,7 @@ const wmsStocktakeRoute: RouteConfigV2<Record<string, never>> = {
   element: lazyWithRetry(() => import('@/components/wms/WmsStocktakePage'), 'WmsStocktakePage'),
   module: 'wms',
   code: 'wms-stocktake',
-  get title() {
-    return i18n.t('wms.nav.wms-stocktake');
-  },
+  title: i18n.t('wms.nav.wms-stocktake'),
   titleKey: 'wms.nav.wms-stocktake',
   template: 'list',
   group: 'business',
@@ -290,9 +266,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-batches',
-    get title() {
-      return i18n.t('wms.nav.wms-batches');
-    },
+    title: i18n.t('wms.nav.wms-batches'),
     titleKey: 'wms.nav.wms-batches',
     template: 'list',
     group: 'master',
@@ -304,9 +278,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/SerialNumberPage'), 'SerialNumberPage'),
     module: 'wms',
     code: 'wms-serial-number',
-    get title() {
-      return i18n.t('wms.nav.wms-serial-number');
-    },
+    title: i18n.t('wms.nav.wms-serial-number'),
     titleKey: 'wms.nav.wms-serial-number',
     template: 'list',
     group: 'master',
@@ -319,9 +291,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/InboundOrderPage'), 'InboundOrderPage'),
     module: 'wms',
     code: 'wms-inbound-order',
-    get title() {
-      return i18n.t('wms.nav.wms-inbound-order');
-    },
+    title: i18n.t('wms.nav.wms-inbound-order'),
     titleKey: 'wms.nav.wms-inbound-order',
     template: 'list',
     group: 'process',
@@ -334,9 +304,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/OutboundOrderPage'), 'OutboundOrderPage'),
     module: 'wms',
     code: 'wms-outbound-order',
-    get title() {
-      return i18n.t('wms.nav.wms-outbound-order');
-    },
+    title: i18n.t('wms.nav.wms-outbound-order'),
     titleKey: 'wms.nav.wms-outbound-order',
     template: 'list',
     group: 'process',
@@ -348,9 +316,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/TransferPage'), 'TransferPage'),
     module: 'wms',
     code: 'wms-transfer',
-    get title() {
-      return i18n.t('wms.nav.wms-transfer');
-    },
+    title: i18n.t('wms.nav.wms-transfer'),
     titleKey: 'wms.nav.wms-transfer',
     template: 'list',
     group: 'process',
@@ -362,9 +328,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/StockTakePage'), 'StockTakePage'),
     module: 'wms',
     code: 'wms-inventory-check',
-    get title() {
-      return i18n.t('wms.nav.wms-inventory-check');
-    },
+    title: i18n.t('wms.nav.wms-inventory-check'),
     titleKey: 'wms.nav.wms-inventory-check',
     template: 'list',
     group: 'process',
@@ -376,9 +340,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/ReplenishmentPage'), 'ReplenishmentPage'),
     module: 'wms',
     code: 'wms-replenishment',
-    get title() {
-      return i18n.t('wms.nav.wms-replenishment');
-    },
+    title: i18n.t('wms.nav.wms-replenishment'),
     titleKey: 'wms.nav.wms-replenishment',
     template: 'list',
     group: 'process',
@@ -394,9 +356,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-inventory-report',
-    get title() {
-      return i18n.t('wms.nav.wms-inventory-report');
-    },
+    title: i18n.t('wms.nav.wms-inventory-report'),
     titleKey: 'wms.nav.wms-inventory-report',
     template: 'stats',
     group: 'analytics',
@@ -410,9 +370,7 @@ const wmsRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/wms/WmsAreaPage'), 'WmsAreaPage'),
     module: 'wms',
     code: 'wms-area',
-    get title() {
-      return i18n.t('wms.nav.wms-area');
-    },
+    title: i18n.t('wms.nav.wms-area'),
     titleKey: 'wms.nav.wms-area',
     template: 'tree',
     group: 'master',
@@ -427,9 +385,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-location-rule',
-    get title() {
-      return i18n.t('wms.nav.wms-location-rule');
-    },
+    title: i18n.t('wms.nav.wms-location-rule'),
     titleKey: 'wms.nav.wms-location-rule',
     template: 'settings',
     group: 'setting',
@@ -444,9 +400,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-fifo-policy',
-    get title() {
-      return i18n.t('wms.nav.wms-fifo-policy');
-    },
+    title: i18n.t('wms.nav.wms-fifo-policy'),
     titleKey: 'wms.nav.wms-fifo-policy',
     template: 'settings',
     group: 'setting',
@@ -461,9 +415,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-inventory-cycle',
-    get title() {
-      return i18n.t('wms.nav.wms-inventory-cycle');
-    },
+    title: i18n.t('wms.nav.wms-inventory-cycle'),
     titleKey: 'wms.nav.wms-inventory-cycle',
     template: 'settings',
     group: 'setting',
@@ -478,9 +430,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-inventory-threshold',
-    get title() {
-      return i18n.t('wms.nav.wms-inventory-threshold');
-    },
+    title: i18n.t('wms.nav.wms-inventory-threshold'),
     titleKey: 'wms.nav.wms-inventory-threshold',
     template: 'settings',
     group: 'setting',
@@ -495,9 +445,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-turnover',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-turnover');
-    },
+    title: i18n.t('wms.nav.wms-analytics-turnover'),
     titleKey: 'wms.nav.wms-analytics-turnover',
     template: 'stats',
     group: 'analytics',
@@ -512,9 +460,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-pareto',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-pareto');
-    },
+    title: i18n.t('wms.nav.wms-analytics-pareto'),
     titleKey: 'wms.nav.wms-analytics-pareto',
     template: 'stats',
     group: 'analytics',
@@ -529,9 +475,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-flow',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-flow');
-    },
+    title: i18n.t('wms.nav.wms-analytics-flow'),
     titleKey: 'wms.nav.wms-analytics-flow',
     template: 'stats',
     group: 'analytics',
@@ -546,9 +490,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-abc',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-abc');
-    },
+    title: i18n.t('wms.nav.wms-analytics-abc'),
     titleKey: 'wms.nav.wms-analytics-abc',
     template: 'stats',
     group: 'analytics',
@@ -563,9 +505,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-locutil',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-locutil');
-    },
+    title: i18n.t('wms.nav.wms-analytics-locutil'),
     titleKey: 'wms.nav.wms-analytics-locutil',
     template: 'stats',
     group: 'analytics',
@@ -580,9 +520,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-analytics-fulfillment',
-    get title() {
-      return i18n.t('wms.nav.wms-analytics-fulfillment');
-    },
+    title: i18n.t('wms.nav.wms-analytics-fulfillment'),
     titleKey: 'wms.nav.wms-analytics-fulfillment',
     template: 'stats',
     group: 'analytics',
@@ -601,9 +539,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-transfer-detail',
-    get title() {
-      return i18n.t('wms.nav.wms-transfer-detail');
-    },
+    title: i18n.t('wms.nav.wms-transfer-detail'),
     titleKey: 'wms.nav.wms-transfer-detail',
     template: 'detail',
     group: 'business',
@@ -618,9 +554,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-wavepick-detail',
-    get title() {
-      return i18n.t('wms.nav.wms-wavepick-detail');
-    },
+    title: i18n.t('wms.nav.wms-wavepick-detail'),
     titleKey: 'wms.nav.wms-wavepick-detail',
     template: 'detail',
     group: 'business',
@@ -635,9 +569,7 @@ const wmsRoutes: RouteConfigV2[] = [
     ),
     module: 'wms',
     code: 'wms-movement-detail',
-    get title() {
-      return i18n.t('wms.nav.wms-movement-detail');
-    },
+    title: i18n.t('wms.nav.wms-movement-detail'),
     titleKey: 'wms.nav.wms-movement-detail',
     template: 'detail',
     group: 'business',
@@ -648,9 +580,7 @@ const wmsRoutes: RouteConfigV2[] = [
 
 export const wmsModuleConfig: RouteModuleConfig = {
   code: 'wms',
-  get name() {
-    return i18n.t('wms.nav.module_name');
-  },
+  name: i18n.t('wms.nav.module_name'),
   nameKey: 'wms.nav.module_name',
   icon: 'Warehouse',
   path: WMS_PATHS.root,
@@ -658,9 +588,7 @@ export const wmsModuleConfig: RouteModuleConfig = {
   suite: 'supply',
   status: 'online',
   order: 12,
-  get description() {
-    return i18n.t('wms.nav.wms-dashboard_desc');
-  },
+  description: i18n.t('wms.nav.wms-dashboard_desc'),
   permission: 'wms:module:read',
   routes: wmsRoutes,
 };
@@ -668,9 +596,7 @@ export const wmsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const wmsNavConfig: ModuleNavConfig = {
   code: 'wms',
-  get name() {
-    return i18n.t('wms.nav.module_name');
-  },
+  name: i18n.t('wms.nav.module_name'),
   nameKey: 'wms.nav.module_name',
   icon: 'Warehouse',
   path: WMS_PATHS.root,
@@ -679,15 +605,11 @@ export const wmsNavConfig: ModuleNavConfig = {
   suite: 'supply',
   status: 'online',
   order: 12,
-  get description() {
-    return i18n.t('wms.nav.wms-dashboard_desc');
-  },
+  description: i18n.t('wms.nav.wms-dashboard_desc'),
   navItems: [
     {
       code: 'wms-dashboard',
-      get label() {
-        return i18n.t('wms.nav.wms-dashboard');
-      },
+      label: i18n.t('wms.nav.wms-dashboard'),
       labelKey: 'wms.nav.wms-dashboard',
       icon: 'LayoutDashboard',
       path: WMS_PATHS.dashboard,
@@ -695,15 +617,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('wms.nav.wms-dashboard_desc');
-      },
+      description: i18n.t('wms.nav.wms-dashboard_desc'),
     },
     {
       code: 'wms-warehouses',
-      get label() {
-        return i18n.t('wms.nav.wms-warehouses');
-      },
+      label: i18n.t('wms.nav.wms-warehouses'),
       labelKey: 'wms.nav.wms-warehouses',
       icon: 'Warehouse',
       path: WMS_PATHS.warehouseManagement,
@@ -711,15 +629,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('wms.nav.wms-dashboard_desc');
-      },
+      description: i18n.t('wms.nav.wms-dashboard_desc'),
     },
     {
       code: 'wms-locations',
-      get label() {
-        return i18n.t('wms.nav.wms-locations');
-      },
+      label: i18n.t('wms.nav.wms-locations'),
       labelKey: 'wms.nav.wms-locations',
       icon: 'MapPin',
       path: WMS_PATHS.locationManagement,
@@ -727,15 +641,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-warehouses_desc');
-      },
+      description: i18n.t('wms.nav.wms-warehouses_desc'),
     },
     {
       code: 'wms-batches',
-      get label() {
-        return i18n.t('wms.nav.wms-batches');
-      },
+      label: i18n.t('wms.nav.wms-batches'),
       labelKey: 'wms.nav.wms-batches',
       icon: 'Layers',
       path: WMS_PATHS.batchManagement,
@@ -743,15 +653,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-locations_desc');
-      },
+      description: i18n.t('wms.nav.wms-locations_desc'),
     },
     {
       code: 'wms-serial-number',
-      get label() {
-        return i18n.t('wms.nav.wms-serial-number');
-      },
+      label: i18n.t('wms.nav.wms-serial-number'),
       labelKey: 'wms.nav.wms-serial-number',
       icon: 'Hash',
       path: WMS_PATHS.serialNumber,
@@ -759,15 +665,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-batches_desc');
-      },
+      description: i18n.t('wms.nav.wms-batches_desc'),
     },
     {
       code: 'wms-supplier-management',
-      get label() {
-        return i18n.t('wms.nav.wms-supplier-management');
-      },
+      label: i18n.t('wms.nav.wms-supplier-management'),
       labelKey: 'wms.nav.wms-supplier-management',
       icon: 'Building2',
       path: WMS_PATHS.supplierManagement,
@@ -778,15 +680,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       // wms 无独立供应商后端（batches 仅存 supplier_id/name 快照，经 data_sync 消费），
       // 供应商主数据入口侧边栏隐藏（路由/权限保留可直达）。
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-serial-number_desc');
-      },
+      description: i18n.t('wms.nav.wms-serial-number_desc'),
     },
     {
       code: 'wms-inbound',
-      get label() {
-        return i18n.t('wms.nav.wms-inbound');
-      },
+      label: i18n.t('wms.nav.wms-inbound'),
       labelKey: 'wms.nav.wms-inbound',
       icon: 'ArrowDownToLine',
       path: WMS_PATHS.inbound,
@@ -794,15 +692,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('wms.nav.wms-supplier-management_desc');
-      },
+      description: i18n.t('wms.nav.wms-supplier-management_desc'),
     },
     {
       code: 'wms-inbound-order',
-      get label() {
-        return i18n.t('wms.nav.wms-inbound-order');
-      },
+      label: i18n.t('wms.nav.wms-inbound-order'),
       labelKey: 'wms.nav.wms-inbound-order',
       icon: 'FileText',
       path: WMS_PATHS.inboundOrder,
@@ -810,30 +704,22 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-inbound_desc');
-      },
+      description: i18n.t('wms.nav.wms-inbound_desc'),
     },
     {
       code: 'wms-outbound',
-      get label() {
-        return i18n.t('wms.nav.wms-outbound');
-      },
+      label: i18n.t('wms.nav.wms-outbound'),
       labelKey: 'wms.nav.wms-outbound',
       icon: 'ArrowUpFromLine',
       path: WMS_PATHS.outbound,
       permission: 'wms:outbound:read',
       order: 3,
       group: 'process',
-      get description() {
-        return i18n.t('wms.nav.wms-inbound-order_desc');
-      },
+      description: i18n.t('wms.nav.wms-inbound-order_desc'),
     },
     {
       code: 'wms-outbound-order',
-      get label() {
-        return i18n.t('wms.nav.wms-outbound-order');
-      },
+      label: i18n.t('wms.nav.wms-outbound-order'),
       labelKey: 'wms.nav.wms-outbound-order',
       icon: 'FileText',
       path: WMS_PATHS.outboundOrder,
@@ -841,75 +727,55 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-outbound_desc');
-      },
+      description: i18n.t('wms.nav.wms-outbound_desc'),
     },
     {
       code: 'wms-transfer',
-      get label() {
-        return i18n.t('wms.nav.wms-transfer');
-      },
+      label: i18n.t('wms.nav.wms-transfer'),
       labelKey: 'wms.nav.wms-transfer',
       icon: 'ArrowRightLeft',
       path: WMS_PATHS.transfer,
       permission: 'wms:transfer:read',
       order: 5,
       group: 'process',
-      get description() {
-        return i18n.t('wms.nav.wms-outbound-order_desc');
-      },
+      description: i18n.t('wms.nav.wms-outbound-order_desc'),
     },
     {
       code: 'wms-inventory-check',
-      get label() {
-        return i18n.t('wms.nav.wms-inventory-check');
-      },
+      label: i18n.t('wms.nav.wms-inventory-check'),
       labelKey: 'wms.nav.wms-inventory-check',
       icon: 'ClipboardCheck',
       path: WMS_PATHS.stockTake,
       permission: 'wms:inventory_check:read',
       order: 6,
       group: 'process',
-      get description() {
-        return i18n.t('wms.nav.wms-transfer_desc');
-      },
+      description: i18n.t('wms.nav.wms-transfer_desc'),
     },
     {
       code: 'wms-replenishment',
-      get label() {
-        return i18n.t('wms.nav.wms-replenishment');
-      },
+      label: i18n.t('wms.nav.wms-replenishment'),
       labelKey: 'wms.nav.wms-replenishment',
       icon: 'RefreshCw',
       path: WMS_PATHS.replenishment,
       permission: 'wms:replenishment:read',
       order: 7,
       group: 'process',
-      get description() {
-        return i18n.t('wms.nav.wms-inventory-check_desc');
-      },
+      description: i18n.t('wms.nav.wms-inventory-check_desc'),
     },
     {
       code: 'wms-items',
-      get label() {
-        return i18n.t('wms.nav.wms-items');
-      },
+      label: i18n.t('wms.nav.wms-items'),
       labelKey: 'wms.nav.wms-items',
       icon: 'Package',
       path: WMS_PATHS.inventory,
       permission: 'wms:inventory:read',
       order: 1,
       group: 'analytics',
-      get description() {
-        return i18n.t('wms.nav.wms-replenishment_desc');
-      },
+      description: i18n.t('wms.nav.wms-replenishment_desc'),
     },
     {
       code: 'wms-inventory-report',
-      get label() {
-        return i18n.t('wms.nav.wms-inventory-report');
-      },
+      label: i18n.t('wms.nav.wms-inventory-report'),
       labelKey: 'wms.nav.wms-inventory-report',
       icon: 'BarChart3',
       path: WMS_PATHS.inventoryReport,
@@ -918,15 +784,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInSidebar: false,
       showInTabs: true,
-      get description() {
-        return i18n.t('wms.nav.wms-items_desc');
-      },
+      description: i18n.t('wms.nav.wms-items_desc'),
     },
     {
       code: 'wms-analytics-turnover',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-turnover');
-      },
+      label: i18n.t('wms.nav.wms-analytics-turnover'),
       labelKey: 'wms.nav.wms-analytics-turnover',
       icon: 'TrendingUp',
       path: WMS_PATHS.WmsInventoryTurnover,
@@ -934,15 +796,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-inventory-report_desc');
-      },
+      description: i18n.t('wms.nav.wms-inventory-report_desc'),
     },
     {
       code: 'wms-analytics-pareto',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-pareto');
-      },
+      label: i18n.t('wms.nav.wms-analytics-pareto'),
       labelKey: 'wms.nav.wms-analytics-pareto',
       icon: 'BarChart2',
       path: WMS_PATHS.WmsAgePareto,
@@ -950,15 +808,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-turnover_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-turnover_desc'),
     },
     {
       code: 'wms-analytics-flow',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-flow');
-      },
+      label: i18n.t('wms.nav.wms-analytics-flow'),
       labelKey: 'wms.nav.wms-analytics-flow',
       icon: 'AreaChart',
       path: WMS_PATHS.WmsFlowTrend,
@@ -966,15 +820,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 12,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-pareto_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-pareto_desc'),
     },
     {
       code: 'wms-analytics-abc',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-abc');
-      },
+      label: i18n.t('wms.nav.wms-analytics-abc'),
       labelKey: 'wms.nav.wms-analytics-abc',
       icon: 'PieChart',
       path: WMS_PATHS.WmsAbcAnalysis,
@@ -982,15 +832,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 13,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-flow_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-flow_desc'),
     },
     {
       code: 'wms-analytics-locutil',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-locutil');
-      },
+      label: i18n.t('wms.nav.wms-analytics-locutil'),
       labelKey: 'wms.nav.wms-analytics-locutil',
       icon: 'MapPin',
       path: WMS_PATHS.WmsLocationUtil,
@@ -998,15 +844,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 14,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-abc_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-abc_desc'),
     },
     {
       code: 'wms-analytics-fulfillment',
-      get label() {
-        return i18n.t('wms.nav.wms-analytics-fulfillment');
-      },
+      label: i18n.t('wms.nav.wms-analytics-fulfillment'),
       labelKey: 'wms.nav.wms-analytics-fulfillment',
       icon: 'Gauge',
       path: WMS_PATHS.WmsOrderFulfillment,
@@ -1014,15 +856,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 15,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-locutil_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-locutil_desc'),
     },
     {
       code: 'wms-area',
-      get label() {
-        return i18n.t('wms.nav.wms-area');
-      },
+      label: i18n.t('wms.nav.wms-area'),
       labelKey: 'wms.nav.wms-area',
       icon: 'Map',
       path: WMS_PATHS.area,
@@ -1030,15 +868,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-analytics-fulfillment_desc');
-      },
+      description: i18n.t('wms.nav.wms-analytics-fulfillment_desc'),
     },
     {
       code: 'wms-location-rule',
-      get label() {
-        return i18n.t('wms.nav.wms-location-rule');
-      },
+      label: i18n.t('wms.nav.wms-location-rule'),
       labelKey: 'wms.nav.wms-location-rule',
       icon: 'MapPin',
       path: WMS_PATHS.settingLocationRule,
@@ -1046,15 +880,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-area_desc');
-      },
+      description: i18n.t('wms.nav.wms-area_desc'),
     },
     {
       code: 'wms-fifo-policy',
-      get label() {
-        return i18n.t('wms.nav.wms-fifo-policy');
-      },
+      label: i18n.t('wms.nav.wms-fifo-policy'),
       labelKey: 'wms.nav.wms-fifo-policy',
       icon: 'ArrowRightLeft',
       path: WMS_PATHS.settingFifoPolicy,
@@ -1062,15 +892,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-location-rule_desc');
-      },
+      description: i18n.t('wms.nav.wms-location-rule_desc'),
     },
     {
       code: 'wms-inventory-cycle',
-      get label() {
-        return i18n.t('wms.nav.wms-inventory-cycle');
-      },
+      label: i18n.t('wms.nav.wms-inventory-cycle'),
       labelKey: 'wms.nav.wms-inventory-cycle',
       icon: 'ClipboardCheck',
       path: WMS_PATHS.settingInventoryCycle,
@@ -1078,15 +904,11 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-fifo-policy_desc');
-      },
+      description: i18n.t('wms.nav.wms-fifo-policy_desc'),
     },
     {
       code: 'wms-inventory-threshold',
-      get label() {
-        return i18n.t('wms.nav.wms-inventory-threshold');
-      },
+      label: i18n.t('wms.nav.wms-inventory-threshold'),
       labelKey: 'wms.nav.wms-inventory-threshold',
       icon: 'AlertTriangle',
       path: WMS_PATHS.settingInventoryThreshold,
@@ -1094,9 +916,7 @@ export const wmsNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('wms.nav.wms-inventory-cycle_desc');
-      },
+      description: i18n.t('wms.nav.wms-inventory-cycle_desc'),
     },
   ],
 };

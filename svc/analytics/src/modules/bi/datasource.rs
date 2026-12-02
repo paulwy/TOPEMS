@@ -380,6 +380,19 @@ pub async fn create_datasource(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    // `status` 来自外部入参，`bi.analytics_datasources.status` 有 `ck_analytics_datasources_status_sc`
+    // 约束（active/inactive/error = 前端 DATA_SOURCE_STATUS_CONFIG 三项 + 探测结果）。
+    // 不先挡会一路撞约束、接口 500；这里按参数错误返回 400。
+    if let Some(raw) = req.status.as_deref() {
+        let sv = topems_shared_core::validation::Validator::one_of(
+            Some(raw),
+            &["active", "inactive", "error"],
+            "status",
+        );
+        if let Some(err) = sv.get_errors().first() {
+            return Json(topems_shared_core::response::error_value(400, &err.message));
+        }
+    }
     let status = req.status.unwrap_or_else(|| "inactive".to_string());
     let is_enabled = req.is_enabled.unwrap_or(true);
 

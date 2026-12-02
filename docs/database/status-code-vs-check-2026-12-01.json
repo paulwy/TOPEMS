@@ -1,0 +1,2461 @@
+{
+  "constraints": [
+    {
+      "schema": "ai",
+      "table": "ai_models",
+      "column": "status",
+      "constraint": "ai_models_status_check",
+      "values": [
+        "active",
+        "inactive",
+        "maintenance"
+      ]
+    },
+    {
+      "schema": "analytics",
+      "table": "report_execution_records",
+      "column": "status",
+      "constraint": "ck_report_execution_records_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "completed",
+        "failed",
+        "inactive",
+        "running"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
+      "constraint": "ck_analytics_comparison_analyses_status_sc",
+      "values": [
+        "completed",
+        "draft",
+        "failed",
+        "running"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_datasets",
+      "column": "status",
+      "constraint": "ck_analytics_datasets_status_sc",
+      "values": [
+        "archived",
+        "draft",
+        "published"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_datasources",
+      "column": "status",
+      "constraint": "ck_analytics_datasources_status_sc",
+      "values": [
+        "active",
+        "error",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "report_schedules",
+      "column": "status",
+      "constraint": "ck_report_schedules_status_sc",
+      "values": [
+        "active",
+        "completed",
+        "failed",
+        "paused"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "reports",
+      "column": "status",
+      "constraint": "ck_reports_status_sc",
+      "values": [
+        "archived",
+        "cancelled",
+        "draft",
+        "pending",
+        "published",
+        "scheduled"
+      ]
+    },
+    {
+      "schema": "communication",
+      "table": "core_notification_deliveries",
+      "column": "status",
+      "constraint": "ck_core_notification_deliveries_status_sc",
+      "values": [
+        "failed",
+        "pending"
+      ]
+    },
+    {
+      "schema": "communication",
+      "table": "core_notification_subscriptions",
+      "column": "status",
+      "constraint": "ck_core_notification_subscriptions_status_sc",
+      "values": [
+        "active",
+        "paused"
+      ]
+    },
+    {
+      "schema": "core",
+      "table": "knowledge_bases",
+      "column": "status",
+      "constraint": "ck_knowledge_bases_status_sc",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "core",
+      "table": "knowledge_documents",
+      "column": "status",
+      "constraint": "ck_knowledge_documents_status_sc",
+      "values": [
+        "failed",
+        "pending",
+        "processing",
+        "ready"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "audit_logs",
+      "column": "status",
+      "constraint": "ck_audit_logs_status_standard",
+      "values": [
+        "error",
+        "failed",
+        "not_found",
+        "pending",
+        "success",
+        "unknown"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "billing_records",
+      "column": "status",
+      "constraint": "ck_billing_records_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "paid",
+        "pending"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "contacts",
+      "column": "status",
+      "constraint": "ck_contacts_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "approved",
+        "archived",
+        "cancelled",
+        "completed",
+        "error",
+        "failed",
+        "inactive",
+        "not_found",
+        "paid",
+        "pending",
+        "processing",
+        "rejected",
+        "success",
+        "unknown"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "crm_master_data_refs",
+      "column": "status",
+      "constraint": "ck_crm_master_data_refs_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "approved",
+        "archived",
+        "cancelled",
+        "completed",
+        "error",
+        "failed",
+        "inactive",
+        "not_found",
+        "paid",
+        "pending",
+        "processing",
+        "rejected",
+        "success",
+        "unknown"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "customer_finance",
+      "column": "status",
+      "constraint": "ck_customer_finance_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "approved",
+        "archived",
+        "cancelled",
+        "completed",
+        "error",
+        "failed",
+        "inactive",
+        "not_found",
+        "paid",
+        "pending",
+        "processing",
+        "rejected",
+        "success",
+        "unknown"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "customers",
+      "column": "status",
+      "constraint": "ck_customers_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "approved",
+        "archived",
+        "cancelled",
+        "completed",
+        "error",
+        "failed",
+        "inactive",
+        "not_found",
+        "paid",
+        "pending",
+        "processing",
+        "rejected",
+        "success",
+        "unknown"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "returns",
+      "column": "status",
+      "constraint": "ck_returns_status_standard",
+      "values": [
+        "accepted",
+        "approved",
+        "cancelled",
+        "completed",
+        "pending",
+        "processing",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "health_records",
+      "column": "status",
+      "constraint": "ck_health_records_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "pending"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_disease_cases",
+      "column": "status",
+      "constraint": "ck_qa_ehs_disease_cases_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "suspected"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_env_monitor_types",
+      "column": "status",
+      "constraint": "qa_ehs_env_monitor_types_status_chk",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_env_regulation_categories",
+      "column": "status",
+      "constraint": "qa_ehs_env_regulation_categories_status_chk",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_environmental_regulations",
+      "column": "status",
+      "constraint": "ck_qa_ehs_environmental_regulations_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "draft",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_material_categories",
+      "column": "status",
+      "constraint": "qa_ehs_material_categories_status_chk",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "qa_ehs_plan_categories",
+      "column": "status",
+      "constraint": "qa_ehs_plan_categories_status_chk",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "safety_hazards",
+      "column": "status",
+      "constraint": "ck_safety_hazards_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "completed",
+        "draft",
+        "failed",
+        "inactive",
+        "ongoing",
+        "pending",
+        "suspected"
+      ]
+    },
+    {
+      "schema": "ehs",
+      "table": "training_records",
+      "column": "status",
+      "constraint": "ck_training_records_status",
+      "values": [
+        "completed",
+        "failed",
+        "ongoing"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "asset_categories",
+      "column": "status",
+      "constraint": "ck_asset_categories_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "archived",
+        "destroyed",
+        "inactive",
+        "pending",
+        "pending_destruction",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "elimination_candidates",
+      "column": "status",
+      "constraint": "ck_elimination_candidates_status",
+      "values": [
+        "accepted",
+        "pending",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "erp_master_data_refs",
+      "column": "status",
+      "constraint": "ck_erp_master_data_refs_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "destroyed",
+        "inactive",
+        "pending_destruction"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "inventory",
+      "column": "status",
+      "constraint": "ck_inventory_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "archived",
+        "destroyed",
+        "inactive",
+        "pending",
+        "pending_destruction",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "materials",
+      "column": "status",
+      "constraint": "ck_materials_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "archived",
+        "destroyed",
+        "inactive",
+        "pending",
+        "pending_destruction",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "suppliers",
+      "column": "status",
+      "constraint": "ck_suppliers_status_sc",
+      "values": [
+        "accepted",
+        "active",
+        "archived",
+        "destroyed",
+        "inactive",
+        "pending",
+        "pending_destruction",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "budgets",
+      "column": "status",
+      "constraint": "ck_budgets_status_lifecycle_standard",
+      "values": [
+        "active",
+        "archived",
+        "exhausted",
+        "frozen",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "core_finance_accounts",
+      "column": "status",
+      "constraint": "ck_core_finance_accounts_status_sc",
+      "values": [
+        "acknowledged",
+        "active",
+        "approved",
+        "archived",
+        "cancelled",
+        "completed",
+        "draft",
+        "exhausted",
+        "failed",
+        "frozen",
+        "inactive",
+        "issued",
+        "overdue",
+        "paid",
+        "pending",
+        "processing",
+        "rejected",
+        "resolved",
+        "rolled_back",
+        "submitted",
+        "written_off"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_collection_records",
+      "column": "status",
+      "constraint": "ck_erp_collection_records_status_sc",
+      "values": [
+        "confirmed",
+        "pending",
+        "written_off"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_payment_records",
+      "column": "status",
+      "constraint": "ck_erp_payment_records_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "written_off"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "expenses",
+      "column": "status",
+      "constraint": "ck_expenses_status_standard",
+      "values": [
+        "approved",
+        "draft",
+        "paid",
+        "rejected",
+        "submitted"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_u8_import_records",
+      "column": "status",
+      "constraint": "ck_finance_u8_import_records_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "completed",
+        "failed",
+        "inactive",
+        "processing",
+        "rolled_back"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_v60_alerts",
+      "column": "status",
+      "constraint": "ck_finance_v60_alerts_status_standard",
+      "values": [
+        "acknowledged",
+        "active",
+        "archived",
+        "draft",
+        "inactive",
+        "pending",
+        "resolved"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "constraint": "ck_financial_reports_status_sc",
+      "values": [
+        "approved",
+        "draft",
+        "locked",
+        "pending",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "reconciliation_snapshots",
+      "column": "status",
+      "constraint": "ck_reconciliation_snapshots_status_standard",
+      "values": [
+        "active",
+        "approved",
+        "archived",
+        "draft",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "sales_invoices",
+      "column": "status",
+      "constraint": "sales_invoices_status_check",
+      "values": [
+        "cancelled",
+        "draft",
+        "issued",
+        "overdue",
+        "paid"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "settlement_snapshots",
+      "column": "status",
+      "constraint": "ck_settlement_snapshots_status_standard",
+      "values": [
+        "active",
+        "approved",
+        "archived",
+        "draft",
+        "inactive",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "gis",
+      "table": "devices",
+      "column": "status",
+      "constraint": "ck_devices_status_sc",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "gis",
+      "table": "locations",
+      "column": "status",
+      "constraint": "ck_locations_status_sc",
+      "values": [
+        "available",
+        "full",
+        "inactive",
+        "partial"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "companies",
+      "column": "status",
+      "constraint": "ck_companies_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "expired",
+        "inactive",
+        "pending",
+        "planned",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "departments",
+      "column": "status",
+      "constraint": "ck_departments_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "expired",
+        "inactive",
+        "pending",
+        "planned",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "employees",
+      "column": "status",
+      "constraint": "ck_employees_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "expired",
+        "inactive",
+        "pending",
+        "planned",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "initialization_status",
+      "column": "status",
+      "constraint": "ck_initialization_status_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "expired",
+        "inactive",
+        "pending",
+        "planned",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "positions",
+      "column": "status",
+      "constraint": "ck_positions_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "expired",
+        "inactive",
+        "pending",
+        "planned",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "training_records",
+      "column": "status",
+      "constraint": "ck_training_records_status",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "completed",
+        "inactive",
+        "planned"
+      ]
+    },
+    {
+      "schema": "iam",
+      "table": "roles",
+      "column": "status",
+      "constraint": "ck_roles_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "pending"
+      ]
+    },
+    {
+      "schema": "iam",
+      "table": "users",
+      "column": "status",
+      "constraint": "ck_users_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "pending"
+      ]
+    },
+    {
+      "schema": "integration",
+      "table": "integration_sync_logs",
+      "column": "status",
+      "constraint": "ck_integration_sync_logs_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "failed",
+        "inactive",
+        "pending",
+        "success",
+        "triggered"
+      ]
+    },
+    {
+      "schema": "integration",
+      "table": "mes_erp_sync_logs",
+      "column": "status",
+      "constraint": "ck_mes_erp_sync_logs_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "failed",
+        "inactive",
+        "pending",
+        "success"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "_deprecated_inspection_records_20261130",
+      "column": "status",
+      "constraint": "ck_inspection_records_status_sc",
+      "values": [
+        "completed",
+        "needs_repair"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lab_reagents",
+      "column": "status",
+      "constraint": "ck_qa_lab_reagents_status_sc",
+      "values": [
+        "depleted",
+        "disabled",
+        "expired",
+        "low_stock",
+        "normal"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_audit_logs",
+      "column": "status",
+      "constraint": "ck_qa_lims_audit_logs_status_sc",
+      "values": [
+        "failure",
+        "success"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_method_categories",
+      "column": "status",
+      "constraint": "ck_qa_lims_method_categories_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "constraint": "ck_qa_lims_pt_plans_status_sc",
+      "values": [
+        "evaluated",
+        "planning",
+        "sample_received",
+        "testing"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_rfid_tags",
+      "column": "status",
+      "constraint": "ck_qa_lims_rfid_tags_status_sc",
+      "values": [
+        "assigned",
+        "unused"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_test_methods",
+      "column": "status",
+      "constraint": "ck_qa_lims_test_methods_status_sc",
+      "values": [
+        "archived",
+        "draft",
+        "published"
+      ]
+    },
+    {
+      "schema": "master_data",
+      "table": "mdm_subscriptions",
+      "column": "status",
+      "constraint": "ck_mdm_subscriptions_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "master_data",
+      "table": "mdm_supplier_categories",
+      "column": "status",
+      "constraint": "ck_mdm_supplier_categories_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "master_data",
+      "table": "mdm_suppliers",
+      "column": "status",
+      "constraint": "ck_mdm_suppliers_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "master_data",
+      "table": "uoms",
+      "column": "status",
+      "constraint": "ck_uoms_status_sc",
+      "values": [
+        "active",
+        "archived",
+        "cancelled",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_orders",
+      "column": "status",
+      "constraint": "ck_production_orders_status_sc",
+      "values": [
+        "cancelled",
+        "completed",
+        "in_progress",
+        "paused",
+        "pending",
+        "released",
+        "running",
+        "scheduled",
+        "transferred"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "constraint": "ck_mes_production_schedules_status_standard",
+      "values": [
+        "cancelled",
+        "completed",
+        "pending",
+        "released",
+        "running",
+        "scheduled"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "quality_inspections",
+      "column": "status",
+      "constraint": "ck_quality_inspections_status_sc",
+      "values": [
+        "concession_received",
+        "failed",
+        "inspecting",
+        "passed",
+        "pending",
+        "rework",
+        "scrapped"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "wips",
+      "column": "status",
+      "constraint": "ck_mes_wips_status_standard",
+      "values": [
+        "completed",
+        "in_progress",
+        "pending",
+        "transferred"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "constraint": "ck_mes_work_orders_status_standard",
+      "values": [
+        "cancelled",
+        "completed",
+        "in_progress",
+        "paused",
+        "pending"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_stations",
+      "column": "status",
+      "constraint": "chk_work_stations_status",
+      "values": [
+        "active",
+        "available",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "approval_delegations",
+      "column": "status",
+      "constraint": "approval_delegations_status_check",
+      "values": [
+        "active",
+        "expired",
+        "revoked"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "mobile_push_notifications",
+      "column": "status",
+      "constraint": "ck_mobile_push_notifications_status_sc",
+      "values": [
+        "active",
+        "cancelled",
+        "completed",
+        "expired",
+        "failed",
+        "in_progress",
+        "on_hold",
+        "pending",
+        "revoked",
+        "sent"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "mobile_tasks",
+      "column": "status",
+      "constraint": "ck_mobile_tasks_status_standard",
+      "values": [
+        "cancelled",
+        "completed",
+        "in_progress",
+        "on_hold",
+        "pending"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "push_notifications",
+      "column": "status",
+      "constraint": "ck_push_notifications_status_standard",
+      "values": [
+        "cancelled",
+        "failed",
+        "pending",
+        "sent"
+      ]
+    },
+    {
+      "schema": "pdm",
+      "table": "pdm_master_data_refs",
+      "column": "status",
+      "constraint": "ck_pdm_master_data_refs_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "approvals",
+      "column": "status",
+      "constraint": "ck_approvals_status_sc",
+      "values": [
+        "approved",
+        "cancelled",
+        "pending",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_dict_items",
+      "column": "status",
+      "constraint": "ck_core_dict_items_status_sc",
+      "values": [
+        "active",
+        "deployed",
+        "draft",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_dict_types",
+      "column": "status",
+      "constraint": "ck_core_dict_types_status_sc",
+      "values": [
+        "active",
+        "deployed",
+        "draft",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menu_groups",
+      "column": "status",
+      "constraint": "ck_core_menu_groups_status_sc",
+      "values": [
+        "active",
+        "deployed",
+        "draft",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menus",
+      "column": "status",
+      "constraint": "ck_core_menus_status_sc",
+      "values": [
+        "active",
+        "deployed",
+        "draft",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenant_users",
+      "column": "status",
+      "constraint": "ck_core_tenant_users_status_sc",
+      "values": [
+        "active",
+        "deployed",
+        "draft",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenants",
+      "column": "status",
+      "constraint": "ck_core_tenants_status_sc",
+      "values": [
+        "active",
+        "deleted",
+        "suspended",
+        "trial"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_alert_messages",
+      "column": "status",
+      "constraint": "ck_qa_alert_messages_status_standard",
+      "values": [
+        "acknowledged",
+        "active",
+        "archived",
+        "inactive",
+        "open",
+        "pending"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_approvals",
+      "column": "status",
+      "constraint": "ck_qa_apqp_approvals_status_standard",
+      "values": [
+        "approved",
+        "pending",
+        "rejected"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_phases",
+      "column": "status",
+      "constraint": "ck_qa_apqp_phases_status_standard",
+      "values": [
+        "completed",
+        "in_progress",
+        "pending"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_projects",
+      "column": "status",
+      "constraint": "ck_qa_apqp_projects_status_standard",
+      "values": [
+        "cancelled",
+        "completed",
+        "in_design",
+        "in_pilot",
+        "in_production",
+        "planning"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_tasks",
+      "column": "status",
+      "constraint": "ck_qa_apqp_tasks_status_standard",
+      "values": [
+        "completed",
+        "in_progress",
+        "pending"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_audit_tasks",
+      "column": "status",
+      "constraint": "ck_qa_audit_tasks_status_standard",
+      "values": [
+        "completed",
+        "in_progress",
+        "pending"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_corrective_actions",
+      "column": "status",
+      "constraint": "ck_qa_corrective_actions_status_standard",
+      "values": [
+        "cancelled",
+        "completed",
+        "in_progress",
+        "pending",
+        "verified"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "constraint": "ck_qa_eightd_reports_status_standard",
+      "values": [
+        "cancelled",
+        "closed",
+        "containment",
+        "in_progress",
+        "initiated",
+        "permanent_action",
+        "root_cause",
+        "verified"
+      ]
+    },
+    {
+      "schema": "rd",
+      "table": "bugs",
+      "column": "status",
+      "constraint": "ck_bugs_status_sc",
+      "values": [
+        "closed",
+        "in_progress",
+        "open",
+        "resolved"
+      ]
+    },
+    {
+      "schema": "rd",
+      "table": "builds",
+      "column": "status",
+      "constraint": "ck_builds_status_sc",
+      "values": [
+        "failed",
+        "pending",
+        "running",
+        "success"
+      ]
+    },
+    {
+      "schema": "rs",
+      "table": "change_requests",
+      "column": "status",
+      "constraint": "ck_change_requests_status_standard",
+      "values": [
+        "approved",
+        "closed",
+        "rejected",
+        "submitted",
+        "under_review"
+      ]
+    },
+    {
+      "schema": "rs",
+      "table": "experiments",
+      "column": "status",
+      "constraint": "ck_experiments_status_standard",
+      "values": [
+        "completed",
+        "failed",
+        "in_progress",
+        "paused",
+        "planned"
+      ]
+    },
+    {
+      "schema": "rs",
+      "table": "formulas",
+      "column": "status",
+      "constraint": "ck_formulas_status_standard",
+      "values": [
+        "approved",
+        "archived",
+        "draft",
+        "testing"
+      ]
+    },
+    {
+      "schema": "rs",
+      "table": "project_members",
+      "column": "status",
+      "constraint": "ck_project_members_status_standard",
+      "values": [
+        "active",
+        "inactive"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "mrp_plans",
+      "column": "status",
+      "constraint": "mrp_plans_status_ck",
+      "values": [
+        "calculated",
+        "cancelled",
+        "draft"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "price_comparisons",
+      "column": "status",
+      "constraint": "ck_scm_price_comparisons_status",
+      "values": [
+        "approved",
+        "draft"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "purchase_inquiry_suppliers",
+      "column": "status",
+      "constraint": "ck_purchase_inquiry_suppliers_status",
+      "values": [
+        "declined",
+        "invited",
+        "quoted"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "inquiries",
+      "column": "status",
+      "constraint": "ck_inquiries_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "awarded",
+        "cancelled",
+        "closed",
+        "draft",
+        "in_progress",
+        "inactive",
+        "published"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "suppliers",
+      "column": "status",
+      "constraint": "ck_suppliers_status_sc",
+      "values": [
+        "active",
+        "approved",
+        "blacklisted",
+        "pending",
+        "pending_approval",
+        "rejected",
+        "suspended",
+        "terminated"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_carriers",
+      "column": "status",
+      "constraint": "ck_tms_carriers_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "blacklisted",
+        "inactive",
+        "pending_review",
+        "rejected",
+        "suspended"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_drivers",
+      "column": "status",
+      "constraint": "ck_tms_drivers_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "suspended"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_vehicles",
+      "column": "status",
+      "constraint": "ck_tms_vehicles_status_standard",
+      "values": [
+        "active",
+        "archived",
+        "inactive",
+        "maintenance"
+      ]
+    },
+    {
+      "schema": "wms",
+      "table": "purchase_order_snapshots",
+      "column": "status",
+      "constraint": "ck_purchase_order_snapshots_status_standard",
+      "values": [
+        "active",
+        "approved",
+        "archived",
+        "inactive",
+        "pending"
+      ]
+    }
+  ],
+  "violations": [],
+  "ok": [
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/analytics/src/modules/bi/comparison_analysis.rs:858"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/analytics/src/modules/bi/comparison_analysis.rs:406"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
+      "value": "failed",
+      "sites": [
+        "svc/analytics/src/modules/bi/comparison_analysis.rs:838"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_comparison_analyses",
+      "column": "status",
+      "value": "running",
+      "sites": [
+        "svc/analytics/src/modules/bi/comparison_analysis.rs:773"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_datasets",
+      "column": "status",
+      "value": "published",
+      "sites": [
+        "svc/analytics/src/modules/bi/dataset.rs:598"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "analytics_datasources",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/analytics/src/modules/bi/datasource.rs:1065"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "report_schedules",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/analytics/src/modules/report/schedule.rs:676"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "reports",
+      "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/analytics/tests/integration_tests.rs:101"
+      ]
+    },
+    {
+      "schema": "bi",
+      "table": "reports",
+      "column": "status",
+      "value": "published",
+      "sites": [
+        "svc/analytics/tests/integration_tests.rs:115",
+        "svc/analytics/tests/integration_tests.rs:137"
+      ]
+    },
+    {
+      "schema": "communication",
+      "table": "core_notification_deliveries",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/communication/src/notification.rs:6078",
+        "svc/communication/src/notification.rs:6437"
+      ]
+    },
+    {
+      "schema": "communication",
+      "table": "core_notification_subscriptions",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/communication/src/notification.rs:5441"
+      ]
+    },
+    {
+      "schema": "communication",
+      "table": "core_notification_subscriptions",
+      "column": "status",
+      "value": "paused",
+      "sites": [
+        "svc/communication/src/notification.rs:5369"
+      ]
+    },
+    {
+      "schema": "core",
+      "table": "knowledge_bases",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/ai/src/modules/ai_knowledge/service.rs:136"
+      ]
+    },
+    {
+      "schema": "crm",
+      "table": "customers",
+      "column": "status",
+      "value": "inactive",
+      "sites": [
+        "svc/crm/tests/integration_tests.rs:261"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "elimination_candidates",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/erp/src/modules/consolidation/elimination_flow.rs:424"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "erp_master_data_refs",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/erp/src/modules/master_data_lifecycle.rs:254",
+        "svc/erp/src/modules/master_data_lifecycle.rs:473"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "erp_master_data_refs",
+      "column": "status",
+      "value": "archived",
+      "sites": [
+        "svc/erp/src/modules/master_data_lifecycle.rs:144"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "erp_master_data_refs",
+      "column": "status",
+      "value": "destroyed",
+      "sites": [
+        "svc/erp/src/modules/master_data_lifecycle.rs:600"
+      ]
+    },
+    {
+      "schema": "erp",
+      "table": "erp_master_data_refs",
+      "column": "status",
+      "value": "pending_destruction",
+      "sites": [
+        "svc/erp/src/modules/master_data_lifecycle.rs:364"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_collection_records",
+      "column": "status",
+      "value": "confirmed",
+      "sites": [
+        "svc/finance/src/modules/sales_invoice.rs:1309",
+        "svc/finance/src/modules/sales_invoice.rs:1480"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_collection_records",
+      "column": "status",
+      "value": "written_off",
+      "sites": [
+        "svc/finance/src/services/finance/collection.rs:438"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "erp_payment_records",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/services/finance/payment_record.rs:220"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_u8_import_records",
+      "column": "status",
+      "value": "processing",
+      "sites": [
+        "svc/finance/src/services/finance/u8_import.rs:93"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_u8_import_records",
+      "column": "status",
+      "value": "rolled_back",
+      "sites": [
+        "svc/finance/src/services/finance/u8_import.rs:295"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_v60_alerts",
+      "column": "status",
+      "value": "acknowledged",
+      "sites": [
+        "svc/finance/src/modules/decision_v60.rs:1095"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_v60_alerts",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/modules/decision_v60.rs:992"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "finance_v60_alerts",
+      "column": "status",
+      "value": "resolved",
+      "sites": [
+        "svc/finance/src/modules/decision_v60.rs:1141"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "value": "approved",
+      "sites": [
+        "svc/finance/src/modules/financial_reports.rs:2880",
+        "svc/finance/src/modules/financial_reports.rs:3060"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/finance/src/modules/financial_reports.rs:1966",
+        "svc/finance/src/modules/financial_reports.rs:1970"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "value": "locked",
+      "sites": [
+        "svc/finance/src/modules/financial_reports.rs:3001"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/finance/src/modules/financial_reports.rs:2821"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "financial_reports",
+      "column": "status",
+      "value": "rejected",
+      "sites": [
+        "svc/finance/src/modules/financial_reports.rs:2941"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "sales_invoices",
+      "column": "status",
+      "value": "cancelled",
+      "sites": [
+        "svc/finance/src/modules/sales_invoice.rs:805",
+        "svc/finance/src/modules/sales_invoice.rs:885",
+        "svc/finance/src/modules/sales_invoice.rs:907"
+      ]
+    },
+    {
+      "schema": "finance",
+      "table": "sales_invoices",
+      "column": "status",
+      "value": "issued",
+      "sites": [
+        "svc/finance/src/modules/sales_invoice.rs:749"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "companies",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/finance/src/event_handlers/mod.rs:1426",
+        "svc/finance/src/event_handlers/mod.rs:1556",
+        "svc/hrm/src/modules/company.rs:175",
+        "svc/hrm/src/modules/setup.rs:506",
+        "svc/unified-core/src/modules/tenant/handlers.rs:482"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "departments",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/department.rs:310",
+        "svc/hrm/src/modules/setup.rs:821"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "employees",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/setup.rs:1449",
+        "svc/hrm/src/services/employee_service.rs:237"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "initialization_status",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/hrm/src/modules/setup.rs:206"
+      ]
+    },
+    {
+      "schema": "hrm",
+      "table": "positions",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/hrm/src/modules/position.rs:240",
+        "svc/hrm/src/modules/setup.rs:1076"
+      ]
+    },
+    {
+      "schema": "iam",
+      "table": "users",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/iam/user/crud.rs:468",
+        "svc/unified-core/src/modules/iam/user/status.rs:232",
+        "svc/unified-core/src/modules/tenant/handlers.rs:399",
+        "svc/unified-core/tests/p1_company_scopes_migration_tests.rs:108",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:167",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:222",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:252"
+      ]
+    },
+    {
+      "schema": "iam",
+      "table": "users",
+      "column": "status",
+      "value": "inactive",
+      "sites": [
+        "svc/unified-core/src/modules/iam/user/status.rs:98"
+      ]
+    },
+    {
+      "schema": "iam",
+      "table": "users",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/unified-core/src/modules/iam/auth.rs:780"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lab_reagents",
+      "column": "status",
+      "value": "normal",
+      "sites": [
+        "svc/lims/src/modules/reagent.rs:384"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "value": "evaluated",
+      "sites": [
+        "svc/lims/src/modules/proficiency_testing.rs:1420"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "value": "planning",
+      "sites": [
+        "svc/lims/src/modules/proficiency_testing.rs:496"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "value": "sample_received",
+      "sites": [
+        "svc/lims/src/modules/proficiency_testing.rs:919"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "value": "testing",
+      "sites": [
+        "svc/lims/src/modules/proficiency_testing.rs:1169"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_rfid_tags",
+      "column": "status",
+      "value": "assigned",
+      "sites": [
+        "svc/lims/src/modules/sample_barcode.rs:1257"
+      ]
+    },
+    {
+      "schema": "lims",
+      "table": "qa_lims_rfid_tags",
+      "column": "status",
+      "value": "unused",
+      "sites": [
+        "svc/lims/src/modules/sample_barcode.rs:1158",
+        "svc/lims/src/modules/sample_barcode.rs:1339"
+      ]
+    },
+    {
+      "schema": "master_data",
+      "table": "mdm_subscriptions",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/master-data/src/modules/commercial_v55.rs:999"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_orders",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/src/event_handlers.rs:124",
+        "svc/mes/src/modules/production_order.rs:557",
+        "svc/mes/src/modules/production_order.rs:746"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1359"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/src/modules/production_scheduling.rs:594"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "value": "released",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1354"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "production_schedules",
+      "column": "status",
+      "value": "scheduled",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1339"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "quality_inspections",
+      "column": "status",
+      "value": "passed",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1396"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "quality_inspections",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1381"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "wips",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1272"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "wips",
+      "column": "status",
+      "value": "in_progress",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1252",
+        "svc/mes/tests/integration_tests.rs:1824"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "wips",
+      "column": "status",
+      "value": "transferred",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:1267"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:851",
+        "svc/mes/tests/integration_tests.rs:968"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "value": "in_progress",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:845",
+        "svc/mes/tests/integration_tests.rs:928",
+        "svc/mes/tests/integration_tests.rs:954"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "value": "paused",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:939"
+      ]
+    },
+    {
+      "schema": "mes",
+      "table": "work_orders",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mes/tests/integration_tests.rs:829",
+        "svc/mes/tests/integration_tests.rs:924"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "approval_delegations",
+      "column": "status",
+      "value": "expired",
+      "sites": [
+        "svc/mobile/src/modules/approval_enhanced.rs:795"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "approval_delegations",
+      "column": "status",
+      "value": "revoked",
+      "sites": [
+        "svc/mobile/src/modules/approval_enhanced.rs:1223"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "mobile_tasks",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/mobile/src/modules/task.rs:988"
+      ]
+    },
+    {
+      "schema": "mobile",
+      "table": "mobile_tasks",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/mobile/src/modules/task.rs:1057"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_dict_items",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/master-data/src/modules/dict/handlers.rs:787",
+        "svc/master-data/src/modules/dict/handlers.rs:988"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_dict_types",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/master-data/src/modules/dict/handlers.rs:349"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menu_groups",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/menu/handlers.rs:221"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_menus",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/menu/handlers.rs:678"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenant_users",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/iam/user/crud.rs:485",
+        "svc/unified-core/src/modules/tenant/handlers.rs:415",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:190",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:236",
+        "svc/unified-core/tests/tenant_admin_scope_test.rs:266"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenants",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/unified-core/src/modules/tenant/handlers.rs:867"
+      ]
+    },
+    {
+      "schema": "public",
+      "table": "core_tenants",
+      "column": "status",
+      "value": "suspended",
+      "sites": [
+        "svc/unified-core/src/modules/tenant/handlers.rs:918"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_alert_messages",
+      "column": "status",
+      "value": "acknowledged",
+      "sites": [
+        "svc/qms/src/modules/quality_dashboard.rs:878"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_alert_messages",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/qms/src/modules/quality_dashboard.rs:817"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_phases",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:220",
+        "svc/qms/src/modules/apqp.rs:667"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_projects",
+      "column": "status",
+      "value": "planning",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:163"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_apqp_tasks",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/apqp.rs:1098"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_audit_tasks",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/qms/src/modules/audit.rs:685"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_corrective_actions",
+      "column": "status",
+      "value": "completed",
+      "sites": [
+        "svc/qms/src/modules/corrective_action.rs:532"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_corrective_actions",
+      "column": "status",
+      "value": "pending",
+      "sites": [
+        "svc/qms/src/modules/corrective_action.rs:212"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "closed",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:1094"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "containment",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:644"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "in_progress",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:553"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "initiated",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:256"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "permanent_action",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:824"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "root_cause",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:734"
+      ]
+    },
+    {
+      "schema": "qms",
+      "table": "qa_eightd_reports",
+      "column": "status",
+      "value": "verified",
+      "sites": [
+        "svc/qms/src/modules/eight_d.rs:1004",
+        "svc/qms/src/modules/eight_d.rs:914"
+      ]
+    },
+    {
+      "schema": "rs",
+      "table": "experiments",
+      "column": "status",
+      "value": "planned",
+      "sites": [
+        "svc/rd/tests/integration_tests.rs:449"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "mrp_plans",
+      "column": "status",
+      "value": "calculated",
+      "sites": [
+        "svc/scm/src/modules/mrp_plan.rs:809"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "mrp_plans",
+      "column": "status",
+      "value": "cancelled",
+      "sites": [
+        "svc/scm/src/modules/mrp_plan.rs:911"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "price_comparisons",
+      "column": "status",
+      "value": "approved",
+      "sites": [
+        "svc/scm/src/modules/price_comparison.rs:1786"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "purchase_inquiry_suppliers",
+      "column": "status",
+      "value": "declined",
+      "sites": [
+        "svc/scm/src/modules/inquiry_award.rs:562"
+      ]
+    },
+    {
+      "schema": "scm",
+      "table": "purchase_inquiry_suppliers",
+      "column": "status",
+      "value": "quoted",
+      "sites": [
+        "svc/scm/src/modules/inquiry_award.rs:548"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "inquiries",
+      "column": "status",
+      "value": "draft",
+      "sites": [
+        "svc/srm/src/event_handlers/mod.rs:107"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "suppliers",
+      "column": "status",
+      "value": "approved",
+      "sites": [
+        "svc/srm/src/modules/supplier.rs:1665"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "suppliers",
+      "column": "status",
+      "value": "pending_approval",
+      "sites": [
+        "svc/srm/src/modules/supplier.rs:1532"
+      ]
+    },
+    {
+      "schema": "srm",
+      "table": "suppliers",
+      "column": "status",
+      "value": "rejected",
+      "sites": [
+        "svc/srm/src/modules/supplier.rs:1796"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_carriers",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/tms/src/modules/carrier.rs:252",
+        "svc/tms/src/modules/carrier.rs:664"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_carriers",
+      "column": "status",
+      "value": "rejected",
+      "sites": [
+        "svc/tms/src/modules/carrier.rs:757"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_drivers",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/tms/src/modules/driver.rs:248",
+        "svc/tms/src/modules/driver.rs:629"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_drivers",
+      "column": "status",
+      "value": "inactive",
+      "sites": [
+        "svc/tms/src/modules/driver.rs:721"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_drivers",
+      "column": "status",
+      "value": "suspended",
+      "sites": [
+        "svc/tms/src/modules/driver.rs:538"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_vehicles",
+      "column": "status",
+      "value": "active",
+      "sites": [
+        "svc/tms/src/modules/vehicle.rs:245",
+        "svc/tms/src/modules/vehicle.rs:779"
+      ]
+    },
+    {
+      "schema": "tms",
+      "table": "tms_vehicles",
+      "column": "status",
+      "value": "maintenance",
+      "sites": [
+        "svc/tms/src/modules/vehicle.rs:578"
+      ]
+    }
+  ],
+  "unparsed": [
+    [
+      "finance",
+      "budgets",
+      "status",
+      "ck_budgets_exhausted_requires_depleted_budget",
+      "CHECK ((((status)::text IS DISTINCT FROM 'exhausted'::text) OR (remaining_amount <= (0)::numeric)))"
+    ]
+  ]
+}

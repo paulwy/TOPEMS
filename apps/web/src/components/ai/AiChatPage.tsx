@@ -1,4 +1,5 @@
 import { designTokens } from '@topems/tokens';
+import { semanticTileSx } from '@/theme/semanticTile';
 import styles from './AiChatPage.module.css';
 /**
  * AI 对话页面 - V4.0 标准化改造 + ChatPageTemplate 迁移
@@ -172,8 +173,13 @@ export const AiChatPage: React.FC = () => {
     setIsTyping(true);
 
     try {
-      const res = await chatApi.chat({ query: userMessage.content });
-      const answer = res.data?.answer ?? i18n.t('ai.chat.response.default');
+      // 后端/代理无响应时不能让“正在输入”永久卡住：30s 超时兜底
+      const timeout = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('AI chat request timeout')), 30_000);
+      });
+      const res = await Promise.race([chatApi.chat({ query: userMessage.content }), timeout]);
+      const answer =
+        (res as { data?: { answer?: string } }).data?.answer ?? i18n.t('ai.chat.response.default');
       const assistantMessage: Message = {
         id: String(Date.now() + 1),
         role: 'assistant',
@@ -199,6 +205,7 @@ export const AiChatPage: React.FC = () => {
   }, [inputValue, activeTab, addNotification]);
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
@@ -405,11 +412,10 @@ export const AiChatPage: React.FC = () => {
                   width: 24,
                   height: 24,
                   borderRadius: 0.5,
-                  bgcolor: 'primary.light',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'primary.main',
+                  ...semanticTileSx('primary', 0.14),
                 }}
               >
                 {getTypeIcon(session.type)}
@@ -627,7 +633,8 @@ export const AiChatPage: React.FC = () => {
             <Paper
               sx={{
                 p: 2,
-                bgcolor: msg.role === 'user' ? 'primary.light' : 'background.paper',
+                bgcolor: msg.role === 'user' ? 'action.selected' : 'background.paper',
+                color: 'text.primary',
               }}
             >
               {msg.content.includes('```') ? (
@@ -693,7 +700,7 @@ export const AiChatPage: React.FC = () => {
         <Box sx={{ textAlign: 'center', py: 12 }}>
           <Sparkles
             size={48}
-            style={{ margin: `0 auto ${designTokens.spacing.md}px`, color: 'var(--text-disabled)' }}
+            style={{ margin: `0 auto ${designTokens.spacing.md}px`, color: 'var(--text-tertiary)' }}
           />
           <Typography
             variant='h6'

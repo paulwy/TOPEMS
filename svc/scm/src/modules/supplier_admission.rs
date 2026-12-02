@@ -14,7 +14,7 @@ use crate::models::supplier_admission::{
     AuditRequest, CreateSupplierAdmissionRequest, SupplierAdmission, SupplierAdmissionQueryParams,
     UpdateSupplierAdmissionRequest,
 };
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -52,7 +52,7 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/supplier"
 )]
 pub async fn list_admissions(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Query(params): Query<SupplierAdmissionQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -62,7 +62,11 @@ pub async fn list_admissions(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -145,8 +149,19 @@ pub async fn list_admissions(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/supplier-admissions",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn create_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(data): Json<CreateSupplierAdmissionRequest>,
@@ -156,7 +171,11 @@ pub async fn create_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -230,7 +249,7 @@ pub async fn create_admission(
     tag = "SCM/supplier"
 )]
 pub async fn get_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -240,7 +259,11 @@ pub async fn get_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierRead).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:read",
+        &ModulePermission::SupplierRead,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -283,8 +306,22 @@ pub async fn get_admission(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/supplier-admissions/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn update_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -295,7 +332,11 @@ pub async fn update_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -392,8 +433,22 @@ pub async fn update_admission(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:supplier:write"])),
+    path = "/supplier-admissions/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn delete_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -403,7 +458,11 @@ pub async fn delete_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -463,7 +522,7 @@ pub async fn delete_admission(
     tag = "SCM/supplier"
 )]
 pub async fn submit_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -474,7 +533,11 @@ pub async fn submit_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -541,7 +604,7 @@ pub async fn submit_admission(
     tag = "SCM/supplier"
 )]
 pub async fn approve_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -552,7 +615,11 @@ pub async fn approve_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -629,7 +696,7 @@ pub async fn approve_admission(
     tag = "SCM/supplier"
 )]
 pub async fn reject_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -640,7 +707,11 @@ pub async fn reject_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -717,7 +788,7 @@ pub async fn reject_admission(
     tag = "SCM/supplier"
 )]
 pub async fn audit_admission(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -728,7 +799,11 @@ pub async fn audit_admission(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }
@@ -847,7 +922,7 @@ pub async fn audit_admission(
     tag = "SCM/supplier"
 )]
 pub async fn activate_supplier(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<String>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -857,7 +932,11 @@ pub async fn activate_supplier(
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(&state.db, &claims, &ModulePermission::SupplierWrite).await {
+    match check_scm_code(
+        &claims,
+        "scm:supplier:write",
+        &ModulePermission::SupplierWrite,
+    ) {
         Ok(_) => {}
         Err(e) => return e.0,
     }

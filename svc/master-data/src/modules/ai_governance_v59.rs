@@ -758,24 +758,30 @@ impl AutoClassifier {
     async fn update_rules(
         scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
         tenant_id: Uuid,
+        rule_id: &str,
         rules: Vec<serde_json::Value>,
-    ) -> Result<Vec<serde_json::Value>, TopemsError> {
+    ) -> Result<Option<Vec<serde_json::Value>>, TopemsError> {
         let value = serde_json::Value::Array(rules);
+        // 表主键是 id TEXT PRIMARY KEY（全局唯一），故冲突更新必须再按 tenant_id 守护，
+        // 否则可能改到别的租户同名规则；不匹配时 WHERE 过滤掉，返回 None 由调用方回 404。
         let row = sqlx::query(
             "INSERT INTO master_data.mdm_classifier_rules (id, rules, tenant_id)
-             VALUES ('default', $1, $2)
+             VALUES ($1, $2, $3)
              ON CONFLICT (id) DO UPDATE SET rules = EXCLUDED.rules
+             WHERE master_data.mdm_classifier_rules.tenant_id = EXCLUDED.tenant_id
              RETURNING rules",
         )
+        .bind(rule_id)
         .bind(&value)
         .bind(tenant_id)
-        .fetch_one(&mut *scope)
+        .fetch_optional(&mut *scope)
         .await?;
-        Ok(row
-            .get::<serde_json::Value, _>("rules")
-            .as_array()
-            .cloned()
-            .unwrap_or_default())
+        Ok(row.map(|r| {
+            r.get::<serde_json::Value, _>("rules")
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+        }))
     }
 }
 
@@ -1774,11 +1780,16 @@ pub async fn update_classifier_rules(
             return ApiResponse::from(TopemsError::Internal("数据库上下文初始化失败".to_string()));
         }
     };
-    let _ = id;
+    if id.trim().is_empty() {
+        return ApiResponse::bad_request("规则 ID 不能为空");
+    }
     let rules = db_exec!(
-        AutoClassifier::update_rules(&mut db_scope, req_tenant_uuid(&claims), req.rules).await
+        AutoClassifier::update_rules(&mut db_scope, req_tenant_uuid(&claims), &id, req.rules).await
     );
-    ApiResponse::success(rules, "分类规则已更新")
+    match rules {
+        Some(rules) => ApiResponse::success(rules, "分类规则已更新"),
+        None => ApiResponse::not_found("分类规则不存在或不属于当前租户"),
+    }
 }
 
 // ==================== DB 映射层（接真表） ====================

@@ -221,8 +221,8 @@ describe('BudgetManagementPage（Tabs 预算/报销 + CrudPage + 统计卡）', 
 
     // 预算总数 2
     expect(stats.getByText('2')).toBeInTheDocument();
-    // 预算总额 + 已用均为 ¥3000.00（2 张卡）
-    expect(stats.getAllByText('¥3000.00')).toHaveLength(2);
+    // 预算总额 + 已用均为 ¥3,000.00（2 张卡）
+    expect(stats.getAllByText('¥3,000.00')).toHaveLength(2);
     // 超支笔数 1
     expect(stats.getByText('1')).toBeInTheDocument();
   });

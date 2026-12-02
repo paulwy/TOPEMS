@@ -17,7 +17,7 @@ import type {
   ReportData,
   ReportTemplate,
   ReportTypeInfo,
-} from '@/api/report';
+} from '@/api/bi/report';
 
 const i18nMap = vi.hoisted(() => {
   const base: Record<string, string> = {

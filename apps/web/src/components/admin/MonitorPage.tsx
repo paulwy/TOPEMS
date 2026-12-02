@@ -19,6 +19,11 @@ import { PageContainer } from '@/components';
 import { ListPageTemplate } from '@/components/templates';
 import type { ColumnDef } from '@/components/templates/list/types';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatNumber } from '@/utils/format';
+
+/** F-04：NaN/null/undefined 统一收敛为 0，避免指标卡与进度条渲染出 NaN。 */
+const safePct = (value?: number | null): number =>
+  Number.isFinite(value as number) ? (value as number) : 0;
 
 const MonitorPage: React.FC = () => {
   const { addNotification } = useNotificationStore();
@@ -142,13 +147,13 @@ const MonitorPage: React.FC = () => {
         id: 'error_rate',
         label: i18n.t('pages.monitor_page.k8'),
         align: 'right',
-        render: (row) => `${row.error_rate?.toFixed(2) ?? '0.00'}%`,
+        render: (row) => `${formatNumber(row.error_rate ?? 0, 2)}%`,
       },
       {
         id: 'uptime_percentage',
         label: i18n.t('pages.monitor_page.k9'),
         align: 'right',
-        render: (row) => `${row.uptime_percentage?.toFixed(1) ?? '0.0'}%`,
+        render: (row) => `${formatNumber(row.uptime_percentage ?? 0, 1)}%`,
       },
       {
         id: 'last_checked',
@@ -292,11 +297,11 @@ const MonitorPage: React.FC = () => {
                         : 'success.main',
                 }}
               >
-                {(systemMetrics?.cpu_usage || 0).toFixed(1)}%
+                {formatNumber(safePct(systemMetrics?.cpu_usage), 1)}%
               </Typography>
               <LinearProgress
                 variant='determinate'
-                value={systemMetrics?.cpu_usage || 0}
+                value={safePct(systemMetrics?.cpu_usage)}
                 sx={{ mt: 2, height: 8 }}
               />
             </CardContent>
@@ -326,11 +331,11 @@ const MonitorPage: React.FC = () => {
                         : 'success.main',
                 }}
               >
-                {(systemMetrics?.memory_usage || 0).toFixed(1)}%
+                {formatNumber(safePct(systemMetrics?.memory_usage), 1)}%
               </Typography>
               <LinearProgress
                 variant='determinate'
-                value={systemMetrics?.memory_usage || 0}
+                value={safePct(systemMetrics?.memory_usage)}
                 sx={{ mt: 2, height: 8 }}
               />
             </CardContent>
@@ -360,11 +365,11 @@ const MonitorPage: React.FC = () => {
                         : 'success.main',
                 }}
               >
-                {(systemMetrics?.disk_usage || 0).toFixed(1)}%
+                {formatNumber(safePct(systemMetrics?.disk_usage), 1)}%
               </Typography>
               <LinearProgress
                 variant='determinate'
-                value={systemMetrics?.disk_usage || 0}
+                value={safePct(systemMetrics?.disk_usage)}
                 sx={{ mt: 2, height: 8 }}
               />
             </CardContent>
@@ -384,7 +389,7 @@ const MonitorPage: React.FC = () => {
             <CardContent>
               <Typography
                 variant='h4'
-                sx={{ fontWeight: 'bold', color: 'success.main' }}
+                sx={{ fontWeight: 'bold', color: 'success.700' }}
               >
                 {formatUptime(systemMetrics?.uptime || 0)}
               </Typography>

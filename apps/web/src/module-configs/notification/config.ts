@@ -51,9 +51,7 @@ const notificationDashboardRoute: RouteConfigV2<NotificationDashboardPageProps> 
   ),
   module: 'notification',
   code: 'notification-dashboard',
-  get title() {
-    return i18n.t('notification.nav.notification-dashboard');
-  },
+  title: i18n.t('notification.nav.notification-dashboard'),
   titleKey: 'notification.nav.notification-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -69,9 +67,7 @@ const notificationListRoute: RouteConfigV2<NotificationListPageProps> = {
   ),
   module: 'notification',
   code: 'notification-list',
-  get title() {
-    return i18n.t('notification.nav.notification-list');
-  },
+  title: i18n.t('notification.nav.notification-list'),
   titleKey: 'notification.nav.notification-list',
   template: 'list',
   group: 'setting',
@@ -87,9 +83,7 @@ const notificationArchiveRoute: RouteConfigV2<NotificationArchivePageProps> = {
   ),
   module: 'notification',
   code: 'notification-archive',
-  get title() {
-    return i18n.t('notification.nav.notification-archive');
-  },
+  title: i18n.t('notification.nav.notification-archive'),
   titleKey: 'notification.nav.notification-archive',
   template: 'list',
   group: 'setting',
@@ -105,12 +99,35 @@ const notificationDetailRoute: RouteConfigV2<NotificationDetailPageProps> = {
   ),
   module: 'notification',
   code: 'notification-detail',
-  get title() {
-    return i18n.t('notification.nav.notification-detail');
-  },
+  title: i18n.t('notification.nav.notification-detail'),
   titleKey: 'notification.nav.notification-detail',
   template: 'detail',
   group: 'business',
+  requiredPermissions: ['notification:dashboard:read'],
+  action: 'read',
+};
+
+/**
+ * 消息模板页（2026-11-27 修复路由碰撞）。
+ *
+ * 此前只摘了菜单入口，路由也没注册，导致 `/notification/templates` 被
+ * `/notification/:id` 动态段当作通知 id="templates" 吞掉，进而
+ * GET /api/communication/notification/notifications/templates → 后端按 UUID 解析失败返回 400。
+ * 静态路径必须排在动态段之前注册；后端 /notification-templates 早已实现（200），页面可直接用。
+ * 侧栏入口继续保持关闭（属配置类能力，避免主菜单膨胀）。
+ */
+const notificationTemplatesRoute: RouteConfigV2 = {
+  path: NOTIFICATION_PATHS.templates,
+  element: lazyWithRetry(
+    () => import('@/components/notification/NotificationTemplatesPage'),
+    'NotificationTemplatesPage'
+  ),
+  module: 'notification',
+  code: 'notification-templates',
+  title: i18n.t('notification.nav.notification-templates'),
+  titleKey: 'notification.nav.notification-templates',
+  template: 'list',
+  group: 'setting',
   requiredPermissions: ['notification:dashboard:read'],
   action: 'read',
 };
@@ -123,9 +140,7 @@ const notificationCenterRoute: RouteConfigV2<NotificationCenterPageProps> = {
   ),
   module: 'notification',
   code: 'notification-center',
-  get title() {
-    return i18n.t('notification.nav.notification-center');
-  },
+  title: i18n.t('notification.nav.notification-center'),
   titleKey: 'notification.nav.notification-center',
   template: 'list',
   group: 'setting',
@@ -141,9 +156,7 @@ const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
   ),
   module: 'notification',
   code: 'notification-statistics',
-  get title() {
-    return i18n.t('notification.nav.notification-statistics');
-  },
+  title: i18n.t('notification.nav.notification-statistics'),
   titleKey: 'notification.nav.notification-statistics',
   template: 'stats',
   group: 'analytics',
@@ -151,17 +164,16 @@ const notificationStatsRoute: RouteConfigV2<NotificationStatsPageProps> = {
   action: 'read',
 };
 
-// 未启用：notification-templates / notification-settings。
+// 未启用：notification-settings。
+// （notification-templates 已于 2026-11-27 恢复路由，见 notificationTemplatesRoute）
 // 这两页的数据源（模板 CRUD、通道/偏好/订阅/Webhook 等）在后端没有实现，
 // 页面会以空表或错误态呈现，先摘掉入口止血，缺口清单见
-// docs/frontend/notification-contract-gap-20261126.md。
+// docs/developer/frontend/notification-contract-gap-20261126.md。
 
 // ---- 第二部分：路由配置 ----
 export const notificationModuleConfig: RouteModuleConfig = {
   code: 'notification',
-  get name() {
-    return i18n.t('shared.config.notification_name');
-  },
+  name: i18n.t('shared.config.notification_name'),
   nameKey: 'shared.config.notification_name',
   icon: 'Bell',
   path: NOTIFICATION_PATHS.root,
@@ -169,14 +181,14 @@ export const notificationModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 3,
-  get description() {
-    return i18n.t('notification.nav.module_name_desc');
-  },
+  description: i18n.t('notification.nav.module_name_desc'),
   permission: 'notification:dashboard:read',
   routes: [
     notificationDashboardRoute,
     notificationListRoute,
     notificationArchiveRoute,
+    // 静态段先于 /notification/:id，避免 "templates" 被当作通知 id
+    notificationTemplatesRoute,
     notificationDetailRoute,
     notificationCenterRoute,
     notificationStatsRoute,
@@ -186,9 +198,7 @@ export const notificationModuleConfig: RouteModuleConfig = {
 // ---- 第三部分：导航配置 ----
 export const notificationNavConfig: ModuleNavConfig = {
   code: 'notification',
-  get name() {
-    return i18n.t('notification.nav.module_name');
-  },
+  name: i18n.t('notification.nav.module_name'),
   nameKey: 'notification.nav.module_name',
   icon: 'Bell',
   path: NOTIFICATION_PATHS.root,
@@ -197,15 +207,11 @@ export const notificationNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 3,
-  get description() {
-    return i18n.t('notification.nav.module_name_desc');
-  },
+  description: i18n.t('notification.nav.module_name_desc'),
   navItems: [
     {
       code: 'notification-dashboard',
-      get label() {
-        return i18n.t('notification.nav.notification-dashboard');
-      },
+      label: i18n.t('notification.nav.notification-dashboard'),
       labelKey: 'notification.nav.notification-dashboard',
       icon: 'LayoutDashboard',
       path: NOTIFICATION_PATHS.dashboard,
@@ -213,15 +219,11 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('notification.nav.notification-dashboard_desc');
-      },
+      description: i18n.t('notification.nav.notification-dashboard_desc'),
     },
     {
       code: 'notification-list',
-      get label() {
-        return i18n.t('notification.nav.notification-list');
-      },
+      label: i18n.t('notification.nav.notification-list'),
       labelKey: 'notification.nav.notification-list',
       icon: 'ScrollText',
       path: NOTIFICATION_PATHS.list,
@@ -229,15 +231,11 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInTabs: true,
-      get description() {
-        return i18n.t('notification.nav.notification-list_desc');
-      },
+      description: i18n.t('notification.nav.notification-list_desc'),
     },
     {
       code: 'notification-archive',
-      get label() {
-        return i18n.t('notification.nav.notification-archive');
-      },
+      label: i18n.t('notification.nav.notification-archive'),
       labelKey: 'notification.nav.notification-archive',
       icon: 'Archive',
       path: NOTIFICATION_PATHS.archive,
@@ -245,30 +243,22 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('notification.nav.notification-archive_desc');
-      },
+      description: i18n.t('notification.nav.notification-archive_desc'),
     },
     {
       code: 'notification-center',
-      get label() {
-        return i18n.t('notification.nav.notification-center');
-      },
+      label: i18n.t('notification.nav.notification-center'),
       labelKey: 'notification.nav.notification-center',
       icon: 'Bell',
       path: NOTIFICATION_PATHS.center,
       permission: 'notification:dashboard:read',
       order: 3,
       group: 'setting',
-      get description() {
-        return i18n.t('notification.nav.notification-center_desc');
-      },
+      description: i18n.t('notification.nav.notification-center_desc'),
     },
     {
       code: 'notification-statistics',
-      get label() {
-        return i18n.t('notification.nav.notification-statistics');
-      },
+      label: i18n.t('notification.nav.notification-statistics'),
       labelKey: 'notification.nav.notification-statistics',
       icon: 'BarChart3',
       path: NOTIFICATION_PATHS.statistics,
@@ -276,9 +266,7 @@ export const notificationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('notification.nav.notification-statistics_desc');
-      },
+      description: i18n.t('notification.nav.notification-statistics_desc'),
     },
   ],
 };

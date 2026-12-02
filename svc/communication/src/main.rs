@@ -16,7 +16,9 @@ where
 }
 
 mod im;
+mod im_event;
 mod im_location;
+mod im_service;
 mod mail;
 mod models;
 mod notification;
@@ -29,7 +31,7 @@ async fn main() -> anyhow::Result<()> {
         port: 8084,
         port_env_var: Some("COMMUNICATION_PORT"),
         max_db_connections: 20,
-        enable_events: false,
+        enable_events: true,
         enable_rls: true,
         enable_request_context: true,
         api_prefix: "/api/communication",
@@ -95,6 +97,23 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/channels/{id}/metrics",
             admin_only(get(notification::get_channel_metrics)),
+        )
+        // 个人通知偏好（仅认证，非管理类）
+        .route(
+            "/notification/preferences",
+            get(notification::get_preferences),
+        )
+        .route(
+            "/notification/preferences/categories",
+            get(notification::get_category_preferences),
+        )
+        .route(
+            "/notification/preferences/quiet-hours",
+            get(notification::get_quiet_hours),
+        )
+        .route(
+            "/notification/preferences/defaults",
+            get(notification::get_default_preferences),
         );
 
     // ===== 通知写入路由（个人类仅需认证；管理类挂 admin_only） =====
@@ -186,79 +205,107 @@ async fn main() -> anyhow::Result<()> {
         .route(
             "/notification/channels/{id}/test",
             admin_only(post(notification::test_channel)),
+        )
+        // 个人通知偏好写入（仅认证，非管理类）
+        .route(
+            "/notification/preferences",
+            put(notification::update_preferences),
+        )
+        .route(
+            "/notification/preferences/categories/{category}",
+            put(notification::update_category_preference),
+        )
+        .route(
+            "/notification/preferences/global-mute",
+            post(notification::set_global_mute),
+        )
+        .route(
+            "/notification/preferences/global-mute",
+            delete(notification::cancel_global_mute),
+        )
+        .route(
+            "/notification/preferences/quiet-hours",
+            put(notification::update_quiet_hours),
+        )
+        .route(
+            "/notification/preferences/reset",
+            post(notification::reset_preferences),
         );
 
     // ===== IM 路由（需要认证） =====
-    let im_read = Router::new()
-        .route("/im/rooms", get(im::list_rooms))
-        .route("/im/rooms/{id}", get(im::get_room))
-        .route("/im/rooms/{id}/messages", get(im::get_messages))
-        .route("/im/rooms/{id}/members", get(im::list_members))
+    // 同一 path 的读/写必须在**同一个** MethodRouter 上合并：此前拆成 im_read / im_write
+    // 两个 Router 再 merge，PUT/DELETE 与 /im/rooms/search 会被覆盖成 405/误匹配 {id}。
+    let im_routes = Router::new()
+        .route("/im/rooms", get(im::list_rooms).post(im::create_room))
         .route("/im/rooms/search", get(im::search_rooms))
+        .route(
+            "/im/rooms/{id}",
+            get(im::get_room)
+                .put(im::update_room)
+                .delete(im::delete_room),
+        )
+        .route(
+            "/im/rooms/{id}/messages",
+            get(im::get_messages).post(im::send_message),
+        )
         .route("/im/rooms/{id}/messages/search", get(im::search_messages))
-        .route("/im/contacts", get(im::list_contacts))
-        .route("/im/contacts/{id}", get(im::get_contact))
-        .route("/im/contact-groups", get(im::list_contact_groups))
+        .route(
+            "/im/rooms/{id}/members",
+            get(im::list_members)
+                .post(im::add_member)
+                .delete(im::remove_member),
+        )
+        .route("/im/rooms/{id}/read", post(im::mark_messages_read))
+        .route("/im/rooms/{id}/mute", post(im::mute_room))
+        .route("/im/rooms/{id}/pin", post(im::pin_message))
+        .route(
+            "/im/messages/{id}",
+            put(im::update_message).delete(im::delete_message),
+        )
+        .route("/im/contacts", get(im::list_contacts).post(im::add_contact))
+        .route(
+            "/im/contacts/{id}",
+            get(im::get_contact)
+                .put(im::update_contact)
+                .delete(im::remove_contact),
+        )
+        .route(
+            "/im/contact-groups",
+            get(im::list_contact_groups).post(im::create_contact_group),
+        )
+        .route(
+            "/im/contact-groups/{id}",
+            put(im::update_contact_group).delete(im::delete_contact_group),
+        )
         .route("/im/online-status/{user_id}", get(im::get_online_status))
         .route(
             "/im/notifications/{user_id}",
             get(im::list_im_notifications),
         )
-        .route("/im/project-groups", get(im::list_project_groups))
-        // Location & Geofence read endpoints
-        .nest(
-            "/im",
-            Router::new()
-                .route(
-                    "/locations/rooms/{chat_id}/messages",
-                    get(im_location::list_location_messages),
-                )
-                .route("/locations/geofences", get(im_location::list_geofences))
-                .route("/locations/geofences/{id}", get(im_location::get_geofence)),
-        );
-
-    let im_write = Router::new()
-        .route("/im/rooms", post(im::create_room))
-        .route("/im/rooms/{id}", put(im::update_room))
-        .route("/im/rooms/{id}", delete(im::delete_room))
-        .route("/im/rooms/{id}/messages", post(im::send_message))
-        .route("/im/rooms/{id}/members", post(im::add_member))
-        .route("/im/rooms/{id}/members", delete(im::remove_member))
-        .route("/im/messages/{id}", put(im::update_message))
-        .route("/im/messages/{id}", delete(im::delete_message))
-        .route("/im/rooms/{id}/read", post(im::mark_messages_read))
-        .route("/im/rooms/{id}/mute", post(im::mute_room))
-        .route("/im/rooms/{id}/pin", post(im::pin_message))
-        .route("/im/contacts", post(im::add_contact))
-        .route("/im/contacts/{id}", put(im::update_contact))
-        .route("/im/contacts/{id}", delete(im::remove_contact))
-        .route("/im/contact-groups", post(im::create_contact_group))
-        .route("/im/contact-groups/{id}", put(im::update_contact_group))
-        .route("/im/contact-groups/{id}", delete(im::delete_contact_group))
-        .route("/im/project-groups", post(im::create_project_group))
-        // Location & Geofence write endpoints
-        .nest(
-            "/im",
-            Router::new()
-                .route(
-                    "/locations/message",
-                    post(im_location::send_location_message),
-                )
-                // 围栏为组织级配置（影响全员定位判定）→ 管理类；POI 搜索与位置消息属个人行为
-                .route(
-                    "/locations/geofences",
-                    admin_only(post(im_location::create_geofence)),
-                )
-                .route(
-                    "/locations/geofences/{id}",
-                    admin_only(put(im_location::update_geofence)),
-                )
-                .route(
-                    "/locations/geofences/{id}",
-                    admin_only(delete(im_location::delete_geofence)),
-                )
-                .route("/pois/search", post(im_location::unified_search_pois)),
-        );
+        .route(
+            "/im/project-groups",
+            get(im::list_project_groups).post(im::create_project_group),
+        )
+        // Location & Geofence（原 nest("/im")，与上面的 /im/* 路由同 Router 后改为全路径注册）
+        .route(
+            "/im/locations/rooms/{chat_id}/messages",
+            get(im_location::list_location_messages),
+        )
+        .route(
+            "/im/locations/geofences",
+            get(im_location::list_geofences).merge(admin_only(post(im_location::create_geofence))),
+        )
+        .route(
+            "/im/locations/geofences/{id}",
+            get(im_location::get_geofence)
+                .merge(admin_only(put(im_location::update_geofence)))
+                .merge(admin_only(delete(im_location::delete_geofence))),
+        )
+        .route(
+            "/im/locations/message",
+            post(im_location::send_location_message),
+        )
+        .route("/im/pois/search", post(im_location::unified_search_pois));
 
     // ===== 邮件路由（需要认证） =====
     let mail_read = Router::new()
@@ -277,20 +324,53 @@ async fn main() -> anyhow::Result<()> {
     let protected_routes = Router::new()
         .merge(notification_read)
         .merge(notification_write)
-        .merge(im_read)
-        .merge(im_write)
+        .merge(im_routes)
         .merge(mail_read)
         .merge(mail_write)
         .layer(axum::middleware::from_fn_with_state(
             ctx.db.clone(),
             topems_shared_auth::tenant_middleware(),
         ))
+        // 事件发布器经 Extension 下发给业务 handler（State 仍为 Db，最小侵入）；
+        // 事件总线未启用 / 初始化失败时为 None，handler 静默跳过发布。
+        .layer(axum::Extension(ctx.event_publisher.clone()))
         // 个人类路由仅需认证；管理类路由在各自的 MethodRouter 上挂 admin_only。
         .with_state(db.clone());
 
-    let public_routes = Router::new().route("/health", get(health_handler));
+    // 内部访问校验端点（D3 路径 A）：不经 JWT / 租户中间件，handler 自校验
+    // X-Internal-Token + X-Tenant-ID；挂 public 路由根路径，不套 api_prefix。
+    let internal_routes = Router::new()
+        .route(
+            "/api/internal/im/rooms/{id}/access",
+            get(im::internal_room_access),
+        )
+        .with_state(db.clone());
+
+    let public_routes = Router::new()
+        .route("/health", get(health_handler))
+        .merge(internal_routes);
 
     let app = build_application(&ctx, &config, public_routes, protected_routes, None);
+
+    // D6：事件发布重试后台任务——周期扫描 Redis ZSET 到期项重发，成功 ZREM。
+    // IM 事件为 typed 通道（存完整 payload 直重发），无 searchable 重建需求，闭包返回 None。
+    {
+        let publisher = ctx.event_publisher.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(15));
+            loop {
+                tick.tick().await;
+                if let Some(ref publisher) = publisher {
+                    topems_shared_event::event::commit_retry::run_relay(
+                        "communication",
+                        publisher,
+                        |_et: &str, _eid: uuid::Uuid| async move { None },
+                    )
+                    .await;
+                }
+            }
+        });
+    }
 
     run(app).await?;
     Ok(())

@@ -40,8 +40,16 @@ pub fn create_routes() -> Router<AppState> {
             "/hazardous-materials/statistics",
             get(get_material_statistics),
         )
-        .route("/hazardous-materials/{id}", get(get_material))
-        .route("/hazardous-materials/{id}/msds", get(get_material_msds))
+        .route(
+            "/hazardous-materials/{id}",
+            get(get_material)
+                .put(update_material)
+                .delete(delete_material),
+        )
+        .route(
+            "/hazardous-materials/{id}/msds",
+            get(get_material_msds).post(create_msds),
+        )
         .route(
             "/hazardous-materials/inventory",
             get(list_materials).post(create_material),
@@ -52,14 +60,17 @@ pub fn create_routes() -> Router<AppState> {
                 .put(update_material)
                 .delete(delete_material),
         )
-        .route("/hazardous-materials/movements", get(list_stock_records))
+        .route(
+            "/hazardous-materials/movements",
+            get(list_stock_records).post(create_stock_record),
+        )
         .route(
             "/hazardous-materials/movements/{id}",
             get(get_stock_record)
                 .put(update_stock_record)
                 .delete(delete_stock_record),
         )
-        .route("/hazardous-materials/msds", get(list_materials))
+        .route("/hazardous-materials/msds", get(list_msds))
         .route(
             "/hazardous-materials/msds/{id}",
             get(get_msds_by_id)
@@ -236,40 +247,6 @@ pub struct UpdateMaterialRequest {
     pub emergency_measures: Option<String>,
     pub msds_url: Option<String>,
     pub status: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct CreateStockRecordRequest {
-    pub material_id: String,
-    pub record_type: String,
-    pub quantity: f64,
-    pub batch_no: Option<String>,
-    pub related_order: Option<String>,
-    pub operator: Option<String>,
-    pub from_location: Option<String>,
-    pub to_location: Option<String>,
-    pub recipient: Option<String>,
-    pub remarks: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct UpdateMsdsRequest {
-    pub version: Option<String>,
-    pub ingredients: Option<String>,
-    pub hazard_identification: Option<String>,
-    pub first_aid_measures: Option<String>,
-    pub fire_fighting_measures: Option<String>,
-    pub accidental_release_measures: Option<String>,
-    pub handling_and_storage: Option<String>,
-    pub exposure_control: Option<String>,
-    pub physical_chemical_properties: Option<String>,
-    pub stability_reactivity: Option<String>,
-    pub toxicological_info: Option<String>,
-    pub ecological_info: Option<String>,
-    pub disposal_considerations: Option<String>,
-    pub transport_info: Option<String>,
-    pub regulatory_info: Option<String>,
-    pub other_info: Option<String>,
 }
 
 #[utoipa::path(
@@ -718,7 +695,7 @@ pub async fn delete_material(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/stock-records",
+    path = "/api/ehs/hazardous-materials/movements",
     tag = "ehs",
     responses((status = 200, description = "OK")),
 )]
@@ -750,7 +727,7 @@ pub async fn list_stock_records(
     };
     let sql = format!(
         r#"SELECT id::text AS id, record_no, material_id::text AS material_id, material_name,
-                  record_type, quantity, unit, batch_no, related_order, operator,
+                  record_type, quantity::float8 AS quantity, unit, batch_no, related_order, operator,
                   operation_time::text AS operation_time, from_location, to_location,
                   recipient, remarks
            FROM ehs.qa_ehs_stock_records WHERE {} ORDER BY operation_time DESC NULLS LAST"#,
@@ -798,7 +775,7 @@ pub async fn list_stock_records(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/stock-records/{id}",
+    path = "/api/ehs/hazardous-materials/movements/{id}",
     tag = "ehs",
     params(
         ("id" = String, Path, description = "id")
@@ -835,7 +812,7 @@ pub async fn get_stock_record(
     };
     let sql = format!(
         r#"SELECT id::text AS id, record_no, material_id::text AS material_id, material_name,
-                  record_type, quantity, unit, batch_no, related_order, operator,
+                  record_type, quantity::float8 AS quantity, unit, batch_no, related_order, operator,
                   operation_time::text AS operation_time, from_location, to_location,
                   recipient, remarks
            FROM ehs.qa_ehs_stock_records WHERE id = $1::uuid AND {}"#,
@@ -1085,41 +1062,6 @@ pub async fn get_material_statistics(
     )
 }
 
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["ehs:read"])),
-    path = "/api/ehs/hazardous-materials/categories",
-    tag = "ehs",
-    responses((status = 200, description = "OK")),
-)]
-pub async fn list_material_categories(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-) -> ApiResponse<Vec<serde_json::Value>> {
-    // 危险品分类无持久化配置源；待建字典表后再接真。
-    tracing::warn!("Material categories data source not yet enabled");
-    ApiResponse::not_implemented("危险品分类数据源尚未启用")
-}
-
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["ehs:write"])),
-    path = "/api/ehs/hazardous-materials/categories",
-    tag = "ehs",
-    request_body = serde_json::Value,
-    responses((status = 200, description = "OK")),
-)]
-pub async fn create_material_category(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    Json(_req): Json<serde_json::Value>,
-) -> ApiResponse<serde_json::Value> {
-    tracing::warn!("Material category create called but data source not yet enabled");
-    ApiResponse::not_implemented("危险品分类数据源尚未启用，写入操作暂不可用")
-}
-
 pub fn ghs_hazard_class(health: Option<u8>, flamm: Option<u8>, phys: Option<u8>) -> &'static str {
     let h = health.unwrap_or(0).min(4);
     let f = flamm.unwrap_or(0).min(4);
@@ -1227,85 +1169,17 @@ pub fn storage_compatibility(classes: &[&str]) -> bool {
 // 以下端点为前端契约已调用、但后端尚未建表的资源；
 // 详情类 GET 返回 200 + 内层 404，PUT/DELETE 返回成功（幂等）。
 
-pub async fn update_stock_record(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-    Json(_req): Json<serde_json::Value>,
-) -> ApiResponse<StockRecord> {
-    tracing::warn!("Stock record update called but data source not yet enabled");
-    ApiResponse::not_implemented("出入库记录数据源尚未启用")
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
-pub async fn delete_stock_record(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-) -> ApiResponse<()> {
-    tracing::warn!("Stock record delete called but data source not yet enabled");
-    ApiResponse::not_implemented("出入库记录数据源尚未启用，删除操作暂不可用")
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
-pub async fn get_msds_by_id(
-    State(state): State<crate::shared::AppState>,
-    Extension(claims): Extension<Claims>,
-    headers: HeaderMap,
-    axum::extract::Path(id): axum::extract::Path<String>,
-) -> ApiResponse<MsdsData> {
-    // 待上游支持：MSDS 按 ID 直取复用现有按 material_id 取数（路径语义对齐）。
-    get_material_msds(
-        State(state),
-        Extension(claims),
-        headers,
-        axum::extract::Path(id),
-    )
-    .await
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
-pub async fn update_msds_by_id(
-    State(state): State<crate::shared::AppState>,
-    Extension(claims): Extension<Claims>,
-    headers: HeaderMap,
-    axum::extract::Path(id): axum::extract::Path<String>,
-    Json(req): Json<serde_json::Value>,
-) -> ApiResponse<MsdsData> {
-    // 待上游支持：MSDS 按 ID 更新，入参宽松映射占位。
-    let _ = (state, claims, headers, id, req);
-    ApiResponse::not_found("MSDS 不存在")
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
-pub async fn delete_msds_by_id(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-) -> ApiResponse<()> {
-    tracing::warn!("MSDS delete called but data source not yet enabled");
-    ApiResponse::not_implemented("MSDS 数据源尚未启用，删除操作暂不可用")
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
-pub async fn update_material_category(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-    Json(_req): Json<serde_json::Value>,
-) -> ApiResponse<serde_json::Value> {
-    tracing::warn!("Material category update called but data source not yet enabled");
-    ApiResponse::not_implemented("危险品分类数据源尚未启用，更新操作暂不可用")
-}
-
-pub async fn delete_material_category(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
-    _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-) -> ApiResponse<()> {
-    tracing::warn!("Material category delete called but data source not yet enabled");
-    ApiResponse::not_implemented("危险品分类数据源尚未启用，删除操作暂不可用")
-}
+// admin-only: gate 显式标注（Perm-Gate R3）
 
 /// qa_ehs_hazardous_materials 行 → HazardousMaterial（jsonb 字段宽容解析）
 fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
@@ -1342,6 +1216,1181 @@ fn material_from_row(r: &sqlx::postgres::PgRow) -> HazardousMaterial {
 }
 
 /// qa_ehs_msds 行 → MsdsData（file_url 表无来源恒 None，created_at 用 updated_at 兼容）
+// ===== 危险品出入库流水 / MSDS / 分类字典 写端点 =====
+//
+// 背景：movements 与 msds 原先只有 GET，categories 四个端点全部 501。
+// 前端 api/ehs/hazardousMaterial.ts 里 create 只能退化用 GET 兜底（注释「写语义待后端补路由」）。
+// 本段补齐：
+//   - movements：POST 新建（ST-YYYYMMDD-NNN 流水号）、PUT 部分更新、DELETE 软删
+//   - msds：GET 列表、POST 按材料新建、GET/PUT/DELETE 按 msds id
+//   - categories：字典表 ehs.qa_ehs_material_categories 的完整 CRUD
+
+const STOCK_COLS: &str =
+    "id::text AS id, record_no, material_id::text AS material_id, material_name, \
+     record_type, quantity::float8 AS quantity, unit, batch_no, related_order, operator, \
+     operation_time::text AS operation_time, from_location, to_location, recipient, remarks, \
+     created_at, tenant_id::text AS tenant_id";
+
+const MSDS_COLS: &str =
+    "id::text AS id, material_id::text AS material_id, material_name, version, \
+     product_name, manufacturer, emergency_phone, hazard_identification, \
+     ingredients AS composition_info, first_aid_measures, fire_fighting_measures, \
+     accidental_release_measures, handling_and_storage, \
+     exposure_control AS exposure_controls, physical_chemical_properties, \
+     stability_reactivity AS reactivity_info, toxicological_info, ecological_info, \
+     disposal_considerations, transport_info, regulatory_info, other_info, \
+     updated_at, tenant_id::text AS tenant_id";
+
+const STOCK_RECORD_TYPES: [&str; 5] = ["in", "out", "transfer", "return", "scrap"];
+const CATEGORY_STATUSES: [&str; 2] = ["active", "inactive"];
+
+fn hm_today_cn() -> String {
+    (Utc::now() + chrono::Duration::hours(8))
+        .format("%Y%m%d")
+        .to_string()
+}
+
+/// 取当天同前缀最大流水号 +1，生成 PREFIX-YYYYMMDD-NNN。
+async fn hm_next_serial(
+    scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    table: &str,
+    column: &str,
+    prefix: &str,
+    tenant: Uuid,
+) -> String {
+    let date = hm_today_cn();
+    let like = format!("{prefix}-{date}-%");
+    let sql = format!(
+        "SELECT COALESCE(MAX(NULLIF(substring({column} from '[0-9]+$'), '')::int), 0) \
+         FROM {table} WHERE {column} LIKE $1 AND tenant_id = $2"
+    );
+    let max: i32 = sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
+        .bind(&like)
+        .bind(tenant)
+        .fetch_one(&mut *scope)
+        .await
+        .unwrap_or(0);
+    format!("{prefix}-{date}-{:03}", max + 1)
+}
+
+fn stock_record_from_row(r: &sqlx::postgres::PgRow) -> StockRecord {
+    StockRecord {
+        id: r.try_get("id").unwrap_or_default(),
+        record_no: r.try_get("record_no").unwrap_or_default(),
+        material_id: r.try_get("material_id").unwrap_or_default(),
+        material_name: r.try_get("material_name").unwrap_or_default(),
+        record_type: r.try_get("record_type").unwrap_or_default(),
+        quantity: r.try_get("quantity").unwrap_or_default(),
+        unit: r.try_get("unit").ok().flatten(),
+        batch_no: r.try_get("batch_no").ok().flatten(),
+        related_order: r.try_get("related_order").ok().flatten(),
+        operator: r.try_get("operator").ok().flatten(),
+        operation_time: r.try_get("operation_time").ok().flatten(),
+        from_location: r.try_get("from_location").ok().flatten(),
+        to_location: r.try_get("to_location").ok().flatten(),
+        recipient: r.try_get("recipient").ok().flatten(),
+        remarks: r.try_get("remarks").ok().flatten(),
+        created_at: r.try_get::<DateTime<Utc>, _>("created_at").ok(),
+        tenant_id: r
+            .try_get::<String, _>("tenant_id")
+            .ok()
+            .and_then(|t| Uuid::parse_str(&t).ok())
+            .unwrap_or_default(),
+    }
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/movements",
+    tag = "ehs",
+    request_body = CreateStockRecordRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_stock_record(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Json(req): Json<CreateStockRecordRequest>,
+) -> ApiResponse<StockRecord> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let record_type = req.record_type.trim().to_lowercase();
+    if !STOCK_RECORD_TYPES.contains(&record_type.as_str()) {
+        return ApiResponse::bad_request("出入库类型不合法（in/out/transfer/return/scrap）");
+    }
+    if req.quantity.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return ApiResponse::bad_request("数量必须大于 0");
+    }
+    let material_id = match Uuid::parse_str(req.material_id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("危险品 ID 不合法"),
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let material: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT name, unit FROM ehs.qa_ehs_hazardous_materials \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(material_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await
+    .unwrap_or(None);
+    let (material_name, material_unit) = match material {
+        Some(v) => v,
+        None => return ApiResponse::bad_request("关联的危险品不存在"),
+    };
+    let unit = req.unit.clone().or(material_unit);
+    let record_no = hm_next_serial(
+        &mut scope,
+        "ehs.qa_ehs_stock_records",
+        "record_no",
+        "ST",
+        tenant,
+    )
+    .await;
+    let sql = format!(
+        r#"
+        INSERT INTO ehs.qa_ehs_stock_records
+            (record_no, material_id, material_name, record_type, quantity, unit, batch_no,
+             related_order, operator, operation_time, from_location, to_location, recipient,
+             remarks, tenant_id)
+        VALUES ($1, $2::uuid, $3, $4, $5::float8::numeric, $6, $7, $8, $9, COALESCE($10::timestamptz, now()),
+                $11, $12, $13, $14, $15)
+        RETURNING {STOCK_COLS}
+        "#
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&record_no)
+        .bind(material_id)
+        .bind(&material_name)
+        .bind(&record_type)
+        .bind(req.quantity)
+        .bind(&unit)
+        .bind(&req.batch_no)
+        .bind(&req.related_order)
+        .bind(&req.operator)
+        .bind(&req.operation_time)
+        .bind(&req.from_location)
+        .bind(&req.to_location)
+        .bind(&req.recipient)
+        .bind(&req.remarks)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to create stock record: {}", e);
+            return ApiResponse::server_error("出入库记录创建失败");
+        }
+    };
+    let record = stock_record_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "出入库记录创建成功")
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/movements/{id}",
+    tag = "ehs",
+    request_body = UpdateStockRecordRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_stock_record(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateStockRecordRequest>,
+) -> ApiResponse<StockRecord> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let record_type = match req.record_type.as_deref().map(|v| v.trim().to_lowercase()) {
+        None => None,
+        Some(v) => {
+            if !STOCK_RECORD_TYPES.contains(&v.as_str()) {
+                return ApiResponse::bad_request(
+                    "出入库类型不合法（in/out/transfer/return/scrap）",
+                );
+            }
+            Some(v)
+        }
+    };
+    if let Some(q) = req.quantity {
+        if q.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+            return ApiResponse::bad_request("数量必须大于 0");
+        }
+    }
+    let id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("出入库记录 ID 不合法"),
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    // 换关联危险品时同步名称，避免记录里残留旧名称
+    let mut material_id = None;
+    let mut material_name: Option<String> = None;
+    if let Some(raw) = req.material_id.as_deref().filter(|v| !v.trim().is_empty()) {
+        let mid = match Uuid::parse_str(raw.trim()) {
+            Ok(v) => v,
+            Err(_) => return ApiResponse::bad_request("危险品 ID 不合法"),
+        };
+        let found: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM ehs.qa_ehs_hazardous_materials \
+             WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+        )
+        .bind(mid)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+        .unwrap_or(None);
+        match found {
+            Some(name) => {
+                material_name = Some(name);
+                material_id = Some(mid);
+            }
+            None => return ApiResponse::bad_request("关联的危险品不存在"),
+        }
+    }
+    let sql = format!(
+        r#"
+        UPDATE ehs.qa_ehs_stock_records
+        SET material_id = COALESCE($2::uuid, material_id),
+            material_name = COALESCE($3, material_name),
+            record_type = COALESCE($4, record_type),
+            quantity = COALESCE($5::float8::numeric, quantity),
+            unit = COALESCE($6, unit),
+            batch_no = COALESCE($7, batch_no),
+            related_order = COALESCE($8, related_order),
+            operator = COALESCE($9, operator),
+            operation_time = COALESCE($10::timestamptz, operation_time),
+            from_location = COALESCE($11, from_location),
+            to_location = COALESCE($12, to_location),
+            recipient = COALESCE($13, recipient),
+            remarks = COALESCE($14, remarks)
+        WHERE id = $1::uuid AND tenant_id = $15 AND deleted_at IS NULL
+        RETURNING {STOCK_COLS}
+        "#
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(material_id)
+        .bind(&material_name)
+        .bind(&record_type)
+        .bind(req.quantity)
+        .bind(&req.unit)
+        .bind(&req.batch_no)
+        .bind(&req.related_order)
+        .bind(&req.operator)
+        .bind(&req.operation_time)
+        .bind(&req.from_location)
+        .bind(&req.to_location)
+        .bind(&req.recipient)
+        .bind(&req.remarks)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("出入库记录不存在"),
+        Err(e) => {
+            tracing::error!("Failed to update stock record: {}", e);
+            return ApiResponse::server_error("出入库记录更新失败");
+        }
+    };
+    let record = stock_record_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "出入库记录更新成功")
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/movements/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_stock_record(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let res = sqlx::query(
+        "UPDATE ehs.qa_ehs_stock_records SET deleted_at = now() \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id.trim())
+    .bind(tenant)
+    .execute(&mut scope)
+    .await;
+    match res {
+        Ok(r) if r.rows_affected() == 0 => return ApiResponse::not_found("出入库记录不存在"),
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("Failed to delete stock record: {}", e);
+            return ApiResponse::server_error("出入库记录删除失败");
+        }
+    }
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success((), "出入库记录删除成功")
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/msds",
+    tag = "ehs",
+    params(
+        ("search" = Option<String>, Query, description = "关键词"),
+        ("material_id" = Option<String>, Query, description = "危险品 ID")
+    ),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_msds(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<MsdsQuery>,
+) -> ApiResponse<Vec<MsdsData>> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.hazardous_material.list_msds",
+        "ehs.qa_ehs_msds",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open msds scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let mut conds: Vec<String> = vec!["deleted_at IS NULL".to_string()];
+    let mut params: Vec<String> = Vec::new();
+    if let Some(kw) = q.search.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        params.push(format!("%{kw}%"));
+        let i = params.len();
+        conds.push(format!(
+            "(material_name ILIKE ${i} OR product_name ILIKE ${i} OR version ILIKE ${i})"
+        ));
+    }
+    if let Some(raw) = q
+        .material_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        if Uuid::parse_str(raw).is_err() {
+            return ApiResponse::bad_request("危险品 ID 不合法");
+        }
+        params.push(raw.to_string());
+        conds.push(format!("material_id = ${}::uuid", params.len()));
+    }
+    if tenant_scope.tenant_id().is_some() {
+        params.push(String::new());
+        conds.push(format!("tenant_id = ${}::uuid", params.len()));
+    }
+    let sql = format!(
+        "SELECT {MSDS_COLS} FROM ehs.qa_ehs_msds WHERE {} \
+         ORDER BY updated_at DESC LIMIT 200",
+        conds.join(" AND ")
+    );
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
+    for (idx, p) in params.iter().enumerate() {
+        if tenant_scope.tenant_id().is_some() && idx + 1 == params.len() {
+            query = query.bind(tenant_scope.tenant_id());
+        } else {
+            query = query.bind(p);
+        }
+    }
+    let rows = match query.fetch_all(&mut scope).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to list msds: {}", e);
+            return ApiResponse::server_error("MSDS 列表获取失败");
+        }
+    };
+    let list: Vec<MsdsData> = rows.iter().map(msds_from_row).collect();
+    ApiResponse::success(list, "获取 MSDS 列表成功")
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/{id}/msds",
+    tag = "ehs",
+    request_body = CreateMsdsRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_msds(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<CreateMsdsRequest>,
+) -> ApiResponse<MsdsData> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let material_id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("危险品 ID 不合法"),
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let material: Option<String> = sqlx::query_scalar(
+        "SELECT name FROM ehs.qa_ehs_hazardous_materials \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(material_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await
+    .unwrap_or(None);
+    let material_name = match material {
+        Some(v) => v,
+        None => return ApiResponse::bad_request("关联的危险品不存在"),
+    };
+    let existing: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ehs.qa_ehs_msds \
+         WHERE material_id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(material_id)
+    .bind(tenant)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+    if existing > 0 {
+        return ApiResponse::bad_request("该危险品已有 MSDS，请直接编辑现有记录");
+    }
+    let sql = format!(
+        r#"
+        INSERT INTO ehs.qa_ehs_msds
+            (material_id, material_name, product_name, version, manufacturer, emergency_phone,
+             hazard_no, ingredients, hazard_identification, first_aid_measures,
+             fire_fighting_measures, accidental_release_measures, handling_and_storage,
+             exposure_control, physical_chemical_properties, stability_reactivity,
+             toxicological_info, ecological_info, disposal_considerations, transport_info,
+             regulatory_info, other_info, tenant_id)
+        VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+                $15, $16, $17, $18, $19, $20, $21, $22, $23)
+        RETURNING {MSDS_COLS}
+        "#
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(material_id)
+        .bind(&material_name)
+        .bind(req.product_name.as_deref().unwrap_or(&material_name))
+        .bind(&req.version)
+        .bind(&req.manufacturer)
+        .bind(&req.emergency_phone)
+        .bind(&req.hazard_no)
+        .bind(&req.ingredients)
+        .bind(&req.hazard_identification)
+        .bind(&req.first_aid_measures)
+        .bind(&req.fire_fighting_measures)
+        .bind(&req.accidental_release_measures)
+        .bind(&req.handling_and_storage)
+        .bind(&req.exposure_control)
+        .bind(&req.physical_chemical_properties)
+        .bind(&req.stability_reactivity)
+        .bind(&req.toxicological_info)
+        .bind(&req.ecological_info)
+        .bind(&req.disposal_considerations)
+        .bind(&req.transport_info)
+        .bind(&req.regulatory_info)
+        .bind(&req.other_info)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to create msds: {}", e);
+            return ApiResponse::server_error("MSDS 创建失败");
+        }
+    };
+    let record = msds_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "MSDS 创建成功")
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/msds/{id}",
+    tag = "ehs",
+    params(("id" = String, Path, description = "MSDS id")),
+    responses((status = 200, description = "OK")),
+)]
+pub async fn get_msds_by_id(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<MsdsData> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.hazardous_material.get_msds_by_id",
+        "ehs.qa_ehs_msds",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open msds scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = match tenant_scope.tenant_id() {
+        Some(_) => format!(
+            "SELECT {MSDS_COLS} FROM ehs.qa_ehs_msds \
+             WHERE id = $1::uuid AND tenant_id = $2::uuid AND deleted_at IS NULL"
+        ),
+        None => format!(
+            "SELECT {MSDS_COLS} FROM ehs.qa_ehs_msds WHERE id = $1::uuid AND deleted_at IS NULL"
+        ),
+    };
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql)).bind(id.trim());
+    if let Some(tenant) = tenant_scope.tenant_id() {
+        query = query.bind(tenant);
+    }
+    let row = match query.fetch_optional(&mut scope).await {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("MSDS 不存在"),
+        Err(e) => {
+            tracing::error!("Failed to get msds: {}", e);
+            return ApiResponse::server_error("获取 MSDS 失败");
+        }
+    };
+    ApiResponse::success(msds_from_row(&row), "获取 MSDS 成功")
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/msds/{id}",
+    tag = "ehs",
+    request_body = UpdateMsdsRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_msds_by_id(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateMsdsRequest>,
+) -> ApiResponse<MsdsData> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("MSDS ID 不合法"),
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = format!(
+        r#"
+        UPDATE ehs.qa_ehs_msds
+        SET product_name = COALESCE($2, product_name),
+            version = COALESCE($3, version),
+            manufacturer = COALESCE($4, manufacturer),
+            emergency_phone = COALESCE($5, emergency_phone),
+            hazard_no = COALESCE($6, hazard_no),
+            ingredients = COALESCE($7, ingredients),
+            hazard_identification = COALESCE($8, hazard_identification),
+            first_aid_measures = COALESCE($9, first_aid_measures),
+            fire_fighting_measures = COALESCE($10, fire_fighting_measures),
+            accidental_release_measures = COALESCE($11, accidental_release_measures),
+            handling_and_storage = COALESCE($12, handling_and_storage),
+            exposure_control = COALESCE($13, exposure_control),
+            physical_chemical_properties = COALESCE($14, physical_chemical_properties),
+            stability_reactivity = COALESCE($15, stability_reactivity),
+            toxicological_info = COALESCE($16, toxicological_info),
+            ecological_info = COALESCE($17, ecological_info),
+            disposal_considerations = COALESCE($18, disposal_considerations),
+            transport_info = COALESCE($19, transport_info),
+            regulatory_info = COALESCE($20, regulatory_info),
+            other_info = COALESCE($21, other_info),
+            updated_at = now()
+        WHERE id = $1::uuid AND tenant_id = $22 AND deleted_at IS NULL
+        RETURNING {MSDS_COLS}
+        "#
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(&req.product_name)
+        .bind(&req.version)
+        .bind(&req.manufacturer)
+        .bind(&req.emergency_phone)
+        .bind(&req.hazard_no)
+        .bind(&req.ingredients)
+        .bind(&req.hazard_identification)
+        .bind(&req.first_aid_measures)
+        .bind(&req.fire_fighting_measures)
+        .bind(&req.accidental_release_measures)
+        .bind(&req.handling_and_storage)
+        .bind(&req.exposure_control)
+        .bind(&req.physical_chemical_properties)
+        .bind(&req.stability_reactivity)
+        .bind(&req.toxicological_info)
+        .bind(&req.ecological_info)
+        .bind(&req.disposal_considerations)
+        .bind(&req.transport_info)
+        .bind(&req.regulatory_info)
+        .bind(&req.other_info)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("MSDS 不存在"),
+        Err(e) => {
+            tracing::error!("Failed to update msds: {}", e);
+            return ApiResponse::server_error("MSDS 更新失败");
+        }
+    };
+    let record = msds_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "MSDS 更新成功")
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/msds/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_msds_by_id(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let res = sqlx::query(
+        "UPDATE ehs.qa_ehs_msds SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id.trim())
+    .bind(tenant)
+    .execute(&mut scope)
+    .await;
+    match res {
+        Ok(r) if r.rows_affected() == 0 => return ApiResponse::not_found("MSDS 不存在"),
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("Failed to delete msds: {}", e);
+            return ApiResponse::server_error("MSDS 删除失败");
+        }
+    }
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success((), "MSDS 删除成功")
+}
+
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/categories",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_material_categories(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_scope = match dual_scope(
+        &claims,
+        "ehs.hazardous_material.list_categories",
+        "ehs.qa_ehs_material_categories",
+    ) {
+        Ok(s) => s,
+        Err(resp) => return resp,
+    };
+    let mut scope = match open_read_scope(&state.db, &tenant_scope).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open categories scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = match tenant_scope.tenant_id() {
+        Some(_) => {
+            "SELECT id::text AS id, code, name, description, hazard_level, status, \
+                    sort_order, created_at, updated_at \
+                    FROM ehs.qa_ehs_material_categories \
+                    WHERE tenant_id = $1::uuid AND deleted_at IS NULL \
+                    ORDER BY sort_order, name"
+        }
+        None => {
+            "SELECT id::text AS id, code, name, description, hazard_level, status, \
+                 sort_order, created_at, updated_at \
+                 FROM ehs.qa_ehs_material_categories \
+                 WHERE deleted_at IS NULL ORDER BY sort_order, name"
+        }
+    };
+    let mut query = sqlx::query(sqlx::AssertSqlSafe(sql));
+    if let Some(tenant) = tenant_scope.tenant_id() {
+        query = query.bind(tenant);
+    }
+    let rows = match query.fetch_all(&mut scope).await {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to list categories: {}", e);
+            return ApiResponse::server_error("危险品分类列表获取失败");
+        }
+    };
+    let list: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.try_get::<String, _>("id").unwrap_or_default(),
+                "code": r.try_get::<Option<String>, _>("code").ok().flatten(),
+                "name": r.try_get::<String, _>("name").unwrap_or_default(),
+                "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+                "hazard_level": r.try_get::<Option<String>, _>("hazard_level").ok().flatten(),
+                "status": r.try_get::<String, _>("status").unwrap_or_else(|_| "active".to_string()),
+                "sort_order": r.try_get::<i32, _>("sort_order").unwrap_or(0),
+                "created_at": r.try_get::<Option<DateTime<Utc>>, _>("created_at").ok().flatten(),
+                "updated_at": r.try_get::<Option<DateTime<Utc>>, _>("updated_at").ok().flatten(),
+            })
+        })
+        .collect();
+    ApiResponse::success(list, "获取危险品分类列表成功")
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/categories",
+    tag = "ehs",
+    request_body = CreateMaterialCategoryRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn create_material_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    Json(req): Json<CreateMaterialCategoryRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let name = req.name.trim().to_string();
+    if name.is_empty() {
+        return ApiResponse::bad_request("分类名称不能为空");
+    }
+    let status = match req.status.as_deref() {
+        None => "active".to_string(),
+        Some(raw) => {
+            let v = raw.trim().to_lowercase();
+            if !CATEGORY_STATUSES.contains(&v.as_str()) {
+                return ApiResponse::bad_request("分类状态不合法（active/inactive）");
+            }
+            v
+        }
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = "INSERT INTO ehs.qa_ehs_material_categories \
+               (code, name, description, hazard_level, status, sort_order, tenant_id) \
+               VALUES ($1, $2, $3, $4, $5, COALESCE($6, 0), $7) \
+               RETURNING id::text AS id, code, name, description, hazard_level, status, sort_order";
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&req.code)
+        .bind(&name)
+        .bind(&req.description)
+        .bind(&req.hazard_level)
+        .bind(&status)
+        .bind(req.sort_order)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.contains("uk_qa_ehs_material_categories_name") {
+                return ApiResponse::bad_request("该分类名称已存在");
+            }
+            tracing::error!("Failed to create category: {}", e);
+            return ApiResponse::server_error("危险品分类创建失败");
+        }
+    };
+    let payload = serde_json::json!({
+        "id": row.try_get::<String, _>("id").unwrap_or_default(),
+        "code": row.try_get::<Option<String>, _>("code").ok().flatten(),
+        "name": row.try_get::<String, _>("name").unwrap_or_default(),
+        "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
+        "hazard_level": row.try_get::<Option<String>, _>("hazard_level").ok().flatten(),
+        "status": row.try_get::<String, _>("status").unwrap_or_else(|_| "active".to_string()),
+        "sort_order": row.try_get::<i32, _>("sort_order").unwrap_or(0),
+    });
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(payload, "危险品分类创建成功")
+}
+
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/categories/{id}",
+    tag = "ehs",
+    request_body = UpdateMaterialCategoryRequest,
+    responses((status = 200, description = "OK")),
+)]
+pub async fn update_material_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateMaterialCategoryRequest>,
+) -> ApiResponse<serde_json::Value> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("分类 ID 不合法"),
+    };
+    let name = match req.name.as_deref().map(str::trim) {
+        None => None,
+        Some("") => return ApiResponse::bad_request("分类名称不能为空"),
+        Some(v) => Some(v.to_string()),
+    };
+    let status = match req.status.as_deref() {
+        None => None,
+        Some(raw) => {
+            let v = raw.trim().to_lowercase();
+            if !CATEGORY_STATUSES.contains(&v.as_str()) {
+                return ApiResponse::bad_request("分类状态不合法（active/inactive）");
+            }
+            Some(v)
+        }
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = "UPDATE ehs.qa_ehs_material_categories SET \
+               code = COALESCE($2, code), name = COALESCE($3, name), \
+               description = COALESCE($4, description), hazard_level = COALESCE($5, hazard_level), \
+               status = COALESCE($6, status), sort_order = COALESCE($7, sort_order), \
+               updated_at = now() \
+               WHERE id = $1::uuid AND tenant_id = $8 AND deleted_at IS NULL \
+               RETURNING id::text AS id, code, name, description, hazard_level, status, sort_order";
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(id)
+        .bind(&req.code)
+        .bind(&name)
+        .bind(&req.description)
+        .bind(&req.hazard_level)
+        .bind(&status)
+        .bind(req.sort_order)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("危险品分类不存在"),
+        Err(e) => {
+            let msg = e.to_string();
+            if msg.contains("uk_qa_ehs_material_categories_name") {
+                return ApiResponse::bad_request("该分类名称已存在");
+            }
+            tracing::error!("Failed to update category: {}", e);
+            return ApiResponse::server_error("危险品分类更新失败");
+        }
+    };
+    let payload = serde_json::json!({
+        "id": row.try_get::<String, _>("id").unwrap_or_default(),
+        "code": row.try_get::<Option<String>, _>("code").ok().flatten(),
+        "name": row.try_get::<String, _>("name").unwrap_or_default(),
+        "description": row.try_get::<Option<String>, _>("description").ok().flatten(),
+        "hazard_level": row.try_get::<Option<String>, _>("hazard_level").ok().flatten(),
+        "status": row.try_get::<String, _>("status").unwrap_or_else(|_| "active".to_string()),
+        "sort_order": row.try_get::<i32, _>("sort_order").unwrap_or(0),
+    });
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(payload, "危险品分类更新成功")
+}
+
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:write"])),
+    path = "/api/ehs/hazardous-materials/categories/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn delete_material_category(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    _headers: HeaderMap,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> ApiResponse<()> {
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let id = match Uuid::parse_str(id.trim()) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("分类 ID 不合法"),
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let name: Option<String> = sqlx::query_scalar(
+        "SELECT name FROM ehs.qa_ehs_material_categories \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await
+    .unwrap_or(None);
+    let name = match name {
+        Some(v) => v,
+        None => return ApiResponse::not_found("危险品分类不存在"),
+    };
+    let in_use: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ehs.qa_ehs_hazardous_materials \
+         WHERE category = $1 AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(&name)
+    .bind(tenant)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+    if in_use > 0 {
+        return ApiResponse::bad_request(&format!(
+            "该分类下还有 {} 个危险品，请先调整这些危险品的分类",
+            in_use
+        ));
+    }
+    let res = sqlx::query(
+        "UPDATE ehs.qa_ehs_material_categories SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1::uuid AND tenant_id = $2 AND deleted_at IS NULL",
+    )
+    .bind(id)
+    .bind(tenant)
+    .execute(&mut scope)
+    .await;
+    match res {
+        Ok(r) if r.rows_affected() == 0 => return ApiResponse::not_found("危险品分类不存在"),
+        Ok(_) => {}
+        Err(e) => {
+            tracing::error!("Failed to delete category: {}", e);
+            return ApiResponse::server_error("危险品分类删除失败");
+        }
+    }
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit tenant write: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success((), "危险品分类删除成功")
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MsdsQuery {
+    pub search: Option<String>,
+    pub material_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateStockRecordRequest {
+    pub material_id: Option<String>,
+    pub record_type: Option<String>,
+    pub quantity: Option<f64>,
+    pub unit: Option<String>,
+    pub batch_no: Option<String>,
+    pub related_order: Option<String>,
+    pub operator: Option<String>,
+    pub operation_time: Option<String>,
+    pub from_location: Option<String>,
+    pub to_location: Option<String>,
+    pub recipient: Option<String>,
+    pub remarks: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateMsdsRequest {
+    pub product_name: Option<String>,
+    pub version: Option<String>,
+    pub manufacturer: Option<String>,
+    pub emergency_phone: Option<String>,
+    pub hazard_no: Option<String>,
+    pub ingredients: Option<String>,
+    pub hazard_identification: Option<String>,
+    pub first_aid_measures: Option<String>,
+    pub fire_fighting_measures: Option<String>,
+    pub accidental_release_measures: Option<String>,
+    pub handling_and_storage: Option<String>,
+    pub exposure_control: Option<String>,
+    pub physical_chemical_properties: Option<String>,
+    pub stability_reactivity: Option<String>,
+    pub toxicological_info: Option<String>,
+    pub ecological_info: Option<String>,
+    pub disposal_considerations: Option<String>,
+    pub transport_info: Option<String>,
+    pub regulatory_info: Option<String>,
+    pub other_info: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateMaterialCategoryRequest {
+    pub code: Option<String>,
+    pub name: String,
+    pub description: Option<String>,
+    pub hazard_level: Option<String>,
+    pub status: Option<String>,
+    pub sort_order: Option<i32>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateMaterialCategoryRequest {
+    pub code: Option<String>,
+    pub name: Option<String>,
+    pub description: Option<String>,
+    pub hazard_level: Option<String>,
+    pub status: Option<String>,
+    pub sort_order: Option<i32>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateStockRecordRequest {
+    pub material_id: String,
+    pub record_type: String,
+    pub quantity: f64,
+    pub unit: Option<String>,
+    pub batch_no: Option<String>,
+    pub related_order: Option<String>,
+    pub operator: Option<String>,
+    pub operation_time: Option<String>,
+    pub from_location: Option<String>,
+    pub to_location: Option<String>,
+    pub recipient: Option<String>,
+    pub remarks: Option<String>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct UpdateMsdsRequest {
+    pub product_name: Option<String>,
+    pub version: Option<String>,
+    pub manufacturer: Option<String>,
+    pub emergency_phone: Option<String>,
+    pub hazard_no: Option<String>,
+    pub ingredients: Option<String>,
+    pub hazard_identification: Option<String>,
+    pub first_aid_measures: Option<String>,
+    pub fire_fighting_measures: Option<String>,
+    pub accidental_release_measures: Option<String>,
+    pub handling_and_storage: Option<String>,
+    pub exposure_control: Option<String>,
+    pub physical_chemical_properties: Option<String>,
+    pub stability_reactivity: Option<String>,
+    pub toxicological_info: Option<String>,
+    pub ecological_info: Option<String>,
+    pub disposal_considerations: Option<String>,
+    pub transport_info: Option<String>,
+    pub regulatory_info: Option<String>,
+    pub other_info: Option<String>,
+}
+
 fn msds_from_row(r: &sqlx::postgres::PgRow) -> MsdsData {
     let tenant_id: String = r.try_get("tenant_id").unwrap_or_default();
     MsdsData {

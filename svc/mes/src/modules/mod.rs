@@ -25,6 +25,7 @@ pub mod material_plan_status;
 pub mod material_requirement;
 pub mod material_requirement_status;
 pub mod mes_plugin;
+pub mod module_settings;
 pub mod oee_logic;
 pub mod openapi;
 pub mod process_flow;

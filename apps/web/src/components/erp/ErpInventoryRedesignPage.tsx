@@ -24,9 +24,9 @@ import {
   Select,
   StatTile,
   Tabs,
-} from '@/components/redesign';
-import type { DataTableColumn } from '@/components/redesign';
-import { Modal } from '@/components/redesign/overlay/Modal';
+} from '@/components/ui';
+import type { DataTableColumn } from '@/components/ui';
+import { Modal } from '@/components/ui/overlay/Modal';
 import { useTranslation } from 'react-i18next';
 import { inventoryApi } from '@/api/erp/core/inventory';
 import type { Inventory as ApiInventory, CreateInventoryRequest } from '@/api/erp/core/types';
@@ -501,24 +501,28 @@ const ErpInventoryRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.total_sku')}
               value={stats.totalSKU}
               icon={Package}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.low_stock')}
               value={stats.lowStock}
               icon={AlertTriangle}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.out_of_stock')}
               value={stats.outOfStock}
               icon={TrendingDown}
               accent='error'
             />
             <StatTile
+              loading={isLoading}
               label={t('erp.erp_inventory_redesign.stat.total_value')}
               value={formatAmount(stats.totalValue)}
               icon={Boxes}

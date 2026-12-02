@@ -12,7 +12,7 @@ use crate::modules::audit::log_audit_event;
 use crate::modules::smart_replenishment::status::ReplenishmentSuggestionStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{arm_short_txn, release_request_txn, tenant_of, wms_db, ShortTxnTimer};
+use crate::shared::scope::{arm_short_txn, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
 use topems_shared_core::TopemsError;
@@ -249,16 +249,14 @@ pub async fn compute_replenishment(
     let request_data = serde_json::to_value(&req).ok();
     let consumption_days = req.consumption_period_days.unwrap_or(30);
 
-    // 独立租户短事务：草稿清理与建议生成必须同一事务，且带明确 tenant_id。
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // 草稿清理与建议生成必须在同一事务里（B 路线：直接就是请求事务，DEC-WMS-B-01 窗口已开）。
     let txn_timer = ShortTxnTimer::start("replenishment.compute");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-10 补货建议计算独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut tx = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut tx = match db.scope_with(&mut *txn).await {
         Ok(tx) => tx,
         Err(e) => {
             tracing::error!("开启事务失败: {}", e);
@@ -421,10 +419,8 @@ pub async fn compute_replenishment(
         }
     };
 
-    if let Err(e) = tx.commit().await {
-        tracing::error!("提交事务失败: {}", e);
-        return ApiResponse::from(TopemsError::Internal("补货计算失败".to_string()));
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(tx);
     txn_timer.finish();
 
     let items_json: Vec<serde_json::Value> = items.iter().map(suggestion_row_to_json).collect();

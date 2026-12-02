@@ -100,7 +100,7 @@ pub async fn list_recommendations(
 
     let result = sqlx::query(
         r#"
-        SELECT id, customer_id, customer_name, recommendations, recommendation_type, model, confidence, created_at
+        SELECT id, customer_id, customer_name, recommendations, recommendation_type, model, (confidence)::float8 AS confidence, created_at
         FROM crm.customer_recommendations
         WHERE ($1::uuid IS NULL OR customer_id = $1)
           AND ($2::text IS NULL OR recommendation_type = $2)
@@ -142,7 +142,7 @@ pub async fn list_recommendations(
                         recommendations: items,
                         recommendation_type: r.get(4),
                         model: r.get(5),
-                        confidence: r.get(6),
+                        confidence: r.try_get("confidence").unwrap_or(0.0),
                         created_at: r.get(7),
                     }
                 })
@@ -196,7 +196,7 @@ pub async fn get_recommendation(
 
     let result = sqlx::query(
         r#"
-        SELECT id, customer_id, customer_name, recommendations, recommendation_type, model, confidence, created_at
+        SELECT id, customer_id, customer_name, recommendations, recommendation_type, model, (confidence)::float8 AS confidence, created_at
         FROM crm.customer_recommendations WHERE id = $1
         "#,
     )
@@ -215,7 +215,7 @@ pub async fn get_recommendation(
                     recommendations: items,
                     recommendation_type: r.get(4),
                     model: r.get(5),
-                    confidence: r.get(6),
+                    confidence: r.try_get("confidence").unwrap_or(0.0),
                     created_at: r.get(7),
                 },
                 "获取推荐成功",
@@ -229,7 +229,17 @@ pub async fn get_recommendation(
     }
 }
 
-async fn create_recommendation(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["crm:customer_recommendation:write"])),
+    path = "/recommendations",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "CRM/customer_recommendation"
+)]
+pub(crate) async fn create_recommendation(
     State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
@@ -276,15 +286,21 @@ async fn create_recommendation(
         serde_json::to_value(&recommendations).unwrap_or(serde_json::json!([]));
     let confidence = calculate_overall_confidence(&recommendations);
 
+    // crm.customer_recommendations.tenant_id 是 NOT NULL 且有 tenant_isolation 的
+    // WITH CHECK 策略：不写 tenant_id 会 500「new row violates row-level security policy」。
+    let tenant_id = match crate::shared::permission::require_write_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
     let id = Uuid::new_v4();
     let now = Utc::now();
 
     let result = sqlx::query(
         r#"
         INSERT INTO crm.customer_recommendations (
-            id, customer_id, customer_name, recommendations, recommendation_type, model, confidence, created_at
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-        RETURNING id, customer_id, customer_name, recommendations, recommendation_type, model, confidence, created_at
+            id, customer_id, customer_name, recommendations, recommendation_type, model, confidence, created_at, tenant_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        RETURNING id, customer_id, customer_name, recommendations, recommendation_type, model, confidence::float8 AS confidence, created_at
         "#,
     )
     .bind(id)
@@ -295,6 +311,7 @@ async fn create_recommendation(
     .bind("TOPEMS-AI")
     .bind(confidence)
     .bind(now)
+    .bind(tenant_id)
     .fetch_one(&mut **txn)
     .await;
 
@@ -315,7 +332,7 @@ async fn create_recommendation(
                     recommendations: items,
                     recommendation_type: r.get(4),
                     model: r.get(5),
-                    confidence: r.get(6),
+                    confidence: r.try_get("confidence").unwrap_or(0.0),
                     created_at: r.get(7),
                 },
                 "推荐生成成功",

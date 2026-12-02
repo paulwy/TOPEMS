@@ -1,4 +1,5 @@
 import type { EntitySchema } from '@/schema-dsl';
+import { formatDateTimeCell } from '@/schema-dsl';
 import i18n from '@/i18n';
 import { localizedName } from '@/utils/i18n';
 import { masterDataSupplierCategoriesApi } from '@/api/master-data/supplierCategories';
@@ -10,7 +11,8 @@ export const supplierSchema: EntitySchema = {
   description: i18n.t('srm.supplier.k1'),
 
   api: {
-    module: 'mdm',
+    // 供应主数据实际挂在 /api/master-data/suppliers（不是 /api/mdm，后者 404）
+    module: 'master-data',
     resource: 'suppliers',
   },
 
@@ -23,7 +25,6 @@ export const supplierSchema: EntitySchema = {
     {
       field: 'category_code',
       queryKey: ['dictionary', 'supplierCategory'],
-      dictionaryKey: 'supplierCategory',
       loader: async () => {
         const res = await masterDataSupplierCategoriesApi.list();
         if (!res.success || !Array.isArray(res.data)) return [];
@@ -70,11 +71,11 @@ export const supplierSchema: EntitySchema = {
       // options 由 dynamicOptions 从 /api/master-data/supplier-categories 注入
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 50 }],
-      // 必须保留第二参数：toColumnDef 以 renderCell.length 判断签名，
-      // 单参数会被当成「只收字段值」，拿到的不是整行，分类列会恒定渲染 '-'。
-      renderCell: (row: Record<string, unknown>, _index?: number) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         // 批 35：列表展示优先 getNameZh(category_code)；无 code 或未命中时回退原 category 自由文本。
         // 自由文本 fallback 仅用于展示历史值，不做业务判断；当前数据全部有 category_code，fallback 永不触发。
+        // A-15：必须声明两个形参，否则 toColumnDef 会按「单元格值」签名调用，
+        // 回调收到的不是 row 而是 code 字符串，分类列会一律渲染成 '-'。
         const code = row?.category_code;
         const fallback = (row?.category as string) || '';
         if (!code) return fallback || '-';
@@ -185,6 +186,8 @@ export const supplierSchema: EntitySchema = {
       hideInForm: true,
       sortable: true,
       listWidth: 160,
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatDateTimeCell(row.created_at) || '-',
     },
     {
       name: 'updated_at',
@@ -194,6 +197,8 @@ export const supplierSchema: EntitySchema = {
       hideInForm: true,
       sortable: true,
       listWidth: 160,
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatDateTimeCell(row.updated_at) || '-',
     },
   ],
 

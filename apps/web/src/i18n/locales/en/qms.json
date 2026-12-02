@@ -1098,6 +1098,7 @@
   "qms.standard.k9": "Category",
   "qms.standard.k10": "Enter Category...",
   "qms.standard.k11": "Version",
+  "qms.standard.specification": "Specification",
   "qms.standard.k12": "Status",
   "qms.standard.k13": "Active",
   "qms.standard.k14": "Draft",
@@ -3212,5 +3213,7 @@
   "qms.inspectionStandard.deleteFailed": "Delete failed",
   "qms.nav.qms-eight-d": "8D Report",
   "qms.nav.qms-audit": "Quality Audit",
-  "qms.inspectionStandard.empty": "No inspection standards yet"
+  "qms.inspectionStandard.empty": "No inspection standards yet",
+  "qms.fmea.component": "Part/Process",
+  "qms.apqp.create_phase_failed": "Failed to create APQP phase"
 }

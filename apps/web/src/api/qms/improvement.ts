@@ -1,6 +1,6 @@
 import apiClient from '../client';
 
-import { adaptActionToFrontend, adaptActionToBackend } from './adapters';
+import { adaptActionToFrontend, adaptActionToBackend, normalizeAdapterInput } from './adapters';
 
 import type { ApiResponse } from '../client';
 import type {
@@ -30,7 +30,7 @@ export const improvementApi = {
   createImprovement: async (
     data: CreateQualityImprovementRequest
   ): Promise<ApiResponse<QualityImprovement | undefined>> => {
-    const backendData = adaptActionToBackend(data);
+    const backendData = adaptActionToBackend(normalizeAdapterInput(data));
     const response = await apiClient.qms.post<CorrectiveActionBackend>('/actions', backendData);
     return {
       ...response,

@@ -1,5 +1,6 @@
 use axum::{extract::Path, extract::Query, extract::State, routing::get, Extension, Json, Router};
-use chrono::Utc;
+use chrono::{DateTime, TimeZone, Utc};
+use serde::Deserializer;
 use serde::{Deserialize, Serialize};
 use sqlx::types::BigDecimal;
 use sqlx::FromRow;
@@ -17,6 +18,31 @@ pub fn create_routes() -> Router<AppState> {
             "/production-batches/{id}",
             get(get_batch).put(update_batch).delete(delete_batch),
         )
+}
+
+/// 兼容前端 `type: 'date'` 只发 `YYYY-MM-DD` 的口径（原仅接受 RFC3339）
+fn de_opt_datetime<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Option::<String>::deserialize(deserializer)?;
+    let Some(raw) = raw else { return Ok(None) };
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    if let Ok(dt) = DateTime::parse_from_rfc3339(raw) {
+        return Ok(Some(dt.with_timezone(&Utc)));
+    }
+    if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S") {
+        return Ok(Some(Utc.from_utc_datetime(&naive)));
+    }
+    match chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d") {
+        Ok(date) => Ok(date
+            .and_hms_opt(0, 0, 0)
+            .map(|naive| Utc.from_utc_datetime(&naive))),
+        Err(_) => Err(serde::de::Error::custom(format!("invalid datetime: {raw}"))),
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, FromRow)]
@@ -43,7 +69,9 @@ pub struct CreateBatchRequest {
     pub product_name: Option<String>,
     pub quantity: Option<BigDecimal>,
     pub unit: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_datetime")]
     pub start_date: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default, deserialize_with = "de_opt_datetime")]
     pub end_date: Option<chrono::DateTime<chrono::Utc>>,
     pub status: Option<String>,
     pub notes: Option<String>,
@@ -56,7 +84,9 @@ pub struct UpdateBatchRequest {
     pub product_name: Option<String>,
     pub quantity: Option<BigDecimal>,
     pub unit: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_datetime")]
     pub start_date: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default, deserialize_with = "de_opt_datetime")]
     pub end_date: Option<chrono::DateTime<chrono::Utc>>,
     pub status: Option<String>,
     pub notes: Option<String>,

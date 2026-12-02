@@ -1,0 +1,254 @@
+{
+ "rows": [
+  {
+   "key": "bi.analytics_comparison_analyses.status",
+   "schema": "bi",
+   "table": "analytics_comparison_analyses",
+   "column": "status",
+   "allowed": [
+    "completed",
+    "draft",
+    "failed",
+    "running"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "bi.analytics_datasources.status",
+   "schema": "bi",
+   "table": "analytics_datasources",
+   "column": "status",
+   "allowed": [
+    "active",
+    "running"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [
+    "svc/analytics/src/modules/bi/datasource.rs:939 SET status = <运行期值>"
+   ],
+   "reads": [],
+   "closed": false
+  },
+  {
+   "key": "bi.reports.status",
+   "schema": "bi",
+   "table": "reports",
+   "column": "status",
+   "allowed": [
+    "archived",
+    "draft",
+    "published"
+   ],
+   "enum": {
+    "type": "report_status",
+    "values": [
+     "draft",
+     "published",
+     "archived"
+    ]
+   },
+   "test_only": true,
+   "owner": "analytics",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "communication.core_notification_deliveries.status",
+   "schema": "communication",
+   "table": "core_notification_deliveries",
+   "column": "status",
+   "allowed": [
+    "failed",
+    "pending"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "communication",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "communication.core_notification_subscriptions.status",
+   "schema": "communication",
+   "table": "core_notification_subscriptions",
+   "column": "status",
+   "allowed": [
+    "active",
+    "paused"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "communication",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "core.core_plugin_instances.runtime_status",
+   "schema": "core",
+   "table": "core_plugin_instances",
+   "column": "runtime_status",
+   "allowed": [
+    "offline",
+    "running",
+    "stopped"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "plugin-registry",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [
+    "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:271 SET runtime_status = <运行期值>"
+   ],
+   "reads": [],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lab_instruments.status",
+   "schema": "lims",
+   "table": "qa_lab_instruments",
+   "column": "status",
+   "allowed": [
+    "calibrated",
+    "normal"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [
+    "svc/lims/src/modules/statistics.rs:156 reads calibration",
+    "svc/lims/src/modules/statistics.rs:164 reads maintenance",
+    "svc/lims/src/modules/statistics.rs:172 reads disabled",
+    "svc/lims/src/modules/dashboard.rs:140 reads calibration",
+    "svc/lims/src/modules/dashboard.rs:148 reads maintenance",
+    "svc/lims/src/modules/dashboard.rs:156 reads disabled"
+   ],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lims_instrument_data.status",
+   "schema": "lims",
+   "table": "qa_lims_instrument_data",
+   "column": "status",
+   "allowed": [
+    "collected",
+    "pending"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [
+    "svc/lims/src/modules/instrument_data/instrument_data_crud.rs:380 SET status = <运行期值>"
+   ],
+   "reads": [
+    "svc/lims/src/modules/instrument_data/statistics.rs:50 reads parsed",
+    "svc/lims/src/modules/instrument_data/statistics.rs:57 reads parse_failed"
+   ],
+   "closed": false
+  },
+  {
+   "key": "lims.qa_lims_pt_plans.status",
+   "schema": "lims",
+   "table": "qa_lims_pt_plans",
+   "column": "status",
+   "allowed": [
+    "evaluated",
+    "planning",
+    "sample_received",
+    "testing"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "lims.qa_lims_rfid_tags.status",
+   "schema": "lims",
+   "table": "qa_lims_rfid_tags",
+   "column": "status",
+   "allowed": [
+    "assigned",
+    "unused"
+   ],
+   "enum": null,
+   "test_only": false,
+   "owner": "lims",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": true
+  },
+  {
+   "key": "mes.equipment_inspection_records.overall_status",
+   "schema": "mes",
+   "table": "equipment_inspection_records",
+   "column": "overall_status",
+   "allowed": [
+    "abnormal",
+    "normal"
+   ],
+   "enum": null,
+   "test_only": true,
+   "owner": "mes",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [],
+   "closed": false
+  },
+  {
+   "key": "mes.quality_records.quality_status",
+   "schema": "mes",
+   "table": "quality_records",
+   "column": "quality_status",
+   "allowed": [
+    "fail",
+    "pass"
+   ],
+   "enum": null,
+   "test_only": true,
+   "owner": "mes",
+   "prod_leak": [],
+   "test_leak": [],
+   "indirect": [],
+   "reads": [
+    "svc/mes/src/modules/anomaly_detection.rs:1206 reads rejected",
+    "svc/mes/src/modules/anomaly_detection.rs:1513 reads rejected"
+   ],
+   "closed": false
+  }
+ ],
+ "closed": 6,
+ "leak": 6
+}

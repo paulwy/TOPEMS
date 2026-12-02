@@ -22,7 +22,7 @@ use topems_shared_auth::service::record_service_degrade;
 use topems_shared_core::error::TopemsError;
 use topems_shared_core::response::ApiResponse;
 
-use crate::{shared::AppState, utils::user_context::extract_bearer_token};
+use crate::shared::AppState;
 
 /// 统一的服务地址解析 helper：优先环境变量，否则使用权威默认端口，
 /// 并输出结构化端口排查日志（target: portal::search）。
@@ -108,7 +108,8 @@ pub struct SearchSuggestionsResponse {
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
 pub async fn global_search(
     State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    // claims 在这里不参与过滤：结果由下游服务按透传 token 做租户鉴权（见 docs/quality 说明）
+    Extension(_claims): Extension<Claims>,
     headers: HeaderMap,
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<SearchResponse> {
@@ -127,22 +128,21 @@ pub async fn global_search(
         );
     }
 
-    let token = extract_bearer_token(&headers);
-
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
-        search_notifications(&state, &query, token.as_deref()),
-        search_hrm_employees(&state, &query, token.as_deref()),
-        search_workflow_instances(&state, &query, token.as_deref()),
-        search_mes_production_orders(&state, &query, token.as_deref()),
+        search_notifications(&state, &query, &headers),
+        search_hrm_employees(&state, &query, &headers),
+        search_workflow_instances(&state, &query, &headers),
+        search_mes_production_orders(&state, &query, &headers),
     );
 
     let mut all_results = Vec::new();
     let mut by_service = std::collections::HashMap::new();
 
-    let mut add_results = |svc: &str, svc_name: &str, results: Vec<SearchResult>| {
+    // 说明：svc_name（人类可读名）当前只用于调用点可读性，聚合结果 by_service 仍按 code 计数；
+    // 显式命名为 _svc_name，不再用 `let _ = svc_name;` 假消费。
+    let mut add_results = |svc: &str, _svc_name: &str, results: Vec<SearchResult>| {
         by_service.insert(svc.to_string(), results.len());
         all_results.extend(results);
-        let _ = svc_name;
     };
 
     add_results("notification", "通知中心", notif_results);
@@ -153,7 +153,6 @@ pub async fn global_search(
     let total = all_results.len();
     let duration_ms = start.elapsed().as_millis() as u64;
 
-    let _ = claims;
     ApiResponse::success(
         SearchResponse {
             total,
@@ -177,7 +176,8 @@ pub async fn global_search(
 )]
 pub async fn search_suggestions(
     State(state): State<AppState>,
-    Extension(claims): Extension<Claims>,
+    // claims 在这里不参与过滤：结果由下游服务按透传 token 做租户鉴权（见 docs/quality 说明）
+    Extension(_claims): Extension<Claims>,
     headers: HeaderMap,
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> ApiResponse<SearchSuggestionsResponse> {
@@ -192,13 +192,11 @@ pub async fn search_suggestions(
         );
     }
 
-    let token = extract_bearer_token(&headers);
-
     let (notif_results, hrm_results, workflow_results, mes_results) = tokio::join!(
-        search_notifications(&state, &query, token.as_deref()),
-        search_hrm_employees(&state, &query, token.as_deref()),
-        search_workflow_instances(&state, &query, token.as_deref()),
-        search_mes_production_orders(&state, &query, token.as_deref()),
+        search_notifications(&state, &query, &headers),
+        search_hrm_employees(&state, &query, &headers),
+        search_workflow_instances(&state, &query, &headers),
+        search_mes_production_orders(&state, &query, &headers),
     );
 
     let mut all_titles = Vec::new();
@@ -209,7 +207,6 @@ pub async fn search_suggestions(
 
     all_titles.truncate(10);
 
-    let _ = claims;
     ApiResponse::success(
         SearchSuggestionsResponse {
             suggestions: all_titles,
@@ -221,12 +218,9 @@ pub async fn search_suggestions(
 async fn search_notifications(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.notification_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.notification_client, headers);
     match client.list_notifications(1, 20, None).await {
         Ok(resp) => resp
             .get("notifications")
@@ -272,12 +266,9 @@ async fn search_notifications(
 async fn search_hrm_employees(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.hrm_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.hrm_client, headers);
     match client.list_employees().await {
         Ok(employees) => employees
             .iter()
@@ -319,12 +310,9 @@ async fn search_hrm_employees(
 async fn search_workflow_instances(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.workflow_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.workflow_client, headers);
     match client.list_instances(1, 20).await {
         Ok(resp) => resp
             .items
@@ -361,12 +349,9 @@ async fn search_workflow_instances(
 async fn search_mes_production_orders(
     state: &AppState,
     query: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> Vec<SearchResult> {
-    let mut client = state.mes_client.clone();
-    if let Some(t) = token {
-        client.set_auth_token(t.to_string());
-    }
+    let client = crate::shared::user_scoped_client(&state.mes_client, headers);
     match client.list_production_orders(1, 20).await {
         Ok(items) => {
             let q = query.to_lowercase();

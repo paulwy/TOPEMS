@@ -1,5 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { render } from '@testing-library/react';
 
 import ScmEvaluationPage from '@/components/scm/ScmEvaluationPage';
@@ -31,12 +32,20 @@ vi.mock('react-i18next', () => ({
 
 describe('ScmEvaluationPage', () => {
   it('渲染 CrudPage 并传入正确的 schema', () => {
-    render(<ScmEvaluationPage />);
+    render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="schema-name"]')?.textContent).toBe('evaluation');
   });
 
   it('渲染 2 个面包屑', () => {
-    render(<ScmEvaluationPage />);
+    render(
+      <MemoryRouter>
+        <ScmEvaluationPage />
+      </MemoryRouter>
+    );
     expect(document.querySelector('[data-testid="breadcrumbs"]')?.textContent).toBe('2');
   });
 });

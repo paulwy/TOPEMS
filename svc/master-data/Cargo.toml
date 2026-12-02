@@ -9,7 +9,6 @@ description = "TOPEMS Master Data Service - MDM Quality, Auto-Fix, Data Governan
 [dependencies]
 topems-shared-core = { workspace = true }
 topems-shared-auth = { workspace = true }
-topems-shared-event = { workspace = true }
 axum = { workspace = true }
 tokio.workspace = true
 serde.workspace = true

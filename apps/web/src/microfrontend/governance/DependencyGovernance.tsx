@@ -140,7 +140,7 @@ const DependencyGraphVisualization: React.FC<{ graph: DependencyGraph }> = ({ gr
     const colors = [
       designTokens.colors.primary.dark,
       designTokens.colors.success[600],
-      'colors.orange.700',
+      designTokens.colors.orange[700],
       'var(--color-error-700)',
       designTokens.colors.purple['700'],
     ];
@@ -362,7 +362,7 @@ const CyclePathDisplay: React.FC<{ cycles: string[][] }> = ({ cycles }) => {
       <Paper sx={{ p: 4, textAlign: 'center' }}>
         <CheckCircleIcon
           size={48}
-          style={{ color: 'var(--teal-500)', marginBottom: 16 }}
+          style={{ color: 'var(--teal-500)', marginBottom: 'var(--space-4)' }}
         />
         <Typography
           variant='h6'
@@ -730,7 +730,7 @@ const DependencyGovernance: React.FC<DependencyGovernanceProps> = () => {
               <Paper sx={{ p: 4, textAlign: 'center' }}>
                 <CheckCircleIcon
                   size={48}
-                  style={{ color: 'var(--teal-500)', marginBottom: 16 }}
+                  style={{ color: 'var(--teal-500)', marginBottom: 'var(--space-4)' }}
                 />
                 <Typography
                   variant='h6'
@@ -764,7 +764,7 @@ const DependencyGovernance: React.FC<DependencyGovernanceProps> = () => {
               <Paper sx={{ p: 4, textAlign: 'center' }}>
                 <CheckCircleIcon
                   size={48}
-                  style={{ color: 'var(--teal-500)', marginBottom: 16 }}
+                  style={{ color: 'var(--teal-500)', marginBottom: 'var(--space-4)' }}
                 />
                 <Typography
                   variant='h6'

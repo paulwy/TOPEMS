@@ -132,7 +132,7 @@ impl StreamEventPublisher {
         let stream_key = self.stream_key(&event_type);
         let event_json = serde_json::to_string(&event)?;
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         // 构建 XADD 命令
         let mut cmd = redis::cmd("XADD");
@@ -187,7 +187,7 @@ impl StreamEventPublisher {
         let stream_key = format!("{}:all", self.stream_prefix);
         let event_json = serde_json::to_string(&event)?;
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let mut cmd = redis::cmd("XADD");
         cmd.arg(&stream_key);
@@ -216,7 +216,7 @@ impl StreamEventPublisher {
     /// 获取 Stream 的当前长度
     pub async fn stream_length(&self, event_type: &EventType) -> EventResult<u64> {
         let stream_key = self.stream_key(event_type);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let length: u64 = redis::cmd("XLEN")
             .arg(&stream_key)
@@ -229,7 +229,7 @@ impl StreamEventPublisher {
     /// 删除 Stream
     pub async fn delete_stream(&self, event_type: &EventType) -> EventResult<()> {
         let stream_key = self.stream_key(event_type);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let _: () = redis::cmd("DEL")
             .arg(&stream_key)

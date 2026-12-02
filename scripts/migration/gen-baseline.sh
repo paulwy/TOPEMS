@@ -85,9 +85,7 @@ PY
   )
 fi
 
-# 与 rebuild-from-baseline.sh 的断言口径保持一致：排除扩展成员表
-# （pg_dump 只输出 CREATE EXTENSION，扩展表在恢复时由扩展自身创建）。
-TABLE_SQL="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=c.oid AND d.deptype='e')"
+TABLE_SQL="SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.relkind IN ('r','p') AND n.nspname NOT IN ('pg_catalog','information_schema','pg_toast')"
 
 ANCHOR="$(psql "$DSN" -tA -c "SELECT max(version) FROM _sqlx_migrations WHERE success")"
 LEDGER_ROWS="$(psql "$DSN" -tA -c "SELECT count(*) FROM _sqlx_migrations WHERE success")"

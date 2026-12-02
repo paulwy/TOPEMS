@@ -52,7 +52,7 @@ export default function HrmContractPage() {
     mutationFn: async (args: { contractId: string; values: Record<string, unknown> }) =>
       contractApi.renew(args.contractId, args.values),
     onSuccess: (result) => {
-      if (result.code === 0) {
+      if (result.success || result.code === 0) {
         showNotification('success', t('hrm.hrm_contract_page.submit'));
         setRenewModalVisible(false);
         queryClient.invalidateQueries({

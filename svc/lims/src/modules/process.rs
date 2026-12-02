@@ -38,7 +38,14 @@ pub struct InspectionProcess {
 pub struct CreateProcessRequest {
     pub name: String,
     pub description: Option<String>,
+    // 步骤可在工序建好后再维护；前端表单不提交 steps，缺省给空数组，
+    // 否则新建必然 422 missing field `steps`
+    #[serde(default = "default_steps")]
     pub steps: serde_json::Value,
+}
+
+fn default_steps() -> serde_json::Value {
+    serde_json::Value::Array(Vec::new())
 }
 
 #[derive(Debug, Deserialize)]

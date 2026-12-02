@@ -131,28 +131,28 @@ export const workReportSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const statusMap: Record<string, { label: string; bg: string; color: string }> = {
           draft: { label: i18n.t('mes.work_report.k21'), bg: 'grey.100', color: 'text.secondary' },
           submitted: {
             label: i18n.t('mes.work_report.k22'),
             bg: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
           },
           approved: {
             label: i18n.t('mes.work_report.k23'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           rejected: {
             label: i18n.t('mes.work_report.k24'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
           reworking: {
             label: i18n.t('mes.work_report.k45'),
-            bg: 'warning.lighter',
-            color: 'warning.dark',
+            bg: 'warning.50',
+            color: 'warning.700',
           },
           archived: {
             label: i18n.t('mes.work_report.k46'),

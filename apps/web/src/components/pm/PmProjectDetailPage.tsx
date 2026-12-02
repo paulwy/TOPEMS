@@ -27,6 +27,7 @@ import { PM_PATHS } from '@/module-configs/pm/config';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { formatNumber, formatMoney } from '@/utils/format';
 
 const getStatusLabels = (): Record<string, string> => ({
   active: i18n.t('pm.pm_project_detail_page.k0'),
@@ -97,14 +98,7 @@ const PmProjectDetailPage: React.FC = () => {
     return new Date(dateStr).toLocaleDateString('zh-CN');
   };
 
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
+
 
   const ganttPhases: GanttPhase[] = phases.map((p: ProjectPhase) => ({
     id: p.id,
@@ -660,7 +654,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.project_budget')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatCurrency(project.budget)}
+                {formatMoney(project.budget)}
               </Typography>
             </Box>
             <Box
@@ -676,8 +670,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.actual_cost')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'warning.dark' }}>
-                {formatCurrency(project.actual_cost)}
+              <Typography sx={{ fontWeight: 500, color: 'warning.700' }}>
+                {formatMoney(project.actual_cost)}
               </Typography>
             </Box>
             <Box
@@ -693,8 +687,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.committed_cost')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'primary.dark' }}>
-                {formatCurrency(project.committed_cost)}
+              <Typography sx={{ fontWeight: 500, color: 'primary.700' }}>
+                {formatMoney(project.committed_cost)}
               </Typography>
             </Box>
             <Box
@@ -710,8 +704,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.remaining_budget')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'success.dark' }}>
-                {formatCurrency(project.remaining_budget)}
+              <Typography sx={{ fontWeight: 500, color: 'success.700' }}>
+                {formatMoney(project.remaining_budget)}
               </Typography>
             </Box>
             <Box
@@ -733,7 +727,7 @@ const PmProjectDetailPage: React.FC = () => {
                   color: (project.cost_variance || 0) >= 0 ? 'success.dark' : 'error.dark',
                 }}
               >
-                {formatCurrency(project.cost_variance)}
+                {formatMoney(project.cost_variance)}
               </Typography>
             </Box>
             <Box
@@ -748,7 +742,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.budget_utilization_rate')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {project.budget_utilization_rate?.toFixed(1) || '0'}%
+                {formatNumber(project.budget_utilization_rate, 1) + '%'}
               </Typography>
             </Box>
           </CardContent>
@@ -778,7 +772,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.recognized_revenue')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {formatCurrency(project.revenue_recognized)}
+                {formatMoney(project.revenue_recognized)}
               </Typography>
             </Box>
             <Box
@@ -794,8 +788,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.accounts_receivable')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'warning.dark' }}>
-                {formatCurrency(project.accounts_receivable)}
+              <Typography sx={{ fontWeight: 500, color: 'warning.700' }}>
+                {formatMoney(project.accounts_receivable)}
               </Typography>
             </Box>
             <Box
@@ -811,8 +805,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.invoiced_amount')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'primary.dark' }}>
-                {formatCurrency(
+              <Typography sx={{ fontWeight: 500, color: 'primary.700' }}>
+                {formatMoney(
                   (project.revenue_recognized || 0) - (project.accounts_receivable || 0)
                 )}
               </Typography>
@@ -830,8 +824,8 @@ const PmProjectDetailPage: React.FC = () => {
               <Typography sx={{ color: 'text.secondary' }}>
                 {t('pm.project_detail.gross_profit')}
               </Typography>
-              <Typography sx={{ fontWeight: 500, color: 'success.dark' }}>
-                {formatCurrency(project.gross_profit)}
+              <Typography sx={{ fontWeight: 500, color: 'success.700' }}>
+                {formatMoney(project.gross_profit)}
               </Typography>
             </Box>
             <Box
@@ -846,7 +840,7 @@ const PmProjectDetailPage: React.FC = () => {
                 {t('pm.project_detail.gross_margin')}
               </Typography>
               <Typography sx={{ fontWeight: 500, color: 'grey.900' }}>
-                {project.gross_margin?.toFixed(1) || '0'}%
+                {formatNumber(project.gross_margin, 1) + '%'}
               </Typography>
             </Box>
           </CardContent>
@@ -899,7 +893,7 @@ const PmProjectDetailPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h6'
-                  sx={{ fontWeight: 600, color: 'primary.dark' }}
+                  sx={{ fontWeight: 600, color: 'primary.700' }}
                 >
                   -
                 </Typography>
@@ -921,7 +915,7 @@ const PmProjectDetailPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h6'
-                  sx={{ fontWeight: 600, color: 'success.dark' }}
+                  sx={{ fontWeight: 600, color: 'success.700' }}
                 >
                   -
                 </Typography>
@@ -943,7 +937,7 @@ const PmProjectDetailPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h6'
-                  sx={{ fontWeight: 600, color: 'warning.dark' }}
+                  sx={{ fontWeight: 600, color: 'warning.700' }}
                 >
                   -
                 </Typography>
@@ -965,7 +959,7 @@ const PmProjectDetailPage: React.FC = () => {
                 </Typography>
                 <Typography
                   variant='h6'
-                  sx={{ fontWeight: 600, color: 'secondary.dark' }}
+                  sx={{ fontWeight: 600, color: 'secondary.700' }}
                 >
                   -
                 </Typography>
@@ -1211,7 +1205,7 @@ const PmProjectDetailPage: React.FC = () => {
           label: t('pm.project_detail.phase_completion'),
           value: `${completedPhases}/${phases.length}`,
         },
-        { label: t('pm.project_detail.project_budget'), value: formatCurrency(project.budget) },
+        { label: t('pm.project_detail.project_budget'), value: formatMoney(project.budget) },
         {
           label: t('pm.project_detail.milestone'),
           value: `${completedMilestones}/${milestones.length}`,

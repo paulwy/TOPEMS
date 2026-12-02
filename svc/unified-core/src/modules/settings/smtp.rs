@@ -102,7 +102,13 @@ pub async fn get_smtp_config(
             .fetch_optional(&mut scope)
             .await;
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("获取 SMTP 配置失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "获取 SMTP 配置失败（提交事务失败）",
+            e,
+        ));
+    }
 
     match result {
         Ok(Some(row)) => {
@@ -222,7 +228,13 @@ pub async fn update_smtp_config(
         return ApiResponse::from(TopemsError::internal("保存 SMTP 配置失败", e));
     }
 
-    scope.commit().await.ok();
+    if let Err(e) = scope.commit().await {
+        tracing::error!("保存 SMTP 配置失败（提交事务失败）: {}", e);
+        return ApiResponse::from(TopemsError::internal(
+            "保存 SMTP 配置失败（提交事务失败）",
+            e,
+        ));
+    }
 
     // Return the config with a masked password.
     let mut response = to_store;
@@ -279,7 +291,13 @@ pub async fn test_smtp_config(
         .bind(SMTP_CONFIG_KEY)
         .fetch_optional(&mut scope)
         .await;
-        scope.commit().await.ok();
+        if let Err(e) = scope.commit().await {
+            tracing::error!("测试 SMTP 配置失败（提交事务失败）: {}", e);
+            return ApiResponse::from(TopemsError::internal(
+                "测试 SMTP 配置失败（提交事务失败）",
+                e,
+            ));
+        }
         match row {
             Ok(Some(r)) => {
                 let raw: String = r.get("setting_value");

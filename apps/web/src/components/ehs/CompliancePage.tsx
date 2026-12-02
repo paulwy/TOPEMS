@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Box, Card, CardContent, Typography, useTheme } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import { useQuery } from '@tanstack/react-query';
 import { FileCheck, ClipboardCheck, AlertTriangle, Shield } from 'lucide-react';
 
@@ -42,29 +43,29 @@ function StatsCards({ stats }: { stats: ComplianceStats }) {
   const cards = [
     {
       icon: <FileCheck sx={{ width: 20, height: 20, color: theme.palette.success.dark }} />,
-      iconBg: 'success.lighter',
-      label: i18n.t('ehs.compliance_page.k0'),
+      iconBg: 'success.50',
+      label: i18n.t('ehs:compliance_page.regulation_total'),
       value: stats.totalRegulations,
       accentColor: 'success',
     },
     {
       icon: <Shield sx={{ width: 20, height: 20, color: theme.palette.primary.dark }} />,
-      iconBg: 'primary.lighter',
-      label: i18n.t('ehs.compliance_page.k1'),
+      iconBg: 'primary.50',
+      label: i18n.t('ehs:compliance_page.regulation_effective'),
       value: stats.effectiveRegulations,
       accentColor: 'primary',
     },
     {
       icon: <ClipboardCheck sx={{ width: 20, height: 20, color: theme.palette.warning.dark }} />,
-      iconBg: 'warning.lighter',
-      label: i18n.t('ehs.compliance_page.k2'),
+      iconBg: 'warning.50',
+      label: i18n.t('ehs:compliance_page.assessment_completed'),
       value: stats.completedAssessments,
       accentColor: 'warning',
     },
     {
       icon: <AlertTriangle sx={{ width: 20, height: 20, color: theme.palette.info.dark }} />,
-      iconBg: 'info.lighter',
-      label: i18n.t('ehs.compliance_page.k3'),
+      iconBg: 'info.50',
+      label: i18n.t('ehs:compliance_page.permit_valid'),
       value: stats.validPermits,
       accentColor: 'info',
     },
@@ -82,7 +83,14 @@ function StatsCards({ stats }: { stats: ComplianceStats }) {
       {cards.map((card) => (
         <Card
           key={card.label}
-          sx={{ bgcolor: `${card.accentColor}.light` }}
+          sx={{
+            bgcolor: alpha(
+              (theme.palette as unknown as Record<string, { main: string }>)[card.accentColor]
+                ?.main ?? theme.palette.primary.main,
+              0.06
+            ),
+            border: `1px solid ${alpha(theme.palette.divider, 0.9)}`,
+          }}
         >
           <CardContent sx={{ p: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
@@ -184,13 +192,23 @@ const CompliancePage: React.FC = () => {
     <CrudPage
       schema={regulationSchema}
       apiAdapter={regulationAdapter}
-      breadcrumbs={[{ label: 'EHS' }, { label: i18n.t('ehs.compliance_page.k4') }]}
+      breadcrumbs={[
+        { label: 'EHS' },
+        { label: i18n.t('ehs:compliance_page.compliance_management') },
+      ]}
       defaultTab='list'
       headerContent={() => <StatsCards stats={stats} />}
       tabs={[
         {
+          // 第一个 Tab 就是主列表（法规清单），不传 content —— 曾有「首个 Tab 塞自定义列表
+          // + 主列表」的双渲染问题（A-02/A-03），CrudPage 现已做防御，这里也补齐默认 Tab，
+          // 否则 defaultTab='list' 指向不存在的 Tab，切成评估/许可后无法切回法规清单。
+          id: 'list',
+          label: i18n.t('ehs:compliance_page.regulation_list'),
+        },
+        {
           id: 'assessments',
-          label: i18n.t('ehs.compliance_page.k5'),
+          label: i18n.t('ehs:compliance_page.assessment_list'),
           content: (
             <CrudPage
               schema={assessmentSchema}
@@ -200,7 +218,7 @@ const CompliancePage: React.FC = () => {
         },
         {
           id: 'permits',
-          label: i18n.t('ehs.compliance_page.k6'),
+          label: i18n.t('ehs:compliance_page.permit_list'),
           content: (
             <CrudPage
               schema={permitSchema}

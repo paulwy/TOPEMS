@@ -81,14 +81,14 @@ const EhsHazardPage: React.FC = () => {
         mb: 3,
       }}
     >
-      <Card sx={{ bgcolor: 'error.light' }}>
+      <Card sx={{ bgcolor: 'error.50' }}>
         <CardContent sx={{ p: 2 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'error.lighter',
+                bgcolor: 'error.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
@@ -124,14 +124,14 @@ const EhsHazardPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'error.lighter',
+                bgcolor: 'error.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <XCircle sx={{ width: 20, height: 20, color: 'error.dark' }} />
+              <XCircle sx={{ width: 20, height: 20, color: 'error.700' }} />
             </Box>
             <Box>
               <Typography
@@ -160,7 +160,7 @@ const EhsHazardPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'warning.light',
+                bgcolor: 'warning.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
@@ -196,14 +196,14 @@ const EhsHazardPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'success.lighter',
+                bgcolor: 'success.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <CheckCircle sx={{ width: 20, height: 20, color: 'success.dark' }} />
+              <CheckCircle sx={{ width: 20, height: 20, color: 'success.700' }} />
             </Box>
             <Box>
               <Typography

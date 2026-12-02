@@ -235,7 +235,7 @@ impl StreamEventSubscriber {
 
     /// 确保消费者组存在
     async fn ensure_consumer_group(&self, stream_key: &str) -> EventResult<()> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         // 尝试创建消费者组，如果已存在则忽略错误
         let result: Result<String, _> = redis::cmd("XGROUP")
@@ -526,7 +526,7 @@ impl StreamEventSubscriber {
 
     /// ACK 消息
     async fn ack_message(&self, stream_key: &str, message_id: &str) -> EventResult<()> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let _: () = redis::cmd("XACK")
             .arg(stream_key)
@@ -546,7 +546,7 @@ impl StreamEventSubscriber {
     /// 获取消息的重试计数
     async fn get_retry_count(&self, stream_key: &str, message_id: &str) -> EventResult<usize> {
         let retry_key = format!("{}:retry:{}", stream_key, message_id);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let count: Option<usize> = redis::cmd("GET")
             .arg(&retry_key)
@@ -559,7 +559,7 @@ impl StreamEventSubscriber {
     /// 增加消息的重试计数
     async fn increment_retry_count(&self, stream_key: &str, message_id: &str) -> EventResult<()> {
         let retry_key = format!("{}:retry:{}", stream_key, message_id);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let _: () = redis::cmd("INCR")
             .arg(&retry_key)
@@ -594,35 +594,14 @@ impl StreamEventSubscriber {
             self.ensure_consumer_group(&stream_key).await?;
         }
 
-        // 关键：redis 1.x 的 ConnectionManager 默认 response_timeout 只有 500ms，
-        // 而 XREADGROUP 用 BLOCK 5000ms 阻塞读，必然被判超时（日志里的
-        // "Redis 连接错误: timed out"），XAUTOCLAIM 偶发 >500ms 也会被判失败。
-        // 这里按 block_ms 抬高超时，并把回收连接固定到 5s。
-        let read_timeout = Duration::from_millis(self.config.block_ms.saturating_add(2000));
-        let read_cfg = redis::AsyncConnectionConfig::new()
-            .set_response_timeout(Some(read_timeout));
-        let mut con = self
-            .redis_client
-            .get_multiplexed_async_connection_with_config(&read_cfg)
-            .await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         // XAUTOCLAIM 使用独立连接：XREADGROUP 是 BLOCK 读取，若与回收命令共用同一条
         // 多路复用连接，回收命令会排在阻塞读之后，等到响应时客户端已超时（Err），
         // 表现为 PEL 消息反复投递（delivery-count 飙升）却始终不 ACK、不处理。
-        let claim_cfg = redis::AsyncConnectionConfig::new()
-            .set_response_timeout(Some(Duration::from_secs(5)));
-        let mut claim_con = self
-            .redis_client
-            .get_multiplexed_async_connection_with_config(&claim_cfg)
-            .await?;
-
-        // PEL 回收节奏：每 round 拉一次新消息（BLOCK），回收每 N 轮做一次即可。
-        // 回收本身是「失败消息重投」的兜底，高频执行只会放大 Redis 压力与超时噪点。
-        const RECLAIM_EVERY_N_ROUNDS: u64 = 3;
-        let mut round: u64 = 0;
+        let mut claim_con = self.redis_client.get_multiplexed_async_connection().await?;
 
         // 持续监听
         loop {
-            round = round.wrapping_add(1);
             // 构建 XREADGROUP 命令
             let mut cmd = redis::cmd("XREADGROUP");
             cmd.arg("GROUP")
@@ -752,9 +731,6 @@ impl StreamEventSubscriber {
             // → max_retries=3 永远到不了 → DLQ 从不触发。这里每轮用 XAUTOCLAIM
             // 回收空闲 >5s 的 PEL 消息，重新走 process_message/settle_failed，
             // 让 retry_count 累积到阈值后入 DLQ。
-            if round % RECLAIM_EVERY_N_ROUNDS != 0 {
-                continue;
-            }
             for stream_key in &stream_keys {
                 let is_mdm = stream_key.starts_with("topems:stream:master_data:");
                 // XAUTOCLAIM 返回 Bulk([cursor, entries, deleted_ids])，
@@ -889,16 +865,7 @@ impl StreamEventSubscriber {
                     }
                 } else if let Err(e) = claim_result {
                     // 回收失败不能静默：否则 PEL 消息永远不处理也不 ACK。
-                    // 但连接层面的超时（timed out）会持续复现，重建专用连接比反复报错更有效。
                     warn!("XAUTOCLAIM 失败 - Stream: {}: {}", stream_key, e);
-                    match self
-                        .redis_client
-                        .get_multiplexed_async_connection_with_config(&claim_cfg)
-                        .await
-                    {
-                        Ok(fresh) => claim_con = fresh,
-                        Err(re) => warn!("回收连接重建失败: {}", re),
-                    }
                 }
             }
         }
@@ -913,7 +880,7 @@ impl StreamEventSubscriber {
         for event_type in self.handlers.keys() {
             let stream_key = self.stream_key(event_type);
 
-            let mut con = crate::event::redis_conn(&self.redis_client).await?;
+            let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
             // 查看待处理消息列表
             let result: Result<Vec<(String, String, i64, i64)>, _> = redis::cmd("XPENDING")

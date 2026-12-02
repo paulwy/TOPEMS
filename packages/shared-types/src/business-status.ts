@@ -1,3 +1,9 @@
+/**
+ * @deprecated 历史平铺枚举。新代码请用 `status-vocabulary.ts` 的基元（ACTIVE_INACTIVE/LIFECYCLE/APPROVAL/…）
+ * 或 `status-registry.generated.ts` 的 `StatusValueOf<'schema.table.column'>`。
+ * 本枚举仍被门禁要求覆盖库内全部状态值（check-status-enums.mjs 第 5 条），
+ * 因为它还被少量老页面当作字符串常量表使用；覆盖率缺口一律补成 DB_ 前缀成员。
+ */
 export enum BusinessStatusCode {
   PENDING = 'pending',
   APPROVED = 'approved',
@@ -63,6 +69,56 @@ export enum BusinessStatusCode {
   INSPECTING = 'inspecting',
   QUALIFIED = 'qualified',
   UNQUALIFIED = 'unqualified',
+  // ---- 以下由 P3-15 从库内 CHECK 约束补齐（BusinessStatusCode 覆盖率的唯一来源）----
+  DB_ACCEPTED = 'accepted',
+  DB_ACKNOWLEDGED = 'acknowledged',
+  DB_AWARDED = 'awarded',
+  DB_BLACKLISTED = 'blacklisted',
+  DB_CONFIRMED = 'confirmed',
+  DB_CONTAINMENT = 'containment',
+  DB_DECLINED = 'declined',
+  DB_DEPLOYED = 'deployed',
+  DB_DESTROYED = 'destroyed',
+  DB_DISPUTED = 'disputed',
+  DB_ELIMINATED = 'eliminated',
+  DB_EXHAUSTED = 'exhausted',
+  DB_FROZEN = 'frozen',
+  DB_IDENTIFIED = 'identified',
+  DB_IN_DESIGN = 'in_design',
+  DB_IN_PILOT = 'in_pilot',
+  DB_IN_PRODUCTION = 'in_production',
+  DB_INITIATED = 'initiated',
+  DB_INVITED = 'invited',
+  DB_ISSUED = 'issued',
+  DB_MAINTENANCE = 'maintenance',
+  DB_MITIGATED = 'mitigated',
+  DB_NOT_FOUND = 'not_found',
+  DB_ONGOING = 'ongoing',
+  DB_PAUSED = 'paused',
+  DB_PENDING_DESTRUCTION = 'pending_destruction',
+  DB_PENDING_REVIEW = 'pending_review',
+  DB_PERMANENT_ACTION = 'permanent_action',
+  DB_PLANNED = 'planned',
+  DB_PLANNING = 'planning',
+  DB_RELEASED = 'released',
+  DB_REVOKED = 'revoked',
+  DB_ROLLED_BACK = 'rolled_back',
+  DB_ROOT_CAUSE = 'root_cause',
+  DB_RUNNING = 'running',
+  DB_SCHEDULED = 'scheduled',
+  DB_SENT = 'sent',
+  DB_SUSPECTED = 'suspected',
+  DB_TERMINATED = 'terminated',
+  DB_TESTING = 'testing',
+  DB_TRANSFERRED = 'transferred',
+  DB_TRIGGERED = 'triggered',
+  DB_UNDER_REVIEW = 'under_review',
+  DB_UNKNOWN = 'unknown',
+  DB_AVAILABLE = 'available',
+  DB_CALCULATED = 'calculated',
+  DB_UNMATCHED = 'unmatched',
+  DB_VERIFIED = 'verified',
+  DB_WRITTEN_OFF = 'written_off',
 }
 
 export interface StatusConfig {

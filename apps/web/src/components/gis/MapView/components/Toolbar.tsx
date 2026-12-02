@@ -69,7 +69,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
         overflow: 'hidden',
       }}
     >
-      <MuiBox sx={{ padding: 1.5, borderBottom: '1px solid grey.100' }}>
+      <MuiBox sx={{ padding: 1.5, borderBottom: '1px solid var(--divider)' }}>
         <Typography
           variant='caption'
           sx={{ fontWeight: 'medium', color: 'text.secondary' }}
@@ -108,7 +108,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             sx={{
               width: 16,
               height: 16,
-              border: '2px solid grey.700',
+              border: '2px solid var(--border-active)',
               borderRadius: 1,
             }}
           />
@@ -158,7 +158,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <Ruler size={16} />
           {i18n.t('components.toolbar.k3')}
         </Button>
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         <Button
           fullWidth
           onClick={() => setTool('draw-point')}
@@ -225,7 +225,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <Pencil size={16} />
           {i18n.t('components.toolbar.k6')}
         </Button>
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         {(toolMode === 'measure-distance' || toolMode === 'measure-area') && (
           <Button
             fullWidth
@@ -259,10 +259,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: 1,
-              backgroundColor: 'error.lighter',
-              color: 'error.dark',
+              backgroundColor: 'error.50',
+              color: 'error.700',
               '&:hover': {
-                backgroundColor: 'error.light',
+                backgroundColor: 'error.50',
               },
               fontSize: designTokens.typography.fontSize.scale['0.75rem'],
             }}
@@ -282,10 +282,10 @@ const Toolbar: React.FC<ToolbarProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: 1,
-              backgroundColor: 'success.lighter',
-              color: 'success.dark',
+              backgroundColor: 'success.50',
+              color: 'success.700',
               '&:hover': {
-                backgroundColor: 'success.light',
+                backgroundColor: 'success.50',
               },
               fontSize: designTokens.typography.fontSize.scale['0.75rem'],
             }}
@@ -294,7 +294,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             {i18n.t('components.toolbar.k9')}
           </Button>
         )}
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         <Button
           fullWidth
           onClick={() => {
@@ -319,7 +319,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <PlayCircle size={16} />
           {i18n.t('components.toolbar.k10')}
         </Button>
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         <Button
           fullWidth
           onClick={() => exportGeoJSON()}
@@ -330,9 +330,9 @@ const Toolbar: React.FC<ToolbarProps> = ({
             alignItems: 'center',
             gap: 1,
             backgroundColor: 'primary.100',
-            color: 'primary.dark',
+            color: 'primary.700',
             '&:hover': {
-              backgroundColor: 'primary.light',
+              backgroundColor: 'primary.50',
             },
             fontSize: designTokens.typography.fontSize.scale['0.75rem'],
           }}
@@ -350,7 +350,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 1,
-            backgroundColor: 'secondary.light',
+            backgroundColor: 'secondary.50',
             color: 'primary.main',
             '&:hover': {
               backgroundColor: 'secondary.main',
@@ -362,7 +362,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
           <FileJson size={16} />
           {i18n.t('components.toolbar.k12')}
         </Button>
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         <Button
           fullWidth
           onClick={() => handleSetMapType(mapType === 'osm' ? 'amap' : 'osm')}
@@ -387,7 +387,7 @@ const Toolbar: React.FC<ToolbarProps> = ({
             ? i18n.t('components.toolbar.k14')
             : i18n.t('components.toolbar.osm_13')}
         </Button>
-        <MuiBox sx={{ borderTop: '1px solid grey.100', my: 1 }} />
+        <MuiBox sx={{ borderTop: '1px solid var(--divider)', my: 1 }} />
         <Button
           fullWidth
           onClick={() => setShowHeatmap(!showHeatmap)}
@@ -425,8 +425,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 padding: 1.5,
                 borderRadius: 1,
                 textAlign: 'left',
-                backgroundColor: heatmapMode === 'density' ? 'error.lighter' : 'transparent',
-                color: heatmapMode === 'density' ? 'error.darker' : 'text.secondary',
+                backgroundColor: heatmapMode === 'density' ? 'error.50' : 'transparent',
+                color: heatmapMode === 'density' ? 'error.700' : 'text.secondary',
                 '&:hover': {
                   backgroundColor: heatmapMode === 'density' ? 'error.light' : 'grey.100',
                 },
@@ -442,8 +442,8 @@ const Toolbar: React.FC<ToolbarProps> = ({
                 padding: 1.5,
                 borderRadius: 1,
                 textAlign: 'left',
-                backgroundColor: heatmapMode === 'status' ? 'error.lighter' : 'transparent',
-                color: heatmapMode === 'status' ? 'error.darker' : 'text.secondary',
+                backgroundColor: heatmapMode === 'status' ? 'error.50' : 'transparent',
+                color: heatmapMode === 'status' ? 'error.700' : 'text.secondary',
                 '&:hover': {
                   backgroundColor: heatmapMode === 'status' ? 'error.light' : 'grey.100',
                 },

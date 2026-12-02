@@ -68,21 +68,21 @@ const EnvironmentPage: React.FC = () => {
           mb: 4,
         }}
       >
-        <Card sx={{ bgcolor: 'success.light' }}>
+        <Card sx={{ bgcolor: 'success.50' }}>
           <CardContent sx={{ p: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Box
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'success.lighter',
+                  bgcolor: 'success.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <FileText sx={{ width: 20, height: 20, color: 'success.dark' }} />
+                <FileText sx={{ width: 20, height: 20, color: 'success.700' }} />
               </Box>
               <Box>
                 <Typography
@@ -111,14 +111,14 @@ const EnvironmentPage: React.FC = () => {
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'success.lighter',
+                  bgcolor: 'success.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Activity sx={{ width: 20, height: 20, color: 'success.dark' }} />
+                <Activity sx={{ width: 20, height: 20, color: 'success.700' }} />
               </Box>
               <Box>
                 <Typography
@@ -147,14 +147,14 @@ const EnvironmentPage: React.FC = () => {
                 sx={{
                   width: 40,
                   height: 40,
-                  bgcolor: 'warning.lighter',
+                  bgcolor: 'warning.50',
                   borderRadius: 3,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <AlertTriangle sx={{ width: 20, height: 20, color: 'warning.dark' }} />
+                <AlertTriangle sx={{ width: 20, height: 20, color: 'warning.700' }} />
               </Box>
               <Box>
                 <Typography

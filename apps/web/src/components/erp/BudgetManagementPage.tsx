@@ -3,6 +3,7 @@ import styles from './BudgetManagementPage.module.css';
 import { Box, Tabs, Tab, useTheme } from '@mui/material';
 import { Wallet, Receipt, AlertTriangle, Clock, CheckCircle } from 'lucide-react';
 import { PageContainer } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import CrudPage from '@/components/templates/CrudPage';
 import { budgetSchema, expenseSchema } from '@/schemas/erp';
 import { budgetApi, expenseApi } from '@/api/finance';
@@ -143,14 +144,14 @@ const BudgetManagementPage: React.FC = () => {
         />
         <StatCard
           label={i18n.t('erp.budget_management_page.k7')}
-          value={`¥${totalAmount.toFixed(2)}`}
+          value={formatMoney(totalAmount)}
           icon={<Wallet size={18} />}
-          bgColor='success.lighter'
+          bgColor='success.50'
           iconColor='success.700'
         />
         <StatCard
           label={i18n.t('erp.budget_management_page.k8')}
-          value={`¥${spentAmount.toFixed(2)}`}
+          value={formatMoney(spentAmount)}
           icon={<Receipt size={18} />}
           bgColor='warning.light'
           iconColor='warning.700'
@@ -159,7 +160,7 @@ const BudgetManagementPage: React.FC = () => {
           label={i18n.t('erp.budget_management_page.k9')}
           value={exceededCount}
           icon={<AlertTriangle size={18} />}
-          bgColor='error.lighter'
+          bgColor='error.50'
           iconColor='error.dark'
         />
       </Box>
@@ -189,9 +190,9 @@ const BudgetManagementPage: React.FC = () => {
         />
         <StatCard
           label={i18n.t('erp.budget_management_page.k11')}
-          value={`¥${totalAmount.toFixed(2)}`}
+          value={formatMoney(totalAmount)}
           icon={<Receipt size={18} />}
-          bgColor='success.lighter'
+          bgColor='success.50'
           iconColor='success.700'
         />
         <StatCard
@@ -205,7 +206,7 @@ const BudgetManagementPage: React.FC = () => {
           label={i18n.t('erp.budget_management_page.k13')}
           value={completedCount}
           icon={<CheckCircle size={18} />}
-          bgColor='error.lighter'
+          bgColor='error.50'
           iconColor='error.dark'
         />
       </Box>

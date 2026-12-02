@@ -193,8 +193,8 @@ const AnomalyDetectionPage: React.FC = () => {
 
   // Rule update mutation
   const updateRuleMutation = useMutation({
-    mutationFn: ({ _ruleId, req }: { _ruleId: string; req: Record<string, unknown> }) =>
-      anomalyDetectionApi.updateRule(req),
+    mutationFn: ({ ruleId, req }: { ruleId: string; req: Record<string, unknown> }) =>
+      anomalyDetectionApi.updateRule(ruleId, req),
     onSuccess: () => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.AD_HOC.ANOMALY_RULES_BASE,
@@ -255,13 +255,21 @@ const AnomalyDetectionPage: React.FC = () => {
 
   const handleSaveRule = useCallback(() => {
     if (!editingRule) return;
-    const req: Record<string, unknown> = {
-      warning_threshold: parseFloat(editForm.warning_threshold),
-      critical_threshold: parseFloat(editForm.critical_threshold),
-      enabled: editForm.enabled,
-    };
-    updateRuleMutation.mutate({ _ruleId: editingRule.id, req });
-  }, [editingRule, editForm, updateRuleMutation]);
+    const warning = parseFloat(editForm.warning_threshold);
+    const critical = parseFloat(editForm.critical_threshold);
+    if (!Number.isFinite(warning) || !Number.isFinite(critical)) {
+      addNotification({
+        title: i18n.t('mes.anomaly_detection_page.k19'),
+        message: i18n.t('mes.anomaly_detection_page.k62'),
+        type: 'error',
+      });
+      return;
+    }
+    updateRuleMutation.mutate({
+      ruleId: editingRule.id,
+      req: { warning_threshold: warning, critical_threshold: critical, enabled: editForm.enabled },
+    });
+  }, [editingRule, editForm, updateRuleMutation, addNotification]);
 
   const summary = useMemo(() => summaryQuery.data?.data, [summaryQuery.data]);
   const alerts = useMemo(() => alertsQuery.data?.data || [], [alertsQuery.data]);

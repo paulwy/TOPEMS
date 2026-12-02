@@ -149,9 +149,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   path: RD_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/rd/DashboardPage'), 'DashboardPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-dashboard');
-  },
+  title: i18n.t('rd.nav.rd-dashboard'),
   titleKey: 'rd.nav.rd-dashboard',
   code: 'rd-dashboard',
   requiredPermissions: ['rd:dashboard:read', 'rd:dashboard:read'],
@@ -164,9 +162,7 @@ const rsOverviewRoute: RouteConfigV2<RsOverviewPageProps> = {
   path: RD_PATHS.overview,
   element: lazyWithRetry(() => import('@/components/rd/RsOverviewPage'), 'RsOverviewPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-overview');
-  },
+  title: i18n.t('rd.nav.rd-overview'),
   titleKey: 'rd.nav.rd-overview',
   code: 'rd-overview',
   requiredPermissions: ['rd:overview:read', 'rd:dashboard:read'],
@@ -179,9 +175,7 @@ const rsProjectListRoute: RouteConfigV2<RsProjectListPageProps> = {
   path: RD_PATHS.project,
   element: lazyWithRetry(() => import('@/components/rd/RsProjectListPage'), 'RsProjectListPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-project');
-  },
+  title: i18n.t('rd.nav.rd-project'),
   titleKey: 'rd.nav.rd-project',
   code: 'rd-project',
   requiredPermissions: ['rd:project:read', 'rd:dashboard:read'],
@@ -197,9 +191,7 @@ const rsProjectCreateRoute: RouteConfigV2<RsProjectCreatePageProps> = {
     'RsProjectCreatePage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-project-create');
-  },
+  title: i18n.t('rd.nav.rd-project-create'),
   titleKey: 'rd.nav.rd-project-create',
   code: 'rd-project-create',
   requiredPermissions: ['rd:project:write'],
@@ -215,9 +207,7 @@ const rsProjectDetailRoute: RouteConfigV2<RsProjectDetailPageProps> = {
     'RsProjectDetailPage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-project-detail');
-  },
+  title: i18n.t('rd.nav.rd-project-detail'),
   titleKey: 'rd.nav.rd-project-detail',
   code: 'rd-project-detail',
   requiredPermissions: ['rd:project:read', 'rd:dashboard:read'],
@@ -233,9 +223,7 @@ const rsExperimentListRoute: RouteConfigV2<RsExperimentListPageProps> = {
     'RsExperimentListPage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-experiment');
-  },
+  title: i18n.t('rd.nav.rd-experiment'),
   titleKey: 'rd.nav.rd-experiment',
   code: 'rd-experiment',
   requiredPermissions: ['rd:experiment:read', 'rd:dashboard:read'],
@@ -251,9 +239,7 @@ const rsExperimentCreateRoute: RouteConfigV2<RsExperimentCreatePageProps> = {
     'RsExperimentCreatePage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-experiment-create');
-  },
+  title: i18n.t('rd.nav.rd-experiment-create'),
   titleKey: 'rd.nav.rd-experiment-create',
   code: 'rd-experiment-create',
   requiredPermissions: ['rd:experiment:write'],
@@ -269,9 +255,7 @@ const rsExperimentDetailRoute: RouteConfigV2<RsExperimentDetailPageProps> = {
     'RsExperimentDetailPage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-experiment-detail');
-  },
+  title: i18n.t('rd.nav.rd-experiment-detail'),
   titleKey: 'rd.nav.rd-experiment-detail',
   code: 'rd-experiment-detail',
   requiredPermissions: ['rd:experiment:read', 'rd:dashboard:read'],
@@ -284,9 +268,7 @@ const rsFormulaListRoute: RouteConfigV2<RsFormulaListPageProps> = {
   path: RD_PATHS.formula,
   element: lazyWithRetry(() => import('@/components/rd/RsFormulaListPage'), 'RsFormulaListPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-formula');
-  },
+  title: i18n.t('rd.nav.rd-formula'),
   titleKey: 'rd.nav.rd-formula',
   code: 'rd-formula',
   requiredPermissions: ['rd:formula:read', 'rd:dashboard:read'],
@@ -302,9 +284,7 @@ const rsFormulaCreateRoute: RouteConfigV2<RsFormulaCreatePageProps> = {
     'RsFormulaCreatePage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-formula-create');
-  },
+  title: i18n.t('rd.nav.rd-formula-create'),
   titleKey: 'rd.nav.rd-formula-create',
   code: 'rd-formula-create',
   requiredPermissions: ['rd:formula:write'],
@@ -320,9 +300,7 @@ const rsFormulaDetailRoute: RouteConfigV2<RsFormulaDetailPageProps> = {
     'RsFormulaDetailPage'
   ),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-formula-detail');
-  },
+  title: i18n.t('rd.nav.rd-formula-detail'),
   titleKey: 'rd.nav.rd-formula-detail',
   code: 'rd-formula-detail',
   requiredPermissions: ['rd:formula:read', 'rd:dashboard:read'],
@@ -335,9 +313,7 @@ const rsMaterialListRoute: RouteConfigV2<RsMaterialListPageProps> = {
   path: RD_PATHS.material,
   element: lazyWithRetry(() => import('@/components/rd/RsMaterialListPage'), 'RsMaterialListPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-material');
-  },
+  title: i18n.t('rd.nav.rd-material'),
   titleKey: 'rd.nav.rd-material',
   code: 'rd-material',
   requiredPermissions: ['rd:material:read', 'rd:dashboard:read'],
@@ -350,9 +326,7 @@ const rsCodeRoute: RouteConfigV2<RsCodePageProps> = {
   path: RD_PATHS.code,
   element: lazyWithRetry(() => import('@/components/rd/RsCodePage'), 'RsCodePage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-code');
-  },
+  title: i18n.t('rd.nav.rd-code'),
   titleKey: 'rd.nav.rd-code',
   code: 'rd-code',
   requiredPermissions: ['rd:code:read', 'rd:dashboard:read'],
@@ -365,9 +339,7 @@ const rsBuildRoute: RouteConfigV2<RsBuildPageProps> = {
   path: RD_PATHS.build,
   element: lazyWithRetry(() => import('@/components/rd/RsBuildPage'), 'RsBuildPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-build');
-  },
+  title: i18n.t('rd.nav.rd-build'),
   titleKey: 'rd.nav.rd-build',
   code: 'rd-build',
   requiredPermissions: ['rd:build:read', 'rd:dashboard:read'],
@@ -380,9 +352,7 @@ const rsTestRoute: RouteConfigV2<RsTestPageProps> = {
   path: RD_PATHS.test,
   element: lazyWithRetry(() => import('@/components/rd/RsTestPage'), 'RsTestPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-test');
-  },
+  title: i18n.t('rd.nav.rd-test'),
   titleKey: 'rd.nav.rd-test',
   code: 'rd-test',
   requiredPermissions: ['rd:test:read', 'rd:dashboard:read'],
@@ -395,9 +365,7 @@ const rsBugRoute: RouteConfigV2<RsBugPageProps> = {
   path: RD_PATHS.bug,
   element: lazyWithRetry(() => import('@/components/rd/RsBugPage'), 'RsBugPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-bug');
-  },
+  title: i18n.t('rd.nav.rd-bug'),
   titleKey: 'rd.nav.rd-bug',
   code: 'rd-bug',
   requiredPermissions: ['rd:bug:read', 'rd:dashboard:read'],
@@ -410,9 +378,7 @@ const rsReviewRoute: RouteConfigV2<RsReviewPageProps> = {
   path: RD_PATHS.review,
   element: lazyWithRetry(() => import('@/components/rd/RsReviewPage'), 'RsReviewPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-review');
-  },
+  title: i18n.t('rd.nav.rd-review'),
   titleKey: 'rd.nav.rd-review',
   code: 'rd-review',
   requiredPermissions: ['rd:review:read', 'rd:dashboard:read'],
@@ -425,9 +391,7 @@ const rsDeployRoute: RouteConfigV2<RsDeployPageProps> = {
   path: RD_PATHS.deploy,
   element: lazyWithRetry(() => import('@/components/rd/RsDeployPage'), 'RsDeployPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-deploy');
-  },
+  title: i18n.t('rd.nav.rd-deploy'),
   titleKey: 'rd.nav.rd-deploy',
   code: 'rd-deploy',
   requiredPermissions: ['rd:deploy:read', 'rd:dashboard:read'],
@@ -440,9 +404,7 @@ const rsReleaseRoute: RouteConfigV2<RsReleasePageProps> = {
   path: RD_PATHS.release,
   element: lazyWithRetry(() => import('@/components/rd/RsReleasePage'), 'RsReleasePage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-release');
-  },
+  title: i18n.t('rd.nav.rd-release'),
   titleKey: 'rd.nav.rd-release',
   code: 'rd-release',
   requiredPermissions: ['rd:release:read', 'rd:dashboard:read'],
@@ -455,9 +417,7 @@ const rsMilestoneRoute: RouteConfigV2<RsMilestonePageProps> = {
   path: RD_PATHS.milestone,
   element: lazyWithRetry(() => import('@/components/rd/RsMilestonePage'), 'RsMilestonePage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-milestone');
-  },
+  title: i18n.t('rd.nav.rd-milestone'),
   titleKey: 'rd.nav.rd-milestone',
   code: 'rd-milestone',
   requiredPermissions: ['rd:milestone:read', 'rd:dashboard:read'],
@@ -470,9 +430,7 @@ const rsDocRoute: RouteConfigV2<RsDocPageProps> = {
   path: RD_PATHS.doc,
   element: lazyWithRetry(() => import('@/components/rd/RsDocPage'), 'RsDocPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-doc');
-  },
+  title: i18n.t('rd.nav.rd-doc'),
   titleKey: 'rd.nav.rd-doc',
   code: 'rd-doc',
   requiredPermissions: ['rd:doc:read', 'rd:dashboard:read'],
@@ -485,9 +443,7 @@ const rsReportRoute: RouteConfigV2<RsReportPageProps> = {
   path: RD_PATHS.report,
   element: lazyWithRetry(() => import('@/components/rd/RsReportPage'), 'RsReportPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-report');
-  },
+  title: i18n.t('rd.nav.rd-report'),
   titleKey: 'rd.nav.rd-report',
   code: 'rd-report',
   requiredPermissions: ['rd:report:read', 'rd:dashboard:read'],
@@ -500,9 +456,7 @@ const rsSettingsRoute: RouteConfigV2<RsSettingsPageProps> = {
   path: RD_PATHS.settings,
   element: lazyWithRetry(() => import('@/components/rd/RsSettingsPage'), 'RsSettingsPage'),
   module: 'rd',
-  get title() {
-    return i18n.t('rd.nav.rd-settings');
-  },
+  title: i18n.t('rd.nav.rd-settings'),
   titleKey: 'rd.nav.rd-settings',
   code: 'rd-settings',
   requiredPermissions: ['rd:settings:read', 'rd:dashboard:read'],
@@ -514,9 +468,7 @@ const rsSettingsRoute: RouteConfigV2<RsSettingsPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const rdModuleConfig: RouteModuleConfig = {
   code: 'rd',
-  get name() {
-    return i18n.t('shared.config.rd_name');
-  },
+  name: i18n.t('shared.config.rd_name'),
   nameKey: 'shared.config.rd_name',
   icon: 'FlaskConical',
   path: RD_PATHS.root,
@@ -524,9 +476,7 @@ export const rdModuleConfig: RouteModuleConfig = {
   suite: 'project',
   status: 'online',
   order: 18,
-  get description() {
-    return i18n.t('rd.nav.module_name_desc');
-  },
+  description: i18n.t('rd.nav.module_name_desc'),
   permission: 'rd:dashboard:read',
   routes: [
     dashboardRoute,
@@ -558,9 +508,7 @@ export const rdModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const rdNavConfig: ModuleNavConfig = {
   code: 'rd',
-  get name() {
-    return i18n.t('rd.nav.module_name');
-  },
+  name: i18n.t('rd.nav.module_name'),
   nameKey: 'rd.nav.module_name',
   icon: 'FlaskConical',
   path: RD_PATHS.root,
@@ -569,15 +517,11 @@ export const rdNavConfig: ModuleNavConfig = {
   suite: 'project',
   status: 'online',
   order: 18,
-  get description() {
-    return i18n.t('rd.nav.module_name_desc');
-  },
+  description: i18n.t('rd.nav.module_name_desc'),
   navItems: [
     {
       code: 'rd-dashboard',
-      get label() {
-        return i18n.t('rd.nav.rd-dashboard');
-      },
+      label: i18n.t('rd.nav.rd-dashboard'),
       labelKey: 'rd.nav.rd-dashboard',
       icon: 'LayoutDashboard',
       path: RD_PATHS.dashboard,
@@ -585,15 +529,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-dashboard_desc');
-      },
+      description: i18n.t('rd.nav.rd-dashboard_desc'),
     },
     {
       code: 'rd-overview',
-      get label() {
-        return i18n.t('rd.nav.rd-overview');
-      },
+      label: i18n.t('rd.nav.rd-overview'),
       labelKey: 'rd.nav.rd-overview',
       icon: 'Grid3X3',
       path: RD_PATHS.overview,
@@ -601,15 +541,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'overview',
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-overview_desc');
-      },
+      description: i18n.t('rd.nav.rd-overview_desc'),
     },
     {
       code: 'rd-project',
-      get label() {
-        return i18n.t('rd.nav.rd-project');
-      },
+      label: i18n.t('rd.nav.rd-project'),
       labelKey: 'rd.nav.rd-project',
       icon: 'FolderKanban',
       path: RD_PATHS.project,
@@ -617,15 +553,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'business',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-project_desc');
-      },
+      description: i18n.t('rd.nav.rd-project_desc'),
     },
     {
       code: 'rd-experiment',
-      get label() {
-        return i18n.t('rd.nav.rd-experiment');
-      },
+      label: i18n.t('rd.nav.rd-experiment'),
       labelKey: 'rd.nav.rd-experiment',
       icon: 'FlaskRound',
       path: RD_PATHS.experiment,
@@ -633,15 +565,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'business',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-experiment_desc');
-      },
+      description: i18n.t('rd.nav.rd-experiment_desc'),
     },
     {
       code: 'rd-formula',
-      get label() {
-        return i18n.t('rd.nav.rd-formula');
-      },
+      label: i18n.t('rd.nav.rd-formula'),
       labelKey: 'rd.nav.rd-formula',
       icon: 'Beaker',
       path: RD_PATHS.formula,
@@ -649,15 +577,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-formula_desc');
-      },
+      description: i18n.t('rd.nav.rd-formula_desc'),
     },
     {
       code: 'rd-material',
-      get label() {
-        return i18n.t('rd.nav.rd-material');
-      },
+      label: i18n.t('rd.nav.rd-material'),
       labelKey: 'rd.nav.rd-material',
       icon: 'Layers',
       path: RD_PATHS.material,
@@ -670,15 +594,11 @@ export const rdNavConfig: ModuleNavConfig = {
       // 与 pdm 物料主数据同语义重复，侧边栏隐藏（路由/权限/页签保留）；
       // RD 研发物料测试（rs.material_tests）走 rd-test 菜单。
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-material_desc');
-      },
+      description: i18n.t('rd.nav.rd-material_desc'),
     },
     {
       code: 'rd-code',
-      get label() {
-        return i18n.t('rd.nav.rd-code');
-      },
+      label: i18n.t('rd.nav.rd-code'),
       labelKey: 'rd.nav.rd-code',
       icon: 'Code2',
       path: RD_PATHS.code,
@@ -687,15 +607,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'business',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-code_desc');
-      },
+      description: i18n.t('rd.nav.rd-code_desc'),
     },
     {
       code: 'rd-build',
-      get label() {
-        return i18n.t('rd.nav.rd-build');
-      },
+      label: i18n.t('rd.nav.rd-build'),
       labelKey: 'rd.nav.rd-build',
       icon: 'Hammer',
       path: RD_PATHS.build,
@@ -703,15 +619,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-build_desc');
-      },
+      description: i18n.t('rd.nav.rd-build_desc'),
     },
     {
       code: 'rd-test',
-      get label() {
-        return i18n.t('rd.nav.rd-test');
-      },
+      label: i18n.t('rd.nav.rd-test'),
       labelKey: 'rd.nav.rd-test',
       icon: 'Bug',
       path: RD_PATHS.test,
@@ -719,15 +631,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-test_desc');
-      },
+      description: i18n.t('rd.nav.rd-test_desc'),
     },
     {
       code: 'rd-bug',
-      get label() {
-        return i18n.t('rd.nav.rd-bug');
-      },
+      label: i18n.t('rd.nav.rd-bug'),
       labelKey: 'rd.nav.rd-bug',
       icon: 'AlertTriangle',
       path: RD_PATHS.bug,
@@ -735,15 +643,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('rd.nav.rd-bug_desc');
-      },
+      description: i18n.t('rd.nav.rd-bug_desc'),
     },
     {
       code: 'rd-review',
-      get label() {
-        return i18n.t('rd.nav.rd-review');
-      },
+      label: i18n.t('rd.nav.rd-review'),
       labelKey: 'rd.nav.rd-review',
       icon: 'GitBranch',
       path: RD_PATHS.review,
@@ -752,15 +656,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-review_desc');
-      },
+      description: i18n.t('rd.nav.rd-review_desc'),
     },
     {
       code: 'rd-deploy',
-      get label() {
-        return i18n.t('rd.nav.rd-deploy');
-      },
+      label: i18n.t('rd.nav.rd-deploy'),
       labelKey: 'rd.nav.rd-deploy',
       icon: 'CloudUpload',
       path: RD_PATHS.deploy,
@@ -769,15 +669,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-deploy_desc');
-      },
+      description: i18n.t('rd.nav.rd-deploy_desc'),
     },
     {
       code: 'rd-release',
-      get label() {
-        return i18n.t('rd.nav.rd-release');
-      },
+      label: i18n.t('rd.nav.rd-release'),
       labelKey: 'rd.nav.rd-release',
       icon: 'Rocket',
       path: RD_PATHS.release,
@@ -786,15 +682,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-release_desc');
-      },
+      description: i18n.t('rd.nav.rd-release_desc'),
     },
     {
       code: 'rd-milestone',
-      get label() {
-        return i18n.t('rd.nav.rd-milestone');
-      },
+      label: i18n.t('rd.nav.rd-milestone'),
       labelKey: 'rd.nav.rd-milestone',
       icon: 'Flag',
       path: RD_PATHS.milestone,
@@ -802,15 +694,11 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-milestone_desc');
-      },
+      description: i18n.t('rd.nav.rd-milestone_desc'),
     },
     {
       code: 'rd-doc',
-      get label() {
-        return i18n.t('rd.nav.rd-doc');
-      },
+      label: i18n.t('rd.nav.rd-doc'),
       labelKey: 'rd.nav.rd-doc',
       icon: 'FileText',
       path: RD_PATHS.doc,
@@ -819,15 +707,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'business',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-doc_desc');
-      },
+      description: i18n.t('rd.nav.rd-doc_desc'),
     },
     {
       code: 'rd-report',
-      get label() {
-        return i18n.t('rd.nav.rd-report');
-      },
+      label: i18n.t('rd.nav.rd-report'),
       labelKey: 'rd.nav.rd-report',
       icon: 'BarChart3',
       path: RD_PATHS.report,
@@ -836,15 +720,11 @@ export const rdNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-report_desc');
-      },
+      description: i18n.t('rd.nav.rd-report_desc'),
     },
     {
       code: 'rd-settings',
-      get label() {
-        return i18n.t('rd.nav.rd-settings');
-      },
+      label: i18n.t('rd.nav.rd-settings'),
       labelKey: 'rd.nav.rd-settings',
       icon: 'Settings',
       path: RD_PATHS.settings,
@@ -852,9 +732,7 @@ export const rdNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('rd.nav.rd-settings_desc');
-      },
+      description: i18n.t('rd.nav.rd-settings_desc'),
     },
   ],
 };

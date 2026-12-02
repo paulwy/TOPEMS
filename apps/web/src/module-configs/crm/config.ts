@@ -63,9 +63,7 @@ const crmDashboardRoute: RouteConfigV2<CrmDashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/crm/CrmDashboardPage'), 'CrmDashboardPage'),
   module: 'crm',
   code: 'crm-dashboard',
-  get title() {
-    return i18n.t('crm.nav.crm-dashboard');
-  },
+  title: i18n.t('crm.nav.crm-dashboard'),
   titleKey: 'crm.nav.crm-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -81,9 +79,7 @@ const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
   ),
   module: 'crm',
   code: 'crm-customers',
-  get title() {
-    return i18n.t('crm.nav.crm-customers');
-  },
+  title: i18n.t('crm.nav.crm-customers'),
   titleKey: 'crm.nav.crm-customers',
   template: 'list',
   group: 'master',
@@ -96,9 +92,7 @@ const customerDetailRoute: RouteConfigV2<CustomerDetailProps> = {
   element: lazyWithRetry(() => import('@/components/crm/CustomerDetailPage'), 'CustomerDetailPage'),
   module: 'crm',
   code: 'crm-customer-detail',
-  get title() {
-    return i18n.t('crm.nav.crm-customer-detail');
-  },
+  title: i18n.t('crm.nav.crm-customer-detail'),
   titleKey: 'crm.nav.crm-customer-detail',
   template: 'detail',
   group: 'business',
@@ -114,9 +108,7 @@ const contactManagementRoute: RouteConfigV2<ContactManagementPageProps> = {
   ),
   module: 'crm',
   code: 'crm-contacts',
-  get title() {
-    return i18n.t('crm.nav.crm-contacts');
-  },
+  title: i18n.t('crm.nav.crm-contacts'),
   titleKey: 'crm.nav.crm-contacts',
   template: 'list',
   group: 'master',
@@ -129,9 +121,7 @@ const contactDetailRoute: RouteConfigV2<ContactDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/crm/ContactDetailPage'), 'ContactDetailPage'),
   module: 'crm',
   code: 'crm-contact-detail',
-  get title() {
-    return i18n.t('crm.nav.crm-contact-detail');
-  },
+  title: i18n.t('crm.nav.crm-contact-detail'),
   titleKey: 'crm.nav.crm-contact-detail',
   template: 'detail',
   group: 'business',
@@ -147,9 +137,7 @@ const opportunityManagementRoute: RouteConfigV2<OpportunityManagementPageProps> 
   ),
   module: 'crm',
   code: 'crm-opportunities',
-  get title() {
-    return i18n.t('crm.nav.crm-opportunities');
-  },
+  title: i18n.t('crm.nav.crm-opportunities'),
   titleKey: 'crm.nav.crm-opportunities',
   template: 'list',
   group: 'business',
@@ -165,9 +153,7 @@ const opportunityDetailRoute: RouteConfigV2<OpportunityDetailPageProps> = {
   ),
   module: 'crm',
   code: 'crm-opportunity-detail',
-  get title() {
-    return i18n.t('crm.nav.crm-opportunity-detail');
-  },
+  title: i18n.t('crm.nav.crm-opportunity-detail'),
   titleKey: 'crm.nav.crm-opportunity-detail',
   template: 'detail',
   group: 'business',
@@ -180,9 +166,7 @@ const salesFunnelRoute: RouteConfigV2<CRMSalesFunnelPageProps> = {
   element: lazyWithRetry(() => import('@/components/crm/CRMSalesFunnelPage'), 'CRMSalesFunnelPage'),
   module: 'crm',
   code: 'crm-sales-funnel',
-  get title() {
-    return i18n.t('crm.nav.crm-sales-funnel');
-  },
+  title: i18n.t('crm.nav.crm-sales-funnel'),
   titleKey: 'crm.nav.crm-sales-funnel',
   template: 'kanban',
   group: 'analytics',
@@ -198,9 +182,7 @@ const crmContractsRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'crm',
   code: 'crm-contracts',
-  get title() {
-    return i18n.t('crm.nav.crm-contracts');
-  },
+  title: i18n.t('crm.nav.crm-contracts'),
   titleKey: 'crm.nav.crm-contracts',
   template: 'list',
   group: 'business',
@@ -213,9 +195,7 @@ const billingRoute: RouteConfigV2<CRMBillingPageProps> = {
   element: lazyWithRetry(() => import('@/components/crm/CRMBillingPage'), 'CRMBillingPage'),
   module: 'crm',
   code: 'crm-billing',
-  get title() {
-    return i18n.t('crm.nav.crm-billing');
-  },
+  title: i18n.t('crm.nav.crm-billing'),
   titleKey: 'crm.nav.crm-billing',
   template: 'list',
   group: 'business',
@@ -234,9 +214,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-customer-create',
-    get title() {
-      return i18n.t('crm.nav.crm-customer-create');
-    },
+    title: i18n.t('crm.nav.crm-customer-create'),
     titleKey: 'crm.nav.crm-customer-create',
     template: 'form',
     group: 'business',
@@ -249,9 +227,7 @@ const crmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/crm/CustomerEditPage'), 'CustomerEditPage'),
     module: 'crm',
     code: 'crm-customer-edit',
-    get title() {
-      return i18n.t('crm.nav.crm-customer-edit');
-    },
+    title: i18n.t('crm.nav.crm-customer-edit'),
     titleKey: 'crm.nav.crm-customer-edit',
     template: 'form',
     group: 'business',
@@ -270,9 +246,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-interactions',
-    get title() {
-      return i18n.t('crm.nav.crm-interactions');
-    },
+    title: i18n.t('crm.nav.crm-interactions'),
     titleKey: 'crm.nav.crm-interactions',
     template: 'list',
     group: 'business',
@@ -288,9 +262,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-customer-scoring',
-    get title() {
-      return i18n.t('crm.nav.crm-customer-scoring');
-    },
+    title: i18n.t('crm.nav.crm-customer-scoring'),
     titleKey: 'crm.nav.crm-customer-scoring',
     template: 'stats',
     group: 'analytics',
@@ -305,9 +277,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-sales-forecast',
-    get title() {
-      return i18n.t('crm.nav.crm-sales-forecast');
-    },
+    title: i18n.t('crm.nav.crm-sales-forecast'),
     titleKey: 'crm.nav.crm-sales-forecast',
     template: 'stats',
     group: 'analytics',
@@ -322,9 +292,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-customer-segmentation',
-    get title() {
-      return i18n.t('crm.nav.crm-customer-segmentation');
-    },
+    title: i18n.t('crm.nav.crm-customer-segmentation'),
     titleKey: 'crm.nav.crm-customer-segmentation',
     template: 'stats',
     group: 'analytics',
@@ -336,9 +304,7 @@ const crmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/crm/CrmRfmPage'), 'CrmRfmPage'),
     module: 'crm',
     code: 'crm-rfm',
-    get title() {
-      return i18n.t('crm.nav.crm-rfm');
-    },
+    title: i18n.t('crm.nav.crm-rfm'),
     titleKey: 'crm.nav.crm-rfm',
     template: 'stats',
     group: 'analytics',
@@ -353,9 +319,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-forecast-algorithm',
-    get title() {
-      return i18n.t('crm.nav.crm-forecast-algorithm');
-    },
+    title: i18n.t('crm.nav.crm-forecast-algorithm'),
     titleKey: 'crm.nav.crm-forecast-algorithm',
     template: 'stats',
     group: 'analytics',
@@ -370,9 +334,7 @@ const crmRoutes: RouteConfigV2[] = [
     ),
     module: 'crm',
     code: 'crm-recommendation',
-    get title() {
-      return i18n.t('crm.nav.crm-recommendation');
-    },
+    title: i18n.t('crm.nav.crm-recommendation'),
     titleKey: 'crm.nav.crm-recommendation',
     template: 'dashboard',
     group: 'analytics',
@@ -384,9 +346,7 @@ const crmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/crm/ReturnListPage'), 'ReturnListPage'),
     module: 'crm',
     code: 'crm-returns',
-    get title() {
-      return i18n.t('crm.nav.crm-returns');
-    },
+    title: i18n.t('crm.nav.crm-returns'),
     titleKey: 'crm.nav.crm-returns',
     template: 'list',
     group: 'business',
@@ -398,9 +358,7 @@ const crmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/crm/ReturnDetailPage'), 'ReturnDetailPage'),
     module: 'crm',
     code: 'crm-return-detail',
-    get title() {
-      return i18n.t('crm.nav.crm-return-detail');
-    },
+    title: i18n.t('crm.nav.crm-return-detail'),
     titleKey: 'crm.nav.crm-return-detail',
     template: 'detail',
     group: 'business',
@@ -412,9 +370,7 @@ const crmRoutes: RouteConfigV2[] = [
     element: lazyWithRetry(() => import('@/components/crm/TagPage'), 'TagPage'),
     module: 'crm',
     code: 'crm-tags',
-    get title() {
-      return i18n.t('crm.nav.crm-tags');
-    },
+    title: i18n.t('crm.nav.crm-tags'),
     titleKey: 'crm.nav.crm-tags',
     template: 'list',
     group: 'master',
@@ -426,9 +382,7 @@ const crmRoutes: RouteConfigV2[] = [
 
 export const crmModuleConfig: RouteModuleConfig = {
   code: 'crm',
-  get name() {
-    return i18n.t('shared.config.crm_name');
-  },
+  name: i18n.t('shared.config.crm_name'),
   nameKey: 'shared.config.crm_name',
   icon: 'Users',
   path: CRM_PATHS.root,
@@ -436,9 +390,7 @@ export const crmModuleConfig: RouteModuleConfig = {
   suite: 'crm',
   status: 'online',
   order: 6,
-  get description() {
-    return i18n.t('crm.nav.module_name_desc');
-  },
+  description: i18n.t('crm.nav.module_name_desc'),
   permission: 'crm:dashboard:read',
   routes: crmRoutes,
 };
@@ -446,9 +398,7 @@ export const crmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const crmNavConfig: ModuleNavConfig = {
   code: 'crm',
-  get name() {
-    return i18n.t('crm.nav.module_name');
-  },
+  name: i18n.t('crm.nav.module_name'),
   nameKey: 'crm.nav.module_name',
   icon: 'Users',
   path: CRM_PATHS.root,
@@ -457,15 +407,11 @@ export const crmNavConfig: ModuleNavConfig = {
   suite: 'crm',
   status: 'online',
   order: 6,
-  get description() {
-    return i18n.t('crm.nav.module_name_desc');
-  },
+  description: i18n.t('crm.nav.module_name_desc'),
   navItems: [
     {
       code: 'crm-dashboard',
-      get label() {
-        return i18n.t('crm.nav.crm-dashboard');
-      },
+      label: i18n.t('crm.nav.crm-dashboard'),
       labelKey: 'crm.nav.crm-dashboard',
       icon: 'LayoutDashboard',
       path: CRM_PATHS.dashboard,
@@ -473,15 +419,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('crm.nav.crm-dashboard_desc');
-      },
+      description: i18n.t('crm.nav.crm-dashboard_desc'),
     },
     {
       code: 'crm-customers',
-      get label() {
-        return i18n.t('crm.nav.crm-customers');
-      },
+      label: i18n.t('crm.nav.crm-customers'),
       labelKey: 'crm.nav.crm-customers',
       icon: 'UserCircle',
       path: CRM_PATHS.customers,
@@ -489,60 +431,44 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('crm.nav.crm-customers_desc');
-      },
+      description: i18n.t('crm.nav.crm-customers_desc'),
     },
     {
       code: 'crm-contacts',
-      get label() {
-        return i18n.t('crm.nav.crm-contacts');
-      },
+      label: i18n.t('crm.nav.crm-contacts'),
       labelKey: 'crm.nav.crm-contacts',
       icon: 'User',
       path: CRM_PATHS.contacts,
       permission: 'crm:contact:read',
       order: 2,
       group: 'master',
-      get description() {
-        return i18n.t('crm.nav.crm-contacts_desc');
-      },
+      description: i18n.t('crm.nav.crm-contacts_desc'),
     },
     {
       code: 'crm-opportunities',
-      get label() {
-        return i18n.t('crm.nav.crm-opportunities');
-      },
+      label: i18n.t('crm.nav.crm-opportunities'),
       labelKey: 'crm.nav.crm-opportunities',
       icon: 'Target',
       path: CRM_PATHS.opportunities,
       permission: 'crm:opportunity:read',
       order: 3,
       group: 'business',
-      get description() {
-        return i18n.t('crm.nav.crm-opportunities_desc');
-      },
+      description: i18n.t('crm.nav.crm-opportunities_desc'),
     },
     {
       code: 'crm-interactions',
-      get label() {
-        return i18n.t('crm.nav.crm-interactions');
-      },
+      label: i18n.t('crm.nav.crm-interactions'),
       labelKey: 'crm.nav.crm-interactions',
       icon: 'MessageSquare',
       path: CRM_PATHS.interactions,
       permission: 'crm:interaction:read',
       order: 4,
       group: 'business',
-      get description() {
-        return i18n.t('crm.nav.crm-interactions_desc');
-      },
+      description: i18n.t('crm.nav.crm-interactions_desc'),
     },
     {
       code: 'crm-returns',
-      get label() {
-        return i18n.t('crm.nav.crm-returns');
-      },
+      label: i18n.t('crm.nav.crm-returns'),
       labelKey: 'crm.nav.crm-returns',
       icon: 'RotateCcw',
       path: CRM_PATHS.returns,
@@ -550,15 +476,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'business',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-returns_desc');
-      },
+      description: i18n.t('crm.nav.crm-returns_desc'),
     },
     {
       code: 'crm-customer-segmentation',
-      get label() {
-        return i18n.t('crm.nav.crm-customer-segmentation');
-      },
+      label: i18n.t('crm.nav.crm-customer-segmentation'),
       labelKey: 'crm.nav.crm-customer-segmentation',
       icon: 'Layers',
       path: CRM_PATHS.customerSegmentation,
@@ -566,15 +488,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-customer-segmentation_desc');
-      },
+      description: i18n.t('crm.nav.crm-customer-segmentation_desc'),
     },
     {
       code: 'crm-rfm',
-      get label() {
-        return i18n.t('crm.nav.crm-rfm');
-      },
+      label: i18n.t('crm.nav.crm-rfm'),
       labelKey: 'crm.nav.crm-rfm',
       icon: 'Activity',
       path: CRM_PATHS.rfm,
@@ -582,15 +500,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-rfm_desc');
-      },
+      description: i18n.t('crm.nav.crm-rfm_desc'),
     },
     {
       code: 'crm-forecast-algorithm',
-      get label() {
-        return i18n.t('crm.nav.crm-forecast-algorithm');
-      },
+      label: i18n.t('crm.nav.crm-forecast-algorithm'),
       labelKey: 'crm.nav.crm-forecast-algorithm',
       icon: 'Calculator',
       path: CRM_PATHS.forecastAlgorithm,
@@ -598,15 +512,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-forecast-algorithm_desc');
-      },
+      description: i18n.t('crm.nav.crm-forecast-algorithm_desc'),
     },
     {
       code: 'crm-customer-scoring',
-      get label() {
-        return i18n.t('crm.nav.crm-customer-scoring');
-      },
+      label: i18n.t('crm.nav.crm-customer-scoring'),
       labelKey: 'crm.nav.crm-customer-scoring',
       icon: 'Award',
       path: CRM_PATHS.customerScoring,
@@ -614,15 +524,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-customer-scoring_desc');
-      },
+      description: i18n.t('crm.nav.crm-customer-scoring_desc'),
     },
     {
       code: 'crm-sales-funnel',
-      get label() {
-        return i18n.t('crm.nav.crm-sales-funnel');
-      },
+      label: i18n.t('crm.nav.crm-sales-funnel'),
       labelKey: 'crm.nav.crm-sales-funnel',
       icon: 'TrendingUp',
       path: CRM_PATHS.salesFunnel,
@@ -630,15 +536,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      get description() {
-        return i18n.t('crm.nav.crm-sales-funnel_desc');
-      },
+      description: i18n.t('crm.nav.crm-sales-funnel_desc'),
     },
     {
       code: 'crm-sales-forecast',
-      get label() {
-        return i18n.t('crm.nav.crm-sales-forecast');
-      },
+      label: i18n.t('crm.nav.crm-sales-forecast'),
       labelKey: 'crm.nav.crm-sales-forecast',
       icon: 'BarChart3',
       path: CRM_PATHS.salesForecast,
@@ -646,30 +548,22 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-sales-forecast_desc');
-      },
+      description: i18n.t('crm.nav.crm-sales-forecast_desc'),
     },
     {
       code: 'crm-billing',
-      get label() {
-        return i18n.t('crm.nav.crm-billing');
-      },
+      label: i18n.t('crm.nav.crm-billing'),
       labelKey: 'crm.nav.crm-billing',
       icon: 'CreditCard',
       path: CRM_PATHS.billing,
       permission: 'crm:billing:read',
       order: 6,
       group: 'business',
-      get description() {
-        return i18n.t('crm.nav.crm-billing_desc');
-      },
+      description: i18n.t('crm.nav.crm-billing_desc'),
     },
     {
       code: 'crm-recommendation',
-      get label() {
-        return i18n.t('crm.nav.crm-recommendation');
-      },
+      label: i18n.t('crm.nav.crm-recommendation'),
       labelKey: 'crm.nav.crm-recommendation',
       icon: 'Sparkles',
       path: CRM_PATHS.recommendation,
@@ -677,15 +571,11 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-recommendation_desc');
-      },
+      description: i18n.t('crm.nav.crm-recommendation_desc'),
     },
     {
       code: 'crm-tags',
-      get label() {
-        return i18n.t('crm.nav.crm-tags');
-      },
+      label: i18n.t('crm.nav.crm-tags'),
       labelKey: 'crm.nav.crm-tags',
       icon: 'Tags',
       path: CRM_PATHS.tags,
@@ -693,9 +583,7 @@ export const crmNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('crm.nav.crm-tags_desc');
-      },
+      description: i18n.t('crm.nav.crm-tags_desc'),
     },
   ],
 };

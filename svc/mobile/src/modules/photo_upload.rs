@@ -685,6 +685,18 @@ pub async fn get_upload_progress(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/photos/{id}",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn delete_photo(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,

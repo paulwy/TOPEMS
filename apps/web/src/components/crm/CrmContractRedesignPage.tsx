@@ -29,8 +29,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { apiClient } from '@/api/client';
 
 import '@/theme/redesign-tokens.css';
@@ -494,24 +494,28 @@ const CrmContractRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('crm.contract_redesign.stat_total')}
               value={stats.total}
               icon={FileText}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.contract_redesign.stat_active')}
               value={stats.active}
               icon={CheckCircle}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.contract_redesign.stat_pending')}
               value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.contract_redesign.stat_active_amount')}
               value={formatAmount(stats.activeAmount)}
               icon={DollarSign}

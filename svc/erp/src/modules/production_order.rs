@@ -99,7 +99,7 @@ pub fn create_routes() -> Router<ApiState> {
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/production-order/list-production-orders",
+    path = "/production-orders",
     tag = "ProductionOrder",
     operation_id = "list_production_orders",
     responses(
@@ -187,7 +187,7 @@ pub async fn list_production_orders(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:master-data:write"])),
-    path = "/erp/production-order/create-production-order",
+    path = "/production-orders",
     tag = "ProductionOrder",
     operation_id = "create_production_order",
     responses(
@@ -287,7 +287,7 @@ pub async fn create_production_order(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["erp:read"])),
-    path = "/erp/production-order/get-production-order",
+    path = "/production-orders/{id}",
     tag = "ProductionOrder",
     operation_id = "get_production_order",
     responses(
@@ -335,7 +335,7 @@ pub async fn get_production_order(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:update"])),
-    path = "/erp/production-order/update-production-order",
+    path = "/production-orders/{id}",
     tag = "ProductionOrder",
     operation_id = "update_production_order",
     responses(
@@ -419,7 +419,7 @@ pub async fn update_production_order(
 #[utoipa::path(
     delete,
     security(("BearerAuth" = ["erp:delete"])),
-    path = "/erp/production-order/delete-production-order",
+    path = "/production-orders/{id}",
     tag = "ProductionOrder",
     operation_id = "delete_production_order",
     responses(
@@ -478,7 +478,7 @@ pub async fn delete_production_order(
 #[utoipa::path(
     put,
     security(("BearerAuth" = ["erp:update"])),
-    path = "/erp/production-order/update-production-progress",
+    path = "/production-orders/{id}/progress",
     tag = "ProductionOrder",
     operation_id = "update_production_progress",
     responses(
@@ -553,9 +553,9 @@ pub struct UpdateStatusRequest {
 }
 
 #[utoipa::path(
-    put,
+    post,
     security(("BearerAuth" = ["erp:update"])),
-    path = "/erp/production-order/update-production-status",
+    path = "/production-orders/{id}/status",
     tag = "ProductionOrder",
     operation_id = "update_production_status",
     responses(
@@ -690,7 +690,7 @@ pub struct MesProgressUpdate {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/production-order/receive-mes-progress",
+    path = "/production-orders/sync/mes-progress",
     tag = "ProductionOrder",
     operation_id = "receive_mes_progress",
     responses(

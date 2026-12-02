@@ -39,7 +39,6 @@ interface ServicesConfig {
   ehs: string;
   // 物流与排程
   tms: string;
-  aps: string;
   /** 商业智能（与 `analytics` 同值，推荐使用标准名 `bi`） */
   bi: string;
   /** 数据分析服务别名，历史上 svc 目录名为 analytics */
@@ -52,8 +51,6 @@ interface ServicesConfig {
   im: string;
   notification: string;
   mail: string;
-  /** 主数据服务（与 `master-data` 同值，推荐使用标准名 `masterData` / `master-data`） */
-  master: string;
   /** 主数据服务（标准 kebab-case 名，与后端 service_port.rs 对齐） */
   'master-data': string;
   // 搜索独立服务

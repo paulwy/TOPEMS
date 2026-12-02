@@ -40,7 +40,7 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route("/drills/types", get(list_drill_types))
         .route("/drills/statistics", get(get_drill_statistics))
-        .route("/drills", get(list_drill_records).post(create_drill_record))
+        .route("/drills", get(list_drills).post(create_drill_record))
         .route(
             "/drills/{id}",
             get(get_drill_record)
@@ -593,6 +593,14 @@ pub async fn create_drill_plan(
     }
     ApiResponse::success(plan, "创建演练计划成功")
 }
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/drills/records/{id}/evaluation",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn submit_drill_evaluation(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -726,6 +734,23 @@ pub async fn submit_drill_evaluation(
     }
     ApiResponse::success(eval, "提交演练评估成功")
 }
+/// GET /drills —— 前端演练列表入口（与 /drills/records 同源）。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills",
+    tag = "ehs",
+    responses((status = 200, description = "OK")),
+)]
+pub async fn list_drills(
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
+    Query(q): Query<DrillQuery>,
+) -> ApiResponse<Vec<DrillRecord>> {
+    list_drill_records(State(state), Extension(claims), headers, Query(q)).await
+}
+
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["ehs:read"])),

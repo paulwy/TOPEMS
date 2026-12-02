@@ -265,6 +265,14 @@ async fn main() -> anyhow::Result<()> {
     run(app).await
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/api/finance/",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+    security(()),
+)]
 async fn home() -> &'static str {
     "TOPEMS Finance Service API\n\n\
      Contains: Accounts, Vouchers, Ledger, Reports\n\n\

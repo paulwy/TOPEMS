@@ -143,7 +143,7 @@ export const DocumentIntelligence: React.FC<DocumentIntelligenceProps> = ({
       >
         <Upload
           size={48}
-          style={{ color: theme.palette.primary.main, marginBottom: 16 }}
+          style={{ color: theme.palette.primary.main, marginBottom: 'var(--space-4)' }}
         />
         <Typography
           variant='h6'

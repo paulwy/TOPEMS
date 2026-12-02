@@ -60,7 +60,8 @@ const PmContractCreatePage: React.FC = () => {
     queryKey: QUERY_KEYS.PM.PROJECTS,
     queryFn: async (): Promise<Project[]> => {
       const response = await pmApi.projects.list();
-      return (response.data?.items ?? []) as Project[];
+      const payload = response.data as { projects?: Project[]; items?: Project[] } | undefined;
+      return (payload?.projects ?? payload?.items ?? []) as Project[];
     },
 
     staleTime: CACHE_DURATIONS.MEDIUM,

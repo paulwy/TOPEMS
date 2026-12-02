@@ -30,14 +30,22 @@ use crate::modules::reconcile_status::{
 use crate::shared::AppState;
 
 pub fn create_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/reconcile",
-            get(list_reconcile_orders).post(create_reconcile_order),
-        )
-        .route("/reconcile/auto", post(auto_reconcile))
+    // B375：此前整个 Router 只挂 `finance:reconcile_orders:read`，
+    // `POST /reconcile`（建单）、`POST /reconcile/auto`（批量建单）、
+    // `POST /reconcile/{id}/confirm|dispute|cancel`、`PUT /reconcile/{id}/items/{item_id}`
+    // 这些写端点在独立部署（不经网关 `require_finance_write`）时对只读角色敞开。
+    // 按 B363 口径把门槛下沉到服务内：读 = `finance:reconcile_orders:read`，写 = `finance:admin`。
+    let read_routes = Router::new()
+        .route("/reconcile", get(list_reconcile_orders))
         .route("/reconcile/{order_id}", get(get_reconcile_order))
         .route("/reconcile/{order_id}/items", get(get_reconcile_items))
+        .layer(axum::middleware::from_fn(
+            topems_shared_auth::middleware::require_permission("finance:reconcile_orders:read"),
+        ));
+
+    let write_routes = Router::new()
+        .route("/reconcile", post(create_reconcile_order))
+        .route("/reconcile/auto", post(auto_reconcile))
         .route(
             "/reconcile/{order_id}/confirm",
             post(confirm_reconcile_order),
@@ -51,11 +59,11 @@ pub fn create_routes() -> Router<AppState> {
             "/reconcile/{order_id}/items/{item_id}",
             put(update_reconcile_item),
         )
-        // 批 40：对账单路由挂 finance:reconcile_orders:read 细码（纵深防御；
-        // 写端点在网关层 require_finance_write 已要求 finance:admin）
         .layer(axum::middleware::from_fn(
-            topems_shared_auth::middleware::require_permission("finance:reconcile_orders:read"),
-        ))
+            topems_shared_auth::middleware::require_permission("finance:reconcile_orders:write"),
+        ));
+
+    read_routes.merge(write_routes)
 }
 
 #[derive(Debug, Deserialize)]
@@ -434,6 +442,13 @@ pub async fn get_reconcile_items(
     ))
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:reconcile_orders:write"])),
+    post,
+    path = "/api/finance/reconcile",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/reconcile"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn create_reconcile_order(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -518,6 +533,13 @@ pub async fn create_reconcile_order(
 
 /// 自动对账：按 counterparty_ids（缺省为全部未完成订单）批量建单并返回汇总。
 /// 匹配明细通过 updateItem 写入，差异实时聚合。
+#[utoipa::path(
+    security(("BearerAuth" = ["finance:reconcile_orders:write"])),
+    post,
+    path = "/api/finance/reconcile/auto",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn auto_reconcile(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -939,7 +961,8 @@ pub async fn update_reconcile_item(
         internal_error("更新对账明细失败")
     })?;
 
-    // 重算订单聚合金额（同一请求事务：原实现忽略该步失败，不影响明细更新结果）
+    // 重算订单聚合金额（同一请求事务）：聚合写入/提交失败都会让「总额/已匹配/未匹配」与明细脱节，
+    // 必须显式失败，不能像原实现那样把结果丢掉仍回「更新对账明细成功」
     let mut agg_scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
@@ -947,7 +970,7 @@ pub async fn update_reconcile_item(
             return Err(internal_error("更新对账明细失败"));
         }
     };
-    let _ = sqlx::query(only_own_schema_query!("finance",
+    sqlx::query(only_own_schema_query!("finance",
         "UPDATE finance.reconcile_orders SET \
          total_amount = COALESCE((SELECT SUM(source_amount) FROM finance.reconcile_items WHERE order_id = $1), 0), \
          matched_amount = COALESCE((SELECT SUM(source_amount) FROM finance.reconcile_items \
@@ -958,8 +981,15 @@ pub async fn update_reconcile_item(
          WHERE id = $1"))
         .bind(order_id)
         .execute(&mut agg_scope)
-        .await;
-    let _ = agg_scope.commit().await;
+        .await
+        .map_err(|e| {
+            tracing::error!("重算对账订单聚合金额失败: {}", e);
+            internal_error("更新对账明细失败")
+        })?;
+    agg_scope.commit().await.map_err(|e| {
+        tracing::error!("提交对账订单聚合作用域失败: {}", e);
+        internal_error("更新对账明细失败")
+    })?;
 
     Ok(ApiResponse::success(item_to_json(&row), "更新对账明细成功"))
 }

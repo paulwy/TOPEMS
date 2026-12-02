@@ -91,13 +91,35 @@ impl FinanceService {
                 let status: Option<String> = sqlx::Row::try_get(row, "status").ok();
                 let created_at: Option<chrono::DateTime<chrono::Utc>> =
                     sqlx::Row::try_get(row, "created_at").ok();
+                // 列表列里要用收款方式/收款日期/币种等，SQL 已 SELECT，这里补齐
+                let customer_id: Option<Uuid> = sqlx::Row::try_get(row, "customer_id").ok();
+                let invoice_no: Option<String> = sqlx::Row::try_get(row, "invoice_no").ok();
+                let currency: Option<String> = sqlx::Row::try_get(row, "currency").ok();
+                let collected_amount: Option<Decimal> =
+                    sqlx::Row::try_get(row, "collected_amount").ok();
+                let payment_method: Option<String> = sqlx::Row::try_get(row, "payment_method").ok();
+                let collection_date: Option<chrono::NaiveDate> =
+                    sqlx::Row::try_get(row, "collection_date").ok();
+                let reference_no: Option<String> = sqlx::Row::try_get(row, "reference_no").ok();
+                let remark: Option<String> = sqlx::Row::try_get(row, "remark").ok();
+                let updated_at: Option<chrono::DateTime<chrono::Utc>> =
+                    sqlx::Row::try_get(row, "updated_at").ok();
                 json!({
                     "id": id.to_string(),
                     "collection_no": collection_no,
+                    "customer_id": customer_id.map(|v| v.to_string()),
                     "customer_name": customer_name,
+                    "invoice_no": invoice_no,
                     "amount": amount,
+                    "currency": currency,
+                    "collected_amount": collected_amount,
+                    "payment_method": payment_method,
+                    "collection_date": collection_date.map(|d| d.to_string()),
+                    "reference_no": reference_no,
+                    "remark": remark,
                     "status": status,
                     "created_at": created_at.map(|d| d.to_rfc3339()),
+                    "updated_at": updated_at.map(|d| d.to_rfc3339()),
                 })
             })
             .collect();
@@ -131,13 +153,37 @@ impl FinanceService {
         let customer_name: Option<String> = sqlx::Row::try_get(&row, "customer_name").ok();
         let amount: Option<Decimal> = sqlx::Row::try_get(&row, "amount").ok();
         let status: Option<String> = sqlx::Row::try_get(&row, "status").ok();
+        // 编辑弹窗要靠这些字段回填，否则打开后除了金额全是空
+        let customer_id: Option<Uuid> = sqlx::Row::try_get(&row, "customer_id").ok();
+        let invoice_no: Option<String> = sqlx::Row::try_get(&row, "invoice_no").ok();
+        let currency: Option<String> = sqlx::Row::try_get(&row, "currency").ok();
+        let collected_amount: Option<Decimal> = sqlx::Row::try_get(&row, "collected_amount").ok();
+        let payment_method: Option<String> = sqlx::Row::try_get(&row, "payment_method").ok();
+        let collection_date: Option<chrono::NaiveDate> =
+            sqlx::Row::try_get(&row, "collection_date").ok();
+        let reference_no: Option<String> = sqlx::Row::try_get(&row, "reference_no").ok();
+        let remark: Option<String> = sqlx::Row::try_get(&row, "remark").ok();
+        let created_at: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "created_at").ok();
+        let updated_at: Option<chrono::DateTime<chrono::Utc>> =
+            sqlx::Row::try_get(&row, "updated_at").ok();
 
         Ok(json!({
             "id": id.to_string(),
             "collection_no": collection_no,
+            "customer_id": customer_id.map(|v| v.to_string()),
             "customer_name": customer_name,
+            "invoice_no": invoice_no,
             "amount": amount,
+            "currency": currency,
+            "collected_amount": collected_amount,
+            "payment_method": payment_method,
+            "collection_date": collection_date.map(|d| d.to_string()),
+            "reference_no": reference_no,
+            "remark": remark,
             "status": status,
+            "created_at": created_at.map(|d| d.to_rfc3339()),
+            "updated_at": updated_at.map(|d| d.to_rfc3339()),
         }))
     }
 
@@ -151,28 +197,68 @@ impl FinanceService {
         let tenant_id = super::require_tenant(tenant_id)?;
         let created_by = Uuid::parse_str(created_by)
             .map_err(|_| TopemsError::ValidationFailed("无效的操作人ID".to_string()))?;
-        let customer_name = req
-            .get("customer_name")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
+        // 兼容前端历史字段名：receipt_no / payer_name / receipt_date / receipt_type / description
+        let pick_str = |keys: &[&str]| -> Option<String> {
+            keys.iter()
+                .find_map(|k| req.get(*k).and_then(|v| v.as_str()))
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        let customer_name = pick_str(&["customer_name", "payer_name"]).unwrap_or_default();
         let amount = decimal_from_value(req.get("amount")).unwrap_or(Decimal::ZERO);
-        let collection_no = req
-            .get("collection_no")
-            .and_then(|v| v.as_str())
-            .unwrap_or("");
+        let collection_no = pick_str(&["collection_no", "receipt_no"]).unwrap_or_default();
+        if collection_no.is_empty() {
+            return Err(TopemsError::ValidationFailed(
+                "收款单号不能为空".to_string(),
+            ));
+        }
+        let customer_id = pick_str(&["customer_id"]).and_then(|v| Uuid::parse_str(&v).ok());
+        let currency = pick_str(&["currency"]).unwrap_or_else(|| "CNY".to_string());
+        let collected_amount = decimal_from_value(req.get("collected_amount"));
+        let payment_method = pick_str(&["payment_method", "receipt_type"]);
+        let invoice_no = pick_str(&["invoice_no"]);
+        let reference_no = pick_str(&["reference_no", "bank_account"]);
+        let remark = pick_str(&["remark", "description"]);
+        let collection_date =
+            sqlx::query_scalar::<_, Option<chrono::NaiveDate>>("SELECT NULLIF($1, '')::date")
+                .bind(pick_str(&["collection_date", "receipt_date"]).unwrap_or_default())
+                .fetch_one(&mut *executor)
+                .await
+                .ok()
+                .flatten();
+        let status = pick_str(&["status"]).unwrap_or_else(|| "pending".to_string());
 
         let row = sqlx::query(
-            only_own_schema_query!("finance", "INSERT INTO finance.erp_collection_records (tenant_id, collection_no, customer_name, amount, status, created_by)
-             VALUES ($1, $2, $3, $4, 'pending', $5)
+            only_own_schema_query!("finance", "INSERT INTO finance.erp_collection_records
+                (tenant_id, collection_no, customer_id, customer_name, amount, collected_amount, currency,
+                 collection_date, payment_method, invoice_no, reference_no, remark, status, created_by)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
              RETURNING id, collection_no, customer_name, amount, status::text AS status, created_at"),
         )
         .bind(tenant_id)
         .bind(collection_no)
+        .bind(customer_id)
         .bind(customer_name)
         .bind(amount)
+        .bind(collected_amount)
+        .bind(currency)
+        .bind(collection_date)
+        .bind(payment_method)
+        .bind(invoice_no)
+        .bind(reference_no)
+        .bind(remark)
+        .bind(status)
         .bind(created_by)
         .fetch_one(executor)
-        .await?;
+        .await
+        .map_err(|e| {
+            if let sqlx::Error::Database(ref dbe) = e {
+                if dbe.constraint().is_some_and(|c| c.contains("collection_no")) {
+                    return TopemsError::ValidationFailed("收款单号已存在，请更换后重试".to_string());
+                }
+            }
+            TopemsError::from(e)
+        })?;
 
         let id: Uuid = sqlx::Row::get(&row, "id");
         let collection_no: String = sqlx::Row::get(&row, "collection_no");

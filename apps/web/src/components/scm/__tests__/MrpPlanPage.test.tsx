@@ -4,46 +4,38 @@ import { renderWithProviders, screen, waitFor, fireEvent } from '@/__tests__/tes
 
 import MrpPlanPage from '../MrpPlanPage';
 
-// --- mock @/api/scm（MrpPlanPage 经 createCrudPageAdapter 使用 scmApi.mrpPlans）---
+const navigateMock = vi.fn();
+
+// --- mock @/api/scm：T45 运算工作台直接用 mrpSuggestions.compute/importForecasts ---
 vi.mock('@/api/scm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/scm')>();
   return {
     ...actual,
     scmApi: {
       ...actual.scmApi,
-      mrpPlans: {
-        list: vi.fn().mockResolvedValue({
-          success: true,
-          code: 0,
-          message: '',
-          data: {
-            items: [
-              { id: 'M1', plan_code: 'MP-001', plan_name: '主生产计划A', status: 'draft' },
-              { id: 'M2', plan_code: 'MP-002', plan_name: '主生产计划B', status: 'calculated' },
-            ],
-            total: 2,
-          },
-        }),
-        calculate: vi.fn().mockResolvedValue({
+      mrpSuggestions: {
+        compute: vi.fn().mockResolvedValue({
           success: true,
           code: 0,
           message: '',
           data: {
             plan_id: 'M1',
-            totalitems: 1,
+            total_items: 1,
             total_suggestions: 1,
             purchase_suggestions: 1,
             production_suggestions: 0,
             message: '计算完成',
           },
         }),
-        get: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
+        importForecasts: vi.fn().mockResolvedValue({ success: true, data: {} }),
       },
     },
   };
+});
+
+vi.mock('react-router-dom', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-router-dom')>();
+  return { ...actual, useNavigate: () => navigateMock };
 });
 
 // --- mock i18n（页面直接 import '@/i18n' 调 i18n.t）---
@@ -51,53 +43,38 @@ vi.mock('@/i18n', () => {
   const keys: Record<string, string> = {
     'scm.mrp_plan_page.k0': '计算成功',
     'scm.mrp_plan_page.k1': '计算失败',
-    'scm.mrp_plan_page.k2': '确认计算',
-    'scm.mrp_plan_page.k3': '计算',
-    'scm.mrp_plan_page.k4': '查看建议',
-    'scm.mrp_plan_page.k9': '关闭',
-    'scm.mrp_plan_page.e1': '确认对计划 {v1} 执行 MRP 计算？',
-    'scm.mrp_plan_page.e2': '查看建议订单',
-    'scm.mrp_plan_page.m1': '计算异常',
-    'scm.mrp_plan_page.m2': '计算失败，请重试',
+    'scm.mrp_plan_page.k10': 'MRP 运算',
+    'scm.mrp_plan_page.k11': '运算参数',
+    'scm.mrp_plan_page.k16': '执行运算',
+    'scm.mrp_plan_page.k17': '录入预测',
+    'scm.mrp_plan_page.k27': '查看建议',
+    'scm.mrp_plan_page.k5': '需求条目',
+    'scm.mrp_plan_page.k6': '采购建议',
+    'scm.mrp_plan_page.k7': '采购数量',
+    'scm.mrp_plan_page.k22': '计划编号',
     'scm.mrp_plan_page.l1': 'MRP 计算完成',
   };
   return { default: { t: (k: string) => keys[k] ?? k } };
 });
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (k: string) => k }),
+  useTranslation: () => ({
+    t: (k: string) =>
+      ({
+        'scm.mrp_plan_page.k10': 'MRP 运算',
+        'scm.mrp_plan_page.k11': '运算参数',
+        'scm.mrp_plan_page.k16': '执行运算',
+        'scm.mrp_plan_page.k17': '录入预测',
+        'scm.mrp_plan_page.k27': '查看建议',
+        'scm.mrp_plan_page.k5': '需求条目',
+        'scm.mrp_plan_page.k6': '采购建议',
+        'scm.mrp_plan_page.k7': '采购数量',
+        'scm.mrp_plan_page.k22': '计划编号',
+      })[k] ?? k,
+  }),
 }));
 
-// --- mock ConfirmDialog：确认按钮触发 onConfirm ---
-vi.mock('@topems/shared-components', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@topems/shared-components')>();
-  return {
-    ...actual,
-    ConfirmDialog: ({
-      isOpen,
-      onConfirm,
-      title,
-      message,
-    }: {
-      isOpen: boolean;
-      onConfirm: () => void;
-      title: string;
-      message: string;
-    }) =>
-      isOpen ? (
-        <div
-          role='dialog'
-          aria-label={title}
-        >
-          <div>{message}</div>
-          <button onClick={onConfirm}>确认</button>
-          <button onClick={() => {}}>取消</button>
-        </div>
-      ) : null,
-  };
-});
-
-// --- mock store（页面与 CrudPage 都调 useNotificationStore().addNotification）---
+// --- mock store（页面调 useNotificationStore().addNotification）---
 vi.mock('@/store', () => ({
   useNotificationStore: () => ({
     addNotification: vi.fn(),
@@ -107,69 +84,49 @@ vi.mock('@/store', () => ({
   }),
 }));
 
-describe('MrpPlanPage（模板 stub 改造后可测）', () => {
+describe('MrpPlanPage（T45 运算工作台）', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('渲染计划列表行 + 按 status 显示行动作按钮', async () => {
+  it('渲染运算参数、执行按钮与建议入口，不再渲染假计划列表', async () => {
     renderWithProviders(<MrpPlanPage />);
-    await waitFor(() => {
-      expect(screen.getByText('MP-001')).toBeInTheDocument();
-    });
-    expect(screen.getByText('MP-002')).toBeInTheDocument();
-    // draft 行（M1）有计算按钮；calculated 行（M2）有查看建议按钮
-    expect(screen.getByTestId('row-action-calculate-0')).toBeInTheDocument();
-    expect(screen.getByTestId('row-action-viewSuggestions-1')).toBeInTheDocument();
-    // calculated 行不显示计算按钮（show 过滤）
-    expect(screen.queryByTestId('row-action-calculate-1')).not.toBeInTheDocument();
+
+    expect(screen.getByText('MRP 运算')).toBeInTheDocument();
+    expect(screen.getByText('执行运算')).toBeInTheDocument();
+    expect(screen.getByText('查看建议')).toBeInTheDocument();
+    expect(screen.getByText('录入预测')).toBeInTheDocument();
+    expect(screen.queryByText('MP-001')).not.toBeInTheDocument();
   });
 
-  it('点击计算 → 确认 → 调用 calculate → 展示结果 Dialog', async () => {
+  it('点击执行运算 → 调用 compute → 展示统计结果', async () => {
     const { scmApi } = await import('@/api/scm');
     renderWithProviders(<MrpPlanPage />);
-    await waitFor(() => {
-      expect(screen.getByTestId('row-action-calculate-0')).toBeInTheDocument();
-    });
 
-    fireEvent.click(screen.getByTestId('row-action-calculate-0'));
-    // ConfirmDialog 出现（确认计算）
-    await waitFor(() => {
-      expect(screen.getByRole('dialog')).toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByText('执行运算'));
 
-    fireEvent.click(screen.getByText('确认'));
     await waitFor(() => {
-      expect(scmApi.mrpPlans.calculate).toHaveBeenCalledWith('M1');
+      expect(scmApi.mrpSuggestions.compute).toHaveBeenCalledWith({
+        forecast_days: 30,
+        safety_stock_factor: 1.2,
+        include_sales_orders: true,
+        include_forecast: true,
+      });
     });
-
-    // 结果 Dialog：Alert 消息 + 汇总卡数值
     await waitFor(() => {
       expect(screen.getByText('计算完成')).toBeInTheDocument();
     });
-    // 汇总卡（totalitems=1 / purchase_suggestions=1）
-    await waitFor(() => {
-      expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(2);
-    });
+    expect(screen.getByText('采购建议')).toBeInTheDocument();
+    expect(screen.getByText('M1')).toBeInTheDocument();
   });
 
-  it('查看建议按钮跳转 mrpSuggestion（携带 plan_id）', async () => {
-    // jsdom location.href 只读不可赋——替换为可写 location 模拟导航
-    const originalLocation = window.location;
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      writable: true,
-      value: { ...originalLocation, href: 'http://localhost:3000/' },
-    });
-
+  it('查看建议按钮跳转 mrpSuggestion 列表', async () => {
     renderWithProviders(<MrpPlanPage />);
+
+    fireEvent.click(screen.getByText('查看建议'));
+
     await waitFor(() => {
-      expect(screen.getByTestId('row-action-viewSuggestions-1')).toBeInTheDocument();
-    });
-    fireEvent.click(screen.getByTestId('row-action-viewSuggestions-1'));
-    await waitFor(() => {
-      expect(window.location.href).toContain('mrp-suggestion');
-      expect(window.location.href).toContain('plan_id=M2');
+      expect(navigateMock).toHaveBeenCalledWith('/scm/mrp-suggestion');
     });
   });
 });

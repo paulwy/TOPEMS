@@ -308,15 +308,39 @@ impl DocumentService {
 
     pub async fn delete_document(&self, tenant_id: Uuid, document_id: Uuid) -> Result<bool> {
         let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-        let result = sqlx::query(
-            r#"UPDATE public.core_doc_documents SET deleted_at = NOW() WHERE tenant_id = $1 AND id = $2"#,
+        // 文档与协作者在同一事务、同一时间戳软删。
+        //
+        // 此前只软删文档：协作者行留在表里，列表查询靠 join `d.deleted_at IS NULL`
+        // 过滤所以看不见，但行会一直累积；将来做回收站恢复时，也无法区分
+        // 「删除时一起失效的协作者」和「删除后又单独加的」。
+        // 用文档的 deleted_at 作为协作者的 deleted_at，恢复时按同一时间戳回滚即可。
+        let deleted: Option<(DateTime<Utc>,)> = sqlx::query_as(
+            r#"UPDATE public.core_doc_documents
+                  SET deleted_at = NOW()
+                WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+            RETURNING deleted_at"#,
         )
         .bind(tenant_id)
         .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((deleted_at,)) = deleted else {
+            // 不存在或已删除：不再重复打时间戳（旧实现会覆盖已删记录的 deleted_at）
+            tx.commit().await?;
+            return Ok(false);
+        };
+        sqlx::query(
+            r#"UPDATE public.core_doc_document_collaborators
+                  SET deleted_at = $3
+                WHERE document_id = $1 AND tenant_id = $2 AND deleted_at IS NULL"#,
+        )
+        .bind(document_id)
+        .bind(tenant_id)
+        .bind(deleted_at)
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;
-        Ok(result.rows_affected() > 0)
+        Ok(true)
     }
 
     /// 恢复指定版本（C 类写路径：只允许租户内用户，缺失租户在 handler 即 400）。
@@ -444,4 +468,542 @@ impl DocumentService {
         .await?;
         Ok(())
     }
+}
+
+/// 加锁结果：三种状态在 handler 侧分别映射 200 / 404 / 409。
+#[derive(Debug)]
+pub enum LockOutcome {
+    Granted(serde_json::Value),
+    DocumentNotFound,
+    LockedBy(String),
+}
+
+impl DocumentService {
+    // ---------------- 协作面（协作者 / 评论 / 分享 / 发布 / 锁 / 对比） ----------------
+    //
+    // 这一组方法都要求调用方已通过 Claims 拿到租户，内部统一走 `tenant_txn`，
+    // 因此 RLS 谓词（app.tenant_id）在每条语句里都生效，跨租户的 document_id 会自然查不到。
+    // 返回 `Option` 的设计含义：`None` = 文档（或评论/版本）在该租户下不存在。
+
+    /// 更新（或首次授予）协作者权限。语义上是 upsert：前端 PUT 既可改权限也可直接拉人。
+    pub async fn upsert_collaborator(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        user_id: Uuid,
+        user_name: Option<String>,
+        role: &str,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let row: Option<(Uuid, Uuid, Uuid, Option<String>, String, DateTime<Utc>, DateTime<Utc>)> =
+        sqlx::query_as(
+            r#"
+            INSERT INTO public.core_doc_document_collaborators
+                (id, tenant_id, document_id, user_id, user_name, role)
+            SELECT $1, $2, d.id, $4, $5, $6
+              FROM public.core_doc_documents d
+             WHERE d.id = $3 AND d.deleted_at IS NULL
+            ON CONFLICT (document_id, user_id) DO UPDATE
+                SET role = EXCLUDED.role,
+                    user_name = COALESCE(EXCLUDED.user_name, public.core_doc_document_collaborators.user_name),
+                    updated_at = NOW(),
+                    deleted_at = NULL
+            RETURNING id, document_id, user_id, user_name, role, created_at, updated_at
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(tenant_id)
+        .bind(document_id)
+        .bind(user_id)
+        .bind(user_name)
+        .bind(role)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(
+            row.map(|(id, doc, uid, name, role, created_at, updated_at)| {
+                serde_json::json!({
+                    "id": id,
+                    "document_id": doc,
+                    "user_id": uid,
+                    "user_name": name,
+                    "role": role,
+                    // 前端 Collaborator 契约用 permission（view/comment/edit），
+                    // 表列叫 role。同一值双写，避免前端读 undefined。
+                    "permission": role,
+                    "created_at": created_at,
+                    "updated_at": updated_at,
+                })
+            }),
+        )
+    }
+
+    /// 协作者列表。
+    ///
+    /// 此前这个位置是 stub，永远返回空数组 —— 而同一张表的
+    /// `upsert_collaborator`（PUT）是真写。于是「加进去的协作者读不出来」，
+    /// 写和读对不上，前端只能看到空列表。
+    pub async fn list_collaborators(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+    ) -> Result<Vec<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let rows: Vec<(
+            Uuid,
+            Uuid,
+            Uuid,
+            Option<String>,
+            String,
+            DateTime<Utc>,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
+                SELECT c.id, c.document_id, c.user_id, c.user_name, c.role,
+                       c.created_at, c.updated_at
+                  FROM public.core_doc_document_collaborators c
+                  JOIN public.core_doc_documents d
+                    ON d.id = c.document_id AND d.deleted_at IS NULL
+                 WHERE c.document_id = $1
+                   AND c.deleted_at IS NULL
+                 ORDER BY c.created_at ASC
+                "#,
+        )
+        .bind(document_id)
+        .fetch_all(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, doc, uid, name, role, created_at, updated_at)| {
+                serde_json::json!({
+                    "id": id,
+                    "document_id": doc,
+                    "user_id": uid,
+                    "user_name": name,
+                    "role": role,
+                    "permission": role,
+                    "created_at": created_at,
+                    "updated_at": updated_at,
+                })
+            })
+            .collect())
+    }
+
+    /// 新增评论（支持一层回复：parent_id 指向同文档的另一条评论）。
+    pub async fn create_comment(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        author_id: Option<Uuid>,
+        author_name: &str,
+        parent_id: Option<Uuid>,
+        content: &str,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        if let Some(parent) = parent_id {
+            let exists: Option<Uuid> = sqlx::query_scalar(
+                "SELECT id FROM public.core_doc_document_comments \
+             WHERE id = $1 AND document_id = $2 AND deleted_at IS NULL",
+            )
+            .bind(parent)
+            .bind(document_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+            if exists.is_none() {
+                tx.commit().await?;
+                return Ok(None);
+            }
+        }
+        let row: Option<(
+            Uuid,
+            Uuid,
+            Option<Uuid>,
+            Option<Uuid>,
+            Option<String>,
+            String,
+            bool,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
+        INSERT INTO public.core_doc_document_comments
+            (id, tenant_id, document_id, parent_id, author_id, author_name, content)
+        SELECT $1, $2, d.id, $4, $5, $6, $7
+          FROM public.core_doc_documents d
+         WHERE d.id = $3 AND d.deleted_at IS NULL
+        RETURNING id, document_id, parent_id, author_id, author_name, content, resolved, created_at
+        "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(tenant_id)
+        .bind(document_id)
+        .bind(parent_id)
+        .bind(author_id)
+        .bind(author_name)
+        .bind(content)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(row.map(
+            |(id, doc, parent, author, name, content, resolved, created_at)| {
+                serde_json::json!({
+                    "id": id,
+                    "document_id": doc,
+                    "parent_id": parent,
+                    "author_id": author,
+                    "author_name": name,
+                    "content": content,
+                    "resolved": resolved,
+                    "created_at": created_at,
+                })
+            },
+        ))
+    }
+
+    /// 更新评论：只允许改正文与已解决标记，两者都可缺省。
+    pub async fn update_comment(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        comment_id: Uuid,
+        content: Option<String>,
+        resolved: Option<bool>,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let row: Option<(Uuid, String, bool, DateTime<Utc>)> = sqlx::query_as(
+            r#"
+        UPDATE public.core_doc_document_comments
+           SET content = COALESCE($3, content),
+               resolved = COALESCE($4, resolved),
+               updated_at = NOW()
+         WHERE id = $1 AND document_id = $2 AND deleted_at IS NULL
+        RETURNING id, content, resolved, updated_at
+        "#,
+        )
+        .bind(comment_id)
+        .bind(document_id)
+        .bind(content)
+        .bind(resolved)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(row.map(|(id, content, resolved, updated_at)| {
+            serde_json::json!({
+                "id": id,
+                "document_id": document_id,
+                "content": content,
+                "resolved": resolved,
+                "updated_at": updated_at,
+            })
+        }))
+    }
+
+    /// 创建分享链接：token 由调用方传入（UUID 去横线），落库唯一。
+    pub async fn create_share(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        created_by: &str,
+        share_type: &str,
+        permission: &str,
+        target_id: Option<String>,
+        token: &str,
+        expires_at: Option<DateTime<Utc>>,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let row: Option<(Uuid, Uuid, String, Option<String>, String, String, Option<DateTime<Utc>>, Option<String>, DateTime<Utc>)> =
+        sqlx::query_as(
+            r#"
+            INSERT INTO public.core_doc_document_shares
+                (id, tenant_id, document_id, share_type, target_id, permission, token, expires_at, created_by)
+            SELECT $1, $2, d.id, $4, $5, $6, $7, $8, $9
+              FROM public.core_doc_documents d
+             WHERE d.id = $3 AND d.deleted_at IS NULL
+            RETURNING id, document_id, share_type, target_id, permission, token, expires_at, created_by, created_at
+            "#,
+        )
+        .bind(Uuid::new_v4())
+        .bind(tenant_id)
+        .bind(document_id)
+        .bind(share_type)
+        .bind(target_id)
+        .bind(permission)
+        .bind(token)
+        .bind(expires_at)
+        .bind(created_by)
+        .fetch_optional(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(row.map(
+            |(
+                id,
+                doc,
+                share_type,
+                target_id,
+                permission,
+                token,
+                expires_at,
+                created_by,
+                created_at,
+            )| {
+                serde_json::json!({
+                    "id": id,
+                    "document_id": doc,
+                    "share_type": share_type,
+                    "target_id": target_id,
+                    "permission": permission,
+                    "token": token,
+                    "url": format!("/share/doc/{token}"),
+                    "expires_at": expires_at,
+                    "created_by": created_by,
+                    "created_at": created_at,
+                })
+            },
+        ))
+    }
+
+    /// 发布指定版本：同时把文档的 published_at/published_by 指向这次发布。
+    pub async fn publish_version(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        version: i32,
+        username: &str,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let owned: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if owned.is_none() {
+            tx.commit().await?;
+            return Ok(None);
+        }
+        let row: Option<(i32, DateTime<Utc>, Option<String>)> = sqlx::query_as(
+            r#"
+        UPDATE public.core_doc_document_versions
+           SET published_at = NOW(), published_by = $3
+         WHERE document_id = $1 AND version = $2 AND deleted_at IS NULL
+        RETURNING version, published_at, published_by
+        "#,
+        )
+        .bind(document_id)
+        .bind(version)
+        .bind(username)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if row.is_some() {
+            sqlx::query(
+            "UPDATE public.core_doc_documents SET published_at = NOW(), published_by = $2, updated_at = NOW() WHERE id = $1",
+        )
+        .bind(document_id)
+        .bind(username)
+        .execute(&mut *tx)
+        .await?;
+        }
+        tx.commit().await?;
+        Ok(row.map(|(version, published_at, published_by)| {
+            serde_json::json!({
+                "document_id": document_id,
+                "version": version,
+                "published": true,
+                "published_at": published_at,
+                "published_by": published_by,
+            })
+        }))
+    }
+
+    /// 取消发布指定版本。
+    pub async fn unpublish_version(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        version: i32,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let row: Option<i32> = sqlx::query_scalar(
+            r#"
+        UPDATE public.core_doc_document_versions
+           SET published_at = NULL, published_by = NULL
+         WHERE document_id = $1 AND version = $2 AND deleted_at IS NULL
+        RETURNING version
+        "#,
+        )
+        .bind(document_id)
+        .bind(version)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if row.is_some() {
+            sqlx::query(
+            "UPDATE public.core_doc_documents SET published_at = NULL, published_by = NULL, updated_at = NOW() WHERE id = $1",
+        )
+        .bind(document_id)
+        .execute(&mut *tx)
+        .await?;
+        }
+        tx.commit().await?;
+        Ok(row.map(|version| {
+            serde_json::json!({
+                "document_id": document_id,
+                "version": version,
+                "published": false,
+            })
+        }))
+    }
+
+    /// 两版本正文的行级差异。
+    ///
+    /// 口径说明：这里给的是「行多重集差异」——按行统计只出现在 A 侧 / B 侧的行及行号，
+    /// 不做最小编辑脚本（LCS）。对合同、制度类文档的审阅需求足够，且不会因大文档爆内存。
+    pub async fn diff_versions(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        version_a: i32,
+        version_b: i32,
+    ) -> Result<Option<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let owned: Option<Uuid> = sqlx::query_scalar(
+            "SELECT id FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if owned.is_none() {
+            tx.commit().await?;
+            return Ok(None);
+        }
+        let rows: Vec<(i32, String)> = sqlx::query_as(
+            "SELECT version, COALESCE(content, '') FROM public.core_doc_document_versions \
+         WHERE document_id = $1 AND version = ANY($2) AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .bind(vec![version_a, version_b])
+        .fetch_all(&mut *tx)
+        .await?;
+        tx.commit().await?;
+
+        let content_a = rows
+            .iter()
+            .find(|(v, _)| *v == version_a)
+            .map(|(_, c)| c.clone());
+        let content_b = rows
+            .iter()
+            .find(|(v, _)| *v == version_b)
+            .map(|(_, c)| c.clone());
+        let (Some(a), Some(b)) = (content_a, content_b) else {
+            return Ok(None);
+        };
+
+        let (added, removed) = line_delta(&a, &b);
+        let a_line_count = a.lines().count();
+
+        Ok(Some(serde_json::json!({
+            "document_id": document_id,
+            "version_a": version_a,
+            "version_b": version_b,
+            "added_count": added.len(),
+            "removed_count": removed.len(),
+            "unchanged_count": a_line_count.saturating_sub(removed.len()),
+            "added": added,
+            "removed": removed,
+            "diff_type": "line-multiset",
+        })))
+    }
+
+    /// 获取（或抢占）文档编辑锁。
+    ///
+    /// - 无人持锁 / 锁已过期 / 持锁人是自己 → 授予，有效期 `ttl_minutes`；
+    /// - 他人持锁且未过期 → 返回 `Err` 的 `AlreadyLocked`，由 handler 映射成 409 文案。
+    pub async fn acquire_lock(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+        username: &str,
+        ttl_minutes: i64,
+    ) -> Result<LockOutcome> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let ttl = ttl_minutes.clamp(1, 24 * 60);
+        let row: Option<(Option<String>, Option<DateTime<Utc>>, Option<DateTime<Utc>>)> =
+            sqlx::query_as(
+                r#"
+        UPDATE public.core_doc_documents
+           SET locked_by = $2,
+               locked_at = NOW(),
+               lock_expires_at = NOW() + ($3 * INTERVAL '1 minute'),
+               updated_at = NOW()
+         WHERE id = $1
+           AND deleted_at IS NULL
+           AND (lock_expires_at IS NULL OR lock_expires_at < NOW() OR locked_by = $2)
+        RETURNING locked_by, locked_at, lock_expires_at
+        "#,
+            )
+            .bind(document_id)
+            .bind(username)
+            .bind(ttl)
+            .fetch_optional(&mut *tx)
+            .await?;
+
+        if row.is_none() {
+            let holder: Option<Option<String>> = sqlx::query_scalar(
+            "SELECT locked_by FROM public.core_doc_documents WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(document_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+            tx.commit().await?;
+            return Ok(match holder {
+                None => LockOutcome::DocumentNotFound,
+                Some(current) => {
+                    LockOutcome::LockedBy(current.unwrap_or_else(|| "其他用户".to_string()))
+                }
+            });
+        }
+
+        tx.commit().await?;
+        let Some((locked_by, locked_at, lock_expires_at)) = row else {
+            return Ok(LockOutcome::DocumentNotFound);
+        };
+        Ok(LockOutcome::Granted(serde_json::json!({
+            "document_id": document_id,
+            "locked": true,
+            "locked_by": locked_by,
+            "locked_at": locked_at,
+            "lock_expires_at": lock_expires_at,
+        })))
+    }
+}
+
+/// 行级多重集差异：逐行配对，返回 (added, removed) 两个明细数组。
+///
+/// 只做「同文行一一抵消」，不做最小编辑脚本；行号分别对应 B 侧与 A 侧。
+pub fn line_delta(a: &str, b: &str) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
+    let a_lines: Vec<&str> = a.lines().collect();
+    let b_lines: Vec<&str> = b.lines().collect();
+    let mut removed: Vec<serde_json::Value> = Vec::new();
+    let mut added: Vec<serde_json::Value> = Vec::new();
+    let mut used = vec![false; b_lines.len()];
+    for (i, line) in a_lines.iter().enumerate() {
+        let hit = b_lines
+            .iter()
+            .enumerate()
+            .find(|(j, cand)| !used.get(*j).copied().unwrap_or(false) && *cand == line)
+            .map(|(j, _)| j);
+        match hit {
+            Some(j) => {
+                if let Some(flag) = used.get_mut(j) {
+                    *flag = true;
+                }
+            }
+            None => removed.push(serde_json::json!({ "line": i + 1, "content": line })),
+        }
+    }
+    for (j, line) in b_lines.iter().enumerate() {
+        if !used.get(j).copied().unwrap_or(true) {
+            added.push(serde_json::json!({ "line": j + 1, "content": line }));
+        }
+    }
+    (added, removed)
 }

@@ -47,9 +47,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/DashboardPage'), 'DashboardPage'),
   module: 'doc',
   code: 'doc-dashboard',
-  get title() {
-    return i18n.t('doc.nav.doc-dashboard');
-  },
+  title: i18n.t('doc.nav.doc-dashboard'),
   titleKey: 'doc.nav.doc-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -62,9 +60,7 @@ const documentListRoute: RouteConfigV2<DocumentListPageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/DocumentListPage'), 'DocumentListPage'),
   module: 'doc',
   code: 'doc-list',
-  get title() {
-    return i18n.t('doc.nav.doc-list');
-  },
+  title: i18n.t('doc.nav.doc-list'),
   titleKey: 'doc.nav.doc-list',
   template: 'list',
   group: 'master',
@@ -77,9 +73,7 @@ const documentsRoute: RouteConfigV2<DocumentsPageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/DocumentsPage'), 'DocumentsPage'),
   module: 'doc',
   code: 'doc-documents',
-  get title() {
-    return i18n.t('doc.nav.doc-documents');
-  },
+  title: i18n.t('doc.nav.doc-documents'),
   titleKey: 'doc.nav.doc-documents',
   template: 'list',
   group: 'master',
@@ -92,9 +86,7 @@ const documentCenterRoute: RouteConfigV2<DocumentCenterPageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/DocumentCenterPage'), 'DocumentCenterPage'),
   module: 'doc',
   code: 'doc-document-center',
-  get title() {
-    return i18n.t('doc.nav.doc-document-center');
-  },
+  title: i18n.t('doc.nav.doc-document-center'),
   titleKey: 'doc.nav.doc-document-center',
   template: 'list',
   group: 'master',
@@ -107,9 +99,7 @@ const knowledgeBaseRoute: RouteConfigV2<KnowledgeBasePageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/KnowledgeBasePage'), 'KnowledgeBasePage'),
   module: 'doc',
   code: 'doc-knowledge-base',
-  get title() {
-    return i18n.t('doc.nav.doc-knowledge-base');
-  },
+  title: i18n.t('doc.nav.doc-knowledge-base'),
   titleKey: 'doc.nav.doc-knowledge-base',
   template: 'tree',
   group: 'master',
@@ -122,9 +112,7 @@ const fileDetailRoute: RouteConfigV2<FileDetailPageProps> = {
   element: lazyWithRetry(() => import('@/components/doc/FileDetailPage'), 'FileDetailPage'),
   module: 'doc',
   code: 'doc-file-detail',
-  get title() {
-    return i18n.t('doc.nav.doc-file-detail');
-  },
+  title: i18n.t('doc.nav.doc-file-detail'),
   titleKey: 'doc.nav.doc-file-detail',
   template: 'detail',
   group: 'master',
@@ -135,9 +123,7 @@ const fileDetailRoute: RouteConfigV2<FileDetailPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const docModuleConfig: RouteModuleConfig = {
   code: 'doc',
-  get name() {
-    return i18n.t('shared.config.doc_name');
-  },
+  name: i18n.t('shared.config.doc_name'),
   nameKey: 'shared.config.doc_name',
   icon: 'FileText',
   path: DOC_PATHS.root,
@@ -145,9 +131,7 @@ export const docModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 4,
-  get description() {
-    return i18n.t('doc.nav.module_name_desc');
-  },
+  description: i18n.t('doc.nav.module_name_desc'),
   permission: 'doc:dashboard:read',
   routes: [
     dashboardRoute,
@@ -162,9 +146,7 @@ export const docModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const docNavConfig: ModuleNavConfig = {
   code: 'doc',
-  get name() {
-    return i18n.t('doc.nav.module_name');
-  },
+  name: i18n.t('doc.nav.module_name'),
   nameKey: 'doc.nav.module_name',
   icon: 'FileText',
   path: DOC_PATHS.root,
@@ -173,15 +155,11 @@ export const docNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 4,
-  get description() {
-    return i18n.t('doc.nav.module_name_desc');
-  },
+  description: i18n.t('doc.nav.module_name_desc'),
   navItems: [
     {
       code: 'doc-dashboard',
-      get label() {
-        return i18n.t('doc.nav.doc-dashboard');
-      },
+      label: i18n.t('doc.nav.doc-dashboard'),
       labelKey: 'doc.nav.doc-dashboard',
       icon: 'LayoutDashboard',
       path: DOC_PATHS.dashboard,
@@ -189,15 +167,11 @@ export const docNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('doc.nav.doc-dashboard_desc');
-      },
+      description: i18n.t('doc.nav.doc-dashboard_desc'),
     },
     {
       code: 'doc-list',
-      get label() {
-        return i18n.t('doc.nav.doc-list');
-      },
+      label: i18n.t('doc.nav.doc-list'),
       labelKey: 'doc.nav.doc-list',
       icon: 'FolderOpen',
       path: DOC_PATHS.list,
@@ -205,15 +179,11 @@ export const docNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('doc.nav.doc-list_desc');
-      },
+      description: i18n.t('doc.nav.doc-list_desc'),
     },
     {
       code: 'doc-documents',
-      get label() {
-        return i18n.t('doc.nav.doc-documents');
-      },
+      label: i18n.t('doc.nav.doc-documents'),
       labelKey: 'doc.nav.doc-documents',
       icon: 'FileText',
       path: DOC_PATHS.documents,
@@ -221,15 +191,11 @@ export const docNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('doc.nav.doc-documents_desc');
-      },
+      description: i18n.t('doc.nav.doc-documents_desc'),
     },
     {
       code: 'doc-document-center',
-      get label() {
-        return i18n.t('doc.nav.doc-document-center');
-      },
+      label: i18n.t('doc.nav.doc-document-center'),
       labelKey: 'doc.nav.doc-document-center',
       icon: 'FolderOpen',
       path: DOC_PATHS.documentCenter,
@@ -237,15 +203,11 @@ export const docNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('doc.nav.doc-document-center_desc');
-      },
+      description: i18n.t('doc.nav.doc-document-center_desc'),
     },
     {
       code: 'doc-knowledge-base',
-      get label() {
-        return i18n.t('doc.nav.doc-knowledge-base');
-      },
+      label: i18n.t('doc.nav.doc-knowledge-base'),
       labelKey: 'doc.nav.doc-knowledge-base',
       icon: 'BookOpen',
       path: DOC_PATHS.knowledgeBase,
@@ -253,15 +215,11 @@ export const docNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('doc.nav.doc-knowledge-base_desc');
-      },
+      description: i18n.t('doc.nav.doc-knowledge-base_desc'),
     },
     {
       code: 'doc-file-detail',
-      get label() {
-        return i18n.t('doc.nav.doc-file-detail');
-      },
+      label: i18n.t('doc.nav.doc-file-detail'),
       labelKey: 'doc.nav.doc-file-detail',
       icon: 'FileText',
       path: DOC_PATHS.documentDetail,
@@ -270,9 +228,7 @@ export const docNavConfig: ModuleNavConfig = {
       group: 'master',
       showInSidebar: false,
       showInTabs: false,
-      get description() {
-        return i18n.t('doc.nav.doc-file-detail_desc');
-      },
+      description: i18n.t('doc.nav.doc-file-detail_desc'),
     },
   ],
 };

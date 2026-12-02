@@ -4,9 +4,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 
-const rootDir = process.cwd();
+const argv = process.argv.slice(2);
+const rootIdx = argv.indexOf('--root');
+/** 扫描根：默认当前工作目录（pre-push 从仓库根跑）；--root 供 --selftest 指向临时 fixture */
+let rootDir = rootIdx >= 0 && argv[rootIdx + 1] ? path.resolve(argv[rootIdx + 1]) : process.cwd();
 const scanRoots = ['apps/web/src'];
 const strict = process.argv.includes('--strict');
+const gate = process.argv.includes('--gate');
+let baselineTotal = 0;
+let baselinePath = '';
+try {
+  baselinePath = path.join(rootDir, 'scripts/ci/design-tokens-baseline.json');
+  baselineTotal = JSON.parse(fs.readFileSync(baselinePath, 'utf8')).total ?? 0;
+} catch {
+  baselineTotal = 0;
+}
 const maxFindings = Number(process.argv.find((arg) => arg.startsWith('--max-findings='))?.split('=')[1] ?? 80);
 
 const ignoredPathParts = [
@@ -37,6 +49,8 @@ const allowedFiles = new Set([
   'apps/web/src/theme/index.ts',
   'apps/web/src/theme/palette.ts',
   'apps/web/src/theme/tokens.ts',
+  // G2/AntV 演示色板：Storybook 示例数据的色板定义源，与 token 定义层同性质
+  'apps/web/src/components/charts/chartPalette.ts',
 ]);
 
 const patterns = [
@@ -55,6 +69,15 @@ const patterns = [
     description: '固定 px 间距，优先使用 MUI spacing 数字或 theme.spacing',
     regex:
       /(?:\bp\b|\bpx\b|\bpy\b|\bpt\b|\bpr\b|\bpb\b|\bpl\b|\bm\b|\bmx\b|\bmy\b|\bmt\b|\bmr\b|\bmb\b|\bml\b|\bgap\b|\browGap\b|\bcolumnGap\b)\s*:\s*['"]?\d+px['"]?/g,
+  },
+  {
+    id: 'inline-style-literal',
+    description: '内联 style 中的固定 px/rem 间距，优先使用 var(--space-*) 或 theme.spacing',
+    // 只作用于含 style={ 的行（CSS 模块已由 fixed-px-spacing 覆盖；
+    // MUI sx 的 mt/mb 数字是合法 spacing 语法，不在本条范围内）
+    lineFilter: /style=\{/,
+    regex:
+      /(?:padding|paddingTop|paddingBottom|paddingLeft|paddingRight|margin|marginTop|marginBottom|marginLeft|marginRight|gap|rowGap|columnGap)\s*:\s*(?:[1-9]\d*|['"][^'"]*\d+(?:px|rem|em)[^'"]*['"])/g,
   },
   {
     id: 'box-shadow',
@@ -92,7 +115,10 @@ function collectFindings(filePath) {
   if (allowedFiles.has(relativePath)) return [];
 
   const content = fs.readFileSync(filePath, 'utf8');
-  const lines = content.split(/\r?\n/);
+  // 剥离 /* ... */ 块注释（用空格替换、保留换行，行号不变）。
+  // 注释里出现的 #666/#ccc 等是说明文字，不是样式的实际取值。
+  const noBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  const lines = noBlockComments.split(/\r?\n/);
   const findings = [];
 
   lines.forEach((line, index) => {
@@ -120,6 +146,7 @@ function collectFindings(filePath) {
       varFallbackRanges.some(([s, e]) => pos >= s && pos < e);
 
     for (const pattern of patterns) {
+      if (pattern.lineFilter && !pattern.lineFilter.test(trimmed)) continue;
       pattern.regex.lastIndex = 0;
       const matches = [...trimmed.matchAll(pattern.regex)];
       matches.forEach((match) => {
@@ -142,12 +169,57 @@ function collectFindings(filePath) {
   return findings;
 }
 
-const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
-const findings = files.flatMap(collectFindings);
-const grouped = findings.reduce((acc, finding) => {
-  acc[finding.rule] = (acc[finding.rule] || 0) + 1;
-  return acc;
-}, {});
+function runScan() {
+  const files = scanRoots.flatMap((scanRoot) => walk(path.join(rootDir, scanRoot)));
+  const findings = files.flatMap(collectFindings);
+  const grouped = findings.reduce((acc, finding) => {
+    acc[finding.rule] = (acc[finding.rule] || 0) + 1;
+    return acc;
+  }, {});
+  return { files, findings, grouped };
+}
+
+// ---------------------------------------------------------------- selftest
+// 判据：硬编码色/间距要命中，但四类必须放过——
+//   var(--token, fallback) 的兜底值、块注释里的示例值、allowedFiles 里的定义源、纯 token 引用。
+if (argv.includes('--selftest')) {
+  const os = await import('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'design-tokens-selftest-'));
+  const bad = [];
+  const write = (rel, body) => {
+    const abs = path.join(tmp, rel);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, body, 'utf8');
+  };
+  try {
+    write('apps/web/src/pages/clean.tsx', 'const s = { color: "var(--fc-primary, #abc)" };\n');
+    write('apps/web/src/pages/bad.tsx', 'const s = { color: "#123456", p: "8px" };\n');
+    write('apps/web/src/pages/comment.tsx', '/* color: #abcdef; p: "9px" */\nconst x = 1;\n');
+    write('apps/web/src/theme/tokens.ts', 'export const primary = "#0f62fe";\n');
+
+    rootDir = tmp;
+    const { findings, grouped } = runScan();
+    const byFile = (name) => findings.filter((f) => f.file.endsWith(name));
+
+    if (byFile('clean.tsx').length) bad.push(`var() 兜底值误报：${byFile('clean.tsx')[0].sample}`);
+    if (!grouped['hardcoded-color']) bad.push('硬编码色 #123456 未命中');
+    if (!grouped['fixed-px-spacing']) bad.push('固定 px 间距未命中');
+    if (byFile('comment.tsx').length) bad.push(`块注释里的示例值误报：${byFile('comment.tsx')[0].sample}`);
+    if (findings.some((f) => f.file.endsWith('theme/tokens.ts')))
+      bad.push('allowedFiles 里的 token 定义源被误报');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+  if (bad.length) {
+    console.error('[Gate DESIGN-TOKENS] SELFTEST FAIL');
+    for (const b of bad) console.error(`  - ${b}`);
+    process.exit(1);
+  }
+  console.log('[Gate DESIGN-TOKENS] SELFTEST PASS：硬编码命中 / var 兜底·注释·定义源放过');
+  process.exit(0);
+}
+
+const { files, findings, grouped } = runScan();
 
 console.log('========================================');
 console.log('Design Token 自动化扫描');
@@ -171,6 +243,15 @@ if (findings.length > 0) {
 if (strict && findings.length > 0) {
   console.error('\n❌ strict 模式失败：存在 Design Token 偏差。');
   process.exit(1);
+}
+
+if (gate && findings.length > baselineTotal) {
+  console.error(`\n[Gate DESIGN-TOKENS] FAIL：偏差 ${findings.length} > 基线 ${baselineTotal}（${baselinePath}）`);
+  console.error('  新增偏差请改为 var(--space-*)/theme.palette；修复后把基线数字下调，归零后保持 0。');
+  process.exit(1);
+}
+if (gate) {
+  console.log(`\n[Gate DESIGN-TOKENS] PASS：偏差 ${findings.length} ≤ 基线 ${baselineTotal}`);
 }
 
 console.log('\n✅ 扫描完成');

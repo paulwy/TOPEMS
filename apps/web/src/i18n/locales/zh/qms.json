@@ -1204,6 +1204,7 @@
   "qms.standard.k9": "分类",
   "qms.standard.k10": "请输入分类",
   "qms.standard.k11": "版本",
+  "qms.standard.specification": "规格",
   "qms.standard.k12": "状态",
   "qms.standard.k13": "有效",
   "qms.standard.k14": "草稿",
@@ -1940,5 +1941,7 @@
   "qms.inspectionStandard.deleteFailed": "删除失败",
   "qms.nav.qms-eight-d": "8D 报告",
   "qms.nav.qms-audit": "质量审核",
-  "qms.inspectionStandard.empty": "暂无检验标准"
+  "qms.inspectionStandard.empty": "暂无检验标准",
+  "qms.fmea.component": "零部件/工序",
+  "qms.apqp.create_phase_failed": "APQP 阶段创建失败"
 }

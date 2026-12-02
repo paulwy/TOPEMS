@@ -561,9 +561,7 @@ interface HrmSetupWizardPageProps {
 // ---- 路由配置（供路由系统使用） ----
 export const hrmModuleConfig: RouteModuleConfig = {
   code: 'hrm',
-  get name() {
-    return i18n.t('shared.config.hrm_name');
-  },
+  name: i18n.t('shared.config.hrm_name'),
   nameKey: 'shared.config.hrm_name',
   icon: 'Users',
   path: HRM_PATHS.root,
@@ -571,9 +569,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
   suite: 'hr',
   status: 'online',
   order: 5,
-  get description() {
-    return i18n.t('hrm.nav.module_name_desc');
-  },
+  description: i18n.t('hrm.nav.module_name_desc'),
   permission: 'hrm:module:read',
   routes: [
     {
@@ -584,9 +580,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-setup',
-      get title() {
-        return i18n.t('hrm.nav.hrm-setup');
-      },
+      title: i18n.t('hrm.nav.hrm-setup'),
       titleKey: 'hrm.nav.hrm-setup',
       template: 'wizard',
       group: 'setting',
@@ -599,9 +593,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/DashboardPage'), 'HrmDashboardPage'),
       module: 'hrm',
       code: 'hrm-dashboard',
-      get title() {
-        return i18n.t('hrm.nav.hrm-dashboard');
-      },
+      title: i18n.t('hrm.nav.hrm-dashboard'),
       titleKey: 'hrm.nav.hrm-dashboard',
       template: 'dashboard',
       group: 'overview',
@@ -616,9 +608,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-employees',
-      get title() {
-        return i18n.t('hrm.nav.hrm-employees');
-      },
+      title: i18n.t('hrm.nav.hrm-employees'),
       titleKey: 'hrm.nav.hrm-employees',
       template: 'list',
       group: 'master',
@@ -633,9 +623,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-employee-create',
-      get title() {
-        return i18n.t('hrm.nav.hrm-employee-create');
-      },
+      title: i18n.t('hrm.nav.hrm-employee-create'),
       titleKey: 'hrm.nav.hrm-employee-create',
       template: 'form',
       group: 'master',
@@ -650,9 +638,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-employee-detail',
-      get title() {
-        return i18n.t('hrm.nav.hrm-employee-detail');
-      },
+      title: i18n.t('hrm.nav.hrm-employee-detail'),
       titleKey: 'hrm.nav.hrm-employee-detail',
       template: 'detail',
       group: 'master',
@@ -667,9 +653,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-employee-edit',
-      get title() {
-        return i18n.t('hrm.nav.hrm-employee-edit');
-      },
+      title: i18n.t('hrm.nav.hrm-employee-edit'),
       titleKey: 'hrm.nav.hrm-employee-edit',
       template: 'form',
       group: 'master',
@@ -684,9 +668,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-departments',
-      get title() {
-        return i18n.t('hrm.nav.hrm-departments');
-      },
+      title: i18n.t('hrm.nav.hrm-departments'),
       titleKey: 'hrm.nav.hrm-departments',
       template: 'list',
       group: 'master',
@@ -701,9 +683,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-organization',
-      get title() {
-        return i18n.t('hrm.nav.hrm-organization');
-      },
+      title: i18n.t('hrm.nav.hrm-organization'),
       titleKey: 'hrm.nav.hrm-organization',
       template: 'tree',
       group: 'master',
@@ -715,9 +695,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmPositionPage'), 'HrmPositionPage'),
       module: 'hrm',
       code: 'hrm-positions',
-      get title() {
-        return i18n.t('hrm.nav.hrm-positions');
-      },
+      title: i18n.t('hrm.nav.hrm-positions'),
       titleKey: 'hrm.nav.hrm-positions',
       template: 'list',
       group: 'master',
@@ -729,9 +707,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmContractPage'), 'HrmContractPage'),
       module: 'hrm',
       code: 'hrm-contracts',
-      get title() {
-        return i18n.t('hrm.nav.hrm-contracts');
-      },
+      title: i18n.t('hrm.nav.hrm-contracts'),
       titleKey: 'hrm.nav.hrm-contracts',
       template: 'list',
       group: 'master',
@@ -746,9 +722,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-contract-detail',
-      get title() {
-        return i18n.t('hrm.nav.hrm-contract-detail');
-      },
+      title: i18n.t('hrm.nav.hrm-contract-detail'),
       titleKey: 'hrm.nav.hrm-contract-detail',
       template: 'detail',
       group: 'master',
@@ -760,9 +734,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmCompanyPage'), 'HrmCompanyPage'),
       module: 'hrm',
       code: 'hrm-company',
-      get title() {
-        return i18n.t('hrm.nav.hrm-company');
-      },
+      title: i18n.t('hrm.nav.hrm-company'),
       titleKey: 'hrm.nav.hrm-company',
       template: 'detail',
       group: 'master',
@@ -777,9 +749,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-attendance',
-      get title() {
-        return i18n.t('hrm.nav.hrm-attendance');
-      },
+      title: i18n.t('hrm.nav.hrm-attendance'),
       titleKey: 'hrm.nav.hrm-attendance',
       template: 'list',
       group: 'process',
@@ -791,9 +761,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmLeavePage'), 'HrmLeavePage'),
       module: 'hrm',
       code: 'hrm-leave',
-      get title() {
-        return i18n.t('hrm.nav.hrm-leave');
-      },
+      title: i18n.t('hrm.nav.hrm-leave'),
       titleKey: 'hrm.nav.hrm-leave',
       template: 'list',
       group: 'process',
@@ -805,9 +773,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmPayrollPage'), 'HrmPayrollPage'),
       module: 'hrm',
       code: 'hrm-payroll',
-      get title() {
-        return i18n.t('hrm.nav.hrm-payroll');
-      },
+      title: i18n.t('hrm.nav.hrm-payroll'),
       titleKey: 'hrm.nav.hrm-payroll',
       template: 'list',
       group: 'process',
@@ -822,9 +788,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-salary-adjustment',
-      get title() {
-        return i18n.t('hrm.nav.hrm-salary-adjustment');
-      },
+      title: i18n.t('hrm.nav.hrm-salary-adjustment'),
       titleKey: 'hrm.nav.hrm-salary-adjustment',
       template: 'list',
       group: 'process',
@@ -839,9 +803,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-recruitment',
-      get title() {
-        return i18n.t('hrm.nav.hrm-recruitment');
-      },
+      title: i18n.t('hrm.nav.hrm-recruitment'),
       titleKey: 'hrm.nav.hrm-recruitment',
       template: 'list',
       group: 'process',
@@ -853,9 +815,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmTrainingPage'), 'HrmTrainingPage'),
       module: 'hrm',
       code: 'hrm-training',
-      get title() {
-        return i18n.t('hrm.nav.hrm-training');
-      },
+      title: i18n.t('hrm.nav.hrm-training'),
       titleKey: 'hrm.nav.hrm-training',
       template: 'list',
       group: 'process',
@@ -870,9 +830,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-performance',
-      get title() {
-        return i18n.t('hrm.nav.hrm-performance');
-      },
+      title: i18n.t('hrm.nav.hrm-performance'),
       titleKey: 'hrm.nav.hrm-performance',
       template: 'list',
       group: 'process',
@@ -884,9 +842,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmReportsPage'), 'HrmReportsPage'),
       module: 'hrm',
       code: 'hrm-reports',
-      get title() {
-        return i18n.t('hrm.nav.hrm-reports');
-      },
+      title: i18n.t('hrm.nav.hrm-reports'),
       titleKey: 'hrm.nav.hrm-reports',
       template: 'stats',
       group: 'analytics',
@@ -898,9 +854,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       element: lazyWithRetry(() => import('@/components/hrm/HrmOverviewPage'), 'HrmOverviewPage'),
       module: 'hrm',
       code: 'hrm-overview',
-      get title() {
-        return i18n.t('hrm.nav.hrm-overview');
-      },
+      title: i18n.t('hrm.nav.hrm-overview'),
       titleKey: 'hrm.nav.hrm-overview',
       template: 'dashboard',
       group: 'analytics',
@@ -915,9 +869,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-attendance-rule',
-      get title() {
-        return i18n.t('hrm.nav.hrm-attendance-rule');
-      },
+      title: i18n.t('hrm.nav.hrm-attendance-rule'),
       titleKey: 'hrm.nav.hrm-attendance-rule',
       template: 'settings',
       group: 'setting',
@@ -932,9 +884,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-payroll-template',
-      get title() {
-        return i18n.t('hrm.nav.hrm-payroll-template');
-      },
+      title: i18n.t('hrm.nav.hrm-payroll-template'),
       titleKey: 'hrm.nav.hrm-payroll-template',
       template: 'settings',
       group: 'setting',
@@ -949,9 +899,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-recruitment-flow',
-      get title() {
-        return i18n.t('hrm.nav.hrm-recruitment-flow');
-      },
+      title: i18n.t('hrm.nav.hrm-recruitment-flow'),
       titleKey: 'hrm.nav.hrm-recruitment-flow',
       template: 'settings',
       group: 'setting',
@@ -966,9 +914,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
       ),
       module: 'hrm',
       code: 'hrm-training-plan',
-      get title() {
-        return i18n.t('hrm.nav.hrm-training-plan');
-      },
+      title: i18n.t('hrm.nav.hrm-training-plan'),
       titleKey: 'hrm.nav.hrm-training-plan',
       template: 'settings',
       group: 'setting',
@@ -981,9 +927,7 @@ export const hrmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const hrmNavConfig: ModuleNavConfig = {
   code: 'hrm',
-  get name() {
-    return i18n.t('hrm.nav.module_name');
-  },
+  name: i18n.t('hrm.nav.module_name'),
   nameKey: 'hrm.nav.module_name',
   icon: 'Users',
   path: HRM_PATHS.root,
@@ -992,15 +936,11 @@ export const hrmNavConfig: ModuleNavConfig = {
   suite: 'hr',
   status: 'online',
   order: 5,
-  get description() {
-    return i18n.t('hrm.nav.module_name_desc');
-  },
+  description: i18n.t('hrm.nav.module_name_desc'),
   navItems: [
     {
       code: 'hrm-dashboard',
-      get label() {
-        return i18n.t('hrm.nav.hrm-dashboard');
-      },
+      label: i18n.t('hrm.nav.hrm-dashboard'),
       labelKey: 'hrm.nav.hrm-dashboard',
       icon: 'LayoutDashboard',
       path: HRM_PATHS.dashboard,
@@ -1008,15 +948,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('hrm.nav.hrm-dashboard_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-dashboard_desc'),
     },
     {
       code: 'hrm-employees',
-      get label() {
-        return i18n.t('hrm.nav.hrm-employees');
-      },
+      label: i18n.t('hrm.nav.hrm-employees'),
       labelKey: 'hrm.nav.hrm-employees',
       icon: 'User',
       path: HRM_PATHS.employees,
@@ -1024,15 +960,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('hrm.nav.hrm-employees_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-employees_desc'),
     },
     {
       code: 'hrm-departments',
-      get label() {
-        return i18n.t('hrm.nav.hrm-departments');
-      },
+      label: i18n.t('hrm.nav.hrm-departments'),
       labelKey: 'hrm.nav.hrm-departments',
       icon: 'Network',
       path: HRM_PATHS.departments,
@@ -1040,15 +972,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('hrm.nav.hrm-departments_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-departments_desc'),
     },
     {
       code: 'hrm-organization',
-      get label() {
-        return i18n.t('hrm.nav.hrm-organization');
-      },
+      label: i18n.t('hrm.nav.hrm-organization'),
       labelKey: 'hrm.nav.hrm-organization',
       icon: 'Building2',
       path: HRM_PATHS.organization,
@@ -1056,15 +984,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-organization_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-organization_desc'),
     },
     {
       code: 'hrm-positions',
-      get label() {
-        return i18n.t('hrm.nav.hrm-positions');
-      },
+      label: i18n.t('hrm.nav.hrm-positions'),
       labelKey: 'hrm.nav.hrm-positions',
       icon: 'Briefcase',
       path: HRM_PATHS.positions,
@@ -1072,30 +996,22 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-positions_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-positions_desc'),
     },
     {
       code: 'hrm-contracts',
-      get label() {
-        return i18n.t('hrm.nav.hrm-contracts');
-      },
+      label: i18n.t('hrm.nav.hrm-contracts'),
       labelKey: 'hrm.nav.hrm-contracts',
       icon: 'FileText',
       path: HRM_PATHS.contracts,
       permission: 'hrm:contract:read',
       order: 5,
       group: 'master',
-      get description() {
-        return i18n.t('hrm.nav.hrm-contracts_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-contracts_desc'),
     },
     {
       code: 'hrm-company',
-      get label() {
-        return i18n.t('hrm.nav.hrm-company');
-      },
+      label: i18n.t('hrm.nav.hrm-company'),
       labelKey: 'hrm.nav.hrm-company',
       icon: 'Building',
       path: HRM_PATHS.company,
@@ -1103,15 +1019,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-company_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-company_desc'),
     },
     {
       code: 'hrm-attendance',
-      get label() {
-        return i18n.t('hrm.nav.hrm-attendance');
-      },
+      label: i18n.t('hrm.nav.hrm-attendance'),
       labelKey: 'hrm.nav.hrm-attendance',
       icon: 'Clock',
       path: HRM_PATHS.attendance,
@@ -1119,45 +1031,33 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('hrm.nav.hrm-attendance_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-attendance_desc'),
     },
     {
       code: 'hrm-leave',
-      get label() {
-        return i18n.t('hrm.nav.hrm-leave');
-      },
+      label: i18n.t('hrm.nav.hrm-leave'),
       labelKey: 'hrm.nav.hrm-leave',
       icon: 'Calendar',
       path: HRM_PATHS.leave,
       permission: 'hrm:leave:read',
       order: 2,
       group: 'process',
-      get description() {
-        return i18n.t('hrm.nav.hrm-leave_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-leave_desc'),
     },
     {
       code: 'hrm-payroll',
-      get label() {
-        return i18n.t('hrm.nav.hrm-payroll');
-      },
+      label: i18n.t('hrm.nav.hrm-payroll'),
       labelKey: 'hrm.nav.hrm-payroll',
       icon: 'Wallet',
       path: HRM_PATHS.payroll,
       permission: 'hrm:payroll:read',
       order: 3,
       group: 'process',
-      get description() {
-        return i18n.t('hrm.nav.hrm-payroll_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-payroll_desc'),
     },
     {
       code: 'hrm-salary-adjustment',
-      get label() {
-        return i18n.t('hrm.nav.hrm-salary-adjustment');
-      },
+      label: i18n.t('hrm.nav.hrm-salary-adjustment'),
       labelKey: 'hrm.nav.hrm-salary-adjustment',
       icon: 'TrendingUp',
       path: HRM_PATHS.salaryAdjustment,
@@ -1165,30 +1065,22 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-salary-adjustment_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-salary-adjustment_desc'),
     },
     {
       code: 'hrm-recruitment',
-      get label() {
-        return i18n.t('hrm.nav.hrm-recruitment');
-      },
+      label: i18n.t('hrm.nav.hrm-recruitment'),
       labelKey: 'hrm.nav.hrm-recruitment',
       icon: 'UserPlus',
       path: HRM_PATHS.recruitment,
       permission: 'hrm:recruitment:read',
       order: 5,
       group: 'process',
-      get description() {
-        return i18n.t('hrm.nav.hrm-recruitment_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-recruitment_desc'),
     },
     {
       code: 'hrm-training',
-      get label() {
-        return i18n.t('hrm.nav.hrm-training');
-      },
+      label: i18n.t('hrm.nav.hrm-training'),
       labelKey: 'hrm.nav.hrm-training',
       icon: 'GraduationCap',
       path: HRM_PATHS.training,
@@ -1196,15 +1088,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-training_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-training_desc'),
     },
     {
       code: 'hrm-performance',
-      get label() {
-        return i18n.t('hrm.nav.hrm-performance');
-      },
+      label: i18n.t('hrm.nav.hrm-performance'),
       labelKey: 'hrm.nav.hrm-performance',
       icon: 'Trophy',
       path: HRM_PATHS.performance,
@@ -1212,15 +1100,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-performance_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-performance_desc'),
     },
     {
       code: 'hrm-reports',
-      get label() {
-        return i18n.t('hrm.nav.hrm-reports');
-      },
+      label: i18n.t('hrm.nav.hrm-reports'),
       labelKey: 'hrm.nav.hrm-reports',
       icon: 'BarChart3',
       path: HRM_PATHS.reports,
@@ -1229,15 +1113,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       group: 'analytics',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-reports_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-reports_desc'),
     },
     {
       code: 'hrm-overview',
-      get label() {
-        return i18n.t('hrm.nav.hrm-overview');
-      },
+      label: i18n.t('hrm.nav.hrm-overview'),
       labelKey: 'hrm.nav.hrm-overview',
       icon: 'PieChart',
       path: HRM_PATHS.overview,
@@ -1245,15 +1125,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-overview_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-overview_desc'),
     },
     {
       code: 'hrm-setup',
-      get label() {
-        return i18n.t('hrm.nav.hrm-setup');
-      },
+      label: i18n.t('hrm.nav.hrm-setup'),
       labelKey: 'hrm.nav.hrm-setup',
       icon: 'Settings',
       path: HRM_PATHS.setup,
@@ -1261,15 +1137,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       group: 'setting',
       showInTabs: false,
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-setup_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-setup_desc'),
     },
     {
       code: 'hrm-attendance-rule',
-      get label() {
-        return i18n.t('hrm.nav.hrm-attendance-rule');
-      },
+      label: i18n.t('hrm.nav.hrm-attendance-rule'),
       labelKey: 'hrm.nav.hrm-attendance-rule',
       icon: 'Clock',
       path: HRM_PATHS.settingAttendanceRule,
@@ -1277,15 +1149,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-attendance-rule_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-attendance-rule_desc'),
     },
     {
       code: 'hrm-payroll-template',
-      get label() {
-        return i18n.t('hrm.nav.hrm-payroll-template');
-      },
+      label: i18n.t('hrm.nav.hrm-payroll-template'),
       labelKey: 'hrm.nav.hrm-payroll-template',
       icon: 'Wallet',
       path: HRM_PATHS.settingPayrollTemplate,
@@ -1293,15 +1161,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-payroll-template_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-payroll-template_desc'),
     },
     {
       code: 'hrm-recruitment-flow',
-      get label() {
-        return i18n.t('hrm.nav.hrm-recruitment-flow');
-      },
+      label: i18n.t('hrm.nav.hrm-recruitment-flow'),
       labelKey: 'hrm.nav.hrm-recruitment-flow',
       icon: 'UserPlus',
       path: HRM_PATHS.settingRecruitmentFlow,
@@ -1309,15 +1173,11 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-recruitment-flow_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-recruitment-flow_desc'),
     },
     {
       code: 'hrm-training-plan',
-      get label() {
-        return i18n.t('hrm.nav.hrm-training-plan');
-      },
+      label: i18n.t('hrm.nav.hrm-training-plan'),
       labelKey: 'hrm.nav.hrm-training-plan',
       icon: 'GraduationCap',
       path: HRM_PATHS.settingTrainingPlan,
@@ -1325,9 +1185,7 @@ export const hrmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('hrm.nav.hrm-training-plan_desc');
-      },
+      description: i18n.t('hrm.nav.hrm-training-plan_desc'),
     },
   ],
 };

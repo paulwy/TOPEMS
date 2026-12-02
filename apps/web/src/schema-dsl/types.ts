@@ -9,6 +9,7 @@ import React from 'react';
 import { Chip } from '@mui/material';
 import type { ColumnDef } from '@/components/templates/list/types';
 import type { FormFieldConfig } from '@/components/common/FormBuilder';
+import { formatDateCell, formatDateTimeCell } from './formatDate';
 
 // ============ 字段类型 ============
 
@@ -21,6 +22,7 @@ export type FieldType =
   | 'autocomplete'
   | 'date'
   | 'datetime'
+  | 'time'
   | 'switch'
   | 'checkbox'
   | 'checkbox-group'
@@ -46,13 +48,6 @@ export interface DynamicOptionConfig {
   queryKey?: string[];
   /** 依赖项（依赖变化时自动重新加载） */
   dependencies?: string[];
-  /**
-   * 选项来源的字典 key（如 'supplierCategory'）。
-   * 配置后，选项加载完成会自动写入 useDictionary 的同步缓存，
-   * 使同名字段的 renderCell 里 getNameZhSync 能拿到中文名，
-   * 否则列表只会显示原始 code。
-   */
-  dictionaryKey?: string;
 }
 
 /** 字段级格式化器 */
@@ -90,6 +85,11 @@ export interface SchemaField {
   placeholder?: string;
   /** 选项（select/autocomplete 用） */
   options?: OptionsSource;
+  /**
+   * 异步搜索选项（autocomplete 用）：用户输入时按关键字重新查询，
+   * 用于选项总量超过单页上限、下拉里翻不到目标的场景。
+   */
+  optionsAsync?: (search: string) => Promise<Array<{ value: string; label: string }>>;
   /** 校验规则 */
   validation?: Array<{ type: string; value?: number | string | RegExp; message?: string }>;
   /** 字段联动：依赖的其他字段名 */
@@ -110,6 +110,12 @@ export interface SchemaField {
   readonlyOnEdit?: boolean;
   /** 始终只读 */
   readonly?: boolean;
+  /**
+   * date 字段提交给后端时的格式：
+   * - 'date'（默认）：`YYYY-MM-DD`，适合 NaiveDate / 字符串列；
+   * - 'iso-datetime'：`YYYY-MM-DDTHH:mm:ssZ`，适合 chrono `DateTime<Utc>` 列。
+   */
+  valueFormat?: 'date' | 'iso-datetime';
 
   // ── 列表行为 ──
   /** 是否在列表中显示，默认 true */
@@ -364,6 +370,8 @@ export interface EntitySchema<T = Record<string, unknown>> {
 
   /** 创建弹窗标题（默认 '新建{title}'） */
   createTitle?: string;
+  /** 新建按钮文案（默认 '新建{title}'）；createTitle 只作用于弹窗标题，不要拿它当按钮文案 */
+  createButtonLabel?: string;
   /** 编辑弹窗标题（默认 '编辑{title}'） */
   editTitle?: string;
   /** 详情弹窗标题（默认 '{title}详情'） */
@@ -425,10 +433,13 @@ export function toFormField(field: SchemaField, mode: 'create' | 'edit' | 'view'
     defaultValue: field.defaultValue,
     disabled: isReadonly,
     options,
+    optionsAsync: field.optionsAsync,
     validation: field.validation as FormFieldConfig['validation'],
     colSpan: field.colSpan,
     dependsOn: field.dependsOn,
     visible: field.visibleWhen,
+    // date 字段的提交格式（默认 YYYY-MM-DD；chrono DateTime<Utc> 列需要 iso-datetime）
+    valueFormat: field.valueFormat,
   };
 }
 
@@ -487,6 +498,13 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
     };
   }
 
+  // date / datetime 默认格式化：不写 renderCell 的日期列以前会原样输出后端字符串
+  // （如 `2026-11-20 01:00:00+00`，UTC 且格式难看）。统一按本地时区呈现。
+  if (!render && (field.type === 'date' || field.type === 'datetime')) {
+    const formatter = field.type === 'date' ? formatDateCell : formatDateTimeCell;
+    render = (row: Record<string, unknown>) => formatter((row ?? {})[field.name]) || '-';
+  }
+
   // 行内编辑配置
   const inlineEdit = field.tableEditable
     ? (() => {
@@ -501,6 +519,7 @@ export function toColumnDef(field: SchemaField): ColumnDef | null {
           autocomplete: 'select',
           date: 'date',
           datetime: 'datetime',
+          time: 'text',
           switch: 'checkbox',
           checkbox: 'checkbox',
           'checkbox-group': 'select',
@@ -590,7 +609,14 @@ export function getFormFields<T = Record<string, unknown>>(
 ): FormFieldConfig[] {
   const showInDetail = mode === 'view';
   return schema.fields
-    .filter((f) => (showInDetail ? f.showInDetail !== false : true))
+    .filter((f) => {
+      if (showInDetail) return f.showInDetail !== false;
+      // create/edit：尊重 hideInForm / showInForm（此前这两个开关只声明未生效，
+      // 表单会把 schema 明确隐藏的字段也渲染出来，用户被迫填后端自动补的列）
+      if (f.hideInForm === true) return false;
+      if (f.showInForm === false) return false;
+      return true;
+    })
     .map((f) => toFormField(f, mode));
 }
 

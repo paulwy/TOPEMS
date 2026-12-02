@@ -239,11 +239,11 @@ pub async fn create_risk(
         uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
     );
     let _now = chrono::Utc::now().to_rfc3339();
-    let title = req
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("未命名风险")
-        .to_string();
+    // title 必填：空体 {} 之前会落一条「未命名风险」脏记录。
+    let title = match req.get("title").and_then(|v| v.as_str()) {
+        Some(t) if !t.trim().is_empty() => t.trim().to_string(),
+        _ => return ApiResponse::bad_request("风险标题不能为空"),
+    };
     if let Some(raw) = req.get("status").and_then(|v| v.as_str()) {
         match RiskStatus::from_db_str(raw) {
             Some(RiskStatus::Identified) => {}
@@ -878,6 +878,14 @@ pub async fn assess_risk(
 /// PUT /hazards/{id}/assessments/{assessment_id}
 /// 待上游支持：当前风险评估与风险记录内联（无独立 assessment 表），
 /// 该端点复用 assess_risk 的更新语义，assessment_id 仅用于路径对齐。
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    put,
+    path = "/hazards/{id}/assessments/{assessment_id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_assessment(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

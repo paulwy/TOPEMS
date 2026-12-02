@@ -11,11 +11,13 @@ const apiAdapter = createCrudPageAdapter({
     financeApi.receivablePayable.createCollection(
       data as Parameters<typeof financeApi.receivablePayable.createCollection>[0]
     ),
-  update: async (_id: string, data: unknown) => {
-    return data as unknown as ApiResponse<CollectionRecord>;
+  // 原先是空壳：update 直接把入参当结果返回、delete 直接返回 undefined，
+  // 用户点保存/删除都"看起来成功"，实际没有任何请求
+  update: async (id: string, data: unknown) => {
+    return financeApi.receivablePayable.updateCollection(id, data as Partial<CollectionRecord>);
   },
-  delete: async (_id: string) => {
-    return undefined as unknown as ApiResponse<unknown>;
+  delete: async (id: string) => {
+    return financeApi.receivablePayable.deleteCollection(id);
   },
 });
 

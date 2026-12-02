@@ -45,7 +45,7 @@ const ProfileShortcuts: React.FC<ProfileShortcutsProps> = ({ profile }) => {
       icon: FileText,
       iconName: 'FileText',
       path: '/documents',
-      color: 'success.dark',
+      color: 'success.700',
     },
     {
       id: '3',
@@ -61,7 +61,7 @@ const ProfileShortcuts: React.FC<ProfileShortcutsProps> = ({ profile }) => {
       icon: Bell,
       iconName: 'Bell',
       path: '/notifications',
-      color: 'warning.main',
+      color: 'warning.700',
     },
     {
       id: '5',

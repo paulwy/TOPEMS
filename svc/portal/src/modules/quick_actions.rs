@@ -9,20 +9,17 @@ use topems_shared_db::scope::Db;
 use topems_shared_service_client::service_client::api::iam_api::IamApi;
 use topems_shared_service_client::TypedServiceClient;
 
-use crate::{models::QuickAction, shared::AppState, utils::user_context::extract_bearer_token};
+use crate::{models::QuickAction, shared::AppState};
 
 const FAVORITES_KEY: &str = "quick_actions.favorites";
 
+/// IAM 代理必须用干净的用户身份客户端：`base` 上带 `with_service_token` 注入的
+/// `x-system-channel`，只 `with_auth_token` 会被下游按「系统通道仅限服务身份使用」403。
 fn build_iam_client(
     base: &TypedServiceClient<IamApi>,
     headers: &HeaderMap,
 ) -> TypedServiceClient<IamApi> {
-    let client = base.clone();
-    if let Some(token) = extract_bearer_token(headers) {
-        client.with_auth_token(token)
-    } else {
-        client
-    }
+    crate::shared::user_scoped_client(base, headers)
 }
 
 async fn load_favorites(state: &AppState, headers: &HeaderMap) -> Vec<String> {

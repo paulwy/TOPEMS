@@ -74,9 +74,7 @@ export type { DateRange } from './DateRangeQuickSelect';
 // [shared] RelativeTime - 已提升到 @topems/shared-components
 export { RelativeTime, type RelativeTimeProps } from '@topems/shared-components';
 
-// DateRangePicker - 保留原导出
-export { default as DateRangePicker } from './DateRangePicker';
-
+// DateRangePicker - 本地版已删除（零生产消费者，仅 stories 引用）；需要时用 @/components/ui 的 primitives 版
 // ImageUpload - 保留原导出
 export { default as ImageUpload } from './ImageUpload';
 

@@ -18,6 +18,7 @@ import { useAnalyticsData, getDefaultDateRange } from '@/hooks/useAnalyticsData'
 import { wmsAnalyticsApi } from '@/api/wms/analytics';
 import type { InventoryTurnoverData } from '@/api/wms/types';
 import { useTheme } from '@mui/material';
+import { formatNumber } from '@/utils/format';
 
 export default function WmsInventoryTurnoverPage() {
   const theme = useTheme();
@@ -52,7 +53,7 @@ export default function WmsInventoryTurnoverPage() {
     if (!data?.summary) {
       return { avgRate: '0', avgDays: '0', outbound: 0, records: 0 };
     }
-    const avgRate = data.summary.avg_turnover.toFixed(2);
+    const avgRate = formatNumber(data.summary.avg_turnover, 2);
     const avgDays =
       data.summary.avg_turnover > 0 ? (30 / data.summary.avg_turnover).toFixed(1) : '0';
     return {

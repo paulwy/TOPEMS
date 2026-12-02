@@ -105,8 +105,9 @@ export const ticketSchema: EntitySchema = {
       name: 'ticket_no',
       label: i18n.t('shared.ticket.k33'),
       type: 'text',
-      required: true,
-      readonlyOnEdit: true,
+      // 编号由后端创建时生成（CreateTicketRequest 不含 ticket_no），
+      // 表单不展示手填项；列表与详情仍正常展示。
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
     },
@@ -132,7 +133,7 @@ export const ticketSchema: EntitySchema = {
       defaultValue: 'user_request',
       options: { type: 'static', options: TICKET_TYPE_OPTIONS },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.ticket_type ?? '');
         const label = TICKET_TYPE_OPTIONS.find((o) => o.value === val)?.label || val;
         return React.createElement(Chip, {
@@ -149,7 +150,7 @@ export const ticketSchema: EntitySchema = {
       defaultValue: 'medium',
       options: { type: 'static', options: SEVERITY_OPTIONS },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const val = String(row.severity ?? '');
         const label = SEVERITY_LABEL_MAP[val] || val;
         const color = (SEVERITY_COLOR_MAP[val] || 'default') as
@@ -184,7 +185,7 @@ export const ticketSchema: EntitySchema = {
       type: 'datetime',
       listWidth: 120,
       hideInForm: true,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const dueAt = row.sla_due_at as string | undefined;
         const status = String(row.status ?? '');
         if (!dueAt || ['resolved', 'closed', 'cancelled'].includes(status)) {
@@ -274,7 +275,7 @@ export const ticketSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('shared.ticket.k48'),
-      fields: ['ticket_no', 'title', 'description'],
+      fields: ['title', 'description'],
     },
     {
       title: i18n.t('shared.ticket.k49'),

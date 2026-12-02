@@ -29,6 +29,7 @@ const { tMock } = vi.hoisted(() => {
     'components.settings_page_template.k1': '个设置项',
     'components.settings_page_template.k2': '个设置项存在错误',
     'components.dashboard_template.k0': '搜索...',
+    'components.dashboard_template.empty': '暂无数据',
     'components.dashboard_template.k1': '暂无数据',
     'components.dashboard_template.k2': '最近事项',
     'components.dashboard_template.k3': '快捷操作',
@@ -659,5 +660,17 @@ describe('DashboardTemplate · WMS/SRM 看板通用', () => {
       />
     );
     expect(screen.getByText('暂无数据')).toBeInTheDocument();
+  });
+
+  it('A-17：图表空态用"暂无数据"，不再复用搜索占位词"搜索..."', () => {
+    renderWithProviders(
+      <DashboardTemplate
+        title='SRM 供应商关系看板'
+        mainChart={{ title: '月度采购趋势', type: 'bar', data: [], xField: 'month' }}
+      />
+    );
+    // 空态文案来自 dashboard_template.empty，不能与搜索框占位词共用
+    expect(screen.getByText('暂无数据')).toBeInTheDocument();
+    expect(screen.queryByText('搜索...')).not.toBeInTheDocument();
   });
 });

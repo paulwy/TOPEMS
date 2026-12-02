@@ -219,7 +219,7 @@ export default function EquipmentManagementPage() {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
             <AlertTriangle
               size={18}
-              sx={{ color: 'error.dark' }}
+              sx={{ color: 'error.700' }}
             />
             <Typography
               variant='body2'
@@ -230,7 +230,7 @@ export default function EquipmentManagementPage() {
           </Box>
           <Typography
             variant='h5'
-            sx={{ fontWeight: 700, color: 'error.dark' }}
+            sx={{ fontWeight: 700, color: 'error.700' }}
           >
             {rows.filter((e) => e.status === 'fault').length}
           </Typography>
@@ -263,9 +263,11 @@ export default function EquipmentManagementPage() {
         breadcrumbs={[{ label: 'MES' }, { label: i18n.t('mes.equipment_management_page.k0') }]}
         headerContent={statsContent}
         customRowActions={customRowActions as unknown as RowAction<Record<string, unknown>>[]}
-        createPermission='mes:equipment:create'
-        editPermission='mes:equipment:update'
-        deletePermission='mes:equipment:delete'
+        // 后端 create/update/delete 设备统一校验 mes:write；mes:equipment:* 在库中存在但后端不读，
+        // 授予它只影响按钮显隐，不影响后端判定。
+        createPermission='mes:write'
+        editPermission='mes:write'
+        deletePermission='mes:write'
       />
       <Dialog
         open={showMaintenanceDialog}

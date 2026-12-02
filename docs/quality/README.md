@@ -1,12 +1,27 @@
-# Quality 文档
+# Quality 活文档
 
-> 质量分析报告与协作规范（git/TRAE）
+> **自动生成**：`node scripts/generate-docs-index.mjs`（勿手改）
+> 本目录只保留**当前仍然有效**的质量规范、指南与数据快照。
+> 一次性报告（文件名带日期）已按月份归档到 [../audit/](../audit/)，按时间线检索请走那边的索引。
 
-## 文件清单
+## 活文档（5）
 
-- [TOPEMS-架构分析报告-2026-10-02.md](./TOPEMS-架构分析报告-2026-10-02.md)
-- [amount-domain-cast-risks-2026-10-01.md](./amount-domain-cast-risks-2026-10-01.md)
-- [git-collab-guide.md](./git-collab-guide.md)
-- [trae-identity-isolation.md](./trae-identity-isolation.md)
+- [environment-provisioning](./environment-provisioning.md)
+- [git-collab-guide](./git-collab-guide.md)
+- [initial-baseline-standard](./initial-baseline-standard.md)
+- [runtime-ddl-shadow-audit](./runtime-ddl-shadow-audit.md)
+- [trae-identity-isolation](./trae-identity-isolation.md)
+
+## 子目录
+
+- [evidence/](./evidence/)
+
+## 数据快照
+
+- `facts-latest.json`
+- `permission-codes-snapshot-20261116.json`
+- `permission-codes-snapshot-20261120.json`
+- `prod-column-drift-full-2026-11-09.json`
+- `prod-column-drift-verified-2026-11-09.json`
 
 > 返回 [docs/README.md](../README.md) 总索引

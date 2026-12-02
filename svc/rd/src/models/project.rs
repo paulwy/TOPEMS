@@ -196,7 +196,9 @@ pub struct CreateProjectRequest {
     pub project_type: ProjectType,
     pub leader: String,
     pub team_members: Option<serde_json::Value>,
+    #[serde(deserialize_with = "crate::models::date_helpers::deserialize_required")]
     pub start_date: DateTime<Utc>,
+    #[serde(default, deserialize_with = "crate::models::date_helpers::deserialize")]
     pub end_date: Option<DateTime<Utc>>,
     pub budget: Option<f64>,
 

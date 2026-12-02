@@ -1,0 +1,733 @@
+{
+ "generated_from": "docs/database/status-evidence-2026-11-30.json + docs/database/status-liveness-2026-11-30.json",
+ "columns": [
+  {
+   "key": "ai.document_chunks.embedding_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "bi.analytics_comparison_analyses.status",
+   "tier": "E2",
+   "values": [
+    "draft",
+    "running",
+    "failed",
+    "completed"
+   ],
+   "insert_values": [
+    "draft"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "running",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:771",
+     "fn": "run_comparison"
+    },
+    {
+     "from": "*",
+     "to": "failed",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:836",
+     "fn": "run_comparison"
+    },
+    {
+     "from": "*",
+     "to": "completed",
+     "where": "svc/analytics/src/modules/bi/comparison_analysis.rs:856",
+     "fn": "run_comparison"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "bi.analytics_comparison_results.status",
+   "tier": "E2",
+   "values": [
+    "success"
+   ],
+   "insert_values": [
+    "success"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "bi.analytics_datasets.status",
+   "tier": "E1",
+   "values": [
+    "published"
+   ],
+   "insert_values": [],
+   "edges": [
+    {
+     "from": "*",
+     "to": "published",
+     "where": "svc/analytics/src/modules/bi/dataset.rs:598",
+     "fn": "publish_dataset"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "bi.analytics_datasources.status",
+   "tier": "E1",
+   "values": [
+    "active"
+   ],
+   "insert_values": [],
+   "edges": [
+    {
+     "from": "*",
+     "to": "active",
+     "where": "svc/analytics/src/modules/bi/datasource.rs:1063",
+     "fn": "refresh_datasource"
+    }
+   ],
+   "read_values": [
+    "running"
+   ]
+  },
+  {
+   "key": "bi.analytics_sync_records.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": [
+    "running"
+   ]
+  },
+  {
+   "key": "bi.reports.status",
+   "tier": "E1",
+   "values": [
+    "draft",
+    "published"
+   ],
+   "insert_values": [
+    "draft",
+    "published"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "published",
+     "where": "svc/analytics/tests/integration_tests.rs:115",
+     "fn": "test_report_crud"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "communication.core_notification_deliveries.status",
+   "tier": "E2",
+   "values": [
+    "pending"
+   ],
+   "insert_values": [],
+   "edges": [
+    {
+     "from": "*",
+     "to": "pending",
+     "where": "svc/communication/src/notification.rs:6082",
+     "fn": "retry_delivery"
+    },
+    {
+     "from": "failed",
+     "to": "pending",
+     "where": "svc/communication/src/notification.rs:6441",
+     "fn": "retry_all_failed"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "communication.core_notification_subscriptions.status",
+   "tier": "E2",
+   "values": [
+    "paused",
+    "active"
+   ],
+   "insert_values": [],
+   "edges": [
+    {
+     "from": "*",
+     "to": "paused",
+     "where": "svc/communication/src/notification.rs:5373",
+     "fn": "pause_subscription"
+    },
+    {
+     "from": "*",
+     "to": "active",
+     "where": "svc/communication/src/notification.rs:5445",
+     "fn": "resume_subscription"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "communication.notification_channels.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "core.core_plugin_instances.runtime_status",
+   "tier": "E2",
+   "values": [
+    "running",
+    "offline",
+    "stopped"
+   ],
+   "insert_values": [
+    "running"
+   ],
+   "edges": [
+    {
+     "from": "running",
+     "to": "offline",
+     "where": "svc/unified-core/src/embedded.rs:400",
+     "fn": "evaluate_stale_plugin_heartbeats"
+    },
+    {
+     "from": "running",
+     "to": "offline",
+     "where": "svc/unified-core/src/embedded.rs:413",
+     "fn": "evaluate_stale_plugin_heartbeats"
+    },
+    {
+     "from": "running",
+     "to": "offline",
+     "where": "svc/unified-core/src/main.rs:632",
+     "fn": "main"
+    },
+    {
+     "from": "running",
+     "to": "offline",
+     "where": "svc/unified-core/src/main.rs:653",
+     "fn": "main"
+    },
+    {
+     "from": "*",
+     "to": "running",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:182",
+     "fn": "register_plugin"
+    },
+    {
+     "from": "*",
+     "to": "stopped",
+     "where": "svc/plugin-registry/src/modules/plugin/handlers/runtime.rs:387",
+     "fn": "unregister_plugin"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "core.knowledge_bases.status",
+   "tier": "E1",
+   "values": [
+    "active"
+   ],
+   "insert_values": [
+    "active"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "ehs.qa_ehs_disease_cases.compensation_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "finance.core_finance_payment_items.write_off_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.business_locations.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.device_locations.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.devices.status",
+   "tier": "E1",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": [
+    "active"
+   ]
+  },
+  {
+   "key": "gis.factory_maps.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.geodata.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.geofences.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.maps.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.pipelines.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.spatial_analysis.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "gis.warehouse_locations.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "hrm.salary_adjustments.approval_status",
+   "tier": "E1",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.lims_inspection_records.status",
+   "tier": "E2",
+   "values": [
+    "completed"
+   ],
+   "insert_values": [
+    "completed"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.maintenance_records.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lab_instruments.status",
+   "tier": "E1",
+   "values": [
+    "normal",
+    "calibrated"
+   ],
+   "insert_values": [
+    "normal"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "calibrated",
+     "where": "svc/lims/src/modules/instrument.rs:499",
+     "fn": "calibrate"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lab_processes.status",
+   "tier": "E1",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lab_reagents.status",
+   "tier": "E1",
+   "values": [
+    "normal"
+   ],
+   "insert_values": [
+    "normal"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_analytes.status",
+   "tier": "E1",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_collection_tasks.status",
+   "tier": "E2",
+   "values": [
+    "active"
+   ],
+   "insert_values": [
+    "active"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_instrument_data.status",
+   "tier": "E2",
+   "values": [
+    "pending",
+    "collected"
+   ],
+   "insert_values": [
+    "pending",
+    "collected"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_parse_rules.status",
+   "tier": "E2",
+   "values": [
+    "active"
+   ],
+   "insert_values": [
+    "active"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_pt_corrective_actions.status",
+   "tier": "E2",
+   "values": [
+    "pending"
+   ],
+   "insert_values": [
+    "pending"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_pt_plans.status",
+   "tier": "E1",
+   "values": [
+    "planning",
+    "sample_received",
+    "testing",
+    "evaluated"
+   ],
+   "insert_values": [
+    "planning"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "sample_received",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:919",
+     "fn": "receive_sample"
+    },
+    {
+     "from": "*",
+     "to": "testing",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1169",
+     "fn": "submit_result"
+    },
+    {
+     "from": "*",
+     "to": "evaluated",
+     "where": "svc/lims/src/modules/proficiency_testing.rs:1420",
+     "fn": "evaluate_result"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_pt_samples.sample_status",
+   "tier": "E2",
+   "values": [
+    "received"
+   ],
+   "insert_values": [
+    "received"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_rfid_tags.status",
+   "tier": "E2",
+   "values": [
+    "unused",
+    "assigned"
+   ],
+   "insert_values": [
+    "unused"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "assigned",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1255",
+     "fn": "assign_rfid_tag"
+    },
+    {
+     "from": "*",
+     "to": "unused",
+     "where": "svc/lims/src/modules/sample_barcode.rs:1337",
+     "fn": "unassign_rfid_tag"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_sample_barcodes.status",
+   "tier": "E2",
+   "values": [
+    "active"
+   ],
+   "insert_values": [
+    "active"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_sync_records.status",
+   "tier": "E2",
+   "values": [
+    "pending"
+   ],
+   "insert_values": [],
+   "edges": [
+    {
+     "from": "*",
+     "to": "pending",
+     "where": "svc/lims/src/modules/data_sync.rs:323",
+     "fn": "retry_sync"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "lims.qa_lims_uncertainty_projects.status",
+   "tier": "E2",
+   "values": [
+    "draft"
+   ],
+   "insert_values": [
+    "draft"
+   ],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "mes.equipment_inspection_records.overall_status",
+   "tier": "E2",
+   "values": [
+    "normal",
+    "abnormal"
+   ],
+   "insert_values": [
+    "normal"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "abnormal",
+     "where": "svc/mes/tests/integration_tests.rs:1950",
+     "fn": "test_equipment_inspection_record_crud"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "mes.quality_records.quality_status",
+   "tier": "E2",
+   "values": [
+    "pass",
+    "fail"
+   ],
+   "insert_values": [
+    "pass"
+   ],
+   "edges": [
+    {
+     "from": "*",
+     "to": "fail",
+     "where": "svc/mes/tests/integration_tests.rs:1787",
+     "fn": "test_quality_record_crud"
+    }
+   ],
+   "read_values": []
+  },
+  {
+   "key": "mobile.offline_operations.sync_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "mobile.photo_uploads.upload_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "pm.contract_milestones.payment_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "portal.portal_todos.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "qms.qa_fmea_items.action_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "rd.test_cases.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "rs.project_milestones.acceptance_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "unified_core.inter_module_sync.status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "wms.inbound_order_items.inspection_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "wms.inbound_order_items.quality_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": [
+    "qualified"
+   ]
+  },
+  {
+   "key": "wms.inbound_orders.inspection_status",
+   "tier": "E1",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "wms.outbound_order_items.packing_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  },
+  {
+   "key": "wms.outbound_order_items.picking_status",
+   "tier": "E2",
+   "values": [],
+   "insert_values": [],
+   "edges": [],
+   "read_values": []
+  }
+ ],
+ "stats": {
+  "cols": 56,
+  "edges": 25,
+  "with_insert": 19,
+  "with_edge": 13
+ }
+}

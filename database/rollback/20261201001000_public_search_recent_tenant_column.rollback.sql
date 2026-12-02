@@ -1,0 +1,6 @@
+-- 20261128005900 回滚说明（不自动执行）
+--
+-- 本迁移只做结构对齐：public.search_recent 补 tenant_id 列 + 回填 + SET NOT NULL。
+-- 不提供自动 DROP COLUMN：删列会丢失已回填的租户归属，且该列是新策略隔离的前提。
+-- 如需人工反向操作，请先确认该表已无租户隔离策略依赖，再手工执行：
+--   ALTER TABLE public.search_recent DROP COLUMN IF EXISTS tenant_id;

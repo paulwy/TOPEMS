@@ -28,8 +28,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { customerApi } from '@/api/crm/customer';
 import type { Customer as ApiCustomer } from '@/api/crm/types';
 import { localizedName } from '@/utils/i18n';
@@ -579,24 +579,28 @@ const CrmCustomerRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_total_customers')}
               value={stats.total}
               icon={Building2}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_active_customers')}
               value={stats.active}
               icon={Users}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_a_level_customers')}
               value={stats.aLevel}
               icon={Star}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('crm.customer_list_page.stat_total_order_amount')}
               value={formatAmount(stats.totalAmount, t)}
               icon={DollarSign}

@@ -21,7 +21,7 @@ const mockListPage = vi.hoisted(() => vi.fn());
 const mockInvalidate = vi.hoisted(() => vi.fn());
 
 // redesign 组件库（同 Contract/Customer mock——Modal 渲染 footer）
-vi.mock('@/components/redesign', () => {
+vi.mock('@/components/ui', () => {
   const StatTileMock = (p: { label: string; value: unknown }) => (
     <div data-testid='stat-tile'>
       {p.label}:{String(p.value)}

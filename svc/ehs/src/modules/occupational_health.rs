@@ -8,6 +8,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::postgres::PgRow;
 use sqlx::Row;
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
@@ -29,6 +30,220 @@ async fn oh_count(
         q = q.bind(t);
     }
     q.fetch_one(&mut *scope).await.unwrap_or(0)
+}
+
+// ── 写接口共用：编号生成与行映射 ──
+
+/// 业务日期按 UTC+8 计，避免容器时区把单号打到前一天。
+fn ehs_today() -> String {
+    (Utc::now() + chrono::Duration::hours(8))
+        .format("%Y%m%d")
+        .to_string()
+}
+
+/// 生成 `<前缀>-<日期>-<当天序号>`，序号取当天最大已有号 +1，避免与历史数据撞号。
+async fn next_serial(
+    scope: &mut topems_shared_db::scope::ScopedTxn<'_>,
+    table: &str,
+    column: &str,
+    prefix: &str,
+    tenant: Uuid,
+) -> String {
+    let like = format!("{}-{}-%", prefix, ehs_today());
+    let sql = format!(
+        "SELECT COALESCE(MAX(NULLIF(regexp_replace({column}, '^.*-', ''), '')::int), 0) \
+         FROM {table} WHERE tenant_id = $1 AND {column} LIKE $2"
+    );
+    let max: i32 = sqlx::query_scalar::<_, i32>(sqlx::AssertSqlSafe(sql))
+        .bind(tenant)
+        .bind(&like)
+        .fetch_one(&mut *scope)
+        .await
+        .unwrap_or(0);
+    format!("{}-{}-{:03}", prefix, ehs_today(), max + 1)
+}
+
+fn exam_plan_from_row(row: &PgRow) -> HealthExamPlan {
+    HealthExamPlan {
+        id: row.try_get("id").unwrap_or_default(),
+        plan_no: row.try_get("plan_no").unwrap_or_default(),
+        title: row.try_get("title").unwrap_or_default(),
+        description: row.try_get("description").ok().flatten(),
+        exam_type: row.try_get("exam_type").unwrap_or_default(),
+        plan_date: row.try_get("plan_date").ok().flatten(),
+        end_date: row.try_get("end_date").ok().flatten(),
+        location: row.try_get("location").ok().flatten(),
+        hospital: row.try_get("hospital").ok().flatten(),
+        participants_count: row.try_get("participants_count").ok().flatten(),
+        status: row
+            .try_get("status")
+            .unwrap_or_else(|_| "planned".to_string()),
+        organizer: row.try_get("organizer").ok().flatten(),
+        created_at: row.try_get("created_at").ok(),
+        updated_at: row.try_get("updated_at").ok(),
+        tenant_id: Uuid::parse_str(&row.try_get::<String, _>("tenant_id").unwrap_or_default())
+            .unwrap_or_default(),
+    }
+}
+
+fn exam_record_from_row(row: &PgRow) -> HealthExamRecord {
+    let abnormal_items: Option<Vec<String>> = row
+        .try_get::<Option<serde_json::Value>, _>("abnormal_items")
+        .ok()
+        .flatten()
+        .and_then(|v| serde_json::from_value(v).ok());
+    HealthExamRecord {
+        id: row.try_get("id").unwrap_or_default(),
+        record_no: row.try_get("record_no").unwrap_or_default(),
+        plan_id: row.try_get("plan_id").ok().flatten(),
+        employee_id: row.try_get("employee_id").unwrap_or_default(),
+        employee_name: row.try_get("employee_name").unwrap_or_default(),
+        department: row.try_get("department").ok().flatten(),
+        position: row.try_get("position").ok().flatten(),
+        exam_type: row.try_get("exam_type").unwrap_or_default(),
+        exam_date: row.try_get("exam_date").ok().flatten(),
+        hospital: row.try_get("hospital").ok().flatten(),
+        overall_result: row.try_get("overall_result").unwrap_or_default(),
+        blood_pressure: row.try_get("blood_pressure").ok().flatten(),
+        heart_rate: row.try_get("heart_rate").ok().flatten(),
+        vision: row.try_get("vision").ok().flatten(),
+        hearing: row.try_get("hearing").ok().flatten(),
+        lung_function: row.try_get("lung_function").ok().flatten(),
+        liver_function: row.try_get("liver_function").ok().flatten(),
+        kidney_function: row.try_get("kidney_function").ok().flatten(),
+        blood_routine: row.try_get("blood_routine").ok().flatten(),
+        urine_routine: row.try_get("urine_routine").ok().flatten(),
+        chest_xray: row.try_get("chest_xray").ok().flatten(),
+        ecg: row.try_get("ecg").ok().flatten(),
+        abnormal_items,
+        diagnosis: row.try_get("diagnosis").ok().flatten(),
+        doctor_advice: row.try_get("doctor_advice").ok().flatten(),
+        doctor: row.try_get("doctor").ok().flatten(),
+        attachments: row
+            .try_get::<Option<serde_json::Value>, _>("attachments")
+            .ok()
+            .flatten()
+            .and_then(|v| serde_json::from_value(v).ok()),
+        created_at: row.try_get("created_at").ok(),
+        updated_at: row.try_get("updated_at").ok(),
+        tenant_id: Uuid::parse_str(&row.try_get::<String, _>("tenant_id").unwrap_or_default())
+            .unwrap_or_default(),
+    }
+}
+
+fn contraindication_from_row(row: &PgRow) -> Contraindication {
+    Contraindication {
+        id: row.try_get("id").unwrap_or_default(),
+        employee_id: row.try_get("employee_id").unwrap_or_default(),
+        employee_name: row.try_get("employee_name").unwrap_or_default(),
+        department: row.try_get("department").ok().flatten(),
+        position: row.try_get("position").ok().flatten(),
+        contraindication_type: row.try_get("contraindication_type").unwrap_or_default(),
+        description: row.try_get("description").ok().flatten(),
+        diagnosed_at: row.try_get("diagnosed_at").ok().flatten(),
+        hospital: row.try_get("hospital").ok().flatten(),
+        status: row
+            .try_get("status")
+            .unwrap_or_else(|_| "active".to_string()),
+        work_restriction: row.try_get("work_restriction").ok().flatten(),
+        advised_position: row.try_get("advised_position").ok().flatten(),
+        follow_up_date: row.try_get("follow_up_date").ok().flatten(),
+        remarks: row.try_get("remarks").ok().flatten(),
+        created_at: row.try_get("created_at").ok(),
+        updated_at: row.try_get("updated_at").ok(),
+        tenant_id: Uuid::parse_str(&row.try_get::<String, _>("tenant_id").unwrap_or_default())
+            .unwrap_or_default(),
+    }
+}
+
+const EXAM_PLAN_COLUMNS: &str = "id::text AS id, plan_no, title, description, exam_type, \
+     plan_date::text AS plan_date, end_date::text AS end_date, location, hospital, \
+     participants_count, status, organizer, created_at, updated_at, tenant_id::text AS tenant_id";
+
+const EXAM_RECORD_COLUMNS: &str =
+    "id::text AS id, record_no, plan_id::text AS plan_id, employee_id, \
+     employee_name, department, position, exam_type, exam_date::text AS exam_date, hospital, \
+     overall_result, blood_pressure, heart_rate, vision, hearing, lung_function, liver_function, \
+     kidney_function, blood_routine, urine_routine, chest_xray, ecg, abnormal_items, diagnosis, \
+     doctor_advice, doctor, attachments, created_at, updated_at, tenant_id::text AS tenant_id";
+
+const CONTRAINDICATION_COLUMNS: &str =
+    "id::text AS id, employee_id, employee_name, department, position, \
+     contraindication_type, description, diagnosed_at::text AS diagnosed_at, hospital, status, \
+     work_restriction, advised_position, follow_up_date::text AS follow_up_date, remarks, \
+     created_at, updated_at, tenant_id::text AS tenant_id";
+
+/// 表单清空数字字段时会提交 `""`，serde 对 `Option<i32>` 直接报类型错误。
+/// 这里同时接受数字、数字字符串和空值，避免用户清空后无法保存。
+fn de_opt_i32<'de, D>(deserializer: D) -> Result<Option<i32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    use serde::Deserialize;
+    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(match raw {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::Number(n)) => {
+            n.as_i64().map(|v| i32::try_from(v).unwrap_or(i32::MAX))
+        }
+        Some(serde_json::Value::String(s)) => {
+            let t = s.trim();
+            if t.is_empty() {
+                None
+            } else {
+                t.parse::<i32>().ok()
+            }
+        }
+        _ => None,
+    })
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct ExamPlanQuery {
+    pub status: Option<String>,
+    pub exam_type: Option<String>,
+    pub keyword: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct ExamRecordQuery {
+    pub status: Option<String>,
+    pub exam_type: Option<String>,
+    pub employee_id: Option<String>,
+    pub plan_id: Option<String>,
+    pub keyword: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+pub struct ContraindicationQuery {
+    pub status: Option<String>,
+    pub employee_id: Option<String>,
+    pub keyword: Option<String>,
+}
+
+/// 拼 ` AND col = 'value'` 片段；关键字过滤走 ILIKE，单引号转义防注入。
+fn eq_filter(col: &str, value: Option<&str>) -> String {
+    match value
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && *v != "all")
+    {
+        Some(v) => format!(" AND {col} = '{}'", v.replace('\'', "''")),
+        None => String::new(),
+    }
+}
+
+fn like_filter(columns: &[&str], value: Option<&str>) -> String {
+    match value.map(str::trim).filter(|v| !v.is_empty()) {
+        Some(v) => {
+            let needle = format!("%{}%", v.replace('\'', "''"));
+            let clauses: Vec<String> = columns
+                .iter()
+                .map(|c| format!("{c} ILIKE '{needle}'"))
+                .collect();
+            format!(" AND ({})", clauses.join(" OR "))
+        }
+        None => String::new(),
+    }
 }
 
 pub fn create_routes() -> Router<AppState> {
@@ -63,6 +278,28 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/occupational-health/check-records/{id}",
+            get(get_exam_record)
+                .put(update_exam_record)
+                .delete(delete_exam_record),
+        )
+        // 契约与前端（apps/web api/ehs/occupationalHealth.ts）用 exam-plans / exam-records，
+        // 历史路由是 check-plans / check-records。此处保留两套别名，避免前端 404。
+        .route(
+            "/occupational-health/exam-plans",
+            get(list_exam_plans).post(create_exam_plan),
+        )
+        .route(
+            "/occupational-health/exam-plans/{id}",
+            get(get_exam_plan)
+                .put(update_exam_plan)
+                .delete(delete_exam_plan),
+        )
+        .route(
+            "/occupational-health/exam-records",
+            get(list_exam_records).post(create_exam_record),
+        )
+        .route(
+            "/occupational-health/exam-records/{id}",
             get(get_exam_record)
                 .put(update_exam_record)
                 .delete(delete_exam_record),
@@ -183,6 +420,7 @@ pub struct HealthExamRecord {
     pub hospital: Option<String>,
     pub overall_result: String,
     pub blood_pressure: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_i32")]
     pub heart_rate: Option<i32>,
     pub vision: Option<String>,
     pub hearing: Option<String>,
@@ -286,6 +524,7 @@ pub struct CreateExamPlanRequest {
     pub end_date: Option<String>,
     pub location: Option<String>,
     pub hospital: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_i32")]
     pub participants_count: Option<i32>,
     pub organizer: Option<String>,
 }
@@ -299,8 +538,10 @@ pub struct UpdateExamPlanRequest {
     pub end_date: Option<String>,
     pub location: Option<String>,
     pub hospital: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_i32")]
     pub participants_count: Option<i32>,
     pub status: Option<String>,
+    pub organizer: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -315,6 +556,7 @@ pub struct CreateExamRecordRequest {
     pub hospital: Option<String>,
     pub overall_result: String,
     pub blood_pressure: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_i32")]
     pub heart_rate: Option<i32>,
     pub vision: Option<String>,
     pub hearing: Option<String>,
@@ -333,8 +575,14 @@ pub struct CreateExamRecordRequest {
 
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateExamRecordRequest {
+    pub plan_id: Option<String>,
+    pub department: Option<String>,
+    pub position: Option<String>,
+    pub exam_date: Option<String>,
+    pub hospital: Option<String>,
     pub overall_result: Option<String>,
     pub blood_pressure: Option<String>,
+    #[serde(default, deserialize_with = "de_opt_i32")]
     pub heart_rate: Option<i32>,
     pub vision: Option<String>,
     pub hearing: Option<String>,
@@ -371,6 +619,10 @@ pub struct CreateContraindicationRequest {
 pub struct UpdateContraindicationRequest {
     pub contraindication_type: Option<String>,
     pub description: Option<String>,
+    pub department: Option<String>,
+    pub position: Option<String>,
+    pub diagnosed_at: Option<String>,
+    pub hospital: Option<String>,
     pub status: Option<String>,
     pub work_restriction: Option<String>,
     pub advised_position: Option<String>,
@@ -399,6 +651,7 @@ pub async fn list_exam_plans(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<ExamPlanQuery>,
 ) -> ApiResponse<Vec<HealthExamPlan>> {
     let tenant = match crate::shared::permission::require_tenant(&claims) {
         Ok(t) => t,
@@ -421,13 +674,19 @@ pub async fn list_exam_plans(
             .unwrap_or_else(uuid::Uuid::nil);
         format!("deleted_at IS NULL AND tenant_id = '{}'", tid)
     };
+    let extra = format!(
+        "{}{}{}",
+        eq_filter("status", q.status.as_deref()),
+        eq_filter("exam_type", q.exam_type.as_deref()),
+        like_filter(&["title", "plan_no", "organizer"], q.keyword.as_deref()),
+    );
     let sql = format!(
         r#"SELECT id::text AS id, plan_no, title, description, exam_type,
                   plan_date::text AS plan_date, end_date::text AS end_date,
                   location, hospital, participants_count, status, organizer,
-                  tenant_id::text AS tenant_id
-           FROM ehs.qa_ehs_health_exam_plans WHERE {} ORDER BY plan_date DESC NULLS LAST"#,
-        tenant_filter
+                  created_at, updated_at, tenant_id::text AS tenant_id
+           FROM ehs.qa_ehs_health_exam_plans WHERE {} {} ORDER BY plan_date DESC NULLS LAST"#,
+        tenant_filter, extra
     );
     let rows = match sqlx::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(&mut scope)
@@ -475,14 +734,72 @@ pub async fn list_exam_plans(
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_exam_plan(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    Json(_req): Json<CreateExamPlanRequest>,
+    Json(req): Json<CreateExamPlanRequest>,
 ) -> ApiResponse<HealthExamPlan> {
-    // 真表 ehs.qa_ehs_health_exam_plans 当前空表，写接口假装成功会制造假数据。
-    tracing::warn!("Exam plan create called but data source not yet enabled");
-    ApiResponse::not_implemented("体检计划数据源尚未启用，写入操作暂不可用")
+    if req.title.trim().is_empty() {
+        return ApiResponse::bad_request("体检计划名称不能为空");
+    }
+    if req.exam_type.trim().is_empty() {
+        return ApiResponse::bad_request("体检类型不能为空");
+    }
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let plan_no = next_serial(
+        &mut scope,
+        "ehs.qa_ehs_health_exam_plans",
+        "plan_no",
+        "HEP",
+        tenant,
+    )
+    .await;
+    let sql = format!(
+        "INSERT INTO ehs.qa_ehs_health_exam_plans
+            (plan_no, title, description, exam_type, plan_date, end_date, location, hospital,
+             participants_count, status, organizer, tenant_id)
+         VALUES ($1, $2, $3, $4, NULLIF($5::text, '')::date, NULLIF($6::text, '')::date,
+                 $7, $8, $9::int, 'planned', $10, $11)
+         RETURNING {EXAM_PLAN_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&plan_no)
+        .bind(&req.title)
+        .bind(&req.description)
+        .bind(&req.exam_type)
+        .bind(&req.plan_date)
+        .bind(&req.end_date)
+        .bind(&req.location)
+        .bind(&req.hospital)
+        .bind(req.participants_count)
+        .bind(&req.organizer)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to create exam plan: {}", e);
+            return ApiResponse::server_error("体检计划创建失败");
+        }
+    };
+    let plan = exam_plan_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit exam plan create: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(plan, "体检计划创建成功")
 }
 
 #[utoipa::path(
@@ -580,14 +897,79 @@ pub async fn get_exam_plan(
     responses((status = 200, description = "OK")),
 )]
 pub async fn update_exam_plan(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-    Json(_req): Json<UpdateExamPlanRequest>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateExamPlanRequest>,
 ) -> ApiResponse<HealthExamPlan> {
-    tracing::warn!("Exam plan update called but data source not yet enabled");
-    ApiResponse::not_implemented("体检计划数据源尚未启用，更新操作暂不可用")
+    if let Some(t) = req.title.as_deref() {
+        if t.trim().is_empty() {
+            return ApiResponse::bad_request("体检计划名称不能为空");
+        }
+    }
+    if let Some(s) = req.status.as_deref() {
+        if !matches!(s, "planned" | "ongoing" | "completed" | "cancelled") {
+            return ApiResponse::bad_request("体检计划状态不合法");
+        }
+    }
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = format!(
+        "UPDATE ehs.qa_ehs_health_exam_plans SET
+            title = COALESCE($1::text, title),
+            description = COALESCE($2::text, description),
+            exam_type = COALESCE($3::text, exam_type),
+            plan_date = COALESCE(NULLIF($4::text, '')::date, plan_date),
+            end_date = COALESCE(NULLIF($5::text, '')::date, end_date),
+            location = COALESCE($6::text, location),
+            hospital = COALESCE($7::text, hospital),
+            participants_count = COALESCE($8::int, participants_count),
+            status = COALESCE($9::text, status),
+            organizer = COALESCE($10::text, organizer),
+            updated_at = now()
+         WHERE id = $11::uuid AND deleted_at IS NULL AND tenant_id = $12
+         RETURNING {EXAM_PLAN_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&req.title)
+        .bind(&req.description)
+        .bind(&req.exam_type)
+        .bind(&req.plan_date)
+        .bind(&req.end_date)
+        .bind(&req.location)
+        .bind(&req.hospital)
+        .bind(req.participants_count)
+        .bind(&req.status)
+        .bind(&req.organizer)
+        .bind(&id)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("体检计划不存在"),
+        Err(e) => {
+            tracing::error!("Failed to update exam plan {}: {}", id, e);
+            return ApiResponse::server_error("体检计划更新失败");
+        }
+    };
+    let plan = exam_plan_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit exam plan update: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(plan, "体检计划更新成功")
 }
 
 #[utoipa::path(
@@ -602,13 +984,60 @@ pub async fn update_exam_plan(
     responses((status = 200, description = "OK")),
 )]
 pub async fn delete_exam_plan(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-    tracing::warn!("Exam plan delete called but data source not yet enabled");
-    ApiResponse::not_implemented("体检计划数据源尚未启用，删除操作暂不可用")
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let plan_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("计划 ID 不合法"),
+    };
+    let record_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_records \
+         WHERE plan_id = $1 AND deleted_at IS NULL",
+    )
+    .bind(plan_id)
+    .fetch_one(&mut scope)
+    .await
+    .unwrap_or(0);
+    if record_count > 0 {
+        return ApiResponse::bad_request("该计划下已有体检记录，请先删除记录后再删除计划");
+    }
+    let deleted = sqlx::query(
+        "UPDATE ehs.qa_ehs_health_exam_plans SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2 RETURNING id::text AS id",
+    )
+    .bind(plan_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match deleted {
+        Ok(Some(_)) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit exam plan delete: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
+            ApiResponse::success((), "体检计划删除成功")
+        }
+        Ok(None) => ApiResponse::not_found("体检计划不存在"),
+        Err(e) => {
+            tracing::error!("Failed to delete exam plan {}: {}", id, e);
+            ApiResponse::server_error("体检计划删除失败")
+        }
+    }
 }
 
 #[utoipa::path(
@@ -622,6 +1051,7 @@ pub async fn list_exam_records(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<ExamRecordQuery>,
 ) -> ApiResponse<Vec<HealthExamRecord>> {
     let tenant = match crate::shared::permission::require_tenant(&claims) {
         Ok(t) => t,
@@ -644,15 +1074,34 @@ pub async fn list_exam_records(
             .unwrap_or_else(uuid::Uuid::nil);
         format!("deleted_at IS NULL AND tenant_id = '{}'", tid)
     };
+    let extra = format!(
+        "{}{}{}{}{}",
+        eq_filter("exam_type", q.exam_type.as_deref()),
+        eq_filter("employee_id", q.employee_id.as_deref()),
+        eq_filter("overall_result", q.status.as_deref()),
+        match q
+            .plan_id
+            .as_deref()
+            .map(str::trim)
+            .and_then(|v| Uuid::parse_str(v).ok())
+        {
+            Some(v) => format!(" AND plan_id = '{v}'::uuid"),
+            None => String::new(),
+        },
+        like_filter(
+            &["employee_name", "employee_id", "record_no", "department"],
+            q.keyword.as_deref()
+        ),
+    );
     let sql = format!(
         r#"SELECT id::text AS id, record_no, plan_id::text AS plan_id, employee_id, employee_name,
                   department, position, exam_type, exam_date::text AS exam_date,
                   hospital, overall_result, blood_pressure, heart_rate, vision, hearing,
                   lung_function, liver_function, kidney_function, blood_routine, urine_routine,
-                  chest_xray, ecg, diagnosis, doctor_advice, doctor,
+                  chest_xray, ecg, abnormal_items, attachments, diagnosis, doctor_advice, doctor,
                   tenant_id::text AS tenant_id
-           FROM ehs.qa_ehs_health_exam_records WHERE {} ORDER BY exam_date DESC NULLS LAST"#,
-        tenant_filter
+           FROM ehs.qa_ehs_health_exam_records WHERE {} {} ORDER BY exam_date DESC NULLS LAST"#,
+        tenant_filter, extra
     );
     let rows = match sqlx::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(&mut scope)
@@ -664,45 +1113,7 @@ pub async fn list_exam_records(
             return ApiResponse::server_error("体检记录列表获取失败");
         }
     };
-    let list: Vec<HealthExamRecord> = rows
-        .iter()
-        .map(|r| HealthExamRecord {
-            id: r.try_get("id").unwrap_or_default(),
-            record_no: r.try_get("record_no").unwrap_or_default(),
-            plan_id: r
-                .try_get::<String, _>("plan_id")
-                .ok()
-                .filter(|s| !s.is_empty()),
-            employee_id: r.try_get("employee_id").unwrap_or_default(),
-            employee_name: r.try_get("employee_name").unwrap_or_default(),
-            department: r.try_get("department").ok().flatten(),
-            position: r.try_get("position").ok().flatten(),
-            exam_type: r.try_get("exam_type").unwrap_or_default(),
-            exam_date: r.try_get("exam_date").ok().flatten(),
-            hospital: r.try_get("hospital").ok().flatten(),
-            overall_result: r.try_get("overall_result").unwrap_or_default(),
-            blood_pressure: r.try_get("blood_pressure").ok().flatten(),
-            heart_rate: r.try_get("heart_rate").ok().flatten(),
-            vision: r.try_get("vision").ok().flatten(),
-            hearing: r.try_get("hearing").ok().flatten(),
-            lung_function: r.try_get("lung_function").ok().flatten(),
-            liver_function: r.try_get("liver_function").ok().flatten(),
-            kidney_function: r.try_get("kidney_function").ok().flatten(),
-            blood_routine: r.try_get("blood_routine").ok().flatten(),
-            urine_routine: r.try_get("urine_routine").ok().flatten(),
-            chest_xray: r.try_get("chest_xray").ok().flatten(),
-            ecg: r.try_get("ecg").ok().flatten(),
-            abnormal_items: None,
-            diagnosis: r.try_get("diagnosis").ok().flatten(),
-            doctor_advice: r.try_get("doctor_advice").ok().flatten(),
-            doctor: r.try_get("doctor").ok().flatten(),
-            attachments: None,
-            created_at: None,
-            updated_at: None,
-            tenant_id: Uuid::parse_str(&r.try_get::<String, _>("tenant_id").unwrap_or_default())
-                .unwrap_or_default(),
-        })
-        .collect();
+    let list: Vec<HealthExamRecord> = rows.iter().map(exam_record_from_row).collect();
     tracing::debug!("Listed {} exam records (real DB)", list.len());
     ApiResponse::success(list, "获取体检记录列表成功")
 }
@@ -716,13 +1127,121 @@ pub async fn list_exam_records(
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_exam_record(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    Json(_req): Json<CreateExamRecordRequest>,
+    Json(req): Json<CreateExamRecordRequest>,
 ) -> ApiResponse<HealthExamRecord> {
-    tracing::warn!("Exam record create called but data source not yet enabled");
-    ApiResponse::not_implemented("体检记录数据源尚未启用，写入操作暂不可用")
+    if req.employee_id.trim().is_empty() {
+        return ApiResponse::bad_request("员工工号不能为空");
+    }
+    if req.employee_name.trim().is_empty() {
+        return ApiResponse::bad_request("员工姓名不能为空");
+    }
+    if req.exam_type.trim().is_empty() {
+        return ApiResponse::bad_request("体检类型不能为空");
+    }
+    if req.overall_result.trim().is_empty() {
+        return ApiResponse::bad_request("总体结论不能为空");
+    }
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let plan_uuid = match req.plan_id.as_deref() {
+        Some(p) if !p.trim().is_empty() => match Uuid::parse_str(p) {
+            Ok(v) => Some(v),
+            Err(_) => return ApiResponse::bad_request("所属体检计划 ID 不合法"),
+        },
+        _ => None,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    if let Some(pid) = plan_uuid {
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_plans \
+             WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(pid)
+        .fetch_one(&mut scope)
+        .await
+        .unwrap_or(0);
+        if exists == 0 {
+            return ApiResponse::bad_request("所属体检计划不存在");
+        }
+    }
+    let record_no = next_serial(
+        &mut scope,
+        "ehs.qa_ehs_health_exam_records",
+        "record_no",
+        "HER",
+        tenant,
+    )
+    .await;
+    let abnormal_items = req
+        .abnormal_items
+        .as_ref()
+        .map(|v| serde_json::json!(v))
+        .unwrap_or_else(|| serde_json::json!([]));
+    let sql = format!(
+        "INSERT INTO ehs.qa_ehs_health_exam_records
+            (record_no, plan_id, employee_id, employee_name, department, position, exam_type,
+             exam_date, hospital, overall_result, blood_pressure, heart_rate, vision, hearing,
+             lung_function, liver_function, kidney_function, blood_routine, urine_routine,
+             chest_xray, ecg, abnormal_items, diagnosis, doctor_advice, doctor, tenant_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULLIF($8::text, '')::date, $9, $10, $11,
+                 $12::int, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22::jsonb, $23, $24,
+                 $25, $26)
+         RETURNING {EXAM_RECORD_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&record_no)
+        .bind(plan_uuid)
+        .bind(&req.employee_id)
+        .bind(&req.employee_name)
+        .bind(&req.department)
+        .bind(&req.position)
+        .bind(&req.exam_type)
+        .bind(&req.exam_date)
+        .bind(&req.hospital)
+        .bind(&req.overall_result)
+        .bind(&req.blood_pressure)
+        .bind(req.heart_rate)
+        .bind(&req.vision)
+        .bind(&req.hearing)
+        .bind(&req.lung_function)
+        .bind(&req.liver_function)
+        .bind(&req.kidney_function)
+        .bind(&req.blood_routine)
+        .bind(&req.urine_routine)
+        .bind(&req.chest_xray)
+        .bind(&req.ecg)
+        .bind(abnormal_items)
+        .bind(&req.diagnosis)
+        .bind(&req.doctor_advice)
+        .bind(&req.doctor)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to create exam record: {}", e);
+            return ApiResponse::server_error("体检记录创建失败");
+        }
+    };
+    let record = exam_record_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit exam record create: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "体检记录创建成功")
 }
 
 #[utoipa::path(
@@ -768,7 +1287,7 @@ pub async fn get_exam_record(
                   department, position, exam_type, exam_date::text AS exam_date,
                   hospital, overall_result, blood_pressure, heart_rate, vision, hearing,
                   lung_function, liver_function, kidney_function, blood_routine, urine_routine,
-                  chest_xray, ecg, diagnosis, doctor_advice, doctor,
+                  chest_xray, ecg, abnormal_items, attachments, diagnosis, doctor_advice, doctor,
                   tenant_id::text AS tenant_id
            FROM ehs.qa_ehs_health_exam_records WHERE id = $1::uuid AND {}"#,
         tenant_clause
@@ -785,42 +1304,7 @@ pub async fn get_exam_record(
             return ApiResponse::server_error("体检记录获取失败");
         }
     };
-    let rec = HealthExamRecord {
-        id: row.try_get("id").unwrap_or_default(),
-        record_no: row.try_get("record_no").unwrap_or_default(),
-        plan_id: row
-            .try_get::<String, _>("plan_id")
-            .ok()
-            .filter(|s| !s.is_empty()),
-        employee_id: row.try_get("employee_id").unwrap_or_default(),
-        employee_name: row.try_get("employee_name").unwrap_or_default(),
-        department: row.try_get("department").ok().flatten(),
-        position: row.try_get("position").ok().flatten(),
-        exam_type: row.try_get("exam_type").unwrap_or_default(),
-        exam_date: row.try_get("exam_date").ok().flatten(),
-        hospital: row.try_get("hospital").ok().flatten(),
-        overall_result: row.try_get("overall_result").unwrap_or_default(),
-        blood_pressure: row.try_get("blood_pressure").ok().flatten(),
-        heart_rate: row.try_get("heart_rate").ok().flatten(),
-        vision: row.try_get("vision").ok().flatten(),
-        hearing: row.try_get("hearing").ok().flatten(),
-        lung_function: row.try_get("lung_function").ok().flatten(),
-        liver_function: row.try_get("liver_function").ok().flatten(),
-        kidney_function: row.try_get("kidney_function").ok().flatten(),
-        blood_routine: row.try_get("blood_routine").ok().flatten(),
-        urine_routine: row.try_get("urine_routine").ok().flatten(),
-        chest_xray: row.try_get("chest_xray").ok().flatten(),
-        ecg: row.try_get("ecg").ok().flatten(),
-        abnormal_items: None,
-        diagnosis: row.try_get("diagnosis").ok().flatten(),
-        doctor_advice: row.try_get("doctor_advice").ok().flatten(),
-        doctor: row.try_get("doctor").ok().flatten(),
-        attachments: None,
-        created_at: None,
-        updated_at: None,
-        tenant_id: Uuid::parse_str(&row.try_get::<String, _>("tenant_id").unwrap_or_default())
-            .unwrap_or_default(),
-    };
+    let rec = exam_record_from_row(&row);
     tracing::debug!("Got exam record from real DB: {}", id);
     ApiResponse::success(rec, "获取体检记录详情成功")
 }
@@ -838,14 +1322,116 @@ pub async fn get_exam_record(
     responses((status = 200, description = "OK")),
 )]
 pub async fn update_exam_record(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-    Json(_req): Json<UpdateExamRecordRequest>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateExamRecordRequest>,
 ) -> ApiResponse<HealthExamRecord> {
-    tracing::warn!("Exam record update called but data source not yet enabled");
-    ApiResponse::not_implemented("体检记录数据源尚未启用，更新操作暂不可用")
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("记录 ID 不合法"),
+    };
+    let plan_uuid = match req.plan_id.as_deref() {
+        Some(p) if !p.trim().is_empty() => match Uuid::parse_str(p) {
+            Ok(v) => Some(v),
+            Err(_) => return ApiResponse::bad_request("所属体检计划 ID 不合法"),
+        },
+        _ => None,
+    };
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    if let Some(pid) = plan_uuid {
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ehs.qa_ehs_health_exam_plans \
+             WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(pid)
+        .fetch_one(&mut scope)
+        .await
+        .unwrap_or(0);
+        if exists == 0 {
+            return ApiResponse::bad_request("所属体检计划不存在");
+        }
+    }
+    let abnormal_items = req.abnormal_items.as_ref().map(|v| serde_json::json!(v));
+    let sql = format!(
+        "UPDATE ehs.qa_ehs_health_exam_records SET
+            plan_id = COALESCE($1::uuid, plan_id),
+            department = COALESCE($2::text, department),
+            position = COALESCE($3::text, position),
+            exam_date = COALESCE(NULLIF($4::text, '')::date, exam_date),
+            hospital = COALESCE($5::text, hospital),
+            overall_result = COALESCE($6::text, overall_result),
+            blood_pressure = COALESCE($7::text, blood_pressure),
+            heart_rate = COALESCE($8::int, heart_rate),
+            vision = COALESCE($9::text, vision),
+            hearing = COALESCE($10::text, hearing),
+            lung_function = COALESCE($11::text, lung_function),
+            liver_function = COALESCE($12::text, liver_function),
+            kidney_function = COALESCE($13::text, kidney_function),
+            blood_routine = COALESCE($14::text, blood_routine),
+            urine_routine = COALESCE($15::text, urine_routine),
+            chest_xray = COALESCE($16::text, chest_xray),
+            ecg = COALESCE($17::text, ecg),
+            abnormal_items = COALESCE($18::jsonb, abnormal_items),
+            diagnosis = COALESCE($19::text, diagnosis),
+            doctor_advice = COALESCE($20::text, doctor_advice),
+            doctor = COALESCE($21::text, doctor),
+            updated_at = now()
+         WHERE id = $22::uuid AND deleted_at IS NULL AND tenant_id = $23
+         RETURNING {EXAM_RECORD_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(plan_uuid)
+        .bind(&req.department)
+        .bind(&req.position)
+        .bind(&req.exam_date)
+        .bind(&req.hospital)
+        .bind(&req.overall_result)
+        .bind(&req.blood_pressure)
+        .bind(req.heart_rate)
+        .bind(&req.vision)
+        .bind(&req.hearing)
+        .bind(&req.lung_function)
+        .bind(&req.liver_function)
+        .bind(&req.kidney_function)
+        .bind(&req.blood_routine)
+        .bind(&req.urine_routine)
+        .bind(&req.chest_xray)
+        .bind(&req.ecg)
+        .bind(abnormal_items)
+        .bind(&req.diagnosis)
+        .bind(&req.doctor_advice)
+        .bind(&req.doctor)
+        .bind(record_id)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("体检记录不存在"),
+        Err(e) => {
+            tracing::error!("Failed to update exam record {}: {}", id, e);
+            return ApiResponse::server_error("体检记录更新失败");
+        }
+    };
+    let record = exam_record_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit exam record update: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(record, "体检记录更新成功")
 }
 
 #[utoipa::path(
@@ -860,13 +1446,61 @@ pub async fn update_exam_record(
     responses((status = 200, description = "OK")),
 )]
 pub async fn delete_exam_record(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-    tracing::warn!("Exam record delete called but data source not yet enabled");
-    ApiResponse::not_implemented("体检记录数据源尚未启用，删除操作暂不可用")
+    let record_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("记录 ID 不合法"),
+    };
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let deleted = sqlx::query(
+        "UPDATE ehs.qa_ehs_health_exam_records SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2 RETURNING id::text AS id",
+    )
+    .bind(record_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match deleted {
+        Ok(Some(_)) => {
+            // 记录下的异常项一并软删，避免残留孤儿数据继续出现在跟进列表里。
+            if let Err(e) = sqlx::query(
+                "UPDATE ehs.qa_ehs_health_abnormalities \
+                 SET deleted_at = now(), updated_at = now() \
+                 WHERE record_id = $1 AND deleted_at IS NULL",
+            )
+            .bind(record_id)
+            .execute(&mut scope)
+            .await
+            {
+                tracing::warn!("Failed to cascade soft-delete abnormalities: {}", e);
+            }
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit exam record delete: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
+            ApiResponse::success((), "体检记录删除成功")
+        }
+        Ok(None) => ApiResponse::not_found("体检记录不存在"),
+        Err(e) => {
+            tracing::error!("Failed to delete exam record {}: {}", id, e);
+            ApiResponse::server_error("体检记录删除失败")
+        }
+    }
 }
 
 #[utoipa::path(
@@ -880,6 +1514,7 @@ pub async fn list_contraindications(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
+    axum::extract::Query(q): axum::extract::Query<ContraindicationQuery>,
 ) -> ApiResponse<Vec<Contraindication>> {
     let tenant = match crate::shared::permission::require_tenant(&claims) {
         Ok(t) => t,
@@ -902,14 +1537,23 @@ pub async fn list_contraindications(
             .unwrap_or_else(uuid::Uuid::nil);
         format!("deleted_at IS NULL AND tenant_id = '{}'", tid)
     };
+    let contra_extra = format!(
+        "{}{}{}",
+        eq_filter("status", q.status.as_deref()),
+        eq_filter("employee_id", q.employee_id.as_deref()),
+        like_filter(
+            &["employee_name", "employee_id", "contraindication_type"],
+            q.keyword.as_deref()
+        ),
+    );
     let sql = format!(
         r#"SELECT id::text AS id, employee_id, employee_name, department, position,
                   contraindication_type, description, diagnosed_at::text AS diagnosed_at,
                   hospital, status, work_restriction, advised_position,
                   follow_up_date::text AS follow_up_date, remarks,
                   tenant_id::text AS tenant_id
-           FROM ehs.qa_ehs_contraindications WHERE {} ORDER BY diagnosed_at DESC NULLS LAST"#,
-        tenant_filter
+           FROM ehs.qa_ehs_contraindications WHERE {} {} ORDER BY diagnosed_at DESC NULLS LAST"#,
+        tenant_filter, contra_extra
     );
     let rows = match sqlx::query(sqlx::AssertSqlSafe(sql))
         .fetch_all(&mut scope)
@@ -957,14 +1601,70 @@ pub async fn list_contraindications(
     responses((status = 200, description = "OK")),
 )]
 pub async fn create_contraindication(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    Json(_req): Json<CreateContraindicationRequest>,
+    Json(req): Json<CreateContraindicationRequest>,
 ) -> ApiResponse<Contraindication> {
-    // ehs.qa_ehs_contraindications 为空表，写接口假装成功会制造假数据；诚实返回 501。
-    tracing::warn!("Contraindication create called but data source not yet enabled");
-    ApiResponse::not_implemented("职业禁忌症数据源尚未启用，写入操作暂不可用")
+    if req.employee_id.trim().is_empty() {
+        return ApiResponse::bad_request("员工工号不能为空");
+    }
+    if req.employee_name.trim().is_empty() {
+        return ApiResponse::bad_request("员工姓名不能为空");
+    }
+    if req.contraindication_type.trim().is_empty() {
+        return ApiResponse::bad_request("禁忌症类型不能为空");
+    }
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = format!(
+        "INSERT INTO ehs.qa_ehs_contraindications
+            (employee_id, employee_name, department, position, contraindication_type, description,
+             diagnosed_at, hospital, work_restriction, advised_position, follow_up_date, remarks,
+             tenant_id)
+         VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7::text, '')::date, $8, $9, $10,
+                 NULLIF($11::text, '')::date, $12, $13)
+         RETURNING {CONTRAINDICATION_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&req.employee_id)
+        .bind(&req.employee_name)
+        .bind(&req.department)
+        .bind(&req.position)
+        .bind(&req.contraindication_type)
+        .bind(&req.description)
+        .bind(&req.diagnosed_at)
+        .bind(&req.hospital)
+        .bind(&req.work_restriction)
+        .bind(&req.advised_position)
+        .bind(&req.follow_up_date)
+        .bind(&req.remarks)
+        .bind(tenant)
+        .fetch_one(&mut scope)
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            tracing::error!("Failed to create contraindication: {}", e);
+            return ApiResponse::server_error("职业禁忌症创建失败");
+        }
+    };
+    let item = contraindication_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit contraindication create: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(item, "职业禁忌症创建成功")
 }
 
 #[utoipa::path(
@@ -1059,14 +1759,76 @@ pub async fn get_contraindication(
     responses((status = 200, description = "OK")),
 )]
 pub async fn update_contraindication(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
-    Json(_req): Json<CreateContraindicationRequest>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(req): Json<UpdateContraindicationRequest>,
 ) -> ApiResponse<Contraindication> {
-    tracing::warn!("Contraindication update called but data source not yet enabled");
-    ApiResponse::not_implemented("职业禁忌症数据源尚未启用，更新操作暂不可用")
+    if let Some(s) = req.status.as_deref() {
+        if !matches!(s, "active" | "inactive" | "archived") {
+            return ApiResponse::bad_request("职业禁忌症状态不合法");
+        }
+    }
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let sql = format!(
+        "UPDATE ehs.qa_ehs_contraindications SET
+            contraindication_type = COALESCE($1::text, contraindication_type),
+            description = COALESCE($2::text, description),
+            department = COALESCE($3::text, department),
+            position = COALESCE($4::text, position),
+            diagnosed_at = COALESCE(NULLIF($5::text, '')::date, diagnosed_at),
+            hospital = COALESCE($6::text, hospital),
+            status = COALESCE($7::text, status),
+            work_restriction = COALESCE($8::text, work_restriction),
+            advised_position = COALESCE($9::text, advised_position),
+            follow_up_date = COALESCE(NULLIF($10::text, '')::date, follow_up_date),
+            remarks = COALESCE($11::text, remarks),
+            updated_at = now()
+         WHERE id = $12::uuid AND deleted_at IS NULL AND tenant_id = $13
+         RETURNING {CONTRAINDICATION_COLUMNS}"
+    );
+    let row = match sqlx::query(sqlx::AssertSqlSafe(sql))
+        .bind(&req.contraindication_type)
+        .bind(&req.description)
+        .bind(&req.department)
+        .bind(&req.position)
+        .bind(&req.diagnosed_at)
+        .bind(&req.hospital)
+        .bind(&req.status)
+        .bind(&req.work_restriction)
+        .bind(&req.advised_position)
+        .bind(&req.follow_up_date)
+        .bind(&req.remarks)
+        .bind(&id)
+        .bind(tenant)
+        .fetch_optional(&mut scope)
+        .await
+    {
+        Ok(Some(r)) => r,
+        Ok(None) => return ApiResponse::not_found("职业禁忌症记录不存在"),
+        Err(e) => {
+            tracing::error!("Failed to update contraindication {}: {}", id, e);
+            return ApiResponse::server_error("职业禁忌症更新失败");
+        }
+    };
+    let item = contraindication_from_row(&row);
+    if let Err(e) = scope.commit().await {
+        tracing::error!("Failed to commit contraindication update: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
+    ApiResponse::success(item, "职业禁忌症更新成功")
 }
 
 #[utoipa::path(
@@ -1078,13 +1840,49 @@ pub async fn update_contraindication(
     responses((status = 200, description = "OK")),
 )]
 pub async fn delete_contraindication(
-    State(_state): State<crate::shared::AppState>,
-    Extension(_claims): Extension<Claims>,
+    State(state): State<crate::shared::AppState>,
+    Extension(claims): Extension<Claims>,
     _headers: HeaderMap,
-    axum::extract::Path(_id): axum::extract::Path<String>,
+    axum::extract::Path(id): axum::extract::Path<String>,
 ) -> ApiResponse<()> {
-    tracing::warn!("Contraindication delete called but data source not yet enabled");
-    ApiResponse::not_implemented("职业禁忌症数据源尚未启用，删除操作暂不可用")
+    let contra_id = match Uuid::parse_str(&id) {
+        Ok(v) => v,
+        Err(_) => return ApiResponse::bad_request("记录 ID 不合法"),
+    };
+    let tenant = match crate::shared::permission::require_tenant(&claims) {
+        Ok(t) => t,
+        Err(resp) => return resp,
+    };
+    let mut scope = match state.db.scope_for_tenant(tenant).await {
+        // scope-exempt: no-request-txn
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("Failed to open tenant scope: {}", e);
+            return ApiResponse::server_error("数据库事务不可用");
+        }
+    };
+    let deleted = sqlx::query(
+        "UPDATE ehs.qa_ehs_contraindications SET deleted_at = now(), updated_at = now() \
+         WHERE id = $1 AND deleted_at IS NULL AND tenant_id = $2 RETURNING id::text AS id",
+    )
+    .bind(contra_id)
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await;
+    match deleted {
+        Ok(Some(_)) => {
+            if let Err(e) = scope.commit().await {
+                tracing::error!("Failed to commit contraindication delete: {}", e);
+                return ApiResponse::server_error("提交事务失败");
+            }
+            ApiResponse::success((), "职业禁忌症删除成功")
+        }
+        Ok(None) => ApiResponse::not_found("职业禁忌症记录不存在"),
+        Err(e) => {
+            tracing::error!("Failed to delete contraindication {}: {}", id, e);
+            ApiResponse::server_error("职业禁忌症删除失败")
+        }
+    }
 }
 
 #[utoipa::path(

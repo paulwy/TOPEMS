@@ -19,14 +19,25 @@ const apiAdapter: CrudApiAdapter<Record<string, unknown>> = {
       : ((raw as { total?: number }).total ?? items.length);
     return { data: items, total };
   },
-  create: async () => {
-    throw new Error('Interactions are read-only');
+  create: async (data) => {
+    const response = await interactionApi.create(data);
+    if (!response.success) {
+      throw new Error(response.message || 'Failed to create interaction');
+    }
+    return (response.data ?? {}) as unknown as Record<string, unknown>;
   },
-  update: async () => {
-    throw new Error('Interactions are read-only');
+  update: async (id, data) => {
+    const response = await interactionApi.update(id, data);
+    if (!response.success) {
+      throw new Error(response.message || 'Failed to update interaction');
+    }
+    return (response.data ?? {}) as unknown as Record<string, unknown>;
   },
-  delete: async () => {
-    throw new Error('Interactions are read-only');
+  delete: async (id) => {
+    const response = await interactionApi.delete(id);
+    if (!response.success) {
+      throw new Error(response.message || 'Failed to delete interaction');
+    }
   },
 };
 
@@ -34,10 +45,7 @@ export default function InteractionManagementPage() {
   const { t } = useTranslation();
   return (
     <CrudPage
-      schema={{
-        ...interactionSchema,
-        actions: interactionSchema.actions?.filter((a) => a === 'detail'),
-      }}
+      schema={interactionSchema}
       apiAdapter={apiAdapter}
       breadcrumbs={[{ label: t('crm.common.crm') }, { label: t('crm.interactionList.title') }]}
     />

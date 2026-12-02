@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterQualityPage from '../MasterQualityPage';
 
-vi.mock('@/api/master/quality', () => ({
+vi.mock('@/api/master-data/quality', () => ({
   qualityApi: {
     getDashboard: vi.fn().mockResolvedValue({
       data: { total_entities: 20, total_checks: 100, passed: 90, failed: 10, pass_rate: 0.9 },

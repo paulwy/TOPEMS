@@ -9,6 +9,7 @@ pub mod metrics;
 pub mod monitor_plugin;
 pub mod settings;
 pub mod slo;
+pub mod sys_sampler;
 
 use axum::Router;
 

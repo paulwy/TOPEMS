@@ -115,7 +115,7 @@ pub fn truncate_notification_title(title: &str, max_len: usize) -> String {
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notify/send",
+    path = "/notification/notify/send",
     tag = "notification",
     request_body = SendNotificationRequest,
     responses(
@@ -279,7 +279,7 @@ pub async fn send_notification(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notify/broadcast",
+    path = "/notification/notify/broadcast",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -547,6 +547,7 @@ pub async fn list_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
         ORDER BY priority DESC, created_at DESC
@@ -749,7 +750,7 @@ pub async fn mark_as_read(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notify/read-all",
+    path = "/notification/notify/read-all",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
         (status = 500, description = "Internal server error")
@@ -861,6 +862,26 @@ pub async fn get_notifications(
         Query(params),
     )
     .await
+}
+
+/// REST 风格别名：前端按资源式路径 PUT /notifications/read-all 调用，
+/// 与 POST /notify/read-all 同一实现（历史上只有后者，前端 404）。
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["communication:notification:write"])),
+    path = "/notification/notifications/read-all",
+    responses(
+        (status = 200, description = "全部标记已读", body = serde_json::Value),
+        (status = 500, description = "服务器内部错误"),
+    ),
+    tag = "notification"
+)]
+pub async fn mark_all_as_read_rest(
+    State(db): State<Db>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Extension(claims): Extension<Claims>,
+) -> Json<serde_json::Value> {
+    mark_all_as_read(State(db), Extension(txn_arc), Extension(claims)).await
 }
 
 /// 获取当前用户的未读通知数量
@@ -1004,6 +1025,7 @@ pub async fn get_unread_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND is_read = FALSE
           AND ($2::text IS NULL OR notification_type = $2)
         ORDER BY priority DESC, created_at DESC
@@ -1724,6 +1746,7 @@ pub async fn get_notification_stats(
                SUM(CASE WHEN is_read = FALSE THEN 1 ELSE 0 END) as unread_count
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
         GROUP BY notification_type
         ORDER BY count DESC
         "#
@@ -2077,6 +2100,7 @@ pub async fn list_archived_notifications(
         SELECT id, user_id, title, content, notification_type, is_read, priority, data, created_at, read_at
         FROM public.core_notifications
         WHERE user_id = $1
+          AND deleted_at IS NULL
           AND is_archived = TRUE
           AND ($2::boolean IS NULL OR is_read = $2)
           AND ($3::text IS NULL OR notification_type = $3)
@@ -3431,7 +3455,7 @@ pub async fn delete_channel(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["communication:notification:write"])),
-    path = "/notification/channels/{id}/test",
+    path = "/notification/notification/channels/{id}/test",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -3497,7 +3521,7 @@ pub async fn test_channel(
 #[utoipa::path(
     get,
     security(("BearerAuth" = ["communication:notification:read"])),
-    path = "/notification/channels/{id}/metrics",
+    path = "/notification/notification/channels/{id}/metrics",
     params(
         ("id" = String, Path, description = "Channel ID")
     ),
@@ -6147,7 +6171,7 @@ pub async fn list_batch_deliveries(
 pub async fn list_user_deliveries(
     State(db): State<Db>,
     Extension(txn_arc): Extension<RlsTxnCell>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
     Path(user_id): Path<Uuid>,
     Query(query): Query<DeliveryQuery>,
 ) -> Json<serde_json::Value> {
@@ -6173,11 +6197,6 @@ pub async fn list_user_deliveries(
             }));
         }
     };
-    let current = match resolve_user_id(&claims) {
-        Ok(uid) => uid,
-        Err(v) => return Json(v),
-    };
-    let _ = current;
     paginated_deliveries(&mut scope, user_id, &query).await
 }
 

@@ -599,6 +599,7 @@
   "srm.quotation.k10": "管理供应商报价单，包括报价明细、金额、交付时间等信息",
   "srm.quotation.k11": "报价单号",
   "srm.quotation.k12": "供应商",
+  "srm.quotation.inquiry": "询价单",
   "srm.quotation.k13": "报价标题",
   "srm.quotation.k14": "报价总额",
   "srm.quotation.k15": "币种",
@@ -813,5 +814,8 @@
   "srm.nav.srm-portal_desc": "供应商门户",
   "srm.nav.srm-supplier-detail": "供应商管理详情",
   "srm.nav.srm-contract-detail": "合同管理详情",
-  "srm.subtitle": "供应商关系管理"
+  "srm.subtitle": "供应商关系管理",
+  "srm.finance.contract_title": "合同标题",
+  "srm.finance.start_date": "开始日期",
+  "srm.finance.end_date": "结束日期"
 }

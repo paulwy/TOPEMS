@@ -1,7 +1,7 @@
 use axum::{
     body::Body,
     extract::State,
-    http::{header, Request},
+    http::{header, HeaderMap, Request},
     middleware::Next,
     response::{IntoResponse, Response},
 };
@@ -58,8 +58,37 @@ impl Claims {
             .map_err(|_| TopemsError::Auth("Invalid user ID in token".to_string()))
     }
 
+    /// 单条已持权限码是否满足所需码。
+    ///
+    /// 口径（与 `middleware::permission` 文档一致）：
+    /// - 精确相等；
+    /// - `all` / `*` 通配全放行；
+    /// - `<module>:admin` 是历史模块级**伞码**，覆盖同模块下所有细粒度码
+    ///   （如 `finance:admin` 覆盖 `finance:voucher:read`）。此前这里只做精确匹配，
+    ///   导致服务身份（拿到的正是 `<svc>:admin` 伞码）调用任何细粒度端点都被 403——
+    ///   portal 的财务统计、MES 统计长期静默降级成 0 就是这么来的。
+    fn satisfied_by(held: &str, required: &str) -> bool {
+        if held == required || held == "all" || held == "*" {
+            return true;
+        }
+        if let Some(module) = held.strip_suffix(":admin") {
+            if !module.is_empty()
+                && required.len() > module.len() + 1
+                && required.starts_with(module)
+                && required.as_bytes().get(module.len()) == Some(&b':')
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     pub fn has_permission(&self, permission: &str) -> bool {
-        self.is_superuser || self.permissions.contains(&permission.to_string())
+        self.is_superuser
+            || self
+                .permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, permission))
     }
 
     pub fn has_role(&self, role: &str) -> bool {
@@ -70,9 +99,11 @@ impl Claims {
         if self.is_superuser {
             return true;
         }
-        permissions
-            .iter()
-            .any(|p| self.permissions.contains(&p.to_string()))
+        permissions.iter().any(|required| {
+            self.permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, required))
+        })
     }
 
     /// 模块级权限判定：拥有该模块任一权限码（`<module>:` 前缀）即视为可用。
@@ -92,9 +123,11 @@ impl Claims {
         if self.is_superuser {
             return true;
         }
-        permissions
-            .iter()
-            .all(|p| self.permissions.contains(&p.to_string()))
+        permissions.iter().all(|required| {
+            self.permissions
+                .iter()
+                .any(|held| Self::satisfied_by(held, required))
+        })
     }
 
     pub fn encode(&self, secret: &str) -> Result<String, TopemsError> {
@@ -496,6 +529,68 @@ impl PermissionResolver {
     }
 }
 
+/// 会话存在性校验入口（注销即生效）。
+///
+/// access token 是无状态 JWT，`logout` / `revoke-all` 只删 `core_sessions` 行时，
+/// token 在 `exp` 前仍能验签通过。这里按 token 的 SHA-256（与 IAM `hash_token` 同口径）
+/// 查会话行是否仍然有效；带 30s 进程内缓存，避免每请求打库。
+#[derive(Debug, Clone)]
+struct SessionCacheEntry {
+    active: bool,
+    expires_at: std::time::Instant,
+}
+
+static SESSION_CACHE: std::sync::OnceLock<
+    parking_lot::RwLock<std::collections::HashMap<String, SessionCacheEntry>>,
+> = std::sync::OnceLock::new();
+
+fn session_cache(
+) -> &'static parking_lot::RwLock<std::collections::HashMap<String, SessionCacheEntry>> {
+    SESSION_CACHE.get_or_init(|| parking_lot::RwLock::new(std::collections::HashMap::new()))
+}
+
+/// 注销会话后调用，让本进程立刻生效（跨进程最多 30s 缓存过期）。
+pub fn invalidate_session_cache(token_hash: &str) {
+    session_cache().write().remove(token_hash);
+}
+
+impl PermissionResolver {
+    /// 返回 `Ok(true)` = 会话有效；`Ok(false)` = 已注销/未登记。
+    /// 查询失败交给调用方处理（中间件按 503 fail-closed）。
+    pub async fn session_active(&self, token_hash: &str) -> Result<bool, sqlx::Error> {
+        if let Some(entry) = session_cache().read().get(token_hash) {
+            if entry.expires_at > std::time::Instant::now() {
+                return Ok(entry.active);
+            }
+        }
+        let mut tx = self.pool.begin().await?;
+        sqlx::query(
+            "SELECT set_config('app.tenant_id', $1, true), \
+                    set_config('app.rls_system', 'on', true)",
+        )
+        .bind(SYSTEM_TENANT_ID)
+        .execute(&mut *tx)
+        .await?;
+        let active = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS (SELECT 1 FROM public.core_sessions \
+                            WHERE token_hash = $1 AND deleted_at IS NULL AND expires_at > NOW())",
+        )
+        .bind(token_hash)
+        .fetch_one(&mut *tx)
+        .await;
+        tx.rollback().await?;
+        let active = active?;
+        session_cache().write().insert(
+            token_hash.to_string(),
+            SessionCacheEntry {
+                active,
+                expires_at: std::time::Instant::now() + std::time::Duration::from_secs(30),
+            },
+        );
+        Ok(active)
+    }
+}
+
 /// 用户级失效：角色授予/回收、用户角色替换后调用。
 pub fn invalidate_user_permission_cache(user_id: Uuid) {
     permission_cache().write().remove(&user_id);
@@ -567,6 +662,14 @@ pub fn generate_refresh_token() -> String {
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
+/// 与 IAM `hash_token` 同口径：SHA-256 十六进制（会话行存的是 access token 的哈希）。
+pub fn hash_session_token(token: &str) -> String {
+    use sha2::Digest;
+    let mut hasher = Sha256::new();
+    hasher.update(token.as_bytes());
+    hex::encode(hasher.finalize())
+}
+
 type HmacSha256 = Hmac<Sha256>;
 
 #[allow(clippy::expect_used)]
@@ -581,6 +684,38 @@ pub fn sign_message(message: &str, secret: &str) -> String {
 pub fn verify_message_signature(message: &str, signature: &str, secret: &str) -> bool {
     let expected_signature = sign_message(message, secret);
     expected_signature == signature
+}
+
+/// 服务间内部端点共享密钥校验：`INTERNAL_API_TOKEN` 与请求头 `X-Internal-Token` 常量时间比较。
+/// 环境变量缺失 / 空串一律视为未配置 → 拒绝。
+fn internal_token_matches(req: &Request<Body>) -> bool {
+    verify_internal_token(req.headers())
+}
+
+/// 公开复用：校验请求头携带的 `X-Internal-Token` 是否匹配 `INTERNAL_API_TOKEN`。
+/// 供挂在 auth_middleware 之外（public 路由）、需自包含校验的内部端点使用；
+/// 环境变量缺失 / 空串一律 fail-closed 拒绝。
+pub fn verify_internal_token(headers: &HeaderMap) -> bool {
+    let expected = std::env::var("INTERNAL_API_TOKEN").unwrap_or_default();
+    if expected.is_empty() {
+        return false;
+    }
+    let got = headers
+        .get("x-internal-token")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    constant_time_eq(got.as_bytes(), expected.as_bytes())
+}
+
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
 }
 
 pub(crate) fn is_public_path(path: &str) -> bool {
@@ -616,8 +751,9 @@ pub(crate) fn is_public_path(path: &str) -> bool {
         || path.starts_with("/api/v1/integration/webhooks")
         // 各服务/模块挂载后的健康检查端点（如 /api/finance/health），无敏感信息
         || path.ends_with("/health")
-        // 服务间内部集成端点（仅内网可达；供 integration 等服务编排调用，须与网关/反代配合限制公网暴露）
-        || path.starts_with("/api/internal/")
+    // 注：/api/internal/* 不再免认证。改为 auth_middleware 顶部的 X-Internal-Token
+    // 共享密钥校验（未配置即 fail-closed 拒绝），避免"仅靠网关挡公网"这一单点假设：
+    // 2026-11-30 生产实测该假设并未被 nginx 落实，公网可匿名写库。
 }
 
 fn is_websocket_path(path: &str) -> bool {
@@ -671,6 +807,20 @@ pub async fn auth_middleware(
 ) -> Response {
     let path = req.uri().path().to_string();
     let method = req.method().as_str().to_string();
+
+    // 服务间内部集成端点（/api/internal/*）：用共享密钥 X-Internal-Token 认证。
+    // 未设置 INTERNAL_API_TOKEN 时一律拒绝（fail-closed），避免漏配即全开。
+    if path.starts_with("/api/internal/") || path.starts_with("/internal/") {
+        if !internal_token_matches(&req) {
+            tracing::warn!(
+                path = %path,
+                method = %method,
+                "内部接口拒绝：缺少或错误的 X-Internal-Token"
+            );
+            return api_error::<()>(401, "内部接口要求有效的 X-Internal-Token").into_response();
+        }
+        return next.run(req).await;
+    }
 
     if is_public_path(&path) {
         return next.run(req).await;
@@ -772,6 +922,25 @@ pub async fn auth_middleware(
             return api_error::<()>(401, &format!("认证失败：{}", e)).into_response();
         }
     };
+
+    // 会话存在性校验：注销/强制下线后 access token 立即失效（进程内缓存 30s）。
+    // 服务身份 token 不登记 core_sessions，跳过；未注入 resolver（单测/未接库服务）保持旧行为。
+    if !is_service_claims(&claims) {
+        if let Some(resolver) = auth_state.permission_resolver.as_ref() {
+            let token_hash = hash_session_token(&token);
+            match resolver.session_active(&token_hash).await {
+                Ok(true) => {}
+                Ok(false) => {
+                    tracing::warn!(user = %claims.sub, "会话已注销但 token 仍在有效期内，拒绝请求");
+                    return api_error::<()>(401, "会话已失效，请重新登录").into_response();
+                }
+                Err(e) => {
+                    tracing::error!(error = %e, "会话校验失败（fail-closed）");
+                    return api_error::<()>(503, "会话校验暂不可用，请稍后重试").into_response();
+                }
+            }
+        }
+    }
 
     // P0：用户 token 不再承载逐条权限码，校验后按 user_id 从服务端授权表解析并回填。
     // 超管走 is_superuser 短路；服务身份继续使用 token 内的显式权限集合。
@@ -1018,6 +1187,39 @@ mod tests {
         };
         assert!(claims.has_permission("iam:users_read"));
         assert!(!claims.has_permission("iam:users_create"));
+    }
+
+    /// 伞码展开回归：服务身份只带 `<svc>:admin`，细粒度端点必须放行；
+    /// 跨模块、跨前缀（`finance-x:`）不得误放。
+    #[test]
+    fn test_umbrella_admin_permission_expands_within_module() {
+        let claims = Claims {
+            sub: "1".to_string(),
+            username: "portal-service".to_string(),
+            role: "service".to_string(),
+            roles: vec![],
+            permissions: vec!["finance:admin".to_string()],
+            is_superuser: false,
+            exp: 0,
+            iat: 0,
+            email: None,
+            department: None,
+            tenant_id: None,
+            department_id: None,
+            position_id: None,
+            position_code: None,
+            must_change_password: false,
+        };
+        assert!(claims.has_permission("finance:admin"));
+        assert!(claims.has_permission("finance:voucher:read"));
+        assert!(claims.has_permission("finance:voucher:write"));
+        assert!(claims.has_permission("finance:report:read"));
+        assert!(!claims.has_permission("scm:purchase-order:read"));
+        assert!(!claims.has_permission("financex:voucher:read"));
+        assert!(!claims.has_permission("fin:read"));
+        assert!(claims.has_any_permission(&["finance:voucher:read"]));
+        assert!(claims.has_all_permissions(&["finance:voucher:read", "finance:report:read"]));
+        assert!(!claims.has_all_permissions(&["finance:voucher:read", "hrm:employee:read"]));
     }
 
     /// P0 回归：tenant_admin 级别的 1050 个权限码不得再写入 access token。

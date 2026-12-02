@@ -40,7 +40,7 @@ import {
   CheckCircle,
   XCircle,
 } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { PageContainer } from '@/components/common';
 import { ConfirmDialog } from '@topems/shared-components';
 import { useConfirmDialog } from '@/hooks';
@@ -76,6 +76,7 @@ const planLabels: Record<string, string> = {
 
 const TenantDetailPage: React.FC = () => {
   const { tenantId } = useParams<{ tenantId: string }>();
+  const navigate = useNavigate();
 
   const [showInviteDialog, setShowInviteDialog] = useState(false);
   const [inviteForm, setInviteForm] = useState({ email: '', role: 'member' as TenantRole });
@@ -675,6 +676,33 @@ const TenantDetailPage: React.FC = () => {
     ],
     [overviewContent, membersContent, settingsContent, billingContent]
   );
+
+  if (!tenantId) {
+    return (
+      <PageContainer>
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 2,
+            py: 8,
+          }}
+        >
+          <Typography color='text.secondary'>
+            {i18n.t('pages.tenant_detail_page.empty_no_id')}
+          </Typography>
+          <Button
+            variant='contained'
+            onClick={() => navigate(ADMIN_PATHS.tenant)}
+          >
+            {i18n.t('pages.tenant_detail_page.back_to_list')}
+          </Button>
+        </Box>
+      </PageContainer>
+    );
+  }
 
   if (loading || !tenant) {
     return (

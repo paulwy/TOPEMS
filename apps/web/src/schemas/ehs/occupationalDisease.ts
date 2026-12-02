@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadHrmEmployeeOptions } from '@/schemas/dynamicLoaders';
 
 export const occupationalDiseaseSchema: EntitySchema = {
   entity: 'ehsOccupationalDiseaseCase',
@@ -14,6 +15,15 @@ export const occupationalDiseaseSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'ehs:occupational_disease',
 
+  // 批 10：employee_id 为员工外键，改员工下拉（此前为裸文本，落库为无效字串）
+  dynamicOptions: [
+    {
+      field: 'employee_id',
+      queryKey: ['hrm', 'employees', 'forEhs'],
+      loader: loadHrmEmployeeOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'case_no',
@@ -22,7 +32,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
       readonlyOnEdit: true,
       listWidth: 150,
       showInForm: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.case_no as string | null | undefined;
         return v || '-';
       },
@@ -40,7 +50,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
     {
       name: 'employee_id',
       label: i18n.t('ehs.occupational_disease.k4'),
-      type: 'text',
+      type: 'select',
       listWidth: 120,
       showInList: false,
       validation: [{ type: 'maxLength', value: 64 }],
@@ -50,7 +60,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
       label: i18n.t('ehs.occupational_disease.k5'),
       type: 'text',
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.department as string | null | undefined;
         return v || '-';
       },
@@ -82,7 +92,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
         ],
       },
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.hazard_factor as string | null | undefined;
         return v || '-';
       },
@@ -93,7 +103,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
       type: 'date',
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.diagnosis_date as string | null | undefined;
         return v ? new Date(v).toLocaleDateString('zh-CN') : '-';
       },
@@ -104,7 +114,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
       type: 'text',
       required: true,
       listWidth: 160,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.disease_name as string | null | undefined;
         return v || '-';
       },
@@ -132,7 +142,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.severity as string;
         const map: Record<string, string> = {
           mild: i18n.t('ehs.occupational_disease.k23'),
@@ -160,7 +170,7 @@ export const occupationalDiseaseSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.status as string;
         const map: Record<string, string> = {
           suspected: i18n.t('ehs.occupational_disease.k33'),

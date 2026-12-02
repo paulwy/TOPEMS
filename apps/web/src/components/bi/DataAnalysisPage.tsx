@@ -21,57 +21,11 @@ import {
   Grid,
   useTheme,
 } from '@mui/material';
-import { PageContainer } from '@/components/common';
 import { DashboardTemplate, ListPageTemplate, type ColumnDef } from '@/components/templates';
 import { ChartComponent } from '@/components/bi/ChartLibrary';
-import { FilterBar } from '@/components/bi/FilterBar';
-import type { FilterConfig } from '@/api/bi';
 
 import { useTranslation } from 'react-i18next';
 import i18n from '@/i18n';
-
-const filters: FilterConfig[] = [
-  {
-    id: 'timeRange',
-    type: 'select',
-    label: i18n.t('bi.data_analysis_page.k9'),
-    field: 'time_range',
-    options: [
-      { label: i18n.t('bi.data_analysis_page.k10'), value: 'this_month' },
-      { label: i18n.t('bi.data_analysis_page.k11'), value: 'last_month' },
-      { label: i18n.t('bi.data_analysis_page.3_12'), value: 'last_3_months' },
-      { label: i18n.t('bi.data_analysis_page.6_13'), value: 'last_6_months' },
-      { label: i18n.t('bi.data_analysis_page.k14'), value: 'this_year' },
-    ],
-    default_value: 'last_6_months',
-  },
-  {
-    id: 'region',
-    type: 'select',
-    label: i18n.t('bi.data_analysis_page.k15'),
-    field: 'region',
-    options: [
-      { label: i18n.t('bi.data_analysis_page.k16'), value: 'all' },
-      { label: i18n.t('bi.data_analysis_page.k0'), value: 'east' },
-      { label: i18n.t('bi.data_analysis_page.k1'), value: 'south' },
-      { label: i18n.t('bi.data_analysis_page.k2'), value: 'north' },
-    ],
-    default_value: 'all',
-  },
-  {
-    id: 'category',
-    type: 'select',
-    label: i18n.t('bi.data_analysis_page.k20'),
-    field: 'category',
-    options: [
-      { label: i18n.t('bi.data_analysis_page.k21'), value: 'all' },
-      { label: i18n.t('bi.data_analysis_page.k5'), value: 'electronics' },
-      { label: i18n.t('bi.data_analysis_page.k6'), value: 'clothing' },
-      { label: i18n.t('bi.data_analysis_page.k7'), value: 'home' },
-    ],
-    default_value: 'all',
-  },
-];
 
 const DataAnalysisPage = () => {
   const theme = useTheme();
@@ -94,6 +48,20 @@ const DataAnalysisPage = () => {
       }>;
     },
   });
+
+  const totals = useMemo(() => {
+    const rows = ordersData || [];
+    const totalAmount = rows.reduce((s2, o) => s2 + (Number(o.total_amount) || 0), 0);
+    const orderCount = rows.length;
+    const customerCount = new Set(rows.map((o) => o.customer_name).filter(Boolean)).size;
+    return {
+      totalAmount,
+      orderCount,
+      customerCount,
+      avgOrderAmount: orderCount ? totalAmount / orderCount : 0,
+    };
+  }, [ordersData]);
+  const { totalAmount, orderCount, customerCount, avgOrderAmount } = totals;
 
   const salesTrend = useMemo(() => {
     const byMonth: Record<string, { amount: number; count: number }> = {};
@@ -157,28 +125,6 @@ const DataAnalysisPage = () => {
 
   const [activeTab, setActiveTab] = useState(0);
   const [chartType, setChartType] = useState<'bar' | 'line' | 'area' | 'pie'>('bar');
-  const [filterValues, setFilterValues] = useState<Record<string, unknown>>({
-    timeRange: 'last_6_months',
-    region: 'all',
-    category: 'all',
-  });
-  const [drillLevel, setDrillLevel] = useState(0);
-
-  const handleFilterChange = (values: Record<string, unknown>) => {
-    setFilterValues(values);
-  };
-
-  const handleDrillDown = () => {
-    if (drillLevel < 2) {
-      setDrillLevel(drillLevel + 1);
-    }
-  };
-
-  const handleDrillUp = () => {
-    if (drillLevel > 0) {
-      setDrillLevel(drillLevel - 1);
-    }
-  };
 
   const renderChartAnalysis = () => (
     <Box>
@@ -212,38 +158,7 @@ const DataAnalysisPage = () => {
             </Button>
           ))}
         </Box>
-        <Box sx={{ display: 'flex', gap: 1 }}>
-          <Button
-            size='small'
-            variant='outlined'
-            startIcon={<TrendingUp size={16} />}
-            onClick={handleDrillDown}
-            disabled={drillLevel >= 2}
-          >
-            {t('bi.data_analysis_page.k36')}
-          </Button>
-          <Button
-            size='small'
-            variant='outlined'
-            startIcon={
-              <TrendingUp
-                size={16}
-                className={styles.il1}
-              />
-            }
-            onClick={handleDrillUp}
-            disabled={drillLevel <= 0}
-          >
-            {t('bi.data_analysis_page.k37')}
-          </Button>
-          <Button
-            size='small'
-            variant='outlined'
-            startIcon={<Download size={16} />}
-          >
-            {t('bi.data_analysis_page.k38')}
-          </Button>
-        </Box>
+        <Box sx={{ display: 'flex', gap: 1 }}></Box>
       </Box>
 
       <Card
@@ -258,18 +173,6 @@ const DataAnalysisPage = () => {
             >
               {t('bi.data_analysis_page.k41')}
             </Typography>
-            <Chip
-              label={
-                drillLevel === 0
-                  ? t('bi.data_analysis_page.region_nationwide')
-                  : drillLevel === 1
-                    ? t('bi.data_analysis_page.region_label')
-                    : t('bi.data_analysis_page.product_2')
-              }
-              size='small'
-              color='primary'
-              variant='outlined'
-            />
           </Box>
           {chartType === 'pie' ? (
             <ChartComponent
@@ -347,27 +250,13 @@ const DataAnalysisPage = () => {
                 {[
                   {
                     label: t('bi.data_analysis_page.k32'),
-                    value: '¥913,000',
-                    change: '+12.5%',
-                    color: 'var(--success-text)',
+                    value: `¥${Math.round(totalAmount).toLocaleString('zh-CN')}`,
                   },
+                  { label: t('bi.data_analysis_page.k33'), value: String(orderCount) },
+                  { label: t('bi.data_analysis_page.k34'), value: String(customerCount) },
                   {
-                    label: t('bi.data_analysis_page.k33'),
-                    value: '3,130',
-                    change: '+8.3%',
-                    color: 'var(--accent-primary-text)',
-                  },
-                  {
-                    label: t('bi.data_analysis_page.k34'),
-                    value: '1,270',
-                    change: '+15.2%',
-                    color: 'var(--accent-secondary-text)',
-                  },
-                  {
-                    label: t('bi.data_analysis_page.sales_amount_axis'),
-                    value: '¥291.7',
-                    change: '+3.8%',
-                    color: 'var(--warning-text)',
+                    label: t('bi.data_analysis_page.avg_order_value'),
+                    value: `¥${Math.round(avgOrderAmount).toLocaleString('zh-CN')}`,
                   },
                 ].map((metric, idx) => (
                   <Box
@@ -385,12 +274,6 @@ const DataAnalysisPage = () => {
                       sx={{ fontWeight: 700, my: 0.5 }}
                     >
                       {metric.value}
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      sx={{ color: metric.color, fontWeight: 600 }}
-                    >
-                      {metric.change}
                     </Typography>
                   </Box>
                 ))}
@@ -616,81 +499,56 @@ const DataAnalysisPage = () => {
   };
 
   return (
-    <PageContainer
+    <DashboardTemplate
       title={t('bi.data_analysis_page.page_title')}
       subtitle={t('bi.data_analysis_page.page_subtitle')}
-      headerProps={{
-        pageIcon: <BarChart3 className={styles.il2} />,
-        pageGradient: `linear-gradient(135deg, ${theme.palette.secondary.main} 0%, ${theme.palette.secondary[400]} 100%)`,
-      }}
-      padding={false}
-      maxWidth={false}
+      breadcrumbs={[
+        { label: t('bi.data_analysis_page.home'), href: '/dashboard' },
+        { label: 'BI' },
+        { label: t('bi.data_analysis_page.data_analysis_tab') },
+      ]}
     >
-      <DashboardTemplate
-        autoTitle={false}
-        title=''
-        subtitle=''
-        breadcrumbs={[
-          { label: t('bi.data_analysis_page.home'), href: '/dashboard' },
-          { label: 'BI' },
-          { label: t('bi.data_analysis_page.data_analysis_tab') },
-        ]}
-      >
-        <Box sx={{ p: 3 }}>
-          <Typography
-            variant='h4'
-            sx={{ fontWeight: 700, mb: 3 }}
-          >
-            {t('bi.data_analysis_page.k46')}
-          </Typography>
+      <Box sx={{ p: 3 }}>
+        <Typography
+          variant='h4'
+          sx={{ fontWeight: 700, mb: 3 }}
+        >
+          {t('bi.data_analysis_page.k46')}
+        </Typography>
 
-          <FilterBar
-            filters={filters}
-            values={filterValues}
-            onChange={handleFilterChange}
-            onReset={() =>
-              setFilterValues({
-                timeRange: 'last_6_months',
-                region: 'all',
-                category: 'all',
-              })
-            }
-          />
+        <Card
+          elevation={0}
+          sx={{ border: '1px solid', borderColor: 'divider', mb: 3 }}
+        >
+          <CardContent sx={{ pb: 0 }}>
+            <Tabs
+              value={activeTab}
+              onChange={(_, v) => setActiveTab(v)}
+            >
+              <Tab
+                label={t('bi.data_analysis_page.analysis_tab')}
+                icon={<BarChart3 size={16} />}
+                iconPosition='start'
+              />
+              <Tab
+                label={t('bi.data_analysis_page.detail_tab')}
+                icon={<Table2 size={16} />}
+                iconPosition='start'
+              />
+              <Tab
+                label={t('bi.data_analysis_page.data_detail_tab')}
+                icon={<Layers size={16} />}
+                iconPosition='start'
+              />
+            </Tabs>
+          </CardContent>
+        </Card>
 
-          <Card
-            elevation={0}
-            sx={{ border: '1px solid', borderColor: 'divider', mb: 3 }}
-          >
-            <CardContent sx={{ pb: 0 }}>
-              <Tabs
-                value={activeTab}
-                onChange={(_, v) => setActiveTab(v)}
-              >
-                <Tab
-                  label={t('bi.data_analysis_page.analysis_tab')}
-                  icon={<BarChart3 size={16} />}
-                  iconPosition='start'
-                />
-                <Tab
-                  label={t('bi.data_analysis_page.detail_tab')}
-                  icon={<Table2 size={16} />}
-                  iconPosition='start'
-                />
-                <Tab
-                  label={t('bi.data_analysis_page.data_detail_tab')}
-                  icon={<Layers size={16} />}
-                  iconPosition='start'
-                />
-              </Tabs>
-            </CardContent>
-          </Card>
-
-          {activeTab === 0 && renderChartAnalysis()}
-          {activeTab === 1 && renderPivotTable()}
-          {activeTab === 2 && renderDataTable()}
-        </Box>
-      </DashboardTemplate>
-    </PageContainer>
+        {activeTab === 0 && renderChartAnalysis()}
+        {activeTab === 1 && renderPivotTable()}
+        {activeTab === 2 && renderDataTable()}
+      </Box>
+    </DashboardTemplate>
   );
 };
 

@@ -124,8 +124,30 @@ do_restart() {
   die "重启后 30s 内端口未就绪"
 }
 
+# 发布前拦一道：磁盘上存在「账本里没有」的迁移，说明这批代码引用的表/列还没建。
+# 2026-12-02 实测：新二进制带了 scm 六个看板，prod 账本停在 ...065，六个迁移 066-071
+# 未应用，发布后 10 个端点报 relation/column does not exist 全 500 —— deploy 只换
+# 二进制、不跑迁移，这个耦合只能在这里显式拦。确需「代码先行」时用
+# ALLOW_PENDING_MIGRATIONS=1 显式跳过（会打印警告，责任在发布人）。
+do_check_pending_migrations() {
+  [ "${ALLOW_PENDING_MIGRATIONS:-}" = "1" ] && { log "警告：已设置 ALLOW_PENDING_MIGRATIONS=1，跳过迁移落差检查"; return 0; }
+  local db="${DEPLOY_DB:-topems_prod}" max disk_pending
+  max="$(PGHOST="${PGHOST:-/tmp}" PGUSER="${PGUSER:-$(id -un)}" psql -d "$db" -Atc \
+          "select coalesce(max(version),0) from public._sqlx_migrations where success" 2>/dev/null || true)"
+  [ -z "$max" ] && { log "警告：读不到 ${db} 的迁移账本，跳过落差检查"; return 0; }
+  disk_pending="$(ls "$ROOT/database/migrations/"*.sql 2>/dev/null \
+    | sed -E 's#.*/([0-9]{14})_.*#\1#' | awk -v m="$max" '$1+0 > m+0' | sort | head -20)"
+  if [ -n "$disk_pending" ]; then
+    log "拒绝发布：${db} 账本 max=${max}，磁盘上还有未应用的迁移："
+    printf '  %s\n' $disk_pending
+    die "请先执行：PGHOST=/tmp PGUSER=$(id -un) bash scripts/migration/apply-forward.sh --db $db --prod --anchor $max --only $(echo $disk_pending | tr ' ' ',')"
+  fi
+  log "迁移账本一致：max=${max}，无未应用迁移"
+}
+
 do_deploy() {
   do_build
+  do_check_pending_migrations
   [ -f "$BIN" ] || die "现有二进制不存在：${BIN}（首次部署请手动放置）"
   local stamp bak
   stamp="$(date +%Y%m%d-%H%M)"
@@ -134,11 +156,29 @@ do_deploy() {
   log "已备份旧二进制：${bak}"
   install -m 755 "$ROOT/target/release/topems-server" "$BIN"
   log "已替换二进制：$(stat -f '%z bytes' "$BIN")"
-  if ! do_restart || ! do_verify; then
+  # 用子 shell 包住：do_restart / do_verify 内部用 die（= exit）报错，直接调用
+  # 会让整个脚本退出，`||` 分支永远走不到 —— 2026-12-02 实测：新二进制启动
+  # panic（路由冲突），30s 端口未就绪，脚本直接 die，既没回滚也没有后续提示，
+  # 服务就这么停在半死状态。子 shell 把 exit 变成可捕获的返回码，回滚才生效。
+  if ! ( do_restart && do_verify ); then
     log "发布后校验失败，自动回滚"
     cp -p "$bak" "$BIN"
     do_restart || log "回滚后重启仍失败，需人工介入"
     die "发布失败，已回滚到 ${bak}"
+  fi
+  # 收尾：把新对象的库权限补给应用角色（迁移由超管执行，新表属主不是 topems_owner）
+  local grant="$ROOT/scripts/migration/grant-app-role.sh"
+  if [ -f "$grant" ]; then
+    log "补齐应用角色权限"
+    bash "$grant" 2>&1 | tail -3 | sed 's/^/[build-prod]   /' || log "权限补齐跳过（不影响发布）"
+  fi
+
+  # 收尾：清理 Redis Streams 里的历史僵尸消费者（旧二进制带 UUID 命名留下的）。
+  # 每轮发布都清一次，代价可忽略（全量扫一遍 ~1s），失败不影响发布结果。
+  local prune="$ROOT/scripts/dev/prune-stale-redis-consumers.sh"
+  if [ -x "$prune" ] || [ -f "$prune" ]; then
+    log "清理 Redis 僵尸消费者"
+    bash "$prune" --yes 2>&1 | tail -3 | sed 's/^/[build-prod]   /' || log "消费者清理跳过（不影响发布）"
   fi
   log "发布完成"
 }

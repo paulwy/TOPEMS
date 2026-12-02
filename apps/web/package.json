@@ -23,8 +23,6 @@
     "build:dev": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build --mode development",
     "build:nolint": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js && vite build",
     "typecheck": "node --stack-size=8192 --max-old-space-size=8192 ./node_modules/typescript/lib/tsc.js --noEmit",
-    "i18n:nav": "node scripts/build-nav-labels.mjs",
-    "i18n:nav:check": "node scripts/build-nav-labels.mjs --check",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

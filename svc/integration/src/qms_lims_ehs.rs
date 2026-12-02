@@ -69,12 +69,18 @@ fn reagent_alert_no(reagent_id: Uuid, alert_type: Option<&str>) -> String {
 
 async fn post_json(url: &str, body: &Value) -> Result<(), TopemsError> {
     let client = topems_shared_core::shared_http_client();
-    let resp = client
+    let mut request = client
         .post(url)
         .json(body)
-        .timeout(std::time::Duration::from_secs(30))
-        .send()
-        .await?;
+        .timeout(std::time::Duration::from_secs(30));
+    // 归属服务的 /api/internal/* 用共享密钥认证（见 shared-auth internal_token_matches）。
+    // 未配置时带上空值也无意义，直接不发，让对端按 fail-closed 拒绝并在日志里暴露。
+    if let Ok(token) = std::env::var("INTERNAL_API_TOKEN") {
+        if !token.is_empty() {
+            request = request.header("X-Internal-Token", token);
+        }
+    }
+    let resp = request.send().await?;
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();

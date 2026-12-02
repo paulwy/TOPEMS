@@ -25,7 +25,7 @@
 #
 # 一键入口（prod SSH，需三重授权）：
 #   WINDOW_TARGET=prod ALLOW_PROD_WINDOW=yes WINDOW_CONFIRM=yes PROD_WINDOW_REASON='<工单>' \
-#   WINDOW_SSH_HOST=xingzhai@192.168.110.115 WINDOW_REMOTE_DB=topems_prod \
+#   WINDOW_SSH_HOST=xingzhai@<prod-host> WINDOW_REMOTE_DB=topems_prod \
 #   scripts/db/window-execution.sh all \
 #     --restore-dsn "$RESTORE_DSN" --anchor "$ANCHOR" \
 #     --allow-migrations 20261107000008,20261107000013 \
@@ -47,7 +47,7 @@ shift || true
 
 DSN="${WINDOW_DSN:-${DATABASE_URL:-}}"
 OUT_DIR="${WINDOW_OUT_DIR:-$ROOT/tmp/window-$(date +%Y%m%d_%H%M%S)}"
-BACKUP_DIR="${WINDOW_BACKUP_DIR:-/Users/air/topems/backups}"
+BACKUP_DIR="${WINDOW_BACKUP_DIR:-$ROOT/backups}"
 RESTORE_DSN="${WINDOW_RESTORE_DSN:-}"
 APP_DSN="${WINDOW_APP_DSN:-}"
 APP_ROLE="${WINDOW_APP_ROLE:-}"

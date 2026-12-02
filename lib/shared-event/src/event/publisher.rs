@@ -134,7 +134,7 @@ impl EventPublisher {
         let channel_name = format!("topems:events:{}", event_type);
         let event_json = serde_json::to_string(&event)?;
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
 
         let _: () = redis::cmd("PUBLISH")
             .arg(&channel_name)

@@ -322,6 +322,26 @@ pub async fn list_methods(
     }
 }
 
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/test-methods",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn create_method(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -415,6 +435,11 @@ pub async fn create_method(
             )
         }
         Err(e) => {
+            if let sqlx::Error::Database(ref dbe) = e {
+                if dbe.constraint() == Some("qa_lims_test_methods_method_code_key") {
+                    return ApiResponse::bad_request("检测方法编号已存在，请更换后重试");
+                }
+            }
             tracing::error!("Failed to create test method: {}", e);
             ApiResponse::server_error("检测方法创建失败")
         }
@@ -525,6 +550,29 @@ pub async fn get_method(
     }
 }
 
+#[utoipa::path(
+
+    put,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/test-methods/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn update_method(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -536,6 +584,15 @@ pub async fn update_method(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的方法ID"),
     };
+    // 与 `ck_qa_lims_test_methods_status_sc` 同源：约束兜底，这里给 400 而不是 500。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        req.status.as_deref(),
+        &["draft", "published", "archived"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -646,6 +703,29 @@ pub async fn update_method(
         }
     }
 }
+
+#[utoipa::path(
+
+    delete,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/test-methods/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn delete_method(
     State(state): State<crate::shared::AppState>,
@@ -772,6 +852,26 @@ pub async fn list_categories(
     }
 }
 
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/method-categories",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn create_category(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -863,6 +963,15 @@ pub async fn update_category(
         Ok(u) => u,
         Err(_) => return ApiResponse::bad_request("无效的分类ID"),
     };
+    // 与 `ck_qa_lims_method_categories_status_sc` 同源：约束兜底，这里给 400 而不是 500。
+    let sv = topems_shared_core::validation::Validator::one_of(
+        req.status.as_deref(),
+        &["active", "inactive", "archived"],
+        "status",
+    );
+    if let Some(err) = sv.get_errors().first() {
+        return ApiResponse::bad_request(&err.message);
+    }
 
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
@@ -931,6 +1040,29 @@ pub async fn update_category(
         }
     }
 }
+
+#[utoipa::path(
+
+    delete,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/method-categories/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn delete_category(
     State(state): State<crate::shared::AppState>,
@@ -1054,6 +1186,26 @@ pub async fn list_validations(
         }
     }
 }
+
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/method-validations",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn create_validation(
     State(state): State<crate::shared::AppState>,

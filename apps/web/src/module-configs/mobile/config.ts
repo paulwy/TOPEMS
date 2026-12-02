@@ -85,9 +85,7 @@ const mobileHomeRoute: RouteConfigV2<MobileHomePageProps> = {
   element: lazyWithRetry(() => import('@/components/mobile/MobileHomePage'), 'MobileHomePage'),
   module: 'mobile',
   code: 'mobile-home',
-  get title() {
-    return i18n.t('mobile.nav.mobile-home');
-  },
+  title: i18n.t('mobile.nav.mobile-home'),
   titleKey: 'mobile.nav.mobile-home',
   template: 'dashboard',
   group: 'overview',
@@ -103,9 +101,7 @@ const mobileWorkbenchRoute: RouteConfigV2<MobileWorkbenchPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-workbench',
-  get title() {
-    return i18n.t('mobile.nav.mobile-workbench');
-  },
+  title: i18n.t('mobile.nav.mobile-workbench'),
   titleKey: 'mobile.nav.mobile-workbench',
   template: 'dashboard',
   group: 'overview',
@@ -121,9 +117,7 @@ const mobileAttendanceRoute: RouteConfigV2<MobileAttendancePageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-attendance',
-  get title() {
-    return i18n.t('mobile.nav.mobile-attendance');
-  },
+  title: i18n.t('mobile.nav.mobile-attendance'),
   titleKey: 'mobile.nav.mobile-attendance',
   template: 'form',
   group: 'process',
@@ -139,9 +133,7 @@ const mobileTaskListRoute: RouteConfigV2<MobileTaskListPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-tasks',
-  get title() {
-    return i18n.t('mobile.nav.mobile-tasks');
-  },
+  title: i18n.t('mobile.nav.mobile-tasks'),
   titleKey: 'mobile.nav.mobile-tasks',
   template: 'list',
   group: 'process',
@@ -157,9 +149,7 @@ const mobileApprovalRoute: RouteConfigV2<MobileApprovalPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-approvals',
-  get title() {
-    return i18n.t('mobile.nav.mobile-approvals');
-  },
+  title: i18n.t('mobile.nav.mobile-approvals'),
   titleKey: 'mobile.nav.mobile-approvals',
   template: 'list',
   group: 'process',
@@ -175,9 +165,7 @@ const mobileInventoryRoute: RouteConfigV2<MobileInventoryPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-inventory',
-  get title() {
-    return i18n.t('mobile.nav.mobile-inventory');
-  },
+  title: i18n.t('mobile.nav.mobile-inventory'),
   titleKey: 'mobile.nav.mobile-inventory',
   template: 'list',
   group: 'process',
@@ -193,9 +181,7 @@ const mobileQualityRoute: RouteConfigV2<MobileQualityPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-quality',
-  get title() {
-    return i18n.t('mobile.nav.mobile-quality');
-  },
+  title: i18n.t('mobile.nav.mobile-quality'),
   titleKey: 'mobile.nav.mobile-quality',
   template: 'list',
   group: 'process',
@@ -211,9 +197,7 @@ const mobileProductionRoute: RouteConfigV2<MobileProductionPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-production',
-  get title() {
-    return i18n.t('mobile.nav.mobile-production');
-  },
+  title: i18n.t('mobile.nav.mobile-production'),
   titleKey: 'mobile.nav.mobile-production',
   template: 'form',
   group: 'process',
@@ -226,9 +210,21 @@ const mobileScanRoute: RouteConfigV2<MobileScanPageProps> = {
   element: lazyWithRetry(() => import('@/components/mobile/MobileScanPage'), 'MobileScanPage'),
   module: 'mobile',
   code: 'mobile-scan',
-  get title() {
-    return i18n.t('mobile.nav.mobile-scan');
-  },
+  title: i18n.t('mobile.nav.mobile-scan'),
+  titleKey: 'mobile.nav.mobile-scan',
+  template: 'form',
+  group: 'process',
+  requiredPermissions: ['mobile:scan:read', 'mobile:home:read'],
+  action: 'read',
+};
+
+// 扫码按钮统一跳 /mobile/scan-page（历史常量），该路径此前未注册 → 点击落 404
+const mobileScanPageRoute: RouteConfigV2<MobileScanPageProps> = {
+  path: MOBILE_PATHS.scanPage,
+  element: lazyWithRetry(() => import('@/components/mobile/MobileScanPage'), 'MobileScanPage'),
+  module: 'mobile',
+  code: 'mobile-scan-page',
+  title: i18n.t('mobile.nav.mobile-scan'),
   titleKey: 'mobile.nav.mobile-scan',
   template: 'form',
   group: 'process',
@@ -244,9 +240,7 @@ const mobileNotificationRoute: RouteConfigV2<MobileNotificationPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-notifications',
-  get title() {
-    return i18n.t('mobile.nav.mobile-notifications');
-  },
+  title: i18n.t('mobile.nav.mobile-notifications'),
   titleKey: 'mobile.nav.mobile-notifications',
   template: 'list',
   group: 'process',
@@ -262,9 +256,7 @@ const mobileProfileRoute: RouteConfigV2<MobileProfilePageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-profile',
-  get title() {
-    return i18n.t('mobile.nav.mobile-profile');
-  },
+  title: i18n.t('mobile.nav.mobile-profile'),
   titleKey: 'mobile.nav.mobile-profile',
   template: 'detail',
   group: 'setting',
@@ -280,9 +272,24 @@ const mobileSettingsRoute: RouteConfigV2<MobileSettingsPageProps> = {
   ),
   module: 'mobile',
   code: 'mobile-settings',
-  get title() {
-    return i18n.t('mobile.nav.mobile-settings');
-  },
+  title: i18n.t('mobile.nav.mobile-settings'),
+  titleKey: 'mobile.nav.mobile-settings',
+  template: 'settings',
+  group: 'setting',
+  requiredPermissions: ['mobile:home:admin'],
+  action: 'admin',
+};
+
+// 个人中心「应用设置」入口指向 /mobile/settings-app，此前未注册 → 点击落 404
+const mobileSettingsAppRoute: RouteConfigV2<MobileSettingsPageProps> = {
+  path: MOBILE_PATHS.settingsApp,
+  element: lazyWithRetry(
+    () => import('@/components/mobile/MobileSettingsPage'),
+    'MobileSettingsPage'
+  ),
+  module: 'mobile',
+  code: 'mobile-settings-app',
+  title: i18n.t('mobile.nav.mobile-settings'),
   titleKey: 'mobile.nav.mobile-settings',
   template: 'settings',
   group: 'setting',
@@ -293,9 +300,7 @@ const mobileSettingsRoute: RouteConfigV2<MobileSettingsPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const mobileModuleConfig: RouteModuleConfig = {
   code: 'mobile',
-  get name() {
-    return i18n.t('shared.config.mobile_name');
-  },
+  name: i18n.t('shared.config.mobile_name'),
   nameKey: 'shared.config.mobile_name',
   icon: 'Smartphone',
   path: MOBILE_PATHS.root,
@@ -303,9 +308,7 @@ export const mobileModuleConfig: RouteModuleConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 8,
-  get description() {
-    return i18n.t('mobile.nav.module_name_desc');
-  },
+  description: i18n.t('mobile.nav.module_name_desc'),
   permission: 'mobile:home:read',
   routes: [
     mobileHomeRoute,
@@ -317,18 +320,18 @@ export const mobileModuleConfig: RouteModuleConfig = {
     mobileQualityRoute,
     mobileProductionRoute,
     mobileScanRoute,
+    mobileScanPageRoute,
     mobileNotificationRoute,
     mobileProfileRoute,
     mobileSettingsRoute,
+    mobileSettingsAppRoute,
   ],
 };
 
 // ---- 导航配置（供导航注册表使用） ----
 export const mobileNavConfig: ModuleNavConfig = {
   code: 'mobile',
-  get name() {
-    return i18n.t('mobile.nav.module_name');
-  },
+  name: i18n.t('mobile.nav.module_name'),
   nameKey: 'mobile.nav.module_name',
   icon: 'Smartphone',
   path: MOBILE_PATHS.root,
@@ -337,15 +340,11 @@ export const mobileNavConfig: ModuleNavConfig = {
   suite: 'collaboration',
   status: 'online',
   order: 8,
-  get description() {
-    return i18n.t('mobile.nav.module_name_desc');
-  },
+  description: i18n.t('mobile.nav.module_name_desc'),
   navItems: [
     {
       code: 'mobile-home',
-      get label() {
-        return i18n.t('mobile.nav.mobile-home');
-      },
+      label: i18n.t('mobile.nav.mobile-home'),
       labelKey: 'mobile.nav.mobile-home',
       icon: 'Home',
       path: MOBILE_PATHS.home,
@@ -354,30 +353,22 @@ export const mobileNavConfig: ModuleNavConfig = {
       group: 'overview',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-home_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-home_desc'),
     },
     {
       code: 'mobile-workbench',
-      get label() {
-        return i18n.t('mobile.nav.mobile-workbench');
-      },
+      label: i18n.t('mobile.nav.mobile-workbench'),
       labelKey: 'mobile.nav.mobile-workbench',
       icon: 'LayoutDashboard',
       path: MOBILE_PATHS.workbench,
       permission: 'mobile:home:read',
       order: 1,
       group: 'overview',
-      get description() {
-        return i18n.t('mobile.nav.mobile-workbench_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-workbench_desc'),
     },
     {
       code: 'mobile-attendance',
-      get label() {
-        return i18n.t('mobile.nav.mobile-attendance');
-      },
+      label: i18n.t('mobile.nav.mobile-attendance'),
       labelKey: 'mobile.nav.mobile-attendance',
       icon: 'Clock',
       path: MOBILE_PATHS.attendance,
@@ -386,15 +377,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-attendance_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-attendance_desc'),
     },
     {
       code: 'mobile-tasks',
-      get label() {
-        return i18n.t('mobile.nav.mobile-tasks');
-      },
+      label: i18n.t('mobile.nav.mobile-tasks'),
       labelKey: 'mobile.nav.mobile-tasks',
       icon: 'CheckSquare',
       path: MOBILE_PATHS.tasks,
@@ -402,30 +389,22 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('mobile.nav.mobile-tasks_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-tasks_desc'),
     },
     {
       code: 'mobile-approvals',
-      get label() {
-        return i18n.t('mobile.nav.mobile-approvals');
-      },
+      label: i18n.t('mobile.nav.mobile-approvals'),
       labelKey: 'mobile.nav.mobile-approvals',
       icon: 'FileCheck',
       path: MOBILE_PATHS.approvals,
       permission: 'mobile:approval:read',
       order: 3,
       group: 'process',
-      get description() {
-        return i18n.t('mobile.nav.mobile-approvals_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-approvals_desc'),
     },
     {
       code: 'mobile-inventory',
-      get label() {
-        return i18n.t('mobile.nav.mobile-inventory');
-      },
+      label: i18n.t('mobile.nav.mobile-inventory'),
       labelKey: 'mobile.nav.mobile-inventory',
       icon: 'Package',
       path: MOBILE_PATHS.inventory,
@@ -434,15 +413,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       group: 'process',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-inventory_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-inventory_desc'),
     },
     {
       code: 'mobile-quality',
-      get label() {
-        return i18n.t('mobile.nav.mobile-quality');
-      },
+      label: i18n.t('mobile.nav.mobile-quality'),
       labelKey: 'mobile.nav.mobile-quality',
       icon: 'ClipboardCheck',
       path: MOBILE_PATHS.quality,
@@ -450,15 +425,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-quality_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-quality_desc'),
     },
     {
       code: 'mobile-production',
-      get label() {
-        return i18n.t('mobile.nav.mobile-production');
-      },
+      label: i18n.t('mobile.nav.mobile-production'),
       labelKey: 'mobile.nav.mobile-production',
       icon: 'Factory',
       path: MOBILE_PATHS.production,
@@ -466,15 +437,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-production_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-production_desc'),
     },
     {
       code: 'mobile-scan',
-      get label() {
-        return i18n.t('mobile.nav.mobile-scan');
-      },
+      label: i18n.t('mobile.nav.mobile-scan'),
       labelKey: 'mobile.nav.mobile-scan',
       icon: 'Scan',
       path: MOBILE_PATHS.scan,
@@ -482,15 +449,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('mobile.nav.mobile-scan_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-scan_desc'),
     },
     {
       code: 'mobile-notifications',
-      get label() {
-        return i18n.t('mobile.nav.mobile-notifications');
-      },
+      label: i18n.t('mobile.nav.mobile-notifications'),
       labelKey: 'mobile.nav.mobile-notifications',
       icon: 'Bell',
       path: MOBILE_PATHS.notifications,
@@ -498,15 +461,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-notifications_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-notifications_desc'),
     },
     {
       code: 'mobile-profile',
-      get label() {
-        return i18n.t('mobile.nav.mobile-profile');
-      },
+      label: i18n.t('mobile.nav.mobile-profile'),
       labelKey: 'mobile.nav.mobile-profile',
       icon: 'User',
       path: MOBILE_PATHS.profile,
@@ -515,15 +474,11 @@ export const mobileNavConfig: ModuleNavConfig = {
       group: 'setting',
       showInTabs: true,
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-profile_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-profile_desc'),
     },
     {
       code: 'mobile-settings',
-      get label() {
-        return i18n.t('mobile.nav.mobile-settings');
-      },
+      label: i18n.t('mobile.nav.mobile-settings'),
       labelKey: 'mobile.nav.mobile-settings',
       icon: 'Settings',
       path: MOBILE_PATHS.settings,
@@ -531,9 +486,7 @@ export const mobileNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('mobile.nav.mobile-settings_desc');
-      },
+      description: i18n.t('mobile.nav.mobile-settings_desc'),
     },
   ],
 };

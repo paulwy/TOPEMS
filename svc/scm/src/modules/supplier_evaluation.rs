@@ -16,8 +16,9 @@ use crate::models::supplier_evaluation::{
     CreateSupplierEvaluationRequest, SupplierEvaluation, UpdateSupplierEvaluationRequest,
 };
 use crate::modules::audit::log_audit_event;
-use crate::shared::permission::{check_permission, require_tenant_bind, ModulePermission};
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
+use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
@@ -27,6 +28,24 @@ pub struct SupplierEvaluationQueryParams {
     pub page_size: Option<i64>,
     pub supplier_id: Option<Uuid>,
     pub status: Option<String>,
+    /// T44：模糊搜索（评价人 / 供应商名称 / 供应商编码）
+    pub search: Option<String>,
+}
+
+/// T44：综合评分留空时按四分项均值兜底（保留两位小数）。
+/// 此前 overall_score 只能手填，填了四项评分后"综合评分"列仍恒为空，
+/// 用户在列表里看不到任何汇总结果。
+fn resolve_overall_score(overall: Option<f64>, scores: [Option<f64>; 4]) -> Option<f64> {
+    if overall.is_some() {
+        return overall;
+    }
+    let vals: Vec<f64> = scores.into_iter().flatten().collect();
+    if vals.is_empty() {
+        return None;
+    }
+    let count = f64::from(u32::try_from(vals.len()).unwrap_or(u32::MAX));
+    let avg = vals.iter().sum::<f64>() / count;
+    Some((avg * 100.0).round() / 100.0)
 }
 
 pub fn create_routes() -> Router<ApiState> {
@@ -54,26 +73,25 @@ pub fn create_routes() -> Router<ApiState> {
     tag = "SCM/evaluation"
 )]
 pub async fn list_evaluations(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
+    headers: HeaderMap,
     Query(params): Query<SupplierEvaluationQueryParams>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierEvaluationRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -93,21 +111,38 @@ pub async fn list_evaluations(
         },
     };
 
-    let result = sqlx::query_as::<_, SupplierEvaluation>(
-        only_own_schema_query!("scm", r#"
-        SELECT id, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
-        FROM scm.supplier_evaluations
-        WHERE ($1::uuid IS NULL OR supplier_id = $1)
-          AND ($2::text IS NULL OR status = $2)
-          AND tenant_id = $5::uuid
-        ORDER BY evaluation_date DESC
+    let locale = Locale::from_headers(&headers).as_sql();
+    let search_pattern = params.search.as_deref().map(|s| format!("%{}%", s));
+
+    // T44：列表补 JOIN 供应商，避免直接把 supplier_id 的 UUID 铺在表格里；
+    // 同时补上此前遗漏的 deleted_at 过滤（软删后的评估不该再出现在列表）
+    let result = sqlx::query_as::<_, SupplierEvaluation>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT e.id, e.evaluation_no, e.supplier_id, e.evaluation_date,
+               e.quality_score::float8, e.delivery_score::float8, e.service_score::float8,
+               e.price_score::float8, e.overall_score::float8, e.comments, e.evaluator,
+               e.status, e.created_at, e.updated_at,
+               s.supplier_no,
+               CASE WHEN $6 = 'en' THEN COALESCE(s.name_en, s.name) ELSE s.name END AS supplier_name
+        FROM scm.supplier_evaluations e
+        LEFT JOIN scm.suppliers s ON s.id = e.supplier_id AND s.deleted_at IS NULL
+        WHERE ($1::uuid IS NULL OR e.supplier_id = $1)
+          AND ($2::text IS NULL OR e.status = $2)
+          AND ($5::text IS NULL OR e.evaluation_no ILIKE $5 OR e.evaluator ILIKE $5
+               OR s.name ILIKE $5 OR s.supplier_no ILIKE $5)
+          AND e.tenant_id = $7::uuid
+          AND e.deleted_at IS NULL
+        ORDER BY e.evaluation_date DESC
         LIMIT $3 OFFSET $4
-        "#),
-    )
+        "#
+    ))
     .bind(params.supplier_id)
     .bind(status_filter)
     .bind(page_size)
     .bind(offset)
+    .bind(&search_pattern)
+    .bind(locale)
     .bind(tenant_bind)
     .fetch_all(&mut **txn)
     .await;
@@ -117,15 +152,19 @@ pub async fn list_evaluations(
             let count_result = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
                 "scm",
                 r#"
-                SELECT COUNT(*) FROM scm.supplier_evaluations
-                WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR supplier_id = $1)
-                  AND ($2::text IS NULL OR status = $2)
-                  AND tenant_id = $3::uuid
+                SELECT COUNT(*) FROM scm.supplier_evaluations e
+                LEFT JOIN scm.suppliers s ON s.id = e.supplier_id AND s.deleted_at IS NULL
+                WHERE e.deleted_at IS NULL AND ($1::uuid IS NULL OR e.supplier_id = $1)
+                  AND ($2::text IS NULL OR e.status = $2)
+                  AND ($4::text IS NULL OR e.evaluation_no ILIKE $4 OR e.evaluator ILIKE $4
+                       OR s.name ILIKE $4 OR s.supplier_no ILIKE $4)
+                  AND e.tenant_id = $3::uuid
                 "#
             ))
             .bind(params.supplier_id)
             .bind(status_filter)
             .bind(tenant_bind)
+            .bind(&search_pattern)
             .fetch_one(&mut **txn)
             .await;
 
@@ -133,7 +172,10 @@ pub async fn list_evaluations(
 
             ApiResponse::success(
                 serde_json::json!({
-                    "evaluations": evaluations,
+                    // T44：前端通用列表适配器只识别 items/materials/data，
+                    // 只返回 evaluations 时表格恒显示"暂无数据"（total 却有值）
+                    "items": &evaluations,
+                    "evaluations": &evaluations,
                     "total": total,
                     "page": page,
                     "page_size": page_size
@@ -148,6 +190,17 @@ pub async fn list_evaluations(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn create_evaluation(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -155,21 +208,19 @@ pub async fn create_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<CreateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -187,14 +238,33 @@ pub async fn create_evaluation(
         },
     };
     let id = Uuid::new_v4();
-    let evaluation_no = format!("EVAL-{}", &id.simple().to_string()[..12]);
+    // T44：此前始终强生成 EVAL-xxx 并丢弃前端填写的编号，列表又查不出编号，
+    // 用户看到的"评价编号"列恒为空。改为：填了就用填的，留空才自动生成。
+    let evaluation_no = match req
+        .evaluation_no
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+    {
+        Some(v) => v.to_string(),
+        None => format!("EVAL-{}", &id.simple().to_string()[..12]),
+    };
     let now = Utc::now();
+    let overall_score = resolve_overall_score(
+        req.overall_score,
+        [
+            req.quality_score,
+            req.delivery_score,
+            req.service_score,
+            req.price_score,
+        ],
+    );
 
     let result = sqlx::query_as::<_, SupplierEvaluation>(
         only_own_schema_query!("scm", r#"
         INSERT INTO scm.supplier_evaluations (id, evaluation_no, supplier_id, evaluation_date, quality_score, delivery_score, service_score, price_score, overall_score, comments, evaluator, status, created_at, updated_at, tenant_id)
         VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric, $7::numeric, $8::numeric, $9::numeric, $10, $11, $12, $13, $14, $15)
-        RETURNING id, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
+        RETURNING id, evaluation_no, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
         "#),
     )
     .bind(id)
@@ -205,7 +275,7 @@ pub async fn create_evaluation(
     .bind(req.delivery_score)
     .bind(req.service_score)
     .bind(req.price_score)
-    .bind(req.overall_score)
+    .bind(overall_score)
     .bind(&req.comments)
     .bind(&req.evaluator)
     .bind(status)
@@ -215,6 +285,32 @@ pub async fn create_evaluation(
     .fetch_one(&mut **txn)
     .await;
 
+    // T44：INSERT ... RETURNING 无法 JOIN 供应商，补一次带名称的读取，
+    // 保证新建响应与列表/详情口径一致（否则弹窗刚保存完供应商名是空的）
+    let result = match result {
+        Ok(created) => {
+            let enriched = sqlx::query_as::<_, SupplierEvaluation>(only_own_schema_query!(
+                "scm",
+                r#"
+                SELECT e.id, e.evaluation_no, e.supplier_id, e.evaluation_date,
+                       e.quality_score::float8, e.delivery_score::float8, e.service_score::float8,
+                       e.price_score::float8, e.overall_score::float8, e.comments, e.evaluator,
+                       e.status, e.created_at, e.updated_at,
+                       s.supplier_no, s.name AS supplier_name
+                FROM scm.supplier_evaluations e
+                LEFT JOIN scm.suppliers s ON s.id = e.supplier_id AND s.deleted_at IS NULL
+                WHERE e.id = $1 AND e.tenant_id = $2::uuid
+                "#
+            ))
+            .bind(created.id)
+            .bind(tenant_bind)
+            .fetch_optional(&mut **txn)
+            .await;
+            Ok(enriched.ok().flatten().unwrap_or(created))
+        }
+        Err(e) => Err(e),
+    };
+
     let (response, status, error_msg) = match &result {
         Ok(evaluation) => (
             ApiResponse::success(evaluation.clone(), "供应商评估创建成功"),
@@ -222,12 +318,30 @@ pub async fn create_evaluation(
             None,
         ),
         Err(e) => {
-            tracing::error!("创建供应商评估失败: {}", e);
-            (
-                ApiResponse::from(TopemsError::Internal("供应商评估创建失败".to_string())),
-                "error",
-                Some(e.to_string()),
-            )
+            // 唯一索引 supplier_evaluations_evaluation_no_key 冲突时给出可读提示
+            let duplicated = e
+                .as_database_error()
+                .and_then(|db| db.code())
+                .map(|c| c == "23505")
+                .unwrap_or(false);
+            if duplicated {
+                tracing::warn!("供应商评估编号重复: {}", evaluation_no);
+                (
+                    ApiResponse::from(TopemsError::ValidationFailed(format!(
+                        "供应商评估编号 {} 已存在，请换一个或留空自动生成",
+                        evaluation_no
+                    ))),
+                    "error",
+                    Some(e.to_string()),
+                )
+            } else {
+                tracing::error!("创建供应商评估失败: {}", e);
+                (
+                    ApiResponse::from(TopemsError::Internal("供应商评估创建失败".to_string())),
+                    "error",
+                    Some(e.to_string()),
+                )
+            }
         }
     };
 
@@ -279,36 +393,41 @@ pub async fn create_evaluation(
     tag = "SCM/evaluation"
 )]
 pub async fn get_evaluation(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Path(id): Path<Uuid>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:read",
+        &ModulePermission::SupplierEvaluationRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationRead,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
     };
-    let result = sqlx::query_as::<_, SupplierEvaluation>(
-        only_own_schema_query!("scm", r#"
-        SELECT id, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
-        FROM scm.supplier_evaluations WHERE id = $1 AND tenant_id = $2::uuid
-        "#),
-    )
+    let result = sqlx::query_as::<_, SupplierEvaluation>(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT e.id, e.evaluation_no, e.supplier_id, e.evaluation_date,
+               e.quality_score::float8, e.delivery_score::float8, e.service_score::float8,
+               e.price_score::float8, e.overall_score::float8, e.comments, e.evaluator,
+               e.status, e.created_at, e.updated_at,
+               s.supplier_no, s.name AS supplier_name
+        FROM scm.supplier_evaluations e
+        LEFT JOIN scm.suppliers s ON s.id = e.supplier_id AND s.deleted_at IS NULL
+        WHERE e.id = $1 AND e.tenant_id = $2::uuid AND e.deleted_at IS NULL
+        "#
+    ))
     .bind(id)
     .bind(tenant_bind)
     .fetch_optional(&mut **txn)
@@ -326,6 +445,20 @@ pub async fn get_evaluation(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn update_evaluation(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -334,21 +467,19 @@ pub async fn update_evaluation(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<UpdateSupplierEvaluationRequest>,
 ) -> ApiResponse<SupplierEvaluation> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -356,7 +487,7 @@ pub async fn update_evaluation(
     let request_data = serde_json::to_value(&req).ok();
 
     let existing = sqlx::query_as::<_, SupplierEvaluation>(
-        only_own_schema_query!("scm", "SELECT id, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at FROM scm.supplier_evaluations WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2::uuid"),
+        only_own_schema_query!("scm", "SELECT id, evaluation_no, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at FROM scm.supplier_evaluations WHERE deleted_at IS NULL AND id = $1 AND tenant_id = $2::uuid"),
     )
     .bind(id)
     .bind(tenant_bind)
@@ -377,7 +508,19 @@ pub async fn update_evaluation(
     let delivery_score = req.delivery_score.or(existing.delivery_score);
     let service_score = req.service_score.or(existing.service_score);
     let price_score = req.price_score.or(existing.price_score);
-    let overall_score = req.overall_score.or(existing.overall_score);
+    // T44：只改分项、没填综合评分时重算综合评分；什么都没改则沿用原值
+    let touched_scores = req.quality_score.is_some()
+        || req.delivery_score.is_some()
+        || req.service_score.is_some()
+        || req.price_score.is_some();
+    let overall_score = match req.overall_score {
+        Some(v) => Some(v),
+        None if touched_scores => resolve_overall_score(
+            None,
+            [quality_score, delivery_score, service_score, price_score],
+        ),
+        None => existing.overall_score,
+    };
     let comments = req.comments.or(existing.comments);
     let evaluator = req.evaluator.or(existing.evaluator);
     let status = match req.status.as_deref() {
@@ -398,7 +541,7 @@ pub async fn update_evaluation(
         UPDATE scm.supplier_evaluations SET
             quality_score = $2::numeric, delivery_score = $3::numeric, service_score = $4::numeric, price_score = $5::numeric, overall_score = $6::numeric, comments = $7, evaluator = $8, status = COALESCE($11, status), updated_at = $9
         WHERE id = $1 AND tenant_id = $10::uuid
-        RETURNING id, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
+        RETURNING id, evaluation_no, supplier_id, evaluation_date, quality_score::float8, delivery_score::float8, service_score::float8, price_score::float8, overall_score::float8, comments, evaluator, status, created_at, updated_at
         "#),
     )
     .bind(id)
@@ -465,6 +608,20 @@ pub async fn update_evaluation(
     response
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["scm:evaluation:write"])),
+    path = "/evaluations/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn delete_evaluation(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -472,21 +629,19 @@ pub async fn delete_evaluation(
     headers: HeaderMap,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<String> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:evaluation:write",
+        &ModulePermission::SupplierEvaluationWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
         None => return ApiResponse::server_error("rls transaction unavailable"),
     };
-    match check_permission(
-        &state.db,
-        &claims,
-        &ModulePermission::SupplierEvaluationWrite,
-    )
-    .await
-    {
-        Ok(_) => {}
-        Err(e) => return e.0,
-    }
+
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,

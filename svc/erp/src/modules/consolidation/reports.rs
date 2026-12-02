@@ -232,7 +232,7 @@ pub async fn export_report(Path(_report_id): Path<Uuid>) -> ApiResponse<serde_js
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["erp:write"])),
-    path = "/erp/consolidation/reports/submit-report",
+    path = "/erp/consolidation/reports/{reportId}/submit",
     tag = "ConsolidationReports",
     operation_id = "submit_report",
     responses(
@@ -254,8 +254,6 @@ pub async fn submit_report(
         .get("x-username")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("system");
-
-    let _ = username;
 
     let report_result = sqlx::query_as::<_, ConsolidationReport>(
         "SELECT * FROM erp.consolidation_reports WHERE deleted_at IS NULL AND id = $1",
@@ -363,8 +361,6 @@ pub async fn approve_report(
         .get("x-username")
         .and_then(|v| v.to_str().ok())
         .unwrap_or("system");
-
-    let _ = username;
 
     let report_result = sqlx::query_as::<_, ConsolidationReport>(
         "SELECT * FROM erp.consolidation_reports WHERE deleted_at IS NULL AND id = $1",

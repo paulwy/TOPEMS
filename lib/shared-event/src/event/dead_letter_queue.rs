@@ -107,7 +107,7 @@ impl DeadLetterQueue {
         let dlq_key = format!("{}:{}", DLQ_KEY_PREFIX, event.event_type);
         let event_json = serde_json::to_string(&dead_letter)?;
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let _: () = redis::cmd("LPUSH")
             .arg(&dlq_key)
             .arg(&event_json)
@@ -151,7 +151,7 @@ impl DeadLetterQueue {
         let dlq_key = format!("{}:{}", MDM_DLQ_KEY_PREFIX, event.domain.prefix());
         let dead_letter_json = serde_json::to_string(&dead_letter)?;
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let _: () = redis::cmd("LPUSH")
             .arg(&dlq_key)
             .arg(&dead_letter_json)
@@ -185,7 +185,7 @@ impl DeadLetterQueue {
             return Err(EventError::ConfigError("page_size 不能为 0".to_string()));
         }
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let keys = self.list_mdm_dlq_keys(prefix).await?;
 
         let mut all_items: Vec<MdmDeadLetter> = Vec::new();
@@ -257,7 +257,7 @@ impl DeadLetterQueue {
             .map_err(|e| EventError::PublishError(format!("MDM 死信重投回 Stream 失败: {}", e)))?;
 
         // 重投成功后从 DLQ 列表移除（按原始 JSON 精确匹配，仅删 1 条）
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let removed: i64 = redis::cmd("LREM")
             .arg(&key)
             .arg(1i64)
@@ -286,7 +286,7 @@ impl DeadLetterQueue {
 
     /// A4: 列出 MDM DLQ 键，可选按域 prefix 过滤
     async fn list_mdm_dlq_keys(&self, prefix: Option<&str>) -> EventResult<Vec<String>> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let keys = match prefix {
             Some(p) => vec![format!("{}:{}", MDM_DLQ_KEY_PREFIX, p)],
             None => {
@@ -308,7 +308,7 @@ impl DeadLetterQueue {
         event_id: Uuid,
     ) -> EventResult<Option<(String, String, MdmDeadLetter)>> {
         let keys = self.list_mdm_dlq_keys(None).await?;
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         for key in keys {
             let count: i64 = redis::cmd("LLEN").arg(&key).query_async(&mut con).await?;
             if count == 0 {
@@ -339,7 +339,7 @@ impl DeadLetterQueue {
 
     pub async fn pop(&self, event_type: &str) -> EventResult<Option<DeadLetter>> {
         let dlq_key = format!("{}:{}", DLQ_KEY_PREFIX, event_type);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let result: Option<String> = redis::cmd("RPOP")
             .arg(&dlq_key)
             .query_async(&mut con)
@@ -358,7 +358,7 @@ impl DeadLetterQueue {
         clippy::cast_sign_loss
     )]
     pub async fn get_retry_count(&self, event_id: &uuid::Uuid) -> EventResult<usize> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let result: Option<i64> = redis::cmd("HGET")
             .arg(DLQ_RETRY_COUNT_KEY)
             .arg(event_id.to_string())
@@ -368,7 +368,7 @@ impl DeadLetterQueue {
     }
 
     pub async fn clear_retry_count(&self, event_id: &uuid::Uuid) -> EventResult<()> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let _: () = redis::cmd("HDEL")
             .arg(DLQ_RETRY_COUNT_KEY)
             .arg(event_id.to_string())
@@ -384,7 +384,7 @@ impl DeadLetterQueue {
     )]
     pub async fn size(&self, event_type: &str) -> EventResult<usize> {
         let dlq_key = format!("{}:{}", DLQ_KEY_PREFIX, event_type);
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let count: i64 = redis::cmd("LLEN")
             .arg(&dlq_key)
             .query_async(&mut con)
@@ -395,7 +395,7 @@ impl DeadLetterQueue {
     pub async fn start_retry_loop(&self) -> EventResult<()> {
         info!("启动死信队列重试循环");
         loop {
-            let mut con = crate::event::redis_conn(&self.redis_client).await?;
+            let mut con = self.redis_client.get_multiplexed_async_connection().await?;
             let all_keys: Vec<String> = redis::cmd("KEYS")
                 .arg(format!("{}:*", DLQ_KEY_PREFIX))
                 .query_async(&mut con)
@@ -453,7 +453,7 @@ impl DeadLetterQueue {
             return Err(EventError::ConfigError("page_size 不能为 0".to_string()));
         }
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let keys = self.list_dlq_keys(event_type).await?;
 
         // 收集所有死信条目并按 created_at 降序排序（最新在前）
@@ -503,7 +503,7 @@ impl DeadLetterQueue {
     /// V23.0: 获取死信详情
     pub async fn get_dead_letter(&self, event_id: Uuid) -> EventResult<Option<DeadLetter>> {
         let keys = self.list_dlq_keys(None).await?;
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         for key in &keys {
             let count: i64 = redis::cmd("LLEN").arg(key).query_async(&mut con).await?;
             if count == 0 {
@@ -579,7 +579,7 @@ impl DeadLetterQueue {
             )));
         };
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         self.republish_event_to_stream(&mut con, &dead_letter.event)
             .await?;
 
@@ -606,7 +606,7 @@ impl DeadLetterQueue {
     /// 重试指定事件类型（或全部）的所有死信，返回重试的事件数量。
     pub async fn retry_all_dead_letters(&self, event_type: Option<&str>) -> EventResult<usize> {
         let keys = self.list_dlq_keys(event_type).await?;
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let mut count = 0usize;
 
         for key in keys {
@@ -665,7 +665,7 @@ impl DeadLetterQueue {
             )));
         };
 
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let removed: i64 = redis::cmd("LREM")
             .arg(&key)
             .arg(1i64)
@@ -697,7 +697,7 @@ impl DeadLetterQueue {
         let Some((key, json, dead_letter)) = target else {
             return Ok(());
         };
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let _: i64 = redis::cmd("LREM")
             .arg(&key)
             .arg(1i64)
@@ -718,7 +718,7 @@ impl DeadLetterQueue {
     /// V23.0: 获取死信队列统计
     #[allow(clippy::indexing_slicing)]
     pub async fn get_stats(&self) -> EventResult<DeadLetterStats> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let keys = self.list_dlq_keys(None).await?;
 
         let mut by_event_type: HashMap<String, usize> = HashMap::new();
@@ -788,7 +788,7 @@ impl DeadLetterQueue {
 
     /// 列出所有 DLQ 键，可选按事件类型过滤
     async fn list_dlq_keys(&self, event_type: Option<&str>) -> EventResult<Vec<String>> {
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         let keys: Vec<String> = match event_type {
             Some(et) => vec![format!("{}:{}", DLQ_KEY_PREFIX, et)],
             None => {
@@ -817,7 +817,7 @@ impl DeadLetterQueue {
         event_id: Uuid,
     ) -> EventResult<Option<(String, String, DeadLetter)>> {
         let keys = self.list_dlq_keys(None).await?;
-        let mut con = crate::event::redis_conn(&self.redis_client).await?;
+        let mut con = self.redis_client.get_multiplexed_async_connection().await?;
         for key in keys {
             let count: i64 = redis::cmd("LLEN").arg(&key).query_async(&mut con).await?;
             if count == 0 {

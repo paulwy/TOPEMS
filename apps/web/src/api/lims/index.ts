@@ -111,6 +111,14 @@ export const limsApi = {
   listCalibrationRecords: instrumentApi.listCalibrationRecords,
 
   listMaintenanceByInstrument: maintenanceApi.listByInstrument,
+
+  listMaintenance: (params?: { instrument_id?: string; page?: number; page_size?: number }) => {
+    const qs = new URLSearchParams();
+    if (params?.instrument_id) qs.set('instrument_id', params.instrument_id);
+    qs.set('page', String(params?.page ?? 1));
+    qs.set('page_size', String(params?.page_size ?? 200));
+    return apiClient.lims.get(`/maintenance?${qs.toString()}`);
+  },
   createMaintenance: maintenanceApi.create,
   updateMaintenance: maintenanceApi.update,
   deleteMaintenance: maintenanceApi.delete,

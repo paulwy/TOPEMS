@@ -27,6 +27,7 @@ import { DetailPageTemplate } from '@/components/templates';
 import type { SectionConfig, TabConfig } from '@/components/templates/DetailPageTemplate';
 import { TMS_PATHS } from '@/module-configs/tms/config';
 import { useTranslation } from 'react-i18next';
+import { formatMoney } from '@/utils/format';
 
 interface TransportPlanItem {
   shipment_no: string;
@@ -121,7 +122,7 @@ export default function TransportPlanDetailPage() {
         <Grid size={{ xs: 12, md: 6 }}>
           <InfoField
             label={t('tms.transport_plan_detail_page.k27')}
-            value={`¥${plan.totalFreight.toLocaleString()}`}
+            value={formatMoney(plan.totalFreight)}
           />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
@@ -174,7 +175,7 @@ export default function TransportPlanDetailPage() {
                   status={item.status}
                 />
               </TableCell>
-              <TableCell>¥{item.freight.toLocaleString()}</TableCell>
+              <TableCell>{formatMoney(item.freight)}</TableCell>
             </TableRow>
           ))}
         </TableBody>

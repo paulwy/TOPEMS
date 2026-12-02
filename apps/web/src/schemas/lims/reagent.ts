@@ -115,14 +115,16 @@ export const reagentSchema: EntitySchema = {
       name: 'status',
       label: i18n.t('lims.reagent.k24'),
       type: 'select',
-      defaultValue: i18n.t('lims.reagent.k25'),
+      // value 必须是状态码，不能是 i18n 文案：否则提交「正常 / Normal」，
+      // 与 ck_qa_lab_reagents_status_sc（normal/low_stock/expired/disabled/depleted）对不上。
+      defaultValue: 'normal',
       options: {
         type: 'static',
         options: [
-          { value: i18n.t('lims.reagent.k26'), label: i18n.t('lims.reagent.k27') },
-          { value: i18n.t('lims.reagent.k28'), label: i18n.t('lims.reagent.k29') },
-          { value: i18n.t('lims.reagent.k30'), label: i18n.t('lims.reagent.k31') },
-          { value: i18n.t('lims.reagent.k32'), label: i18n.t('lims.reagent.k33') },
+          { value: 'normal', label: i18n.t('lims.reagent.k27') },
+          { value: 'low_stock', label: i18n.t('lims.reagent.k29') },
+          { value: 'expired', label: i18n.t('lims.reagent.k31') },
+          { value: 'disabled', label: i18n.t('lims.reagent.k33') },
         ],
       },
       listWidth: 100,

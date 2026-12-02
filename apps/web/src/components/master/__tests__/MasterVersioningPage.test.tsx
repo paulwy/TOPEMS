@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import MasterVersioningPage from '../MasterVersioningPage';
 
-vi.mock('@/api/master/versioning', () => ({
+vi.mock('@/api/master-data/versioning', () => ({
   versioningApi: {
     listHistory: vi.fn().mockResolvedValue({ data: { items: [], total: 0 } }),
     queryAuditLog: vi.fn().mockResolvedValue({ data: { items: [], total: 0 } }),

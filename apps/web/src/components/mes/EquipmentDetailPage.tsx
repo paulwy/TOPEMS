@@ -16,6 +16,7 @@ import { PageContainer } from '@/components/common';
 import { MES_PATHS } from '@/module-configs/mes/config';
 import i18n from '@/i18n';
 import { getChipStatusColor as getStatusColor } from '@/utils/status';
+import { formatMoney } from '@/utils/format';
 
 const EquipmentDetailPage: React.FC = () => {
   const theme = useTheme();
@@ -99,13 +100,6 @@ const EquipmentDetailPage: React.FC = () => {
   const formatDate = (date: string | null | undefined) => {
     if (!date) return '-';
     return new Date(date).toLocaleDateString('zh-CN');
-  };
-  const formatCurrency = (amount: number | undefined) => {
-    if (!amount) return '-';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-    }).format(amount);
   };
   const basicInfoContent = useMemo(() => {
     if (!equipment) return null;
@@ -235,7 +229,7 @@ const EquipmentDetailPage: React.FC = () => {
           <InputLabel sx={{ fontSize: 12, color: 'text.secondary' }}>
             {i18n.t('mes.equipment_detail_page.field_purchase_amount')}
           </InputLabel>
-          <Typography sx={{ mt: 0.5 }}>{formatCurrency(equipment.value)}</Typography>
+          <Typography sx={{ mt: 0.5 }}>{formatMoney(equipment.value)}</Typography>
         </Box>
       </Box>
     );

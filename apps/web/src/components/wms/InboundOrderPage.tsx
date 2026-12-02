@@ -33,7 +33,8 @@ const inboundOrderCrudApi = createListPageCrudApi<Record<string, unknown>>(
 const InboundOrderPage: React.FC = () => {
   // 批 14：改为无 Provider 依赖判定（无权限信息时放行）
   const checkPermission = useOptionalPermission();
-  const canCreate = checkPermission('wms:inbound_order:write');
+  // 后端 create_inbound_order 校验 wms:write（InboundWrite → PermissionAction::Write）。
+  const canCreate = checkPermission('wms:write');
   const columns = React.useMemo(
     () =>
       getColumns<Record<string, unknown>>(

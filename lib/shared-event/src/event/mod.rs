@@ -44,30 +44,31 @@ pub use event_types::{
     GisGeofenceTriggeredPayload, GisLocationTrackedPayload, HrmDepartmentCreatedPayload,
     HrmDepartmentDeletedPayload, HrmDepartmentUpdatedPayload, HrmEmployeeCreatedPayload,
     HrmEmployeeUpdatedPayload, HrmPayrollPostedPayload, HrmPayrollVoucherEntryPayload,
-    IamUserPreferencesUpdatedPayload, InboundOrderRequestedPayload, InventoryUpdatedPayload,
-    LimsInspectionAbnormalDetectedPayload, LimsInspectionResultSubmittedPayload,
-    LimsReagentAlertPayload, LimsRecordCompletedPayload, LimsSampleRegisteredPayload,
-    MaterialConsumedPayload, MesWorkReportSubmittedPayload, OpportunityWonPayload,
-    PaymentMadePayload, PaymentReceivedPayload, PdmBomCreatedPayload, PdmBomUpdatedPayload,
-    PdmDocumentReleasedPayload, PdmMaterialCreatedPayload, PdmMaterialUpdatedPayload,
-    PermissionChangedPayload, PermissionMetadataChangedPayload, PmProjectCompletedPayload,
-    PmProjectCreatedPayload, PmProjectSettledPayload, PmProjectStatusChangedPayload,
-    PmProjectUpdatedPayload, PmTaskCreatedPayload, PmTaskDeletedPayload, PmTaskUpdatedPayload,
-    PortalMenuUpdatedPayload, PortalNotificationPublishedPayload, PositionCreatedPayload,
-    PositionDeletedPayload, PositionUpdatedPayload, ProductionOrderCreatedPayload,
-    PurchaseOrderApprovedPayload, PurchaseOrderCreatedPayload, QmsCorrectiveActionCreatedPayload,
-    QmsInspectionCompletedPayload, QmsQualityIssueCreatedPayload, QualityIssueResolvedPayload,
-    RdCodeCommitPayload, RdProjectCreatedPayload, RdReleaseCreatedPayload,
-    RdRequirementCreatedPayload, ReconciliationApprovedPayload, ReconciliationCreatedPayload,
-    ReconciliationUpdatedPayload, ReturnCompletedPayload, ReturnProcessedPayload,
-    SalesOrderApprovedPayload, SalesOrderCreatedPayload, ScmDemandForecastGeneratedPayload,
-    ScmPurchasePlanCreatedPayload, ScmShipmentReceivedPayload, ScmSupplierEvaluatedPayload,
-    SearchableEntityChangedPayload, SettlementApprovedPayload, SettlementCreatedPayload,
-    SettlementRejectedPayload, ShippingOrderRequestedPayload, SrmBidSubmittedPayload,
-    SrmRfqCreatedPayload, SrmSupplierApprovedPayload, SrmSupplierCreatedPayload,
-    SrmSupplierRegisteredPayload, SrmSupplierStatusChangedPayload, SrmSupplierUpdatedPayload,
-    StockAdjustedPayload, StockInboundPayload, StockOutboundPayload, StockTakeCompletedPayload,
-    StockTransferredPayload, SupplierDataSyncRequestedPayload, WmsInventoryItemReceivedPayload,
+    IamUserPreferencesUpdatedPayload, ImMessageEventPayload, InboundOrderRequestedPayload,
+    InventoryUpdatedPayload, LimsInspectionAbnormalDetectedPayload,
+    LimsInspectionResultSubmittedPayload, LimsReagentAlertPayload, LimsRecordCompletedPayload,
+    LimsSampleRegisteredPayload, MaterialConsumedPayload, MesWorkReportSubmittedPayload,
+    OpportunityWonPayload, PaymentMadePayload, PaymentReceivedPayload, PdmBomCreatedPayload,
+    PdmBomUpdatedPayload, PdmDocumentReleasedPayload, PdmMaterialCreatedPayload,
+    PdmMaterialUpdatedPayload, PermissionChangedPayload, PermissionMetadataChangedPayload,
+    PmProjectCompletedPayload, PmProjectCreatedPayload, PmProjectSettledPayload,
+    PmProjectStatusChangedPayload, PmProjectUpdatedPayload, PmTaskCreatedPayload,
+    PmTaskDeletedPayload, PmTaskUpdatedPayload, PortalMenuUpdatedPayload,
+    PortalNotificationPublishedPayload, PositionCreatedPayload, PositionDeletedPayload,
+    PositionUpdatedPayload, ProductionOrderCreatedPayload, PurchaseOrderApprovedPayload,
+    PurchaseOrderCreatedPayload, QmsCorrectiveActionCreatedPayload, QmsInspectionCompletedPayload,
+    QmsQualityIssueCreatedPayload, QualityIssueResolvedPayload, RdCodeCommitPayload,
+    RdProjectCreatedPayload, RdReleaseCreatedPayload, RdRequirementCreatedPayload,
+    ReconciliationApprovedPayload, ReconciliationCreatedPayload, ReconciliationUpdatedPayload,
+    ReturnCompletedPayload, ReturnProcessedPayload, SalesOrderApprovedPayload,
+    SalesOrderCreatedPayload, ScmDemandForecastGeneratedPayload, ScmPurchasePlanCreatedPayload,
+    ScmShipmentReceivedPayload, ScmSupplierEvaluatedPayload, SearchableEntityChangedPayload,
+    SettlementApprovedPayload, SettlementCreatedPayload, SettlementRejectedPayload,
+    ShippingOrderRequestedPayload, SrmBidSubmittedPayload, SrmRfqCreatedPayload,
+    SrmSupplierApprovedPayload, SrmSupplierCreatedPayload, SrmSupplierRegisteredPayload,
+    SrmSupplierStatusChangedPayload, SrmSupplierUpdatedPayload, StockAdjustedPayload,
+    StockInboundPayload, StockOutboundPayload, StockTakeCompletedPayload, StockTransferredPayload,
+    SupplierDataSyncRequestedPayload, WmsInventoryItemReceivedPayload,
     WmsInventoryItemShippedPayload, WmsInventoryLowStockPayload,
     WmsWarehouseTransferCompletedPayload, WorkOrderCompletedPayload, WorkflowApprovedPayload,
     WorkflowRejectedPayload, WorkflowStartedPayload,
@@ -92,19 +93,3 @@ pub use tenant_context::{
 pub use versioning::{
     EventVersion, EventVersionEntry, EventVersionRegistry, EventVersionRegistryStats,
 };
-
-/// 统一 Redis 异步连接（非订阅阻塞读场景）。
-///
-/// redis 1.8 默认 `DEFAULT_RESPONSE_TIMEOUT = 500ms`：开发机负载高（多服务 +
-/// 并行编译、内存吃紧时）单次 PING/XADD 常常超过 500ms，会被判成 `timed out`，
-/// 表现为「commit 后发布 SearchableEntityChanged 失败 → 入重试队列 → 重连也超时
-/// → 丢弃事件」，投影因此漏数据。这里统一放宽到 10s，只影响"过慢"判定，
-/// 不改变命令语义。
-pub(crate) async fn redis_conn(
-    client: &redis::Client,
-) -> redis::RedisResult<redis::aio::MultiplexedConnection> {
-    let cfg = redis::AsyncConnectionConfig::new()
-        .set_response_timeout(Some(std::time::Duration::from_secs(10)))
-        .set_connection_timeout(Some(std::time::Duration::from_secs(10)));
-    client.get_multiplexed_async_connection_with_config(&cfg).await
-}

@@ -368,6 +368,19 @@ pub async fn update_faq(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["portal:faq:write"])),
+    path = "/help/faqs/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "Faq"
+)]
 pub async fn delete_faq(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

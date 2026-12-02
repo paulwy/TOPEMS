@@ -79,6 +79,8 @@ const BRIDGE_STREAM_EVENT_TYPES: &[topems_shared_event::event::EventType] = &[
     // 权限变更
     topems_shared_event::event::EventType::PermissionChanged,
     topems_shared_event::event::EventType::PermissionMetadataChanged,
+    // IM 即时消息（D3/W4-IM）：按房间频道扇出
+    topems_shared_event::event::EventType::ImMessageEvent,
 ];
 
 /// 告警帧 `data` 字段白名单（新增字段必须显式加白，禁止整包透传）
@@ -96,6 +98,17 @@ const ALERT_DATA_KEYS: &[&str] = &[
 
 /// 通知帧 `data` 白名单（不含 target_users / tenant_id）
 const NOTIFICATION_DATA_KEYS: &[&str] = &["notification_id", "link_url"];
+
+/// IM 消息帧 `data` 白名单（不透传 tenant_id / reader_id 等内部字段）
+const IM_MESSAGE_DATA_KEYS: &[&str] = &[
+    "op",
+    "room_id",
+    "sender_id",
+    "sender_name",
+    "content",
+    "message_type",
+    "created_at",
+];
 
 /// 权限变更帧白名单
 const PERMISSION_CHANGED_KEYS: &[&str] =
@@ -135,6 +148,31 @@ fn pick(src: &Value, keys: &[&str]) -> Value {
         }
     }
     Value::Object(map)
+}
+
+/// 构造 IM 出站帧 payload。
+///
+/// 返回 `(tenant, room_id, frame_payload)`；缺租户 / 合法 `room_id` 缺失返回 `None`
+/// （拒收，不广播）。帧字段走白名单，不透传 `tenant_id` / `reader_id` 等内部字段。
+fn build_im_message_frame(event_payload: &Value) -> Option<(Uuid, Uuid, Value)> {
+    let tenant = event_tenant(event_payload)?;
+    let room_id = event_payload
+        .get("room_id")
+        .and_then(|v| v.as_str())
+        .and_then(|s| Uuid::parse_str(s).ok())?;
+    let message_id = event_payload
+        .get("message_id")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default();
+
+    let mut data = match pick(event_payload, IM_MESSAGE_DATA_KEYS) {
+        Value::Object(map) => map,
+        _ => serde_json::Map::new(),
+    };
+    data.insert("id".to_string(), json!(message_id));
+    data.insert("is_pinned".to_string(), json!(false));
+
+    Some((tenant, room_id, Value::Object(data)))
 }
 
 impl WsEventBridge {
@@ -429,6 +467,25 @@ impl WsEventBridge {
                 info!(tenant = %tenant, "权限变更事件已广播到租户 permissions 频道");
             }
 
+            // ---------- 租户事件：IM 即时消息（按房间频道扇出） ----------
+            "ImMessageEvent" => {
+                let Some((tenant, room_id, frame_payload)) = build_im_message_frame(&event_payload)
+                else {
+                    return Err(TopemsError::ValidationFailed(
+                        "ImMessageEvent 缺少租户或合法 room_id，拒绝广播".to_string(),
+                    ));
+                };
+                let msg = axum::extract::ws::Message::Text(
+                    json!({ "type": "im_message", "payload": frame_payload })
+                        .to_string()
+                        .into(),
+                );
+                ws_state
+                    .broadcast_to_tenant_channel(tenant, &format!("im:room:{room_id}"), msg)
+                    .await;
+                info!(tenant = %tenant, room = %room_id, "IM 消息事件已广播到房间频道");
+            }
+
             // ---------- 平台级事件（无租户业务数据，仅系统配置） ----------
             "PermissionMetadataChanged" | "PortalMenuUpdated" | "PortalPageCreated" => {
                 let msg = axum::extract::ws::Message::Text(
@@ -483,7 +540,7 @@ pub fn spawn_event_bridge(
 
 #[cfg(test)]
 mod tests {
-    use super::WsEventBridgeConfig;
+    use super::*;
 
     #[test]
     fn consumer_group_can_be_set_per_deployment() {
@@ -492,5 +549,51 @@ mod tests {
             config.consumer_group.as_deref(),
             Some("topems-server-ws-bridge")
         );
+    }
+
+    #[test]
+    fn im_frame_rejects_missing_or_nil_tenant() {
+        let payload = json!({
+            "room_id": Uuid::new_v4().to_string(),
+            "message_id": Uuid::new_v4().to_string(),
+            "op": "sent",
+        });
+        assert!(build_im_message_frame(&payload).is_none());
+    }
+
+    #[test]
+    fn im_frame_whitelists_fields_and_hides_internal() {
+        let tenant = Uuid::new_v4();
+        let room = Uuid::new_v4();
+        let message = Uuid::new_v4();
+        let reader = Uuid::new_v4();
+        let payload = json!({
+            "tenant_id": tenant.to_string(),
+            "op": "sent",
+            "room_id": room.to_string(),
+            "message_id": message.to_string(),
+            "sender_id": Uuid::new_v4().to_string(),
+            "sender_name": "Alice",
+            "content": "hi",
+            "message_type": "text",
+            "created_at": "2026-12-02T00:00:00Z",
+            "reader_id": reader.to_string(),
+        });
+        let Some((t, r, frame)) = build_im_message_frame(&payload) else {
+            panic!("expected im frame");
+        };
+        assert_eq!(t, tenant);
+        assert_eq!(r, room);
+        let Some(obj) = frame.as_object() else {
+            panic!("frame payload object");
+        };
+        let Some(id) = obj["id"].as_str() else {
+            panic!("frame id missing");
+        };
+        assert_eq!(id, message.to_string());
+        assert!(obj.contains_key("op"));
+        assert!(!obj.contains_key("tenant_id"));
+        assert!(!obj.contains_key("reader_id"));
+        assert_eq!(obj["is_pinned"], json!(false));
     }
 }

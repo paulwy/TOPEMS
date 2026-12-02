@@ -73,6 +73,9 @@ pub struct ExtractEntitiesRequest {
 pub struct ApiResponse<T: Serialize> {
     /// 是否成功
     pub success: bool,
+    /// 业务码：Registry 的状态码归一层只认 success=false 且 code ∈ 4xx/5xx，
+    /// 缺 code 时失败会一直以 HTTP 200 返回（与 finance::accounting_subjects 同一问题）。
+    pub code: u16,
     /// 数据
     pub data: Option<T>,
     /// 错误信息
@@ -83,6 +86,7 @@ impl<T: Serialize> ApiResponse<T> {
     pub fn ok(data: T) -> Self {
         Self {
             success: true,
+            code: 200,
             data: Some(data),
             error: None,
         }
@@ -91,8 +95,30 @@ impl<T: Serialize> ApiResponse<T> {
     pub fn error(message: &str) -> Self {
         Self {
             success: false,
+            code: 400,
             data: None,
             error: Some(message.to_string()),
+        }
+    }
+
+    pub fn bad_request(message: &str) -> Self {
+        Self {
+            code: 400,
+            ..Self::error(message)
+        }
+    }
+
+    pub fn not_found(message: &str) -> Self {
+        Self {
+            code: 404,
+            ..Self::error(message)
+        }
+    }
+
+    pub fn server_error(message: &str) -> Self {
+        Self {
+            code: 500,
+            ..Self::error(message)
         }
     }
 }
@@ -169,6 +195,13 @@ pub async fn get_entity(
 }
 
 /// 删除实体
+#[utoipa::path(
+    security(("BearerAuth" = ["ai:write"])),
+    delete,
+    path = "/api/ai/dsh/kg/entities/{entity_id}",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn delete_entity(
     State(state): State<AppState>,
     Path(entity_id): Path<String>,
@@ -188,6 +221,13 @@ pub async fn delete_entity(
 }
 
 /// 列出所有实体
+#[utoipa::path(
+    security(("BearerAuth" = ["ai:read"])),
+    get,
+    path = "/api/ai/dsh/kg/entities",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_entities(
     State(state): State<AppState>,
 ) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Entity>>> {
@@ -258,6 +298,13 @@ pub async fn add_relation(
 }
 
 /// 列出所有关系
+#[utoipa::path(
+    security(("BearerAuth" = ["ai:read"])),
+    get,
+    path = "/api/ai/dsh/kg/relations",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn list_relations(
     State(state): State<AppState>,
 ) -> Json<ApiResponse<Vec<crate::dsh::knowledge_graph::Relation>>> {
@@ -394,6 +441,13 @@ pub async fn get_graph_stats(
 }
 
 /// 从文本中提取实体和关系
+#[utoipa::path(
+    security(("BearerAuth" = ["ai:write"])),
+    post,
+    path = "/api/ai/dsh/kg/extract",
+    tag = "Filled",
+    responses((status = 200, description = "ok")),
+)]
 pub async fn extract_entities(
     State(state): State<AppState>,
     Json(req): Json<ExtractEntitiesRequest>,

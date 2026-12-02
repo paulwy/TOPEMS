@@ -19,6 +19,7 @@ import {
 import i18n from '@/i18n';
 import FormField from './FormField';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
+import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import { enUS, zhCN } from '@mui/x-date-pickers/locales';
@@ -94,11 +95,14 @@ export interface FormFieldConfig<T extends Record<string, unknown> = Record<stri
     | 'radio'
     | 'date'
     | 'datetime'
+    | 'time'
     | 'file'
     | 'switch';
   placeholder?: string;
   required?: boolean | ((values: T) => boolean);
   disabled?: FieldDisabled<T>;
+  /** date 字段提交格式：默认 YYYY-MM-DD；iso-datetime 用于 chrono DateTime<Utc> */
+  valueFormat?: 'date' | 'iso-datetime';
   visible?: FieldVisibility<T>;
   defaultValue?: unknown;
   options?: { value: string | number; label: string }[];
@@ -175,6 +179,10 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
     });
     return initial as T;
   });
+
+  // 与 values 同步的最新值（供同步回调使用，避免异步闭包读到旧快照）
+  const valuesRef = React.useRef<T>(values);
+  valuesRef.current = values;
 
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   // A-09：内部再兜一层提交锁。父级未传 isSubmitting 时（老调用方），
@@ -293,33 +301,32 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
 
   const handleChange = useCallback(
     (name: string, value: unknown) => {
-      setValues((prev) => {
-        const newValues = { ...prev, [name]: value } as T;
+      // 用 ref 取当前值，避免 setTimeout 里闭包拿到过期 values：
+      // 向导/受控父级下连续改两个字段（如输入文本后立即勾选）时，
+      // 异步回调会互相覆盖，导致父级 values 丢字段、下一步校验误报"请填写"。
+      const currentValues = { ...valuesRef.current, [name]: value } as T;
+      valuesRef.current = currentValues;
 
-        fields.forEach((field) => {
-          if (field.dependsOn?.includes(name)) {
-            const fieldErrors = validateField(
-              field,
-              newValues[field.name as keyof T] as unknown,
-              newValues
-            );
-            setErrors((e) => ({ ...e, [field.name]: fieldErrors }));
-          }
-        });
+      setValues(currentValues);
 
-        return newValues;
+      fields.forEach((field) => {
+        if (field.dependsOn?.includes(name)) {
+          const fieldErrors = validateField(
+            field,
+            currentValues[field.name as keyof T] as unknown,
+            currentValues
+          );
+          setErrors((e) => ({ ...e, [field.name]: fieldErrors }));
+        }
       });
 
       setErrors((prev) => ({ ...prev, [name]: '' }));
 
-      setTimeout(() => {
-        const currentValues = { ...values, [name]: value } as T;
-        const field = fields.find((f) => f.name === name);
-        field?.onChange?.(name, value, currentValues);
-        onFieldChange?.(name, value, currentValues);
-      }, 0);
+      const field = fields.find((f) => f.name === name);
+      field?.onChange?.(name, value, currentValues);
+      onFieldChange?.(name, value, currentValues);
     },
-    [fields, validateField, values, onFieldChange]
+    [fields, validateField, onFieldChange]
   );
 
   const handleAsyncOptionsSearch = useCallback(
@@ -332,6 +339,20 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
     },
     [fields]
   );
+
+  // T47：编辑已有数据时，autocomplete + optionsAsync 此前只在用户输入后才拉选项，
+  // 而 Autocomplete 的 value 需要 options 里能匹配到同一个 value 才会显示名称，
+  // 结果编辑表单里已选中的供应商显示为空。这里在挂载时对「已有值但选项未加载」
+  // 的异步字段补拉一次空搜索，保证回显既有名称。
+  React.useEffect(() => {
+    fields.forEach((field) => {
+      if (!field.optionsAsync) return;
+      const current = (initialValues as Record<string, unknown>)[field.name];
+      if (current === undefined || current === null || current === '') return;
+      void handleAsyncOptionsSearch(field.name, '');
+    });
+    // 仅需要在首次挂载时预载一次
+  }, []);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -462,7 +483,12 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               required={isRequired}
               disabled={isDisabled}
               value={value}
-              onChange={(e) => handleChange(field.name, e.target.value)}
+              onChange={(e) => {
+                // F-36：中文输入法拼写阶段（isComposing）不要联动校验/联动重置，
+                // 否则拼音中间态会触发受控重渲染，导致输入框失焦丢字。
+                if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+                handleChange(field.name, e.target.value);
+              }}
               error={!!error}
               helperText={error}
               fullWidth
@@ -476,6 +502,8 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               name={field.name}
               label={field.label}
               type='number'
+              // F-22：不指定 step 时浏览器按 step=1 校验，填 1.5 会命中 stepMismatch
+              htmlInputProps={{ step: 'any' }}
               placeholder={field.placeholder}
               required={isRequired}
               disabled={isDisabled}
@@ -502,7 +530,10 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
               required={isRequired}
               disabled={isDisabled}
               value={value}
-              onChange={(e) => handleChange(field.name, e.target.value)}
+              onChange={(e) => {
+                if ((e.nativeEvent as unknown as { isComposing?: boolean }).isComposing) return;
+                handleChange(field.name, e.target.value);
+              }}
               error={!!error}
               helperText={error}
               fullWidth
@@ -528,6 +559,11 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
                 label={field.label}
                 onChange={(e) => handleChange(field.name, e.target.value)}
                 displayEmpty
+                // F-36：下拉菜单统一走 Portal 并抬到 Modal 之上，
+                // 避免在 Dialog/Drawer 里被遮罩压住（此前常见“点不开/看不见选项”）。
+                MenuProps={{
+                  sx: { zIndex: (theme) => theme.zIndex.modal + 2 },
+                }}
               >
                 {!isRequired && <MenuItem value=''>{i18n.t('shared.form_builder.k2')}</MenuItem>}
                 {(field.options || []).map((opt) => (
@@ -667,7 +703,42 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
                 label={field.label}
                 value={value ? dayjs(value as string) : null}
                 onChange={(newValue: dayjs.Dayjs | null) =>
-                  handleChange(field.name, newValue?.toISOString())
+                  handleChange(
+                    field.name,
+                    newValue?.format(
+                      field.valueFormat === 'iso-datetime' ? 'YYYY-MM-DDTHH:mm:ssZ' : 'YYYY-MM-DD'
+                    )
+                  )
+                }
+                disabled={isDisabled}
+                slotProps={{
+                  textField: {
+                    size: 'small',
+                    fullWidth: true,
+                    required: isRequired,
+                    error: !!error,
+                    helperText: error,
+                  },
+                }}
+              />
+            </LocalizationProvider>
+          );
+        case 'time':
+          return (
+            <LocalizationProvider
+              key={field.name}
+              dateAdapter={AdapterDayjs}
+              localeText={
+                (i18n.language === 'en' ? enUS : zhCN).components.MuiLocalizationProvider
+                  .defaultProps.localeText
+              }
+            >
+              <TimePicker
+                label={field.label}
+                // 后端是 NaiveTime，只接受 HH:mm:ss，不能带日期
+                value={value ? dayjs(`2000-01-01T${String(value)}`) : null}
+                onChange={(newValue: dayjs.Dayjs | null) =>
+                  handleChange(field.name, newValue ? newValue.format('HH:mm:ss') : undefined)
                 }
                 disabled={isDisabled}
                 slotProps={{
@@ -696,7 +767,12 @@ export default function FormBuilder<T extends Record<string, unknown> = Record<s
                 label={field.label}
                 value={value ? dayjs(value as string) : null}
                 onChange={(newValue: dayjs.Dayjs | null) =>
-                  handleChange(field.name, newValue?.toISOString())
+                  handleChange(
+                    field.name,
+                    newValue?.format(
+                      field.valueFormat === 'iso-datetime' ? 'YYYY-MM-DDTHH:mm:ssZ' : 'YYYY-MM-DD'
+                    )
+                  )
                 }
                 disabled={isDisabled}
                 slotProps={{

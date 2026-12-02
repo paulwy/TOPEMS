@@ -87,15 +87,35 @@ export class NavigationRegistryV2 {
     return Array.from(this.modules.values()).sort((a, b) => (a.order || 0) - (b.order || 0));
   }
 
-  private getModuleFirstPath(module: ModuleNavConfig): string {
-    const firstNavItem = module.navItems.find((item) => item.path && item.showInSidebar !== false);
-    return firstNavItem?.path || module.path;
+  /**
+   * F-14：模块级 permission 只作为“总开关”的上限，不当成唯一判据。
+   * 若模块门禁权限缺失但至少有一个子菜单可访问，模块仍需展示（否则整组菜单空白，
+   * 用户只看到“少了两个模块”却没有任何提示）。只有子菜单也全不可访问时才整组隐藏。
+   */
+  private isModuleVisible(
+    module: ModuleNavConfig,
+    hasPermission?: (perm: string) => boolean
+  ): boolean {
+    if (!hasPermission) return true;
+    if (!module.permission || hasPermission(module.permission)) return true;
+    return module.navItems.some((item) => !item.permission || hasPermission(item.permission));
+  }
+
+  private getModuleFirstPath(
+    module: ModuleNavConfig,
+    hasPermission?: (perm: string) => boolean
+  ): string {
+    const candidates = module.navItems.filter((item) => item.path && item.showInSidebar !== false);
+    const permitted = hasPermission
+      ? candidates.find((item) => !item.permission || hasPermission(item.permission))
+      : undefined;
+    return permitted?.path || candidates[0]?.path || module.path;
   }
 
   getTopNavItems(hasPermission?: (perm: string) => boolean): NavItem[] {
     const items: NavItem[] = [];
     this.modules.forEach((module) => {
-      if (module.permission && hasPermission && !hasPermission(module.permission)) {
+      if (!this.isModuleVisible(module, hasPermission)) {
         return;
       }
       const resolvedName = module.nameKey ? i18n.t(module.nameKey) : module.name;
@@ -104,7 +124,7 @@ export class NavigationRegistryV2 {
         label: resolvedName,
         labelKey: module.nameKey,
         icon: module.icon,
-        path: this.getModuleFirstPath(module),
+        path: this.getModuleFirstPath(module, hasPermission),
         permission: module.permission,
         order: module.order,
         moduleCode: module.code,
@@ -119,11 +139,14 @@ export class NavigationRegistryV2 {
 
   getModuleCards(hasPermission?: (perm: string) => boolean): ModuleCardConfig[] {
     return this.getAllModules()
-      .filter((m) => !m.permission || !hasPermission || hasPermission(m.permission))
-      .map((m) => this.toModuleCard(m));
+      .filter((m) => this.isModuleVisible(m, hasPermission))
+      .map((m) => this.toModuleCard(m, hasPermission));
   }
 
-  private toModuleCard(module: ModuleNavConfig): ModuleCardConfig {
+  private toModuleCard(
+    module: ModuleNavConfig,
+    hasPermission?: (perm: string) => boolean
+  ): ModuleCardConfig {
     const resolvedName = module.nameKey ? i18n.t(module.nameKey) : module.name;
     const resolvedDescription =
       module.description && module.description.includes('.')
@@ -134,7 +157,7 @@ export class NavigationRegistryV2 {
       name: resolvedName,
       nameKey: module.nameKey,
       icon: module.icon,
-      path: this.getModuleFirstPath(module),
+      path: this.getModuleFirstPath(module, hasPermission),
       permission: module.permission,
       status: module.status || 'online',
       source: module.source,

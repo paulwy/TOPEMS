@@ -48,9 +48,7 @@ vi.mock('@/components/GlobalSearchBar/utils', () => ({
   getAvailableModules: vi.fn().mockReturnValue([]),
   getAvailableTypes: vi.fn().mockReturnValue([]),
   getAvailableServices: vi.fn(() => []),
-  // useGlobalSearch 通过 resolveResultPath 归一落点（订单历史路径映射到 Web 真实页面），
-  // mock 必须提供同名导出，否则 navigate 时抛 “No export is defined on the mock”。
-  resolveResultPath: vi.fn((result: { path?: string; url?: string }) => result.path || result.url || '/'),
+  resolveResultPath: vi.fn((r: { path?: string; url?: string }) => r.path || r.url || '/'),
 }));
 
 describe('useGlobalSearch', () => {

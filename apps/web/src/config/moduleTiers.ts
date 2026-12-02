@@ -16,7 +16,7 @@
 
 export type ModuleTier = 'basic' | 'standard' | 'enterprise';
 
-/** 域 → tier 的权威映射（36 个业务域全覆盖，新增域必须先登记此处） */
+/** 域 → tier 的权威映射（35 个业务域全覆盖，新增域必须先登记此处） */
 export const DOMAIN_TIER_MAP: Readonly<Record<string, ModuleTier>> = {
   // ---- basic：平台基座 + 核心业务域 ----
   admin: 'basic',
@@ -57,11 +57,10 @@ export const DOMAIN_TIER_MAP: Readonly<Record<string, ModuleTier>> = {
   integration: 'enterprise',
   automation: 'enterprise',
   rd: 'enterprise',
-  registry: 'enterprise',
   ticket: 'enterprise',
 };
 
-/** 全部业务域 code（36） */
+/** 全部业务域 code（35） */
 export const ALL_DOMAINS: string[] = Object.keys(DOMAIN_TIER_MAP);
 
 /** 取某域 tier；未登记的域返回 null（调用方按"放行"处理，不误隐藏） */

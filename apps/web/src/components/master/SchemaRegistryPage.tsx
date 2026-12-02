@@ -34,7 +34,7 @@ import {
   schemaRegistryApi,
   type SchemaDefinition,
   type DynamicDataRecord,
-} from '@/api/master/schemaRegistry';
+} from '@/api/master-data/schemaRegistry';
 import i18n from '@/i18n';
 
 const t = (key: string): string => i18n.t(`master.schema_registry.${key}`);

@@ -1,5 +1,6 @@
 use crate::AppState;
 use axum::http::StatusCode;
+use axum::response::IntoResponse;
 use axum::Extension;
 use axum::{
     extract::{Path, Query, State},
@@ -38,12 +39,39 @@ pub async fn list_users(
     Extension(claims): Extension<Claims>,
     Query(params): Query<ListUsersParams>,
     headers: axum::http::HeaderMap,
-) -> Json<serde_json::Value> {
+) -> axum::response::Response {
     tracing::info!("IAM user list_users called");
 
+    // 分页参数必须显式校验：此前 page=-1 / page_size=-5 会把负值直接拼进
+    // LIMIT/OFFSET，PG 报错后以 500 + 原始数据库错误文本返回（既泄漏实现细节，
+    // 又把参数问题伪装成服务端故障）。page_size 还必须有上限，否则 page_size=100000
+    // 等于允许一次拉全表。
     let page = params.page.unwrap_or(1);
     let page_size = params.page_size.unwrap_or(20);
+    if page < 1 || page_size < 1 {
+        return topems_shared_core::response::error_response(
+            400,
+            "参数错误：page 与 page_size 必须为正整数",
+        );
+    }
+    const MAX_PAGE_SIZE: i64 = 200;
+    let page_size = page_size.min(MAX_PAGE_SIZE);
     let offset = (page - 1) * page_size;
+    // 前端搜索框传 search，此前该参数既不在 ListUsersParams 里也没进 SQL，被静默丢弃
+    // （表现为「输入关键字仍然是全量用户」）。这里统一按用户名/邮箱/姓名模糊匹配。
+    let search = params
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            format!(
+                "%{}%",
+                s.replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_")
+            )
+        });
     let tenant_id = claims
         .tenant_id
         .as_deref()
@@ -54,31 +82,32 @@ pub async fn list_users(
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
-        return Json(topems_shared_core::response::error_value(
-            500,
-            "数据库事务上下文缺失",
-        ));
+        return topems_shared_core::response::error_response(500, "数据库事务上下文缺失");
     };
     let mut scope = match state.db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
             tracing::error!("Failed to open tenant read scope: {}", e);
-            return Json(topems_shared_core::response::error_value(
+            return topems_shared_core::response::error_response(
                 500,
                 "获取用户列表失败：缺少租户上下文",
-            ));
+            );
         }
     };
 
     let total_result = if claims.is_superuser {
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM iam.users WHERE deleted_at IS NULL")
-            .fetch_one(&mut scope)
-            .await
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM iam.users WHERE deleted_at IS NULL AND ($1::text IS NULL OR username ILIKE $1 OR email ILIKE $1 OR full_name ILIKE $1 OR full_name_en ILIKE $1)",
+        )
+        .bind(&search)
+        .fetch_one(&mut scope)
+        .await
     } else {
         sqlx::query_scalar::<_, i64>(
-            "SELECT COUNT(*) FROM iam.users u WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM public.core_tenant_users tu WHERE tu.user_id = u.id AND tu.tenant_id = $1::uuid AND tu.status = 'active' AND tu.deleted_at IS NULL))",
+            "SELECT COUNT(*) FROM iam.users u WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM public.core_tenant_users tu WHERE tu.user_id = u.id AND tu.tenant_id = $1::uuid AND tu.status = 'active' AND tu.deleted_at IS NULL)) AND ($2::text IS NULL OR u.username ILIKE $2 OR u.email ILIKE $2 OR u.full_name ILIKE $2 OR u.full_name_en ILIKE $2)",
         )
         .bind(tenant_id.unwrap_or_else(Uuid::nil))
+        .bind(&search)
         .fetch_one(&mut scope)
         .await
     };
@@ -87,30 +116,32 @@ pub async fn list_users(
         Ok(t) => t,
         Err(e) => {
             tracing::error!("Failed to count users: {}", e);
-            return Json(topems_shared_core::response::error_value(
+            return topems_shared_core::response::error_response(
                 500,
-                &format!("获取用户总数失败: {}", e),
-            ));
+                "获取用户列表失败，请稍后重试",
+            );
         }
     };
 
     let result = if claims.is_superuser {
         sqlx::query_as::<_, UserRow>(
-            "SELECT id, username, email, CASE WHEN $3 = 'en' THEN COALESCE(full_name_en, full_name) ELSE full_name END AS full_name, status, is_superuser, created_at FROM iam.users WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2",
+            "SELECT id, username, email, CASE WHEN $3 = 'en' THEN COALESCE(full_name_en, full_name) ELSE full_name END AS full_name, status, is_superuser, created_at FROM iam.users WHERE deleted_at IS NULL AND ($4::text IS NULL OR username ILIKE $4 OR email ILIKE $4 OR full_name ILIKE $4 OR full_name_en ILIKE $4) ORDER BY created_at DESC LIMIT $1 OFFSET $2",
         )
         .bind(page_size)
         .bind(offset)
         .bind(topems_shared_core::locale::Locale::from_headers(&headers).as_sql())
+        .bind(&search)
         .fetch_all(&mut scope)
         .await
     } else {
         sqlx::query_as::<_, UserRow>(
-            "SELECT id, username, email, CASE WHEN $4 = 'en' THEN COALESCE(full_name_en, full_name) ELSE full_name END AS full_name, status, is_superuser, created_at FROM iam.users u WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM public.core_tenant_users tu WHERE tu.user_id = u.id AND tu.tenant_id = $1::uuid AND tu.status = 'active' AND tu.deleted_at IS NULL)) ORDER BY created_at DESC LIMIT $2 OFFSET $3",
+            "SELECT id, username, email, CASE WHEN $4 = 'en' THEN COALESCE(full_name_en, full_name) ELSE full_name END AS full_name, status, is_superuser, created_at FROM iam.users u WHERE deleted_at IS NULL AND ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM public.core_tenant_users tu WHERE tu.user_id = u.id AND tu.tenant_id = $1::uuid AND tu.status = 'active' AND tu.deleted_at IS NULL)) AND ($5::text IS NULL OR u.username ILIKE $5 OR u.email ILIKE $5 OR u.full_name ILIKE $5 OR u.full_name_en ILIKE $5) ORDER BY created_at DESC LIMIT $2 OFFSET $3",
         )
         .bind(tenant_id.unwrap_or_else(Uuid::nil))
         .bind(page_size)
         .bind(offset)
         .bind(topems_shared_core::locale::Locale::from_headers(&headers).as_sql())
+        .bind(&search)
         .fetch_all(&mut scope)
         .await
     };
@@ -205,13 +236,11 @@ pub async fn list_users(
                 },
                 "code": 200
             }))
+            .into_response()
         }
         Err(e) => {
             tracing::error!("Failed to fetch users: {}", e);
-            Json(topems_shared_core::response::error_value(
-                500,
-                &format!("获取用户列表失败: {}", e),
-            ))
+            topems_shared_core::response::error_response(500, "获取用户列表失败，请稍后重试")
         }
     }
 }
@@ -547,6 +576,16 @@ pub async fn create_user(
     }
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "get /iam/users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -702,6 +741,16 @@ pub async fn get_user(
     }
 }
 
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "Auto-Backfill",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "put /iam/users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn update_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,
@@ -900,6 +949,16 @@ pub async fn update_user(
     }
 }
 
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = [])),
+    path = "/iam/users/{id}",
+    tag = "IAM-User",
+    params(
+        ("id" = String, Path, description = "id"),
+    ),
+    responses((status = 200, description = "delete /users/{id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn delete_user(
     Extension(txn_arc): Extension<RlsTxnCell>,
     State(state): State<AppState>,

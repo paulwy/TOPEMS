@@ -36,7 +36,7 @@ const SCHEMA_ROWS: Array<{
     schema: mrpPlanSchema,
     entity: 'mrpPlan',
     resource: 'mrpPlans',
-    fields: ['plan_code', 'plan_name', 'start_date'],
+    fields: ['plan_no', 'plan_name', 'start_date'],
   },
   {
     name: 'mrpSuggestion',
@@ -71,7 +71,7 @@ const SCHEMA_ROWS: Array<{
     schema: purchaseRequisitionSchema,
     entity: 'purchaseRequisition',
     resource: 'purchaseRequisitions',
-    fields: ['req_no', 'title'],
+    fields: ['requisition_no', 'title'],
   },
   {
     name: 'deliveryAppointment',
@@ -106,21 +106,21 @@ const SCHEMA_ROWS: Array<{
     schema: inventoryTurnoverSchema,
     entity: 'inventoryTurnover',
     resource: 'inventoryTurnover',
-    fields: ['product_code', 'product_name'],
+    fields: ['material_code', 'material_name'],
   },
   {
     name: 'priceComparison',
     schema: priceComparisonSchema,
     entity: 'priceComparison',
     resource: 'priceComparisons',
-    fields: ['comparison_no', 'title'],
+    fields: ['comparison_no', 'recommended_supplier_id'],
   },
   {
     name: 'purchaseContractWizard',
     schema: purchaseContractWizardSchema,
     entity: 'scmPurchaseContractWizard',
     resource: 'purchaseContractWizards',
-    fields: ['contractNo', 'supplier_id'],
+    fields: ['contract_no', 'supplier_id'],
   },
   {
     name: 'purchaseItem',

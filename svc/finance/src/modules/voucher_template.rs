@@ -7,7 +7,6 @@ use rust_decimal::Decimal;
 use serde::Deserialize;
 use topems_shared_boundary::only_own_schema_query;
 use topems_shared_db::scope::Db;
-use tracing::warn;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
@@ -231,7 +230,10 @@ pub async fn get_usage_stats(
     .fetch_one(&mut scope)
     .await
     .unwrap_or(0);
-    let _ = scope.commit().await;
+    if let Err(e) = scope.commit().await {
+        tracing::error!("get_usage_stats 提交事务失败: {}", e);
+        return ApiResponse::server_error("提交事务失败");
+    }
     ApiResponse::success(
         serde_json::json!({
             "template_id": template_id,
@@ -350,33 +352,37 @@ pub async fn import_template(
 // ========== 从源单据查询金额：sale/purchase/payment 三类型 + 兜底默认 ==========
 
 #[allow(clippy::as_conversions, clippy::cast_possible_truncation)]
-/// 查询源单据金额，返回 `{ source_id: amount }` 映射；查不到或异常的 ID 使用默认金额兜底。
+/// 查询源单据金额，返回 `{ source_id: Option<amount> }` 映射。
 ///
-/// | source_type | 来源表 | 金额字段 | 说明 |
-/// |-------------|--------|---------|------|
-/// | `sale` / `sales_order` | `plugin_erp.sales_orders` | `payable_amount` (F64→Decimal) | 销售订单应付金额 |
-/// | `purchase` / `purchase_order` | `plugin_erp.purchase_orders` | `payable_amount` (F64→Decimal) | 采购订单应付金额 |
-/// | `payment` | `finance.core_finance_payments` 或 `finance.core_finance_payments` | `amount` (F64→Decimal) | 支付记录金额（两表容错查询） |
-/// | 其他 / 未知 | — | 1000.00 默认 | 兼容 legacy 调用（如 demo/preview） |
+/// 语义收紧（B389）：
+/// - 查询 / 作用域 / 提交失败 → `Err(String)`，由调用方按场景显形（预览回 400、真实生成逐单拒绝）；
+/// - 未知 `source_type` → `Err`，不再静默套 1000.00 继续生成；
+/// - 查到但金额缺失或为负 → 该 ID 映射为 `None`，**不在 helper 内伪造金额**；
+/// - ID 非法 / 查不到行 → `None`，是否兜底由调用方决定（预览允许并标注，真实生成拒绝）。
 async fn resolve_source_amounts(
     db: &Db,
     txn: &mut sqlx::Transaction<'static, sqlx::Postgres>,
     tenant_id: Uuid,
     source_type: &str,
     source_ids: &[String],
-) -> std::collections::HashMap<String, Decimal> {
-    /// 默认兜底金额（1000.00）—— 与原 mock 值一致，防止预览/演示场景因缺数据报 NPE 或 0 金额
-    const DEFAULT_AMOUNT_I128: i128 = 1000_00; // 2 位小数
-    const SCALE: u32 = 2;
-
-    let default = Decimal::from_i128_with_scale(DEFAULT_AMOUNT_I128, SCALE);
+) -> Result<std::collections::HashMap<String, Option<Decimal>>, String> {
     let mut out = std::collections::HashMap::new();
-
     if source_ids.is_empty() {
-        return out;
+        return Ok(out);
     }
 
-    // 解析 source_id → Uuid；无法解析的直接塞默认值，不影响批量查询
+    let stype = source_type.to_ascii_lowercase();
+    let snapshot_type: &str = match stype.as_str() {
+        "sale" | "sales" | "sales_order" | "salesorder" => "sales_order",
+        "purchase" | "purchase_order" | "purchaseorder" => "purchase_order",
+        "payment" | "pay" => "payment",
+        other => {
+            return Err(format!(
+                "未知的 source_type：{other}；支持值：sale / purchase / payment"
+            ))
+        }
+    };
+
     let mut valid_uuids = Vec::with_capacity(source_ids.len());
     let mut uuid_to_id = std::collections::HashMap::new();
     for id in source_ids {
@@ -386,140 +392,67 @@ async fn resolve_source_amounts(
                 uuid_to_id.insert(u, id.clone());
             }
             Err(_) => {
-                out.insert(id.clone(), default);
+                out.insert(id.clone(), None);
             }
         }
     }
-    if valid_uuids.is_empty() {
-        return out;
-    }
 
-    let stype = source_type.to_ascii_lowercase();
-    let snapshot_type: &str = match stype.as_str() {
-        "sale" | "sales" | "sales_order" | "salesorder" => "sales_order",
-        "purchase" | "purchase_order" | "purchaseorder" => "purchase_order",
-        "payment" | "pay" => "payment",
-        other => {
-            static LOGGED: std::sync::atomic::AtomicBool =
-                std::sync::atomic::AtomicBool::new(false);
-            if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                warn!(
-                    source_type = other,
-                    "未知 source_type，使用默认金额 1000.00；支持值：sale / purchase / payment"
-                );
-            }
-            // 未知类型直接返回默认值，不查任何表
-            for id in source_ids {
-                out.insert(id.clone(), default);
-            }
-            return out;
-        }
-    };
-
-    // 事件驱动：从 Finance 本地快照表读取，替代跨 Schema 直查 plugin_erp
-    let snapshot_rows: Vec<(Uuid, Option<Decimal>)> = match db.scope_with(&mut *txn).await {
-        Ok(mut scope) => {
-            let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(
-                    only_own_schema_query!("finance", r#"SELECT source_id, payable_amount FROM finance.source_amount_snapshots
-           WHERE source_type = $1 AND source_id = ANY($2)"#),
-                )
-                .bind(snapshot_type)
-                .bind(&valid_uuids)
-                .fetch_all(&mut scope)
-                .await
-                .map_err(|e| {
-                    static LOGGED: std::sync::atomic::AtomicBool =
-                        std::sync::atomic::AtomicBool::new(false);
-                    if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                        warn!(
-                            error = %e,
-                            source_type = snapshot_type,
-                            "查询 source_amount_snapshots 失败，使用默认金额 1000.00 兜底；请确认 ERP 事件已正确发布"
-                        );
-                    }
-                })
-                .unwrap_or_default();
-            let _ = scope.commit().await;
-            rows
-        }
-        Err(e) => {
-            warn!(
-                error = %e,
-                source_type = snapshot_type,
-                "创建 source_amount_snapshots 查询作用域失败，使用默认金额 1000.00 兜底"
-            );
-            Vec::new()
-        }
-    };
-
-    // payment/pay 类型特殊处理：查 payment_records 表（同 Schema，安全）
-    let amount_f64s: Vec<(Uuid, Option<Decimal>)> = if snapshot_type == "payment" {
-        let r1 = match db.scope_with(&mut *txn).await {
-            Ok(mut scope) => {
-                let r = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
-                    "finance",
-                    r#"SELECT id, total_amount FROM finance.core_finance_payments
+    let rows: Vec<(Uuid, Option<Decimal>)> = if valid_uuids.is_empty() {
+        Vec::new()
+    } else if snapshot_type == "payment" {
+        let mut scope = db
+            .scope_with(&mut *txn)
+            .await
+            .map_err(|e| format!("创建支付记录查询作用域失败：{e}"))?;
+        let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
+            "finance",
+            r#"SELECT id, total_amount FROM finance.core_finance_payments
                WHERE tenant_id = $1 AND id = ANY($2)"#
-                ))
-                .bind(tenant_id)
-                .bind(&valid_uuids)
-                .fetch_all(&mut scope)
-                .await;
-                let _ = scope.commit().await;
-                r
-            }
-            Err(e) => Err(e),
-        };
-        match r1 {
-            Ok(rows) if !rows.is_empty() => rows,
-            _ => match db.scope_with(&mut *txn).await {
-                Ok(mut scope) => {
-                    let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
-                        "finance",
-                        r#"SELECT id, total_amount FROM finance.core_finance_payments
-                   WHERE tenant_id = $1 AND id = ANY($2)"#
-                    ))
-                    .bind(tenant_id)
-                    .bind(&valid_uuids)
-                    .fetch_all(&mut scope)
-                    .await
-                    .map_err(|e| {
-                        static LOGGED: std::sync::atomic::AtomicBool =
-                            std::sync::atomic::AtomicBool::new(false);
-                        if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                            warn!(error = %e, "查询 finance.core_finance_payments 失败，使用默认金额 1000.00 兜底");
-                        }
-                    })
-                    .unwrap_or_default();
-                    let _ = scope.commit().await;
-                    rows
-                }
-                Err(_) => Vec::new(),
-            },
-        }
+        ))
+        .bind(tenant_id)
+        .bind(&valid_uuids)
+        .fetch_all(&mut scope)
+        .await
+        .map_err(|e| format!("查询 finance.core_finance_payments 失败：{e}"))?;
+        scope
+            .commit()
+            .await
+            .map_err(|e| format!("提交支付记录查询作用域失败：{e}"))?;
+        rows
     } else {
-        snapshot_rows
+        let mut scope = db
+            .scope_with(&mut *txn)
+            .await
+            .map_err(|e| format!("创建源单金额快照查询作用域失败：{e}"))?;
+        let rows = sqlx::query_as::<_, (Uuid, Option<Decimal>)>(only_own_schema_query!(
+            "finance",
+            r#"SELECT source_id, payable_amount FROM finance.source_amount_snapshots
+               WHERE source_type = $1 AND source_id = ANY($2)"#
+        ))
+        .bind(snapshot_type)
+        .bind(&valid_uuids)
+        .fetch_all(&mut scope)
+        .await
+        .map_err(|e| {
+            format!("查询 finance.source_amount_snapshots 失败（source_type={snapshot_type}）：{e}")
+        })?;
+        scope
+            .commit()
+            .await
+            .map_err(|e| format!("提交源单金额快照查询作用域失败：{e}"))?;
+        rows
     };
 
-    for (uuid, amount_opt) in amount_f64s {
-        let sid = match uuid_to_id.get(&uuid).cloned() {
-            Some(s) => s,
-            None => continue,
-        };
-        // DB 直接读出 Decimal，非负直接采用，缺省/负值回退默认
-        let dec = match amount_opt {
-            Some(v) if !v.is_sign_negative() => v,
-            _ => default,
-        };
-        out.insert(sid, dec);
+    for (uuid, amount_opt) in rows {
+        if let Some(sid) = uuid_to_id.get(&uuid).cloned() {
+            out.insert(sid, amount_opt.filter(|v| !v.is_sign_negative()));
+        }
     }
-
-    // 对没有命中 DB 行的 ID，兜底默认值
     for id in source_ids {
-        out.entry(id.clone()).or_insert(default);
+        out.entry(id.clone()).or_insert(None);
     }
 
-    out
+    Ok(out)
 }
 
 // ========== 凭证自动生成 ==========
@@ -569,20 +502,32 @@ pub async fn preview_generation(
     };
 
     let voucher_date = req.date.unwrap_or_else(|| chrono::Utc::now().date_naive());
-    // 从源单据查询金额：sale/purchase/payment → 对应业务表；DB 失败或未知类型时回退 1000.00 预览默认值
-    let amounts = resolve_source_amounts(
+    // 从源单据查询金额：sale/purchase/payment → 本地快照/支付表；查询失败或未知类型一律显形（不再静默兜底）
+    let amounts = match resolve_source_amounts(
         &state.db,
         &mut *txn,
         tenant_id,
         &req.source_type,
         &req.source_ids,
     )
-    .await;
-    let default = Decimal::from_i128_with_scale(1000_00, 2);
+    .await
+    {
+        Ok(a) => a,
+        Err(e) => return ApiResponse::bad_request(&e),
+    };
+    // 预览允许 1000.00 兜底，但必须把这些源单列进 fallback_amount_ids，避免看起来像真实金额
+    let preview_default = Decimal::from_i128_with_scale(1000_00, 2);
+    let mut fallback_amount_ids: Vec<String> = Vec::new();
 
     let mut previews = Vec::new();
     for source_id in &req.source_ids {
-        let amount = amounts.get(source_id).copied().unwrap_or(default);
+        let amount = match amounts.get(source_id).copied().flatten() {
+            Some(v) => v,
+            None => {
+                fallback_amount_ids.push(source_id.clone());
+                preview_default
+            }
+        };
         let mut entries = Vec::new();
         let mut total_debit = rust_decimal::Decimal::ZERO;
         let mut total_credit = rust_decimal::Decimal::ZERO;
@@ -622,6 +567,13 @@ pub async fn preview_generation(
             "previews": previews,
             "total_count": previews.len(),
             "template_id": req.template_id,
+            "fallback_amount_ids": fallback_amount_ids,
+            "fallback_amount": "1000.00",
+            "notice": if fallback_amount_ids.is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!("以下源单未查到金额，预览按 1000.00 兜底展示；真实生成会被拒绝")
+            },
         }),
         "预览成功",
     )
@@ -681,22 +633,31 @@ pub async fn generate_from_source(
     };
 
     let voucher_date = chrono::Utc::now();
-    // 从源单据查询金额：sale/purchase/payment → 对应业务表；DB 失败或未知类型时回退 1000.00 默认值
-    let amounts = resolve_source_amounts(
+    // 从源单据查询金额：查询失败/未知类型直接失败；缺金额的源单逐条拒绝，不用 1000.00 伪造金额生成凭证
+    let amounts = match resolve_source_amounts(
         &state.db,
         &mut *txn,
         tenant_id,
         &req.source_type,
         &req.source_ids,
     )
-    .await;
-    let default = Decimal::from_i128_with_scale(1000_00, 2);
+    .await
+    {
+        Ok(a) => a,
+        Err(e) => return ApiResponse::server_error(&e),
+    };
 
     let mut voucher_ids = Vec::new();
     let mut errors = Vec::new();
 
     for source_id in &req.source_ids {
-        let amount = amounts.get(source_id).copied().unwrap_or(default);
+        let Some(amount) = amounts.get(source_id).copied().flatten() else {
+            errors.push(format!(
+                "源单据 {source_id}: 未查到源单金额（source_type={}），拒绝按默认金额生成凭证",
+                req.source_type
+            ));
+            continue;
+        };
         let lines: Vec<VoucherLineRequest> = template
             .lines
             .iter()
@@ -821,6 +782,13 @@ pub struct AutoGenerateRequest {
     pub rule_id: Option<Uuid>,
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher/generate/auto",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/voucher/generate/auto"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn auto_generate(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -854,7 +822,10 @@ pub async fn auto_generate(
         .fetch_all(&mut scope)
         .await
         .unwrap_or_default();
-        let _ = scope.commit().await;
+        if let Err(e) = scope.commit().await {
+            tracing::error!("auto_generate 提交事务失败: {}", e);
+            return ApiResponse::server_error("提交事务失败");
+        }
         rules.iter().map(|r| r.id).collect()
     };
 
@@ -901,6 +872,16 @@ pub async fn auto_generate(
     )
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = [])),
+    path = "/api/finance/voucher/generate/regenerate/{original_voucher_id}",
+    tag = "Auto-Backfill",
+    params(
+        ("original_voucher_id" = String, Path, description = "original_voucher_id"),
+    ),
+    responses((status = 200, description = "post /api/finance/voucher/generate/regenerate/{original_voucher_id}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn regenerate(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

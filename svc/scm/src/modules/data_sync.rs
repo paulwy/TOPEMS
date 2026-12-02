@@ -50,7 +50,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
 
-use crate::shared::permission::require_tenant_bind;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_event::event::commit_retry;
 use topems_shared_event::{EventType, InboundOrderRequestedPayload};
 
@@ -152,6 +152,13 @@ pub async fn purchase_to_inbound(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<PurchaseToInboundRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     if guard.is_none() {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -234,6 +241,13 @@ pub async fn create_inbound_from_purchase(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     if guard.is_none() {
         return ApiResponse::server_error("rls transaction unavailable");
@@ -320,7 +334,7 @@ async fn failed_sync_response(
 
 /// D6：commit 成功之后发布 InboundOrderRequested；发布失败入 Redis ZSET 重试队列。
 /// 消费契约不变（at-least-once，消费侧幂等）。
-async fn emit_inbound_after_commit(
+pub(crate) async fn emit_inbound_after_commit(
     state: &ApiState,
     to_emit: Option<InboundOrderRequestedPayload>,
 ) {
@@ -367,7 +381,8 @@ pub async fn create_inbound_from_purchase_internal(
     // 后到的请求在锁释放后必然读到已回写的 status/inbound_order_id，从而走 409。
     let purchase_order = sqlx::query_as::<_, PurchaseOrder>(
         only_own_schema_query!("scm", r#"
-        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at
+        SELECT id, po_no AS order_number, supplier_id, order_date, delivery_date, total_amount, status, remarks, created_at, updated_at,
+               contract_id, inbound_order_id, inbound_order_number, is_synced_to_wms
         FROM scm.purchase_orders
         WHERE id = $1 AND tenant_id = $2::uuid
         FOR UPDATE
@@ -419,7 +434,7 @@ pub async fn create_inbound_from_purchase_internal(
     };
 
     if purchase_order.status != "approved" {
-        // 行锁释放后读到非 approved：并发请求已被前一个请求回写（in_transit），
+        // 行锁释放后读到非 approved：并发请求已被前一个请求回写（confirmed），
         // 或采购单本来就不在可转入库单的状态。
         let existing_inbound_id: Option<Uuid> = sqlx::query_scalar(only_own_schema_query!(
             "scm",
@@ -450,6 +465,36 @@ pub async fn create_inbound_from_purchase_internal(
         )
         .await;
         return (ApiResponse::error(409, &message), None, None);
+    }
+
+    // T71：没有明细的订单不许转入库单。
+    //
+    // 旧实现把空明细兜底成 1 个到货单位，收货后数量、金额全对不上，
+    // 而「订单明细」页还是一片空白，问题被藏在这里看不见。
+    let order_line_count = sqlx::query_scalar::<_, i64>(only_own_schema_query!(
+        "scm",
+        "SELECT (SELECT COUNT(*) FROM scm.purchase_order_items \
+                  WHERE order_id = $1 AND deleted_at IS NULL) \
+              + (SELECT COUNT(*) FROM scm.purchase_items \
+                  WHERE order_id = $1 AND deleted_at IS NULL)"
+    ))
+    .bind(purchase_order_id)
+    .fetch_one(&mut **txn)
+    .await
+    .unwrap_or(0);
+    if order_line_count <= 0 {
+        let message = "采购订单没有任何明细行，无法生成入库单：请先在「订单明细」里补行";
+        log_sync_failure(
+            state,
+            purchase_order_id,
+            &purchase_order.order_number,
+            message,
+            "failed",
+            0,
+            tenant_bind,
+        )
+        .await;
+        return (ApiResponse::error(400, message), None, None);
     }
 
     // 判重键必须是**本链路实际写入的键**：snapshot.purchase_order_id。
@@ -506,8 +551,16 @@ pub async fn create_inbound_from_purchase_internal(
         INSERT INTO scm.wms_inbound_order_snapshots
             (id, order_number, warehouse_id, supplier_id,
              order_type, status, purchase_order_id, purchase_order_number,
-             received_at, tenant_id, synced_at, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, 'purchase', 'pending', $5, $6, NULL, $8, $7, $7, $7)
+             total_quantity, received_at, tenant_id, synced_at, created_at, updated_at)
+        VALUES (
+            $1, $2, $3, $4, 'purchase', 'pending', $5, $6,
+            -- 入库数量取订单明细合计。T71 起无明细订单在入口就被拦下，
+            -- 这里不再用「1 个到货单位」兜底——那会把空壳订单伪装成正常收货。
+            COALESCE((SELECT SUM(i.quantity)
+                      FROM scm.purchase_order_items i
+                      WHERE i.order_id = $5 AND i.deleted_at IS NULL), 0),
+            NULL, $8, $7, $7, $7
+        )
         "#
     ))
     .bind(inbound_id)
@@ -547,7 +600,7 @@ pub async fn create_inbound_from_purchase_internal(
                 "scm",
                 r#"
                 UPDATE scm.purchase_orders 
-                SET status = 'in_transit', inbound_order_id = $2, 
+                SET status = 'confirmed', inbound_order_id = $2, 
                     inbound_order_number = $3, is_synced_to_wms = TRUE, 
                     sync_retry_count = 0, sync_error = NULL, last_sync_at = $4,
                     updated_at = $4
@@ -914,6 +967,13 @@ pub async fn sync_supplier_from_srm(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SyncSupplierRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1198,6 +1258,13 @@ pub async fn sync_all_suppliers_from_srm(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1365,7 +1432,7 @@ pub struct SyncLogsRequest {
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:sync:write"])),
+    security(("BearerAuth" = ["scm:sync:read"])),
     path = "/sync/sync-logs",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1379,6 +1446,13 @@ pub async fn get_sync_logs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<SyncLogsRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1479,6 +1553,13 @@ pub async fn retry_failed_syncs(
     Extension(txn_arc): Extension<RlsTxnCell>,
     Json(req): Json<RetryFailedRequest>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1613,7 +1694,7 @@ pub async fn retry_failed_syncs(
 
 #[utoipa::path(
     post,
-    security(("BearerAuth" = ["scm:sync:write"])),
+    security(("BearerAuth" = ["scm:sync:read"])),
     path = "/sync/statistics",
     responses(
         (status = 200, description = "OK", body = serde_json::Value),
@@ -1626,6 +1707,13 @@ pub async fn get_sync_statistics(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<SyncStatistics> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -1784,7 +1872,7 @@ async fn sync_single_purchase_order(
         "scm",
         r#"
         UPDATE scm.purchase_orders 
-        SET status = 'in_transit', inbound_order_id = $2, 
+        SET status = 'confirmed', inbound_order_id = $2, 
             inbound_order_number = $3, is_synced_to_wms = TRUE, 
             sync_retry_count = 0, sync_error = NULL, last_sync_at = $4,
             updated_at = $4
@@ -1821,6 +1909,13 @@ pub async fn batch_sync_purchase_to_wms(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<BatchSyncResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -2134,6 +2229,13 @@ pub async fn check_consistency(
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
 ) -> ApiResponse<Vec<ConsistencyCheckResult>> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let mut guard = txn_arc.lock().await;
     let txn = match guard.as_mut() {
         Some(txn) => txn,
@@ -2167,7 +2269,7 @@ pub async fn check_purchase_inbound_consistency(
                io.id as wms_inbound_id, io.order_number as wms_inbound_number
         FROM scm.purchase_orders po
         LEFT JOIN scm.wms_inbound_order_snapshots io ON po.inbound_order_id = io.id
-        WHERE po.status IN ('in_transit', 'delivered')
+        WHERE po.inbound_order_id IS NOT NULL
           AND po.tenant_id = $1::uuid
         ORDER BY po.created_at DESC
         "#

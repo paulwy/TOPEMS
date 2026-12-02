@@ -31,12 +31,13 @@ import {
   useExportSalesInvoices,
   useExportCollectionRecords,
 } from '@/hooks/useCrmFinance';
-import type { SalesInvoice, CollectionRecord } from '@/api/crmFinance';
+import type { SalesInvoice, CollectionRecord } from '@/api/finance/crmFinance';
 import { DetailPageTemplate, type TabConfig, type SectionConfig } from '@/components/templates';
 import { PageContainer } from '@/components/common';
 import { CRM_PATHS } from '@/module-configs/crm/config';
 import { useQuery } from '@tanstack/react-query';
 import { formatDate } from '@/utils/date';
+import { formatMoney } from '@/utils/format';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 
@@ -176,15 +177,6 @@ const CustomerDetailPage: React.FC = () => {
     );
   }, [redFlushTarget, redFlushReason, redFlushMutation]);
 
-  const formatCurrency = useCallback((amount?: number) => {
-    if (!amount) return '¥0';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  }, []);
-
   const getStatusBadge = useCallback(
     (status: string) => {
       const statusMap: Record<
@@ -313,7 +305,7 @@ const CustomerDetailPage: React.FC = () => {
               {t('crm.customerDetail.field_credit_limit')}
             </Typography>
             <Typography sx={{ fontWeight: 'medium' }}>
-              {formatCurrency(finInfo?.credit_limit)}
+              {formatMoney(finInfo?.credit_limit)}
             </Typography>
           </Box>
           <Box
@@ -371,8 +363,8 @@ const CustomerDetailPage: React.FC = () => {
             <Typography color='text.secondary'>
               {t('crm.customerDetail.field_accounts_receivable')}
             </Typography>
-            <Typography sx={{ fontWeight: 'medium', color: 'warning.main' }}>
-              {formatCurrency(finInfo?.accounts_receivable)}
+            <Typography sx={{ fontWeight: 'medium', color: 'warning.700' }}>
+              {formatMoney(finInfo?.accounts_receivable)}
             </Typography>
           </Box>
           <Box
@@ -388,7 +380,7 @@ const CustomerDetailPage: React.FC = () => {
               {t('crm.customerDetail.field_overdue_receivable')}
             </Typography>
             <Typography sx={{ fontWeight: 'medium', color: 'error.main' }}>
-              {formatCurrency(finInfo?.overdue_receivable)}
+              {formatMoney(finInfo?.overdue_receivable)}
             </Typography>
           </Box>
           <Box
@@ -437,8 +429,8 @@ const CustomerDetailPage: React.FC = () => {
             <Typography color='text.secondary'>
               {t('crm.customerDetail.field_total_sales')}
             </Typography>
-            <Typography sx={{ fontWeight: 'medium', color: 'success.main' }}>
-              {formatCurrency(finInfo?.total_sales)}
+            <Typography sx={{ fontWeight: 'medium', color: 'success.700' }}>
+              {formatMoney(finInfo?.total_sales)}
             </Typography>
           </Box>
           <Box
@@ -454,15 +446,15 @@ const CustomerDetailPage: React.FC = () => {
               {t('crm.customerDetail.field_total_received')}
             </Typography>
             <Typography sx={{ fontWeight: 'medium', color: 'primary.main' }}>
-              {formatCurrency(finInfo?.total_received)}
+              {formatMoney(finInfo?.total_received)}
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', py: 1 }}>
             <Typography color='text.secondary'>
               {t('crm.customerDetail.field_receivable_balance')}
             </Typography>
-            <Typography sx={{ fontWeight: 'medium', color: 'warning.main' }}>
-              {formatCurrency((finInfo?.accounts_receivable || 0) - (finInfo?.total_received || 0))}
+            <Typography sx={{ fontWeight: 'medium', color: 'warning.700' }}>
+              {formatMoney((finInfo?.accounts_receivable || 0) - (finInfo?.total_received || 0))}
             </Typography>
           </Box>
         </Box>
@@ -525,7 +517,7 @@ const CustomerDetailPage: React.FC = () => {
         </Box>
       </Box>
     );
-  }, [finInfo, t, formatCurrency]);
+  }, [finInfo, t]);
 
   const invoicesContent = useMemo(() => {
     const invoiceList = invoicesData?.items || [];
@@ -588,9 +580,9 @@ const CustomerDetailPage: React.FC = () => {
                 }}
               >
                 <Typography sx={{ fontWeight: 'medium' }}>{invoice.invoice_number}</Typography>
-                <Typography align='right'>{formatCurrency(invoice.amount)}</Typography>
-                <Typography align='right'>{formatCurrency(invoice.tax_amount)}</Typography>
-                <Typography align='right'>{formatCurrency(invoice.total_amount)}</Typography>
+                <Typography align='right'>{formatMoney(invoice.amount)}</Typography>
+                <Typography align='right'>{formatMoney(invoice.tax_amount)}</Typography>
+                <Typography align='right'>{formatMoney(invoice.total_amount)}</Typography>
                 <Typography>{formatDate(invoice.invoice_date)}</Typography>
                 <Typography>{formatDate(invoice.due_date)}</Typography>
                 <Chip
@@ -662,7 +654,6 @@ const CustomerDetailPage: React.FC = () => {
   }, [
     invoicesData,
     t,
-    formatCurrency,
     id,
     issueInvoiceMutation,
     deleteInvoiceMutation,
@@ -731,7 +722,7 @@ const CustomerDetailPage: React.FC = () => {
                 }}
               >
                 <Typography sx={{ fontWeight: 'medium' }}>{record.collection_number}</Typography>
-                <Typography align='right'>{formatCurrency(record.amount)}</Typography>
+                <Typography align='right'>{formatMoney(record.amount)}</Typography>
                 <Typography>
                   {record.payment_method === 'bank_transfer'
                     ? t('crm.customerDetail.payment_bank_transfer')
@@ -778,7 +769,6 @@ const CustomerDetailPage: React.FC = () => {
   }, [
     collectionsData,
     t,
-    formatCurrency,
     id,
     confirmCollectionMutation,
     exportCollectionsMutation,
@@ -884,23 +874,23 @@ const CustomerDetailPage: React.FC = () => {
       stats: [
         {
           label: t('crm.customerDetail.field_credit_limit'),
-          value: formatCurrency(finInfo?.credit_limit),
+          value: formatMoney(finInfo?.credit_limit),
         },
         {
           label: t('crm.customerDetail.field_accounts_receivable'),
-          value: formatCurrency(finInfo?.accounts_receivable),
+          value: formatMoney(finInfo?.accounts_receivable),
         },
         {
           label: t('crm.customerDetail.field_overdue_receivable'),
-          value: formatCurrency(finInfo?.overdue_receivable),
+          value: formatMoney(finInfo?.overdue_receivable),
         },
         {
           label: t('crm.customerDetail.field_total_sales'),
-          value: formatCurrency(finInfo?.total_sales),
+          value: formatMoney(finInfo?.total_sales),
         },
       ],
     }),
-    [customer, finInfo, t, formatCurrency]
+    [customer, finInfo, t]
   );
 
   // ===== ⑬ 操作 Dialog =====

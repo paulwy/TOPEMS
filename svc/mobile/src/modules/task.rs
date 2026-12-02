@@ -158,6 +158,17 @@ pub fn sort_task_titles_by_priority_str(titles: &[(String, String)]) -> Vec<(Str
     entries
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:task:read"])),
+    path = "/api/mobile/mobile-tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn get_all_tasks(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,
@@ -286,6 +297,18 @@ pub async fn get_task(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/mobile-tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn create_task(
     headers: HeaderMap,
     Extension(claims): Extension<Claims>,
@@ -497,6 +520,18 @@ pub async fn update_task(
     __mobile_response
 }
 
+// gate: 写方法按路径细码 —— 本组写端点要求 mobile:write（读接口只要任一 mobile: 前缀码；mobile:admin 为伞码）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["mobile:write"])),
+    path = "/api/mobile/mobile-tasks/{id}/status",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
 pub async fn update_task_status(
     headers: HeaderMap,
     Extension(_claims): Extension<Claims>,

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListPageTemplate } from '@/components/templates/ListPageTemplate';
 import type { RowAction } from '@/components/templates/list/types';
 import type { CrudOperations } from '@/hooks';
+import { useDynamicOptions, mergeDynamicOptions } from '@/hooks/useDynamicOptions';
 import { getColumns, getFormFields } from '@/schema-dsl';
 import type { EntitySchema } from '@/schema-dsl';
 import { FormBuilder } from '@/components/common';
@@ -63,7 +64,7 @@ const InboundStats: React.FC = () => {
     {
       label: i18n.t('pages.inbound_page.k0'),
       value: stats.total,
-      color: theme.palette.success.main,
+      color: theme.palette.success[700],
       bgColor: 'grey.100',
       icon: (
         <Download
@@ -75,36 +76,36 @@ const InboundStats: React.FC = () => {
     {
       label: i18n.t('pages.inbound_page.k1'),
       value: stats.pending,
-      color: 'warning.dark',
+      color: 'warning.700',
       bgColor: 'warning.light',
       icon: (
         <Check
           size={20}
-          color='warning.dark'
+          color='warning.700'
         />
       ),
     },
     {
       label: i18n.t('pages.inbound_page.k2'),
       value: stats.receiving,
-      color: 'info.dark',
+      color: 'info.700',
       bgColor: 'info.light',
       icon: (
         <Package
           size={20}
-          color='info.dark'
+          color='info.700'
         />
       ),
     },
     {
       label: i18n.t('pages.inbound_page.k3'),
       value: stats.completed,
-      color: 'success.dark',
+      color: 'success.700',
       bgColor: 'success.light',
       icon: (
         <ClipboardCheck
           size={20}
-          color='success.dark'
+          color='success.700'
         />
       ),
     },
@@ -162,6 +163,9 @@ const InboundStats: React.FC = () => {
 };
 
 export default function InboundPage() {
+  const dynamicOptions = useDynamicOptions(
+    (inboundOrderSchema as unknown as EntitySchema).dynamicOptions
+  );
   const queryClient = useQueryClient();
   const { addNotification } = useNotificationStore();
 
@@ -256,9 +260,12 @@ export default function InboundPage() {
         queryKey: 'wms-inbound-orders',
         entityName: i18n.t('pages.inbound_page.k18'),
         renderForm: ({ mode, record, onSubmit, onClose }) => {
-          const fields = getFormFields<InboundOrder>(
-            inboundOrderSchema as unknown as EntitySchema<InboundOrder>,
-            mode === 'view' ? 'view' : mode
+          const fields = mergeDynamicOptions(
+            getFormFields<InboundOrder>(
+              inboundOrderSchema as unknown as EntitySchema<InboundOrder>,
+              mode === 'view' ? 'view' : mode
+            ),
+            dynamicOptions
           );
           return (
             <FormBuilder

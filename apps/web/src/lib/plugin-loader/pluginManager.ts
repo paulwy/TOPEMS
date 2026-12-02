@@ -128,9 +128,15 @@ export class PluginManager {
   private navigationConfigCache: Map<string, NavItemConfig[]> = new Map();
   private navConfigLastFetch: number = 0;
   private readonly NAV_CONFIG_TTL = 5 * 60 * 1000; // 5分钟缓存
+  // F-32: 服务端导航配置带版本号（内容签名）持久化，刷新页面不清空缓存；
+  // 签名变化即视为配置变更，立刻失效并重建导航，避免“菜单点进去和页面不一致”。
+  private static readonly NAV_CONFIG_STORAGE_KEY = 'topems:plugin:navigation-config:v1';
+  private navConfigSignature = '';
   // N5: 后端尚未提供 /api/plugin/navigation-config 路由，首访 404 后禁用该请求，
   // 避免每个模块同步时重复发起恒 404 请求并刷控制台；走本地硬编码 fallback。
   private navConfigEndpointAvailable = true;
+  // inflight 去重：首个请求返回前复用同一 Promise，避免并发挂载 / 多菜单条目重复拉取
+  private navConfigFetchPromise: Promise<void> | null = null;
 
   private constructor() {
     this.emitter = new TypedEventEmitter();
@@ -283,6 +289,9 @@ export class PluginManager {
         this.emitter.emit('pluginsUpdated', updatedPlugins);
 
         this.detectChanges(previousPlugins);
+        // F-32：插件集变化后服务端导航配置可能同时变化，先失效缓存再重建导航
+        this.invalidateNavigationConfig('plugins-refreshed');
+        await this.fetchNavigationConfig(true);
         await this.syncNavigationRegistry();
       }
     } catch (error) {
@@ -535,11 +544,89 @@ export class PluginManager {
     apiLogger.info(`[PluginManager] Registered module: ${plugin.code}`);
   }
 
+  /** F-32：导航配置内容签名，模块或 path 任一变化都会得到不同值 */
+  private static computeNavSignature(
+    modules: Array<{ code?: string; navigation?: NavItemConfig[] }>
+  ): string {
+    const seed = modules
+      .map(
+        (m) =>
+          `${m.code || ''}:${(m.navigation || []).map((n) => `${n.code}>${n.path || ''}`).join('|')}`
+      )
+      .sort()
+      .join('||');
+    let hash = 0;
+    for (let i = 0; i < seed.length; i += 1) {
+      hash = (hash * 31 + seed.charCodeAt(i)) % 0xffffffff;
+    }
+    return `v1-${hash.toString(36)}-${seed.length}`;
+  }
+
+  /** F-32：从 localStorage 恢复导航配置（刷新页面不再白跑一次请求，签名仍按 TTL 校验） */
+  private hydrateNavConfigFromStorage(): void {
+    try {
+      const raw = localStorage.getItem(PluginManager.NAV_CONFIG_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as {
+        fetchedAt?: number;
+        signature?: string;
+        modules?: Array<[string, NavItemConfig[]]>;
+      };
+      if (!parsed?.fetchedAt || !Array.isArray(parsed?.modules)) return;
+      if (Date.now() - parsed.fetchedAt >= this.NAV_CONFIG_TTL) return;
+      this.navigationConfigCache.clear();
+      parsed.modules.forEach(([code, items]) => {
+        if (code && Array.isArray(items) && items.length > 0) {
+          this.navigationConfigCache.set(code, items);
+        }
+      });
+      this.navConfigLastFetch = parsed.fetchedAt;
+      this.navConfigSignature = parsed.signature || '';
+    } catch (error) {
+      apiLogger.debug('[PluginManager] hydrate navigation config failed, ignoring cache', error);
+    }
+  }
+
+  private persistNavConfigToStorage(): void {
+    try {
+      localStorage.setItem(
+        PluginManager.NAV_CONFIG_STORAGE_KEY,
+        JSON.stringify({
+          fetchedAt: this.navConfigLastFetch,
+          signature: this.navConfigSignature,
+          modules: Array.from(this.navigationConfigCache.entries()),
+        })
+      );
+    } catch (error) {
+      apiLogger.debug('[PluginManager] persist navigation config failed, ignored', error);
+    }
+  }
+
+  /**
+   * F-32：手动失效导航配置缓存（插件安装/卸载、租户切换、后端配置发布后调用）。
+   * 清内存 + 清持久化，下次 getNavigation 会重新拉取。
+   */
+  public invalidateNavigationConfig(reason = 'manual'): void {
+    this.navigationConfigCache.clear();
+    this.navConfigLastFetch = 0;
+    this.navConfigSignature = '';
+    try {
+      localStorage.removeItem(PluginManager.NAV_CONFIG_STORAGE_KEY);
+    } catch {
+      // localStorage 不可用时忽略
+    }
+    apiLogger.info('[PluginManager] navigation config cache invalidated:', reason);
+  }
+
   /**
    * 从后端获取所有插件的导航配置
    * @param force 是否强制刷新，忽略缓存
    */
   async fetchNavigationConfig(force = false): Promise<void> {
+    if (!force && this.navigationConfigCache.size === 0) {
+      this.hydrateNavConfigFromStorage();
+    }
+
     if (
       !force &&
       Date.now() - this.navConfigLastFetch < this.NAV_CONFIG_TTL &&
@@ -553,40 +640,62 @@ export class PluginManager {
       return;
     }
 
-    try {
-      // V64: 统一使用 /api/plugin（去除已废弃的 /v1/ 前缀）
-      // 必须用带认证拦截器的 pluginAxios（fetch 无 Authorization 头会 401）
-      const response = await pluginAxios.get('/api/plugin/navigation-config');
-      const result = response?.data;
-
-      if (result?.success && result?.data?.modules) {
-        this.navigationConfigCache.clear();
-
-        for (const module of result.data.modules) {
-          if (module.navigation && Array.isArray(module.navigation)) {
-            this.navigationConfigCache.set(module.code, module.navigation);
-          }
-        }
-
-        this.navConfigLastFetch = Date.now();
-        apiLogger.info(
-          '[PluginManager] Navigation config fetched from server:',
-          this.navigationConfigCache.size,
-          'modules'
-        );
-      }
-    } catch (error) {
-      const err = error as { response?: { status?: number } };
-      if (err?.response?.status === 404) {
-        // N5: 端点不存在，禁用后续请求并静默降级到本地硬编码导航，避免恒 404 控制台噪音
-        this.navConfigEndpointAvailable = false;
-        apiLogger.debug(
-          '[PluginManager] navigation-config endpoint unavailable (404), using local fallback'
-        );
-        return;
-      }
-      apiLogger.warn('[PluginManager] Failed to fetch navigation config, using fallback:', error);
+    // inflight 去重：首个请求返回前复用同一 Promise，避免并发挂载 / 多菜单条目重复发起 GET
+    if (!force && this.navConfigFetchPromise) {
+      return this.navConfigFetchPromise;
     }
+
+    const run = async (): Promise<void> => {
+      try {
+        // 必须用带认证拦截器的 pluginAxios（fetch 无 Authorization 头会 401）
+        // P0/A2：pluginAxios 已是 apiClient.pluginRegistry（baseURL=/api/plugin），
+        // 因此这里写相对路径；共享客户端 returnData:true，返回的即响应体，不再取 .data
+        const result = await pluginAxios.get('/navigation-config');
+
+        if (result?.success && result?.data?.modules) {
+          const nextSignature = PluginManager.computeNavSignature(result.data.modules);
+          const configChanged =
+            !!this.navConfigSignature && this.navConfigSignature !== nextSignature;
+
+          this.navigationConfigCache.clear();
+
+          for (const module of result.data.modules) {
+            if (module.navigation && Array.isArray(module.navigation)) {
+              this.navigationConfigCache.set(module.code, module.navigation);
+            }
+          }
+
+          this.navConfigLastFetch = Date.now();
+          this.navConfigSignature = nextSignature;
+          this.persistNavConfigToStorage();
+          apiLogger.info(
+            '[PluginManager] Navigation config fetched from server:',
+            this.navigationConfigCache.size,
+            'modules',
+            configChanged ? `(signature changed -> ${nextSignature})` : `(signature ${nextSignature})`
+          );
+        }
+      } catch (error) {
+        const err = error as { response?: { status?: number } };
+        if (err?.response?.status === 404) {
+          // N5: 端点不存在，禁用后续请求并静默降级到本地硬编码导航，避免恒 404 控制台噪音
+          this.navConfigEndpointAvailable = false;
+          apiLogger.debug(
+            '[PluginManager] navigation-config endpoint unavailable (404), using local fallback'
+          );
+          return;
+        }
+        apiLogger.warn('[PluginManager] Failed to fetch navigation config, using fallback:', error);
+      }
+    };
+
+    const promise = run().finally(() => {
+      this.navConfigFetchPromise = null;
+    });
+    if (!force) {
+      this.navConfigFetchPromise = promise;
+    }
+    return promise;
   }
 
   private async generateNavItems(pluginCode: string): Promise<NavItemConfig[]> {

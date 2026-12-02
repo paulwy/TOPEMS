@@ -139,7 +139,7 @@ const DesktopMonitorPage = () => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           <Typography
             variant='h4'
-            sx={{ color: 'success.main' }}
+            sx={{ color: 'success.700' }}
           >
             {metrics?.success_count ?? 0}
           </Typography>
@@ -195,7 +195,7 @@ const DesktopMonitorPage = () => {
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           <Typography
             variant='h4'
-            sx={{ color: 'warning.main' }}
+            sx={{ color: 'warning.700' }}
           >
             {metrics?.retry_count ?? 0}
           </Typography>
@@ -261,7 +261,7 @@ const DesktopMonitorPage = () => {
       )}
 
       {error && (
-        <Paper sx={{ p: 2, mb: 3, bgcolor: 'error.light', color: 'error.contrastText' }}>
+        <Paper sx={{ p: 2, mb: 3, bgcolor: 'error.50', color: 'error.contrastText' }}>
           <Box sx={{ ...row, ...center, ...gap(1) }}>
             <XCircle size={20} />
             <Typography variant='body2'>{error}</Typography>

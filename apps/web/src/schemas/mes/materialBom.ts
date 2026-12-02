@@ -56,23 +56,23 @@ export const materialBomSchema: EntitySchema = {
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const statusMap: Record<string, { label: string; bg: string; color: string }> = {
           draft: { label: i18n.t('mes.material_bom.k10'), bg: 'grey.100', color: 'text.secondary' },
           active: {
             label: i18n.t('mes.material_bom.k11'),
-            bg: 'success.lighter',
+            bg: 'success.50',
             color: 'success.700',
           },
           inactive: {
             label: i18n.t('mes.material_bom.k12'),
-            bg: 'warning.light',
+            bg: 'warning.50',
             color: 'warning.700',
           },
           obsolete: {
             label: i18n.t('mes.material_bom.k13'),
-            bg: 'error.lighter',
-            color: 'error.dark',
+            bg: 'error.50',
+            color: 'error.700',
           },
         };
         const s = statusMap[(row.status as string) || 'draft'] || {
@@ -94,7 +94,7 @@ export const materialBomSchema: EntitySchema = {
       type: 'number',
       readonly: true,
       listWidth: 80,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         (row.items as unknown[] | undefined)?.length || 0,
     },
     {

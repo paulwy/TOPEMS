@@ -40,7 +40,7 @@ const DictionaryContent: React.FC<DictionaryContentProps> = ({
       <Paper sx={{ p: 6, textAlign: 'center' }}>
         <Book
           size={64}
-          style={{ color: theme.palette.text.disabled, marginBottom: 16 }}
+          style={{ color: theme.palette.text.disabled, marginBottom: 'var(--space-4)' }}
         />
         <Typography
           variant='h6'

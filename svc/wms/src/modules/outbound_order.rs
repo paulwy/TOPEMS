@@ -18,14 +18,13 @@ use crate::modules::outbound_execution_status::OutboundExecutionStatus;
 use crate::modules::outbound_status::OutboundStatus;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{
-    arm_short_txn, movement_no, release_request_txn, tenant_of, wms_db, ShortTxnTimer,
-};
+use crate::shared::publish::publish_all_after_commit;
+use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_auth::require_tenant;
 use topems_shared_core::response::{ApiResponse, PaginationParams};
 use topems_shared_core::TopemsError;
-use topems_shared_event::event::{commit_retry, EventType, WmsInventoryItemShippedPayload};
+use topems_shared_event::event::{EventType, WmsInventoryItemShippedPayload};
 
 #[derive(Debug, Deserialize, Serialize)]
 pub struct OutboundOrderItemRequest {
@@ -1585,21 +1584,18 @@ pub async fn ship_outbound_order(
     let request_data = serde_json::to_value(&items).ok();
     let now = Utc::now();
 
-    // 释放请求级事务：库存扣减要在独立短事务内加行锁，且不能与请求事务
-    // 叠加占用连接（并发压测 20 线程会打满连接池）。
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
-
+    // B 路线（DEC-WMS-B-01 窗口已开）：库存扣减并入请求事务，行锁持有期延长到请求收尾。
+    // 20 线程同 SKU 压测与门禁见 docs/database/wms-b-route-bench-2026-11-30.md / pre-push 50。
     let txn_timer = ShortTxnTimer::start("outbound.ship");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-06 出库发货独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启出库事务失败: {}", e);
+            tracing::error!("开启出库作用域失败: {}", e);
             return ApiResponse::server_error("开启事务失败");
         }
     };
@@ -1644,6 +1640,24 @@ pub async fn ship_outbound_order(
             order_status
         ));
     }
+
+    // 拣货批次顺序：由 WMS 设置页 /settings/picking-sequence 落到 wms.picking_policy，
+    // 这里真读真用；无配置时按有效期优先（原有行为）。
+    let pick_strategy: String = match sqlx::query_scalar::<_, String>(only_own_schema_query!(
+        "wms",
+        "SELECT pick_strategy FROM wms.picking_policy WHERE tenant_id = $1::uuid AND deleted_at IS NULL LIMIT 1"
+    ))
+    .bind(tenant)
+    .fetch_optional(&mut scope)
+    .await
+    {
+        Ok(v) => v.unwrap_or_else(|| "expiry_first".to_string()),
+        Err(e) => {
+            tracing::error!("读取拣货顺序策略失败: {}", e);
+            let _ = scope.rollback().await;
+            return ApiResponse::server_error("读取拣货顺序策略失败");
+        }
+    };
 
     for item in &items {
         if item.shipped_quantity <= 0.0 {
@@ -1747,7 +1761,11 @@ pub async fn ship_outbound_order(
               AND deleted_at IS NULL
               AND ($4::varchar IS NULL OR batch_number = $4::varchar)
               AND available_quantity >= $5
-            ORDER BY expiry_date NULLS LAST, created_at, id
+            ORDER BY
+                (CASE WHEN $6::text IN ('fifo', 'lifo') THEN NULL ELSE expiry_date END) NULLS LAST,
+                (CASE WHEN $6::text = 'lifo' THEN created_at END) DESC,
+                created_at ASC,
+                id
             LIMIT 1
             FOR UPDATE
             "#
@@ -1757,6 +1775,7 @@ pub async fn ship_outbound_order(
         .bind(tenant)
         .bind(batch_number.as_deref())
         .bind(item.shipped_quantity)
+        .bind(&pick_strategy)
         .fetch_optional(&mut scope)
         .await
         {
@@ -1905,18 +1924,15 @@ pub async fn ship_outbound_order(
         }
     }
 
-    if let Err(e) = scope.commit().await {
-        tracing::error!("出库事务提交失败: {}", e);
-        return ApiResponse::server_error("出库操作失败");
-    }
+    // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束写入作用域。
+    drop(scope);
     txn_timer.finish();
 
-    // 响应读取使用独立只读作用域（请求事务已释放）。
-    // wms-short-txn-exempt: R-04 提交后只读回读（独立只读短事务，不占请求事务连接；见 m1-acceptance §10）
-    let mut read_scope = match db.scope_read_for_tenant(tenant).await {
+    // 回读与写入同一请求事务：读自己刚写未提交的行，不再有「提交后空窗」。
+    let mut read_scope = match db.scope_with(&mut *txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启出库只读作用域失败: {}", e);
+            tracing::error!("开启出库回读作用域失败: {}", e);
             return ApiResponse::server_error("出库失败");
         }
     };
@@ -1995,7 +2011,7 @@ pub async fn ship_outbound_order(
                     })
                     .collect();
 
-                let publisher = publisher.clone();
+                // B 路线：写已并入请求事务（提交在 handler 返回之后），事件改挂提交后发布。
                 let outbound_id = order.id;
                 let outbound_no = order.order_number.clone();
                 let warehouse_id = order.warehouse_id;
@@ -2003,9 +2019,10 @@ pub async fn ship_outbound_order(
                 let tenant_id = Some(order.tenant_id);
                 let reference_order_id = Some(order.id);
                 let shipped_at_val = order.actual_delivery.or_else(|| Some(Utc::now()));
-                tokio::spawn(async move {
-                    for (material_code, material_name, unit, quantity) in events {
-                        let payload = WmsInventoryItemShippedPayload {
+                let payloads: Vec<WmsInventoryItemShippedPayload> = events
+                    .into_iter()
+                    .map(|(material_code, material_name, unit, quantity)| {
+                        WmsInventoryItemShippedPayload {
                             outbound_id,
                             outbound_no: outbound_no.clone(),
                             warehouse_id,
@@ -2022,30 +2039,11 @@ pub async fn ship_outbound_order(
                             shipped_by: None,
                             shipped_at: shipped_at_val,
                             tenant_id,
-                        };
-                        // D6：业务写事务 tx.commit() 已成功（上），此处仅发布；失败入 ZSET 重试队列。
-                        if let Err(e) = publisher
-                            .publish_event(EventType::WmsInventoryItemShipped, payload.clone())
-                            .await
-                        {
-                            tracing::warn!(
-                                "[wms] WmsInventoryItemShipped 事件发布失败: {}，入重试队列",
-                                e
-                            );
-                            commit_retry::push_retry_typed(
-                                "wms",
-                                EventType::WmsInventoryItemShipped,
-                                &payload,
-                            )
-                            .await;
-                        } else {
-                            tracing::info!(
-                                "[wms] WmsInventoryItemShipped 事件发布成功 - outbound_id={}, material_code={}, quantity={}",
-                                outbound_id, payload.material_code, payload.quantity
-                            );
                         }
-                    }
-                });
+                    })
+                    .collect();
+                publish_all_after_commit(publisher, EventType::WmsInventoryItemShipped, payloads)
+                    .await;
             }
 
             let order_json = serde_json::to_value(order.clone()).ok();

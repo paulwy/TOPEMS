@@ -198,9 +198,7 @@ export const LIMS_PATHS = {
 // ---- 路由配置（供路由系统使用） ----
 export const limsModuleConfig: RouteModuleConfig = {
   code: 'lims',
-  get name() {
-    return i18n.t('shared.config.lims_name');
-  },
+  name: i18n.t('shared.config.lims_name'),
   nameKey: 'shared.config.lims_name',
   icon: 'FlaskConical',
   path: LIMS_PATHS.root,
@@ -208,18 +206,14 @@ export const limsModuleConfig: RouteModuleConfig = {
   suite: 'quality',
   status: 'online',
   order: 11,
-  get description() {
-    return i18n.t('lims.nav.module_name_desc');
-  },
+  description: i18n.t('lims.nav.module_name_desc'),
   permission: 'lims:dashboard:read',
   routes: [
     {
       path: LIMS_PATHS.analytes,
       element: lazyWithRetry(() => import('@/components/lims/AnalytePage'), 'AnalytePage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-analytes');
-      },
+      title: i18n.t('lims.nav.lims-analytes'),
       titleKey: 'lims.nav.lims-analytes',
       code: 'lims-analytes',
       requiredPermissions: ['lims:test-method:read', 'lims:dashboard:read'],
@@ -231,9 +225,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       path: LIMS_PATHS.sample,
       element: lazyWithRetry(() => import('@/components/lims/LimsSamplePage'), 'LimsSamplePage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-sample');
-      },
+      title: i18n.t('lims.nav.lims-sample'),
       titleKey: 'lims.nav.lims-sample',
       code: 'lims-sample',
       requiredPermissions: ['lims:sample:read', 'lims:dashboard:read'],
@@ -248,9 +240,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsSampleDetailPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-sample-detail');
-      },
+      title: i18n.t('lims.nav.lims-sample-detail'),
       titleKey: 'lims.nav.lims-sample-detail',
       code: 'lims-sample-detail',
       requiredPermissions: ['lims:sample:read', 'lims:dashboard:read'],
@@ -265,9 +255,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'SampleReceivePage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-sample-receive');
-      },
+      title: i18n.t('lims.nav.lims-sample-receive'),
       titleKey: 'lims.nav.lims-sample-receive',
       code: 'lims-sample-receive',
       requiredPermissions: ['lims:sample:write'],
@@ -279,9 +267,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       path: LIMS_PATHS.task,
       element: lazyWithRetry(() => import('@/components/lims/LimsTaskPage'), 'LimsTaskPage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-task');
-      },
+      title: i18n.t('lims.nav.lims-task'),
       titleKey: 'lims.nav.lims-task',
       code: 'lims-task',
       requiredPermissions: ['lims:task:read', 'lims:dashboard:read'],
@@ -296,9 +282,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsTaskDetailPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-task-detail');
-      },
+      title: i18n.t('lims.nav.lims-task-detail'),
       titleKey: 'lims.nav.lims-task-detail',
       code: 'lims-task-detail',
       requiredPermissions: ['lims:task:read', 'lims:dashboard:read'],
@@ -313,9 +297,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'InspectionTaskPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-inspection-task');
-      },
+      title: i18n.t('lims.nav.lims-inspection-task'),
       titleKey: 'lims.nav.lims-inspection-task',
       code: 'lims-inspection-task',
       requiredPermissions: ['lims:task:read', 'lims:dashboard:read'],
@@ -327,9 +309,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       path: LIMS_PATHS.process,
       element: lazyWithRetry(() => import('@/components/lims/LimsProcessPage'), 'LimsProcessPage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-process');
-      },
+      title: i18n.t('lims.nav.lims-process'),
       titleKey: 'lims.nav.lims-process',
       code: 'lims-process',
       requiredPermissions: ['lims:process:read', 'lims:dashboard:read'],
@@ -344,9 +324,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsInstrumentPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-instrument');
-      },
+      title: i18n.t('lims.nav.lims-instrument'),
       titleKey: 'lims.nav.lims-instrument',
       code: 'lims-instrument',
       requiredPermissions: ['lims:instrument:read', 'lims:dashboard:read'],
@@ -361,9 +339,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsInstrumentDetailPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-instrument-detail');
-      },
+      title: i18n.t('lims.nav.lims-instrument-detail'),
       titleKey: 'lims.nav.lims-instrument-detail',
       code: 'lims-instrument-detail',
       requiredPermissions: ['lims:instrument:read', 'lims:dashboard:read'],
@@ -378,9 +354,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsInstrumentDataPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-instrument-data');
-      },
+      title: i18n.t('lims.nav.lims-instrument-data'),
       titleKey: 'lims.nav.lims-instrument-data',
       code: 'lims-instrument-data',
       requiredPermissions: ['lims:instrument:read', 'lims:dashboard:read'],
@@ -395,9 +369,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsInstrumentMaintenancePage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-instrument-maintenance');
-      },
+      title: i18n.t('lims.nav.lims-instrument-maintenance'),
       titleKey: 'lims.nav.lims-instrument-maintenance',
       code: 'lims-instrument-maintenance',
       requiredPermissions: ['lims:instrument:write'],
@@ -409,9 +381,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       path: LIMS_PATHS.reagent,
       element: lazyWithRetry(() => import('@/components/lims/ReagentPage'), 'ReagentPage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-reagent');
-      },
+      title: i18n.t('lims.nav.lims-reagent'),
       titleKey: 'lims.nav.lims-reagent',
       code: 'lims-reagent',
       requiredPermissions: ['lims:reagent:read', 'lims:dashboard:read'],
@@ -426,9 +396,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsTestMethodPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-test-method');
-      },
+      title: i18n.t('lims.nav.lims-test-method'),
       titleKey: 'lims.nav.lims-test-method',
       code: 'lims-test-method',
       requiredPermissions: ['lims:test_method:read', 'lims:dashboard:read'],
@@ -440,9 +408,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       path: LIMS_PATHS.barcode,
       element: lazyWithRetry(() => import('@/components/lims/BarcodePage'), 'BarcodePage'),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-barcode');
-      },
+      title: i18n.t('lims.nav.lims-barcode'),
       titleKey: 'lims.nav.lims-barcode',
       code: 'lims-barcode',
       requiredPermissions: ['lims:barcode:read', 'lims:dashboard:read'],
@@ -457,9 +423,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsUncertaintyPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-uncertainty');
-      },
+      title: i18n.t('lims.nav.lims-uncertainty'),
       titleKey: 'lims.nav.lims-uncertainty',
       code: 'lims-uncertainty',
       requiredPermissions: ['lims:uncertainty:read', 'lims:dashboard:read'],
@@ -474,9 +438,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'InspectionResultPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-inspection-result');
-      },
+      title: i18n.t('lims.nav.lims-inspection-result'),
       titleKey: 'lims.nav.lims-inspection-result',
       code: 'lims-inspection-result',
       requiredPermissions: ['lims:result:read', 'lims:dashboard:read'],
@@ -491,9 +453,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsProficiencyTestingPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-proficiency-testing');
-      },
+      title: i18n.t('lims.nav.lims-proficiency-testing'),
       titleKey: 'lims.nav.lims-proficiency-testing',
       code: 'lims-proficiency-testing',
       requiredPermissions: ['lims:proficiency:read', 'lims:dashboard:read'],
@@ -508,9 +468,7 @@ export const limsModuleConfig: RouteModuleConfig = {
         'LimsDashboardPage'
       ),
       module: 'lims',
-      get title() {
-        return i18n.t('lims.nav.lims-dashboard');
-      },
+      title: i18n.t('lims.nav.lims-dashboard'),
       titleKey: 'lims.nav.lims-dashboard',
       code: 'lims-dashboard',
       requiredPermissions: ['lims:dashboard:read'],
@@ -526,9 +484,7 @@ export const limsModuleConfig: RouteModuleConfig = {
       ),
       module: 'lims',
       code: 'lims-method-categories',
-      get title() {
-        return i18n.t('lims.nav.lims-method-categories');
-      },
+      title: i18n.t('lims.nav.lims-method-categories'),
       titleKey: 'lims.nav.lims-method-categories',
       template: 'list',
       group: 'master',
@@ -541,9 +497,7 @@ export const limsModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const limsNavConfig: ModuleNavConfig = {
   code: 'lims',
-  get name() {
-    return i18n.t('lims.nav.module_name');
-  },
+  name: i18n.t('lims.nav.module_name'),
   nameKey: 'lims.nav.module_name',
   icon: 'FlaskConical',
   path: LIMS_PATHS.root,
@@ -552,15 +506,11 @@ export const limsNavConfig: ModuleNavConfig = {
   suite: 'quality',
   status: 'online',
   order: 11,
-  get description() {
-    return i18n.t('lims.nav.module_name_desc');
-  },
+  description: i18n.t('lims.nav.module_name_desc'),
   navItems: [
     {
       code: 'lims-dashboard',
-      get label() {
-        return i18n.t('lims.nav.lims-dashboard');
-      },
+      label: i18n.t('lims.nav.lims-dashboard'),
       labelKey: 'lims.nav.lims-dashboard',
       icon: 'LayoutDashboard',
       path: LIMS_PATHS.dashboard,
@@ -568,15 +518,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('lims.nav.lims-dashboard_desc');
-      },
+      description: i18n.t('lims.nav.lims-dashboard_desc'),
     },
     {
       code: 'lims-sample',
-      get label() {
-        return i18n.t('lims.nav.lims-sample');
-      },
+      label: i18n.t('lims.nav.lims-sample'),
       labelKey: 'lims.nav.lims-sample',
       icon: 'Package',
       path: LIMS_PATHS.sample,
@@ -584,15 +530,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('lims.nav.lims-sample_desc');
-      },
+      description: i18n.t('lims.nav.lims-sample_desc'),
     },
     {
       code: 'lims-sample-receive',
-      get label() {
-        return i18n.t('lims.nav.lims-sample-receive');
-      },
+      label: i18n.t('lims.nav.lims-sample-receive'),
       labelKey: 'lims.nav.lims-sample-receive',
       icon: 'FilePlus',
       path: LIMS_PATHS.sampleReceive,
@@ -600,15 +542,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-sample-receive_desc');
-      },
+      description: i18n.t('lims.nav.lims-sample-receive_desc'),
     },
     {
       code: 'lims-task',
-      get label() {
-        return i18n.t('lims.nav.lims-task');
-      },
+      label: i18n.t('lims.nav.lims-task'),
       labelKey: 'lims.nav.lims-task',
       icon: 'ClipboardList',
       path: LIMS_PATHS.task,
@@ -616,30 +554,22 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('lims.nav.lims-task_desc');
-      },
+      description: i18n.t('lims.nav.lims-task_desc'),
     },
     {
       code: 'lims-inspection-task',
-      get label() {
-        return i18n.t('lims.nav.lims-inspection-task');
-      },
+      label: i18n.t('lims.nav.lims-inspection-task'),
       labelKey: 'lims.nav.lims-inspection-task',
       icon: 'CheckSquare',
       path: LIMS_PATHS.inspectionTask,
       permission: 'lims:task:read',
       order: 4,
       group: 'process',
-      get description() {
-        return i18n.t('lims.nav.lims-inspection-task_desc');
-      },
+      description: i18n.t('lims.nav.lims-inspection-task_desc'),
     },
     {
       code: 'lims-process',
-      get label() {
-        return i18n.t('lims.nav.lims-process');
-      },
+      label: i18n.t('lims.nav.lims-process'),
       labelKey: 'lims.nav.lims-process',
       icon: 'GitBranch',
       path: LIMS_PATHS.process,
@@ -647,15 +577,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-process_desc');
-      },
+      description: i18n.t('lims.nav.lims-process_desc'),
     },
     {
       code: 'lims-instrument',
-      get label() {
-        return i18n.t('lims.nav.lims-instrument');
-      },
+      label: i18n.t('lims.nav.lims-instrument'),
       labelKey: 'lims.nav.lims-instrument',
       icon: 'Microscope',
       path: LIMS_PATHS.instrument,
@@ -663,15 +589,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('lims.nav.lims-instrument_desc');
-      },
+      description: i18n.t('lims.nav.lims-instrument_desc'),
     },
     {
       code: 'lims-instrument-maintenance',
-      get label() {
-        return i18n.t('lims.nav.lims-instrument-maintenance');
-      },
+      label: i18n.t('lims.nav.lims-instrument-maintenance'),
       labelKey: 'lims.nav.lims-instrument-maintenance',
       icon: 'Wrench',
       path: LIMS_PATHS.instrumentMaintenance,
@@ -679,30 +601,22 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-instrument-maintenance_desc');
-      },
+      description: i18n.t('lims.nav.lims-instrument-maintenance_desc'),
     },
     {
       code: 'lims-reagent',
-      get label() {
-        return i18n.t('lims.nav.lims-reagent');
-      },
+      label: i18n.t('lims.nav.lims-reagent'),
       labelKey: 'lims.nav.lims-reagent',
       icon: 'FlaskRound',
       path: LIMS_PATHS.reagent,
       permission: 'lims:reagent:read',
       order: 8,
       group: 'master',
-      get description() {
-        return i18n.t('lims.nav.lims-reagent_desc');
-      },
+      description: i18n.t('lims.nav.lims-reagent_desc'),
     },
     {
       code: 'lims-instrument-data',
-      get label() {
-        return i18n.t('lims.nav.lims-instrument-data');
-      },
+      label: i18n.t('lims.nav.lims-instrument-data'),
       labelKey: 'lims.nav.lims-instrument-data',
       icon: 'Database',
       path: LIMS_PATHS.instrumentData,
@@ -710,30 +624,22 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-instrument-data_desc');
-      },
+      description: i18n.t('lims.nav.lims-instrument-data_desc'),
     },
     {
       code: 'lims-test-method',
-      get label() {
-        return i18n.t('lims.nav.lims-test-method');
-      },
+      label: i18n.t('lims.nav.lims-test-method'),
       labelKey: 'lims.nav.lims-test-method',
       icon: 'FileText',
       path: LIMS_PATHS.testMethod,
       permission: 'lims:test_method:read',
       order: 1,
       group: 'setting',
-      get description() {
-        return i18n.t('lims.nav.lims-test-method_desc');
-      },
+      description: i18n.t('lims.nav.lims-test-method_desc'),
     },
     {
       code: 'lims-barcode',
-      get label() {
-        return i18n.t('lims.nav.lims-barcode');
-      },
+      label: i18n.t('lims.nav.lims-barcode'),
       labelKey: 'lims.nav.lims-barcode',
       icon: 'Barcode',
       path: LIMS_PATHS.barcode,
@@ -741,15 +647,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-barcode_desc');
-      },
+      description: i18n.t('lims.nav.lims-barcode_desc'),
     },
     {
       code: 'lims-uncertainty',
-      get label() {
-        return i18n.t('lims.nav.lims-uncertainty');
-      },
+      label: i18n.t('lims.nav.lims-uncertainty'),
       labelKey: 'lims.nav.lims-uncertainty',
       icon: 'Activity',
       path: LIMS_PATHS.uncertainty,
@@ -757,15 +659,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-uncertainty_desc');
-      },
+      description: i18n.t('lims.nav.lims-uncertainty_desc'),
     },
     {
       code: 'lims-inspection-result',
-      get label() {
-        return i18n.t('lims.nav.lims-inspection-result');
-      },
+      label: i18n.t('lims.nav.lims-inspection-result'),
       labelKey: 'lims.nav.lims-inspection-result',
       icon: 'FileCheck',
       path: LIMS_PATHS.inspectionResult,
@@ -773,15 +671,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-inspection-result_desc');
-      },
+      description: i18n.t('lims.nav.lims-inspection-result_desc'),
     },
     {
       code: 'lims-proficiency-testing',
-      get label() {
-        return i18n.t('lims.nav.lims-proficiency-testing');
-      },
+      label: i18n.t('lims.nav.lims-proficiency-testing'),
       labelKey: 'lims.nav.lims-proficiency-testing',
       icon: 'Award',
       path: LIMS_PATHS.proficiencyTesting,
@@ -789,15 +683,11 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-proficiency-testing_desc');
-      },
+      description: i18n.t('lims.nav.lims-proficiency-testing_desc'),
     },
     {
       code: 'lims-method-categories',
-      get label() {
-        return i18n.t('lims.nav.lims-method-categories');
-      },
+      label: i18n.t('lims.nav.lims-method-categories'),
       labelKey: 'lims.nav.lims-method-categories',
       icon: 'Layers',
       path: LIMS_PATHS.methodCategories,
@@ -805,9 +695,7 @@ export const limsNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('lims.nav.lims-method-categories_desc');
-      },
+      description: i18n.t('lims.nav.lims-method-categories_desc'),
     },
   ],
 };

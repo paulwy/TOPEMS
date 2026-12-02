@@ -28,4 +28,8 @@ export const purchaseItemApi = {
   ): Promise<ApiResponse<PurchaseItem>> => {
     return apiClient.scm.put(`/purchase-items/${id}`, data);
   },
+
+  delete: async (id: string): Promise<ApiResponse<string>> => {
+    return apiClient.scm.delete(`/purchase-items/${id}`);
+  },
 };

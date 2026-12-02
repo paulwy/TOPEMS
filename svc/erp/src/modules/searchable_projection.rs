@@ -33,10 +33,6 @@ struct Snapshot {
     address: Option<String>,
     status: Option<String>,
     remark: Option<String>,
-    /// 供应商分类（当前 erp.suppliers 走 MDM 权威源，erp 侧恒 None 占位）
-    category: Option<String>,
-    /// 供应商信用等级（同上，erp 侧恒 None）
-    credit_rating: Option<String>,
     updated_at: Option<DateTime<Utc>>,
 }
 
@@ -45,7 +41,7 @@ async fn fetch_snapshot_with_tenant(
     scope: &mut topems_shared_db::ScopedTxn<'_>,
     entity_type: &str,
     entity_id: Uuid,
-) -> (Option<Snapshot>, Option<Uuid>) {
+) -> Result<(Option<Snapshot>, Option<Uuid>), String> {
     match entity_type {
         "customer" => {
             let row = sqlx::query(
@@ -55,9 +51,8 @@ async fn fetch_snapshot_with_tenant(
             .bind(entity_id)
             .fetch_optional(&mut *scope)
             .await
-            .ok()
-            .flatten();
-            match row {
+            .map_err(|e| format!("读取 customer 快照失败 id={}: {}", entity_id, e))?;
+            Ok(match row {
                 Some(r) => {
                     let snap = Snapshot {
                         company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
@@ -68,47 +63,12 @@ async fn fetch_snapshot_with_tenant(
                         address: r.try_get::<String, _>("address").ok(),
                         status: r.try_get::<String, _>("status").ok(),
                         remark: None,
-                        category: None,
-                        credit_rating: None,
                         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
                     };
                     (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
                 }
                 None => (None, None),
-            }
-        }
-        "material" => {
-            // 物料主数据（erp.materials）：投影列复用约定——
-            // contact_person 存物料编码、address 存规格型号、remark 存描述。
-            // 超管创建的公共物料 tenant_id 为 NULL，由消费端归一为公共租户。
-            let row = sqlx::query(
-                "SELECT id, tenant_id, code, name, specification, status, description, updated_at
-                 FROM erp.materials WHERE id = $1 AND deleted_at IS NULL",
-            )
-            .bind(entity_id)
-            .fetch_optional(&mut *scope)
-            .await
-            .ok()
-            .flatten();
-            match row {
-                Some(r) => {
-                    let snap = Snapshot {
-                        company_id: None,
-                        name: r.try_get::<String, _>("name").ok(),
-                        contact_person: r.try_get::<String, _>("code").ok(),
-                        contact_phone: None,
-                        email: None,
-                        address: r.try_get::<String, _>("specification").ok(),
-                        status: r.try_get::<String, _>("status").ok(),
-                        remark: r.try_get::<String, _>("description").ok(),
-                        category: None,
-                        credit_rating: None,
-                        updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-                    };
-                    (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
-                }
-                None => (None, None),
-            }
+            })
         }
         "sales_order" | "purchase_order" => {
             let table = if entity_type == "sales_order" {
@@ -124,9 +84,8 @@ async fn fetch_snapshot_with_tenant(
                 .bind(entity_id)
                 .fetch_optional(&mut *scope)
                 .await
-                .ok()
-                .flatten();
-            match row {
+                .map_err(|e| format!("读取 {} 快照失败 id={}: {}", entity_type, entity_id, e))?;
+            Ok(match row {
                 Some(r) => {
                     let snap = Snapshot {
                         company_id: r.try_get::<Uuid, _>("company_id").ok(),
@@ -137,18 +96,16 @@ async fn fetch_snapshot_with_tenant(
                         address: None,
                         status: r.try_get::<String, _>("status").ok(),
                         remark: r.try_get::<String, _>("remark").ok(),
-                        category: None,
-                        credit_rating: None,
                         updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
                     };
                     (Some(snap), r.try_get::<Uuid, _>("tenant_id").ok())
                 }
                 None => (None, None),
-            }
+            })
         }
         other => {
-            tracing::warn!("[erp] emit 未知 entity_type={}，忽略", other);
-            (None, None)
+            // 未知实体类型不能退化成 delete 事件（会把索引里可能有数据的实体删掉）
+            Err(format!("未知 entity_type={}，拒绝构造投影事件", other))
         }
     }
 }
@@ -158,12 +115,15 @@ async fn build_payload_from_pool(
     db: &PgPool,
     entity_type: &str,
     entity_id: Uuid,
-) -> Option<SearchableEntityChangedPayload> {
+) -> Result<SearchableEntityChangedPayload, String> {
     // commit 后快照读取不属于任何请求事务：显式系统只读通道，连接不裸借。
     let scoped_db = topems_shared_db::scope::Db::new(db.clone(), "public, shared");
-    let mut scope = scoped_db.scope_read_system().await.ok()?;
-    let (snap, tenant_id) = fetch_snapshot_with_tenant(&mut scope, entity_type, entity_id).await;
-    Some(match snap {
+    let mut scope = scoped_db
+        .scope_read_system()
+        .await
+        .map_err(|e| format!("打开系统只读作用域失败: {}", e))?;
+    let (snap, tenant_id) = fetch_snapshot_with_tenant(&mut scope, entity_type, entity_id).await?;
+    Ok(match snap {
         Some(s) => SearchableEntityChangedPayload {
             entity_type: entity_type.to_string(),
             entity_id,
@@ -177,8 +137,6 @@ async fn build_payload_from_pool(
             address: s.address,
             status: s.status,
             remark: s.remark,
-            category: s.category,
-            credit_rating: s.credit_rating,
             source_updated_at: s.updated_at,
         },
         None => SearchableEntityChangedPayload {
@@ -194,8 +152,6 @@ async fn build_payload_from_pool(
             address: None,
             status: None,
             remark: None,
-            category: None,
-            credit_rating: None,
             source_updated_at: None,
         },
     })
@@ -216,9 +172,16 @@ pub async fn emit_after_commit(
 ) {
     let Some(publisher) = publisher else { return };
     let payload = match build_payload_from_pool(db, entity_type, entity_id).await {
-        Some(p) => p,
-        None => {
-            tracing::warn!("[erp] emit 跳过：快照通道不可用 {} id={}", entity_type, entity_id);
+        Ok(payload) => payload,
+        Err(e) => {
+            // 读快照失败 ≠ 实体被删除：绝不能退化成 delete 事件把索引里仍有数据的实体删掉
+            tracing::warn!(
+                "[erp] commit 后读取 {} 快照失败 id={}: {}，跳过本次发布并入重试队列",
+                entity_type,
+                entity_id,
+                e
+            );
+            commit_retry::push_retry_searchable(SERVICE_NAME, entity_type, entity_id, 0).await;
             return;
         }
     };
@@ -246,6 +209,7 @@ pub async fn retry_due_events(db: &PgPool, publisher: &Option<Arc<EventPublisher
         async move {
             build_payload_from_pool(&db, &et, eid)
                 .await
+                .ok()
                 .and_then(|p| serde_json::to_value(p).ok())
         }
     })
@@ -280,119 +244,111 @@ pub async fn searchable_snapshot(
     let mut out: Vec<SearchableEntityChangedPayload> = Vec::new();
 
     // customers
-    if let Ok(rows) = sqlx::query(
+    let rows = match sqlx::query(
         "SELECT id, tenant_id, group_company_id, name, contact_person, contact_phone, email, address, status, updated_at
          FROM erp.customers WHERE deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
     {
-        for r in rows {
-            out.push(SearchableEntityChangedPayload {
-                entity_type: "customer".to_string(),
-                entity_id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
-                tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-                company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
-                op: "upsert".to_string(),
-                name: r.try_get::<String, _>("name").ok(),
-                contact_person: r.try_get::<String, _>("contact_person").ok(),
-                contact_phone: r.try_get::<String, _>("contact_phone").ok(),
-                email: r.try_get::<String, _>("email").ok(),
-                address: r.try_get::<String, _>("address").ok(),
-                status: r.try_get::<String, _>("status").ok(),
-                remark: None,
-                category: None,
-                credit_rating: None,
-                source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-            });
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp] searchable-snapshot 读取 customer 失败: {}", e);
+            return ApiResponse::server_error("搜索快照读取失败");
         }
+    };
+    for r in rows {
+        let Ok(entity_id) = r.try_get::<Uuid, _>("id") else {
+            tracing::warn!("[erp] searchable-snapshot 跳过无法解码 id 的 customer 行");
+            continue;
+        };
+        out.push(SearchableEntityChangedPayload {
+            entity_type: "customer".to_string(),
+            entity_id,
+            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+            company_id: r.try_get::<Uuid, _>("group_company_id").ok(),
+            op: "upsert".to_string(),
+            name: r.try_get::<String, _>("name").ok(),
+            contact_person: r.try_get::<String, _>("contact_person").ok(),
+            contact_phone: r.try_get::<String, _>("contact_phone").ok(),
+            email: r.try_get::<String, _>("email").ok(),
+            address: r.try_get::<String, _>("address").ok(),
+            status: r.try_get::<String, _>("status").ok(),
+            remark: None,
+            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        });
     }
 
     // sales_orders
-    if let Ok(rows) = sqlx::query(
+    let rows = match sqlx::query(
         "SELECT id, tenant_id, company_id, order_no, status, remark, updated_at
          FROM erp.sales_orders WHERE deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
     {
-        for r in rows {
-            out.push(SearchableEntityChangedPayload {
-                entity_type: "sales_order".to_string(),
-                entity_id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
-                tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-                company_id: r.try_get::<Uuid, _>("company_id").ok(),
-                op: "upsert".to_string(),
-                name: r.try_get::<String, _>("order_no").ok(),
-                contact_person: None,
-                contact_phone: None,
-                email: None,
-                address: None,
-                status: r.try_get::<String, _>("status").ok(),
-                remark: r.try_get::<String, _>("remark").ok(),
-                category: None,
-                credit_rating: None,
-                source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-            });
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp] searchable-snapshot 读取 sales_order 失败: {}", e);
+            return ApiResponse::server_error("搜索快照读取失败");
         }
+    };
+    for r in rows {
+        let Ok(entity_id) = r.try_get::<Uuid, _>("id") else {
+            tracing::warn!("[erp] searchable-snapshot 跳过无法解码 id 的 sales_order 行");
+            continue;
+        };
+        out.push(SearchableEntityChangedPayload {
+            entity_type: "sales_order".to_string(),
+            entity_id,
+            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+            company_id: r.try_get::<Uuid, _>("company_id").ok(),
+            op: "upsert".to_string(),
+            name: r.try_get::<String, _>("order_no").ok(),
+            contact_person: None,
+            contact_phone: None,
+            email: None,
+            address: None,
+            status: r.try_get::<String, _>("status").ok(),
+            remark: r.try_get::<String, _>("remark").ok(),
+            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        });
     }
 
     // purchase_orders
-    if let Ok(rows) = sqlx::query(
+    let rows = match sqlx::query(
         "SELECT id, tenant_id, company_id, order_no, status, remark, updated_at
          FROM erp.purchase_orders WHERE deleted_at IS NULL",
     )
     .fetch_all(&mut scope)
     .await
     {
-        for r in rows {
-            out.push(SearchableEntityChangedPayload {
-                entity_type: "purchase_order".to_string(),
-                entity_id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
-                tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-                company_id: r.try_get::<Uuid, _>("company_id").ok(),
-                op: "upsert".to_string(),
-                name: r.try_get::<String, _>("order_no").ok(),
-                contact_person: None,
-                contact_phone: None,
-                email: None,
-                address: None,
-                status: r.try_get::<String, _>("status").ok(),
-                remark: r.try_get::<String, _>("remark").ok(),
-                category: None,
-                credit_rating: None,
-                source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-            });
+        Ok(rows) => rows,
+        Err(e) => {
+            tracing::error!("[erp] searchable-snapshot 读取 purchase_order 失败: {}", e);
+            return ApiResponse::server_error("搜索快照读取失败");
         }
-    }
-
-    // materials
-    if let Ok(rows) = sqlx::query(
-        "SELECT id, tenant_id, code, name, specification, status, description, updated_at
-         FROM erp.materials WHERE deleted_at IS NULL",
-    )
-    .fetch_all(&mut scope)
-    .await
-    {
-        for r in rows {
-            out.push(SearchableEntityChangedPayload {
-                entity_type: "material".to_string(),
-                entity_id: r.try_get::<Uuid, _>("id").unwrap_or_default(),
-                tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
-                company_id: None,
-                op: "upsert".to_string(),
-                name: r.try_get::<String, _>("name").ok(),
-                contact_person: r.try_get::<String, _>("code").ok(),
-                contact_phone: None,
-                email: None,
-                address: r.try_get::<String, _>("specification").ok(),
-                status: r.try_get::<String, _>("status").ok(),
-                remark: r.try_get::<String, _>("description").ok(),
-                category: None,
-                credit_rating: None,
-                source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
-            });
-        }
+    };
+    for r in rows {
+        let Ok(entity_id) = r.try_get::<Uuid, _>("id") else {
+            tracing::warn!("[erp] searchable-snapshot 跳过无法解码 id 的 purchase_order 行");
+            continue;
+        };
+        out.push(SearchableEntityChangedPayload {
+            entity_type: "purchase_order".to_string(),
+            entity_id,
+            tenant_id: r.try_get::<Uuid, _>("tenant_id").ok(),
+            company_id: r.try_get::<Uuid, _>("company_id").ok(),
+            op: "upsert".to_string(),
+            name: r.try_get::<String, _>("order_no").ok(),
+            contact_person: None,
+            contact_phone: None,
+            email: None,
+            address: None,
+            status: r.try_get::<String, _>("status").ok(),
+            remark: r.try_get::<String, _>("remark").ok(),
+            source_updated_at: r.try_get::<DateTime<Utc>, _>("updated_at").ok(),
+        });
     }
 
     tracing::info!(

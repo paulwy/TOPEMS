@@ -53,9 +53,7 @@ const automationDashboardRoute: RouteConfigV2<AutomationDashboardPageProps> = {
   ),
   module: 'automation',
   code: 'automation-dashboard',
-  get title() {
-    return i18n.t('automation.nav.automation-dashboard');
-  },
+  title: i18n.t('automation.nav.automation-dashboard'),
   titleKey: 'automation.nav.automation-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -71,9 +69,7 @@ const automationRulesRoute: RouteConfigV2<AutomationRulesPageProps> = {
   ),
   module: 'automation',
   code: 'automation-rules',
-  get title() {
-    return i18n.t('automation.nav.automation-rules');
-  },
+  title: i18n.t('automation.nav.automation-rules'),
   titleKey: 'automation.nav.automation-rules',
   template: 'list',
   group: 'process',
@@ -89,9 +85,7 @@ const automationRunsRoute: RouteConfigV2<AutomationRunsPageProps> = {
   ),
   module: 'automation',
   code: 'automation-runs',
-  get title() {
-    return i18n.t('automation.nav.automation-runs');
-  },
+  title: i18n.t('automation.nav.automation-runs'),
   titleKey: 'automation.nav.automation-runs',
   template: 'list',
   group: 'analytics',
@@ -107,9 +101,7 @@ const automationDesignerRoute: RouteConfigV2<AutomationDesignerPageProps> = {
   ),
   module: 'automation',
   code: 'automation-designer',
-  get title() {
-    return i18n.t('automation.nav.automation-designer');
-  },
+  title: i18n.t('automation.nav.automation-designer'),
   titleKey: 'automation.nav.automation-designer',
   template: 'form',
   group: 'process',
@@ -125,9 +117,7 @@ const automationVariablesRoute: RouteConfigV2<AutomationVariablesPageProps> = {
   ),
   module: 'automation',
   code: 'automation-variables',
-  get title() {
-    return i18n.t('automation.nav.automation-variables');
-  },
+  title: i18n.t('automation.nav.automation-variables'),
   titleKey: 'automation.nav.automation-variables',
   template: 'list',
   group: 'setting',
@@ -138,9 +128,7 @@ const automationVariablesRoute: RouteConfigV2<AutomationVariablesPageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const automationModuleConfig: RouteModuleConfig = {
   code: 'automation',
-  get name() {
-    return i18n.t('shared.config.automation_name');
-  },
+  name: i18n.t('shared.config.automation_name'),
   nameKey: 'shared.config.automation_name',
   icon: 'Zap',
   path: AUTOMATION_PATHS.root,
@@ -148,9 +136,7 @@ export const automationModuleConfig: RouteModuleConfig = {
   suite: 'platform',
   status: 'online',
   order: 70,
-  get description() {
-    return i18n.t('automation.nav.module_name_desc');
-  },
+  description: i18n.t('automation.nav.module_name_desc'),
   permission: 'automation:dashboard:read',
   routes: [
     automationDashboardRoute,
@@ -164,9 +150,7 @@ export const automationModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const automationNavConfig: ModuleNavConfig = {
   code: 'automation',
-  get name() {
-    return i18n.t('automation.nav.module_name');
-  },
+  name: i18n.t('automation.nav.module_name'),
   nameKey: 'automation.nav.module_name',
   icon: 'Zap',
   path: AUTOMATION_PATHS.root,
@@ -175,15 +159,11 @@ export const automationNavConfig: ModuleNavConfig = {
   suite: 'platform',
   status: 'online',
   order: 70,
-  get description() {
-    return i18n.t('automation.nav.module_name_desc');
-  },
+  description: i18n.t('automation.nav.module_name_desc'),
   navItems: [
     {
       code: 'automation-dashboard',
-      get label() {
-        return i18n.t('automation.nav.automation-dashboard');
-      },
+      label: i18n.t('automation.nav.automation-dashboard'),
       labelKey: 'automation.nav.automation-dashboard',
       icon: 'LayoutDashboard',
       path: AUTOMATION_PATHS.dashboard,
@@ -191,15 +171,11 @@ export const automationNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('automation.nav.automation-dashboard_desc');
-      },
+      description: i18n.t('automation.nav.automation-dashboard_desc'),
     },
     {
       code: 'automation-rules',
-      get label() {
-        return i18n.t('automation.nav.automation-rules');
-      },
+      label: i18n.t('automation.nav.automation-rules'),
       labelKey: 'automation.nav.automation-rules',
       icon: 'Zap',
       path: AUTOMATION_PATHS.rules,
@@ -207,15 +183,11 @@ export const automationNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('automation.nav.automation-rules_desc');
-      },
+      description: i18n.t('automation.nav.automation-rules_desc'),
     },
     {
       code: 'automation-runs',
-      get label() {
-        return i18n.t('automation.nav.automation-runs');
-      },
+      label: i18n.t('automation.nav.automation-runs'),
       labelKey: 'automation.nav.automation-runs',
       icon: 'History',
       path: AUTOMATION_PATHS.runs,
@@ -223,30 +195,22 @@ export const automationNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'analytics',
       showInTabs: true,
-      get description() {
-        return i18n.t('automation.nav.automation-runs_desc');
-      },
+      description: i18n.t('automation.nav.automation-runs_desc'),
     },
     {
       code: 'automation-designer',
-      get label() {
-        return i18n.t('automation.nav.automation-designer');
-      },
+      label: i18n.t('automation.nav.automation-designer'),
       labelKey: 'automation.nav.automation-designer',
       icon: 'Workflow',
       path: AUTOMATION_PATHS.designer,
       permission: 'automation:rule:write',
       order: 3,
       group: 'process',
-      get description() {
-        return i18n.t('automation.nav.automation-designer_desc');
-      },
+      description: i18n.t('automation.nav.automation-designer_desc'),
     },
     {
       code: 'automation-variables',
-      get label() {
-        return i18n.t('automation.nav.automation-variables');
-      },
+      label: i18n.t('automation.nav.automation-variables'),
       labelKey: 'automation.nav.automation-variables',
       icon: 'KeyRound',
       path: AUTOMATION_PATHS.variables,
@@ -254,9 +218,7 @@ export const automationNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('automation.nav.automation-variables_desc');
-      },
+      description: i18n.t('automation.nav.automation-variables_desc'),
     },
   ],
 };

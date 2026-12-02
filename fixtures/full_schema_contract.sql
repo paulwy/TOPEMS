@@ -8197,6 +8197,7 @@ CREATE TABLE hrm.employees (
     hukou_location character varying(255),
     address text,
     education character varying(50),
+    monthly_salary numeric(14,2),
     marital_status character varying(20),
     nationality character varying(50),
     bank_account character varying(100),
@@ -21127,6 +21128,21 @@ ALTER TABLE ONLY mobile.mobile_tasks FORCE ROW LEVEL SECURITY;
 -- Name: mobile_users; Type: TABLE; Schema: mobile; Owner: -
 --
 
+CREATE TABLE mobile.user_settings (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    tenant_id uuid DEFAULT '00000000-0000-0000-0000-000000000000'::uuid NOT NULL,
+    user_id uuid NOT NULL,
+    language character varying(20) DEFAULT 'zh-CN'::character varying NOT NULL,
+    theme character varying(20) DEFAULT 'light'::character varying NOT NULL,
+    notification_enabled boolean DEFAULT true NOT NULL,
+    sound_enabled boolean DEFAULT true NOT NULL,
+    auto_sync boolean DEFAULT true NOT NULL,
+    sync_interval integer DEFAULT 15 NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone
+);
+
 CREATE TABLE mobile.mobile_users (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     deleted_at timestamp with time zone,
@@ -25417,7 +25433,8 @@ CREATE TABLE public.core_doc_document_versions (
     content text DEFAULT ''::text NOT NULL,
     summary character varying(500),
     created_by character varying(100) DEFAULT ''::character varying NOT NULL,
-    created_at timestamp with time zone DEFAULT now()
+    created_at timestamp with time zone DEFAULT now(),
+    deleted_at timestamp with time zone
 );
 
 
@@ -25448,7 +25465,10 @@ CREATE TABLE public.core_doc_documents (
     created_by character varying(100),
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp with time zone
+    deleted_at timestamp with time zone,
+    locked_by character varying(100),
+    locked_at timestamp with time zone,
+    lock_expires_at timestamp with time zone
 );
 
 ALTER TABLE ONLY public.core_doc_documents FORCE ROW LEVEL SECURITY;
@@ -28751,6 +28771,9 @@ CREATE TABLE scm.purchase_inquiries (
     inquiry_date timestamp with time zone DEFAULT now() NOT NULL,
     deadline timestamp with time zone,
     status character varying(20) DEFAULT 'draft'::character varying NOT NULL,
+    awarded_quote_id uuid,
+    awarded_supplier_id uuid,
+    awarded_at timestamp with time zone,
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -68250,3 +68273,380 @@ ALTER TABLE wms.wms_approval_events ENABLE ROW LEVEL SECURITY;
 
 \unrestrict XJpfGCsoKSbLYEkSTuteVmuiSHLpfz6tAZsQkQfJAP9RZTkSbhkslVoZMUhAai4
 
+
+
+-- ===== 2026-11-29 runtime contract 增量快照补列/补表 =====
+CREATE TABLE IF NOT EXISTS ehs.qa_ehs_sync_record_details (
+    id uuid,
+    tenant_id uuid,
+    sync_id uuid,
+    entity_id uuid,
+    entity_type character varying(64),
+    entity_name character varying(255),
+    operation character varying(16),
+    status character varying(16),
+    error_message text,
+    source_data jsonb,
+    target_data jsonb,
+    retried_count integer,
+    last_retry_at timestamp with time zone,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS ehs.qa_ehs_material_categories (
+    id uuid,
+    tenant_id uuid,
+    code character varying(32),
+    name character varying(64),
+    description text,
+    hazard_level character varying(32),
+    status character varying(16),
+    sort_order integer,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS ehs.qa_ehs_detection_records (
+    id uuid,
+    record_no character varying(64),
+    factor_id uuid,
+    factor_name character varying(256),
+    factor_type character varying(64),
+    detect_point character varying(256),
+    detect_date date,
+    detect_agency character varying(256),
+    detect_method character varying(128),
+    concentration character varying(64),
+    unit character varying(32),
+    standard_value character varying(64),
+    result character varying(32),
+    detector character varying(64),
+    status character varying(32),
+    remarks text,
+    attachments jsonb,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    tenant_id uuid
+);
+
+CREATE TABLE IF NOT EXISTS ehs.qa_ehs_protection_measures (
+    id uuid,
+    measure_no character varying(64),
+    title character varying(256),
+    measure_type character varying(64),
+    description text,
+    related_factors jsonb,
+    related_positions jsonb,
+    implementation_date date,
+    status character varying(32),
+    responsible_person character varying(64),
+    effectiveness character varying(32),
+    inspection_date date,
+    remarks text,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    tenant_id uuid
+);
+
+CREATE TABLE IF NOT EXISTS ehs.qa_ehs_health_abnormalities (
+    id uuid,
+    record_id uuid,
+    employee_id character varying(64),
+    employee_name character varying(64),
+    item_name character varying(128),
+    item_result character varying(128),
+    reference_range character varying(128),
+    severity character varying(32),
+    status character varying(32),
+    follow_up_advice text,
+    follow_up_date date,
+    follow_up_result text,
+    responsible_person character varying(64),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone,
+    tenant_id uuid
+);
+
+CREATE TABLE IF NOT EXISTS wms.picking_policy (
+    id uuid,
+    tenant_id uuid,
+    pick_strategy character varying(20),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS mes.anomaly_rules (
+    tenant_id uuid,
+    rule_id text,
+    rule_type text,
+    metric_name text,
+    warning_threshold numeric,
+    critical_threshold numeric,
+    window_size integer,
+    enabled boolean,
+    description text,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_document_collaborators (
+    id uuid,
+    tenant_id uuid,
+    document_id uuid,
+    user_id uuid,
+    user_name character varying(128),
+    role character varying(32),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_document_comments (
+    id uuid,
+    tenant_id uuid,
+    document_id uuid,
+    parent_id uuid,
+    author_id uuid,
+    author_name character varying(128),
+    content text,
+    resolved boolean,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_document_shares (
+    id uuid,
+    tenant_id uuid,
+    document_id uuid,
+    share_type character varying(16),
+    target_id character varying(128),
+    permission character varying(32),
+    token character varying(64),
+    expires_at timestamp with time zone,
+    created_by character varying(128),
+    created_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_workspaces (
+    id uuid,
+    tenant_id uuid,
+    name character varying(255),
+    description text,
+    owner character varying(128),
+    color character varying(32),
+    created_by character varying(128),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_workspace_items (
+    id uuid,
+    tenant_id uuid,
+    workspace_id uuid,
+    item_type character varying(16),
+    item_id uuid,
+    created_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_template_versions (
+    id uuid,
+    tenant_id uuid,
+    template_id uuid,
+    version integer,
+    name character varying(255),
+    category character varying(64),
+    description text,
+    content text,
+    content_type character varying(32),
+    fields jsonb,
+    changelog text,
+    status character varying(16),
+    created_by character varying(128),
+    created_at timestamp with time zone,
+    activated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_template_approvals (
+    id uuid,
+    tenant_id uuid,
+    template_id uuid,
+    version integer,
+    status character varying(16),
+    submitter character varying(128),
+    submitter_name character varying(128),
+    comment text,
+    reviewer character varying(128),
+    reviewer_name character varying(128),
+    review_comment text,
+    created_at timestamp with time zone,
+    decided_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_template_assignments (
+    id uuid,
+    tenant_id uuid,
+    template_id uuid,
+    assignee_type character varying(16),
+    assignee_id character varying(128),
+    assignee_name character varying(128),
+    role character varying(32),
+    created_by character varying(128),
+    created_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS public.core_doc_template_dependencies (
+    id uuid,
+    tenant_id uuid,
+    template_id uuid,
+    depends_on_template_id uuid,
+    dependency_type character varying(32),
+    created_by character varying(128),
+    created_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS finance.finance_report_subscriptions (
+    id uuid,
+    tenant_id uuid,
+    name text,
+    report_type text,
+    org_ids jsonb,
+    periods jsonb,
+    frequency text,
+    format text,
+    recipients jsonb,
+    enabled boolean,
+    last_run_at timestamp with time zone,
+    next_run_at timestamp with time zone,
+    created_by character varying(64),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS mobile.app_settings (
+    id uuid,
+    tenant_id uuid,
+    force_update boolean,
+    auto_update boolean,
+    min_version character varying(20),
+    app_key character varying(200),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS mobile.approval_templates (
+    id uuid,
+    tenant_id uuid,
+    name character varying(200),
+    description text,
+    category character varying(100),
+    trigger_type character varying(20),
+    form_fields jsonb,
+    approval_chain jsonb,
+    is_active boolean,
+    usage_count integer,
+    created_by uuid,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS mobile.approval_delegations (
+    id uuid,
+    tenant_id uuid,
+    delegator_id uuid,
+    delegator_name character varying(200),
+    delegate_id uuid,
+    delegate_name character varying(200),
+    reason text,
+    scope character varying(20),
+    approval_types jsonb,
+    start_date timestamp with time zone,
+    end_date timestamp with time zone,
+    status character varying(20),
+    revoked_at timestamp with time zone,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS scm.purchase_order_items (
+    id uuid,
+    tenant_id uuid,
+    order_id uuid,
+    line_no integer,
+    item_name character varying(200),
+    specification character varying(200),
+    unit character varying(20),
+    quantity numeric(15,3),
+    unit_price numeric(15,4),
+    total_price numeric(15,2),
+    lead_time_days integer,
+    inquiry_item_id uuid,
+    remarks text,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS scm.purchase_inquiry_suppliers (
+    id uuid,
+    tenant_id uuid,
+    inquiry_id uuid,
+    supplier_id uuid,
+    supplier_name character varying(200),
+    supplier_code character varying(50),
+    status character varying(20),
+    remarks character varying(500),
+    invited_at timestamp with time zone,
+    responded_at timestamp with time zone,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+CREATE TABLE IF NOT EXISTS scm.purchase_requisition_items (
+    id uuid,
+    tenant_id uuid,
+    requisition_id uuid,
+    line_no integer,
+    product_code character varying(100),
+    item_name character varying(200),
+    specification character varying(200),
+    unit character varying(20),
+    quantity numeric(15,3),
+    unit_price numeric(15,4),
+    total_price numeric(15,2),
+    remarks text,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    deleted_at timestamp with time zone
+);
+
+ALTER TABLE IF EXISTS public.core_doc_document_versions ADD COLUMN IF NOT EXISTS published_at timestamp with time zone;
+
+ALTER TABLE IF EXISTS public.core_refresh_tokens ADD COLUMN IF NOT EXISTS session_id uuid;
+
+ALTER TABLE IF EXISTS scm.purchase_orders ADD COLUMN IF NOT EXISTS inquiry_id uuid;
+
+ALTER TABLE IF EXISTS public.core_doc_document_versions ADD COLUMN IF NOT EXISTS published_by character varying(128);
+
+ALTER TABLE IF EXISTS scm.purchase_orders ADD COLUMN IF NOT EXISTS quote_id uuid;
+
+ALTER TABLE IF EXISTS scm.purchase_orders ADD COLUMN IF NOT EXISTS requisition_id uuid;

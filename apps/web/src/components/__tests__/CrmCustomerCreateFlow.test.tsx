@@ -35,7 +35,7 @@ vi.mock('@/api/crm/customer', () => ({
 
 const mockListPage = vi.hoisted(() => vi.fn());
 
-vi.mock('@/components/redesign', () => {
+vi.mock('@/components/ui', () => {
   const ListPageTemplate = (p: { children?: React.ReactNode }) => {
     mockListPage(p);
     return <div data-testid='list-page-template'>{p.children}</div>;

@@ -31,6 +31,7 @@ vi.mock('@topems/shared-components', () => ({
 
 vi.mock('@tanstack/react-query', () => ({
   useMutation: vi.fn(() => ({ mutate: vi.fn() })),
+  useQuery: vi.fn(() => ({ data: null, isLoading: false, isError: false, refetch: vi.fn() })),
   useQueryClient: vi.fn(() => ({ invalidateQueries: vi.fn() })),
 }));
 
@@ -48,6 +49,10 @@ vi.mock('@/lib/reactQuery', () => ({
 
 vi.mock('lucide-react', () => ({
   Send: () => <div>icon</div>,
+  Building2: () => <div>icon</div>,
+  RefreshCw: () => <div>icon</div>,
+  BadgeCheck: () => <div>icon</div>,
+  Link: () => <div>icon</div>,
   Check: () => <div>icon</div>,
   XCircle: () => <div>icon</div>,
   UserCheck: () => <div>icon</div>,

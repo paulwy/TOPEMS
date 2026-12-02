@@ -13,6 +13,7 @@ use uuid::Uuid;
 use super::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
 use topems_shared_auth::auth::Claims;
+use topems_shared_auth::resolve_create_tenant;
 use topems_shared_core::locale::Locale;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -44,6 +45,8 @@ pub struct SegmentedCustomer {
     pub score: Option<i32>,
     pub score_level: Option<String>,
     pub revenue: Option<rust_decimal::Decimal>,
+    // 由 generate_segment_tags 计算后填充，不在 SQL 投影中
+    #[sqlx(default)]
     pub segment_tags: Vec<String>,
 }
 
@@ -121,7 +124,7 @@ pub async fn list_segments(
         r#"
         SELECT id,
                CASE WHEN $3 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-               description, criteria, customer_count, created_at, updated_at
+               description, criteria, customer_count::bigint AS customer_count, created_at, updated_at
         FROM crm.customer_segments
         ORDER BY created_at DESC
         LIMIT $1 OFFSET $2
@@ -194,7 +197,7 @@ pub async fn get_segment(
         r#"
         SELECT id,
                CASE WHEN $2 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-               description, criteria, customer_count, created_at, updated_at
+               description, criteria, customer_count::bigint AS customer_count, created_at, updated_at
         FROM crm.customer_segments WHERE id = $1
         "#,
     )
@@ -213,7 +216,17 @@ pub async fn get_segment(
     }
 }
 
-async fn create_segment(
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["crm:customer_segmentation:write"])),
+    path = "/segments",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "CRM/customer_segmentation"
+)]
+pub(crate) async fn create_segment(
     State(state): State<ApiState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(claims): Extension<Claims>,
@@ -239,16 +252,23 @@ async fn create_segment(
     let id = Uuid::new_v4();
     let now = Utc::now();
     let criteria_json = serde_json::to_value(&req.criteria).unwrap_or(serde_json::json!({}));
+    // crm.customer_segments.tenant_id NOT NULL 且受 RLS WITH CHECK 约束：
+    // 缺 tenant_id 会直接报 "new row violates row-level security policy"
+    let tenant_id = match resolve_create_tenant(&claims) {
+        Ok(Some(t)) => t,
+        Ok(None) => Uuid::nil(),
+        Err((code, msg)) => return ApiResponse::error(code, &msg),
+    };
 
     let customer_count = count_matching_customers(txn, &req.criteria).await;
 
     let result = sqlx::query_as::<_, CustomerSegment>(
         r#"
-        INSERT INTO crm.customer_segments (id, name, description, criteria, customer_count, created_at, updated_at, name_en)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        INSERT INTO crm.customer_segments (id, name, description, criteria, customer_count, created_at, updated_at, name_en, tenant_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING id,
-                  CASE WHEN $9 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
-                  description, criteria, customer_count, created_at, updated_at
+                  CASE WHEN $10 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name,
+                  description, criteria, customer_count::bigint AS customer_count, created_at, updated_at
         "#,
     )
     .bind(id)
@@ -259,6 +279,7 @@ async fn create_segment(
     .bind(now)
     .bind(now)
     .bind(&req.name_en)
+    .bind(tenant_id)
     .bind(Locale::from_headers(&headers).as_sql())
     .fetch_one(&mut **txn)
     .await;
@@ -551,26 +572,43 @@ async fn count_matching_customers(
     }
 
     if let Some(min) = criteria.revenue_min {
-        conditions.push(format!("c.revenue >= ${}", param_idx));
+        conditions.push(format!("c.revenue >= ${}::numeric", param_idx));
         params.push(min.to_string());
         param_idx += 1;
     }
 
     if let Some(max) = criteria.revenue_max {
-        conditions.push(format!("c.revenue <= ${}", param_idx));
+        conditions.push(format!("c.revenue <= ${}::numeric", param_idx));
         params.push(max.to_string());
         param_idx += 1;
     }
 
     if let Some(min) = criteria.score_min {
-        conditions.push(format!("cs.score >= ${}", param_idx));
+        conditions.push(format!("cs.score >= ${}::int", param_idx));
         params.push(min.to_string());
         param_idx += 1;
     }
 
     if let Some(max) = criteria.score_max {
-        conditions.push(format!("cs.score <= ${}", param_idx));
+        conditions.push(format!("cs.score <= ${}::int", param_idx));
         params.push(max.to_string());
+    }
+
+    if let Some(min) = criteria.interaction_min {
+        conditions.push(format!(
+            "(SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= ${}::int",
+            param_idx
+        ));
+        params.push(min.to_string());
+        param_idx += 1;
+    }
+
+    if let Some(min) = criteria.opportunity_min {
+        conditions.push(format!(
+            "(SELECT COUNT(*) FROM crm.opportunities o WHERE o.customer_id = c.id) >= ${}::int",
+            param_idx
+        ));
+        params.push(min.to_string());
     }
 
     let where_clause = if conditions.is_empty() {
@@ -656,26 +694,44 @@ async fn fetch_segment_customers(
     }
 
     if let Some(min) = criteria.revenue_min {
-        conditions.push(format!("c.revenue >= ${}", param_idx));
+        conditions.push(format!("c.revenue >= ${}::numeric", param_idx));
         params.push(min.to_string());
         param_idx += 1;
     }
 
     if let Some(max) = criteria.revenue_max {
-        conditions.push(format!("c.revenue <= ${}", param_idx));
+        conditions.push(format!("c.revenue <= ${}::numeric", param_idx));
         params.push(max.to_string());
         param_idx += 1;
     }
 
     if let Some(min) = criteria.score_min {
-        conditions.push(format!("cs.score >= ${}", param_idx));
+        conditions.push(format!("cs.score >= ${}::int", param_idx));
         params.push(min.to_string());
         param_idx += 1;
     }
 
     if let Some(max) = criteria.score_max {
-        conditions.push(format!("cs.score <= ${}", param_idx));
+        conditions.push(format!("cs.score <= ${}::int", param_idx));
         params.push(max.to_string());
+    }
+
+    if let Some(min) = criteria.interaction_min {
+        conditions.push(format!(
+            "(SELECT COUNT(*) FROM crm.interactions i WHERE i.customer_id = c.id) >= ${}::int",
+            param_idx
+        ));
+        params.push(min.to_string());
+        param_idx += 1;
+    }
+
+    if let Some(min) = criteria.opportunity_min {
+        conditions.push(format!(
+            "(SELECT COUNT(*) FROM crm.opportunities o WHERE o.customer_id = c.id) >= ${}::int",
+            param_idx
+        ));
+        params.push(min.to_string());
+        param_idx += 1;
     }
 
     let where_clause = if conditions.is_empty() {
@@ -684,22 +740,18 @@ async fn fetch_segment_customers(
         format!("WHERE {}", conditions.join(" AND "))
     };
 
-    conditions.push(format!("${} = cs.id", param_idx));
-    params.push("c.id".to_string());
-    param_idx += 1;
-
     let query = format!(
         r#"
         SELECT c.id, c.name, c.code, c.industry, c.status, c.revenue,
-               cs.score, cs.score_level
+               cs.score::int AS score, cs.score_level
         FROM crm.customers c
-        LEFT JOIN (
+        LEFT JOIN LATERAL (
             SELECT customer_id, score, score_level
             FROM crm.customer_scores
             WHERE customer_id = c.id
             ORDER BY scoring_date DESC
             LIMIT 1
-        ) cs ON c.id = cs.customer_id
+        ) cs ON true
         {}
         ORDER BY c.created_at DESC
         LIMIT ${} OFFSET ${}

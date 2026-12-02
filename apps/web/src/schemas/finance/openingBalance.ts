@@ -2,6 +2,7 @@ import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import { designTokens } from '@topems/tokens';
 import i18n from '@/i18n';
+import { loadHrmCompanyOptions } from '@/schemas/dynamicLoaders';
 
 const formatMoney = (amount: number | undefined) =>
   `¥${(Number(amount ?? 0) || 0).toLocaleString('zh-CN', {
@@ -22,6 +23,15 @@ export const openingBalanceSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'finance:opening_balance',
 
+  // 批 11：company_id 为 uuid 外键且后端必填，改公司下拉
+  dynamicOptions: [
+    {
+      field: 'company_id',
+      queryKey: ['hrm', 'companies', 'forOpeningBalance'],
+      loader: loadHrmCompanyOptions,
+    },
+  ],
+
   fields: [
     {
       name: 'subject_code',
@@ -30,7 +40,7 @@ export const openingBalanceSchema: EntitySchema = {
       required: true,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           { style: { fontWeight: 600, fontFamily: 'monospace' } },
@@ -54,7 +64,7 @@ export const openingBalanceSchema: EntitySchema = {
       required: true,
       sortable: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           { style: { fontFamily: 'monospace' } },
@@ -65,7 +75,8 @@ export const openingBalanceSchema: EntitySchema = {
     {
       name: 'company_id',
       label: i18n.t('finance.opening_balance.id_5'),
-      type: 'text',
+      type: 'select',
+      required: true,
       listWidth: 140,
       showInList: false,
     },
@@ -77,7 +88,7 @@ export const openingBalanceSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           {
@@ -97,7 +108,7 @@ export const openingBalanceSchema: EntitySchema = {
       defaultValue: 0,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           {

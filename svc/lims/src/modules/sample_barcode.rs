@@ -9,6 +9,7 @@ use sqlx::{types::Uuid, Row};
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_auth::middleware::tenant::TenantContext;
 use topems_shared_core::{response::ApiResponse, TopemsError};
+use utoipa::ToSchema;
 
 use crate::shared::AppState;
 
@@ -37,6 +38,7 @@ pub fn create_routes() -> Router<AppState> {
             post(assign_rfid_tag),
         )
         .route("/rfid-tags/{tag_id}/unassign", post(unassign_rfid_tag))
+        .route("/rfid-tags/assign", post(assign_rfid_tag_by_body))
 }
 
 #[derive(Debug, Deserialize)]
@@ -273,6 +275,26 @@ pub async fn list_barcodes(
     }
 }
 
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/barcodes/generate",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn generate_barcode(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -461,6 +483,29 @@ pub async fn get_barcode(
     }
 }
 
+#[utoipa::path(
+
+    put,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/barcodes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn update_barcode(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -617,6 +662,26 @@ pub struct PrintBarcodesBatchRequest {
     pub template: Option<String>,
 }
 
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/barcodes/print",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
 pub async fn print_barcodes_batch(
     State(state): State<crate::shared::AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -670,6 +735,29 @@ pub async fn print_barcodes_batch(
         "条码批量打印完成",
     )
 }
+
+#[utoipa::path(
+
+    delete,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/barcodes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn delete_barcode(
     State(state): State<crate::shared::AppState>,
@@ -773,7 +861,11 @@ pub async fn scan_barcode(
         "transfer" => "样品流转",
         "destroy" => "样品销毁",
         "check" => "样品盘点",
-        _ => "未知操作",
+        other => {
+            return ApiResponse::bad_request(&format!(
+                "不支持的扫码类型: {other}（仅支持 receive/transfer/destroy/check）"
+            ))
+        }
     };
 
     let record_id = Uuid::new_v4();
@@ -824,7 +916,6 @@ pub async fn scan_barcode(
                 tracing::error!("[lims] 条码扫描登记事务提交失败: {}", e);
                 return ApiResponse::server_error("条码扫描登记失败");
             }
-            let _ = scan_type_name;
             ApiResponse::success(
                 BarcodeScanRecord {
                     id: r.get("id"),
@@ -838,7 +929,7 @@ pub async fn scan_barcode(
                     notes: r.get("notes"),
                     scanned_at: r.get("scanned_at"),
                 },
-                "条码扫描登记成功",
+                &format!("{scan_type_name}登记成功"),
             )
         }
         Err(e) => {
@@ -1019,6 +1110,26 @@ pub async fn list_rfid_tags(
         }
     }
 }
+
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/rfid-tags",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
 
 pub async fn create_rfid_tag(
     State(state): State<crate::shared::AppState>,
@@ -1647,4 +1758,38 @@ mod barcode_validate_tests {
         assert!(validate_barcode("BC20260813101530ABCDEF").is_ok());
         assert!(validate_barcode("样品-001").is_ok());
     }
+}
+
+/// 前端 `rfidTagApi.assignRfidTag` 走 body 形态（`{ tag_id, sample_id }`），
+/// 与路径形态 `/rfid-tags/{tag_id}/assign/{sample_id}` 复用同一段逻辑。
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AssignRfidTagRequest {
+    pub tag_id: String,
+    pub sample_id: String,
+}
+
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["lims:sample_barcode:write"])),
+    path = "/lims/rfid-tags/assign",
+    request_body = AssignRfidTagRequest,
+    responses(
+        (status = 200, description = "RFID 绑定结果", body = ApiResponse<serde_json::Value>),
+        (status = 400, description = "参数错误"),
+        (status = 404, description = "标签或样品不存在"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "sample_barcode"
+)]
+pub async fn assign_rfid_tag_by_body(
+    State(state): State<crate::shared::AppState>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+    Json(req): Json<AssignRfidTagRequest>,
+) -> ApiResponse<RfidTag> {
+    assign_rfid_tag(
+        State(state),
+        Extension(txn_arc),
+        axum::extract::Path((req.tag_id, req.sample_id)),
+    )
+    .await
 }

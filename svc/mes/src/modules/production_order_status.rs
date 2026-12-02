@@ -87,6 +87,16 @@ impl ProductionOrderStatus {
         &["in_progress"]
     }
 
+    /// 暂停：仅生产中
+    pub fn pause_from() -> &'static [&'static str] {
+        &["in_progress"]
+    }
+
+    /// 恢复：仅已暂停
+    pub fn resume_from() -> &'static [&'static str] {
+        &["paused"]
+    }
+
     /// 取消：未完结的活跃态（含历史遗留 planned）
     pub fn cancel_from() -> &'static [&'static str] {
         &["pending", "released", "paused", "planned"]

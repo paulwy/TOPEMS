@@ -36,6 +36,8 @@ pub struct AuditEventParams {
 pub fn create_routes() -> Router<ApiState> {
     Router::new()
         .route("/audit-logs", get(list_audit_logs))
+        // 统计聚合（前端审计日志页的分组卡片；此前 404，页面数字恒空）
+        .route("/audit-logs/stats", get(audit_log_stats))
         .route("/audit-logs/{id}", get(get_audit_log))
 }
 
@@ -143,6 +145,100 @@ pub async fn list_audit_logs(
         Err(e) => {
             tracing::error!("获取审计日志失败: {}", e);
             ApiResponse::server_error("获取审计日志失败")
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AuditLogStatsQuery {
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    /// action | entity_type(resource) | user_name(user) | date
+    pub group_by: Option<String>,
+}
+
+/// 审计日志统计：按 action / 资源 / 用户 / 日期分组计数
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/erp/audit-logs/stats",
+    tag = "Audit",
+    params(
+        ("start_date" = Option<String>, Query, description = "起始时间"),
+        ("end_date" = Option<String>, Query, description = "结束时间"),
+        ("group_by" = Option<String>, Query, description = "分组维度：action/entity_type/user_name/date"),
+    ),
+    responses((status = 200, description = "审计日志统计成功", body = ApiResponse<serde_json::Value>))
+)]
+pub async fn audit_log_stats(
+    State(state): State<ApiState>,
+    Query(params): Query<AuditLogStatsQuery>,
+    Extension(txn_arc): Extension<RlsTxnCell>,
+) -> ApiResponse<serde_json::Value> {
+    let mut guard = txn_arc.lock().await;
+    let txn = match guard.as_mut() {
+        Some(txn) => txn,
+        None => unreachable!("rls txn missing"),
+    };
+    // group_by 白名单映射，避免把请求参数直接拼进 SQL
+    let column = match params.group_by.as_deref() {
+        None | Some("action") => "action",
+        Some("resource") | Some("entity_type") => "entity_type",
+        Some("user") | Some("user_name") => "coalesce(user_name, user_id)",
+        Some("date") => "to_char(created_at, 'YYYY-MM-DD')",
+        Some(other) => return ApiResponse::bad_request(&format!("不支持的 group_by: {other}")),
+    };
+
+    let sql = format!(
+        r#"
+        SELECT {column} AS bucket, COUNT(*) AS cnt
+        FROM erp.audit_logs
+        WHERE ($1::text IS NULL OR created_at >= $1::timestamptz)
+          AND ($2::text IS NULL OR created_at <= $2::timestamptz)
+        GROUP BY 1
+        ORDER BY cnt DESC
+        LIMIT 200
+        "#
+    );
+
+    // 审计日志跨租户：显式系统读作用域（app.rls_system='on' + nil 租户），
+    // 并且复用请求事务（§17.2），不拿裸事务连接直查
+    let mut scope = match state.db.scope_with_system(txn).await {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::error!("建立审计统计作用域失败: {}", e);
+            return ApiResponse::server_error("获取审计日志统计失败");
+        }
+    };
+    let rows = sqlx::query_as::<_, (Option<String>, i64)>(sqlx::AssertSqlSafe(sql))
+        .bind(params.start_date.as_deref())
+        .bind(params.end_date.as_deref())
+        .fetch_all(&mut scope)
+        .await;
+
+    match rows {
+        Ok(rows) => {
+            let mut buckets = serde_json::Map::new();
+            let mut total: i64 = 0;
+            for (bucket, cnt) in rows {
+                total += cnt;
+                buckets.insert(
+                    bucket.unwrap_or_else(|| "(空)".to_string()),
+                    serde_json::json!(cnt),
+                );
+            }
+            ApiResponse::success(
+                serde_json::json!({
+                    "group_by": params.group_by.unwrap_or_else(|| "action".to_string()),
+                    "total": total,
+                    "buckets": buckets
+                }),
+                "获取审计日志统计成功",
+            )
+        }
+        Err(e) => {
+            tracing::error!("获取审计日志统计失败: {}", e);
+            ApiResponse::server_error("获取审计日志统计失败")
         }
     }
 }

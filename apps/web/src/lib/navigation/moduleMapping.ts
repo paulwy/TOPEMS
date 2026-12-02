@@ -267,7 +267,7 @@ export const moduleMapping: Record<string, ModuleBackendMapping> = {
     apiBasePath: '/api/ehs',
   },
 
-  // APS 高级排程（已并入 mes；api/aps 兼容层退役，apiClient.aps 直连 /api/mes）
+  // APS 高级排程（已并入 mes；api/aps 兼容层退役，apiClient.mes 直连 /api/mes）
   aps: {
     service: 'aps',
     module: 'aps',
@@ -281,7 +281,7 @@ export const moduleMapping: Record<string, ModuleBackendMapping> = {
     apiBasePath: '/api/tms',
   },
 
-  // 主数据/数据资产目录（V66 试点；api/master 经 apiClient.master → /api/master-data）
+  // 主数据/数据资产目录（V66 试点；api/master 经 apiClient.masterData → /api/master-data）
   // 注：runtime 中 master 为 master-data 的兼容别名，导航模块 code 仍为 master。
   master: {
     service: 'master-data',

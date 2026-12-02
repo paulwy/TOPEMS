@@ -21,7 +21,7 @@ use topems_shared_auth::auth::Claims;
 use topems_shared_auth::middleware::tenant::RlsTxnCell;
 use topems_shared_core::response::ApiResponse;
 
-use crate::{shared::AppState, utils::user_context::extract_bearer_token};
+use crate::shared::AppState;
 
 /// 跨服务业务统计聚合
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -118,16 +118,15 @@ pub async fn get_business_stats(
     Extension(claims): Extension<Claims>,
     headers: HeaderMap,
 ) -> ApiResponse<BusinessStatsAggregation> {
-    let token = extract_bearer_token(&headers);
     let user_id = &claims.sub;
 
     let (erp_stats, crm_stats, hrm_stats, finance_stats, mes_stats, workflow_stats) = tokio::join!(
-        fetch_erp_stats(&state),
-        fetch_crm_stats(&state),
-        fetch_hrm_stats(&state),
-        fetch_finance_stats(&state, user_id, token.as_deref()),
+        fetch_erp_stats(&state, &headers),
+        fetch_crm_stats(&state, &headers),
+        fetch_hrm_stats(&state, &headers),
+        fetch_finance_stats(&state, user_id, &headers),
         fetch_mes_stats(&state),
-        fetch_workflow_stats(&state, user_id, token.as_deref()),
+        fetch_workflow_stats(&state, user_id, &headers),
     );
 
     let result = BusinessStatsAggregation {
@@ -160,13 +159,12 @@ pub async fn get_unified_todos(
     Extension(txn_arc): Extension<RlsTxnCell>,
     headers: HeaderMap,
 ) -> ApiResponse<UnifiedTodosAggregation> {
-    let token = extract_bearer_token(&headers);
     let user_id = &claims.sub;
 
     let (workflow_todos, local_todos, notification_todos) = tokio::join!(
-        fetch_workflow_todos(&state, token.as_deref()),
+        fetch_workflow_todos(&state, &headers),
         fetch_local_todos(&state, user_id, &txn_arc),
-        fetch_notification_todos(&state, token.as_deref()),
+        fetch_notification_todos(&state, &headers),
     );
 
     let mut items = Vec::new();
@@ -200,8 +198,10 @@ pub async fn get_unified_todos(
 }
 
 #[allow(clippy::as_conversions)]
-async fn fetch_erp_stats(state: &AppState) -> ErpStats {
-    let client = state.erp_client.clone();
+async fn fetch_erp_stats(state: &AppState, headers: &axum::http::HeaderMap) -> ErpStats {
+    // 业务统计要落到当前租户：服务身份在部分服务上会 400「缺少租户上下文」，
+    // 统一用请求用户身份 + 透传租户头（与 portal 代理口径一致）。
+    let client = crate::shared::user_scoped_client(&state.erp_client, headers);
 
     let (sales, purchase, materials, customers, suppliers) = tokio::join!(
         async {
@@ -258,8 +258,8 @@ async fn fetch_erp_stats(state: &AppState) -> ErpStats {
 }
 
 #[allow(clippy::as_conversions)]
-async fn fetch_crm_stats(state: &AppState) -> CrmStats {
-    let client = state.crm_client.clone();
+async fn fetch_crm_stats(state: &AppState, headers: &axum::http::HeaderMap) -> CrmStats {
+    let client = crate::shared::user_scoped_client(&state.crm_client, headers);
 
     let (customers, leads, opportunities) = tokio::join!(
         async {
@@ -297,8 +297,8 @@ async fn fetch_crm_stats(state: &AppState) -> CrmStats {
 }
 
 #[allow(clippy::as_conversions)]
-async fn fetch_hrm_stats(state: &AppState) -> HrmStats {
-    let client = state.hrm_client.clone();
+async fn fetch_hrm_stats(state: &AppState, headers: &axum::http::HeaderMap) -> HrmStats {
+    let client = crate::shared::user_scoped_client(&state.hrm_client, headers);
 
     let employees = match client.list_employees().await {
         Ok(emps) => emps.len() as u64,
@@ -324,8 +324,14 @@ async fn fetch_hrm_stats(state: &AppState) -> HrmStats {
 }
 
 #[allow(clippy::as_conversions, clippy::cast_sign_loss)]
-async fn fetch_finance_stats(state: &AppState, user_id: &str, token: Option<&str>) -> FinanceStats {
-    let client = state.finance_client.clone();
+async fn fetch_finance_stats(
+    state: &AppState,
+    user_id: &str,
+    headers: &axum::http::HeaderMap,
+) -> FinanceStats {
+    // 用户身份：凭证计数须按请求用户可见范围统计；服务身份虽有 `<svc>:admin` 伞码
+    // （现已在 Claims 层展开）但走的是跨租户可见通道，口径不对。
+    let client = crate::shared::user_scoped_client(&state.finance_client, headers);
 
     let vouchers = match client.list_vouchers("", "").await {
         Ok(r) => r.len() as u64,
@@ -335,9 +341,9 @@ async fn fetch_finance_stats(state: &AppState, user_id: &str, token: Option<&str
         }
     };
 
-    let pending_approvals = if let Some(t) = token {
+    let pending_approvals = if crate::utils::user_context::extract_bearer_token(headers).is_some() {
         state
-            .cached_my_task_stats(user_id, t)
+            .cached_my_task_stats(user_id, headers)
             .await
             .map(|stats| stats.my_pending as u64)
             .unwrap_or(0)
@@ -381,10 +387,10 @@ async fn fetch_mes_stats(state: &AppState) -> MesStats {
 async fn fetch_workflow_stats(
     state: &AppState,
     user_id: &str,
-    token: Option<&str>,
+    headers: &axum::http::HeaderMap,
 ) -> WorkflowStats {
-    if let Some(t) = token {
-        match state.cached_my_task_stats(user_id, t).await {
+    if crate::utils::user_context::extract_bearer_token(headers).is_some() {
+        match state.cached_my_task_stats(user_id, headers).await {
             Some(stats) => WorkflowStats {
                 pending_tasks: stats.my_pending as u64,
                 todo_count: stats.todo as u64,
@@ -397,10 +403,12 @@ async fn fetch_workflow_stats(
     }
 }
 
-async fn fetch_workflow_todos(state: &AppState, token: Option<&str>) -> Vec<UnifiedTodoItem> {
-    if let Some(t) = token {
-        let mut client = state.workflow_client.clone();
-        client.set_auth_token(t);
+async fn fetch_workflow_todos(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+) -> Vec<UnifiedTodoItem> {
+    if crate::utils::user_context::extract_bearer_token(headers).is_some() {
+        let client = crate::shared::user_scoped_client(&state.workflow_client, headers);
         match client.get_my_pending_tasks(1, 20).await {
             Ok(resp) => resp
                 .items
@@ -472,10 +480,12 @@ async fn fetch_local_todos(
     }
 }
 
-async fn fetch_notification_todos(state: &AppState, token: Option<&str>) -> Vec<UnifiedTodoItem> {
-    if let Some(t) = token {
-        let mut client = state.notification_client.clone();
-        client.set_auth_token(t);
+async fn fetch_notification_todos(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+) -> Vec<UnifiedTodoItem> {
+    if crate::utils::user_context::extract_bearer_token(headers).is_some() {
+        let client = crate::shared::user_scoped_client(&state.notification_client, headers);
         match client.get_unread().await {
             Ok(notifications) => notifications
                 .into_iter()

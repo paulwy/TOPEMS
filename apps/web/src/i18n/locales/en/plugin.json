@@ -671,5 +671,11 @@
   "plugin.nav.module_name_desc": "Plugins",
   "plugin.nav.plugin-dashboard_desc": "Plugin Overview",
   "plugin.nav.plugin-marketplace_desc": "Marketplace",
-  "plugin.nav.plugin-upload_desc": "Upload"
+  "plugin.nav.plugin-upload_desc": "Upload",
+  "plugin.action.install": "Install",
+  "plugin.field.plugin_name": "Plugin Name",
+  "plugin.field.description": "Description",
+  "plugin.field.status": "Status",
+  "plugin.field.tags": "Tags",
+  "plugin.field.price": "Price (CNY)"
 }

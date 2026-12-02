@@ -205,6 +205,13 @@ pub async fn list_material_boms(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap
 )]
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/boms",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_material_bom(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -245,6 +252,74 @@ pub async fn create_material_bom(
         }
     };
 
+    // BOM 版本策略（「BOM版本策略」设置页真实生效）
+    let policy =
+        crate::modules::module_settings::load(&mut scope, tenant_id, "bom_version_policy").await;
+    let scheme = crate::modules::module_settings::get_str(&policy, "version_scheme")
+        .unwrap_or("sequential")
+        .to_string();
+    let allow_multiple_active =
+        crate::modules::module_settings::get_bool(&policy, "allow_multiple_active")
+            .unwrap_or(false);
+    let requires_approval =
+        crate::modules::module_settings::get_bool(&policy, "change_requires_approval")
+            .unwrap_or(true);
+
+    // 单版本策略：该产品已有生效版本时不许再建新版本（要么开启多版本并行，要么先停用旧版本）
+    if !allow_multiple_active {
+        if let Some(product_id) = req.product_id {
+            let active_count = sqlx::query_scalar::<_, i64>(
+                r#"
+                SELECT COUNT(*) FROM mes.material_boms
+                WHERE product_id = $1 AND tenant_id = $2::uuid
+                  AND status = 'active' AND deleted_at IS NULL
+                "#,
+            )
+            .bind(product_id)
+            .bind(tenant_id)
+            .fetch_one(&mut scope)
+            .await
+            .unwrap_or(0);
+            if active_count > 0 {
+                return ApiResponse::bad_request(
+                    "该产品已有生效中的 BOM 版本；如需多版本并行，请先在「BOM版本策略」开启「同物料多版本并行」",
+                );
+            }
+        }
+    }
+
+    // 未指定版本号时按策略推导（顺序递增 / 主次版本）
+    let version = match req.version.clone().filter(|v| !v.trim().is_empty()) {
+        Some(v) => v,
+        None => {
+            let existing: Vec<String> = match req.product_id {
+                Some(product_id) => sqlx::query_scalar::<_, Option<String>>(
+                    r#"
+                    SELECT version FROM mes.material_boms
+                    WHERE product_id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL
+                    "#,
+                )
+                .bind(product_id)
+                .bind(tenant_id)
+                .fetch_all(&mut scope)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .flatten()
+                .collect(),
+                None => Vec::new(),
+            };
+            super::utils::next_bom_version(&existing, &scheme)
+        }
+    };
+
+    // 版本变更需审批：开启时新版本落 draft 待评审；关闭时直接生效
+    let initial_status = if requires_approval {
+        BomStatus::Draft
+    } else {
+        BomStatus::Active
+    };
+
     let bom_result = sqlx::query_as::<_, MaterialBomRow>(
         r#"
         INSERT INTO mes.material_boms (
@@ -260,8 +335,8 @@ pub async fn create_material_bom(
     .bind(req.product_id)
     .bind(req.product_name)
     .bind(req.product_code)
-    .bind(req.version.unwrap_or_else(|| "1.0".to_string()))
-    .bind(BomStatus::DEFAULT.as_db_str())
+    .bind(version)
+    .bind(initial_status.as_db_str())
     .bind(req.description)
     .bind(now)
     .bind(tenant_id)
@@ -490,6 +565,13 @@ pub async fn get_material_bom(
     clippy::cast_possible_truncation,
     clippy::cast_possible_wrap
 )]
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/boms/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_material_bom(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -641,6 +723,13 @@ pub async fn update_material_bom(
     .await
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/boms/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_material_bom(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

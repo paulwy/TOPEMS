@@ -15,7 +15,12 @@ import {
 import i18n from '@/i18n';
 import { Box, Typography, TextField, Checkbox, Button } from '@mui/material';
 import { DesignerTemplate } from '@/components/templates/DesignerTemplate';
-import type { ReportTypeInfo, ReportType, ExportFormat, CreateReportRequest } from '@/api/report';
+import type {
+  ReportTypeInfo,
+  ReportType,
+  ExportFormat,
+  CreateReportRequest,
+} from '@/api/bi/report';
 import { logger } from '@/utils/logger';
 
 interface ReportBuilderProps {
@@ -457,7 +462,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <Calendar sx={{ width: 20, height: 20, color: 'success.main', mr: 1 }} />
+          <Calendar sx={{ width: 20, height: 20, color: 'success.700', mr: 1 }} />
           <Typography
             variant='h6'
             sx={{ fontWeight: 600 }}
@@ -535,7 +540,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
             }}
           >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-              <Columns sx={{ width: 20, height: 20, color: 'warning.main', mr: 1 }} />
+              <Columns sx={{ width: 20, height: 20, color: 'warning.700', mr: 1 }} />
               <Typography
                 variant='h6'
                 sx={{ fontWeight: 600 }}
@@ -555,7 +560,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 size='small'
                 sx={{
                   color: 'primary.main',
-                  '&:hover': { bgcolor: 'primary.light' },
+                  '&:hover': { bgcolor: 'primary.50' },
                 }}
               >
                 {i18n.t('pages.report_builder.k7')}
@@ -646,7 +651,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          <FileText sx={{ width: 20, height: 20, color: 'info.main', mr: 1 }} />
+          <FileText sx={{ width: 20, height: 20, color: 'info.700', mr: 1 }} />
           <Typography
             variant='h6'
             sx={{ fontWeight: 600 }}
@@ -723,7 +728,7 @@ const ReportBuilder: React.FC<ReportBuilderProps> = ({
                 sx={{
                   width: 16,
                   height: 16,
-                  color: 'success.main',
+                  color: 'success.700',
                   mr: 0.5,
                 }}
               />

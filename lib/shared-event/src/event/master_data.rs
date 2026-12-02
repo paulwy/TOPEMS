@@ -237,7 +237,7 @@ impl MasterDataEvent {
         let redis_url =
             std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".to_string());
         let client = redis::Client::open(redis_url)?;
-        let mut con = crate::event::redis_conn(&client).await?;
+        let mut con = client.get_multiplexed_async_connection().await?;
 
         let event_json = serde_json::to_string(self)?;
         let stream_key = self.stream_key();
@@ -352,7 +352,7 @@ pub struct MasterDataPublisher {
 impl MasterDataPublisher {
     /// 发布单个事件到 Redis Stream（持久化）
     pub async fn publish(&self, event: &MasterDataEvent) -> Result<(), TopemsError> {
-        let mut con = crate::event::redis_conn(&self.client).await?;
+        let mut con = self.client.get_multiplexed_async_connection().await?;
         let event_json = serde_json::to_string(event)?;
         let stream_key = event.stream_key();
 
@@ -374,7 +374,7 @@ impl MasterDataPublisher {
 
     /// 批量发布事件到 Redis Stream（持久化）
     pub async fn publish_batch(&self, events: &[MasterDataEvent]) -> Result<(), TopemsError> {
-        let mut con = crate::event::redis_conn(&self.client).await?;
+        let mut con = self.client.get_multiplexed_async_connection().await?;
 
         for event in events {
             let event_json = serde_json::to_string(event)?;
@@ -702,7 +702,7 @@ mod tests {
         let consumer_name = "mdm-test-consumer";
 
         // 清理旧数据 + 创建消费者组（MKSTREAM 惰性建流）
-        let mut con = crate::event::redis_conn(&client).await.unwrap();
+        let mut con = client.get_multiplexed_async_connection().await.unwrap();
         let _: () = redis::cmd("DEL")
             .arg(&stream_key)
             .query_async(&mut con)

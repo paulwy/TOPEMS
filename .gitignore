@@ -78,6 +78,9 @@ lib/target/
 lib/*/.sqlx/
 **/sqlx-data.json
 
+# 并行工作树（约定见 docs/ops/ops-workspace-and-build-cache-convention-2026-11-27.md）
+.worktrees/
+
 # Docker
 docker-compose.override.yml
 docker-compose.*.yml
@@ -388,3 +391,20 @@ _shots/
 
 # PgBouncer 真实口令文件（由 render-userlist.sh 生成）
 deploy/docker/pgbouncer/userlist.txt
+
+# 临时工作树的依赖软链（不能入库；带斜杠的规则不匹配 symlink）
+/node_modules
+/apps/web/node_modules
+
+# ops/ 运行态产物（备份/健康检查/挂载日志；由 scripts/ops 写入，不属于源码）
+ops/*.json
+ops/*.log
+ops/*.err
+ops/*.out
+ops/logs/
+
+# relocate-docs 的移动留痕（生成物，门禁已改模式扫描，不依赖它）
+scripts/.relocate-docs.map.json
+
+# 前端冒烟产物（2026-11-30）
+target-web-smoke/

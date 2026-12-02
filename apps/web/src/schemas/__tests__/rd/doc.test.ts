@@ -68,7 +68,7 @@ describe('docSchema', () => {
   });
 
   it('should have correct actions', () => {
-    expect(docSchema.actions).toEqual(['create', 'edit', 'detail', 'delete']);
+    expect(docSchema.actions).toEqual(['detail']);
   });
 
   it('should have form sections and titles', () => {

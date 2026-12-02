@@ -59,9 +59,9 @@ const baseAdapter = createCrudPageAdapter<Document, CreateDocumentRequest>({
 const statusColorMap: Record<string, { bg: string; color: string }> = {
   draft: { bg: 'grey.100', color: 'text.secondary' },
 
-  review: { bg: 'warning.lighter', color: 'warning.dark' },
-  approved: { bg: 'info.lighter', color: 'info.dark' },
-  published: { bg: 'success.lighter', color: 'success.dark' },
+  review: { bg: 'warning.50', color: 'warning.700' },
+  approved: { bg: 'info.50', color: 'info.700' },
+  published: { bg: 'success.50', color: 'success.700' },
   archived: { bg: 'grey.100', color: 'text.secondary' },
 };
 
@@ -261,14 +261,14 @@ export const DocumentPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'primary.lighter',
+                bgcolor: 'primary.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <FileText sx={{ width: 20, height: 20, color: 'primary.dark' }} />
+              <FileText sx={{ width: 20, height: 20, color: 'primary.700' }} />
             </Box>
             <Box>
               <Typography
@@ -297,14 +297,14 @@ export const DocumentPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'success.lighter',
+                bgcolor: 'success.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <CheckCircle sx={{ width: 20, height: 20, color: 'success.dark' }} />
+              <CheckCircle sx={{ width: 20, height: 20, color: 'success.700' }} />
             </Box>
             <Box>
               <Typography
@@ -318,7 +318,7 @@ export const DocumentPage: React.FC = () => {
               </Typography>
               <Typography
                 variant='h5'
-                sx={{ fontWeight: 700, color: 'success.main' }}
+                sx={{ fontWeight: 700, color: 'success.700' }}
               >
                 {stats.published}
               </Typography>
@@ -333,14 +333,14 @@ export const DocumentPage: React.FC = () => {
               sx={{
                 width: 40,
                 height: 40,
-                bgcolor: 'warning.lighter',
+                bgcolor: 'warning.50',
                 borderRadius: 3,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <AlertCircle sx={{ width: 20, height: 20, color: 'warning.dark' }} />
+              <AlertCircle sx={{ width: 20, height: 20, color: 'warning.700' }} />
             </Box>
             <Box>
               <Typography
@@ -354,7 +354,7 @@ export const DocumentPage: React.FC = () => {
               </Typography>
               <Typography
                 variant='h5'
-                sx={{ fontWeight: 700, color: 'warning.main' }}
+                sx={{ fontWeight: 700, color: 'warning.700' }}
               >
                 {stats.review}
               </Typography>
@@ -598,8 +598,8 @@ export const DocumentPage: React.FC = () => {
                             label={t('pdm.document_page.k34')}
                             size='small'
                             sx={{
-                              backgroundColor: 'success.lighter',
-                              color: 'success.dark',
+                              backgroundColor: 'success.50',
+                              color: 'success.700',
                               fontWeight: 500,
                               fontSize: designTokens.typography.fontSize.scale['0.75rem'],
                             }}

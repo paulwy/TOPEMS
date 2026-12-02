@@ -1,4 +1,5 @@
 import apiClient, { downloadBlob } from '../client';
+import { fileApi } from '../file';
 import type { ApiResponse } from '../client';
 import config from '../../config/runtime';
 
@@ -118,12 +119,8 @@ export const docApi = {
   },
 
   upload: async (file: File, folderId?: string): Promise<ApiResponse<FileMetadata>> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (folderId) {
-      formData.append('folder_id', folderId);
-    }
-    return apiClient.file.post<FileMetadata>('/upload', formData);
+    // A3（2026-11-30）：上传归 api/file/ 统一承接，不再在这里自己拼 FormData 直调 apiClient.file
+    return fileApi.upload<FileMetadata>(file, { folder_id: folderId });
   },
 
   download: async (id: string): Promise<Blob> => {

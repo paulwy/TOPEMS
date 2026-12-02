@@ -35,7 +35,7 @@
       "files": [
         "20261107000011_resource_crud_codes_batch24.sql"
       ],
-      "evidence": "三环境账本核验：local topems 554 行/max 20261107000018、topems_prepare 0、topems_sqlx_scratch 60/max 20260831190800、topems_dict_rehearsal 552/max 20261107000009、prod 581/max 20261107000018，均无 version=20261107000011；scratch 克隆库修复脏行后重放逐行 21/21 一致、幂等复跑 INSERT 0 0；本地 topems 同样 21/21；validate.sh Errors 0；新增 pre-push 静态门禁（scripts/migration/check-insert-column-shape.mjs）全仓 613 文件/230 INSERT 仅本文件命中（修复前）；文档 docs/quality/migration-000011-column-order-fix-2026-11-06.md",
+      "evidence": "三环境账本核验：local topems 554 行/max 20261107000018、topems_prepare 0、topems_sqlx_scratch 60/max 20260831190800、topems_dict_rehearsal 552/max 20261107000009、prod 581/max 20261107000018，均无 version=20261107000011；scratch 克隆库修复脏行后重放逐行 21/21 一致、幂等复跑 INSERT 0 0；本地 topems 同样 21/21；validate.sh Errors 0；新增 pre-push 静态门禁（scripts/migration/check-insert-column-shape.mjs）全仓 613 文件/230 INSERT 仅本文件命中（修复前）；文档 docs/audit/2026-11/migration-000011-column-order-fix-2026-11-06.md",
       "approved": true
     },
     {
@@ -161,7 +161,7 @@
       "files": [
         "20261119110000_drop_dead_tables_batch2.sql"
       ],
-      "evidence": "静态：check-migrations 豁免校验通过，validate.sh Checksum errors 0 / Schema drift 0，gen-manifest.sh --check 无漂移。演练：改后 scripts/dev/run-migration-drill.sh anchor 同路径 PASS（干净 worktree / 非特权 topems_test_runner / rolsuper=f / rolbypassrls=f），策略快照 796/807 → 797/808，bi.audit_logs（rls_enabled=true、force_rls=true、bi_allow_all_audit_logs ALL USING(true) WITH CHECK(true)）重新出现，20261119141000 守卫对其断言通过；计划文档同步 207→206、批 2 188→187（docs/quality/dead-table-disposal-plan-2026-11-19.md §2.3/§4.2）。",
+      "evidence": "静态：check-migrations 豁免校验通过，validate.sh Checksum errors 0 / Schema drift 0，gen-manifest.sh --check 无漂移。演练：改后 scripts/dev/run-migration-drill.sh anchor 同路径 PASS（干净 worktree / 非特权 topems_test_runner / rolsuper=f / rolbypassrls=f），策略快照 796/807 → 797/808，bi.audit_logs（rls_enabled=true、force_rls=true、bi_allow_all_audit_logs ALL USING(true) WITH CHECK(true)）重新出现，20261119141000 守卫对其断言通过；计划文档同步 207→206、批 2 188→187（docs/audit/2026-11/dead-table-disposal-plan-2026-11-19.md §2.3/§4.2）。",
       "approved": true
     },
     {
@@ -220,6 +220,51 @@
         "20261126170000_drop_iam_users_legacy_columns.sql"
       ],
       "evidence": "本机 topems 事务内 BEGIN→\\i→校验→ROLLBACK dry-run EXIT=0：三列/FK users_role_id_fkey/索引 idx_users_role_id 残留均=0；ROLLBACK 后本机对象恢复未落地；validate.sh Errors=0、Checksum errors=0；新 checksum 293c44e4…5ecb0f8d 已同步 checksums.txt/manifest；两账本无 20261126170000 记录。",
+      "approved": true
+    },
+    {
+      "id": "B20261127-drop-dead-storage-empty-db-guard",
+      "date": "2026-11-27",
+      "committer": "paulwy",
+      "reason": "20261127200000 为当日新增、尚未在任何环境应用的前向迁移。其摘除外键的 DO 块把 _doomed33 名单直接 format(...)::regclass 转型，在空库/生产缺席场景（本批 33 张表均不存在）会因 relation 不存在中止，破坏性预演因此被拒。修正为 to_regclass(...) 判空后再参与 IN 子查询；仅改未应用迁移的输入，不改版本号与已执行历史。",
+      "files": [
+        "20261127200000_drop_dead_public_storage_cluster.sql"
+      ],
+      "evidence": "CI run 45932445455 Migration job 在 20261127200000 行数预演处报 relation \"public.configurations\" does not exist（FOR over SELECT rows, line 5），该版本未应用；空库复现 33 张均 skip。修正仅加 to_regclass 守卫，DROP 目标/顺序/断言不变；validate.sh 同步 checksum 后复跑静态与预演。",
+      "approved": true
+    },
+    {
+      "id": "B20261128-strip-tx-block-two-forward",
+      "date": "2026-11-28",
+      "committer": "topmap163",
+      "reason": "20261128130000 mobile.app_settings、20261128140000 wms.picking_policy 为当日新增、三环境账本均未应用的前向迁移。两条文件内自带 BEGIN/COMMIT，与 apply-forward.sh 的 psql --single-transaction 原子契约冲突：文件内 COMMIT 会提前结束事务，使 _sqlx_migrations INSERT 落到事务外，一旦守卫拒绝即留下 DDL 已提交、账本无记录的半应用态。删除两条的 BEGIN/COMMIT（相邻空行随收），事务交外层 --single-transaction 接管；DDL 对象、RLS 策略、表注释均不变；新迁移不进入 legacy 事务豁免清单。属未应用迁移的输入修正，不改版本号、不改已执行历史。",
+      "files": [
+        "20261128130000_mobile_app_settings.sql",
+        "20261128140000_wms_picking_policy.sql"
+      ],
+      "evidence": "三环境只读账本核验（2026-11-28，default_transaction_read_only=on，socket /tmp user=xingzhai）：topems_prod 825 行/max 20261127240000、topems 735/max 20261124150000、topems_test 855/max 20261128120000，均无 version=20261128130000 / 20261128140000。删事务行后 validate.sh Explicit transaction blocks=0、Checksum errors=0、Errors=0；gen-manifest.sh --check registered=312、unregistered_pending=0、checksum_missing=0；两条新 checksum 已同步 checksums.txt。",
+      "approved": true
+    },
+    {
+      "id": "B20261129-scmpurchase-contract-supplier-cast",
+      "date": "2026-11-29",
+      "committer": "paulwy",
+      "reason": "T37（075a0eb69）的 20261129240000 是未应用迁移（当天新增，drill 首跑即失败，任何环境账本均无该版本）。回填 SQL 拿 varchar 的 supplier_id 与 uuid 主键裸比较，报 operator does not exist: character varying = uuid，migration-drill-anchor 阻断全部 push。受控修正输入字节为 s.id::text = c.supplier_id（不改语义、不改结果集），属『未应用迁移字节修正』例外；checksums.txt 仅更新该行。",
+      "files": [
+        "20261129240000_scm_purchase_contract_supplier_name.sql"
+      ],
+      "evidence": "drill anchor 首跑 FAIL：psql:.../20261129240000_scm_purchase_contract_supplier_name.sql:20 ERROR operator does not exist: character varying = uuid (LINE 5: WHERE c.supplier_id = s.id)；修正后 drill 全量通过，见 docs/audit/2026-11/finance-commit-error-visibility-2026-11-29.md §7",
+      "approved": true
+    },
+    {
+      "id": "B20261129-scm-inquiry-award-txn",
+      "date": "2026-11-29",
+      "committer": "paulwy",
+      "reason": "20261129200000_scm_inquiry_award.sql 由 scm 定标批次（base 075a0eb69 及前序）带入文件级 BEGIN;/COMMIT; 包裹 DDL。apply-forward 外层用 psql --single-transaction，文件内 COMMIT 会提前结束外层事务、账本写入落到事务外（半应用态风险，validate.sh explicit-transaction 直接报错）。该迁移为未应用迁移（本地与 TEST 库账本均无该版本，版本高于 current_prod.anchor 20261118150000，状态 pending to_apply），属『未应用迁移的输入字节修正』，故剥掉文件级事务控制（DO $$ BEGIN 块保留），DDL 对象/RLS 策略/注释均不变，新迁移不进入 legacy 事务豁免清单。",
+      "files": [
+        "20261129200000_scm_inquiry_award.sql"
+      ],
+      "evidence": "本地 topems 账本 _sqlx_migrations 查 version in (20261129200000..20261129240000) 结果 0 行（未应用）；scripts/migration/validate.sh 修复后 Explicit transaction blocks 0 / Checksum errors 0 / Errors 0；gen-manifest.sh --check registered=335 disk=925 unregistered_pending=0 checksum_mismatch=0；migration-drill-anchor 空库前向 PASS（224s）",
       "approved": true
     }
   ]

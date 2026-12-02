@@ -73,7 +73,10 @@ pub fn create_routes() -> Router<AppState> {
         )
         .route(
             "/hazards/{id}/controls/{measure_id}",
-            delete(delete_control_measure_db),
+            // PUT 此前只在 risk::update_control_measure 的 utoipa 声明里存在，路由没挂，
+            // 前端编辑管控措施（状态流转）实际 405。这里接到 risk 模块的实现上。
+            axum::routing::put(crate::modules::risk::update_control_measure)
+                .delete(delete_control_measure_db),
         )
 }
 
@@ -1068,6 +1071,14 @@ pub async fn close_hazard(
     }
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/issues/{id}/rectification",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_rectification(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1188,6 +1199,14 @@ pub async fn create_rectification(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    put,
+    path = "/issues/{id}/rectification",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_rectification(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1350,6 +1369,14 @@ pub async fn update_rectification(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/issues/{id}/rectification/submit",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn submit_rectification(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1448,6 +1475,14 @@ pub async fn submit_rectification(
     )
 }
 
+// admin-only: gate 显式标注（Perm-Gate R3）
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:admin"])),
+    post,
+    path = "/issues/{id}/verification",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn verify_hazard(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,

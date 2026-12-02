@@ -6,6 +6,7 @@ import { Users, Shield, Activity, AlertTriangle, ArrowRight } from 'lucide-react
 import { DashboardTemplate } from '@/components/templates';
 import type { StatCard, ChartCard, QuickAction, RecentItem } from '@/components/templates';
 import { PageContainer } from '@/components/common';
+import { ErrorState } from '@/components/ui/feedback';
 import { IAM_PATHS } from '@/module-configs/iam/config';
 import { ADMIN_PATHS } from '@/module-configs/admin/config';
 import { LazyChart } from '@/components/charts';
@@ -46,8 +47,6 @@ export const DashboardPage: React.FC = () => {
       title: i18n.t('admin.dashboard_page.k27'),
       value: `${healthyCount}/${services.length || 0}`,
       icon: iconMap.Activity,
-      change: services.length ? Math.round((healthyCount / services.length) * 100) : 0,
-      changeLabel: '%',
       color: healthyCount === services.length && services.length > 0 ? 'success' : 'warning',
     },
     {
@@ -125,6 +124,15 @@ export const DashboardPage: React.FC = () => {
       onClick: () => navigate(ADMIN_PATHS.auditLog),
     },
   ];
+
+  if (dashboardQuery.isError) {
+    return (
+      <PageContainer title={i18n.t('admin.dashboard_page.k24')}>
+        <ErrorState onRetry={() => void dashboardQuery.refetch()} />
+      </PageContainer>
+    );
+  }
+
   return (
     <PageContainer
       title={i18n.t('admin.dashboard_page.k24')}

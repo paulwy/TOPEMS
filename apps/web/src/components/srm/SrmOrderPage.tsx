@@ -41,24 +41,24 @@ const SrmOrderStats: React.FC = () => {
     {
       label: i18n.t('pages.srm_order_page.k1'),
       value: total,
-      color: 'primary.lighter',
+      color: 'primary.main',
       textColor: 'text.secondary',
       icon: (
         <ClipboardList
           size={20}
-          color='primary.dark'
+          color='primary.700'
         />
       ),
     },
     {
       label: i18n.t('pages.srm_order_page.k2'),
       value: pending,
-      color: 'warning.lighter',
+      color: 'warning.700',
       textColor: 'warning.dark',
       icon: (
         <ClipboardList
           size={20}
-          color='warning.dark'
+          color='warning.700'
         />
       ),
     },
@@ -70,19 +70,19 @@ const SrmOrderStats: React.FC = () => {
       icon: (
         <ClipboardList
           size={20}
-          color='primary.dark'
+          color='primary.700'
         />
       ),
     },
     {
       label: i18n.t('pages.srm_order_page.k4'),
       value: completed,
-      color: 'success.lighter',
+      color: 'success.700',
       textColor: 'success.dark',
       icon: (
         <ClipboardList
           size={20}
-          color='success.dark'
+          color='success.700'
         />
       ),
     },

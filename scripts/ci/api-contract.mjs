@@ -77,13 +77,64 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** 把调用路径归一：去 query、`${...}` → `*` */
-function normCall(p) {
+/** 抽出文件内的字符串常量（`const API_BASE = '/tenant'` 这类），供模板占位符回填 */
+function fileConsts(src) {
+  const map = {};
+  const re = /const\s+([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(`[^`]*`|'[^']*'|"[^"]*")/g;
+  let m;
+  while ((m = re.exec(src))) {
+    const v = m[2].slice(1, -1);
+    if (!v.includes('${')) map[m[1]] = v;
+  }
+  return map;
+}
+
+/** 把调用路径归一：去 query、`${...}` → `*`；能查到文件内常量的先回填 */
+/** 把模板里的 ${...} 插值整体替换成 *（大括号配平，避免 ${buildQuery({...})} 被截断成 *)}） */
+function stripInterpolations(s) {
+  let out = '';
+  let i = 0;
+  while (i < s.length) {
+    if (s[i] === '$' && s[i + 1] === '{') {
+      let depth = 0;
+      let j = i + 1;
+      for (; j < s.length; j++) {
+        const ch = s[j];
+        if (ch === '{') depth++;
+        else if (ch === '}') {
+          depth--;
+          if (depth === 0) break;
+        }
+      }
+      if (depth !== 0) {
+        // 未闭合（跨模板/换行），剩余部分一律按占位处理
+        out += '*';
+        return out;
+      }
+      out += '*';
+      i = j + 1;
+      continue;
+    }
+    out += s[i];
+    i++;
+  }
+  return out;
+}
+
+function normCall(p, consts = {}) {
   let s = p.split('?')[0].split('#')[0];
-  s = s.replace(/`\s*\+/g, '').replace(/\$\{[^}]*\}/g, '*');
-  // 模板没闭合（如 `${queryString`）时按变量处理
-  s = s.replace(/\$\{[^`]*$/g, '*');
+  s = s.replace(/\$\{([A-Za-z_$][\w$]*)\}/g, (all, name) => (name in consts ? consts[name] : all));
+  s = s.replace(/`\s*\+/g, '');
+  s = stripInterpolations(s);
   s = s.replace(/\+/g, '');
+  // 前端也有一类写法直接用 `{id}` 当占位（如 readOps 里的 '/customers/{id}/profile'），
+  // 与插值占位等价，统一归一成 *
+  s = s.replace(/\{[A-Za-z_$][\w$]*\}/g, '*');
+  // 多模板相邻（`/${id}${qs}`）会折叠成 `**`，先归一成一个 `*` 再判尾部
+  s = s.replace(/\*{2,}/g, '*');
+  // 尾部 `*` 只有"黏在文字后面"时才是 query/后缀拼串占位（如 /audit/operations${qs}）；
+  // `/*` 结尾是真变量段（等价 spec 的 `{id}`），必须保留
+  if (s.endsWith('*') && !s.endsWith('/*')) s = s.replace(/\*+$/g, '');
   if (!s.startsWith('/')) s = '/' + s;
   return s.replace(/\/+/g, '/').replace(/(.)\/$/, '$1');
 }
@@ -104,7 +155,13 @@ function match(specPaths, method, callPath) {
     if (ss.length !== cs.length) continue;
     let ok = true;
     for (let i = 0; i < ss.length; i++) {
-      if (ss[i] === '*') continue;
+      // 严格口径：spec 的 {param} 只接受调用侧的插值占位（归一后为 *）。
+      // 调用侧若是字面量段（如 /approvals/my-approvals），说明写死的是一个路由词，
+      // 不该被 {id} 通配吞掉——否则真缺口会被算成"已匹配"。
+      if (ss[i] === '*') {
+        if (cs[i] !== '*') { ok = false; break; }
+        continue;
+      }
       if (ss[i] !== cs[i]) { ok = false; break; }
     }
     if (!ok) continue;
@@ -114,7 +171,193 @@ function match(specPaths, method, callPath) {
   return null;
 }
 
-const CALL_RE = /apiClient\.([\w]+)\.(get|post|put|patch|delete|head)\s*(?:<[^>]*>)?\s*\(\s*(`[^`]*`|'[^']*'|"[^"]*")/g;
+/**
+ * 泛型 CRUD 工厂解析。
+ * `function createCrudApi(endpoint: string)` 内部的 `apiClient.x.get(`${endpoint}/${id}`)`
+ * 不是一条契约（路径由调用点决定），真正的契约在调用点 `createCrudApi('/samples')`。
+ * 这里：泛型模板记为「工厂内部调用」不参与对账，同时把每个字面量调用点展开成具体调用。
+ */
+const FACTORY_DEF_RE = /(?:export\s+)?function\s+([A-Za-z_$][\w$]*)\s*(?:<[^>]*>)?\s*\(\s*([A-Za-z_$][\w$]*)\s*:\s*string/g;
+
+function materialize(tpl, param, endpoint) {
+  let bad = false;
+  const out = tpl.replace(/\$\{\s*([^}]*?)\s*\}/g, (all, expr) => {
+    if (expr === param) return endpoint;
+    if (/^[A-Za-z_$][\w$]*$/.test(expr)) return '*';
+    bad = true;
+    return '*';
+  });
+  return bad ? null : out;
+}
+
+function resolveFactoryCalls(files) {
+  const fileText = new Map();
+  const factoriesByFile = new Map(); // file -> Map(name -> tpls)
+  const importsByFile = new Map(); // file -> Map(localName -> resolvedAbsPath)
+  const genericKeys = new Set();
+  const resolveMod = (from, spec) => {
+    const base = path.resolve(path.dirname(from), spec);
+    for (const cand of [base + '.ts', base + '.tsx', path.join(base, 'index.ts')]) {
+      if (fileText.has(cand)) return cand;
+    }
+    return null;
+  };
+  for (const f of files) fileText.set(f, fs.readFileSync(f, 'utf8'));
+  for (const f of files) {
+    const src = fileText.get(f);
+    // import { a, b as c } from './x'
+    const impRe = /import\s*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g;
+    let im;
+    const imps = new Map();
+    while ((im = impRe.exec(src))) {
+      const mod = resolveMod(f, im[2]);
+      if (!mod) continue;
+      for (const piece of im[1].split(',')) {
+        const seg = piece.trim();
+        if (!seg) continue;
+        const asMatch = seg.match(/^([A-Za-z_$][\w$]*)\s+as\s+([A-Za-z_$][\w$]*)$/);
+        if (asMatch) imps.set(asMatch[2], mod);
+        else if (/^[A-Za-z_$][\w$]*$/.test(seg)) imps.set(seg, mod);
+      }
+    }
+    importsByFile.set(f, imps);
+
+    FACTORY_DEF_RE.lastIndex = 0;
+    let m;
+    const defs = new Map();
+    while ((m = FACTORY_DEF_RE.exec(src))) {
+      const name = m[1];
+      const param = m[2];
+      const body = src.slice(m.index, m.index + 4000);
+      const inner = new RegExp(
+        'apiClient\\.([\\w]+)\\.(get|post|put|patch|delete)\\s*(?:<[^>]*>)?\\s*\\(\\s*(`[^`]*`|\'[^\']*\'|"[^"]*"|[A-Za-z_$][\\w$]*)',
+        'g'
+      );
+      let n;
+      const tpls = [];
+      while ((n = inner.exec(body))) {
+        let raw = n[3];
+        if (!/^[`'"]/.test(raw)) {
+          // 裸标识符形态：apiClient.lims.get(endpoint, …)
+          if (raw !== param) continue;
+          raw = '${' + raw + '}';
+        } else {
+          raw = raw.slice(1, -1);
+          if (!raw.includes(param)) continue;
+        }
+        tpls.push({ ns: n[1], method: n[2].toUpperCase(), raw, param });
+        genericKeys.add(`${n[1]}|${n[2].toUpperCase()}|${raw}`);
+      }
+      if (tpls.length) defs.set(name, tpls);
+    }
+    if (defs.size) factoriesByFile.set(f, defs);
+  }
+
+  const factoryFor = (file, name) => {
+    const own = factoriesByFile.get(file);
+    if (own && own.has(name)) return own.get(name);
+    const mod = importsByFile.get(file)?.get(name);
+    if (mod) {
+      const defs = factoriesByFile.get(mod);
+      if (defs && defs.has(name)) return defs.get(name);
+    }
+    return null;
+  };
+
+  const synth = [];
+  const names = new Set();
+  for (const defs of factoriesByFile.values()) for (const n of defs.keys()) names.add(n);
+  for (const f of files) {
+    const src = fileText.get(f);
+    for (const name of names) {
+      const tpls = factoryFor(f, name);
+      if (!tpls) continue;
+      const callRe = new RegExp(`\\b${name}\\s*(?:<[^>]*>)?\\s*\\(\\s*(['"])([^'"]*)\\1`, 'g');
+      let c;
+      while ((c = callRe.exec(src))) {
+        const endpoint = c[2];
+        if (!endpoint.startsWith('/')) continue;
+        const line = src.slice(0, c.index).split('\n').length;
+        // 只按调用点真正用到的方法展开：createCrudApi('/x').list(...) 不应虚构 POST/DELETE
+        const tail = src.slice(c.index + c[0].length, c.index + c[0].length + 40);
+        const mem = tail.match(/^\s*\)\s*\.\s*([A-Za-z_$][\w$]*)\s*\(/);
+        const member = mem ? mem[1] : null;
+        const want = {
+          list: (t) => t.method === 'GET' && t.raw === '${' + t.param + '}',
+          get: (t) => t.method === 'GET' && t.raw.startsWith('${' + t.param + '}/'),
+          create: (t) => t.method === 'POST' && t.raw === '${' + t.param + '}',
+          update: (t) => t.method === 'PUT' && t.raw.startsWith('${' + t.param + '}/'),
+          delete: (t) => t.method === 'DELETE' && t.raw.startsWith('${' + t.param + '}/'),
+        }[member];
+        if (!want) continue;
+        for (const t of tpls) {
+          if (!want(t)) continue;
+          const concrete = materialize(t.raw, t.param, endpoint);
+          if (!concrete) continue;
+          synth.push({ ns: t.ns, method: t.method, raw: concrete, file: path.relative(WEB, f), line });
+        }
+      }
+    }
+  }
+  return { genericKeys, synth };
+}
+
+// 手写扫描器：JS 正则处理不了 `get<Array<{ a: number }>>(` 这种嵌套泛型（`[^>]*` 会停在第一个 `>` 上，
+// 导致 by-severity 一类调用被静默漏掉）。这里对尖括号做配平跳过，再取第一个字面量/模板实参。
+const CALL_HEAD_RE = /apiClient\.([\w]+)\.(get|post|put|patch|delete|head)/g;
+
+function skipTypeArgs(src, i) {
+  // 注意：类型实参里合法出现 `;`（对象字面量字段）和换行，不能当终止条件；只按尖括号配平。
+  let depth = 0;
+  const limit = Math.min(src.length, i + 4000);
+  for (let j = i; j < limit; j++) {
+    const ch = src[j];
+    if (ch === '<') depth++;
+    else if (ch === '>') {
+      depth--;
+      if (depth === 0) return j + 1;
+    }
+  }
+  return -1;
+}
+
+/** 匹配位置是否落在注释里（行注释 // 之后，或块注释 * 开头的行） */
+function isInsideComment(src, index) {
+  const lineStart = src.lastIndexOf('\n', index) + 1;
+  const prefix = src.slice(lineStart, index);
+  if (prefix.includes('//')) return true;
+  const trimmed = src.slice(lineStart).trimStart();
+  if (trimmed.startsWith('*') || trimmed.startsWith('/*')) return true;
+  return false;
+}
+
+function scanCalls(src) {
+  const out = [];
+  CALL_HEAD_RE.lastIndex = 0;
+  let m;
+  while ((m = CALL_HEAD_RE.exec(src))) {
+    let i = m.index + m[0].length;
+    while (i < src.length && /\s/.test(src[i])) i++;
+    if (src[i] === '<') {
+      const end = skipTypeArgs(src, i);
+      if (end < 0) continue;
+      i = end;
+      while (i < src.length && /\s/.test(src[i])) i++;
+    }
+    if (src[i] !== '(') continue;
+    i++;
+    while (i < src.length && /\s/.test(src[i])) i++;
+    const quote = src[i];
+    if (quote !== '`' && quote !== "'" && quote !== '"') continue;
+    let j = i + 1;
+    while (j < src.length && src[j] !== quote) {
+      if (src[j] === '\\') j++;
+      j++;
+    }
+    out.push({ ns: m[1], method: m[2].toUpperCase(), raw: src.slice(i + 1, j), index: m.index });
+  }
+  return out;
+}
 
 async function main() {
   const bases = loadBases();
@@ -123,31 +366,62 @@ async function main() {
 
   // namespace 是否存在 baseURL：不在 map 里的（如 pm 走 alias）也允许，直接按 /api/<ns> 拼
   const files = walk(API_DIR);
+  const { genericKeys, synth } = resolveFactoryCalls(files);
   const calls = [];
   for (const f of files) {
     const rel = path.relative(WEB, f);
     const src = fs.readFileSync(f, 'utf8');
-    let m;
-    CALL_RE.lastIndex = 0;
-    while ((m = CALL_RE.exec(src))) {
-      const ns = m[1];
-      const method = m[2].toUpperCase();
-      const raw = m[3].slice(1, -1);
+    const consts = fileConsts(src);
+    for (const call of scanCalls(src)) {
+      const { ns, method, raw } = call;
       // 只处理纯路径（含模板变量），跳过明显拼接了变量的非路径表达式
-      const norm = normCall(raw);
+      const norm = normCall(raw, consts);
       const prefix = bases[ns];
       if (!prefix) continue;
+      if (genericKeys.has(`${ns}|${method}|${raw}`)) continue; // 泛型工厂内部模板，契约在调用点展开
       const full = norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
-      const line = src.slice(0, m.index).split('\n').length;
+      if (isInsideComment(src, call.index)) continue; // 注释/文档块里的示例不当调用
+    const line = src.slice(0, call.index).split('\n').length;
       calls.push({ ns, method, raw, full, file: rel, line });
     }
   }
 
+  // 泛型工厂调用点展开成具体调用（createCrudApi('/samples') → GET/POST /samples …）
+  for (const s of synth) {
+    const prefix = bases[s.ns];
+    if (!prefix) continue;
+    const norm = normCall(s.raw, {});
+    const full = norm.startsWith(prefix) ? norm : `${prefix}${norm}`.replace(/\/+/g, '/');
+    calls.push({ ns: s.ns, method: s.method, raw: s.raw, full, file: s.file, line: s.line, via: 'factory' });
+  }
+
+  // 已知桩：后端显形为 X-Stub、刻意不进 spec 的接口，单列不进缺口
+  let knownStubs = [];
+  try {
+    const p = path.join(path.dirname(new URL(import.meta.url).pathname), 'openapi-known-stubs.json');
+    knownStubs = JSON.parse(fs.readFileSync(p, 'utf8')).knownStubs || [];
+  } catch { knownStubs = []; }
+  const stubKey = (m, p) => `${m.toUpperCase()} ${p.replace(/\{[^}]*\}/g, '*')}`;
+  const stubSet = new Set(knownStubs.map((x) => stubKey(x.method, x.path)));
+
+  // 已知缺口：前端确有调用、后端确实没实现，逐条登记原因（不允许用别名糊过去）
+  let knownGaps = [];
+  try {
+    const gp = path.join(path.dirname(new URL(import.meta.url).pathname), 'api-contract-missing-allowlist.json');
+    knownGaps = JSON.parse(fs.readFileSync(gp, 'utf8')).knownGaps || [];
+  } catch { knownGaps = []; }
+  const gapSet = new Map(knownGaps.map((x) => [stubKey(x.method, x.path), x.reason || '']));
+
   const missing = [];
+  const stubbed = [];
+  const gapList = [];
   const ok = [];
   for (const c of calls) {
     const hit = match(specPaths, c.method, c.full);
-    if (hit) ok.push({ ...c, spec: hit });
+    if (hit) { ok.push({ ...c, spec: hit }); continue; }
+    const key = stubKey(c.method, c.full);
+    if (stubSet.has(key)) stubbed.push(c);
+    else if (gapSet.has(key)) gapList.push({ ...c, reason: gapSet.get(key) });
     else missing.push(c);
   }
 
@@ -165,7 +439,14 @@ async function main() {
 
   console.log(`契约对账  spec=${SPEC_SRC}`);
   console.log(`扫描 ${files.length} 个前端 api 文件，抓到 ${calls.length} 条静态可解析调用`);
-  console.log(`匹配 ${ok.length}，未匹配 ${missing.length}\n`);
+  console.log(
+    `匹配 ${ok.length}，未登记缺口 ${missing.length}，已登记缺口 ${gapList.length}，已知桩豁免 ${stubbed.length}\n`
+  );
+  if (gapList.length) {
+    console.log('已登记缺口（api-contract-missing-allowlist.json）：');
+    for (const g of gapList) console.log(`  GAP ${g.method} ${g.full}  ${g.reason}`);
+    console.log('');
+  }
 
   console.log('命名空间        调用  匹配  缺口');
   for (const ns of nsList.sort((a, b) => byNs[b].missing - byNs[a].missing)) {
@@ -277,7 +558,7 @@ async function main() {
   if (JSON_OUT) {
     fs.writeFileSync(
       JSON_OUT,
-      JSON.stringify({ spec: SPEC_SRC, total: calls.length, ok: ok.length, missing, byNs }, null, 2)
+      JSON.stringify({ spec: SPEC_SRC, total: calls.length, ok: ok.length, missing, gaps: gapList, byNs }, null, 2)
     );
     console.log(`\n明细已写入 ${JSON_OUT}`);
   }

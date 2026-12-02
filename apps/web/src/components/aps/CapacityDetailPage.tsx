@@ -7,8 +7,8 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Box, Grid, Typography, Alert, Button } from '@mui/material';
-import { capacityApi } from '@/api/aps';
-import type { Capacity } from '@/api/aps/types';
+import { capacityApi } from '@/api/mes/aps';
+import type { Capacity } from '@/api/mes/aps/types';
 import { StatusBadge } from '@/components/aps/StatusBadge';
 import { FSMActionButtons } from '@/components/aps/FSMActionButtons';
 import { useTranslation } from 'react-i18next';
@@ -103,7 +103,7 @@ export default function CapacityDetailPage() {
                   {t('aps.capacity_detail_page.k5')}
                 </Typography>
                 <Typography sx={{ fontWeight: 500 }}>
-                  {capacity.available_hours ?? '-'} h
+                  {capacity.available_hours != null ? `${capacity.available_hours} h` : '-'}
                 </Typography>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
@@ -113,7 +113,7 @@ export default function CapacityDetailPage() {
                 >
                   {t('aps.capacity_detail_page.k6')}
                 </Typography>
-                <Typography sx={{ fontWeight: 500 }}>{capacity.used_hours ?? '-'} h</Typography>
+                <Typography sx={{ fontWeight: 500 }}>{capacity.used_hours != null ? `${capacity.used_hours} h` : '-'}</Typography>
               </Grid>
               <Grid size={{ xs: 12, md: 6 }}>
                 <Typography

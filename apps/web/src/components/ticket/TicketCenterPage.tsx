@@ -551,6 +551,7 @@ const TicketCenterPage: React.FC = () => {
         headerContent={headerContent}
         detailContent={detailContent}
         detailMaxWidth='md'
+        invalidateKeys={[QUERY_KEYS.AD_HOC.TICKET_STATS_BASE]}
         breadcrumbs={[
           { label: t('ticket:breadcrumb.home'), href: '/dashboard' },
           { label: t('ticket:page.title') },

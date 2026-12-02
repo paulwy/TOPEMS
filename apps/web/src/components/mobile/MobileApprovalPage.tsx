@@ -48,6 +48,7 @@ import { apiLogger } from '@/utils/logger';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';
 
 interface ApprovalItem {
   id: string;
@@ -143,6 +144,7 @@ const mapApiApprovalToApprovalItem = (apiApproval: ApiApproval): ApprovalItem =>
   };
 };
 const MobileApprovalPage: React.FC = () => {
+  const unreadNotificationCount = useUnreadNotificationCount();
   const theme = useTheme();
   const navigate = useNavigate();
   const { user } = useAuthStore();
@@ -326,7 +328,7 @@ const MobileApprovalPage: React.FC = () => {
       id: 'approve',
       icon: <Check className={styles.il6} />,
       label: i18n.t('mobile.mobile_approval_page.k15'),
-      color: theme.palette.success.main,
+      color: theme.palette.success[700],
       onClick: () => {},
     },
     {
@@ -365,7 +367,6 @@ const MobileApprovalPage: React.FC = () => {
       id: 'approval',
       label: i18n.t('mobile.mobile_approval_page.k20'),
       icon: <CheckSquare className={styles.il11} />,
-      badge: 3,
     },
     {
       id: 'profile',
@@ -402,7 +403,7 @@ const MobileApprovalPage: React.FC = () => {
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  bgcolor: `${getTypeColor(selectedApproval.type)}.lighter`,
+                  bgcolor: `${getTypeColor(selectedApproval.type)}.50`,
                   color: `${getTypeColor(selectedApproval.type)}.main`,
                 }}
               >
@@ -721,7 +722,7 @@ const MobileApprovalPage: React.FC = () => {
         showBack: false,
         showMenu: false,
         showNotifications: true,
-        notificationCount: 5,
+        notificationCount: unreadNotificationCount,
       }}
     >
       <Box sx={{ px: 2, pt: 2 }}>
@@ -769,16 +770,18 @@ const MobileApprovalPage: React.FC = () => {
               index === 0 ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   {tab}
-                  <Chip
-                    label={approvals.length}
-                    size='small'
-                    color='error'
-                    sx={{
-                      height: 18,
-                      fontSize: designTokens.typography.fontSize.scale['0.65rem'],
-                      minWidth: 18,
-                    }}
-                  />
+                  {approvals.length > 0 && (
+                    <Chip
+                      label={approvals.length}
+                      size='small'
+                      color='error'
+                      sx={{
+                        height: 18,
+                        fontSize: designTokens.typography.fontSize.scale['0.65rem'],
+                        minWidth: 18,
+                      }}
+                    />
+                  )}
                 </Box>
               ) : (
                 tab
@@ -863,7 +866,7 @@ const MobileApprovalPage: React.FC = () => {
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',
-                                bgcolor: `${typeColor}.lighter`,
+                                bgcolor: `${typeColor}.50`,
                                 color: `${typeColor}.main`,
                                 flexShrink: 0,
                               }}

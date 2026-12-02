@@ -27,6 +27,7 @@ import {
   Scatter,
   ZAxis,
 } from 'recharts';
+import { formatNumber } from '@/utils/format';
 
 export default function RouteEfficiencyPage() {
   const theme = useTheme();
@@ -75,7 +76,7 @@ export default function RouteEfficiencyPage() {
     {
       id: 'avgCostPerKm',
       title: t('pages.route_efficiency_page.k11'),
-      value: avgCostPerKm,
+      value: formatNumber(avgCostPerKm, 2),
       prefix: '¥',
       suffix: '/km',
       icon: <DollarSign size={24} />,

@@ -1,0 +1,101 @@
+#!/bin/bash
+# =====================================================================
+# install-release.sh — xingzhai 侧安装（校验 → 备份 → 替换 → 重启 → 探针 → 留痕）
+# =====================================================================
+# 用法: ./install-release.sh <pkg.tar.gz>
+# 替换之后的任何失败都会自动回滚到 bin/topems-server.prev 并重启，然后 exit 1。
+# =====================================================================
+set -euo pipefail
+
+REPO="/Users/xingzhai/topems"
+BIN="$REPO/bin/topems-server"
+PREV="$REPO/bin/topems-server.prev"
+RELEASES="$REPO/releases"
+LABEL="com.topems.server"
+BFF="http://127.0.0.1:8099/health"
+
+pkg="${1:-}"
+[ -n "$pkg" ] || { echo "用法: $0 <pkg.tar.gz>" >&2; exit 2; }
+[ -f "$pkg" ] || { echo "包不存在: $pkg" >&2; exit 2; }
+
+log() { printf '%s\n' "$*"; }
+die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
+
+uid="$(id -u)"
+probe_bff()   { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$BFF" 2>/dev/null; }
+probe_nginx() { curl -sk -o /dev/null -w '%{http_code}' --max-time 5 https://localhost/health 2>/dev/null; }
+probe_menu()  { ( cd "$REPO" && python3 scripts/audit_menu_consistency.py >/tmp/menu-gate.log 2>&1 ); echo $?; }
+restart()     { launchctl kickstart -k "gui/$uid/$LABEL" >/dev/null 2>&1 || true; }
+
+installed=0
+rollback() {
+  log "!! 回滚：恢复 .prev 并重启"
+  cp -p "$PREV" "$BIN"
+  restart
+  local n=0
+  while [ "$n" -lt 15 ]; do
+    [ "$(probe_bff)" = "200" ] && break
+    n=$((n+1)); sleep 2
+  done
+  log "!! 回滚后 BFF=$(probe_bff) nginx=$(probe_nginx)"
+}
+fail() {
+  printf 'ERROR: %s\n' "$1" >&2
+  [ "$installed" = "1" ] && rollback
+  exit 1
+}
+
+# ---------- 1 校验 sha256 ----------
+[ -f "$pkg.sha256" ] || die "缺少 $pkg.sha256，拒绝安装"
+expected="$(awk '{print $1}' "$pkg.sha256")"
+actual="$(shasum -a 256 "$pkg" | awk '{print $1}')"
+[ "$expected" = "$actual" ] || die "sha256 不匹配：期望 $expected 实际 $actual"
+log "[1/6] sha256 校验通过: $actual"
+
+# ---------- 2 解包校验 ----------
+name="$(basename "$pkg" .tar.gz)"
+stage="$RELEASES/$name"
+rm -rf "$stage"
+tar xzf "$pkg" -C "$RELEASES"
+[ -x "$stage/topems-server" ] || fail "包内缺 topems-server"
+file "$stage/topems-server" | grep -q arm64 || fail "架构不是 arm64"
+log "[2/6] 解包: $stage"
+log "      $(grep -E '^(commit|toolchain)=' "$stage/VERSION" | tr '\n' ' ')"
+
+# ---------- 3 备份当前二进制 ----------
+cp -p "$BIN" "$PREV"
+log "[3/6] 已备份 → $PREV"
+
+# ---------- 4 替换 + 重启 ----------
+installed=1
+cp "$stage/topems-server" "$BIN"
+chmod +x "$BIN"
+restart
+log "[4/6] 已替换并重启 $LABEL"
+
+# ---------- 5 探针 ----------
+ok=0
+for _ in $(seq 1 15); do
+  [ "$(probe_bff)" = "200" ] && { ok=1; break; }
+  sleep 2
+done
+[ "$ok" = "1" ] || fail "BFF /health 未在 30s 内恢复"
+
+bff="$(probe_bff)"; ngx="$(probe_nginx)"; menu="$(probe_menu)"
+log "[5/6] 探针: BFF=$bff nginx=$ngx menu-gate-exit=$menu"
+[ "$bff" = "200" ] || fail "BFF 探针异常"
+[ "$ngx" = "200" ] || fail "nginx 探针异常"
+[ "$menu" = "0" ]   || fail "菜单门禁未通过（详见 /tmp/menu-gate.log）"
+
+# ---------- 6 留痕 ----------
+commit="$(grep '^commit=' "$stage/VERSION" | cut -d= -f2)"
+{
+  echo "## $(date '+%Y-%m-%d %H:%M:%S') ${commit}"
+  echo "- 包: $(basename "$pkg")"
+  echo "- sha256: ${actual}"
+  echo "- 探针: BFF=${bff} nginx=${ngx} menu=${menu}"
+  echo "- 回滚锚点: bin/topems-server.prev（$(stat -f '%Sm' -t '%Y-%m-%d %H:%M:%S' "$PREV")）"
+  echo ""
+} >> "$RELEASES/RELEASES.md"
+installed=0
+log "[6/6] 发布完成，记录已写入 $RELEASES/RELEASES.md"

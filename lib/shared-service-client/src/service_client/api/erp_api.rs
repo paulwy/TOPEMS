@@ -139,8 +139,8 @@ impl TypedServiceClient<ErpApi> {
 
     /// 采购订单总数（分页响应 data.total，dashboard stats 口径）
     pub async fn count_purchase_orders(&self) -> ServiceClientResult<u64> {
-        let v: serde_json::Value = self
-            .get(&self.build_path("/purchase-orders?page=1&pagesize=1"))
+        let v = self
+            .get_raw(&self.build_path("/purchase-orders?page=1&pagesize=1"))
             .await?;
         Ok(v.get("data")
             .and_then(|d| d.get("total"))

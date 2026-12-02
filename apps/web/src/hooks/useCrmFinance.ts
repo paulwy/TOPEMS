@@ -4,8 +4,8 @@
  */
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { crmFinanceApi } from '../api/crmFinance';
-import type { SalesInvoice, CollectionRecord } from '../api/crmFinance';
+import { crmFinanceApi } from '../api/finance/crmFinance';
+import type { SalesInvoice, CollectionRecord } from '../api/finance/crmFinance';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
 

@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
 import { PageContainer, StatCardGroup } from '@/components/common';
+import { formatMoney } from '@/utils/format';
 import { Tabs, Tab, Box, Typography, Chip } from '@mui/material';
 import { ArrowUpRight, ArrowDownRight, CreditCard } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
@@ -13,17 +14,36 @@ import type { EntitySchema } from '@/schema-dsl';
 import type { SchemaExtensions } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
 
+const toRfc3339Date = (value: unknown): string | undefined => {
+  if (typeof value !== 'string' || !value) return undefined;
+  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+};
+
+/** 应收/应付的日期控件只产出 YYYY-MM-DD，后端 DateTime 只认 RFC3339 */
+const normalizeInvoiceDates = (data: unknown): Record<string, unknown> => {
+  const payload = { ...(data as Record<string, unknown>) };
+  if (payload.invoice_date) payload.invoice_date = toRfc3339Date(payload.invoice_date);
+  if (payload.due_date) payload.due_date = toRfc3339Date(payload.due_date);
+  return payload;
+};
+
 const receivableAdapter = createCrudPageAdapter({
   list: (params?: Record<string, unknown>) =>
     financeApi.receivablePayable.listSalesInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createSalesInvoice(
-      data as Parameters<typeof financeApi.receivablePayable.createSalesInvoice>[0]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.createSalesInvoice
+      >[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updateSalesInvoice(
       id,
-      data as Parameters<typeof financeApi.receivablePayable.updateSalesInvoice>[1]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.updateSalesInvoice
+      >[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deleteSalesInvoice(id),
 });
@@ -33,12 +53,16 @@ const payableAdapter = createCrudPageAdapter({
     financeApi.receivablePayable.listPurchaseInvoices(params),
   create: (data: unknown) =>
     financeApi.receivablePayable.createPurchaseInvoice(
-      data as Parameters<typeof financeApi.receivablePayable.createPurchaseInvoice>[0]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.createPurchaseInvoice
+      >[0]
     ),
   update: (id: string, data: unknown) =>
     financeApi.receivablePayable.updatePurchaseInvoice(
       id,
-      data as Parameters<typeof financeApi.receivablePayable.updatePurchaseInvoice>[1]
+      normalizeInvoiceDates(data) as Parameters<
+        typeof financeApi.receivablePayable.updatePurchaseInvoice
+      >[1]
     ),
   delete: (id: string) => financeApi.receivablePayable.deletePurchaseInvoice(id),
 });
@@ -76,9 +100,6 @@ export default function FinanceReceivablePayablePage() {
   const receivables = receivablesQuery.data || [];
   const payables = payablesQuery.data || [];
 
-  const formatCurrency = (amount: number) =>
-    `¥${amount.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
-
   const isOverdue = (dueDate?: string) => {
     if (!dueDate) return false;
     return new Date(dueDate) < new Date();
@@ -106,25 +127,25 @@ export default function FinanceReceivablePayablePage() {
     () => [
       {
         title: i18n.t('finance.finance_receivable_payable_page.stat_total_receivable'),
-        value: formatCurrency(totalReceivable),
+        value: formatMoney(totalReceivable),
         icon: <ArrowUpRight size={24} />,
         color: 'primary' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.stat_total_payable'),
-        value: formatCurrency(totalPayable),
+        value: formatMoney(totalPayable),
         icon: <ArrowDownRight size={24} />,
         color: 'success' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.amount'),
-        value: formatCurrency(pendingReceivable),
+        value: formatMoney(pendingReceivable),
         icon: <CreditCard size={24} />,
         color: 'warning' as const,
       },
       {
         title: i18n.t('finance.finance_receivable_payable_page.amount_1'),
-        value: formatCurrency(pendingPayable),
+        value: formatMoney(pendingPayable),
         icon: <CreditCard size={24} />,
         color: 'secondary' as const,
       },
@@ -186,7 +207,7 @@ export default function FinanceReceivablePayablePage() {
                     size='small'
                     color='error'
                     label={t('finance.finance_receivable_payable_page.e3', {
-                      v1: formatCurrency(overdueReceivable),
+                      v1: formatMoney(overdueReceivable),
                     })}
                   />
                 )}
@@ -204,7 +225,7 @@ export default function FinanceReceivablePayablePage() {
                     size='small'
                     color='error'
                     label={t('finance.finance_receivable_payable_page.e3', {
-                      v1: formatCurrency(overduePayable),
+                      v1: formatMoney(overduePayable),
                     })}
                   />
                 )}

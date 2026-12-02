@@ -26,7 +26,7 @@
  *   4) 下降只提示核销，`--update-baseline` 用于核销；存在上升时拒绝更新基线。
  *
  * 基线：`scripts/ci/scope-api-baseline.json`
- * 口径依据：`docs/quality/scope-api-convergence-mapping-2026-11-21.md`
+ * 口径依据：`docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md`
  *
  * 用法：
  *   node scripts/ci/check-scope-api.mjs                  # 全量（CI）
@@ -417,7 +417,7 @@ if (UPDATE_BASELINE) {
       '只减不增；新增调用必须带理由（bg-event/bg-spawn/no-request-txn/' +
       'short-txn-exempt/lib-standalone）。每文件同时给出 for_tenant / read_for_tenant 分项。' +
       'db_new 计 Db::new( 构造点，只减不增。' +
-      '口径见 docs/quality/scope-api-convergence-mapping-2026-11-21.md。',
+      '口径见 docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md。',
     scope_calls: {
       total: curTotal,
       marked: curMarked,

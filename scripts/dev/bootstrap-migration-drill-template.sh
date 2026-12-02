@@ -134,5 +134,27 @@ psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c \
     echo "WARN: 角色 ${DRILL_ROLE} 不存在或无法授权；演练前需确保该角色存在且有 CREATEDB" >&2
 }
 
-echo "PASS: 模板库 ${TEMPLATE_DB} 就绪（IS_TEMPLATE=true, ALLOW_CONNECTIONS=false, 角色=${DRILL_ROLE}）"
+# ---- 校验演练角色能力：能登录 + 能建库 ----
+# 缺 LOGIN 时 psql 会 FATAL: role "..." is not permitted to log in，而这条错误
+# 极容易被误读成「口令错 / pg_hba 不匹配」，2026-12-01 就因此让 migration-drill-anchor
+# 红了很久却归因不到真正原因（连库这一步就断了，后面 6 步一步都没跑）。
+ROLE_CAPS="$(psql "$ADMIN_DSN" -Atq -v ON_ERROR_STOP=1 -c \
+    "SELECT (CASE WHEN rolcanlogin THEN 't' ELSE 'f' END) || '|' || (CASE WHEN rolcreatedb THEN 't' ELSE 'f' END) FROM pg_roles WHERE rolname = '${DRILL_ROLE}'" || true)"
+if [[ -z "$ROLE_CAPS" ]]; then
+    echo "FAIL: 角色 ${DRILL_ROLE} 不存在。创建：CREATE ROLE \"${DRILL_ROLE}\" LOGIN CREATEDB PASSWORD '<口令>';" >&2
+    exit 1
+fi
+IFS='|' read -r CAN_LOGIN CAN_CREATEDB <<< "$ROLE_CAPS"
+if [[ "$CAN_LOGIN" != "t" ]]; then
+    # 只自动补 LOGIN：这是「能不能连上」的前提，不涉及提权（演练角色本来就该能登录）。
+    psql "$ADMIN_DSN" -v ON_ERROR_STOP=1 -q -c "ALTER ROLE \"${DRILL_ROLE}\" LOGIN" \
+        && echo "[role] ${DRILL_ROLE} 原缺 LOGIN，已补（rolcanlogin=true）"
+fi
+if [[ "$CAN_CREATEDB" != "t" ]]; then
+    # CREATEDB 是提权，不自动改，给出可执行命令让人显式决定。
+    echo "FAIL: 角色 ${DRILL_ROLE} 缺 CREATEDB，演练无法建隔离库。执行：ALTER ROLE \"${DRILL_ROLE}\" CREATEDB;" >&2
+    exit 1
+fi
+
+echo "PASS: 模板库 ${TEMPLATE_DB} 就绪（IS_TEMPLATE=true, ALLOW_CONNECTIONS=false, 角色=${DRILL_ROLE} LOGIN+CREATEDB）"
 echo "  演练：bash scripts/dev/run-migration-drill.sh anchor"

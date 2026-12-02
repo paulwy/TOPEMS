@@ -4,7 +4,7 @@ import { renderWithProviders, screen, waitFor } from '@/__tests__/test-utils';
 
 import LineageAnalyticsPage from '../LineageAnalyticsPage';
 
-vi.mock('@/api/master/lineageAnalytics', () => ({
+vi.mock('@/api/master-data/lineageAnalytics', () => ({
   lineageAnalyticsApi: {
     getGraph: vi.fn().mockResolvedValue({
       success: true,

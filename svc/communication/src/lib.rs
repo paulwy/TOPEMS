@@ -1,5 +1,7 @@
 pub mod im;
+pub mod im_event;
 pub mod im_location;
+pub mod im_service;
 pub mod mail;
 pub mod models;
 pub mod notification;

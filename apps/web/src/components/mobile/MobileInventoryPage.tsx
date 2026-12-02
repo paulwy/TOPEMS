@@ -52,8 +52,10 @@ import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { MobilePageTemplate } from '@/components/templates';
 import { EmptyState } from '@/components';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';
 
 const MobileInventoryPage: React.FC = () => {
+  const unreadNotificationCount = useUnreadNotificationCount();
   const theme = useTheme();
   const navigate = useNavigate();
   const { addNotification } = useNotificationStore();
@@ -235,7 +237,6 @@ const MobileInventoryPage: React.FC = () => {
       id: 'approval',
       label: i18n.t('mobile.mobile_inventory_page.k43'),
       icon: <CheckSquare className={styles.il4} />,
-      badge: 3,
     },
     {
       id: 'profile',
@@ -267,7 +268,7 @@ const MobileInventoryPage: React.FC = () => {
         showBack: true,
         onBackClick: () => navigate(MOBILE_PATHS.workbench),
         showNotifications: true,
-        notificationCount: 5,
+        notificationCount: unreadNotificationCount,
       }}
     >
       <Tabs
@@ -349,7 +350,7 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: `${getStatusColor(item.status)}.lighter`,
+                            bgcolor: `${getStatusColor(item.status)}.50`,
                             color: `${getStatusColor(item.status)}.main`,
                           }}
                         >
@@ -605,7 +606,7 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: 'success.lighter',
+                            bgcolor: 'success.50',
                             color: 'success.main',
                           }}
                         >
@@ -703,7 +704,7 @@ const MobileInventoryPage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: 'info.lighter',
+                            bgcolor: 'info.50',
                             color: 'info.main',
                           }}
                         >

@@ -19,10 +19,11 @@ import {
   Tabs,
   Tag,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast, UploadFile } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast, UploadFile } from '@/components/ui';
 import { announcementApi } from '@/api/erp/core';
 import type { CreateAnnouncementRequest } from '@/api/erp/core/announcement';
+import { useAuthDisplayName } from '@/store/authStore';
 
 import '@/theme/redesign-tokens.css';
 import '@/theme/redesign-global.css';
@@ -64,6 +65,9 @@ const statusConfig: Record<
 const AnnouncementPage: React.FC = () => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
+  // F-31：后端 CreateAnnouncementRequest.author 必填，此前前端不带该字段 → 422，
+  // 表现就是“点保存没反应、公告列表不新增”。
+  const displayName = useAuthDisplayName();
 
   const [activeTab, setActiveTab] = useState<'all' | 'published' | 'draft'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -474,7 +478,14 @@ const AnnouncementPage: React.FC = () => {
             </Button>
             <Button
               variant='primary'
-              onClick={() => createMutation.mutate(formData)}
+              onClick={() =>
+                createMutation.mutate({
+                  title: formData.title.trim(),
+                  content: formData.content.trim(),
+                  priority: formData.priority,
+                  author: displayName || 'system',
+                })
+              }
               disabled={!formData.title.trim() || !formData.content.trim()}
               loading={createMutation.isPending}
             >

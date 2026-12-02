@@ -7,7 +7,7 @@ import {
   type ReportSubscription,
   type CreateSubscriptionRequest,
   type UpdateSubscriptionRequest,
-} from '@/api/report';
+} from '@/api/bi/report';
 import { subscriptionSchema } from '@/schemas/report';
 import i18n from '@/i18n';
 

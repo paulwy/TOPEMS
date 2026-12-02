@@ -2,7 +2,7 @@ import React from 'react';
 import styles from './ReportList.module.css';
 import { Box, Typography, Chip, Button } from '@mui/material';
 import { FileText, Eye, Download, Trash2, Calendar, Columns } from 'lucide-react';
-import type { ReportData, ReportTypeInfo } from '@/api/report';
+import type { ReportData, ReportTypeInfo } from '@/api/bi/report';
 import {
   getModuleColor,
   getFormatIcon,
@@ -164,8 +164,8 @@ const ReportList: React.FC<ReportListProps> = ({
                     size='small'
                     startIcon={<Eye sx={{ width: 16, height: 16 }} />}
                     sx={{
-                      color: 'info.main',
-                      '&:hover': { bgcolor: 'info.light' },
+                      color: 'info.700',
+                      '&:hover': { bgcolor: 'info.50' },
                       borderRadius: 3,
                     }}
                   >
@@ -176,8 +176,8 @@ const ReportList: React.FC<ReportListProps> = ({
                     size='small'
                     startIcon={<Download sx={{ width: 16, height: 16 }} />}
                     sx={{
-                      color: 'success.main',
-                      '&:hover': { bgcolor: 'success.light' },
+                      color: 'success.700',
+                      '&:hover': { bgcolor: 'success.50' },
                       borderRadius: 3,
                     }}
                   >
@@ -188,7 +188,7 @@ const ReportList: React.FC<ReportListProps> = ({
                     size='small'
                     sx={{
                       color: 'error.main',
-                      '&:hover': { bgcolor: 'error.light' },
+                      '&:hover': { bgcolor: 'error.50' },
                       borderRadius: 3,
                       p: 1,
                       minWidth: 'auto',

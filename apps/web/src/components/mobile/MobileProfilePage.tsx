@@ -1,8 +1,9 @@
 import { designTokens } from '@topems/tokens';
 import styles from './MobileProfilePage.module.css';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { userApi } from '@/api/mobile/user';
+import { userApi, type UserSettings } from '@/api/mobile/user';
+import { useThemeStore } from '@/store';
 import { Box, Typography, Avatar, useTheme, Switch, Chip, Paper } from '@mui/material';
 import {
   Home,
@@ -12,7 +13,6 @@ import {
   User,
   Bell,
   Smartphone,
-  Database,
   Shield,
   HelpCircle,
   Info,
@@ -25,7 +25,9 @@ import { useNavigate } from 'react-router-dom';
 import { BottomTabBar, MobileCard } from '@/components/mobile';
 import { MobilePageTemplate } from '@/components/templates';
 import { useAuthStore } from '@/store';
+import { useCurrentIamUser } from '@/hooks/useCurrentIamUser';
 import { MOBILE_PATHS } from '@/module-configs/mobile/config';
+import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';
 
 interface SettingGroup {
   title: string;
@@ -43,9 +45,11 @@ interface SettingItem {
   badge?: React.ReactNode;
 }
 const MobileSettingsPage: React.FC = () => {
+  const unreadNotificationCount = useUnreadNotificationCount();
   const theme = useTheme();
   const navigate = useNavigate();
   const { user } = useAuthStore();
+  const iamUser = useCurrentIamUser();
   const { data: profile } = useQuery({
     queryKey: ['mobile-profile'],
     // 移动端 profile 读的是独立的 mobile.mobile_users 记录，控制台账号（走 iam.users）通常没有该行，
@@ -59,15 +63,52 @@ const MobileSettingsPage: React.FC = () => {
           throw e;
         }),
   });
-  const displayName = profile?.full_name || user?.fullName || user?.username || '';
-  const displayEmail = profile?.email || user?.email || 'user@example.com';
+  const displayName =
+    profile?.full_name ||
+    profile?.nickname ||
+    iamUser?.full_name ||
+    user?.realName ||
+    user?.full_name ||
+    user?.username ||
+    '';
+  const displayEmail = profile?.email || user?.email || '';
   const displayRole =
     profile?.position ||
     user?.role ||
     profile?.department ||
     i18n.t('mobile.mobile_profile_page.k29');
-  const [darkMode, setDarkMode] = useState(false);
+  // 深色模式与推送开关都读写真实设置：深色走全局主题 store，推送写 mobile.user_settings。
+  const themeMode = useThemeStore((state) => state.theme);
+  const setTheme = useThemeStore((state) => state.setTheme);
+  const darkMode = themeMode === 'dark';
   const [pushEnabled, setPushEnabled] = useState(true);
+  const settingsQuery = useQuery({
+    queryKey: ['mobile-user-settings'],
+    queryFn: () => userApi.getSettings().then((res) => res.data ?? null),
+  });
+  useEffect(() => {
+    if (settingsQuery.data && typeof settingsQuery.data.notification_enabled === 'boolean') {
+      setPushEnabled(settingsQuery.data.notification_enabled);
+    }
+  }, [settingsQuery.data]);
+  const handleToggleDarkMode = React.useCallback(
+    (value: boolean) => {
+      setTheme(value ? 'dark' : 'light');
+      void userApi.updateSettings({ theme: value ? 'dark' : 'light' }).catch(() => undefined);
+    },
+    [setTheme]
+  );
+  const handleTogglePush = React.useCallback(
+    (value: boolean) => {
+      const previous = pushEnabled;
+      setPushEnabled(value);
+      void userApi.updateSettings({ notification_enabled: value }).catch(async () => {
+        setPushEnabled(previous);
+        await settingsQuery.refetch();
+      });
+    },
+    [pushEnabled, settingsQuery]
+  );
   const settingGroups: SettingGroup[] = [
     {
       title: i18n.t('mobile.mobile_profile_page.k0'),
@@ -89,22 +130,6 @@ const MobileSettingsPage: React.FC = () => {
           path: MOBILE_PATHS.scan,
         },
         {
-          id: 'offline',
-          icon: <Database className={styles.il3} />,
-          label: i18n.t('mobile.mobile_profile_page.k5'),
-          subtitle: i18n.t('mobile.mobile_profile_page.k6'),
-          type: 'navigate',
-          path: MOBILE_PATHS.offlineSync,
-          badge: (
-            <Chip
-              label='2.3 GB'
-              size='small'
-              variant='outlined'
-              sx={{ height: 20, fontSize: designTokens.typography.fontSize.scale['0.7rem'] }}
-            />
-          ),
-        },
-        {
           id: 'app-settings',
           icon: <Smartphone className={styles.il4} />,
           label: i18n.t('mobile.mobile_profile_page.k7'),
@@ -123,7 +148,7 @@ const MobileSettingsPage: React.FC = () => {
           label: i18n.t('mobile.mobile_profile_page.k10'),
           type: 'switch',
           value: darkMode,
-          onToggle: (value) => setDarkMode(value),
+          onToggle: handleToggleDarkMode,
         },
         {
           id: 'push',
@@ -132,7 +157,7 @@ const MobileSettingsPage: React.FC = () => {
           subtitle: i18n.t('mobile.mobile_profile_page.k12'),
           type: 'switch',
           value: pushEnabled,
-          onToggle: (value) => setPushEnabled(value),
+          onToggle: handleTogglePush,
         },
         {
           id: 'language',
@@ -223,7 +248,6 @@ const MobileSettingsPage: React.FC = () => {
       id: 'approval',
       label: i18n.t('mobile.mobile_profile_page.k25'),
       icon: <CheckSquare className={styles.il15} />,
-      badge: 3,
     },
     {
       id: 'profile',
@@ -250,7 +274,7 @@ const MobileSettingsPage: React.FC = () => {
         showBack: false,
         showMenu: false,
         showNotifications: true,
-        notificationCount: 5,
+        notificationCount: unreadNotificationCount,
       }}
     >
       <Box sx={{ p: 2, pb: 3 }}>

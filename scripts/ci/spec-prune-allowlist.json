@@ -1,0 +1,166 @@
+{
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。",
+  "allow": [
+    {
+      "path": "/api/communication/notification/channels",
+      "reason": "实测 404：notification_router 真实挂载在 /api/communication/notification 下，channels CRUD 实际路径是 /api/communication/notification/notification/channels，裸 /channels 不存在"
+    },
+    {
+      "path": "/api/communication/notify/list",
+      "reason": "实测 404：list_notifications 真实路径是 /api/communication/notification/notify/list（多一层 notification）"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/stock-records",
+      "reason": "实测 404：真实路由是 /api/ehs/hazardous-materials/movements（list_stock_records 挂在 movements）"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-plans",
+      "reason": "实测 404：occupational_health.rs 只挂 contraindications/statistics/check-plans/check-records/records，没有 exam-plans"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-records",
+      "reason": "实测 404：同上，exam-records 从未挂载"
+    },
+    {
+      "path": "/api/core/users/me",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/avatar",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/password",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/permissions",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/permissions/check",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/core/users/me/preferences",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/stats",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/events",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/receivable-aging",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/commands/post-voucher/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/commands/reverse-voucher/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/voucher-summary/{id}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/rebuild",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/finance/views/replay/{view_name}",
+      "reason": "注解 path 与实际挂载不一致（core: iam 挂在 /api/core/iam 下；finance: cqrs 挂在 /api/finance/cqrs 下），实测原路径 404、真实路径 200，已删幻影只留真身"
+    },
+    {
+      "path": "/api/monitor/metrics/history",
+      "reason": "注解路径与真实挂载不符：真实为 GET /api/monitor/metrics（实测 200，/metrics/history 实测 404），属他轮遗留幻影"
+    },
+    {
+      "path": "/api/erp/production-orders/{id}/status",
+      "method": "put",
+      "reason": "实测 405：production_order.rs 只挂 post(update_production_status)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/retirement/plans/{plan_id}/rollback",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(rollback_retirement_plan)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/retirement/plans/{plan_id}/cancel",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(cancel_retirement_plan)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/mdm-v49/archive/records/{record_id}/restore",
+      "method": "put",
+      "reason": "实测 405：mdm_v49.rs 只挂 post(restore_archive_record)，PUT 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/erp/db/columns/preview",
+      "method": "get",
+      "reason": "实测 405：db_structure.rs 只挂 post(preview_add_column)，GET 从未注册（原注解 method 写错）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}",
+      "reason": "实测 404：channels CRUD 真实挂载在 /api/communication/notification/push-config/channels/{id}（该路径实测 405=存在），旧注解少 push-config 一层"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/metrics",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/metrics（注解已改，旧路径为幻影）"
+    },
+    {
+      "path": "/api/communication/notification/channels/{id}/test",
+      "reason": "实测 404：真实为 /api/communication/notification/push-config/channels/{id}/test"
+    },
+    {
+      "path": "/api/core/users",
+      "reason": "实测 404：IAM 挂载在 /api/core/iam 下，/api/core/iam/users 实测 200；/api/core/users 从未挂载"
+    },
+    {
+      "path": "/api/ehs/hazardous-materials/stock-records/{id}",
+      "reason": "实测 404：EHS 只有 movements 列表（list_stock_records 挂在 movements），没有按 id 的库存流水详情"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-plans/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-plans/{id}（实测 404「体检计划不存在」= 路由存在、资源不存在），exam-plans 是旧命名"
+    },
+    {
+      "path": "/api/ehs/occupational-health/exam-records/{id}",
+      "reason": "实测 404：真实路由为 /api/ehs/occupational-health/check-records/{id}，exam-records 是旧命名"
+    },
+    {
+      "path": "/api/erp-plugin/register-to-core",
+      "reason": "实测 404：ERP 插件路由挂在 /api/erp/erp-plugin/register-to-core（实测 405 = 路由存在、方法不匹配），/api/erp-plugin 前缀不存在"
+    },
+    {
+      "path": "/api/erp-plugin/auto-register-to-core",
+      "reason": "实测 404：真实为 /api/erp/erp-plugin/auto-register-to-core"
+    },
+    {
+      "path": "/api/lims/samples/lifecycle-event",
+      "reason": "实测 405：真实为 /api/lims/samples/lifecycle（实测 405 = 路由存在、只收 POST）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/reject",
+      "reason": "031da1b46 手改 spec 塞入的占位符条目（未登记 openapi.rs，参数名写成了 {p}）；本轮按真实注解 /api/scm/mrp/suggestions/{id}/reject 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/mrp/suggestions/{p}/to-requisition",
+      "reason": "同上：031da1b46 手塞 {p} 占位符；本轮按真实注解 /api/scm/mrp/suggestions/{id}/to-requisition 登记后由 {id} 取代，线上实测 404（路由存在）"
+    },
+    {
+      "path": "/api/scm/supplier-materials",
+      "reason": "实测 404「接口不存在」：base spec 里手塞的名字，真实路由是 /api/scm/supplier-products（实测 200，list_supplier_products 注解 /api/scm/supplier-products），本轮登记后由真实路径取代"
+    },
+    {
+      "path": "/api/scm/supplier-materials/{id}",
+      "reason": "实测 404：同上的幻影路径，真实是 /api/scm/supplier-products/{id}（get/update/delete 注解均为该路径）"
+    }
+  ]
+}

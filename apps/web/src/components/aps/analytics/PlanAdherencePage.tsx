@@ -9,8 +9,8 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { apsApi } from '@/api/aps';
-import type { ProductionPlan } from '@/api/aps/types';
+import { apsApi } from '@/api/mes/aps';
+import type { ProductionPlan } from '@/api/mes/aps/types';
 import { StatsPageTemplate } from '@/components/templates';
 import type { StatCard } from '@/components/templates/StatsPageTemplate';
 import { Box, Paper, Typography, CircularProgress, Alert, useTheme } from '@mui/material';

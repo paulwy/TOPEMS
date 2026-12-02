@@ -24,6 +24,7 @@ topems-shared-core = { workspace = true }
 topems-shared-auth = { workspace = true }
 utoipa.workspace = true
 prometheus.workspace = true
+reqwest.workspace = true
 
 topems-shared-db = { workspace = true }
 topems-shared-boundary = { path = "../../lib/shared-boundary" }

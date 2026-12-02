@@ -5,6 +5,10 @@
  * - WizardBuilder：3 步向导（合同基本信息 → 条款与明细 → 评审与签署）
  * - NestedTableConfig：物料明细行（items）的编辑
  *
+ * T37：字段名与后端 scm 契约对齐（此前用 contractNo / start_date / terms /
+ * reviewer_id 等非 SCM 侧命名，后端 CreatePurchaseContractRequest 收的是
+ * contract_no / effective_date / payment_terms，创建请求必然 400）。
+ *
  * 注意：本文件为纯 Schema 定义，不含 JSX。
  */
 
@@ -13,8 +17,10 @@ import type { EntitySchema } from '@/schema-dsl';
 import { columnsFromFields } from '@/schema-dsl/schemaExtensions';
 import type { NestedTableConfig, WizardConfig } from '@/schema-dsl/schemaExtensions';
 import i18n from '@/i18n';
+import { loadScmSupplierOptions, loadScmSupplierOptionsBySearch } from '@/schemas/dynamicLoaders';
+import { formatMoney } from '@/utils/format';
 
-// ============ 物料明细子表配置 ============
+// ============ 物料明细子表配置（字段与 CreatePurchaseContractItemRequest 对齐） ============
 
 const contractItemFields: NestedTableConfig['fields'] = [
   {
@@ -30,6 +36,18 @@ const contractItemFields: NestedTableConfig['fields'] = [
     type: 'text',
     required: true,
     listWidth: 180,
+  },
+  {
+    name: 'specification',
+    label: i18n.t('scm.purchase_contract_wizard.k82'),
+    type: 'text',
+    listWidth: 140,
+  },
+  {
+    name: 'unit',
+    label: i18n.t('scm.purchase_contract_wizard.k83'),
+    type: 'text',
+    listWidth: 80,
   },
   {
     name: 'quantity',
@@ -48,12 +66,16 @@ const contractItemFields: NestedTableConfig['fields'] = [
     listWidth: 120,
   },
   {
-    name: 'subtotal',
-    label: i18n.t('scm.purchase_contract_wizard.k4'),
-    type: 'number',
-    readonly: true,
-    defaultValue: 0,
-    listWidth: 120,
+    name: 'delivery_date',
+    label: i18n.t('scm.purchase_contract_wizard.k84'),
+    type: 'date',
+    listWidth: 130,
+  },
+  {
+    name: 'remarks',
+    label: i18n.t('scm.purchase_contract_wizard.k81'),
+    type: 'text',
+    listWidth: 160,
   },
 ];
 
@@ -63,7 +85,6 @@ const contractItemsTable: NestedTableConfig = {
   columns: columnsFromFields(contractItemFields, {
     quantity: { align: 'right' },
     unit_price: { align: 'right' },
-    subtotal: { align: 'right' },
   }),
   fields: contractItemFields,
   allowAdd: true,
@@ -86,18 +107,18 @@ const purchaseContractWizard: WizardConfig = {
       title: i18n.t('scm.purchase_contract_wizard.k7'),
       description: i18n.t('scm.purchase_contract_wizard.k8'),
       fields: [
-        'contractNo',
+        'contract_no',
+        'title',
         'supplier_id',
-        'supplier_name',
         'contract_type',
-        'total_amount',
-        'start_date',
-        'end_date',
-        'status',
+        'currency',
+        'effective_date',
+        'expiry_date',
       ],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k9'),
       validate: (values) => {
-        if (!values.contractNo) return i18n.t('scm.purchase_contract_wizard.k10');
+        if (!values.contract_no) return i18n.t('scm.purchase_contract_wizard.k10');
+        if (!values.title) return i18n.t('scm.purchase_contract_wizard.k85');
         if (!values.supplier_id) return i18n.t('scm.purchase_contract_wizard.id_11');
         return null;
       },
@@ -106,10 +127,10 @@ const purchaseContractWizard: WizardConfig = {
       key: 'terms_and_items',
       title: i18n.t('scm.purchase_contract_wizard.k12'),
       description: i18n.t('scm.purchase_contract_wizard.k13'),
-      fields: ['terms', 'items'],
+      fields: ['payment_terms', 'delivery_terms', 'total_amount', 'items'],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k14'),
       validate: (values) => {
-        if (!values.terms) return i18n.t('scm.purchase_contract_wizard.k15');
+        if (!values.payment_terms) return i18n.t('scm.purchase_contract_wizard.k15');
         return null;
       },
     },
@@ -117,13 +138,10 @@ const purchaseContractWizard: WizardConfig = {
       key: 'review_and_sign',
       title: i18n.t('scm.purchase_contract_wizard.k16'),
       description: i18n.t('scm.purchase_contract_wizard.k17'),
-      fields: ['reviewer_id', 'reviewer_name', 'review_comment', 'sign_date'],
+      fields: ['signed_by', 'sign_date', 'remarks'],
       groupTitle: i18n.t('scm.purchase_contract_wizard.k18'),
       isFinalStep: true,
-      validate: (values) => {
-        if (!values.reviewer_id) return i18n.t('scm.purchase_contract_wizard.k19');
-        return null;
-      },
+      validate: () => null,
     },
   ],
   title: i18n.t('scm.purchase_contract_wizard.k20'),
@@ -154,27 +172,47 @@ export const purchaseContractWizardSchema: EntitySchema & {
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'scm:contract',
 
+  // 编辑态已选供应商要能回显名称：先全量预载，输入关键字再走后台搜索
+  dynamicOptions: [
+    {
+      field: 'supplier_id',
+      queryKey: ['scm', 'suppliers', 'forPurchaseContract'],
+      loader: loadScmSupplierOptions,
+    },
+  ],
+
   fields: [
     {
-      name: 'contractNo',
+      name: 'contract_no',
       label: i18n.t('scm.purchase_contract_wizard.k26'),
       type: 'text',
       required: true,
       readonlyOnEdit: true,
       sortable: true,
-      listWidth: 140,
+      listWidth: 150,
     },
     {
-      name: 'supplier_id',
-      label: i18n.t('scm.purchase_contract_wizard.id_27'),
+      name: 'title',
+      label: i18n.t('scm.purchase_contract_wizard.k76'),
       type: 'text',
       required: true,
-      listWidth: 140,
+      listWidth: 180,
     },
     {
+      // T48：此前是纯文本，签合同必须手工粘贴供应商 UUID，实际不可用
+      name: 'supplier_id',
+      label: i18n.t('scm.purchase_contract_wizard.id_27'),
+      type: 'autocomplete',
+      required: true,
+      showInList: false,
+      optionsAsync: loadScmSupplierOptionsBySearch,
+    },
+    {
+      // 列表展示供应商名称（后端以 supplier_id 查名，auth 不认手填值）
       name: 'supplier_name',
       label: i18n.t('scm.purchase_contract_wizard.k28'),
       type: 'text',
+      hideInForm: true,
       listWidth: 160,
     },
     {
@@ -193,29 +231,33 @@ export const purchaseContractWizardSchema: EntitySchema & {
       },
     },
     {
+      name: 'currency',
+      label: i18n.t('scm.purchase_contract_wizard.k77'),
+      type: 'text',
+      defaultValue: 'CNY',
+      listWidth: 90,
+      showInList: false,
+    },
+    {
       name: 'total_amount',
       label: i18n.t('scm.purchase_contract_wizard.k33'),
       type: 'number',
       defaultValue: 0,
       sortable: true,
       listWidth: 130,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const amount = row.total_amount as number | undefined;
-        return React.createElement(
-          'span',
-          { style: { fontWeight: 600 } },
-          `¥${(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-        );
+        return React.createElement('span', { style: { fontWeight: 600 } }, formatMoney(amount));
       },
     },
     {
-      name: 'start_date',
+      name: 'effective_date',
       label: i18n.t('scm.purchase_contract_wizard.k34'),
       type: 'date',
       listWidth: 120,
     },
     {
-      name: 'end_date',
+      name: 'expiry_date',
       label: i18n.t('scm.purchase_contract_wizard.k35'),
       type: 'date',
       listWidth: 120,
@@ -226,6 +268,8 @@ export const purchaseContractWizardSchema: EntitySchema & {
       type: 'select',
       defaultValue: 'draft',
       listWidth: 110,
+      // 后端创建时固定写入 draft；状态只能走 submit / approve / reject / cancel 流转
+      readonly: true,
       options: {
         type: 'static',
         options: [
@@ -242,29 +286,21 @@ export const purchaseContractWizardSchema: EntitySchema & {
       },
     },
     {
-      name: 'terms',
-      label: i18n.t('scm.purchase_contract_wizard.k43'),
+      name: 'payment_terms',
+      label: i18n.t('scm.purchase_contract_wizard.k79'),
       type: 'textarea',
       showInList: false,
     },
-
-    // ── 评审与签署步骤字段 ──
     {
-      name: 'reviewer_id',
-      label: i18n.t('scm.purchase_contract_wizard.id_44'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'reviewer_name',
-      label: i18n.t('scm.purchase_contract_wizard.k45'),
-      type: 'text',
-      showInList: false,
-    },
-    {
-      name: 'review_comment',
-      label: i18n.t('scm.purchase_contract_wizard.k46'),
+      name: 'delivery_terms',
+      label: i18n.t('scm.purchase_contract_wizard.k80'),
       type: 'textarea',
+      showInList: false,
+    },
+    {
+      name: 'signed_by',
+      label: i18n.t('scm.purchase_contract_wizard.k78'),
+      type: 'text',
       showInList: false,
     },
     {
@@ -273,19 +309,26 @@ export const purchaseContractWizardSchema: EntitySchema & {
       type: 'date',
       showInList: false,
     },
+    {
+      name: 'remarks',
+      label: i18n.t('scm.purchase_contract_wizard.k81'),
+      type: 'textarea',
+      showInList: false,
+    },
   ],
 
   list: {
     columns: [
-      'contractNo',
+      'contract_no',
+      'title',
       'supplier_name',
       'contract_type',
       'total_amount',
-      'start_date',
-      'end_date',
+      'effective_date',
+      'expiry_date',
       'status',
     ],
-    searchFields: ['contractNo', 'supplier_name'],
+    searchFields: ['contract_no', 'title', 'supplier_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -349,15 +392,15 @@ export const purchaseContractWizardSchema: EntitySchema & {
   formSections: [
     {
       title: i18n.t('scm.purchase_contract_wizard.k67'),
-      fields: ['contractNo', 'supplier_id', 'supplier_name', 'contract_type', 'status'],
+      fields: ['contract_no', 'title', 'supplier_id', 'supplier_name', 'contract_type', 'currency'],
     },
     {
       title: i18n.t('scm.purchase_contract_wizard.k68'),
-      fields: ['total_amount', 'start_date', 'end_date'],
+      fields: ['total_amount', 'effective_date', 'expiry_date', 'sign_date', 'signed_by'],
     },
     {
       title: i18n.t('scm.purchase_contract_wizard.k69'),
-      fields: ['terms'],
+      fields: ['payment_terms', 'delivery_terms', 'remarks'],
     },
   ],
 

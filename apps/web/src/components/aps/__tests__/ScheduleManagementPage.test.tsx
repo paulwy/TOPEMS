@@ -6,7 +6,7 @@ import ScheduleManagementPage from '../ScheduleManagementPage';
 
 // CrudPage 包装页：mock scheduleApi.list 返回 data.items；
 // 全局 CrudPage mock 渲染 <h1>{schema.title}</h1> 与 cell-${field}-${ri}。
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   scheduleApi: {
     list: vi.fn().mockResolvedValue({
       success: true,

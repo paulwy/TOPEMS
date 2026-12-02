@@ -114,14 +114,14 @@ const getStatusIcon = (status: SyncStatus) => {
       return (
         <CheckCircle2
           size={16}
-          color='#2e7d32'
+          color='success.main'
         />
       );
     case 'syncing':
       return (
         <RefreshCw
           size={16}
-          color='#1976d2'
+          color='primary.main'
           className='spin'
         />
       );
@@ -129,14 +129,14 @@ const getStatusIcon = (status: SyncStatus) => {
       return (
         <AlertCircle
           size={16}
-          color='#d32f2f'
+          color='error.main'
         />
       );
     case 'pending':
       return (
         <Clock
           size={16}
-          color='#bdbdbd'
+          color='text.disabled'
         />
       );
   }
@@ -190,8 +190,6 @@ export const IntegrationErpOverviewPage: React.FC = () => {
         title: i18n.t('integration.integration_erp_overview_page.k24'),
         value: String(total),
         icon: <GitMerge size={20} />,
-        change: 0,
-        changeLabel: i18n.t('integration.integration_erp_overview_page.k25'),
         color: 'primary',
       },
       {
@@ -199,8 +197,6 @@ export const IntegrationErpOverviewPage: React.FC = () => {
         title: i18n.t('integration.integration_erp_overview_page.k26'),
         value: `${successRate}%`,
         icon: <TrendingUp size={20} />,
-        change: 0,
-        changeLabel: i18n.t('integration.integration_erp_overview_page.k27'),
         color: 'success',
       },
       {
@@ -208,8 +204,6 @@ export const IntegrationErpOverviewPage: React.FC = () => {
         title: i18n.t('integration.integration_erp_overview_page.k28'),
         value: String(active),
         icon: <Database size={20} />,
-        change: 0,
-        changeLabel: i18n.t('integration.integration_erp_overview_page.k29'),
         color: 'info',
       },
       {
@@ -217,8 +211,6 @@ export const IntegrationErpOverviewPage: React.FC = () => {
         title: i18n.t('integration.integration_erp_overview_page.k30'),
         value: String(errors),
         icon: <AlertCircle size={20} />,
-        change: 0,
-        changeLabel: i18n.t('integration.integration_erp_overview_page.k31'),
         color: 'error',
       },
     ];
@@ -364,10 +356,7 @@ export const IntegrationErpOverviewPage: React.FC = () => {
   );
 
   return (
-    <PageContainer
-      title={t('integration.integration_erp_overview_page.m2')}
-      subtitle={t('integration.integration_erp_overview_page.erp_41')}
-    >
+    <PageContainer>
       <DashboardTemplate
         title={t('integration.integration_erp_overview_page.m2')}
         stats={stats}
@@ -414,145 +403,84 @@ export const IntegrationErpOverviewPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Connection Status */}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 2 }}>
-        <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(50% - 8px)' } }}>
-          <Card variant='outlined'>
-            <CardContent>
-              <Typography
-                variant='subtitle2'
-                sx={{ fontWeight: 600, mb: 2 }}
-              >
-                {t('integration.integration_erp_overview_page.e1')}
-              </Typography>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Database size={16} />
-                    <Typography variant='body2'>
-                      {t('integration.integration_erp_overview_page.k44')}
-                    </Typography>
-                  </Box>
-                  <Chip
-                    size='small'
-                    label={t('integration.integration_erp_overview_page.k45')}
-                    color='success'
-                  />
-                </Box>
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <GitMerge size={16} />
-                    <Typography variant='body2'>
-                      {t('integration.integration_erp_overview_page.k46')}
-                    </Typography>
-                  </Box>
-                  <Chip
-                    size='small'
-                    label={t('integration.integration_erp_overview_page.k47')}
-                    color='success'
-                  />
-                </Box>
-                <Box
-                  sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Bell size={16} />
-                    <Typography variant='body2'>
-                      {t('integration.integration_erp_overview_page.k48')}
-                    </Typography>
-                  </Box>
-                  <Chip
-                    size='small'
-                    label={t('integration.integration_erp_overview_page.k49')}
-                    color='success'
-                  />
+      {/* Sync summary */}
+      <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(50% - 8px)' } }}>
+        <Card variant='outlined'>
+          <CardContent>
+            <Typography
+              variant='subtitle2'
+              sx={{ fontWeight: 600, mb: 2 }}
+            >
+              {t('integration.integration_erp_overview_page.e3')}
+            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+              <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
+                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'success.50', borderRadius: 1 }}>
+                  <Typography
+                    variant='h5'
+                    sx={{ fontWeight: 600, color: 'success.700' }}
+                  >
+                    {connections.length}
+                  </Typography>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {t('integration.integration_erp_overview_page.e4')}
+                  </Typography>
                 </Box>
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
-        <Box sx={{ flex: 1, minWidth: { xs: '100%', md: 'calc(50% - 8px)' } }}>
-          <Card variant='outlined'>
-            <CardContent>
-              <Typography
-                variant='subtitle2'
-                sx={{ fontWeight: 600, mb: 2 }}
-              >
-                {t('integration.integration_erp_overview_page.e3')}
-              </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-                <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                  <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'success.50', borderRadius: 1 }}>
-                    <Typography
-                      variant='h5'
-                      sx={{ fontWeight: 600, color: 'success.main' }}
-                    >
-                      {connections.length}
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {t('integration.integration_erp_overview_page.e4')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                  <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'primary.50', borderRadius: 1 }}>
-                    <Typography
-                      variant='h5'
-                      sx={{ fontWeight: 600, color: 'primary.main' }}
-                    >
-                      {stats.find((s) => s.id === 'active-connections')?.value ?? '0'}
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {t('integration.integration_erp_overview_page.e5')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                  <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'warning.50', borderRadius: 1 }}>
-                    <Typography
-                      variant='h5'
-                      sx={{ fontWeight: 600, color: 'warning.main' }}
-                    >
-                      {stats.find((s) => s.id === 'success-rate')?.value ?? '0%'}
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {t('integration.integration_erp_overview_page.e6')}
-                    </Typography>
-                  </Box>
-                </Box>
-                <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
-                  <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'info.50', borderRadius: 1 }}>
-                    <Typography
-                      variant='h5'
-                      sx={{ fontWeight: 600, color: 'info.main' }}
-                    >
-                      15
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {t('integration.integration_erp_overview_page.e7')}
-                    </Typography>
-                  </Box>
+              <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
+                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'primary.50', borderRadius: 1 }}>
+                  <Typography
+                    variant='h5'
+                    sx={{ fontWeight: 600, color: 'primary.main' }}
+                  >
+                    {stats.find((s) => s.id === 'active-connections')?.value ?? '0'}
+                  </Typography>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {t('integration.integration_erp_overview_page.e5')}
+                  </Typography>
                 </Box>
               </Box>
-            </CardContent>
-          </Card>
-        </Box>
+              <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
+                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'warning.50', borderRadius: 1 }}>
+                  <Typography
+                    variant='h5'
+                    sx={{ fontWeight: 600, color: 'warning.700' }}
+                  >
+                    {stats.find((s) => s.id === 'success-rate')?.value ?? '0%'}
+                  </Typography>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {t('integration.integration_erp_overview_page.e6')}
+                  </Typography>
+                </Box>
+              </Box>
+              <Box sx={{ flex: 1, minWidth: 'calc(50% - 8px)' }}>
+                <Box sx={{ textAlign: 'center', p: 1, bgcolor: 'info.50', borderRadius: 1 }}>
+                  <Typography
+                    variant='h5'
+                    sx={{ fontWeight: 600, color: 'info.700' }}
+                  >
+                    {stats.find((st) => st.id === 'errors')?.value ?? '0'}
+                  </Typography>
+                  <Typography
+                    variant='caption'
+                    color='text.secondary'
+                  >
+                    {t('integration.integration_erp_overview_page.e7')}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+          </CardContent>
+        </Card>
       </Box>
     </PageContainer>
   );

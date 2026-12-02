@@ -133,6 +133,22 @@ impl Validator {
         }
     }
 
+    /// 枚举白名单校验：`None` 视为「不修改」放行（配合 `COALESCE($n, col)` 的更新语义）。
+    ///
+    /// 库里对这批状态列都有 `ck_<table>_<col>_sc` CHECK 约束。如果 handler 不先挡，
+    /// 非法值会一路走到 UPDATE 才被数据库以 `check violation` 拒掉，接口返回 500 ——
+    /// 语义上是调用方参数错误，应当是 400。约束是兜底，白名单是口径。
+    pub fn one_of(value: Option<&str>, allowed: &[&str], field: &str) -> ValidationResult {
+        match value {
+            None => ValidationResult::ok(),
+            Some(v) if allowed.contains(&v) => ValidationResult::ok(),
+            Some(v) => ValidationResult::error(
+                field,
+                &format!("不支持的取值「{}」，允许：{}", v, allowed.join(" / ")),
+            ),
+        }
+    }
+
     pub fn min(value: i64, min: i64, field: &str) -> ValidationResult {
         if value < min {
             ValidationResult::error(field, &format!("不能小于{}", min))

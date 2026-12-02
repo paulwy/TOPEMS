@@ -188,6 +188,18 @@ vi.mock('@/api/hrm/performance', () => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+  performanceGoalApi: {
+    list: vi.fn(async () => []),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
+  employeePerformanceApi: {
+    list: vi.fn(async () => []),
+    create: vi.fn(),
+    update: vi.fn(),
+    delete: vi.fn(),
+  },
 }));
 vi.mock('@/api/erp/core/inventory', () => ({
   inventoryApi: { list: vi.fn(async () => samples.erpInv) },

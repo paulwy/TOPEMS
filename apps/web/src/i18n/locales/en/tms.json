@@ -579,5 +579,7 @@
   "tms.nav.tms-drivers_desc": "Drivers",
   "tms.nav.tms-carriers_desc": "Carriers",
   "tms.nav.tms-routes_desc": "Routes",
-  "tms.nav.tms-shipments_desc": "Shipments"
+  "tms.nav.tms-shipments_desc": "Shipments",
+  "tms.transport_plan_detail_page.8_0": "Transport Plan",
+  "tms.transport_plan_detail_page.loading": "Loading..."
 }

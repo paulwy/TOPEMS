@@ -1,5 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadEhsMonitorTypes } from '@/schemas/dynamicLoaders';
 
 export const environmentMonitorSchema: EntitySchema = {
   entity: 'ehsEnvironmentMonitor',
@@ -13,6 +14,15 @@ export const environmentMonitorSchema: EntitySchema = {
 
   // 批 17：写权限资源前缀（API 资源名 → DB 资源名语义映射）
   permissionResource: 'ehs:environment',
+
+  // 监测类型走后台字典（ehs.qa_ehs_env_monitor_types），新增类型无需改前端
+  dynamicOptions: [
+    {
+      field: 'monitor_type',
+      queryKey: ['ehs', 'dict', 'monitorTypes'],
+      loader: loadEhsMonitorTypes,
+    },
+  ],
 
   fields: [
     {
@@ -37,15 +47,6 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'select',
       required: true,
       defaultValue: i18n.t('ehs.environment.k5'),
-      options: {
-        type: 'static',
-        options: [
-          { value: i18n.t('ehs.environment.k6'), label: i18n.t('ehs.environment.k7') },
-          { value: i18n.t('ehs.environment.k8'), label: i18n.t('ehs.environment.k9') },
-          { value: i18n.t('ehs.environment.k10'), label: i18n.t('ehs.environment.k11') },
-          { value: i18n.t('ehs.environment.k12'), label: i18n.t('ehs.environment.k13') },
-        ],
-      },
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 64 }],
     },
@@ -54,7 +55,7 @@ export const environmentMonitorSchema: EntitySchema = {
       label: i18n.t('ehs.environment.k14'),
       type: 'text',
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.location as string | null | undefined;
         return v || '-';
       },
@@ -65,7 +66,7 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'text',
       listWidth: 120,
       showInList: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.monitor_frequency as string | null | undefined;
         return v || '-';
       },
@@ -76,7 +77,7 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'text',
       listWidth: 100,
       showInList: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.standard_value as string | null | undefined;
         return v || '-';
       },
@@ -88,7 +89,7 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'text',
       listWidth: 80,
       showInList: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.unit as string | null | undefined;
         return v || '-';
       },
@@ -100,7 +101,7 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'number',
       listWidth: 100,
       showInList: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.warning_threshold as number | null | undefined;
         return v != null ? String(v) : '-';
       },
@@ -111,7 +112,7 @@ export const environmentMonitorSchema: EntitySchema = {
       type: 'number',
       listWidth: 100,
       showInList: false,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const v = row.alarm_threshold as number | null | undefined;
         return v != null ? String(v) : '-';
       },

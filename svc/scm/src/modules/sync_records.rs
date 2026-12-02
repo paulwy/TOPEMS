@@ -12,7 +12,7 @@ use sqlx::{FromRow, Row};
 
 use crate::modules::sync_status::SyncRecordStatus;
 use crate::modules::ApiState;
-use crate::shared::permission::require_tenant_bind;
+use crate::shared::permission::{check_scm_code, require_tenant_bind, ModulePermission};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::ApiResponse;
 use topems_shared_core::TopemsError;
@@ -93,7 +93,31 @@ pub fn create_routes() -> Router<ApiState> {
 
 /// GET /health — 前端 scmApi.health() 探测服务存活。
 /// 轻量兜底：探一次 DB 连接，返回 ok 字符串。
-pub async fn scm_health(State(state): State<ApiState>) -> ApiResponse<String> {
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["scm:sync:read"])),
+    path = "/health",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+pub async fn scm_health(
+    State(state): State<ApiState>,
+    claims: Option<Extension<Claims>>,
+) -> ApiResponse<String> {
+    // 探活端点可能被模块注册表兜底路由直接命中（不经 auth 层，拿不到 Claims），
+    // 因此按可选处理：有 Claims 才校验细码，无 Claims 视为纯探活（不返回业务数据）。
+    if let Some(Extension(claims)) = claims {
+        if let Err(e) = check_scm_code(
+            &claims,
+            "scm:sync:read",
+            &ModulePermission::PurchaseOrderRead,
+        ) {
+            return e.0;
+        }
+    }
     match sqlx::query("SELECT 1").execute(&state.system_pool).await {
         Ok(_) => ApiResponse::success("ok".to_string(), "SCM 服务正常"),
         Err(e) => {
@@ -126,6 +150,13 @@ pub async fn list_sync_records(
     Query(params): Query<ListSyncRecordParams>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -242,6 +273,13 @@ pub async fn get_sync_record(
     Path(id): Path<uuid::Uuid>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 ) -> ApiResponse<SyncRecord> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -283,12 +321,30 @@ pub async fn get_sync_record(
     }
 }
 
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["scm:sync:write"])),
+    path = "/sync-records",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "SCM"
+)]
+
 pub async fn create_sync_record(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Json(req): Json<CreateSyncRecordRequest>,
 ) -> ApiResponse<SyncRecord> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let tenant_id = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -394,6 +450,13 @@ pub async fn retry_sync_record(
     Path(id): Path<uuid::Uuid>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 ) -> ApiResponse<SyncResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -473,6 +536,13 @@ pub async fn list_sync_details(
     Query(params): Query<ListSyncRecordParams>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
 ) -> ApiResponse<serde_json::Value> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:read",
+        &ModulePermission::PurchaseOrderRead,
+    ) {
+        return e.0;
+    }
     let tenant_bind = match require_tenant_bind(&claims) {
         Ok(v) => v,
         Err(e) => return e.0,
@@ -622,13 +692,20 @@ async fn trigger_sync(
     tag = "SCM/sync"
 )]
 pub async fn trigger_wms_sync(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(sync_type): Path<String>,
 ) -> ApiResponse<SyncResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     trigger_sync(
-        State(state),
+        State(_state),
         Extension(claims),
         Extension(txn_arc),
         Path(sync_type),
@@ -652,13 +729,20 @@ pub async fn trigger_wms_sync(
     tag = "SCM/sync"
 )]
 pub async fn trigger_srm_sync(
-    State(state): State<ApiState>,
+    State(_state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<topems_shared_auth::middleware::tenant::RlsTxnCell>,
     Path(sync_type): Path<String>,
 ) -> ApiResponse<SyncResult> {
+    if let Err(e) = check_scm_code(
+        &claims,
+        "scm:sync:write",
+        &ModulePermission::PurchaseOrderWrite,
+    ) {
+        return e.0;
+    }
     trigger_sync(
-        State(state),
+        State(_state),
         Extension(claims),
         Extension(txn_arc),
         Path(sync_type),

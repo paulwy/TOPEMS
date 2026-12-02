@@ -280,7 +280,7 @@ OLLAMA_HOST=http://localhost:11434
 JWT_SECRET="${JWT_SECRET:-$(openssl rand -hex 32)}"
 REFRESH_SECRET="${REFRESH_SECRET:-$(openssl rand -hex 32)}"
 CORS_ORIGINS=http://localhost:3000,http://localhost:8000
-RUST_LOG=info,service_discovery=info,rd::ai_integration=info,portal::federation_gateway=debug,portal::graphql_schema=debug,portal::intelligent_gateway=debug
+RUST_LOG=info,service_discovery=info,rd::ai_integration=info,portal::federation_gateway=debug,portal::graphql_schema=debug
 EOF
   
   success "配置文件创建完成"

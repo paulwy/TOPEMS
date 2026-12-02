@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { designTokens } from '@topems/tokens';
 import type { ApsScheduleResult, ApsScheduleItem } from '@/api/mes';
-import { apsApi } from '@/api/mes';
+import { apsOptimizationApi } from '@/api/mes';
 import { QUERY_KEYS, queryClient } from '@/lib/reactQuery';
 import { StatsPageTemplate } from '@/components/templates/StatsPageTemplate';
 import type {
@@ -80,7 +80,7 @@ const ApsSchedulingPage: React.FC = () => {
   const [selectedItem, setSelectedItem] = useState<ApsScheduleItem | null>(null);
 
   const scheduleMutation = useMutation({
-    mutationFn: apsApi.schedule,
+    mutationFn: apsOptimizationApi.schedule,
     onSuccess: (res) => {
       queryClient.invalidateQueries({
         queryKey: QUERY_KEYS.AD_HOC.APS_OPTIMIZATION_REPORT_BASE,
@@ -112,13 +112,13 @@ const ApsSchedulingPage: React.FC = () => {
 
   const { data: optimizationReport, isPending: reportLoading } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.APS_OPTIMIZATION_REPORT_BASE,
-    queryFn: apsApi.getOptimizationReport,
+    queryFn: apsOptimizationApi.getOptimizationReport,
     staleTime: 5 * 60 * 1000,
   });
 
   const { data: bottleneckAnalysis, isPending: bottleneckLoading } = useQuery({
     queryKey: QUERY_KEYS.AD_HOC.APS_BOTTLENECK_ANALYSIS_BASE,
-    queryFn: () => apsApi.getBottleneckAnalysis('7d'),
+    queryFn: () => apsOptimizationApi.getBottleneckAnalysis('7d'),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -556,7 +556,7 @@ const ApsSchedulingPage: React.FC = () => {
               render: (value) => (
                 <Typography
                   variant='caption'
-                  color='success.main'
+                  color='success.700'
                 >
                   {String(value)}
                 </Typography>

@@ -20,7 +20,8 @@ export const supplierSchema: EntitySchema = {
   description: i18n.t('schema:erp.supplier.meta.description'),
 
   api: {
-    module: 'mdm',
+    // 供应主数据实际挂在 /api/master-data/suppliers（不是 /api/mdm，后者 404）
+    module: 'master-data',
     resource: 'suppliers',
   },
 
@@ -32,7 +33,6 @@ export const supplierSchema: EntitySchema = {
     {
       field: 'category_code',
       queryKey: ['dictionary', 'supplierCategory'],
-      dictionaryKey: 'supplierCategory',
       loader: async () => {
         const res = await masterDataSupplierCategoriesApi.list();
         if (!res.success || !Array.isArray(res.data)) return [];
@@ -66,10 +66,8 @@ export const supplierSchema: EntitySchema = {
       // options 由 dynamicOptions 从 mdm 字典注入；不选合法（category_code 留空）
       listWidth: 120,
       validation: [{ type: 'maxLength', value: 50 }],
-      // 必须保留第二参数：toColumnDef 以 renderCell.length 判断签名，
-      // 单参数会被当成「只收字段值」，此时拿到的是 category_code 字符串本身而非整行，
-      // 分类列会恒定渲染 '-'。
-      renderCell: (row: Record<string, unknown>, _index?: number) => {
+      // A-15：显式声明两个形参，避免被 toColumnDef 按「单元格值」签名调用（否则分类列恒为 '-'）
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const code = row?.category_code;
         const fallback = (row?.category as string) || '';
         if (!code) return fallback || '-';
@@ -80,9 +78,6 @@ export const supplierSchema: EntitySchema = {
       name: 'credit_rating',
       label: i18n.t('schema:erp.supplier.credit_rating.label'),
       type: 'select',
-      // 新建默认 A（与后端 CREDIT_RATING_DEFAULT 对齐）：未评级时先落中性档，
-      // 避免新建供应商的信用等级列长期为空、搜索结果缺「信用」段。
-      defaultValue: 'A',
       options: {
         type: 'static',
         options: [

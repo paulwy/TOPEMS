@@ -31,6 +31,7 @@ import { SCM_PATHS } from '@/module-configs/scm/config';
 import { useQuery } from '@tanstack/react-query';
 
 import { QUERY_KEYS, CACHE_DURATIONS } from '@/lib/reactQuery';
+import { formatMoney } from '@/utils/format';
 
 const SupplierDetailPage: React.FC = () => {
   const { t } = useTranslation();
@@ -53,15 +54,6 @@ const SupplierDetailPage: React.FC = () => {
     staleTime: CACHE_DURATIONS.MEDIUM,
   });
 
-  const formatCurrency = (amount?: number) => {
-    if (!amount) return '¥0';
-    return new Intl.NumberFormat('zh-CN', {
-      style: 'currency',
-      currency: 'CNY',
-      minimumFractionDigits: 0,
-    }).format(amount);
-  };
-
   const getStatusBadge = (status: string) => {
     const statusMap: Record<string, { label: string; color: 'success' | 'error' | 'default' }> = {
       active: { label: t('wms.supplier_detail_page.status_active_label'), color: 'success' },
@@ -81,22 +73,22 @@ const SupplierDetailPage: React.FC = () => {
   const statsData = [
     {
       label: t('wms.supplier_detail_page.stat_payable'),
-      value: formatCurrency(0),
+      value: formatMoney(0),
       icon: CreditCard,
     },
     {
       label: t('wms.supplier_detail_page.stat_overdue_payable'),
-      value: formatCurrency(0),
+      value: formatMoney(0),
       icon: Clock,
     },
     {
       label: t('wms.supplier_detail_page.stat_total_purchase'),
-      value: formatCurrency(0),
+      value: formatMoney(0),
       icon: TrendingUp,
     },
     {
       label: t('wms.supplier_detail_page.stat_total_payment'),
-      value: formatCurrency(0),
+      value: formatMoney(0),
       icon: Wallet,
     },
   ];

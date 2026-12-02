@@ -137,6 +137,23 @@ impl TypedServiceClient<MesApi> {
             .await
     }
 
+    /// 暂停生产订单（PUT /api/mes/orders/{id}/pause）
+    pub async fn pause_production_order(&self, id: &str) -> ServiceClientResult<serde_json::Value> {
+        let path = format!("/orders/{}/pause", id);
+        self.put(&self.build_path(&path), &serde_json::json!({}))
+            .await
+    }
+
+    /// 恢复生产订单（PUT /api/mes/orders/{id}/resume）
+    pub async fn resume_production_order(
+        &self,
+        id: &str,
+    ) -> ServiceClientResult<serde_json::Value> {
+        let path = format!("/orders/{}/resume", id);
+        self.put(&self.build_path(&path), &serde_json::json!({}))
+            .await
+    }
+
     /// 完成生产订单（PUT /api/mes/orders/{id}/complete）
     pub async fn complete_production_order(
         &self,

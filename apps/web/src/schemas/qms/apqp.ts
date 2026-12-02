@@ -52,6 +52,57 @@ const phaseTaskFields: NestedTableConfig['fields'] = [
   },
 ];
 
+/**
+ * 阶段任务子表提交钩子。
+ * 后端 /apqp/tasks 要 project_id + phase_id，而向导里任务按阶段分开录。
+ * 项目创建时 qms init_default_phases() 已经自动建好 phase1..phase5，
+ * 所以这里按 project_id + phase_code 找到对应阶段，再把行逐条写 /apqp/tasks
+ * （找不到才兜底新建）。
+ */
+const makePhaseTasksSubmit =
+  (phaseCode: string, phaseName: string): NestedTableConfig['submit'] =>
+  async (projectId, rows) => {
+    const { apqpApi } = await import('@/api/qms/apqp');
+    const existing = await apqpApi.listApqpPhases(projectId);
+    const list = (Array.isArray(existing?.data) ? existing.data : []) as Array<{
+      id: string;
+      project_id: string;
+      phase_code: string;
+    }>;
+    let phase: { id: string; project_id: string; phase_code: string } | undefined = list.find(
+      (p) => p.project_id === projectId && p.phase_code === phaseCode
+    );
+    if (!phase) {
+      const created = await apqpApi.createApqpPhase({
+        project_id: projectId,
+        phase_code: phaseCode,
+        phase_name: phaseName,
+      });
+      phase = created?.data
+        ? {
+            id: created.data.id,
+            project_id: created.data.project_id,
+            phase_code: created.data.phase_code,
+          }
+        : undefined;
+    }
+    if (!phase?.id) throw new Error(i18n.t('qms.apqp.create_phase_failed'));
+    let order = 0;
+    for (const row of rows) {
+      await apqpApi.createApqpTask({
+        project_id: projectId,
+        phase_id: phase.id,
+        task_name: String(row.task_name ?? ''),
+        description: row.description ? String(row.description) : undefined,
+        task_type: row.task_type ? String(row.task_type) : undefined,
+        deliverable: row.deliverable ? String(row.deliverable) : undefined,
+        assignee: row.assignee ? String(row.assignee) : undefined,
+        due_date: row.due_date ? String(row.due_date) : undefined,
+        sort_order: order++,
+      });
+    }
+  };
+
 // ============ 5 个阶段任务子表 ============
 
 const phase1TasksTable: NestedTableConfig = {
@@ -65,6 +116,7 @@ const phase1TasksTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.apqp.k15'),
   rowKeyField: 'id',
   minRows: 0,
+  submit: makePhaseTasksSubmit('phase1', i18n.t('qms.apqp.1_14')),
 };
 
 const phase2TasksTable: NestedTableConfig = {
@@ -78,6 +130,7 @@ const phase2TasksTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.apqp.k17'),
   rowKeyField: 'id',
   minRows: 0,
+  submit: makePhaseTasksSubmit('phase2', i18n.t('qms.apqp.2_16')),
 };
 
 const phase3TasksTable: NestedTableConfig = {
@@ -91,6 +144,7 @@ const phase3TasksTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.apqp.k19'),
   rowKeyField: 'id',
   minRows: 0,
+  submit: makePhaseTasksSubmit('phase3', i18n.t('qms.apqp.3_18')),
 };
 
 const phase4TasksTable: NestedTableConfig = {
@@ -104,6 +158,7 @@ const phase4TasksTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.apqp.k21'),
   rowKeyField: 'id',
   minRows: 0,
+  submit: makePhaseTasksSubmit('phase4', i18n.t('qms.apqp.4_20')),
 };
 
 const phase5TasksTable: NestedTableConfig = {
@@ -117,6 +172,7 @@ const phase5TasksTable: NestedTableConfig = {
   addButtonText: i18n.t('qms.apqp.k23'),
   rowKeyField: 'id',
   minRows: 0,
+  submit: makePhaseTasksSubmit('phase5', i18n.t('qms.apqp.5_22')),
 };
 
 // ============ 向导配置 ============

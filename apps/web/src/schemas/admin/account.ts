@@ -76,11 +76,11 @@ const renderBadge = (
     default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
   };
   const bgColorMap: Record<string, string> = {
-    primary: `var(--color-primary-lighter, ${designTokens.colors.primary['50']})`,
-    success: `var(--color-success-lighter, ${designTokens.colors.success['50']})`,
-    error: `var(--color-error-lighter, ${designTokens.colors.error[50]}`,
-    info: `var(--color-info-lighter, ${designTokens.colors.info[50]}`,
-    warning: `var(--color-warning-lighter, ${designTokens.colors.warning[50]}`,
+    primary: `var(--color-primary-lighter)`,
+    success: `var(--color-success-lighter)`,
+    error: `var(--color-error-lighter)`,
+    info: `var(--color-info-lighter)`,
+    warning: `var(--color-warning-lighter)`,
     default: `var(--color-action-hover, ${designTokens.colors.action.hover}`,
   };
   return React.createElement(
@@ -122,7 +122,7 @@ export const getAccountSchema = (): EntitySchema => ({
       readonlyOnEdit: true,
       sortable: true,
       listWidth: 140,
-      renderCell: (row: Record<string, unknown>) =>
+      renderCell: (row: Record<string, unknown>, _index: number) =>
         React.createElement(
           'span',
           {
@@ -142,7 +142,7 @@ export const getAccountSchema = (): EntitySchema => ({
       required: true,
       sortable: true,
       listWidth: 180,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const name = String(row.name || '');
         const isDetail = row.is_detail === true;
         return React.createElement('span', { style: { fontWeight: isDetail ? 400 : 500 } }, name);
@@ -167,7 +167,7 @@ export const getAccountSchema = (): EntitySchema => ({
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const accountType = String(row.type || '');
         const label = getAccountTypeLabels()[accountType] || accountType;
         const color = ACCOUNT_TYPE_COLORS[accountType] || 'default';
@@ -191,7 +191,7 @@ export const getAccountSchema = (): EntitySchema => ({
         ],
       },
       listWidth: 100,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const direction = String(row.balance_direction || '');
         const label = getBalanceDirectionLabels()[direction] || direction;
         const color = BALANCE_DIRECTION_COLORS[direction] || 'primary';
@@ -204,7 +204,7 @@ export const getAccountSchema = (): EntitySchema => ({
       type: 'switch',
       defaultValue: true,
       listWidth: 110,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const isDetail = row.is_detail === true;
         return React.createElement(
           'span',
@@ -216,9 +216,7 @@ export const getAccountSchema = (): EntitySchema => ({
               fontSize: 12,
               fontWeight: 500,
               border: `1px solid ${isDetail ? `var(--color-primary-main, ${designTokens.colors.primary[700]}` : `var(--color-divider, ${designTokens.colors.action.selected}`}`,
-              backgroundColor: isDetail
-                ? `var(--color-primary-lighter, ${designTokens.colors.primary['50']})`
-                : 'transparent',
+              backgroundColor: isDetail ? `var(--color-primary-lighter)` : 'transparent',
               color: isDetail
                 ? `var(--color-primary-main, ${designTokens.colors.primary.dark})`
                 : `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
@@ -234,14 +232,14 @@ export const getAccountSchema = (): EntitySchema => ({
       type: 'switch',
       defaultValue: true,
       listWidth: 90,
-      renderCell: (row: Record<string, unknown>) => {
+      renderCell: (row: Record<string, unknown>, _index: number) => {
         const isActive = row.isactive !== false;
         const colorMap: Record<string, string> = {
           success: `var(--color-success-main, ${designTokens.colors.success.dark})`,
           default: `var(--color-text-secondary, ${designTokens.colors.cyber.metal.bottomShadow}`,
         };
         const bgColorMap: Record<string, string> = {
-          success: `var(--color-success-lighter, ${designTokens.colors.success['50']})`,
+          success: `var(--color-success-lighter)`,
           default: `var(--color-action-hover, ${designTokens.colors.action.hover}`,
         };
         return React.createElement(

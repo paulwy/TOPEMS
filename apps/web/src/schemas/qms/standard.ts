@@ -63,8 +63,8 @@ export const qualityStandardSchema: EntitySchema = {
       name: 'code',
       label: i18n.t('qms.standard.k6'),
       type: 'text',
-      required: true,
       readonlyOnEdit: true,
+      hideInForm: true,
       sortable: true,
       listWidth: 140,
       placeholder: 'QS-XXXX-XXX',
@@ -84,8 +84,15 @@ export const qualityStandardSchema: EntitySchema = {
       name: 'category',
       label: i18n.t('qms.standard.k9'),
       type: 'text',
+      required: true,
       listWidth: 120,
       placeholder: i18n.t('qms.standard.k10'),
+    },
+    {
+      name: 'specification',
+      label: i18n.t('qms.standard.specification'),
+      type: 'textarea',
+      showInList: false,
     },
     {
       name: 'version',
@@ -94,13 +101,13 @@ export const qualityStandardSchema: EntitySchema = {
       listWidth: 100,
       renderCell: renderVersionCell,
       placeholder: i18n.t('shared.standard.10_0'),
-      validation: [{ type: 'maxLength', value: 32 }],
+      validation: [{ type: 'maxLength', value: 16 }],
     },
     {
       name: 'status',
       label: i18n.t('qms.standard.k12'),
       type: 'select',
-      required: true,
+      hideInForm: true,
       defaultValue: 'active',
       options: {
         type: 'static',
@@ -119,18 +126,22 @@ export const qualityStandardSchema: EntitySchema = {
       name: 'effective_date',
       label: i18n.t('qms.standard.k17'),
       type: 'date',
+      hideInForm: true,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'effective_date'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'effective_date'),
     },
     {
       name: 'created_at',
       label: i18n.t('qms.standard.k18'),
       type: 'date',
       readonly: true,
+      hideInForm: true,
       sortable: true,
       listWidth: 120,
       showInList: true,
-      renderCell: (row: Record<string, unknown>) => renderDateCell(row, 'created_at'),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        renderDateCell(row, 'created_at'),
     },
     {
       name: 'description',
@@ -144,6 +155,7 @@ export const qualityStandardSchema: EntitySchema = {
       label: i18n.t('qms.standard.k21'),
       type: 'textarea',
       showInList: false,
+      hideInForm: true,
       showInDetail: true,
     },
   ],
@@ -176,11 +188,11 @@ export const qualityStandardSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('qms.standard.k28'),
-      fields: ['code', 'name', 'category', 'version', 'status'],
+      fields: ['name', 'category', 'specification', 'version'],
     },
     {
       title: i18n.t('qms.standard.k29'),
-      fields: ['effective_date', 'description'],
+      fields: ['description'],
     },
   ],
 

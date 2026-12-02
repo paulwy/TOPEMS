@@ -2,4 +2,4 @@
 
 pub mod plugin;
 
-pub use plugin::create_routes;
+pub use plugin::{create_routes, create_routes_with_prefix};

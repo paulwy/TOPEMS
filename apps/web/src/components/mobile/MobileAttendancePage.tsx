@@ -20,6 +20,7 @@ import {
   DialogActions,
   MenuItem,
 } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import i18n from '@/i18n';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -49,6 +50,7 @@ import { MOBILE_PATHS } from '@/module-configs/mobile/config';
 import { MobilePageTemplate } from '@/components/templates';
 import { EmptyState } from '@/components';
 import { QUERY_KEYS } from '@/lib/reactQuery';
+import { useUnreadNotificationCount } from '@/hooks/useUnreadNotificationCount';
 
 /**
  * 识别 503（上游考勤服务未接入）。
@@ -65,6 +67,7 @@ const isAttendanceServiceUnavailableError = (err: unknown): boolean => {
 };
 
 const MobileAttendancePage: React.FC = () => {
+  const unreadNotificationCount = useUnreadNotificationCount();
   const theme = useTheme();
   const navigate = useNavigate();
   const { addNotification } = useNotificationStore();
@@ -159,7 +162,7 @@ const MobileAttendancePage: React.FC = () => {
         });
         return;
       }
-      apiLogger.error(i18n.t('pages.mobile_attendance_page.k0'), err);
+      apiLogger.error('[mobile-attendance] checkIn failed', err);
       addNotification({
         title: i18n.t('mobile.mobile_attendance_page.k5'),
         message: i18n.t('mobile.mobile_attendance_page.k6'),
@@ -225,7 +228,7 @@ const MobileAttendancePage: React.FC = () => {
         });
         return;
       }
-      apiLogger.error(i18n.t('pages.mobile_attendance_page.k1'), err);
+      apiLogger.error('[mobile-attendance] checkOut failed', err);
       addNotification({
         title: i18n.t('mobile.mobile_attendance_page.k9'),
         message: i18n.t('mobile.mobile_attendance_page.k10'),
@@ -287,7 +290,7 @@ const MobileAttendancePage: React.FC = () => {
         });
         return;
       }
-      apiLogger.error(i18n.t('pages.mobile_attendance_page.k2'), err);
+      apiLogger.error('[mobile-attendance] submitLeave failed', err);
       addNotification({
         title: i18n.t('mobile.mobile_attendance_page.k14'),
         message: i18n.t('mobile.mobile_attendance_page.k15'),
@@ -412,7 +415,6 @@ const MobileAttendancePage: React.FC = () => {
       id: 'approval',
       label: i18n.t('mobile.mobile_attendance_page.k38'),
       icon: <CheckSquare className={styles.il4} />,
-      badge: 3,
     },
     {
       id: 'profile',
@@ -421,6 +423,9 @@ const MobileAttendancePage: React.FC = () => {
     },
   ];
   const todayStatus = attendanceStats?.today_status;
+  // 打卡按钮是否可点：可点时文字用白色压在渐变色块上（原先用主色字 + 主色半透明底，
+  // 与卡片渐变同色系，实测对比度接近 1:1，线上看起来像「幽灵文字」）。
+  const canPunch = todayStatus === 'not_checked_in' || todayStatus === 'checked_in';
   return (
     <MobilePageTemplate
       title={i18n.t('mobile.mobile_attendance_page.k40')}
@@ -444,7 +449,7 @@ const MobileAttendancePage: React.FC = () => {
         showBack: true,
         onBackClick: () => navigate(MOBILE_PATHS.workbench),
         showNotifications: true,
-        notificationCount: 5,
+        notificationCount: unreadNotificationCount,
       }}
     >
       <Tabs
@@ -516,7 +521,9 @@ const MobileAttendancePage: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      bgcolor: 'action.disabledBackground',
+                      bgcolor: canPunch
+                        ? alpha(theme.palette.common.white, 0.18)
+                        : 'action.disabledBackground',
                       cursor: checkingIn ? 'not-allowed' : 'pointer',
                       transition: 'transform 0.2s',
                       '&:active': {
@@ -531,7 +538,12 @@ const MobileAttendancePage: React.FC = () => {
                       }
                     }}
                   >
-                    <Box sx={{ textAlign: 'center' }}>
+                    <Box
+                      sx={{
+                        textAlign: 'center',
+                        color: canPunch ? 'common.white' : 'text.secondary',
+                      }}
+                    >
                       <CalendarCheck
                         style={{
                           width: 40,
@@ -557,7 +569,7 @@ const MobileAttendancePage: React.FC = () => {
                         variant='body2'
                         sx={{ opacity: 0.7, mb: 0.5 }}
                       >
-                        {i18n.t('pages.mobile_attendance_page.k0')}
+                        {i18n.t('pages.mobile_attendance_page.k12')}
                       </Typography>
                       <Typography
                         variant='h6'
@@ -571,7 +583,7 @@ const MobileAttendancePage: React.FC = () => {
                         variant='body2'
                         sx={{ opacity: 0.7, mb: 0.5 }}
                       >
-                        {i18n.t('pages.mobile_attendance_page.k1')}
+                        {i18n.t('pages.mobile_attendance_page.k13')}
                       </Typography>
                       <Typography
                         variant='h6'
@@ -601,21 +613,9 @@ const MobileAttendancePage: React.FC = () => {
                       variant='body2'
                       sx={{ fontWeight: 500 }}
                     >
-                      {i18n.t('pages.mobile_attendance_page.k2')}
-                    </Typography>
-                    <Typography
-                      variant='caption'
-                      color='text.secondary'
-                    >
-                      {i18n.t('pages.mobile_attendance_page.k3')}
+                      {i18n.t('pages.mobile_attendance_page.k14')}
                     </Typography>
                   </Box>
-                  <Chip
-                    label={i18n.t('mobile.mobile_attendance_page.k44')}
-                    size='small'
-                    color='success'
-                    sx={{ height: 20, fontSize: designTokens.typography.fontSize.scale['0.7rem'] }}
-                  />
                 </Paper>
                 <Paper
                   elevation={0}
@@ -669,7 +669,7 @@ const MobileAttendancePage: React.FC = () => {
                       <Box sx={{ flex: 1, textAlign: 'center' }}>
                         <Typography
                           variant='h6'
-                          sx={{ fontWeight: 700, color: 'warning.main', mb: 0.5 }}
+                          sx={{ fontWeight: 700, color: 'warning.700', mb: 0.5 }}
                         >
                           {attendanceStats?.late_days_this_month || 0}
                         </Typography>
@@ -683,7 +683,7 @@ const MobileAttendancePage: React.FC = () => {
                       <Box sx={{ flex: 1, textAlign: 'center' }}>
                         <Typography
                           variant='h6'
-                          sx={{ fontWeight: 700, color: 'success.main', mb: 0.5 }}
+                          sx={{ fontWeight: 700, color: 'success.700', mb: 0.5 }}
                         >
                           {attendanceStats?.total_work_hours || 0}h
                         </Typography>
@@ -717,7 +717,7 @@ const MobileAttendancePage: React.FC = () => {
                           sx={{
                             width: 40,
                             height: 40,
-                            bgcolor: `${getStatusColor(record.status)}.lighter`,
+                            bgcolor: `${getStatusColor(record.status)}.50`,
                             color: `${getStatusColor(record.status)}.main`,
                           }}
                         >
@@ -859,14 +859,14 @@ const MobileAttendancePage: React.FC = () => {
                               color='text.secondary'
                             >
                               {leave.days}
-                              {i18n.t('pages.mobile_attendance_page.k0')}
+                              {i18n.t('pages.mobile_attendance_page.k15')}
                             </Typography>
                           </Box>
                           <Typography
                             variant='body2'
                             sx={{ mb: 1, fontWeight: 500 }}
                           >
-                            {leave.start_date} {i18n.t('pages.mobile_attendance_page.k1')}{' '}
+                            {leave.start_date} {i18n.t('pages.mobile_attendance_page.k16')}{' '}
                             {leave.end_date}
                           </Typography>
                           <Typography

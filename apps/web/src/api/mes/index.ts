@@ -23,7 +23,7 @@ import { anomalyDetectionApi } from './anomalyDetection';
 import { workshopApi, productionLineApi, shiftApi, workCalendarApi } from './basics';
 
 export * from './types';
-export * from './aps';
+export type { ApsScheduleItem, ApsScheduleResult } from './aps/scheduling';
 
 export { productionOrderApi } from './productionOrder';
 export { workStationApi } from './workStation';
@@ -43,7 +43,7 @@ export { workOrderApi } from './workOrder';
 export { teamApi } from './team';
 export { materialRequirementApi } from './materialRequirement';
 export { productionKanbanApi } from './productionKanban';
-export { apsApi } from './aps';
+export { apsApi, apsOptimizationApi } from './aps';
 export { workshopApi, productionLineApi, shiftApi, workCalendarApi } from './basics';
 export type { Workshop, ProductionLine, Shift, WorkCalendar } from './basics';
 

@@ -137,21 +137,19 @@ export const hazardousMaterialApi = {
     return apiClient.ehs.delete<void>(`/hazardous-materials/inventory/${id}`);
   },
 
-  listHazardousMaterialMovements: async (
-    params?: HazardousMaterialMovementListQueryParams
-  ): Promise<ApiResponse<PaginatedResponse<HazardousMaterialMovement>>> => {
+  listHazardousMaterialMovements: async (params?: {
+    search?: string;
+    material_id?: string;
+    record_type?: string;
+  }): Promise<ApiResponse<HazardousMaterialMovement[]>> => {
     const queryParams = new URLSearchParams();
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
     if (params?.search) queryParams.append('search', params.search);
     if (params?.material_id) queryParams.append('material_id', params.material_id);
-    if (params?.movement_type) queryParams.append('movement_type', params.movement_type);
-    if (params?.status) queryParams.append('status', params.status);
-    if (params?.start_date) queryParams.append('start_date', params.start_date);
-    if (params?.end_date) queryParams.append('end_date', params.end_date);
+    if (params?.record_type) queryParams.append('record_type', params.record_type);
 
-    return apiClient.ehs.get<PaginatedResponse<HazardousMaterialMovement>>(
-      `/hazardous-materials/movements?${queryParams.toString()}`
+    const qs = queryParams.toString();
+    return apiClient.ehs.get<HazardousMaterialMovement[]>(
+      `/hazardous-materials/movements${qs ? `?${qs}` : ''}`
     );
   },
 
@@ -164,10 +162,7 @@ export const hazardousMaterialApi = {
   createHazardousMaterialMovement: async (
     data: CreateHazardousMaterialMovementRequest
   ): Promise<ApiResponse<HazardousMaterialMovement>> => {
-    // 后端 /hazardous-materials/movements 仅注册 GET（list），无 POST 写路由；对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    return apiClient.ehs.get<HazardousMaterialMovement>('/hazardous-materials/movements', {
-      params: data,
-    });
+    return apiClient.ehs.post<HazardousMaterialMovement>('/hazardous-materials/movements', data);
   },
 
   updateHazardousMaterialMovement: async (
@@ -184,15 +179,16 @@ export const hazardousMaterialApi = {
     return apiClient.ehs.delete<void>(`/hazardous-materials/movements/${id}`);
   },
 
-  listMSDS: async (params?: ListQueryParams): Promise<ApiResponse<PaginatedResponse<MSDS>>> => {
+  listMSDS: async (params?: {
+    search?: string;
+    material_id?: string;
+  }): Promise<ApiResponse<MSDS[]>> => {
     const queryParams = new URLSearchParams();
-    if (params?.page) queryParams.append('page', params.page.toString());
-    if (params?.page_size) queryParams.append('page_size', params.page_size.toString());
     if (params?.search) queryParams.append('search', params.search);
+    if (params?.material_id) queryParams.append('material_id', params.material_id);
 
-    return apiClient.ehs.get<PaginatedResponse<MSDS>>(
-      `/hazardous-materials/msds?${queryParams.toString()}`
-    );
+    const qs = queryParams.toString();
+    return apiClient.ehs.get<MSDS[]>(`/hazardous-materials/msds${qs ? `?${qs}` : ''}`);
   },
 
   getMSDS: async (id: string): Promise<ApiResponse<MSDS>> => {
@@ -203,9 +199,8 @@ export const hazardousMaterialApi = {
     return apiClient.ehs.get<MSDS>(`/hazardous-materials/${materialId}/msds`);
   },
 
-  createMSDS: async (data: CreateMSDSRequest): Promise<ApiResponse<MSDS>> => {
-    // 后端 /hazardous-materials/msds 仅注册 GET（list），无 POST 写路由；对齐为 GET 并将 body 迁为 query 参数（写语义待后端补路由）。
-    return apiClient.ehs.get<MSDS>('/hazardous-materials/msds', { params: data });
+  createMSDS: async (materialId: string, data: CreateMSDSRequest): Promise<ApiResponse<MSDS>> => {
+    return apiClient.ehs.post<MSDS>(`/hazardous-materials/${materialId}/msds`, data);
   },
 
   updateMSDS: async (id: string, data: Partial<UpdateMSDSRequest>): Promise<ApiResponse<MSDS>> => {

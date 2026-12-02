@@ -145,18 +145,18 @@ const DetailsPanel: React.FC<{
     const s = status.toLowerCase();
     if (s.includes('active') || s.includes(i18n.t('gis.map_view.k3'))) {
       return {
-        backgroundColor: 'success.lighter',
+        backgroundColor: 'success.50',
         color: 'success.800',
       };
     }
     if (s.includes('pending') || s.includes(i18n.t('gis.map_view.k4'))) {
       return {
-        backgroundColor: 'warning.light',
+        backgroundColor: 'warning.50',
         color: 'warning.800',
       };
     }
     return {
-      backgroundColor: 'error.lighter',
+      backgroundColor: 'error.50',
       color: 'error.800',
     };
   };
@@ -171,7 +171,7 @@ const DetailsPanel: React.FC<{
         borderRadius: '0.75rem',
         boxShadow: `0 20px 25px -5px ${designTokens.colors.action.selected}, 0 10px 10px -5px ${designTokens.colors.action.hover}`,
         overflow: 'hidden',
-        border: '1px solid grey.200',
+        border: '1px solid var(--divider)',
       }}
     >
       <div
@@ -329,7 +329,7 @@ const DetailsPanel: React.FC<{
         <div
           style={{
             paddingTop: '0.5rem',
-            borderTop: '1px solid grey.200',
+            borderTop: '1px solid var(--divider)',
           }}
         >
           <div
@@ -767,7 +767,7 @@ const MapView: React.FC<MapViewProps> = ({
                         style={{
                           fontSize: designTokens.typography.fontSize.scale['0.875rem'],
                           color: theme.palette.text.secondary,
-                          borderTop: '1px solid grey.200',
+                          borderTop: '1px solid var(--divider)',
                           paddingTop: '0.5rem',
                           marginTop: '0.5rem',
                         }}
@@ -832,7 +832,7 @@ const MapView: React.FC<MapViewProps> = ({
                         style={{
                           width: '1.25rem',
                           height: '1.25rem',
-                          color: theme.palette.warning.main,
+                          color: theme.palette.warning[700],
                         }}
                       />
                       <h4 style={{ fontWeight: 600, color: theme.palette.text.primary, margin: 0 }}>

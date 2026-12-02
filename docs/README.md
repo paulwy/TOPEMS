@@ -7,11 +7,19 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 
 ## 文档统计
 
+<!-- BEGIN:repo-stats（脚本生成，勿手改：node scripts/generate-inventory.mjs） -->
 | 指标 | 数值 |
 |------|------|
-| Markdown 文档总数 | **387** |
-| 一级目录 | 22 个 |
-| 归档历史文档 | 126 份 |
+| 后端服务（`svc/`） | **29** |
+| 前端业务模块（`module-configs/`） | **35** |
+| 前端路由 / 导航项 | **1068** / **461** |
+| 数据库迁移 active / drills / retired | **983** / **23** / **18** |
+| docs Markdown / 一级目录 | **1233** / **24** |
+<!-- END:repo-stats -->
+
+> 数字由 `node scripts/generate-inventory.mjs` 生成，pre-commit 校验（`--check`）；请勿手写。
+
+> **最近交付的审计/治理报告**：见 [audit/README.md](./audit/README.md) 顶部（按日期倒序，最新在最前）。
 
 ---
 
@@ -47,8 +55,8 @@ TOPEMS（Total Operations & Production Enterprise Management System）是面向�
 | [security/](./security/) | 安全 | [SECURITY.md](./security/SECURITY.md)、[security-best-practices.md](./security/security-best-practices.md) |
 | [performance/](./performance/) | 性能 | [performance-testing-best-practices.md](./performance/performance-testing-best-practices.md)、[optimization-guide.md](./performance/optimization-guide.md)、benchmarks/ |
 | [deploy/](./deploy/) | 部署方案 | [container-strategy.md](./deploy/container-strategy.md)（容器策略）、[windows-deployment.md](./deploy/windows-deployment.md)（WSL2）、[nginx-prod-first-deploy-runbook.md](./deploy/nginx-prod-first-deploy-runbook.md)、[mobile-eas-build-runbook.md](./deploy/mobile-eas-build-runbook.md)（Mobile EAS 原生构建） |
-| [audit/](./audit/) | 审计记录 | 审计报告与凭证轮换指引（带日期报告已归档至 `archive/reports-2026-10/`） |
-| [quality/](./quality/) | 质量与协作 | 架构分析报告、[git-collab-guide.md](./quality/git-collab-guide.md)、TRAE 隔离说明 |
+| [audit/](./audit/) | 审计与交付报告（一次性） | [README.md](./audit/README.md)：按 `YYYY-MM` 分组的全量索引（570 份），含 `2026-09/`、`2026-10/`、`2026-11/`、`arch-analysis/` |
+| [quality/](./quality/) | 质量活文档 | [README.md](./quality/README.md)：只留当前有效的规范/指南/数据快照（[git-collab-guide.md](./quality/git-collab-guide.md) 等）；一次性报告已按月份归档到 `audit/` |
 
 ### 最终用户
 

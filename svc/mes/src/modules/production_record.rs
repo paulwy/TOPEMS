@@ -52,8 +52,14 @@ pub struct CreateRecordRequest {
     pub work_station_id: Option<Uuid>,
     pub equipment_id: Option<Uuid>,
     pub operator_id: Option<Uuid>,
+    /// 表单里手填的操作员姓名；缺省时回退 operator_id 或登录用户
+    #[serde(default)]
+    pub operator: Option<String>,
     pub start_time: DateTime<Utc>,
+    /// 前端表单沿用列表列名 quantity_completed/quantity_rejected
+    #[serde(default, alias = "quantity_completed")]
     pub quantity_produced: Option<f64>,
+    #[serde(default, alias = "quantity_rejected")]
     pub quantity_defective: Option<f64>,
     pub notes: Option<String>,
 }
@@ -65,7 +71,9 @@ pub struct UpdateRecordRequest {
     pub equipment_id: Option<Uuid>,
     pub operator_id: Option<Uuid>,
     pub end_time: Option<DateTime<Utc>>,
+    #[serde(default, alias = "quantity_completed")]
     pub quantity_produced: Option<f64>,
+    #[serde(default, alias = "quantity_rejected")]
     pub quantity_defective: Option<f64>,
     pub notes: Option<String>,
 }
@@ -329,6 +337,13 @@ pub async fn list_records(
 }
 
 #[allow(clippy::as_conversions)]
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/records",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_record(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -347,8 +362,12 @@ pub async fn create_record(
     // P1 修复（第四十六轮遗留）：operator 列 NOT NULL，此前硬编码 NULL 导致创建必 500。
     // 优先用 operator_id 的字符串形式，未提供时回退当前登录用户（Claims.username）。
     let operator_name = req
-        .operator_id
-        .map(|id| id.to_string())
+        .operator
+        .as_deref()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned)
+        .or_else(|| req.operator_id.map(|id| id.to_string()))
         .unwrap_or_else(|| claims.username.clone());
 
     let mut guard = txn_arc.lock().await;
@@ -371,8 +390,9 @@ pub async fn create_record(
             order_id, process_id, work_station_id,
             operator_id, operator, start_time, end_time,
             completed_quantity, status, notes,
-            created_at, updated_at, tenant_id
-        ) VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9, $10, $10, $11)
+            created_at, updated_at, tenant_id,
+            organization_id
+        ) VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9, $10, $10, $11, $11)
         RETURNING
             id, order_id, process_id, work_station_id, NULL::uuid AS equipment_id,
             operator_id, operator, start_time, end_time,
@@ -520,6 +540,13 @@ pub async fn get_record(
 }
 
 #[allow(clippy::as_conversions)]
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/records/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_record(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -659,6 +686,13 @@ pub async fn update_record(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/records/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_record(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

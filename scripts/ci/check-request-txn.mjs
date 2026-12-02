@@ -13,6 +13,9 @@
  *
  * 规则（按服务计数，只减不增）：
  *   - 统计 `svc/<svc>/src/**` 中 `&mut **txn` 的出现次数（kind=bare_txn）；
+ *     例外：同一函数块内出现 `txn_arc.lock()` 的，视为「请求级 RlsTxnCell 复用」——
+ *     那条 txn 就是 tenant_middleware 建的请求事务，解引用它符合 §17.2 意图，不计入
+ *     （2026-12-01 口径修正：此前未排除，全仓 1818 里约 96.8% 属误计）；
  *   - 统计 `.scope()` / `.scope_read()` 的调用次数（kind=own_txn）——
  *     `scope_system` / `scope_read_system` / `scope_for_tenant` / `scope_read_for_tenant`
  *     / `scope_with` 不计入（后台任务与显式租户遍历是合法路径）；
@@ -70,6 +73,39 @@ function countMatches(text, re) {
   return n;
 }
 
+/**
+ * 抹掉「请求级 RlsTxnCell 复用」块里的 `&mut **txn`。
+ *
+ * `RlsTxnCell = Arc<Mutex<Option<Transaction<'static, Postgres>>>>` 是由 tenant_middleware
+ * 创建、挂到请求扩展上的**请求事务句柄**；handler 走 `Extension(txn_arc)` + `txn_arc.lock()`
+ * 取到的正是那条连接，此时 `&mut **txn` 解引用的就是请求事务本身——完全符合 §17.2
+ * 「请求内复用请求事务」的意图，不是「拿裸 txn 直查」。
+ *
+ * 判据按**函数块**切：同块内出现 `txn_arc.lock()` 才排除，避免一个文件里某个合法 handler
+ * 把同文件其它真违规块也放行。
+ */
+function stripRequestTxnCellSites(text) {
+  const fnRe = /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:unsafe\s+)?fn\s+/;
+  const lines = text.split('\n');
+  const blocks = [];
+  let start = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    if (fnRe.test(lines[i])) {
+      blocks.push([start, i]);
+      start = i;
+    }
+  }
+  blocks.push([start, lines.length]);
+  return blocks
+    .map(([s, e]) => {
+      const seg = lines.slice(s, e);
+      const isRequestTxnCell = seg.some((l) => l.includes('txn_arc.lock()'));
+      const joined = seg.join('\n');
+      return isRequestTxnCell ? joined.replace(BARE_TXN_RE, '&mut *txn') : joined;
+    })
+    .join('\n');
+}
+
 /** 逐服务、逐 kind 统计；返回 { "svc::kind": count } 与命中明细。 */
 function scan(files) {
   const counts = {};
@@ -79,7 +115,7 @@ function scan(files) {
     const svc = rel.split('/')[1];
     if (!svc) continue;
     const text = readFileSync(file, 'utf8');
-    const bare = countMatches(text, BARE_TXN_RE);
+    const bare = countMatches(stripRequestTxnCellSites(text), BARE_TXN_RE);
     const own = countMatches(text, OWN_TXN_RE);
     for (const [kind, n] of [
       ['bare_txn', bare],

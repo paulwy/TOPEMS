@@ -30,8 +30,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { employeeApi } from '@/api/hrm/employee';
 import type { Employee as ApiEmployee } from '@/api/hrm/types';
 
@@ -123,7 +123,7 @@ const mapApiEmployees = (apiEmployees: RawApiEmployee[]): Employee[] => {
     phone: isEncryptedBlob(e.phone) ? '-' : e.phone || e.mobile || '-',
     email: e.email || '-',
     join_date: e.join_date || e.hire_date || '-',
-    salary: e.salary || 0,
+    salary: Number(e.salary ?? 0),
     manager: e.manager || e.leader || '-',
     created_at: e.created_at ?? '-',
   }));
@@ -522,24 +522,28 @@ const HrmEmployeeRedesignPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k10')}
               value={stats.total}
               icon={Users}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k11')}
               value={stats.active}
               icon={UserCheck}
               accent='success'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k12')}
               value={stats.probation}
               icon={UserMinus}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('hrm.employee_redesign_page.k13')}
               value={formatSalary(stats.totalSalary)}
               icon={DollarSign}

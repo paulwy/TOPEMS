@@ -12,8 +12,8 @@
    （35 条 `polcmd='*'`，`pdm.pdm_master_data_refs` 与 `public.alert_rules` 为 `SELECT`-only；`gis.track_positions` 的
    `relrowsecurity=false`，策略处于未生效状态）。
 2. 代码路径：对 `svc/` 全量检索 schema 限定名，并在表所属服务内检索非限定 SQL；与
-   `docs/quality/table-disposition-2026-11-19.md` 的「零 SQL 引用」 census 交叉核对。
-3. 表去向：对照 `docs/quality/table-disposition-2026-11-19.md`（保留 / 归档候选 / 删除候选）与死表清单
+   `docs/audit/2026-11/table-disposition-2026-11-19.md` 的「零 SQL 引用」 census 交叉核对。
+3. 表去向：对照 `docs/audit/2026-11/table-disposition-2026-11-19.md`（保留 / 归档候选 / 删除候选）与死表清单
    `20261119100000`、`20261119110000`（37 张均不在死表 DROP 清单内）。
 
 **关键事实**：37 张中只有 `bi.audit_logs`（审计）与 `pdm.pdm_master_data_refs` 有 `tenant_id` 列，其余 35 张**没有租户列**。
@@ -151,7 +151,7 @@ CREATE POLICY rls_tenant_isolation ON pdm.pdm_master_data_refs
 
 1. **P1**：`20261119150000_pdm_master_data_refs_rls_strict_forward.sql`（单独迁移，最小面、已有租户列）。
 2. **P2**：`20261119151000_mobile_oa_announcement_reads_tenant_rls.sql` + `svc/mobile/src/modules/oa.rs` 主体修复（选择「补列收紧」）。
-3. **P3**：不生成 DDL，登记删除候选（见 §3 P3 与 `docs/quality/table-disposition-2026-11-19.md` 补充登记）。
+3. **P3**：不生成 DDL，登记删除候选（见 §3 P3 与 `docs/audit/2026-11/table-disposition-2026-11-19.md` 补充登记）。
 4. 27 张无路径表不新建收紧迁移，跟随 `table-disposition` 的归档/删除批次处理。
 5. 所有收紧迁移均走 `scripts/dev/run-migration-drill.sh anchor`（干净 worktree、非特权连接、`PASS: drill:anchor`），
    并保持「表存在 → 严格断言；表缺失 → 仅白名单跳过，名单外 RAISE」的既有守卫口径。

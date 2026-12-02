@@ -48,9 +48,7 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/iam/DashboardPage'), 'DashboardPage'),
   module: 'iam',
   code: 'iam-dashboard',
-  get title() {
-    return i18n.t('iam.nav.iam-dashboard');
-  },
+  title: i18n.t('iam.nav.iam-dashboard'),
   titleKey: 'iam.nav.iam-dashboard',
   template: 'dashboard',
   group: 'overview',
@@ -62,9 +60,7 @@ const userManagementRoute: RouteConfigV2<UserManagementPageProps> = {
   path: IAM_PATHS.user,
   element: lazyWithRetry(() => import('@/components/iam/UserManagementPage'), 'UserManagementPage'),
   module: 'iam',
-  get title() {
-    return i18n.t('iam.nav.iam-user');
-  },
+  title: i18n.t('iam.nav.iam-user'),
   titleKey: 'iam.nav.iam-user',
   code: 'iam-user',
   requiredPermissions: ['iam:user:read', 'iam:dashboard:read'],
@@ -77,9 +73,7 @@ const roleManagementRoute: RouteConfigV2<RoleManagementPageProps> = {
   path: IAM_PATHS.role,
   element: lazyWithRetry(() => import('@/components/iam/RoleManagementPage'), 'RoleManagementPage'),
   module: 'iam',
-  get title() {
-    return i18n.t('iam.nav.iam-role');
-  },
+  title: i18n.t('iam.nav.iam-role'),
   titleKey: 'iam.nav.iam-role',
   code: 'iam-role',
   requiredPermissions: ['iam:role:read', 'iam:dashboard:read'],
@@ -95,9 +89,7 @@ const permissionManagementRoute: RouteConfigV2<PermissionManagementPageProps> = 
     'PermissionManagementPage'
   ),
   module: 'iam',
-  get title() {
-    return i18n.t('iam.nav.iam-permission');
-  },
+  title: i18n.t('iam.nav.iam-permission'),
   titleKey: 'iam.nav.iam-permission',
   code: 'iam-permission',
   requiredPermissions: ['iam:permission:read', 'iam:dashboard:read'],
@@ -110,9 +102,7 @@ const resourceAclRoute: RouteConfigV2<ResourceAclPageProps> = {
   path: IAM_PATHS.resourceAcl,
   element: lazyWithRetry(() => import('@/components/iam/ResourceAclPage'), 'ResourceAclPage'),
   module: 'iam',
-  get title() {
-    return i18n.t('iam.nav.iam-resource-acl');
-  },
+  title: i18n.t('iam.nav.iam-resource-acl'),
   titleKey: 'iam.nav.iam-resource-acl',
   code: 'iam-resource-acl',
   requiredPermissions: ['iam:resource_acl:read'],
@@ -128,9 +118,7 @@ const companyStructureRoute: RouteConfigV2<CompanyStructurePageProps> = {
     'CompanyStructurePage'
   ),
   module: 'iam',
-  get title() {
-    return i18n.t('iam.nav.iam-company-structure');
-  },
+  title: i18n.t('iam.nav.iam-company-structure'),
   titleKey: 'iam.nav.iam-company-structure',
   code: 'iam-company-structure',
   requiredPermissions: ['iam:structure:read', 'iam:dashboard:read'],
@@ -142,9 +130,7 @@ const companyStructureRoute: RouteConfigV2<CompanyStructurePageProps> = {
 // ---- 路由配置（供路由系统使用） ----
 export const iamModuleConfig: RouteModuleConfig = {
   code: 'iam',
-  get name() {
-    return i18n.t('shared.config.iam_name');
-  },
+  name: i18n.t('shared.config.iam_name'),
   nameKey: 'shared.config.iam_name',
   icon: 'Shield',
   path: IAM_PATHS.root,
@@ -152,9 +138,7 @@ export const iamModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 1,
-  get description() {
-    return i18n.t('iam.nav.iam-dashboard_desc');
-  },
+  description: i18n.t('iam.nav.iam-dashboard_desc'),
   permission: 'iam:dashboard:read',
   preloadNamespaces: ['admin'],
   routes: [
@@ -170,9 +154,7 @@ export const iamModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const iamNavConfig: ModuleNavConfig = {
   code: 'iam',
-  get name() {
-    return i18n.t('iam.nav.module_name');
-  },
+  name: i18n.t('iam.nav.module_name'),
   nameKey: 'iam.nav.module_name',
   icon: 'Shield',
   path: IAM_PATHS.root,
@@ -181,15 +163,11 @@ export const iamNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 1,
-  get description() {
-    return i18n.t('iam.nav.module_name_desc');
-  },
+  description: i18n.t('iam.nav.module_name_desc'),
   navItems: [
     {
       code: 'iam-dashboard',
-      get label() {
-        return i18n.t('iam.nav.iam-dashboard');
-      },
+      label: i18n.t('iam.nav.iam-dashboard'),
       labelKey: 'iam.nav.iam-dashboard',
       icon: 'LayoutDashboard',
       path: IAM_PATHS.dashboard,
@@ -197,15 +175,11 @@ export const iamNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('iam.nav.iam-dashboard_desc');
-      },
+      description: i18n.t('iam.nav.iam-dashboard_desc'),
     },
     {
       code: 'iam-user',
-      get label() {
-        return i18n.t('iam.nav.iam-user');
-      },
+      label: i18n.t('iam.nav.iam-user'),
       labelKey: 'iam.nav.iam-user',
       icon: 'Users',
       path: IAM_PATHS.user,
@@ -213,15 +187,11 @@ export const iamNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('iam.nav.iam-user_desc');
-      },
+      description: i18n.t('iam.nav.iam-user_desc'),
     },
     {
       code: 'iam-role',
-      get label() {
-        return i18n.t('iam.nav.iam-role');
-      },
+      label: i18n.t('iam.nav.iam-role'),
       labelKey: 'iam.nav.iam-role',
       icon: 'UserCheck',
       path: IAM_PATHS.role,
@@ -229,15 +199,11 @@ export const iamNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('iam.nav.iam-role_desc');
-      },
+      description: i18n.t('iam.nav.iam-role_desc'),
     },
     {
       code: 'iam-permission',
-      get label() {
-        return i18n.t('iam.nav.iam-permission');
-      },
+      label: i18n.t('iam.nav.iam-permission'),
       labelKey: 'iam.nav.iam-permission',
       icon: 'Key',
       path: IAM_PATHS.permission,
@@ -245,15 +211,11 @@ export const iamNavConfig: ModuleNavConfig = {
       order: 12,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('iam.nav.iam-permission_desc');
-      },
+      description: i18n.t('iam.nav.iam-permission_desc'),
     },
     {
       code: 'iam-resource-acl',
-      get label() {
-        return i18n.t('iam.nav.iam-resource-acl');
-      },
+      label: i18n.t('iam.nav.iam-resource-acl'),
       labelKey: 'iam.nav.iam-resource-acl',
       icon: 'ShieldCheck',
       path: IAM_PATHS.resourceAcl,
@@ -261,24 +223,18 @@ export const iamNavConfig: ModuleNavConfig = {
       order: 13,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('iam.nav.iam-resource-acl_desc');
-      },
+      description: i18n.t('iam.nav.iam-resource-acl_desc'),
     },
     {
       code: 'iam-company-structure',
-      get label() {
-        return i18n.t('iam.nav.iam-company-structure');
-      },
+      label: i18n.t('iam.nav.iam-company-structure'),
       labelKey: 'iam.nav.iam-company-structure',
       icon: 'Network',
       path: IAM_PATHS.companyStructure,
       permission: 'iam:structure:read',
       order: 15,
       group: 'master',
-      get description() {
-        return i18n.t('iam.nav.iam-company-structure_desc');
-      },
+      description: i18n.t('iam.nav.iam-company-structure_desc'),
     },
   ],
 };

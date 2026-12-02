@@ -268,19 +268,11 @@ const HrmPayrollPage: React.FC = () => {
       },
     ];
 
-    const salaryCompositionData = [
-      { name: t('hrm.hrm_payroll_page.base_salary'), value: 60, color: 'primary.main' },
-      { name: t('hrm.hrm_payroll_page.bonus'), value: 15, color: 'success.dark' },
-      { name: t('hrm.hrm_payroll_page.allowance'), value: 10, color: 'warning.main' },
-      { name: t('hrm.hrm_payroll_page.social_insurance_fund'), value: 8, color: 'error.main' },
-      { name: t('hrm.hrm_payroll_page.individual_income_tax'), value: 7, color: 'secondary.main' },
-    ];
-
     const payrollStatusData = [
       {
         name: t('hrm.hrm_payroll_page.pending_calculation'),
         value: rows.filter((r) => r.status === 'draft').length,
-        color: 'warning.main',
+        color: 'warning.700',
       },
       {
         name: t('hrm.hrm_payroll_page.calculated'),
@@ -290,7 +282,7 @@ const HrmPayrollPage: React.FC = () => {
       {
         name: t('hrm.hrm_payroll_page.distributed'),
         value: rows.filter((r) => r.status === 'paid').length,
-        color: 'success.dark',
+        color: 'success.700',
       },
     ];
 
@@ -360,7 +352,7 @@ const HrmPayrollPage: React.FC = () => {
             </Typography>
             <StatsChart
               type='pie'
-              data={salaryCompositionData}
+              data={[]}
               height={250}
             />
           </Box>

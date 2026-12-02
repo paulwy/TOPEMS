@@ -1,62 +1,13 @@
 import apiClient from '../client';
 import type { ApiResponse } from '../client';
+import { attachmentApi } from '../file';
+import type { Attachment, UploadOptions } from '../file';
 
 // ============== Attachment API ==============
-export interface Attachment {
-  id: string;
-  file_name: string;
-  file_size: number;
-  file_type: string;
-  file_url: string;
-  uploaded_by: string;
-  uploaded_at: string;
-  entity_type?: string;
-  entity_id?: string;
-}
-
-export const attachmentApi = {
-  async upload(
-    file: File,
-    entityType?: string,
-    entityId?: string
-  ): Promise<ApiResponse<Attachment>> {
-    const formData = new FormData();
-    formData.append('file', file);
-    if (entityType) formData.append('entity_type', entityType);
-    if (entityId) formData.append('entity_id', entityId);
-
-    return apiClient.file.post('/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-  },
-
-  async list(params?: {
-    entity_type?: string;
-    entity_id?: string;
-  }): Promise<ApiResponse<Attachment[]>> {
-    const searchParams = new URLSearchParams();
-    if (params?.entity_type) searchParams.set('entity_type', params.entity_type);
-    if (params?.entity_id) searchParams.set('entity_id', params.entity_id);
-    const queryString = searchParams.toString();
-    return apiClient.file.get(`/attachments${queryString ? `?${queryString}` : ''}`);
-  },
-
-  async get(id: string): Promise<ApiResponse<Attachment>> {
-    return apiClient.file.get(`/attachments/${id}`);
-  },
-
-  async delete(id: string): Promise<ApiResponse<string>> {
-    return apiClient.file.delete(`/attachments/${id}`);
-  },
-
-  async download(id: string): Promise<Blob> {
-    const response = await apiClient.file.get(`/attachments/${id}/download`, {
-      responseType: 'blob',
-    });
-    return response as unknown as Blob;
-  },
-};
-
+// A3（2026-11-30）：实现已归位到 api/file/（file 虚拟服务的唯一入口），这里只再导出，
+// 保持 `import { attachmentApi, type Attachment } from '@/api/shared'` 的调用方不变。
+export { attachmentApi };
+export type { Attachment, UploadOptions };
 // ============== Comment API ==============
 export interface Comment {
   id: string;

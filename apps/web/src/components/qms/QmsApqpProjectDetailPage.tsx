@@ -29,6 +29,7 @@ import { StatusBadge } from '@/components/qms/StatusBadge';
 import { FSMActionButtons } from '@/components/qms/FSMActionButtons';
 import { QMS_PATHS } from '@/module-configs/qms/config';
 import { DetailPageTemplate } from '@/components/templates/DetailPageTemplate';
+import { formatNumber } from '@/utils/format';
 import i18n from '@/i18n';
 
 function Field({ label, value }: { label: string; value: string }) {
@@ -163,7 +164,7 @@ export default function QmsApqpProjectDetailPage() {
     { label: i18n.t('qms.qms_apqp_project_detail_page.k8'), value: project.customer ?? '-' },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k9'), value: project.leader ?? '-' },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k10'), value: project.current_phase ?? '-' },
-    { label: i18n.t('qms.qms_apqp_project_detail_page.k11'), value: `${project.progress ?? 0}%` },
+    { label: i18n.t('qms.qms_apqp_project_detail_page.k11'), value: project.progress != null ? `${formatNumber(project.progress, 0)}%` : '-' },
     { label: i18n.t('qms.qms_apqp_project_detail_page.k12'), value: project.risklevel ?? '-' },
     {
       label: i18n.t('qms.qms_apqp_project_detail_page.k13'),

@@ -228,7 +228,7 @@ const LimsTaskDetailPage: React.FC = () => {
           >
             <Box
               component={CheckCircle}
-              sx={{ fontSize: 20, color: 'success.dark' }}
+              sx={{ fontSize: 20, color: 'success.700' }}
             />
             {i18n.t('pages.lims_task_detail_page.k2')}
           </Typography>
@@ -380,7 +380,7 @@ const LimsTaskDetailPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, grey.100 100%)`,
+          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.grey[100]} 100%)`,
         }}
       >
         <div className={styles.il1}>
@@ -411,7 +411,7 @@ const LimsTaskDetailPage: React.FC = () => {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, grey.100 100%)`,
+          background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.grey[100]} 100%)`,
         }}
       >
         <div className={styles.il2}>
@@ -463,7 +463,7 @@ const LimsTaskDetailPage: React.FC = () => {
         backHref={LIMS_PATHS.root}
         loading={loading}
         infoCard={{
-          avatar: <ClipboardCheck sx={{ fontSize: 40, color: 'secondary.dark' }} />,
+          avatar: <ClipboardCheck sx={{ fontSize: 40, color: 'secondary.700' }} />,
           title: task.task_no || task.id,
           subtitle: task.sample_name || i18n.t('pages.lims_task_detail_page.k29'),
           tags: [task.status],
@@ -602,7 +602,7 @@ const LimsTaskDetailPage: React.FC = () => {
                 sx={{
                   mt: 2,
                   p: 2,
-                  backgroundColor: 'warning.lighter',
+                  backgroundColor: 'warning.50',
                   borderRadius: 1,
                   display: 'flex',
                   alignItems: 'center',

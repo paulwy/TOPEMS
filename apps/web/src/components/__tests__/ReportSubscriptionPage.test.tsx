@@ -3,10 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import ReportSubscriptionPage from '../report/ReportSubscriptionPage';
-import { reportApi } from '@/api/report';
+import { reportApi } from '@/api/bi/report';
 import { useNotificationStore, useAuthStore } from '@/store';
 
-vi.mock('@/api/report', () => ({
+vi.mock('@/api/bi/report', () => ({
   reportApi: {
     listSubscriptions: vi
       .fn()

@@ -296,7 +296,10 @@ function flatten(obj, prefix = '', out = new Map()) {
       flatten(v, p, out);
     } else if (typeof v === 'string') {
       out.set(p, v);
-    } else if (v !== undefined && v !== null) {
+    } else if (Array.isArray(v)) {
+      // 数组是表格/配置数据，不是翻译单元；塞进 String() 会制造无意义的键对齐差异。
+      continue;
+    } else if (typeof v === 'number' || typeof v === 'boolean') {
       out.set(p, String(v));
     }
   }
@@ -312,6 +315,26 @@ function classifyEn(enVal, zhVal) {
   if (/[A-Za-z]{2,}/.test(ev) || VAR_RE.test(ev)) return 'mixed_cjk_en';
   if (!/[A-Za-z]/.test(ev)) return 'pure_cjk';
   return 'garbage';
+}
+// A-P2 回归门禁：叶子 key 与同名前缀子键共存。
+// flatten 后若存在叶子路径 P 与 Q，且 Q = P + '.' + 剩余段，则 P 既被当字符串叶子、
+// 又作为子键父节点；i18next 嵌套解析会把叶子覆盖成对象，运行时抛
+// "key '...' returned an object instead of string"。
+function detectLeafPrefixConflict(flatMap, ns) {
+  const issues = [];
+  const paths = [...flatMap.keys()].sort();
+  for (const q of paths) {
+    let idx = q.lastIndexOf('.');
+    while (idx > 0) {
+      const p = q.slice(0, idx);
+      if (flatMap.has(p)) {
+        issues.push({ ns, key: p, type: 'leaf_prefix', child: q });
+        break;
+      }
+      idx = p.lastIndexOf('.');
+    }
+  }
+  return issues;
 }
 function detectMixedStructure(ns, enObj) {
   const issues = [];
@@ -535,10 +558,15 @@ function runQualityCheck(opts) {
       }
       if (nsKeyMis > 0) summary.key_mismatch.by_ns[ns] = nsKeyMis;
       const mixIssues = detectMixedStructure(ns, enObj);
-      if (mixIssues.length > 0) {
-        summary.mixed_structure.total += mixIssues.length;
-        summary.mixed_structure.by_ns[ns] = mixIssues.length;
-        summary.mixed_structure.issues.push(...mixIssues.slice(0, 5));
+      const prefixIssues = [
+        ...detectLeafPrefixConflict(enFlat, ns),
+        ...detectLeafPrefixConflict(zhFlat, ns),
+      ];
+      const nsMixed = [...mixIssues, ...prefixIssues];
+      if (nsMixed.length > 0) {
+        summary.mixed_structure.total += nsMixed.length;
+        summary.mixed_structure.by_ns[ns] = (summary.mixed_structure.by_ns[ns] || 0) + nsMixed.length;
+        summary.mixed_structure.issues.push(...nsMixed.slice(0, 5));
       }
     }
     const hasFake = summary.fake_en.total > 0;
@@ -672,7 +700,11 @@ function printQualityHuman(q) {
       console.log('\n【混合结构样本】');
       for (const x of s.mixed_structure.issues) {
         console.log(`  ${x.ns}:${x.key}`);
-        console.log(`    flat="${x.flatVal}"  nested="${x.nestedVal}"`);
+        if (x.type === 'leaf_prefix') {
+          console.log(`    叶子与子键共存: "${x.key}" 同时含子键 "${x.child}"`);
+        } else {
+          console.log(`    flat="${x.flatVal}"  nested="${x.nestedVal}"`);
+        }
       }
     }
   }

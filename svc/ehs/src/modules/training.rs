@@ -261,11 +261,10 @@ pub async fn create_training(
     };
     let tenant_id = tenant;
     let training_no = format!("TRN-{}", Uuid::new_v4().to_string()[..8].to_uppercase());
-    let title = req
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("未命名培训")
-        .to_string();
+    let title = match req.get("title").and_then(|v| v.as_str()) {
+        Some(t) if !t.trim().is_empty() => t.trim().to_string(),
+        _ => return ApiResponse::bad_request("培训标题不能为空"),
+    };
     let content = req
         .get("content")
         .and_then(|v| v.as_str())
@@ -1341,6 +1340,13 @@ pub async fn delete_certificate(
 }
 
 #[allow(clippy::as_conversions, clippy::cast_precision_loss)]
+#[utoipa::path(
+    security(("BearerAuth" = ["ehs:read"])),
+    get,
+    path = "/training/statistics",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_training_statistics(
     State(state): State<crate::shared::AppState>,
     Extension(claims): Extension<Claims>,
@@ -1540,11 +1546,10 @@ pub async fn create_training_plan(
     };
     let tenant_id = tenant;
     let program_no = format!("TPL-{}", Uuid::new_v4().to_string()[..8].to_uppercase());
-    let title = req
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("新培训计划")
-        .to_string();
+    let title = match req.get("title").and_then(|v| v.as_str()) {
+        Some(t) if !t.trim().is_empty() => t.trim().to_string(),
+        _ => return ApiResponse::bad_request("培训计划标题不能为空"),
+    };
     let content = req
         .get("description")
         .and_then(|v| v.as_str())
@@ -1754,11 +1759,10 @@ pub async fn create_training_record(
         .get("plan_id")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
-    let title = req
-        .get("title")
-        .and_then(|v| v.as_str())
-        .unwrap_or("培训记录")
-        .to_string();
+    let title = match req.get("title").and_then(|v| v.as_str()) {
+        Some(t) if !t.trim().is_empty() => t.trim().to_string(),
+        _ => return ApiResponse::bad_request("培训记录标题不能为空"),
+    };
     let training_type = req
         .get("training_type")
         .and_then(|v| v.as_str())
@@ -2000,14 +2004,15 @@ pub async fn create_certificate(
         }
     };
     let certificate_no = format!("CERT-{}", Uuid::new_v4().to_string()[..8].to_uppercase());
-    let employee_id = req
-        .get("employee_id")
-        .and_then(|v| v.as_str())
-        .unwrap_or_default()
-        .to_string();
+    // employee_id 必填：空体 {} 之前会落一条 employee_id = '' 的证书（脏数据）。
+    let employee_id = match req.get("employee_id").and_then(|v| v.as_str()) {
+        Some(v) if !v.trim().is_empty() => v.trim().to_string(),
+        _ => return ApiResponse::bad_request("employee_id 不能为空"),
+    };
     let employee_name = req
         .get("employee_name")
         .and_then(|v| v.as_str())
+        .filter(|v| !v.trim().is_empty())
         .unwrap_or("员工")
         .to_string();
     let training_type = req

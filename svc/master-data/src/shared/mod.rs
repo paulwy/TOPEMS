@@ -16,10 +16,6 @@ pub struct AppState {
     pub auth_state: AuthState,
     pub metrics: Arc<SystemMetrics>,
     pub start_time: Instant,
-    /// 系统连接池（无请求租户上下文）：搜索投影快照读取等内部通道使用。
-    pub system_pool: PgPool,
-    /// 事件发布器（`enable_events` 打开后注入；None 时投影事件静默跳过）。
-    pub event_publisher: Option<Arc<topems_shared_event::event::EventPublisher>>,
 }
 
 impl FromRef<AppState> for AuthState {

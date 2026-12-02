@@ -9,8 +9,9 @@ import {
 
 // 签名密钥源与后端 unified-core ws.rs 验签统一：后端以 jwt_secret 为 HMAC-SHA256 key
 // （lib/shared-auth::sign_message）。前端必须通过 VITE_WS_SIGNING_SECRET 注入与后端
-// 相同的密钥值；缺失时按后端策略降级——不携带签名（后端对未签消息仅 warn 不拒绝），
-// 绝不使用硬编码默认值：硬编码默认与生产 jwt_secret 不一致会导致验签失败/签名告警。
+// 相同的密钥值；缺失时不携带签名——后端 fail-closed 拒绝未签/验签失败的写操作
+// （回 -32001 invalid message signature）。绝不使用硬编码默认值：硬编码默认与生产
+// jwt_secret 不一致会导致验签失败。
 const WS_SIGNING_SECRET: string = import.meta.env.VITE_WS_SIGNING_SECRET ?? '';
 
 if (!WS_SIGNING_SECRET) {
@@ -82,8 +83,21 @@ const WS_URL =
   (import.meta.env.VITE_WS_URL as string | undefined) ||
   `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws/core/notifications`;
 
-/** 服务端可订阅频道白名单（与 ws.rs `WS_CHANNEL_WHITELIST` 对齐） */
+/** 服务端可订阅固定裸名频道（与 ws.rs `WS_CHANNEL_WHITELIST` 对齐） */
 const WS_SERVER_CHANNELS = new Set(['alerts', 'notifications', 'events', 'permissions']);
+
+/** IM 房间频道前缀：`im:room:<uuid>`（资源级房间频道；UUID 格式后端二次校验） */
+const IM_ROOM_CHANNEL_PREFIX = 'im:room:';
+
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** 频道白名单判定：固定裸名集合 + IM 房间频道（前缀 + 合法 UUID，拒绝额外分隔符） */
+function isAllowedServerChannel(channel: string): boolean {
+  if (WS_SERVER_CHANNELS.has(channel)) return true;
+  if (!channel.startsWith(IM_ROOM_CHANNEL_PREFIX)) return false;
+  const id = channel.slice(IM_ROOM_CHANNEL_PREFIX.length);
+  return UUID_RE.test(id);
+}
 
 function nextRpcId(): string {
   try {
@@ -351,7 +365,7 @@ class WebSocketService {
 
   /** 订阅服务端频道（JSON-RPC 2.0 subscribe；频道必须在服务端白名单内） */
   subscribeChannel(channel: string): void {
-    if (!WS_SERVER_CHANNELS.has(channel)) {
+    if (!isAllowedServerChannel(channel)) {
       logger.warn(`[WebSocket] 拒绝订阅未知频道: ${channel}`);
       return;
     }

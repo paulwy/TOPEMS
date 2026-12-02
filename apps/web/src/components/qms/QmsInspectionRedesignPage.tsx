@@ -30,8 +30,8 @@ import {
   StatTile,
   Tabs,
   ToastContainer,
-} from '@/components/redesign';
-import type { DataTableColumn, Toast } from '@/components/redesign';
+} from '@/components/ui';
+import type { DataTableColumn, Toast } from '@/components/ui';
 import { inspectionApi } from '@/api/qms/inspection';
 import type { QualityCheck as ApiQualityCheck, CreateQualityCheckRequest } from '@/api/qms/types';
 
@@ -535,24 +535,28 @@ const QmsInspectionPage: React.FC = () => {
             }}
           >
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.stat_total')}
               value={stats.total}
               icon={ClipboardCheck}
               accent='cyan'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_pending')}
               value={stats.pending}
               icon={Clock}
               accent='warning'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_in_progress')}
               value={stats.inProgress}
               icon={AlertTriangle}
               accent='amber'
             />
             <StatTile
+              loading={isLoading}
               label={t('qms.inspection_redesign.tab_completed')}
               value={stats.completed}
               icon={CheckCircle}

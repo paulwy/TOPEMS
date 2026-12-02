@@ -82,8 +82,6 @@ fn payload(
         address: None,
         status: Some("draft".to_string()),
         remark: None,
-        category: None,
-        credit_rating: None,
         source_updated_at: None,
     }
 }

@@ -23,7 +23,7 @@ const mockInvalidate = vi.hoisted(() => vi.fn());
 
 // redesign 组件库：ListPageTemplate 记录 props；StatTile label:value；Tabs 可点击；
 // Modal open 渲染 children+footer；Drawer open 渲染；ToastContainer 渲染 toasts
-vi.mock('@/components/redesign', () => {
+vi.mock('@/components/ui', () => {
   const StatTileMock = (p: { label: string; value: unknown }) => (
     <div data-testid='stat-tile'>
       {p.label}:{String(p.value)}

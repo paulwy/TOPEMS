@@ -19,7 +19,7 @@
       "file": "svc/server/src/modules/ehs_real_module.rs",
       "kind": "no_txn",
       "reason": "EHS 使用 tenant_middleware_no_txn，handler 走 scope_for_tenant 自开事务（§17.2 B 类，已论证不改造）",
-      "evidence": "docs/quality/scope-api-convergence-mapping-2026-11-21.md"
+      "evidence": "docs/audit/2026-11/scope-api-convergence-mapping-2026-11-21.md"
     }
   ]
 }

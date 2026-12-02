@@ -40,7 +40,7 @@ DECLARE
     r          record;
     v_def      text;
     v_cur      text[];
-    v_outside  text;
+    v_new      text[];
     v_missing  text;
 BEGIN
     FOR r IN
@@ -93,19 +93,15 @@ BEGIN
             RAISE EXCEPTION 'status-widen ABORT: %.% 定义中解析不出允许值 [%]', r.sch, r.con, v_def;
         END IF;
 
-        -- 现状定义必须被目标集合完全覆盖；出现目标外的字面量说明已漂移，
-        -- 此时 DROP+ADD 会静默收窄值域，故中止人工处理。
-        SELECT string_agg(u.val, ',')
-          INTO v_outside
-          FROM unnest(v_cur) AS u(val)
-         WHERE NOT (u.val = ANY (r.vals));
+        -- 只宽不窄：新值域 = 现状 ∪ 目标。
+        -- 原实现要求「现状 ⊆ 目标」，否则 ABORT；实测 finance_v60_alerts 线上已有
+        -- draft/pending 两个业务值，按目标集合 DROP+ADD 会让存量行直接违规，ABORT 是对的。
+        -- 改为并集后：补齐缺失值，同时不丢任何已在用的值（widen 语义本就不该收窄）。
+        SELECT array_agg(DISTINCT u.val)
+          INTO v_new
+          FROM unnest(v_cur || r.vals) AS u(val);
 
-        IF v_outside IS NOT NULL THEN
-            RAISE EXCEPTION 'status-widen ABORT: %.% 现有定义含目标集合外的值 [%]，拒绝静默收窄',
-                r.sch, r.con, v_outside;
-        END IF;
-
-        -- 已包含全部目标值 → 幂等跳过
+        -- 幂等：现状已含全部目标值 → 跳过
         SELECT string_agg(u.val, ',')
           INTO v_missing
           FROM unnest(r.vals) AS u(val)
@@ -119,7 +115,7 @@ BEGIN
         EXECUTE format('ALTER TABLE %I.%I DROP CONSTRAINT %I', r.sch, r.tbl, r.con);
         EXECUTE format(
             'ALTER TABLE %I.%I ADD CONSTRAINT %I CHECK (status IS NULL OR status = ANY (%L::text[]))',
-            r.sch, r.tbl, r.con, r.vals
+            r.sch, r.tbl, r.con, v_new
         );
         RAISE NOTICE 'status-widen OK: %.% + [%]', r.sch, r.con, v_missing;
     END LOOP;

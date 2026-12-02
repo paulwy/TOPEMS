@@ -789,7 +789,7 @@ pub struct ExportReportResponse {
 // ==================== Handlers ====================
 #[utoipa::path(
     get,
-    security(("BearerAuth" = ["finance:read"])),
+    security(("BearerAuth" = ["finance:report:read"])),
     path = "/reports/balance-sheet/{period}",
     responses(
         (status = 200, description = "成功"),
@@ -822,16 +822,39 @@ pub async fn get_enhanced_balance_sheet_handler(
     let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
 
-    let current = service
-        .get_balance_sheet(tenant_id, &period, txn)
-        .await
-        .unwrap_or_else(|_| empty_balance_sheet(&period));
+    // 取数失败必须上抛：曾经这里 `unwrap_or_else(|_| empty_balance_sheet)` 把 DB/权限错误
+    // 洗成「全 0 报表 + 200 查询成功」，前端会把它当成真实空账展示（假成功）。
+    let current = match service.get_balance_sheet(tenant_id, &period, txn).await {
+        Ok(sheet) => sheet,
+        Err(e) => {
+            return crate::shared::err_resp(TopemsError::internal(
+                "finance.reports.enhanced_balance_sheet",
+                e,
+            ))
+        }
+    };
     let previous = match previous_period(&period) {
-        Some(p) => service.get_balance_sheet(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_balance_sheet(tenant_id, &p, txn).await {
+            Ok(sheet) => Some(sheet),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.enhanced_balance_sheet.previous",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
     let last_year = match last_year_period(&period) {
-        Some(p) => service.get_balance_sheet(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_balance_sheet(tenant_id, &p, txn).await {
+            Ok(sheet) => Some(sheet),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.enhanced_balance_sheet.last_year",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
 
@@ -839,6 +862,16 @@ pub async fn get_enhanced_balance_sheet_handler(
     ApiResponse::success(report, "查询成功")
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/reports/income-statement/{period}",
+    tag = "Auto-Backfill",
+    params(
+        ("period" = String, Path, description = "period"),
+    ),
+    responses((status = 200, description = "get /api/finance/reports/income-statement/{period}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_enhanced_income_statement_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -856,12 +889,26 @@ pub async fn get_enhanced_income_statement_handler(
     let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
 
-    let current = service
-        .get_income_statement(tenant_id, &period, txn)
-        .await
-        .unwrap_or_else(|_| empty_income_statement(&period));
+    // 同上：取数失败不再降级成「全 0 利润表 + 查询成功」。
+    let current = match service.get_income_statement(tenant_id, &period, txn).await {
+        Ok(statement) => statement,
+        Err(e) => {
+            return crate::shared::err_resp(TopemsError::internal(
+                "finance.reports.enhanced_income_statement",
+                e,
+            ))
+        }
+    };
     let previous = match previous_period(&period) {
-        Some(p) => service.get_income_statement(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_income_statement(tenant_id, &p, txn).await {
+            Ok(statement) => Some(statement),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.enhanced_income_statement.previous",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
 
@@ -870,6 +917,16 @@ pub async fn get_enhanced_income_statement_handler(
 }
 
 /// 现金流量表增强版：无真实现金流活动分类数据源，诚实返回 501。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/reports/cash-flow/{period}",
+    tag = "Auto-Backfill",
+    params(
+        ("period" = String, Path, description = "period"),
+    ),
+    responses((status = 200, description = "get /api/finance/reports/cash-flow/{period}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_enhanced_cash_flow_handler(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,
@@ -880,6 +937,16 @@ pub async fn get_enhanced_cash_flow_handler(
     )
 }
 
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/reports/financial-analysis/{period}",
+    tag = "Auto-Backfill",
+    params(
+        ("period" = String, Path, description = "period"),
+    ),
+    responses((status = 200, description = "get /api/finance/reports/financial-analysis/{period}"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn get_financial_analysis_handler(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -897,25 +964,61 @@ pub async fn get_financial_analysis_handler(
     let service = FinanceService::new(state.db.clone(), state.workflow_client.clone());
     let tenant_id = get_tenant_id_from_claims(&claims);
 
-    let balance_cur = service
-        .get_balance_sheet(tenant_id, &period, txn)
-        .await
-        .unwrap_or_else(|_| empty_balance_sheet(&period));
-    let income_cur = service
-        .get_income_statement(tenant_id, &period, txn)
-        .await
-        .unwrap_or_else(|_| empty_income_statement(&period));
+    // 财务分析报告的输入是两张报表，任何一张取数失败都必须上抛：
+    // 否则会基于「全 0 报表」算出一份看起来正常的分析结论（最危险的假成功）。
+    let balance_cur = match service.get_balance_sheet(tenant_id, &period, txn).await {
+        Ok(sheet) => sheet,
+        Err(e) => {
+            return crate::shared::err_resp(TopemsError::internal(
+                "finance.reports.financial_analysis.balance_sheet",
+                e,
+            ))
+        }
+    };
+    let income_cur = match service.get_income_statement(tenant_id, &period, txn).await {
+        Ok(statement) => statement,
+        Err(e) => {
+            return crate::shared::err_resp(TopemsError::internal(
+                "finance.reports.financial_analysis.income_statement",
+                e,
+            ))
+        }
+    };
 
     let balance_prev = match previous_period(&period) {
-        Some(p) => service.get_balance_sheet(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_balance_sheet(tenant_id, &p, txn).await {
+            Ok(sheet) => Some(sheet),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.financial_analysis.previous",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
     let balance_ly = match last_year_period(&period) {
-        Some(p) => service.get_balance_sheet(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_balance_sheet(tenant_id, &p, txn).await {
+            Ok(sheet) => Some(sheet),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.financial_analysis.last_year_balance",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
     let income_ly = match last_year_period(&period) {
-        Some(p) => service.get_income_statement(tenant_id, &p, txn).await.ok(),
+        Some(p) => match service.get_income_statement(tenant_id, &p, txn).await {
+            Ok(statement) => Some(statement),
+            Err(e) => {
+                return crate::shared::err_resp(TopemsError::internal(
+                    "finance.reports.financial_analysis.last_year_income",
+                    e,
+                ))
+            }
+        },
         None => None,
     };
 
@@ -960,6 +1063,13 @@ pub async fn get_comparative_report_handler(
 }
 
 /// 报表导出：无真实文件生成/落盘，诚实返回 501（不再伪造 file_size 与 download_url）。
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["finance:report:read"])),
+    path = "/api/finance/reports/export",
+    tag = "Auto-Backfill",
+    responses((status = 200, description = "post /api/finance/reports/export"), (status = 500, description = "服务内部错误")),
+)]
 pub async fn export_report_handler(
     State(_state): State<AppState>,
     Extension(_claims): Extension<Claims>,

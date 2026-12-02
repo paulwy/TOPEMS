@@ -19,9 +19,7 @@ use crate::modules::inventory_quality_status::InventoryQualityStatus;
 use crate::modules::openapi::Inventory;
 use crate::modules::ApiState;
 use crate::shared::permission::{check_permission, ModulePermission};
-use crate::shared::scope::{
-    arm_short_txn, movement_no, release_request_txn, tenant_of, wms_db, ShortTxnTimer,
-};
+use crate::shared::scope::{arm_short_txn, movement_no, tenant_of, wms_db, ShortTxnTimer};
 use topems_shared_auth::auth::Claims;
 use topems_shared_core::response::{ApiResponse, ListResponse};
 use topems_shared_db::decimal::{big_decimal_to_f64, big_decimal_to_f64_non_opt};
@@ -82,6 +80,13 @@ where
 ///
 /// 前端 wms/dashboard.ts 真实消费。采用防御式逐指标查询：任一子查询失败
 /// 均降级为 0 / 空数组，避免因单表漂移导致整个看板 500。
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["wms:read"])),
+    path = "/dashboard",
+    tag = "wms",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn get_wms_dashboard(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
@@ -520,20 +525,22 @@ pub async fn update_inventory(
     };
     let request_data = serde_json::to_value(&req).ok();
 
-    // D2：绝对值覆盖 + 行锁。改用独立短事务，锁住目标行后读旧值算差额，
-    // 并发 PUT 不会出现「读旧值 → 互相覆盖 → movement 差分失真」。
-    if let Err(e) = release_request_txn(&txn_arc).await {
-        tracing::error!("释放请求事务失败: {}", e);
-        return ApiResponse::server_error("事务释放失败");
-    }
+    // D2：绝对值覆盖 + 行锁。锁住目标行后读旧值算差额，并发 PUT 不会出现
+    // 「读旧值 → 互相覆盖 → movement 差分失真」。
+    //
+    // B 路线（DEC-WMS-B-01 窗口已开）：写路径复用请求事务，不再 release + 另起短事务。
+    // 代价是行锁持有期延长到请求收尾，实测与门禁见 docs/database/wms-b-route-bench-2026-11-30.md
+    // 与 pre-push 50（wms-lock-budget）。
     let txn_timer = ShortTxnTimer::start("inventory.update");
     let db = wms_db(&state.db);
-    // wms-short-txn-exempt: W-07 库存绝对值调整独立短事务（连接 GUC 收敛防 RLS 误过滤；行锁边界；每请求连接占用见 m1-acceptance §10）
-    let mut scope = match db.scope_for_tenant(tenant).await {
-        // scope-exempt: short-txn-exempt
+    let mut txn_guard = txn_arc.lock().await;
+    let Some(txn) = txn_guard.as_mut() else {
+        return ApiResponse::server_error("请求事务不可用");
+    };
+    let mut scope = match db.scope_with(txn).await {
         Ok(s) => s,
         Err(e) => {
-            tracing::error!("开启库存调整事务失败: {}", e);
+            tracing::error!("开启库存调整作用域失败: {}", e);
             return ApiResponse::server_error("开启事务失败");
         }
     };
@@ -745,10 +752,8 @@ pub async fn update_inventory(
                 }
             }
 
-            if let Err(e) = scope.commit().await {
-                tracing::error!("事务提交失败: {}", e);
-                return ApiResponse::server_error("事务提交失败");
-            }
+            // B 路线：提交归请求中间件（2xx 才落库，非 2xx 统一回滚），这里只结束作用域借用。
+            drop(scope);
             txn_timer.finish();
             (
                 ApiResponse::success(item_json.clone(), "库存更新成功"),
@@ -915,9 +920,9 @@ pub async fn list_low_stock_inventory(
     let result = sqlx::query(only_own_schema_query!(
         "wms",
         r#"
-        SELECT id, material_code as sku, material_name as name, specification, unit, quantity, 
-               available_quantity, min_quantity, reorder_point, warehouse_id, location_id,
-               batch_number, expiry_date, total_value
+        SELECT id, material_code as sku, material_name as name, specification, unit, quantity,
+               available_quantity, min_quantity, max_quantity, reorder_point, warehouse_id, location_id,
+               quality_status as status, created_at, updated_at
         FROM wms.inventory
         WHERE (min_quantity IS NOT NULL AND quantity <= min_quantity)
            OR (reorder_point IS NOT NULL AND available_quantity <= reorder_point)

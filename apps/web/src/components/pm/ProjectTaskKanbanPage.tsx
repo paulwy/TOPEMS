@@ -48,7 +48,7 @@ const initialColumns: KanbanColumn[] = [
         priority: 'high',
         assignee: { id: '3', name: i18n.t('pm.project_task_kanban_page.k12') },
         dueDate: '2026-03-18',
-        tags: [{ label: i18n.t('pm.project_task_kanban_page.k13'), color: 'success.main' }],
+        tags: [{ label: i18n.t('pm.project_task_kanban_page.k13'), color: 'success.700' }],
         subtasks: { total: 8, completed: 5 },
         comments: 5,
         attachments: 3,
@@ -116,7 +116,17 @@ const ProjectTaskKanbanPage: React.FC = () => {
   const boardColumns = useMemo<KanbanColumn[]>(() => {
     const data = backendData as unknown as { columns?: KanbanColumn[] } | null;
     if (data && Array.isArray(data.columns)) {
-      return data.columns;
+      // 后端 pm_tasks.assignee 是 varchar，Kanban 组件需要 {id,name}，这里统一归一化
+      return data.columns.map((column) => ({
+        ...column,
+        cards: (column.cards || []).map((card) => {
+          const assignee = card.assignee as unknown;
+          if (typeof assignee === 'string') {
+            return { ...card, assignee: { id: assignee, name: assignee } };
+          }
+          return card;
+        }),
+      }));
     }
     return columns;
   }, [backendData, columns]);

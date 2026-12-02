@@ -105,6 +105,22 @@ export const mapApiUserToUser = (apiResponse: RawApiUserResponse): User => {
   };
 };
 
+/**
+ * 取用户用于界面展示的名称，优先级：realName → name → username。
+ * 任一为空串/空白都跳过，全部缺失时返回空串，由调用方再回退到缺省文案。
+ */
+export const getUserDisplayName = (
+  user: Partial<User> | null | undefined
+): string => {
+  if (!user) return '';
+  return (
+    user.realName?.trim() ||
+    user.name?.trim() ||
+    user.username?.trim() ||
+    ''
+  );
+};
+
 export interface Role {
   id: string;
   name: string;

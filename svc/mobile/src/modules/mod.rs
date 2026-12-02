@@ -1,4 +1,6 @@
+pub mod app_settings;
 pub mod approval;
+pub mod approval_enhanced;
 pub mod attendance;
 pub mod auth_utils;
 pub mod barcode_scanner;
@@ -24,6 +26,7 @@ pub mod push_notification;
 pub mod push_status;
 pub mod quality;
 pub mod scan;
+pub mod service_proxy;
 pub mod shortcut;
 pub mod stats;
 pub mod task;

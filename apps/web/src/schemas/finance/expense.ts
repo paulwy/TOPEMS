@@ -1,15 +1,14 @@
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
 import i18n from '@/i18n';
+import { loadHrmDepartmentOptions } from '@/schemas/dynamicLoaders';
+import { formatMoney as formatMoneyText } from '@/utils/format';
 
-const formatMoney = (amount: number | undefined, color?: string) => {
+// F-33：金额口径统一走 utils/format —— 空值 '-'、0 显示 ¥0.00
+const formatMoney = (amount?: number | string | null, color?: string) => {
   const style: React.CSSProperties = { fontWeight: 'medium' };
   if (color) (style as Record<string, string>).color = color;
-  return React.createElement(
-    'span',
-    { style },
-    `¥${(amount || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`
-  );
+  return React.createElement('span', { style }, formatMoneyText(amount));
 };
 
 export const expenseSchema: EntitySchema = {
@@ -24,9 +23,18 @@ export const expenseSchema: EntitySchema = {
   // 批 23：写权限资源前缀（DB 实查 create/update/delete 三码齐全）
   permissionResource: 'finance:expense',
 
+  // 批 10：department_id 为 uuid 外键，改部门下拉（原为裸文本）
+  dynamicOptions: [
+    {
+      field: 'department_id',
+      queryKey: ['hrm', 'departments', 'forExpense'],
+      loader: loadHrmDepartmentOptions,
+    },
+  ],
+
   fields: [
     {
-      name: 'expense_no',
+      name: 'expense_number',
       label: i18n.t('finance.expense.k1'),
       type: 'text',
       required: true,
@@ -54,7 +62,7 @@ export const expenseSchema: EntitySchema = {
     {
       name: 'department_id',
       label: i18n.t('finance.expense.id_8'),
-      type: 'text',
+      type: 'select',
       listWidth: 100,
       showInList: false,
     },
@@ -63,6 +71,7 @@ export const expenseSchema: EntitySchema = {
       label: i18n.t('finance.expense.k9'),
       type: 'text',
       listWidth: 120,
+      hideInForm: true,
     },
     {
       name: 'amount',
@@ -71,10 +80,11 @@ export const expenseSchema: EntitySchema = {
       required: true,
       defaultValue: 0,
       listWidth: 120,
-      renderCell: (row: Record<string, unknown>) => formatMoney(row.amount as number),
+      renderCell: (row: Record<string, unknown>, _index: number) =>
+        formatMoney(row.amount as number),
     },
     {
-      name: 'submit_date',
+      name: 'expense_date',
       label: i18n.t('finance.expense.k11'),
       type: 'date',
       listWidth: 120,
@@ -98,10 +108,18 @@ export const expenseSchema: EntitySchema = {
       validation: [{ type: 'maxLength', value: 50 }],
     },
     {
-      name: 'payee',
+      name: 'applicant_name',
       label: i18n.t('finance.expense.k18'),
       type: 'text',
+      required: true,
       listWidth: 120,
+    },
+    {
+      name: 'receipt_count',
+      label: i18n.t('finance.expense.k10'),
+      type: 'number',
+      defaultValue: 0,
+      showInList: false,
     },
     {
       name: 'description',
@@ -113,8 +131,15 @@ export const expenseSchema: EntitySchema = {
   ],
 
   list: {
-    columns: ['expense_no', 'expense_type', 'department_name', 'amount', 'submit_date', 'status'],
-    searchFields: ['expense_no', 'expense_type'],
+    columns: [
+      'expense_number',
+      'expense_type',
+      'applicant_name',
+      'amount',
+      'expense_date',
+      'status',
+    ],
+    searchFields: ['expense_number', 'applicant_name'],
     pageSize: 10,
     statusBadge: {
       field: 'status',
@@ -168,11 +193,11 @@ export const expenseSchema: EntitySchema = {
   formSections: [
     {
       title: i18n.t('finance.expense.k39'),
-      fields: ['expense_no', 'expense_type', 'department_id'],
+      fields: ['expense_number', 'expense_type', 'department_id'],
     },
     {
       title: i18n.t('finance.expense.k40'),
-      fields: ['amount', 'submit_date', 'payee'],
+      fields: ['amount', 'expense_date', 'applicant_name', 'receipt_count'],
     },
     {
       title: i18n.t('finance.expense.k41'),

@@ -87,6 +87,13 @@ pub struct InspectionResponse {
 }
 
 #[allow(clippy::as_conversions)]
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    get,
+    path = "/quality/inspections",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_inspections(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -428,6 +435,13 @@ pub async fn get_inspection(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    post,
+    path = "/quality/inspections",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn create_inspection(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -482,6 +496,28 @@ pub async fn create_inspection(
         },
     };
     let tenant_id = get_tenant_id(&claims);
+
+    // 质量模板（「质量模板」设置页真实生效）
+    let template =
+        crate::modules::module_settings::load(&mut scope, tenant_id, "quality_template").await;
+    let default_inspection_type =
+        crate::modules::module_settings::get_str(&template, "default_inspection_type")
+            .unwrap_or("final")
+            .to_string();
+    let inspection_type = if body.inspection_type.trim().is_empty() {
+        default_inspection_type
+    } else {
+        body.inspection_type.clone()
+    };
+    // 必须记录实测值：未填合格/不合格数量时拒绝建单
+    let require_measurement =
+        crate::modules::module_settings::get_bool(&template, "require_measurement")
+            .unwrap_or(false);
+    if require_measurement && qualified_quantity.is_none() && unqualified_quantity.is_none() {
+        return ApiResponse::bad_request(
+            "「质量模板」要求记录实测值：请填写合格数量或不合格数量后再建检验单",
+        );
+    }
     let result = sqlx::query_unchecked!(
         r#"
             INSERT INTO mes.quality_inspections (
@@ -506,7 +542,7 @@ pub async fn create_inspection(
         body.product_name,
         process_id,
         body.process_name,
-        body.inspection_type,
+        inspection_type,
         quantity,
         qualified_quantity,
         unqualified_quantity,
@@ -592,6 +628,13 @@ struct InspectionUpdateRow {
     updated_at: Option<DateTime<Utc>>,
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    put,
+    path = "/quality/inspections/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn update_inspection(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,
@@ -734,6 +777,13 @@ pub async fn update_inspection(
     }
 }
 
+#[utoipa::path(
+    security(("BearerAuth" = [])),
+    delete,
+    path = "/quality/inspections/{id}",
+    tag = "mes",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn delete_inspection(
     State(state): State<AppState>,
     Extension(claims): Extension<Claims>,

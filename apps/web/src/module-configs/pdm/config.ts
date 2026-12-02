@@ -71,9 +71,7 @@ const productRoute: RouteConfigV2<ProductPageProps> = {
   path: PDM_PATHS.product,
   element: lazyWithRetry(() => import('@/components/pdm/ProductPage'), 'ProductPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-product');
-  },
+  title: i18n.t('pdm.nav.pdm-product'),
   titleKey: 'pdm.nav.pdm-product',
   code: 'pdm-product',
   requiredPermissions: ['pdm:product:read'],
@@ -86,9 +84,7 @@ const materialRoute: RouteConfigV2<MaterialPageProps> = {
   path: PDM_PATHS.material,
   element: lazyWithRetry(() => import('@/components/pdm/MaterialPage'), 'MaterialPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-material');
-  },
+  title: i18n.t('pdm.nav.pdm-material'),
   titleKey: 'pdm.nav.pdm-material',
   code: 'pdm-material',
   requiredPermissions: ['pdm:material:read'],
@@ -101,9 +97,7 @@ const bomRoute: RouteConfigV2<BomPageProps> = {
   path: PDM_PATHS.bom,
   element: lazyWithRetry(() => import('@/components/pdm/BomPage'), 'BomPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-bom');
-  },
+  title: i18n.t('pdm.nav.pdm-bom'),
   titleKey: 'pdm.nav.pdm-bom',
   code: 'pdm-bom',
   requiredPermissions: ['pdm:bom:read'],
@@ -116,9 +110,7 @@ const pdmBomRoute: RouteConfigV2<PdmBomPageProps> = {
   path: PDM_PATHS.pdmBom,
   element: lazyWithRetry(() => import('@/components/pdm/PdmBomPage'), 'PdmBomPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-pdm-bom');
-  },
+  title: i18n.t('pdm.nav.pdm-pdm-bom'),
   titleKey: 'pdm.nav.pdm-pdm-bom',
   code: 'pdm-pdm-bom',
   requiredPermissions: ['pdm:bom:read'],
@@ -131,9 +123,7 @@ const documentRoute: RouteConfigV2<DocumentPageProps> = {
   path: PDM_PATHS.document,
   element: lazyWithRetry(() => import('@/components/pdm/DocumentPage'), 'DocumentPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-document');
-  },
+  title: i18n.t('pdm.nav.pdm-document'),
   titleKey: 'pdm.nav.pdm-document',
   code: 'pdm-document',
   requiredPermissions: ['pdm:document:read'],
@@ -146,9 +136,7 @@ const pdmVersionRoute: RouteConfigV2<PdmVersionPageProps> = {
   path: PDM_PATHS.version,
   element: lazyWithRetry(() => import('@/components/pdm/PdmVersionPage'), 'PdmVersionPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-version');
-  },
+  title: i18n.t('pdm.nav.pdm-version'),
   titleKey: 'pdm.nav.pdm-version',
   code: 'pdm-version',
   requiredPermissions: ['pdm:version:read'],
@@ -161,9 +149,7 @@ const changeRoute: RouteConfigV2<ChangePageProps> = {
   path: PDM_PATHS.change,
   element: lazyWithRetry(() => import('@/components/pdm/ChangePage'), 'ChangePage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-change');
-  },
+  title: i18n.t('pdm.nav.pdm-change'),
   titleKey: 'pdm.nav.pdm-change',
   code: 'pdm-change',
   requiredPermissions: ['pdm:change:read'],
@@ -176,9 +162,7 @@ const pdmProjectRoute: RouteConfigV2<PdmProjectPageProps> = {
   path: PDM_PATHS.project,
   element: lazyWithRetry(() => import('@/components/pdm/PdmProjectPage'), 'PdmProjectPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-project');
-  },
+  title: i18n.t('pdm.nav.pdm-project'),
   titleKey: 'pdm.nav.pdm-project',
   code: 'pdm-project',
   requiredPermissions: ['pdm:project:read'],
@@ -194,9 +178,7 @@ const pdmProductConfigRoute: RouteConfigV2<PdmProductConfigPageProps> = {
     'PdmProductConfigPage'
   ),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-product-config');
-  },
+  title: i18n.t('pdm.nav.pdm-product-config'),
   titleKey: 'pdm.nav.pdm-product-config',
   code: 'pdm-product-config',
   requiredPermissions: ['pdm:product:read'],
@@ -209,9 +191,7 @@ const pdmFormulaRoute: RouteConfigV2<PdmFormulaPageProps> = {
   path: PDM_PATHS.formula,
   element: lazyWithRetry(() => import('@/components/pdm/PdmFormulaPage'), 'PdmFormulaPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-formula');
-  },
+  title: i18n.t('pdm.nav.pdm-formula'),
   titleKey: 'pdm.nav.pdm-formula',
   code: 'pdm-formula',
   requiredPermissions: ['pdm:formula:read'],
@@ -224,9 +204,7 @@ const pdmProcessRoute: RouteConfigV2<PdmProcessPageProps> = {
   path: PDM_PATHS.process,
   element: lazyWithRetry(() => import('@/components/pdm/PdmProcessPage'), 'PdmProcessPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-process');
-  },
+  title: i18n.t('pdm.nav.pdm-process'),
   titleKey: 'pdm.nav.pdm-process',
   code: 'pdm-process',
   requiredPermissions: ['pdm:process:read'],
@@ -239,9 +217,7 @@ const pdmBatchRoute: RouteConfigV2<PdmBatchPageProps> = {
   path: PDM_PATHS.batch,
   element: lazyWithRetry(() => import('@/components/pdm/PdmBatchPage'), 'PdmBatchPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-batch');
-  },
+  title: i18n.t('pdm.nav.pdm-batch'),
   titleKey: 'pdm.nav.pdm-batch',
   code: 'pdm-batch',
   requiredPermissions: ['pdm:batch:read'],
@@ -254,9 +230,7 @@ const pdmStepRoute: RouteConfigV2<PdmStepPageProps> = {
   path: PDM_PATHS.step,
   element: lazyWithRetry(() => import('@/components/pdm/PdmStepPage'), 'PdmStepPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-step');
-  },
+  title: i18n.t('pdm.nav.pdm-step'),
   titleKey: 'pdm.nav.pdm-step',
   code: 'pdm-step',
   requiredPermissions: ['pdm:step:read'],
@@ -269,9 +243,7 @@ const pdmStatsRoute: RouteConfigV2<PdmStatsPageProps> = {
   path: PDM_PATHS.stats,
   element: lazyWithRetry(() => import('@/components/pdm/PdmStatsPage'), 'PdmStatsPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-stats');
-  },
+  title: i18n.t('pdm.nav.pdm-stats'),
   titleKey: 'pdm.nav.pdm-stats',
   code: 'pdm-stats',
   requiredPermissions: ['pdm:stats:read'],
@@ -284,9 +256,7 @@ const pdmDashboardRoute: RouteConfigV2<PdmDashboardPageProps> = {
   path: PDM_PATHS.dashboard,
   element: lazyWithRetry(() => import('@/components/pdm/PdmDashboardPage'), 'PdmDashboardPage'),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-dashboard');
-  },
+  title: i18n.t('pdm.nav.pdm-dashboard'),
   titleKey: 'pdm.nav.pdm-dashboard',
   code: 'pdm-dashboard',
   requiredPermissions: ['pdm:dashboard:read'],
@@ -302,9 +272,7 @@ const pdmProductCategoryRoute: RouteConfigV2<PdmProductCategoryPageProps> = {
     'PdmProductCategoryPage'
   ),
   module: 'pdm',
-  get title() {
-    return i18n.t('pdm.nav.pdm-product-category');
-  },
+  title: i18n.t('pdm.nav.pdm-product-category'),
   titleKey: 'pdm.nav.pdm-product-category',
   code: 'pdm-product-category',
   requiredPermissions: ['pdm:product_category:read'],
@@ -321,9 +289,7 @@ const bomTemplateRoute: RouteConfigV2<BomTemplatePageProps> = {
   ),
   module: 'pdm',
   code: 'pdm-bom-template',
-  get title() {
-    return i18n.t('pdm.nav.pdm-bom-template');
-  },
+  title: i18n.t('pdm.nav.pdm-bom-template'),
   titleKey: 'pdm.nav.pdm-bom-template',
   template: 'settings',
   group: 'setting',
@@ -339,9 +305,7 @@ const categoryRuleRoute: RouteConfigV2<CategoryRulePageProps> = {
   ),
   module: 'pdm',
   code: 'pdm-category-rule',
-  get title() {
-    return i18n.t('pdm.nav.pdm-category-rule');
-  },
+  title: i18n.t('pdm.nav.pdm-category-rule'),
   titleKey: 'pdm.nav.pdm-category-rule',
   template: 'settings',
   group: 'setting',
@@ -357,9 +321,7 @@ const docApprovalFlowRoute: RouteConfigV2<DocApprovalFlowPageProps> = {
   ),
   module: 'pdm',
   code: 'pdm-doc-approval-flow',
-  get title() {
-    return i18n.t('pdm.nav.pdm-doc-approval-flow');
-  },
+  title: i18n.t('pdm.nav.pdm-doc-approval-flow'),
   titleKey: 'pdm.nav.pdm-doc-approval-flow',
   template: 'settings',
   group: 'setting',
@@ -375,9 +337,7 @@ const changeTemplateRoute: RouteConfigV2<ChangeTemplatePageProps> = {
   ),
   module: 'pdm',
   code: 'pdm-change-template',
-  get title() {
-    return i18n.t('pdm.nav.pdm-change-template');
-  },
+  title: i18n.t('pdm.nav.pdm-change-template'),
   titleKey: 'pdm.nav.pdm-change-template',
   template: 'settings',
   group: 'setting',
@@ -389,9 +349,7 @@ const pdmDrawingRoute: RouteConfigV2<Record<string, never>> = {
   element: lazyWithRetry(() => import('@/components/pdm/PdmDrawingPage'), 'PdmDrawingPage'),
   module: 'pdm',
   code: 'pdm-drawing',
-  get title() {
-    return i18n.t('pdm.drawing.title');
-  },
+  title: i18n.t('pdm.drawing.title'),
   titleKey: 'pdm.drawing.title',
   template: 'list',
   group: 'master',
@@ -402,9 +360,7 @@ const pdmDrawingRoute: RouteConfigV2<Record<string, never>> = {
 // ---- 路由配置（供路由系统使用） ----
 export const pdmModuleConfig: RouteModuleConfig = {
   code: 'pdm',
-  get name() {
-    return i18n.t('shared.config.pdm_name');
-  },
+  name: i18n.t('shared.config.pdm_name'),
   nameKey: 'shared.config.pdm_name',
   icon: 'Package',
   path: PDM_PATHS.root,
@@ -412,9 +368,7 @@ export const pdmModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 13,
-  get description() {
-    return i18n.t('pdm.nav.module_name_desc');
-  },
+  description: i18n.t('pdm.nav.module_name_desc'),
   permission: 'pdm:module:read',
   routes: [
     productRoute,
@@ -444,9 +398,7 @@ export const pdmModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const pdmNavConfig: ModuleNavConfig = {
   code: 'pdm',
-  get name() {
-    return i18n.t('pdm.nav.module_name');
-  },
+  name: i18n.t('pdm.nav.module_name'),
   nameKey: 'pdm.nav.module_name',
   icon: 'Package',
   path: PDM_PATHS.root,
@@ -455,15 +407,11 @@ export const pdmNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 13,
-  get description() {
-    return i18n.t('pdm.nav.module_name_desc');
-  },
+  description: i18n.t('pdm.nav.module_name_desc'),
   navItems: [
     {
       code: 'pdm-dashboard',
-      get label() {
-        return i18n.t('pdm.nav.pdm-dashboard');
-      },
+      label: i18n.t('pdm.nav.pdm-dashboard'),
       labelKey: 'pdm.nav.pdm-dashboard',
       icon: 'LayoutDashboard',
       path: PDM_PATHS.dashboard,
@@ -471,15 +419,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-dashboard_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-dashboard_desc'),
     },
     {
       code: 'pdm-product',
-      get label() {
-        return i18n.t('pdm.nav.pdm-product');
-      },
+      label: i18n.t('pdm.nav.pdm-product'),
       labelKey: 'pdm.nav.pdm-product',
       icon: 'Box',
       path: PDM_PATHS.product,
@@ -487,15 +431,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-product_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-product_desc'),
     },
     {
       code: 'pdm-material',
-      get label() {
-        return i18n.t('pdm.nav.pdm-material');
-      },
+      label: i18n.t('pdm.nav.pdm-material'),
       labelKey: 'pdm.nav.pdm-material',
       icon: 'Layers',
       path: PDM_PATHS.material,
@@ -503,15 +443,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-material_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-material_desc'),
     },
     {
       code: 'pdm-bom',
-      get label() {
-        return i18n.t('pdm.nav.pdm-bom');
-      },
+      label: i18n.t('pdm.nav.pdm-bom'),
       labelKey: 'pdm.nav.pdm-bom',
       icon: 'GitBranch',
       path: PDM_PATHS.bom,
@@ -519,15 +455,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-bom_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-bom_desc'),
     },
     {
       code: 'pdm-pdm-bom',
-      get label() {
-        return i18n.t('pdm.nav.pdm-pdm-bom');
-      },
+      label: i18n.t('pdm.nav.pdm-pdm-bom'),
       labelKey: 'pdm.nav.pdm-pdm-bom',
       icon: 'Network',
       path: PDM_PATHS.pdmBom,
@@ -535,15 +467,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-pdm-bom_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-pdm-bom_desc'),
     },
     {
       code: 'pdm-document',
-      get label() {
-        return i18n.t('pdm.nav.pdm-document');
-      },
+      label: i18n.t('pdm.nav.pdm-document'),
       labelKey: 'pdm.nav.pdm-document',
       icon: 'FileText',
       path: PDM_PATHS.document,
@@ -551,15 +479,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 5,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-document_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-document_desc'),
     },
     {
       code: 'pdm-drawing',
-      get label() {
-        return i18n.t('pdm.drawing.title');
-      },
+      label: i18n.t('pdm.drawing.title'),
       labelKey: 'pdm.drawing.title',
       icon: 'FileText',
       path: PDM_PATHS.drawing,
@@ -567,15 +491,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 6,
       group: 'master',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.drawing.desc');
-      },
+      description: i18n.t('pdm.drawing.desc'),
     },
     {
       code: 'pdm-version',
-      get label() {
-        return i18n.t('pdm.nav.pdm-version');
-      },
+      label: i18n.t('pdm.nav.pdm-version'),
       labelKey: 'pdm.nav.pdm-version',
       icon: 'Tag',
       path: PDM_PATHS.version,
@@ -583,15 +503,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-version_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-version_desc'),
     },
     {
       code: 'pdm-change',
-      get label() {
-        return i18n.t('pdm.nav.pdm-change');
-      },
+      label: i18n.t('pdm.nav.pdm-change'),
       labelKey: 'pdm.nav.pdm-change',
       icon: 'RefreshCw',
       path: PDM_PATHS.change,
@@ -599,30 +515,22 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('pdm.nav.pdm-change_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-change_desc'),
     },
     {
       code: 'pdm-project',
-      get label() {
-        return i18n.t('pdm.nav.pdm-project');
-      },
+      label: i18n.t('pdm.nav.pdm-project'),
       labelKey: 'pdm.nav.pdm-project',
       icon: 'FolderKanban',
       path: PDM_PATHS.project,
       permission: 'pdm:project:read',
       order: 6,
       group: 'master',
-      get description() {
-        return i18n.t('pdm.nav.pdm-project_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-project_desc'),
     },
     {
       code: 'pdm-product-config',
-      get label() {
-        return i18n.t('pdm.nav.pdm-product-config');
-      },
+      label: i18n.t('pdm.nav.pdm-product-config'),
       labelKey: 'pdm.nav.pdm-product-config',
       icon: 'Settings2',
       path: PDM_PATHS.productConfig,
@@ -630,15 +538,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 7,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-product-config_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-product-config_desc'),
     },
     {
       code: 'pdm-formula',
-      get label() {
-        return i18n.t('pdm.nav.pdm-formula');
-      },
+      label: i18n.t('pdm.nav.pdm-formula'),
       labelKey: 'pdm.nav.pdm-formula',
       icon: 'FlaskConical',
       path: PDM_PATHS.formula,
@@ -646,15 +550,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 8,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-formula_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-formula_desc'),
     },
     {
       code: 'pdm-process',
-      get label() {
-        return i18n.t('pdm.nav.pdm-process');
-      },
+      label: i18n.t('pdm.nav.pdm-process'),
       labelKey: 'pdm.nav.pdm-process',
       icon: 'Activity',
       path: PDM_PATHS.process,
@@ -662,15 +562,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 9,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-process_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-process_desc'),
     },
     {
       code: 'pdm-batch',
-      get label() {
-        return i18n.t('pdm.nav.pdm-batch');
-      },
+      label: i18n.t('pdm.nav.pdm-batch'),
       labelKey: 'pdm.nav.pdm-batch',
       icon: 'Hash',
       path: PDM_PATHS.batch,
@@ -678,15 +574,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 10,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-batch_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-batch_desc'),
     },
     {
       code: 'pdm-step',
-      get label() {
-        return i18n.t('pdm.nav.pdm-step');
-      },
+      label: i18n.t('pdm.nav.pdm-step'),
       labelKey: 'pdm.nav.pdm-step',
       icon: 'CircleDot',
       path: PDM_PATHS.step,
@@ -694,15 +586,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 11,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-step_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-step_desc'),
     },
     {
       code: 'pdm-stats',
-      get label() {
-        return i18n.t('pdm.nav.pdm-stats');
-      },
+      label: i18n.t('pdm.nav.pdm-stats'),
       labelKey: 'pdm.nav.pdm-stats',
       icon: 'BarChart3',
       path: PDM_PATHS.stats,
@@ -710,15 +598,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-stats_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-stats_desc'),
     },
     {
       code: 'pdm-product-category',
-      get label() {
-        return i18n.t('pdm.nav.pdm-product-category');
-      },
+      label: i18n.t('pdm.nav.pdm-product-category'),
       labelKey: 'pdm.nav.pdm-product-category',
       icon: 'Tags',
       path: PDM_PATHS.productCategory,
@@ -726,15 +610,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 12,
       group: 'master',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-product-category_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-product-category_desc'),
     },
     {
       code: 'pdm-bom-template',
-      get label() {
-        return i18n.t('pdm.nav.pdm-bom-template');
-      },
+      label: i18n.t('pdm.nav.pdm-bom-template'),
       labelKey: 'pdm.nav.pdm-bom-template',
       icon: 'GitBranch',
       path: PDM_PATHS.settingBomTemplate,
@@ -742,15 +622,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-bom-template_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-bom-template_desc'),
     },
     {
       code: 'pdm-category-rule',
-      get label() {
-        return i18n.t('pdm.nav.pdm-category-rule');
-      },
+      label: i18n.t('pdm.nav.pdm-category-rule'),
       labelKey: 'pdm.nav.pdm-category-rule',
       icon: 'Tags',
       path: PDM_PATHS.settingCategoryRule,
@@ -758,15 +634,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 2,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-category-rule_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-category-rule_desc'),
     },
     {
       code: 'pdm-doc-approval-flow',
-      get label() {
-        return i18n.t('pdm.nav.pdm-doc-approval-flow');
-      },
+      label: i18n.t('pdm.nav.pdm-doc-approval-flow'),
       labelKey: 'pdm.nav.pdm-doc-approval-flow',
       icon: 'FileCheck',
       path: PDM_PATHS.settingDocApprovalFlow,
@@ -774,15 +646,11 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 3,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-doc-approval-flow_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-doc-approval-flow_desc'),
     },
     {
       code: 'pdm-change-template',
-      get label() {
-        return i18n.t('pdm.nav.pdm-change-template');
-      },
+      label: i18n.t('pdm.nav.pdm-change-template'),
       labelKey: 'pdm.nav.pdm-change-template',
       icon: 'RefreshCw',
       path: PDM_PATHS.settingChangeTemplate,
@@ -790,9 +658,7 @@ export const pdmNavConfig: ModuleNavConfig = {
       order: 4,
       group: 'setting',
       showInSidebar: false,
-      get description() {
-        return i18n.t('pdm.nav.pdm-change-template_desc');
-      },
+      description: i18n.t('pdm.nav.pdm-change-template_desc'),
     },
   ],
 };

@@ -296,6 +296,18 @@ pub fn error_payload(code: u16, message: &str) -> ErrorPayload {
 ///
 /// 用于在不改变返回类型（Json<serde_json::Value>）的情况下统一错误体格式。
 /// 替代手写 `serde_json::json!({"success": false, "message": ..., "code": ...})` 模式。
+/// 与 `error_value` 同信封，但把 code 同时写进 HTTP 状态行。
+///
+/// 历史写法 `Json(error_value(500, ...))` 会让失败响应以 HTTP 200 返回，前端
+/// axios/undici 只在 `response.ok` 为真时走成功分支，凭 body.code 判断错误极易漏判，
+/// 监控侧也无法按状态码统计失败率。新代码优先用本函数，逐步替换老写法。
+pub fn error_response(code: u16, message: &str) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let status = axum::http::StatusCode::from_u16(code)
+        .unwrap_or(axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+    (status, axum::Json(error_value(code, message))).into_response()
+}
+
 pub fn error_value(code: u16, message: &str) -> serde_json::Value {
     serde_json::to_value(ErrorPayload::new(code, message)).unwrap_or_else(|_| {
         serde_json::json!({

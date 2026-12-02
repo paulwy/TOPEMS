@@ -30,7 +30,7 @@ interface StatusTimelineProps {
 const statusConfig = {
   completed: {
     icon: <CheckCircle2 size={18} />,
-    color: 'success.dark',
+    color: 'success.700',
     bgColor: 'success.light',
     label: i18n.t('shared.status_timeline.k0'),
   },
@@ -54,7 +54,7 @@ const statusConfig = {
   },
   warning: {
     icon: <AlertTriangle size={18} />,
-    color: 'warning.main',
+    color: 'warning.700',
     bgColor: 'warning.light',
     label: i18n.t('shared.status_timeline.k4'),
   },

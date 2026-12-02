@@ -10,7 +10,7 @@ import VehicleRequestPage from '../erp/VehicleRequestPage';
 import MeetingRoomPage from '../erp/MeetingRoomPage';
 import PdmProductCategoryPage from '../pdm/PdmProductCategoryPage';
 import PdmStepPage from '../pdm/PdmStepPage';
-import { forecastApi, productionPlanApi } from '@/api/aps';
+import { forecastApi, productionPlanApi } from '@/api/mes/aps';
 import { qmsApi } from '@/api/qms';
 import { financeApi } from '@/api/finance';
 import { scmApi } from '@/api/scm';
@@ -97,7 +97,7 @@ const makeEntityApi = vi.hoisted(() => () => ({
   delete: vi.fn().mockResolvedValue({ success: true }),
 }));
 
-vi.mock('@/api/aps', () => ({
+vi.mock('@/api/mes/aps', () => ({
   forecastApi: makeEntityApi(),
   productionPlanApi: makeEntityApi(),
 }));

@@ -1,0 +1,404 @@
+{
+  "generated": "2026-11-30",
+  "rows": [
+    {
+      "key": "bi.analytics_datasets.status",
+      "schema": "bi",
+      "table": "analytics_datasets",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/bi/DatasetPage.tsx",
+      "ui_column_shown": false,
+      "owner": "analytics",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [
+        "svc/analytics/src/modules/bi/dataset.rs:598 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/analytics/src/modules/bi/dataset.rs:156 SELECT"
+      ],
+      "enum": null,
+      "verdict": "code_ready_param"
+    },
+    {
+      "key": "bi.analytics_datasources.status",
+      "schema": "bi",
+      "table": "analytics_datasources",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/__tests__/BIDataSourcePage.test.tsx",
+      "ui_column_shown": false,
+      "owner": "analytics",
+      "rows": 4,
+      "nonnull": 4,
+      "writes": [
+        "svc/analytics/src/modules/bi/datasource.rs:662 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/analytics/src/modules/bi/datasource.rs:281 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "bi.reports.status",
+      "schema": "bi",
+      "table": "reports",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/pm/PmReportPage.tsx",
+      "ui_column_shown": false,
+      "owner": "hrm",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [
+        "svc/analytics/src/modules/report/report.rs:390 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/analytics/src/modules/report/report.rs:77 SELECT"
+      ],
+      "enum": {
+        "type": "bi.report_status",
+        "values": [
+          "draft",
+          "published",
+          "archived"
+        ]
+      },
+      "verdict": "landed"
+    },
+    {
+      "key": "core.knowledge_bases.status",
+      "schema": "core",
+      "table": "knowledge_bases",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/ai/AiKnowledgeBasePage.tsx",
+      "ui_column_shown": false,
+      "owner": "ai",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [
+        "svc/ai/src/modules/ai_knowledge/service.rs:177 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/ai/src/modules/ai_knowledge/service.rs:75 SELECT"
+      ],
+      "enum": null,
+      "verdict": "code_ready_param"
+    },
+    {
+      "key": "gis.devices.status",
+      "schema": "gis",
+      "table": "devices",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/__tests__/DevicePage.test.tsx",
+      "ui_column_shown": false,
+      "owner": "gis",
+      "rows": 1,
+      "nonnull": 1,
+      "writes": [
+        "svc/gis/src/modules/device.rs:322 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/gis/src/modules/device.rs:200 SELECT",
+        "svc/gis/src/modules/websocket.rs:487 SELECT",
+        "svc/gis/src/services/tenant_service.rs:261 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "hrm.employees.marital_status",
+      "schema": "hrm",
+      "table": "employees",
+      "column": "marital_status",
+      "evidence": [],
+      "ui": "apps/web/src/components/hrm/HrmEmployeeRedesignPage.tsx",
+      "ui_column_shown": false,
+      "owner": "hrm",
+      "rows": 20,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "table_live_column_empty"
+    },
+    {
+      "key": "hrm.salary_adjustments.approval_status",
+      "schema": "hrm",
+      "table": "salary_adjustments",
+      "column": "approval_status",
+      "evidence": [],
+      "ui": "apps/web/src/components/hrm/HrmSalaryAdjustmentPage.tsx",
+      "ui_column_shown": false,
+      "owner": "hrm",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "table_wired_column_unused"
+    },
+    {
+      "key": "lims.inspection_tasks.status",
+      "schema": "lims",
+      "table": "inspection_tasks",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/InspectionTaskPage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "dead"
+    },
+    {
+      "key": "lims.instruments.status",
+      "schema": "lims",
+      "table": "instruments",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "dead"
+    },
+    {
+      "key": "lims.qa_lab_instruments.status",
+      "schema": "lims",
+      "table": "qa_lab_instruments",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/LimsInstrumentMaintenancePage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 3,
+      "nonnull": 3,
+      "writes": [
+        "svc/lims/src/modules/instrument.rs:412 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/instrument.rs:124 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "lims.qa_lab_processes.status",
+      "schema": "lims",
+      "table": "qa_lab_processes",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/LimsProcessPage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 1,
+      "nonnull": 1,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "lims.qa_lab_reagents.status",
+      "schema": "lims",
+      "table": "qa_lab_reagents",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/ReagentPage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 3,
+      "nonnull": 3,
+      "writes": [
+        "svc/lims/src/modules/reagent.rs:605 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/reagent.rs:141 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "lims.qa_lims_analytes.status",
+      "schema": "lims",
+      "table": "qa_lims_analytes",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/AnalytePage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [
+        "svc/lims/src/modules/analyte.rs:387 SET(literal)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/analyte.rs:136 SELECT"
+      ],
+      "enum": null,
+      "verdict": "code_ready_literal"
+    },
+    {
+      "key": "lims.qa_lims_audit_logs.status",
+      "schema": "lims",
+      "table": "qa_lims_audit_logs",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/admin/AuditLogPage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/audit.rs:125 SELECT"
+      ],
+      "enum": null,
+      "verdict": "dead_but_read"
+    },
+    {
+      "key": "lims.qa_lims_method_categories.status",
+      "schema": "lims",
+      "table": "qa_lims_method_categories",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/MethodCategoryPage.tsx",
+      "ui_column_shown": false,
+      "owner": "",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [
+        "svc/lims/src/modules/test_method.rs:993 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/test_method.rs:803 SELECT"
+      ],
+      "enum": null,
+      "verdict": "code_ready_param"
+    },
+    {
+      "key": "lims.qa_lims_pt_plans.status",
+      "schema": "lims",
+      "table": "qa_lims_pt_plans",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/schemas/lims/ptPlan.ts",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 3,
+      "nonnull": 3,
+      "writes": [
+        "svc/lims/src/modules/proficiency_testing.rs:919 SET(param)"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/proficiency_testing.rs:271 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "lims.qa_lims_test_methods.status",
+      "schema": "lims",
+      "table": "qa_lims_test_methods",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/LimsTestMethodPage.tsx",
+      "ui_column_shown": false,
+      "owner": "",
+      "rows": 2,
+      "nonnull": 2,
+      "writes": [
+        "svc/lims/src/modules/test_method.rs:369 INSERT"
+      ],
+      "fe": [],
+      "reads": [
+        "svc/lims/src/modules/test_method.rs:247 SELECT"
+      ],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "lims.samples.status",
+      "schema": "lims",
+      "table": "samples",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/components/lims/LimsSampleDetailPage.tsx",
+      "ui_column_shown": false,
+      "owner": "lims",
+      "rows": 28,
+      "nonnull": 28,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "live_data"
+    },
+    {
+      "key": "plugin_finance.accounting_subjects.status",
+      "schema": "plugin_finance",
+      "table": "accounting_subjects",
+      "column": "status",
+      "evidence": [],
+      "ui": "apps/web/src/schemas/finance/accountingSubject.ts",
+      "ui_column_shown": false,
+      "owner": "",
+      "rows": 0,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [],
+      "reads": [],
+      "enum": null,
+      "verdict": "archived"
+    },
+    {
+      "key": "wms.inbound_orders.inspection_status",
+      "schema": "wms",
+      "table": "inbound_orders",
+      "column": "inspection_status",
+      "evidence": [],
+      "ui": "apps/web/src/components/wms/InboundOrderPage.tsx",
+      "ui_column_shown": false,
+      "owner": "wms",
+      "rows": 22,
+      "nonnull": 0,
+      "writes": [],
+      "fe": [
+        "apps/web/src/api/wms/types.ts"
+      ],
+      "reads": [
+        "svc/wms/src/modules/inbound_order.rs:182 SELECT"
+      ],
+      "enum": null,
+      "verdict": "table_live_column_empty"
+    }
+  ]
+}

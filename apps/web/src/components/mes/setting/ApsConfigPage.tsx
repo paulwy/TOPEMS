@@ -1,26 +1,44 @@
 import React from 'react';
-import { Settings } from 'lucide-react';
-import { PageContainer } from '@/components/common';
-import { SettingsPageTemplate } from '@/components/templates';
 import i18n from '@/i18n';
+import { MesModuleSettings, type MesSettingSectionSpec } from './MesModuleSettings';
 
-export const ApsConfigPage: React.FC = () => {
-  return (
-    <PageContainer
-      title={i18n.t('pages.aps_config_page.aps_0')}
-      subtitle={i18n.t('pages.aps_config_page.k0')}
-      padding={false}
-      maxWidth={false}
-    >
-      <SettingsPageTemplate
-        title={i18n.t('pages.aps_config_page.aps_1')}
-        description={i18n.t('pages.aps_config_page.k2')}
-        icon={<Settings size={24} />}
-        sections={[]}
-        actions={[]}
-      />
-    </PageContainer>
-  );
-};
+const sections: MesSettingSectionSpec[] = [
+  {
+    id: 'aps',
+    title: i18n.t('pages.aps_config_page.section'),
+    color: 'primary',
+    fields: [
+      {
+        id: 'scheduling_strategy',
+        label: i18n.t('pages.aps_config_page.strategy'),
+        type: 'select',
+        defaultValue: 'finite',
+        description: i18n.t('pages.aps_config_page.strategy_desc'),
+        options: [
+          { label: i18n.t('pages.aps_config_page.strategy_finite'), value: 'finite' },
+          { label: i18n.t('pages.aps_config_page.strategy_infinite'), value: 'infinite' },
+        ],
+      },
+      {
+        id: 'planning_horizon_days',
+        label: i18n.t('pages.aps_config_page.horizon'),
+        type: 'number',
+        defaultValue: 30,
+        description: i18n.t('pages.aps_config_page.horizon_desc'),
+      },
+    ],
+  },
+];
+
+/** APS 排程配置：读写 mes.module_settings（category=aps_config）。 */
+export const ApsConfigPage: React.FC = () => (
+  <MesModuleSettings
+    category='aps_config'
+    title={i18n.t('pages.aps_config_page.aps_0')}
+    subtitle={i18n.t('pages.aps_config_page.k0')}
+    description={i18n.t('pages.aps_config_page.desc')}
+    sections={sections}
+  />
+);
 
 export default ApsConfigPage;

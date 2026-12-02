@@ -80,7 +80,27 @@ fn resolve_tenant(ctx: &TenantContext, claims: &Claims) -> Option<Uuid> {
     }
 }
 
-async fn list_analytes(
+#[utoipa::path(
+
+    get,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/analytes",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
+pub(crate) async fn list_analytes(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,
@@ -178,7 +198,30 @@ async fn list_analytes(
     )
 }
 
-async fn get_analyte(
+#[utoipa::path(
+
+    get,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/analytes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
+pub(crate) async fn get_analyte(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(_ctx): Extension<TenantContext>,
@@ -231,15 +274,34 @@ async fn get_analyte(
     }
 }
 
-async fn create_analyte(
+#[utoipa::path(
+
+    post,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/analytes",
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
+pub(crate) async fn create_analyte(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,
-    Extension(claims): Extension<Claims>,
+    Extension(_claims): Extension<Claims>,
     Json(req): Json<CreateAnalyteRequest>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = ctx.tenant_id;
-    let _ = claims;
     let mut guard = txn_arc.lock().await;
     let Some(txn) = guard.as_mut() else {
         tracing::error!("rls txn missing: RLS 事务中间件未注入");
@@ -290,7 +352,30 @@ async fn create_analyte(
     }
 }
 
-async fn update_analyte(
+#[utoipa::path(
+
+    put,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/analytes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
+pub(crate) async fn update_analyte(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,
@@ -367,7 +452,30 @@ async fn update_analyte(
     }
 }
 
-async fn delete_analyte(
+#[utoipa::path(
+
+    delete,
+
+    security(("BearerAuth" = [])),
+
+    path = "/api/lims/analytes/{id}",
+    params(
+        ("id" = String, Path, description = "id")
+    ),
+
+    responses(
+
+        (status = 200, description = "OK", body = serde_json::Value),
+
+        (status = 500, description = "Internal server error")
+
+    ),
+
+    tag = "LIMS"
+
+)]
+
+pub(crate) async fn delete_analyte(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
     Extension(ctx): Extension<TenantContext>,

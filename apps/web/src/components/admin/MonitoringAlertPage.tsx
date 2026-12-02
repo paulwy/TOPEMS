@@ -44,6 +44,7 @@ import type {
   UpdateAlertRuleRequest,
 } from '@/api/admin/monitoring';
 import { useNotificationStore } from '@/store';
+import { formatNumber } from '@/utils/format';
 import { apiLogger } from '@/utils/logger';
 import { extractErrorMessage } from '@/utils/errors';
 
@@ -987,7 +988,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                                 variant='h4'
                                 sx={{ fontWeight: 'bold' }}
                               >
-                                {systemHealth.cpu_usage ?? 0}%
+                                {`${formatNumber(systemHealth.cpu_usage, 0)}%`}
                               </Typography>
                               <Chip
                                 label={
@@ -1014,7 +1015,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                                 variant='h4'
                                 sx={{ fontWeight: 'bold' }}
                               >
-                                {systemHealth.memory_usage ?? 0}%
+                                {`${formatNumber(systemHealth.memory_usage, 0)}%`}
                               </Typography>
                               <Chip
                                 label={
@@ -1041,7 +1042,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                                 variant='h4'
                                 sx={{ fontWeight: 'bold' }}
                               >
-                                {systemHealth.disk_usage ?? 0}%
+                                {`${formatNumber(systemHealth.disk_usage, 0)}%`}
                               </Typography>
                               <Chip
                                 label={
@@ -1068,7 +1069,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                                 variant='h4'
                                 sx={{ fontWeight: 'bold' }}
                               >
-                                {systemHealth.network_latency ?? 0}ms
+                                {`${formatNumber(systemHealth.network_latency, 0)}ms`}
                               </Typography>
                               <Chip
                                 label={
@@ -1128,7 +1129,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                               variant='h4'
                               sx={{ fontWeight: 'bold' }}
                             >
-                              {systemHealth.average_response_time ?? 0}ms
+                              {`${formatNumber(systemHealth.average_response_time, 0)}ms`}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 3 }}>
@@ -1143,7 +1144,7 @@ const MonitoringAlertPage: React.FC<MonitoringAlertPageProps> = () => {
                               sx={{ fontWeight: 'bold' }}
                               color={(systemHealth.error_rate ?? 0) > 1 ? 'error' : 'success'}
                             >
-                              {systemHealth.error_rate ?? 0}%
+                              {`${formatNumber(systemHealth.error_rate, 0)}%`}
                             </Typography>
                           </Grid>
                           <Grid size={{ xs: 3 }}>

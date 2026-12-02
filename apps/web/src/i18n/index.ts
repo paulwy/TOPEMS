@@ -3,6 +3,8 @@ import { initReactI18next } from 'react-i18next';
 // schema JSON 体积小（~数十 KB），保持 eager 静态导入
 import schemaZh from './locales/zh/schema.json';
 import schemaEn from './locales/en/schema.json';
+import { readableKeyTail } from './keyTail';
+export { readableKeyTail } from './keyTail';
 
 /**
  * 将扁平 key（含点号）转换为嵌套对象结构。
@@ -23,8 +25,12 @@ function flattenToNested(obj: Record<string, unknown>): Record<string, unknown> 
     if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
       const nestedValue = flattenToNested(value as Record<string, unknown>);
       // 深度合并，避免覆盖已有的同名顶层 key
-      if (typeof result[key] === 'object' && result[key] !== null && !Array.isArray(result[key])) {
-        result[key] = deepMerge(result[key] as Record<string, unknown>, nestedValue);
+      const existing = result[key];
+      if (typeof existing === 'string') {
+        // 父级已是字符串（如 "master.commercial"），保留为 .title，避免被子键覆盖成对象
+        result[key] = deepMerge({ title: existing }, nestedValue);
+      } else if (typeof existing === 'object' && existing !== null) {
+        result[key] = deepMerge(existing as Record<string, unknown>, nestedValue);
       } else {
         result[key] = nestedValue;
       }
@@ -34,16 +40,31 @@ function flattenToNested(obj: Record<string, unknown>): Record<string, unknown> 
     let current = result;
     for (let i = 0; i < parts.length - 1; i++) {
       const part = parts[i];
-      if (
-        typeof current[part] !== 'object' ||
-        current[part] === null ||
-        Array.isArray(current[part])
-      ) {
+      const existing = current[part];
+      if (typeof existing === 'string') {
+        // 父级字符串先转存为 .title，再继续向下挂子键
+        current[part] = { title: existing };
+      } else if (typeof existing !== 'object' || existing === null || Array.isArray(existing)) {
         current[part] = {};
       }
       current = current[part] as Record<string, unknown>;
     }
-    current[parts[parts.length - 1]] = value;
+    const leaf = parts[parts.length - 1];
+    const existingLeaf = current[leaf];
+    if (
+      typeof existingLeaf === 'object' &&
+      existingLeaf !== null &&
+      !Array.isArray(existingLeaf) &&
+      typeof value === 'string'
+    ) {
+      // 该路径已被子键占用为对象时，父级字符串值保留到 .title（若未占用）
+      const leafObject = existingLeaf as Record<string, unknown>;
+      if (typeof leafObject.title !== 'string') {
+        leafObject.title = value;
+      }
+    } else {
+      current[leaf] = value;
+    }
   }
   return result;
 }
@@ -124,6 +145,7 @@ const ALL_NAMESPACES = Object.keys(moduleMaps.zh)
  */
 export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
   'shared', // shared.config / shared.error_handler / shared.format / shared.data_export ...
+  'common', // 通用按钮/提示（common.save/cancel），框架与业务页面均高频使用
   'validation', // 表单字段校验提示（任何带表单的页面都会用）
   'auth', // 登录/SSO/未授权相关文案
   'routes', // 导航标签 / 面包屑显示名（侧边栏和顶栏）
@@ -135,11 +157,6 @@ export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
   'schemas', // schema 层翻译（表单字段标签等）
   'ehs', // EHS（schema 顶层 t() 需启动即注入，避免 key 固化）
   'services', // 服务层公共文案
-  // 全局导航标题字典：由 apps/web/scripts/build-nav-labels.mjs 从 module-configs
-  // 实际引用到的 title/titleKey 抽取、只取导航所需的一小撮文案（约 500 条）。
-  // 侧边栏/面包屑会展示所有模块的路由标题，业务命名空间却是按路由懒加载的，
-  // 不预置这一份就会在未访问的模块上直接暴露原始 key。
-  'nav',
   // 静态路由页面（routes/common.ts 的 redesign 页不走 DynamicRoutes）所需的业务 ns，
   // 必须在 i18nReady 前同步注入，避免 useTranslation 首次渲染返回 rawkey
   'crm', // 客户管理（/crm/* 静态路由）
@@ -150,7 +167,6 @@ export const BOOTSTRAP_NAMESPACES: readonly string[] = Object.freeze([
 ]);
 
 const FRAMEWORK_NAMESPACES: readonly string[] = Object.freeze([
-  'common', // → 该部分当前实际位于 zh.json/en.json 根（common.save/cancel）
   'system', // system 参数设置、日志等平台功能
   'store', // 状态相关消息
   'lib', // 内部库
@@ -233,14 +249,9 @@ function installNamespaceResources(
   nsHint: string
 ): void {
   const knownNamespaces = new Set(ALL_NAMESPACES);
-  // nav 是"跨命名空间"的导航标题字典（结构为 { scm: { nav: {...} }, mes: {...} }），
-  // 顶层 key 本身就叫已知命名空间名，不能按"跳过其他命名空间"的规则过滤掉。
-  const isNavBundle = nsHint === 'nav';
   const filtered: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(rootOrNsObject)) {
-    if (!isNavBundle && nsHint !== '__root__' && key !== nsHint && knownNamespaces.has(key)) {
-      continue;
-    }
+    if (nsHint !== '__root__' && key !== nsHint && knownNamespaces.has(key)) continue;
     filtered[key] = value;
   }
   i18n.addResourceBundle(lang, 'translation', filtered, true, true);
@@ -321,12 +332,20 @@ export async function ensureLanguageLoaded(lng: string): Promise<void> {
     // schema 命名空间：eager 已加载，直接 addResourceBundle（幂等）
     const schema = lang === 'zh' ? schemaZh : schemaEn;
     i18n.addResourceBundle(lang, 'schema', schema, true, true);
-    // 串行加载所有命名空间（避免并行 read-modify-write 竞态）
-    // 顺序：根 JSON → BOOTSTRAP 命名空间
-    const allNss = ['__root__', ...BOOTSTRAP_NAMESPACES];
-    for (const ns of allNss) {
-      await _ensureNsInstalled(lang, ns);
-    }
+    // 根 JSON 必须先落地（提供公共 base key），随后 BOOTSTRAP 命名空间限并发。
+    // 原实现严格串行：17 个 NS 每个都要等上一次 import 完成，经隧道每跳数百
+    // 毫秒，dcl 被拖到 5s+。addResourceBundle 的合并是同步的，不同 NS 之间
+    // 没有共享可变状态，限并发不会产生覆盖竞态。
+    await _ensureNsInstalled(lang, '__root__');
+    const restNss = [...BOOTSTRAP_NAMESPACES];
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(4, restNss.length) }, async () => {
+      while (cursor < restNss.length) {
+        const ns = restNss[cursor++];
+        await _ensureNsInstalled(lang, ns);
+      }
+    });
+    await Promise.all(workers);
     langBootstrapped.add(lang);
   })();
   langBootstrapPromises.set(lng, p);
@@ -581,6 +600,8 @@ i18n.use(initReactI18next).init({
   interpolation: {
     escapeValue: false,
   },
+  // A-P2：对象 / 数组类型取值兜底，禁止把库内部错误抛到界面
+  returnedObjectHandler: (key: string) => readableKeyTail(key),
   partialBundledLanguages: true,
 });
 
@@ -590,19 +611,16 @@ export const i18nReady = ensureLanguageLoaded(initialLanguage);
 // 空闲时：先预加载其他语言骨架，再逐步加载其框架层 NS；业务 NS 留给路由预载。
 const otherLang: LanguageCode = initialLanguage === 'zh' ? 'en' : 'zh';
 if (typeof window !== 'undefined') {
-  const schedulePreload = (cb: () => void, delayMs = 2000) => {
-    if ('requestIdleCallback' in window) {
-      (
-        window as unknown as {
-          requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => void;
-        }
-      ).requestIdleCallback(cb, { timeout: 5000 });
+  // Phase 1：当前语言框架层命名空间（等首屏 load 之后再预热，避免和页面
+  // chunk 抢带宽 —— 之前是 dcl 刚结束就开跑，正好压住首屏渲染）
+  const afterLoad = (cb: () => void) => {
+    if (document.readyState === 'complete') {
+      setTimeout(cb, 3000);
     } else {
-      setTimeout(cb, delayMs);
+      window.addEventListener('load', () => setTimeout(cb, 3000), { once: true });
     }
   };
-  // Phase 1：当前语言框架层命名空间（等待 bootstrap 完成后串行加载）
-  schedulePreload(() => {
+  afterLoad(() => {
     i18nReady.then(() =>
       Promise.resolve()
         .then(async () => {
@@ -616,37 +634,21 @@ if (typeof window !== 'undefined') {
         })
         .catch(() => {})
     );
-  }, 2000);
+  });
 
-  // Phase 2：另一语言骨架 + 框架层命名空间（等待 Phase 1 完成后启动）
-  schedulePreload(() => {
-    ensureLanguageLoaded(otherLang)
-      .then(() =>
-        Promise.resolve()
-          .then(async () => {
-            for (const ns of FRAMEWORK_NAMESPACES) {
-              try {
-                await _ensureNsInstalled(otherLang as 'zh' | 'en', ns);
-              } catch {
-                /* skip */
-              }
-            }
-          })
-          .catch(() => {})
-      )
-      .catch(() => {});
-  }, 3500);
+  // Phase 2（已移除）：原先在 3.5s 后把「另一语言」的整套 root + BOOTSTRAP +
+  // FRAMEWORK 命名空间也拉一遍。中文用户从不用 en，这批字节（http 实测约
+  // 0.9MB/次）纯属抢占首屏带宽 —— 首屏十几秒里将近一半耗在给 en 预热。
+  // 语言切换时 LanguageSelector 会 await ensureLanguageLoaded(新语言)，
+  // 因此按需加载路径完整，无需空闲预取。otherLang 仍保留给语言切换逻辑使用。
+  void otherLang;
 }
 
 // 语言切换时：确保骨架已加载 + 触发全局重渲染（i18n.t() 直接调用的组件也能拿到新语言）
 i18n.on('languageChanged', (lng: string) => {
   updateDocumentDirection(lng);
-  // 语言变化也算一次资源版本变化：让 useMemo(…, [resourceVersion]) 的
-  // 缓存（导航分组标题、侧边栏 label 等）重新计算，否则切语言后仍显示旧文案
-  bumpResourceVersion();
   ensureLanguageLoaded(lng)
     .then(() => {
-      bumpResourceVersion();
       if (forceUpdate) {
         forceUpdate();
       }

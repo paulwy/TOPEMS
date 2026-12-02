@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { FileText } from 'lucide-react';
-import type { ReportData, ReportTypeInfo } from '@/api/report';
+import type { ReportData, ReportTypeInfo } from '@/api/bi/report';
 import { getModuleFromReportType } from '@/components/report/ReportPageUtils';
 import i18n from '@/i18n';
 
@@ -53,7 +53,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'primary.light',
+              bgcolor: 'primary.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
@@ -88,7 +88,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'warning.main' }}
+              sx={{ fontWeight: 700, color: 'warning.700' }}
             >
               {
                 reports.filter(
@@ -101,14 +101,14 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'warning.light',
+              bgcolor: 'warning.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <FileText sx={{ width: 24, height: 24, color: 'warning.main' }} />
+            <FileText sx={{ width: 24, height: 24, color: 'warning.700' }} />
           </Box>
         </Box>
       </Box>
@@ -136,7 +136,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'info.main' }}
+              sx={{ fontWeight: 700, color: 'info.700' }}
             >
               {
                 reports.filter(
@@ -149,14 +149,14 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'info.light',
+              bgcolor: 'info.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <FileText sx={{ width: 24, height: 24, color: 'info.main' }} />
+            <FileText sx={{ width: 24, height: 24, color: 'info.700' }} />
           </Box>
         </Box>
       </Box>
@@ -184,7 +184,7 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             </Typography>
             <Typography
               variant='h4'
-              sx={{ fontWeight: 700, color: 'success.main' }}
+              sx={{ fontWeight: 700, color: 'success.700' }}
             >
               {
                 reports.filter(
@@ -197,14 +197,14 @@ const ReportStats: React.FC<ReportStatsProps> = ({ reports, reportTypes }) => {
             sx={{
               width: 48,
               height: 48,
-              bgcolor: 'success.light',
+              bgcolor: 'success.50',
               borderRadius: 3,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <FileText sx={{ width: 24, height: 24, color: 'success.main' }} />
+            <FileText sx={{ width: 24, height: 24, color: 'success.700' }} />
           </Box>
         </Box>
       </Box>

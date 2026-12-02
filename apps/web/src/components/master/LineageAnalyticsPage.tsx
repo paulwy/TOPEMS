@@ -35,7 +35,7 @@ import {
   type ImpactSimulation,
   type PropagationRule,
   type PropagationLog,
-} from '@/api/master/lineageAnalytics';
+} from '@/api/master-data/lineageAnalytics';
 import i18n from '@/i18n';
 
 const t = (key: string): string => i18n.t(`master.lineage_analytics.${key}`);

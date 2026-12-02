@@ -70,8 +70,8 @@ export const workflowDefinitionApi = {
     return apiClient.workflow.get(`/workflows/${id}/export`);
   },
 
-  importWorkflow: (data: FormData) => {
-    return apiClient.workflow.post('/workflows/import', data);
+  importWorkflow: (data: Record<string, unknown>) => {
+    return apiClient.workflow.post('/templates/import', data);
   },
 
   copyWorkflow: (id: string, data?: { name?: string }) => {

@@ -155,15 +155,12 @@ const dashboardRoute: RouteConfigV2<DashboardPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/DashboardPage'), 'DashboardPage'),
   module: 'erp',
   code: 'erp-dashboard',
-  get title() {
-    return i18n.t('erp.nav.erp-dashboard');
-  },
+  title: i18n.t('erp.nav.erp-dashboard'),
   titleKey: 'erp.nav.erp-dashboard',
   template: 'dashboard',
   group: 'overview',
   requiredPermissions: ['erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const voucherRoute: RouteConfigV2<VoucherPageProps> = {
@@ -176,9 +173,7 @@ const voucherRoute: RouteConfigV2<VoucherPageProps> = {
   ),
   module: 'erp',
   code: 'erp-general-ledger',
-  get title() {
-    return i18n.t('erp.nav.erp-general-ledger');
-  },
+  title: i18n.t('erp.nav.erp-general-ledger'),
   titleKey: 'erp.nav.erp-general-ledger',
   template: 'list',
   group: 'business',
@@ -188,7 +183,6 @@ const voucherRoute: RouteConfigV2<VoucherPageProps> = {
   // 不消费 dashboard 数据，多余要求会挡住仅有 voucher:read 的角色（如 erp_manager）。
   requiredPermissions: ['finance:voucher:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
@@ -199,15 +193,12 @@ const customerManagementRoute: RouteConfigV2<CustomerManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-customer-management',
-  get title() {
-    return i18n.t('erp.nav.erp-customer-management');
-  },
+  title: i18n.t('erp.nav.erp-customer-management'),
   titleKey: 'erp.nav.erp-customer-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:customer:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
@@ -218,15 +209,12 @@ const supplierManagementRoute: RouteConfigV2<SupplierManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-supplier-management',
-  get title() {
-    return i18n.t('erp.nav.erp-supplier-management');
-  },
+  title: i18n.t('erp.nav.erp-supplier-management'),
   titleKey: 'erp.nav.erp-supplier-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:supplier:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
@@ -237,15 +225,12 @@ const inventoryManagementRoute: RouteConfigV2<InventoryManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-inventory-management',
-  get title() {
-    return i18n.t('erp.nav.erp-inventory-management');
-  },
+  title: i18n.t('erp.nav.erp-inventory-management'),
   titleKey: 'erp.nav.erp-inventory-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:inventory:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
@@ -256,15 +241,12 @@ const materialManagementRoute: RouteConfigV2<MaterialManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-material-management',
-  get title() {
-    return i18n.t('erp.nav.erp-material-management');
-  },
+  title: i18n.t('erp.nav.erp-material-management'),
   titleKey: 'erp.nav.erp-material-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:material:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
@@ -272,15 +254,12 @@ const purchaseOrderRoute: RouteConfigV2<PurchaseOrderPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/PurchaseOrderPage'), 'PurchaseOrderPage'),
   module: 'erp',
   code: 'erp-purchase-order',
-  get title() {
-    return i18n.t('erp.nav.erp-purchase-order');
-  },
+  title: i18n.t('erp.nav.erp-purchase-order'),
   titleKey: 'erp.nav.erp-purchase-order',
   template: 'list',
   group: 'process',
   requiredPermissions: ['erp:purchase_order:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const financialReportRoute: RouteConfigV2<FinancialReportPageProps> = {
@@ -291,15 +270,12 @@ const financialReportRoute: RouteConfigV2<FinancialReportPageProps> = {
   ),
   module: 'erp',
   code: 'erp-financial-statements',
-  get title() {
-    return i18n.t('erp.nav.erp-financial-statements');
-  },
+  title: i18n.t('erp.nav.erp-financial-statements'),
   titleKey: 'erp.nav.erp-financial-statements',
   template: 'stats',
   group: 'analytics',
   requiredPermissions: ['erp:financial_statement:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
@@ -307,15 +283,12 @@ const dictManagementRoute: RouteConfigV2<DictManagementPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/DictManagementPage'), 'DictManagementPage'),
   module: 'erp',
   code: 'erp-dictionaries',
-  get title() {
-    return i18n.t('erp.nav.erp-dictionaries');
-  },
+  title: i18n.t('erp.nav.erp-dictionaries'),
   titleKey: 'erp.nav.erp-dictionaries',
   template: 'tree',
   group: 'setting',
   requiredPermissions: ['erp:dictionary:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
@@ -326,15 +299,12 @@ const databaseManagementRoute: RouteConfigV2<DatabaseManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-database-management',
-  get title() {
-    return i18n.t('erp.nav.erp-database-management');
-  },
+  title: i18n.t('erp.nav.erp-database-management'),
   titleKey: 'erp.nav.erp-database-management',
   template: 'list',
   group: 'setting',
   requiredPermissions: ['erp:database:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
@@ -342,15 +312,12 @@ const auditLogRoute: RouteConfigV2<AuditLogPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/AuditLogPage'), 'AuditLogPage'),
   module: 'erp',
   code: 'erp-audit-log',
-  get title() {
-    return i18n.t('erp.nav.erp-audit-log');
-  },
+  title: i18n.t('erp.nav.erp-audit-log'),
   titleKey: 'erp.nav.erp-audit-log',
   template: 'list',
   group: 'setting',
   requiredPermissions: ['erp:audit:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
@@ -358,15 +325,12 @@ const officeSuppliesRoute: RouteConfigV2<OfficeSuppliesPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/OfficeSuppliesPage'), 'OfficeSuppliesPage'),
   module: 'erp',
   code: 'erp-office-supplies',
-  get title() {
-    return i18n.t('erp.nav.erp-office-supplies');
-  },
+  title: i18n.t('erp.nav.erp-office-supplies'),
   titleKey: 'erp.nav.erp-office-supplies',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:office_supply:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
@@ -374,15 +338,12 @@ const vehicleRoute: RouteConfigV2<VehiclePageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/VehiclePage'), 'VehiclePage'),
   module: 'erp',
   code: 'erp-vehicle-management',
-  get title() {
-    return i18n.t('erp.nav.erp-vehicle-management');
-  },
+  title: i18n.t('erp.nav.erp-vehicle-management'),
   titleKey: 'erp.nav.erp-vehicle-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:vehicle:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
@@ -393,15 +354,12 @@ const receivablePayableRoute: RouteConfigV2<ReceivablePayablePageProps> = {
   ),
   module: 'erp',
   code: 'erp-receivable-payable',
-  get title() {
-    return i18n.t('erp.nav.erp-receivable-payable');
-  },
+  title: i18n.t('erp.nav.erp-receivable-payable'),
   titleKey: 'erp.nav.erp-receivable-payable',
   template: 'list',
   group: 'business',
   requiredPermissions: ['erp:receivable_payable:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
@@ -412,15 +370,12 @@ const assetManagementRoute: RouteConfigV2<AssetManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-asset-management',
-  get title() {
-    return i18n.t('erp.nav.erp-asset-management');
-  },
+  title: i18n.t('erp.nav.erp-asset-management'),
   titleKey: 'erp.nav.erp-asset-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:asset:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
@@ -431,15 +386,12 @@ const budgetManagementRoute: RouteConfigV2<BudgetManagementPageProps> = {
   ),
   module: 'erp',
   code: 'erp-budget-management',
-  get title() {
-    return i18n.t('erp.nav.erp-budget-management');
-  },
+  title: i18n.t('erp.nav.erp-budget-management'),
   titleKey: 'erp.nav.erp-budget-management',
   template: 'list',
   group: 'business',
   requiredPermissions: ['erp:budget:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
@@ -447,15 +399,12 @@ const bankAccountRoute: RouteConfigV2<BankAccountPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/BankAccountPage'), 'BankAccountPage'),
   module: 'erp',
   code: 'erp-bank-account',
-  get title() {
-    return i18n.t('erp.nav.erp-bank-account');
-  },
+  title: i18n.t('erp.nav.erp-bank-account'),
   titleKey: 'erp.nav.erp-bank-account',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:bank_account:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = {
@@ -466,15 +415,12 @@ const accountingManagementRoute: RouteConfigV2<AccountingManagementPageProps> = 
   ),
   module: 'erp',
   code: 'erp-accounting-management',
-  get title() {
-    return i18n.t('erp.nav.erp-accounting-management');
-  },
+  title: i18n.t('erp.nav.erp-accounting-management'),
   titleKey: 'erp.nav.erp-accounting-management',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:accounting_subject:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
@@ -482,15 +428,12 @@ const meetingRoomRoute: RouteConfigV2<MeetingRoomPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/MeetingRoomPage'), 'MeetingRoomPage'),
   module: 'erp',
   code: 'erp-meeting-room',
-  get title() {
-    return i18n.t('erp.nav.erp-meeting-room');
-  },
+  title: i18n.t('erp.nav.erp-meeting-room'),
   titleKey: 'erp.nav.erp-meeting-room',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:meeting_room:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
@@ -498,15 +441,12 @@ const announcementRoute: RouteConfigV2<AnnouncementPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/AnnouncementPage'), 'AnnouncementPage'),
   module: 'erp',
   code: 'erp-announcement',
-  get title() {
-    return i18n.t('erp.nav.erp-announcement');
-  },
+  title: i18n.t('erp.nav.erp-announcement'),
   titleKey: 'erp.nav.erp-announcement',
   template: 'list',
   group: 'master',
   requiredPermissions: ['erp:announcement:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
@@ -514,15 +454,12 @@ const vehicleRequestRoute: RouteConfigV2<VehicleRequestPageProps> = {
   element: lazyWithRetry(() => import('@/components/erp/VehicleRequestPage'), 'VehicleRequestPage'),
   module: 'erp',
   code: 'erp-vehicle-request',
-  get title() {
-    return i18n.t('erp.nav.erp-vehicle-request');
-  },
+  title: i18n.t('erp.nav.erp-vehicle-request'),
   titleKey: 'erp.nav.erp-vehicle-request',
   template: 'list',
   group: 'business',
   requiredPermissions: ['erp:vehicle_request:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const financialAnalysisRoute: RouteConfigV2<FinancialAnalysisPageProps> = {
@@ -533,15 +470,12 @@ const financialAnalysisRoute: RouteConfigV2<FinancialAnalysisPageProps> = {
   ),
   module: 'erp',
   code: 'erp-financial-analysis',
-  get title() {
-    return i18n.t('erp.nav.erp-financial-analysis');
-  },
+  title: i18n.t('erp.nav.erp-financial-analysis'),
   titleKey: 'erp.nav.erp-financial-analysis',
   template: 'stats',
   group: 'analytics',
   requiredPermissions: ['erp:financial_analysis:read', 'erp:dashboard:read'],
   action: 'read',
-  tier: 'basic',
 };
 
 const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
@@ -552,9 +486,7 @@ const erpSalesOrdersRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'erp',
   code: 'erp-sales-orders',
-  get title() {
-    return i18n.t('erp.nav.erp-sales-orders');
-  },
+  title: i18n.t('erp.nav.erp-sales-orders'),
   titleKey: 'erp.nav.erp-sales-orders',
   template: 'list',
   group: 'business',
@@ -570,9 +502,7 @@ const erpInventoryRoute: RouteConfigV2<Record<string, never>> = {
   ),
   module: 'erp',
   code: 'erp-inventory',
-  get title() {
-    return i18n.t('erp.nav.erp-inventory');
-  },
+  title: i18n.t('erp.nav.erp-inventory'),
   titleKey: 'erp.nav.erp-inventory',
   template: 'list',
   group: 'business',
@@ -585,9 +515,7 @@ const erpInventoryRoute: RouteConfigV2<Record<string, never>> = {
 // 在前端未提供独立页面，故不在此配置。
 export const erpModuleConfig: RouteModuleConfig = {
   code: 'erp',
-  get name() {
-    return i18n.t('shared.config.erp_name');
-  },
+  name: i18n.t('shared.config.erp_name'),
   nameKey: 'shared.config.erp_name',
   icon: 'Grid3X3',
   path: ERP_PATHS.root,
@@ -595,11 +523,8 @@ export const erpModuleConfig: RouteModuleConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 11,
-  get description() {
-    return i18n.t('erp.nav.module_name_desc');
-  },
+  description: i18n.t('erp.nav.module_name_desc'),
   permission: 'erp:dashboard:read',
-  tier: 'basic',
   routes: [
     dashboardRoute,
     voucherRoute,
@@ -631,9 +556,7 @@ export const erpModuleConfig: RouteModuleConfig = {
 // ---- 导航配置（供导航注册表使用） ----
 export const erpNavConfig: ModuleNavConfig = {
   code: 'erp',
-  get name() {
-    return i18n.t('erp.nav.module_name');
-  },
+  name: i18n.t('erp.nav.module_name'),
   nameKey: 'erp.nav.module_name',
   icon: 'Grid3X3',
   path: ERP_PATHS.root,
@@ -642,15 +565,11 @@ export const erpNavConfig: ModuleNavConfig = {
   suite: 'enterprise',
   status: 'online',
   order: 11,
-  get description() {
-    return i18n.t('erp.nav.module_name_desc');
-  },
+  description: i18n.t('erp.nav.module_name_desc'),
   navItems: [
     {
       code: 'erp-dashboard',
-      get label() {
-        return i18n.t('erp.nav.erp-dashboard');
-      },
+      label: i18n.t('erp.nav.erp-dashboard'),
       labelKey: 'erp.nav.erp-dashboard',
       icon: 'LayoutDashboard',
       path: ERP_PATHS.dashboard,
@@ -658,15 +577,11 @@ export const erpNavConfig: ModuleNavConfig = {
       order: 0,
       group: 'overview',
       showInTabs: true,
-      get description() {
-        return i18n.t('erp.nav.erp-dashboard_desc');
-      },
+      description: i18n.t('erp.nav.erp-dashboard_desc'),
     },
     {
       code: 'erp-general-ledger',
-      get label() {
-        return i18n.t('erp.nav.erp-general-ledger');
-      },
+      label: i18n.t('erp.nav.erp-general-ledger'),
       labelKey: 'erp.nav.erp-general-ledger',
       icon: 'Wallet',
       path: ERP_PATHS.voucherManagement,
@@ -679,81 +594,61 @@ export const erpNavConfig: ModuleNavConfig = {
       // P3 批4：财务域唯一归属 finance（finance 后端完整：vouchers/ledger/receivable/payable/budget/accounting-subjects 等）。
       // erp-general-ledger 页面（VoucherPage）实为调用 finance voucherApi，erp 后端无总账/凭证模块。
       showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-general-ledger_desc');
-      },
+      description: i18n.t('erp.nav.erp-general-ledger_desc'),
     },
     {
       code: 'erp-customer-management',
-      get label() {
-        return i18n.t('erp.nav.erp-customer-management');
-      },
+      label: i18n.t('erp.nav.erp-customer-management'),
       labelKey: 'erp.nav.erp-customer-management',
       icon: 'Users',
       path: ERP_PATHS.customerManagement,
       permission: 'erp:customer:read',
       order: 2,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-customer-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-customer-management_desc'),
       showInSidebar: false, // P3 跨模块归属：客户唯一归属 CRM(crm-customers)，erp 保留路由只读引用
     },
     {
       code: 'erp-supplier-management',
-      get label() {
-        return i18n.t('erp.nav.erp-supplier-management');
-      },
+      label: i18n.t('erp.nav.erp-supplier-management'),
       labelKey: 'erp.nav.erp-supplier-management',
       icon: 'Building2',
       path: ERP_PATHS.supplierManagement,
       permission: 'erp:supplier:read',
       order: 3,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-supplier-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-supplier-management_desc'),
       crossModuleRef: true, // overlaps with SCM(scm-suppliers), SRM(srm-supplier) -- supplier domain
       showInSidebar: false, // P3 跨模块归属：供应商唯一归属 SRM(srm-supplier)，erp 保留路由只读引用
     },
     {
       code: 'erp-inventory-management',
-      get label() {
-        return i18n.t('erp.nav.erp-inventory-management');
-      },
+      label: i18n.t('erp.nav.erp-inventory-management'),
       labelKey: 'erp.nav.erp-inventory-management',
       icon: 'Package',
       path: ERP_PATHS.inventoryManagement,
       permission: 'erp:inventory:read',
       order: 4,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-inventory-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-inventory-management_desc'),
       crossModuleRef: true, // overlaps with WMS(wms-items) -- inventory domain
       showInSidebar: false, // P3 跨模块归属：库存唯一归属 WMS(wms-items)，erp 保留路由只读引用
     },
     {
       code: 'erp-material-management',
-      get label() {
-        return i18n.t('erp.nav.erp-material-management');
-      },
+      label: i18n.t('erp.nav.erp-material-management'),
       labelKey: 'erp.nav.erp-material-management',
       icon: 'Layers',
       path: ERP_PATHS.materialManagement,
       permission: 'erp:material:read',
       order: 5,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-material-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-material-management_desc'),
       showInSidebar: false, // P3 跨模块归属：物料唯一归属 PDM(pdm-material)，erp 保留路由只读引用
     },
     {
       code: 'erp-purchase-order',
-      get label() {
-        return i18n.t('erp.nav.erp-purchase-order');
-      },
+      label: i18n.t('erp.nav.erp-purchase-order'),
       labelKey: 'erp.nav.erp-purchase-order',
       icon: 'ShoppingCart',
       path: ERP_PATHS.purchaseOrder,
@@ -761,34 +656,26 @@ export const erpNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'process',
       showInTabs: true,
-      get description() {
-        return i18n.t('erp.nav.erp-purchase-order_desc');
-      },
+      description: i18n.t('erp.nav.erp-purchase-order_desc'),
       crossModuleRef: true, // overlaps with SCM(scm-purchase-orders), SRM(srm-order) -- purchase order domain
       showInSidebar: false, // P3 跨模块归属：采购订单唯一归属 SCM(scm-purchase-orders)，erp 保留路由只读引用
     },
     {
       code: 'erp-sales-orders',
-      get label() {
-        return i18n.t('erp.nav.erp-sales-orders');
-      },
+      label: i18n.t('erp.nav.erp-sales-orders'),
       labelKey: 'erp.nav.erp-sales-orders',
       icon: 'FileText',
       path: ERP_PATHS.salesOrders,
       permission: 'erp:sales_order:read',
       order: 2,
       group: 'process',
-      get description() {
-        return i18n.t('erp.nav.erp-sales-orders_desc');
-      },
+      description: i18n.t('erp.nav.erp-sales-orders_desc'),
       crossModuleRef: true, // overlaps with CRM(crm-sales-funnel) -- sales domain
       showInSidebar: false, // P3 跨模块归属：销售订单归属 CRM 销售域，erp 保留路由只读引用
     },
     {
       code: 'erp-financial-statements',
-      get label() {
-        return i18n.t('erp.nav.erp-financial-statements');
-      },
+      label: i18n.t('erp.nav.erp-financial-statements'),
       labelKey: 'erp.nav.erp-financial-statements',
       icon: 'FileSpreadsheet',
       path: ERP_PATHS.financialReport,
@@ -796,92 +683,68 @@ export const erpNavConfig: ModuleNavConfig = {
       order: 1,
       group: 'analytics',
       showInTabs: true,
-      get description() {
-        return i18n.t('erp.nav.erp-financial-statements_desc');
-      },
+      description: i18n.t('erp.nav.erp-financial-statements_desc'),
       showInSidebar: false, // P3 跨模块归属：财务报表归属 FINANCE(finance-reports)，erp 保留路由只读引用
     },
     {
       code: 'erp-dictionaries',
-      get label() {
-        return i18n.t('erp.nav.erp-dictionaries');
-      },
+      label: i18n.t('erp.nav.erp-dictionaries'),
       labelKey: 'erp.nav.erp-dictionaries',
       icon: 'BookOpen',
       path: ERP_PATHS.dictManagement,
       permission: 'erp:dictionary:read',
       order: 1,
       group: 'setting',
-      get description() {
-        return i18n.t('erp.nav.erp-dictionaries_desc');
-      },
+      description: i18n.t('erp.nav.erp-dictionaries_desc'),
     },
     {
       code: 'erp-database-management',
-      get label() {
-        return i18n.t('erp.nav.erp-database-management');
-      },
+      label: i18n.t('erp.nav.erp-database-management'),
       labelKey: 'erp.nav.erp-database-management',
       icon: 'Database',
       path: ERP_PATHS.databaseManagement,
       permission: 'erp:database:read',
       order: 2,
       group: 'setting',
-      get description() {
-        return i18n.t('erp.nav.erp-database-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-database-management_desc'),
     },
     {
       code: 'erp-audit-log',
-      get label() {
-        return i18n.t('erp.nav.erp-audit-log');
-      },
+      label: i18n.t('erp.nav.erp-audit-log'),
       labelKey: 'erp.nav.erp-audit-log',
       icon: 'FileCheck',
       path: ERP_PATHS.auditLog,
       permission: 'erp:audit:read',
       order: 3,
       group: 'setting',
-      get description() {
-        return i18n.t('erp.nav.erp-audit-log_desc');
-      },
+      description: i18n.t('erp.nav.erp-audit-log_desc'),
     },
     {
       code: 'erp-office-supplies',
-      get label() {
-        return i18n.t('erp.nav.erp-office-supplies');
-      },
+      label: i18n.t('erp.nav.erp-office-supplies'),
       labelKey: 'erp.nav.erp-office-supplies',
       icon: 'Package',
       path: ERP_PATHS.officeSupplies,
       permission: 'erp:office_supply:read',
       order: 6,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-office-supplies_desc');
-      },
+      description: i18n.t('erp.nav.erp-office-supplies_desc'),
     },
     {
       code: 'erp-vehicle-management',
-      get label() {
-        return i18n.t('erp.nav.erp-vehicle-management');
-      },
+      label: i18n.t('erp.nav.erp-vehicle-management'),
       labelKey: 'erp.nav.erp-vehicle-management',
       icon: 'Car',
       path: ERP_PATHS.vehicleManagement,
       permission: 'erp:vehicle:read',
       order: 7,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-vehicle-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-vehicle-management_desc'),
       showInSidebar: false, // P3 跨模块归属：车辆唯一归属 TMS(tms-vehicles)，erp 保留路由只读引用
     },
     {
       code: 'erp-receivable-payable',
-      get label() {
-        return i18n.t('erp.nav.erp-receivable-payable');
-      },
+      label: i18n.t('erp.nav.erp-receivable-payable'),
       labelKey: 'erp.nav.erp-receivable-payable',
       icon: 'CreditCard',
       path: ERP_PATHS.receivablePayable,
@@ -890,31 +753,23 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'business',
       // P3 批4：财务域唯一归属 finance（erp-receivable-payable 页面实为调用 finance receivableApi/payableApi）。
       showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-receivable-payable_desc');
-      },
+      description: i18n.t('erp.nav.erp-receivable-payable_desc'),
     },
     {
       code: 'erp-asset-management',
-      get label() {
-        return i18n.t('erp.nav.erp-asset-management');
-      },
+      label: i18n.t('erp.nav.erp-asset-management'),
       labelKey: 'erp.nav.erp-asset-management',
       icon: 'Landmark',
       path: ERP_PATHS.assetManagement,
       permission: 'erp:asset:read',
       order: 9,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-asset-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-asset-management_desc'),
       showInSidebar: false, // P3 跨模块归属：资产唯一归属 ASSET(asset-list)，erp 保留路由只读引用
     },
     {
       code: 'erp-budget-management',
-      get label() {
-        return i18n.t('erp.nav.erp-budget-management');
-      },
+      label: i18n.t('erp.nav.erp-budget-management'),
       labelKey: 'erp.nav.erp-budget-management',
       icon: 'Target',
       path: ERP_PATHS.budgetManagement,
@@ -923,30 +778,22 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'business',
       // P3 批4：财务域唯一归属 finance（erp-budget-management 页面实为调用 finance budgetApi/expenseApi）。
       showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-budget-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-budget-management_desc'),
     },
     {
       code: 'erp-bank-account',
-      get label() {
-        return i18n.t('erp.nav.erp-bank-account');
-      },
+      label: i18n.t('erp.nav.erp-bank-account'),
       labelKey: 'erp.nav.erp-bank-account',
       icon: 'Building',
       path: ERP_PATHS.bankAccount,
       permission: 'erp:bank_account:read',
       order: 11,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-bank-account_desc');
-      },
+      description: i18n.t('erp.nav.erp-bank-account_desc'),
     },
     {
       code: 'erp-accounting-management',
-      get label() {
-        return i18n.t('erp.nav.erp-accounting-management');
-      },
+      label: i18n.t('erp.nav.erp-accounting-management'),
       labelKey: 'erp.nav.erp-accounting-management',
       icon: 'FileSpreadsheet',
       path: ERP_PATHS.accountingManagement,
@@ -955,60 +802,44 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'master',
       // P3 批4：财务域唯一归属 finance（erp-accounting-management 页面实为调用 finance accountingSubjectApi/openingBalanceApi，erp api 仅为再导出）。
       showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-accounting-management_desc');
-      },
+      description: i18n.t('erp.nav.erp-accounting-management_desc'),
     },
     {
       code: 'erp-meeting-room',
-      get label() {
-        return i18n.t('erp.nav.erp-meeting-room');
-      },
+      label: i18n.t('erp.nav.erp-meeting-room'),
       labelKey: 'erp.nav.erp-meeting-room',
       icon: 'Calendar',
       path: ERP_PATHS.meetingRoom,
       permission: 'erp:meeting_room:read',
       order: 13,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-meeting-room_desc');
-      },
+      description: i18n.t('erp.nav.erp-meeting-room_desc'),
     },
     {
       code: 'erp-announcement',
-      get label() {
-        return i18n.t('erp.nav.erp-announcement');
-      },
+      label: i18n.t('erp.nav.erp-announcement'),
       labelKey: 'erp.nav.erp-announcement',
       icon: 'Bell',
       path: ERP_PATHS.announcement,
       permission: 'erp:announcement:read',
       order: 14,
       group: 'master',
-      get description() {
-        return i18n.t('erp.nav.erp-announcement_desc');
-      },
+      description: i18n.t('erp.nav.erp-announcement_desc'),
     },
     {
       code: 'erp-vehicle-request',
-      get label() {
-        return i18n.t('erp.nav.erp-vehicle-request');
-      },
+      label: i18n.t('erp.nav.erp-vehicle-request'),
       labelKey: 'erp.nav.erp-vehicle-request',
       icon: 'ClipboardCheck',
       path: ERP_PATHS.vehicleRequest,
       permission: 'erp:vehicle_request:read',
       order: 15,
       group: 'business',
-      get description() {
-        return i18n.t('erp.nav.erp-vehicle-request_desc');
-      },
+      description: i18n.t('erp.nav.erp-vehicle-request_desc'),
     },
     {
       code: 'erp-financial-analysis',
-      get label() {
-        return i18n.t('erp.nav.erp-financial-analysis');
-      },
+      label: i18n.t('erp.nav.erp-financial-analysis'),
       labelKey: 'erp.nav.erp-financial-analysis',
       icon: 'BarChart3',
       path: ERP_PATHS.financialAnalysis,
@@ -1017,9 +848,7 @@ export const erpNavConfig: ModuleNavConfig = {
       group: 'analytics',
       // P3 批4：财务域唯一归属 finance（erp-financial-analysis 页面实为调用 finance financeReportApi）。
       showInSidebar: false,
-      get description() {
-        return i18n.t('erp.nav.erp-financial-analysis_desc');
-      },
+      description: i18n.t('erp.nav.erp-financial-analysis_desc'),
     },
   ],
 };

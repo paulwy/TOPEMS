@@ -1015,7 +1015,7 @@ USING (
   演练 [dict-replay-rehearsal-2026-11-06.md](dict-replay-rehearsal-2026-11-06.md)。
 - **下一批 RLS**：其余 359 张表仍含 NULL/0 放行分支（扣除字典 2 张后 357）；7 张有 NULL/0 存量行，
   必须先回填再收紧；7 张未 `FORCE RLS`。只读评估见
-  [rls-tenant-isolation-next-batch-2026-11-06.md](../quality/rls-tenant-isolation-next-batch-2026-11-06.md)。
+  [rls-tenant-isolation-next-batch-2026-11-06.md](../audit/2026-11/rls-tenant-isolation-next-batch-2026-11-06.md)。
 
 
 
