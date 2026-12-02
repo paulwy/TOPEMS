@@ -77,17 +77,28 @@ const getAlertFields = (): SchemaField[] => [
             {getSeverityIcon(severity)}
           </Avatar>
           <Box sx={{ minWidth: 0 }}>
-            <Typography
-              variant='body2'
-              sx={{
-                fontWeight: 600,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {row.title as string}
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Typography
+                variant='body2'
+                sx={{
+                  fontWeight: 600,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {row.title as string}
+              </Typography>
+              {row.scope === 'platform' && (
+                <Chip
+                  size='small'
+                  color='warning'
+                  variant='outlined'
+                  label={i18n.t('monitor.alert_scope.platform')}
+                  sx={{ height: 20, fontSize: 11 }}
+                />
+              )}
+            </Box>
             <Typography
               variant='caption'
               sx={{ color: 'text.secondary', display: 'flex', alignItems: 'center', gap: 0.5 }}

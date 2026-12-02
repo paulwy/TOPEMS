@@ -45,6 +45,8 @@ export interface AlertThreshold {
   description: string | null;
   created_at: string;
   updated_at: string;
+  /** 归属：tenant = 本租户，platform = 平台全局阈值（全零租户） */
+  scope?: 'tenant' | 'platform';
 }
 
 export interface ThresholdRequest {
@@ -56,6 +58,8 @@ export interface ThresholdRequest {
   service_name?: string | null;
   enabled?: boolean | null;
   description?: string | null;
+  /** 仅创建时生效：true = 平台全局阈值，需要超管权限 */
+  is_global?: boolean;
 }
 
 /** 单条阈值的评估结果（POST /thresholds/evaluate 返回数组） */
