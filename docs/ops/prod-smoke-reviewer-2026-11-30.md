@@ -1124,3 +1124,107 @@ commit：`bb7e6a4c4`（后端 3 个文件）。
 2. **「handler 写了但没挂路由」是本项目的高频形态**（本次 5 条里 4 条如此，mail 的 resend 连 utoipa 注解都写好了）。这类问题在静态检查里几乎不可见，只能靠真实探测或 e2e。
 3. **基线棘轮比全量修复现实**：25 条契约漂移一次修不完，但「不允许再新增」可以立刻生效。基线 28 条 key 是一个可审阅的小文件，每修一批就收紧一次。
 4. **前端 dist 落后于源码**：`/anomaly/rules` 的前端修复在源码里已有，但生产 dist 还是 14:09 的构建。前端有一批在途改动未发布，属于并行会话的节奏，不在本批推进 —— 记在这里，前端下次发布时会自动带上。
+
+---
+
+## 21. 仓库一致性收口（2026-12-02）
+
+### 21.1 盘点：768 处工作区改动里真正独有的只有 40 个文件
+
+起因是「有没有未推送的代码」。量化后分两个层面：
+
+| 层面 | 数量 |
+|---|---|
+| 分支未推 commit | 46 个（171 文件 +13,174/−1,821） |
+| 分支落后 main | **1,084 个 commit** |
+| 工作区未提交 | 768 处（707 M / 33 D / 28 ??） |
+
+768 处按「工作区内容 vs `origin/main` vs `HEAD`」三方比对分四类：
+
+| 类别 | 数量 | 含义 |
+|---|---|---|
+| 已在 main | 273 | 改动 main 已有，可直接丢 |
+| **确定独有** | **40** | `HEAD==main` 且工作区另有改动 |
+| 混合 | 385 | 分支与 main 都不同，工作区再改 |
+| main 无路径但已跟踪 | 9 | 分支独有文件 |
+
+混合类相对 main 合计 **+14,683 / −243,305**，删除是新增的 16.6 倍。按「新增 > 2×删除」筛出 16 个候选逐条核验，**16/16 均为本地旧版**：
+
+- `svc/portal/src/openapi.rs`：main 12-01 已删 66 条零消费路由，本地是删除前的旧路由表
+- `lib/shared-auth/src/permission.rs`：本地多出的 `PermissionCheckResult` 被 `c0ca496bd3`「删除零调用死代码」删掉
+- `apps/web/.../BiIndexPage.tsx`：main 已重构成 317 行精简版，本地 797 行是重构前页面
+- `svc/monitor/.../metrics.rs`：本地多出的「元数据兜底」正是 main 11-29 清理的「入参丢弃型桩」
+
+9 个「main 无路径」文件（`apps/web/src/api/portal/*.ts` 等）是 main 12-01「前端 API 按后端域归一」重构淘汰的旧结构——main 上该目录已不存在。
+
+### 21.2 备份与对齐
+
+```
+wip-backup-20261202  fe52f3ecec  769 文件快照（+25,054/−5,229）
+008f8a1e6b          工作区对齐 origin/main，移除 main 已删 747 文件
+```
+
+对齐后 `git diff origin/main` 为空、status 0 条。此前 6 个本地误删（3 个生产已执行的迁移 + 3 个前端测试）随之恢复。
+
+### 21.3 回收 22 处真增量
+
+从备份分支取回 25 个文件，编译暴露 3 个依赖 main 已删符号，回退：
+
+| 文件 | 原因 |
+|---|---|
+| `lib/src/lib.rs` | 导出 `get_permissions` / `get_role_by_id` / `Permission` / `Role`，main IAM-2d 已删 |
+| `lib/tests/auth_test.rs` | 测的正是这批已删函数 |
+| `svc/search/src/openapi.rs` | 引用 `suggestions_handler`，main 已无此 handler |
+
+最终 22 个 + 1 个修复提交 `33f625cc83`（+1,328/−91），cherry-pick 到 main 基线并两次 rebase（远端持续前进），推送为 `bf09b5c28b`。
+
+内容构成：utoipa 注解补齐（pdm/wms/unified-core/analytics）、mail 与 integration health 端点、前端 cyan.700 对比度、迁移判读脚本、验收报告 §11~§20。
+
+### 21.4 两个新发现的 main 缺陷
+
+**① scm 编译不过（T144 遗漏）**
+
+```
+error[E0432]: unresolved import `super::return_stock_closure`
+  --> svc/scm/src/modules/purchase_anomaly_board.rs:25:12
+```
+
+`return_stock_closure.rs` 文件在 main 存在，但 `mod.rs` 漏了 `pub mod return_stock_closure;`。补一行后编译通过。**这意味着 T144 之后的 main HEAD 是编译不过的**，任何基于它的构建都会失败。
+
+**② mail `/health` 被桩表显式覆盖**
+
+`MAIL_STUB_GET: &[&str] = &["/health"]` 把 `/health` 列为桩，导致 `mail_health()` 虽然实现了、也写了 utoipa 注解，但从未被路由命中。生产实测返回：
+
+```
+{"success":true,"stubbed":true,"message":"communication endpoint pending upstream support","data":null}
+```
+
+修复 `638a9dbb45`：挂真实路由 + 清空桩表。复测 `{"service":"mail","status":"up"}` HTTP 200。
+
+这是「handler 写了、注解写了、路由挂错了」的第三种形态——比 20.8 记的「没挂路由」更隐蔽：状态码 200、success true，只有看 `stubbed` 字段才能发现。
+
+### 21.5 部署
+
+| 项 | 版本 | 耗时 | 结果 |
+|---|---|---|---|
+| b33 | `bf09b5c28b` | 12m01s | 健康 200 |
+| b34 | `638a9dbb45` | 6m58s | 健康 200 |
+| 前端 | `topems-638a9db-20261202` | rsync 34M | 首页 200，`index-BRO-S-hy.js` 生效 |
+
+验证：
+
+```
+GET /api/communication/mail/health   → {"service":"mail","status":"up"}
+GET /api/integration/health          → {"status":"up","service":"integration"}
+https://www.topmap.net/              → 200
+https://www.topmap.net/api/core/health → 200
+```
+
+备份：`bin/topems-server.bak-20261202-1250`、`-1306`。
+
+### 21.6 剩余
+
+1. 25 条 openapi 幻影（20.7 已定性，需改 utoipa 注解 + 重生成并集产物，单独一批）
+2. 850 处 `Json(error_value(...))` → `error_response`（iam 优先）
+3. `wip-backup-20261202` 与 `fix/web-follow-light-contrast` 两个分支的去留
+4. `apqp_risk_status.rs` 死文件是否永久弃用
