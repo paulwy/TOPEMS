@@ -479,56 +479,12 @@ pub(crate) async fn apply_receipt(
     }
 
     // 库存流水快照：movement_no 固定派生自入库单号，重复收货已被上面的守卫挡住。
-    // T59：取采购明细首行补物料名与单位，能按名称匹配到库存快照再补 item_code / item_id。
-    let mut item_name: Option<String> = None;
-    let mut unit: Option<String> = None;
-    let mut item_code: Option<String> = None;
-    let mut item_id: Option<uuid::Uuid> = None;
-
-    if let Some(po_id) = purchase_order_id {
-        let detail = sqlx::query(only_own_schema_query!(
-            "scm",
-            r#"
-            SELECT i.item_name, i.unit
-            FROM scm.purchase_order_items i
-            WHERE i.order_id = $1::uuid AND i.deleted_at IS NULL
-            ORDER BY i.line_no
-            LIMIT 1
-            "#
-        ))
-        .bind(po_id)
-        .fetch_optional(&mut *scope)
-        .await;
-
-        if let Ok(Some(row)) = detail {
-            item_name = row.try_get("item_name").ok();
-            unit = row.try_get("unit").ok();
-        }
-    }
-
-    if let Some(name) = item_name.clone() {
-        let matched = sqlx::query(only_own_schema_query!(
-            "scm",
-            r#"
-            SELECT s.item_code, s.item_id
-            FROM scm.wms_inventory_snapshots s
-            WHERE s.item_name = $1::text
-              AND s.tenant_id = $2::uuid
-              AND s.deleted_at IS NULL
-            ORDER BY s.snapshot_date DESC
-            LIMIT 1
-            "#
-        ))
-        .bind(&name)
-        .bind(tenant_bind)
-        .fetch_optional(&mut *scope)
-        .await;
-
-        if let Ok(Some(row)) = matched {
-            item_code = row.try_get("item_code").ok();
-            item_id = row.try_get::<uuid::Uuid, _>("item_id").ok();
-        }
-    }
+    let ItemFields {
+        name: item_name,
+        unit,
+        code: item_code,
+        id: item_id,
+    } = resolve_item_fields(scope, tenant_bind, purchase_order_id).await?;
 
     let movement_no = movement_number(&order_number);
     let movement = sqlx::query(only_own_schema_query!(
@@ -593,6 +549,82 @@ pub(crate) async fn apply_receipt(
         movement_no,
         purchase_order_completed,
     })
+}
+
+/// 入库流水要带的物料信息（T142 抽出来给对账补记复用）。
+///
+/// 采购明细首行给名称与单位；再按名称匹配库存快照补 `item_code` / `item_id`，
+/// 匹配不上就留空——收货流水不能因为没有 SKU 就不写。
+pub(crate) struct ItemFields {
+    pub name: Option<String>,
+    pub unit: Option<String>,
+    pub code: Option<String>,
+    pub id: Option<uuid::Uuid>,
+}
+
+pub(crate) async fn resolve_item_fields(
+    scope: &mut topems_shared_db::ScopedTxn<'_>,
+    tenant_bind: uuid::Uuid,
+    purchase_order_id: Option<uuid::Uuid>,
+) -> Result<ItemFields, (u16, String)> {
+    let mut fields = ItemFields {
+        name: None,
+        unit: None,
+        code: None,
+        id: None,
+    };
+
+    let Some(po_id) = purchase_order_id else {
+        return Ok(fields);
+    };
+
+    let detail = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT i.item_name, i.unit
+        FROM scm.purchase_order_items i
+        WHERE i.order_id = $1::uuid AND i.deleted_at IS NULL
+        ORDER BY i.line_no
+        LIMIT 1
+        "#
+    ))
+    .bind(po_id)
+    .fetch_optional(&mut *scope)
+    .await
+    .map_err(|e| (500, format!("查询采购明细失败: {e}")))?;
+
+    if let Some(row) = detail {
+        fields.name = row.try_get("item_name").ok();
+        fields.unit = row.try_get("unit").ok();
+    }
+
+    let Some(name) = fields.name.clone() else {
+        return Ok(fields);
+    };
+
+    let matched = sqlx::query(only_own_schema_query!(
+        "scm",
+        r#"
+        SELECT s.item_code, s.item_id
+        FROM scm.wms_inventory_snapshots s
+        WHERE s.item_name = $1::text
+          AND s.tenant_id = $2::uuid
+          AND s.deleted_at IS NULL
+        ORDER BY s.snapshot_date DESC
+        LIMIT 1
+        "#
+    ))
+    .bind(&name)
+    .bind(tenant_bind)
+    .fetch_optional(&mut *scope)
+    .await;
+
+    if let Ok(Some(row)) = matched {
+        fields.code = row.try_get("item_code").ok();
+        fields.id = row.try_get::<uuid::Uuid, _>("item_id").ok();
+    }
+
+    Ok(fields)
 }
 
 #[cfg(test)]

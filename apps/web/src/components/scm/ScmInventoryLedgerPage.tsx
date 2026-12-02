@@ -3,6 +3,7 @@ import { formatNumber } from '@/utils/format';
 import {
   Alert,
   Box,
+  Button,
   Chip,
   CircularProgress,
   MenuItem,
@@ -19,6 +20,8 @@ import {
   Typography,
 } from '@mui/material';
 import { useQuery } from '@tanstack/react-query';
+import { Scale } from 'lucide-react';
+import StockReconcileDialog from '@/components/scm/StockReconcileDialog';
 import { scmApi } from '@/api/scm';
 import type {
   InventoryMovementLine,
@@ -257,6 +260,7 @@ const MovementTable: React.FC<{ rows: InventoryMovementLine[] }> = ({ rows }) =>
  */
 export default function ScmInventoryLedgerPage() {
   const [tab, setTab] = useState(0);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
   const [movementType, setMovementType] = useState('');
   const [keyword, setKeyword] = useState('');
 
@@ -310,6 +314,20 @@ export default function ScmInventoryLedgerPage() {
       >
         {i18n.t('scm.inventory_ledger.k9')}
       </Typography>
+
+      <Stack
+        direction='row'
+        sx={{ justifyContent: 'flex-end', mb: 2 }}
+      >
+        <Button
+          size='small'
+          variant='outlined'
+          startIcon={<Scale size={16} />}
+          onClick={() => setReconcileOpen(true)}
+        >
+          {i18n.t('scm.stock_reconcile.k0')}
+        </Button>
+      </Stack>
 
       {overviewQuery.isError ? (
         <Alert
@@ -397,6 +415,16 @@ export default function ScmInventoryLedgerPage() {
           </Box>
         )}
       </Paper>
+      <StockReconcileDialog
+        open={reconcileOpen}
+        onClose={() => setReconcileOpen(false)}
+        onChanged={() => {
+          void overviewQuery.refetch();
+          void stockQuery.refetch();
+          void movementsQuery.refetch();
+        }}
+      />
+
     </Box>
   );
 }

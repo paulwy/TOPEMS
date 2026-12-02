@@ -90,6 +90,7 @@ pub mod scm_plugin;
 pub mod settings;
 pub mod settings_policy;
 pub mod sourcing_rules;
+pub mod stock_reconcile;
 pub mod supplier;
 pub mod supplier_admission;
 pub mod supplier_admission_approval_status;
@@ -192,6 +193,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(order_approval::create_routes())
         .merge(inbound_transfer::create_routes())
         .merge(receipt_board::create_routes())
+        .merge(stock_reconcile::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())

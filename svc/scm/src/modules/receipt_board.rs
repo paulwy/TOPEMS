@@ -611,7 +611,7 @@ async fn receive_one(
 }
 
 /// 带租户 GUC 的独立短事务（不经请求事务中间件），复用 data_sync 的同一口径。
-async fn begin_tenant_txn(
+pub(crate) async fn begin_tenant_txn(
     state: &ApiState,
     tenant_bind: Uuid,
 ) -> Result<sqlx::Transaction<'static, sqlx::Postgres>, sqlx::Error> {
