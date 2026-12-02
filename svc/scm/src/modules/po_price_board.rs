@@ -317,7 +317,21 @@ pub(crate) async fn load_rows(
     Ok(out)
 }
 
-async fn price_board(
+#[utoipa::path(
+    get,
+    path = "/api/scm/purchase-orders/price-board",
+    tag = "SCM/purchase-order",
+    params(
+        ("only" = Option<String>, Query, description = "risk|all，默认 all"),
+        ("days" = Option<i32>, Query, description = "历史窗口天数，默认 180")
+    ),
+    responses(
+        (status = 200, description = "采购价差看板"),
+        (status = 500, description = "服务内部错误")
+    ),
+    security(("BearerAuth" = ["scm:purchase-order:read"]))
+)]
+pub async fn price_board(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -409,14 +423,14 @@ async fn price_board(
     )
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviseItem {
     pub item_id: String,
     pub unit_price: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviseRequest {
     #[serde(default)]
@@ -716,7 +730,19 @@ async fn revise_one(
     }
 }
 
-async fn revise_batch(
+#[utoipa::path(
+    post,
+    path = "/api/scm/purchase-orders/price-revise",
+    tag = "SCM/purchase-order",
+    request_body = ReviseRequest,
+    responses(
+        (status = 200, description = "批量改价结果（dryRun 时仅预演）"),
+        (status = 400, description = "入参不合法"),
+        (status = 500, description = "服务内部错误")
+    ),
+    security(("BearerAuth" = ["scm:purchase-order:write"]))
+)]
+pub async fn revise_batch(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Json(req): Json<ReviseRequest>,

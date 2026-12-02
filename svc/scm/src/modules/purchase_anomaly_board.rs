@@ -419,7 +419,21 @@ fn settlement_items(
     (total, total - unsettled, unsettled, items)
 }
 
-async fn overview(
+#[utoipa::path(
+    get,
+    path = "/api/scm/purchase-anomalies/overview",
+    tag = "SCM/purchase-anomaly",
+    params(
+        ("days" = Option<i32>, Query, description = "统计窗口天数，默认 90"),
+        ("limit" = Option<usize>, Query, description = "每类最多返回条数，默认 6")
+    ),
+    responses(
+        (status = 200, description = "采购异常总览（六类体检收成一屏）"),
+        (status = 500, description = "服务内部错误")
+    ),
+    security(("BearerAuth" = ["scm:purchase-order:read"]))
+)]
+pub async fn overview(
     State(state): State<ApiState>,
     Extension(claims): Extension<Claims>,
     Extension(txn_arc): Extension<RlsTxnCell>,

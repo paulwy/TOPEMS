@@ -110,6 +110,10 @@ pub struct SupplierDeliveryAppointment {
         crate::modules::purchase_order::delete_order,
         crate::modules::purchase_order::approve_order,
         crate::modules::purchase_order::reject_order,
+        // T144 采购异常总览 + 价差看板/批量改价
+        crate::modules::purchase_anomaly_board::overview,
+        crate::modules::po_price_board::price_board,
+        crate::modules::po_price_board::revise_batch,
         // Purchase Contracts
         crate::modules::purchase_contract::list_contracts,
         crate::modules::purchase_contract::create_contract,
