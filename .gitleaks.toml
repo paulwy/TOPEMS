@@ -94,6 +94,8 @@ paths = [
 regexes = [
   '''test-jwt-secret-key-for-testing-only-32chars''',
   '''e2e-jwt-secret-key-for-testing-only-32chars''',
+  # 单测 HMAC 占位桩串（ws.rs 签名往返等测试，非真实密钥）
+  '''test-secret-0123456789abcdef''',
   # IM WS 签名往返单测的本地占位 HMAC secret（测试桩，非真实密钥）
   '''e2e-preserve-order-secret''',
   '''topems_e2e_secret''',
