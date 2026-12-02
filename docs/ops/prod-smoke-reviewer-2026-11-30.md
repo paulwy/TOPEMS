@@ -1604,3 +1604,113 @@ spec-superset-check.mjs     → OK（无回退）
 1. `/api/plugins/{plugin_code}/{install,uninstall,enable,disable}` —— 四个 handler 写完了但没接线。要么补 `.route()`（功能变更，需确认 handler 可用性/权限/测试），要么从 spec 与 `plugin-registry/openapi.rs` 里删掉（承认未实现）。目前 spec 里留着 = 文档说谎。
 2. `GET /api/communication/notification/push-config/channels/{id}` —— 源码有 handler 但路由只挂了 PUT/DELETE，GET 是否要补。
 3. 探测脚本的 401 盲区 —— 建议加认证轮次，否则每次都会产出几十条假 undeclared。
+
+---
+
+## 26. 三项待决落地：plugins 接线 / push-config GET / 探测认证轮次（12-02 17:49 部署）
+
+§25.6 列的三项待决，用户拍板「1、接线上是功能变更；2、补；3、直接做」。三项已全部落地并上线。
+
+### 26.1 改动
+
+| # | 改动 | 文件 | 性质 |
+| --- | --- | --- | --- |
+| 1 | `simple_api::{install,uninstall,enable,disable}_plugin_simple` 挂进 `tenant_write` 分组 | `svc/plugin-registry/src/modules/plugin/mod.rs` | 功能变更（新增对外入口） |
+| 2 | `GET /notification/push-config/channels/{id}` 挂真 handler（此前只有 PUT/DELETE 桩） | `svc/server/src/modules/communication_real_module.rs` | 补路由 |
+| 3 | 探测脚本加认证复探（401/403 时带 token 重探） | `scripts/ci/check-openapi-routes-runtime.cjs` | 工具修复 |
+
+第 1 项的路径写法要点：crate 内路由表一律写死字面量，末尾统一 `nest(prefix, all)` 一次。因此要得到 spec 声明的 `/api/plugins/{plugin_code}/install`，路由必须写成 `/plugins/{plugin_code}/install`（不带 `plugin/` 段），由 `create_routes()` 的 `nest("/api", …)` 拼出正确全路径。
+
+### 26.2 部署与实测
+
+```
+commit  cd8208ec00
+b37     cargo build --release -p topems-server   7m20s
+二进制  327,215,968 B（b36 327,082,384 → +133,584）
+备份    bin/topems-server.bak-20261202-1749
+重启    17:49，/api/core/health → 200
+```
+
+生产本机直连（127.0.0.1:8099）与公网双验证：
+
+```
+/api/plugins/abc/install    404 → 401  allow=POST      ← 此前整条路径不存在
+/api/plugins/abc/uninstall  404 → 401  allow=POST
+/api/plugins/abc/enable     404 → 401  allow=POST
+/api/plugins/abc/disable    404 → 401  allow=POST
+/api/communication/notification/push-config/channels/{id}
+                            401  allow=delete,put → GET,HEAD,PUT,DELETE
+```
+
+带 token 跑业务分支，确认 handler 真的在跑（不是 401/405 假活）：
+
+```
+POST /api/plugins/abc/install  → 200 {"success":false,"message":"Plugin not found"}
+POST /api/plugins/abc/enable   → 200 {"success":false,"message":"Plugin not installed"}
+GET  .../push-config/channels/{uuid} → 404 {"message":"渠道不存在"}
+```
+
+三条都走到了 SQL 层并返回业务语义（install 查 `iam.plugins` 未命中、enable 判定未安装、channel 查库无记录），说明接线是真的。
+
+补一条事实：`GET /api/plugin/marketplace/list` 返回 `total: 0` —— 生产 `iam.plugins` 是空表，所以「装一个真插件再卸掉」的端到端验证做不了，只能验证到「handler 执行 + 业务分支正确」。
+
+### 26.3 探测口径纠偏后的真实结果
+
+带认证跑全量 3789 path（16 并发，10s 超时）：
+
+```
+path 3789 个；整条路径未注册 2 个；方法缺失 1 个；
+未文档化 44 个；探测失败 3 个；认证复探 3544 个
+```
+
+**认证复探 3544 个**是关键数字：匿名 OPTIONS 有 93.5% 的路径直接 401（全局鉴权前置），根本不返回 `Allow`。这解释了 §25.3 那 49 条「undeclared」和 coverage 的 8 条假阳性 —— 它们从来不是文档缺口，是探测方法缺陷。
+
+幻影从 8 条降到 3 条：
+
+| 端点 | 实测 | 定性 |
+| --- | --- | --- |
+| `/api/plugins/{plugin_code}/{install,uninstall,enable,disable}` | 401 + allow=POST | **已修复**（本轮接线） |
+| `GET .../push-config/channels/{id}` | allow 含 GET | **已修复** |
+| `/api/internal/ehs/{alerts,hazards}/integration` | 404 无 allow | 设计如此（nginx `^~ /api/internal/` 屏蔽） |
+| `POST /api/erp/consolidation/reports/generate-report` | 405，allow=GET/HEAD/DELETE | **真幻影**，见 26.5 |
+
+`errors 3` 是 `/api/ai/*` 与 `/api/bi/dashboard/*` 的超时（10s 内未返回），与契约无关。
+
+### 26.4 抽取器两处口径错误
+
+本轮改动让抽取器暴露了两个积压问题，一并修掉：
+
+1. **plugin-registry 前缀错**：映射表写的是 `/api/plugins`，但 crate 内路径本身就是 `/plugin/...`，拼出来是 `/api/plugins/plugin/marketplace` 这种线上不存在的双重前缀。历史基线把这些假路径全吸收了，等于 plugin 域 62 条路由一直没被真正校验。改为 `/api`，并对 crate 内的 `/health`、`/metrics`、`/` 返回空（独立进程内部路由，BFF 不挂）。
+2. **communication 的 nest 盲区**：`/push-config/*` 在 real_module 里是 `nest("/notification", …)` 挂的，静态抽取看不到，会记成 `/api/push-config/*`。加了一条 server crate 的路径修正，映射到 `/api/communication/notification/*`。
+
+修完后 plugin 域 62 条全部落在真实路径上，其中 12 条是 spec 真缺口（见 26.5）。基线随之重建：
+
+```
+修复前  missing 1016 / extra 1233 / 合计 2249
+修复后  missing  967 / extra 1183 / 合计 2150   （少 99 条，都是被假路径撑出来的噪声）
+```
+
+### 26.5 新发现（本轮未处理）
+
+| 项 | 事实 | 建议 |
+| --- | --- | --- |
+| `POST /api/erp/consolidation/reports/generate-report` | spec 声明 POST（响应写 501「功能未接入」），源码只有 `#[utoipa::path]` 无 `.route()`；且该路径被 `/reports/{id}` 的 GET/DELETE 抢先匹配，所以 Allow 是 GET/HEAD/DELETE | 二选一：补一个返回 501 的占位 handler，或从 spec 删掉这条 |
+| plugin 域 12 条未文档化 | `/api/plugin/marketplace{,/list,/categories}`、`GET /api/plugin/plugins/{code}`、`/api/plugin/tenant/{id}/plugins`、`/api/plugins/my`、`/api/plugins/internal/marker`、`POST /api/plugin/plugins/{code}/{install,uninstall,enable,disable}`、`POST /api/plugin/tenant/{id}/plugins/{code}/install` 都在跑，spec 一条没写 | plugin 域的 utoipa 注解覆盖近乎为零，需单独补一轮 |
+| 两套 install 入口并存 | `/api/plugin/plugins/{code}/install`（`tenant_plugins::install_plugin`，runtime 分组）与 `/api/plugins/{code}/install`（`simple_api::install_plugin_simple`）语义重叠，前者还不在 spec 里 | 收敛到一套，把另一套标 deprecated 或删除 |
+| 44 条未文档化（提示级） | 集中在 rd 9、erp 5、hrm 5、mobile 5、lims 4；绝大多数是「实现有写方法、spec 只声明了读」 | 方向安全（实现比文档多），补注解即可 |
+
+### 26.6 门禁
+
+```
+spec-floor-check.mjs        → OK（3789 paths / 5146 operations）
+check-openapi-coverage.cjs  → PASS（missing 967 / extra 1183，新出现漂移 0）
+spec-superset-check.mjs     → OK（新增 0 / 丢失 0）
+```
+
+### 26.7 交付
+
+| 项 | 值 |
+| --- | --- |
+| 代码提交 | `cd8208ec00`（三文件 +73/−10） |
+| 工具提交 | 抽取器前缀修正 + 基线重建（本次一并提交） |
+| 部署 | b37，17:49 上线，health 200 |

@@ -46,7 +46,10 @@ CRATE_PREFIX: dict[str, str] = {
     "mobile": "/api/mobile",
     "monitor": "/api/monitor",
     "pdm": "/api/pdm",
-    "plugin-registry": "/api/plugins",
+    # plugin-registry：crate 内路由一律写死 `/plugin/...` 或 `/plugins/...`，
+    # BFF 用 create_routes_with_prefix("/api") 统一 nest → 实际是 /api/plugin/* 与 /api/plugins/*。
+    # 旧口径写成 /api/plugins 会把每条路径拼成 /api/plugins/plugin/...（双重前缀，线上不存在）。
+    "plugin-registry": "/api",
     "pm": "/api/pm",
     "portal": "/api/portal",
     "qms": "/api/qms",
@@ -114,6 +117,16 @@ def compute_full_path(path: str, crate: str) -> str:
     prefix = CRATE_PREFIX.get(crate, "")
     if not prefix:
         return path
+    # plugin-registry 同时带独立进程的内部路由（/health、/metrics、/），BFF 并不挂载，
+    # 只保留真正对外暴露的 /plugin/* 与 /plugins/*。
+    if crate == "plugin-registry" and not (
+        path.startswith("/plugin/") or path.startswith("/plugins/")
+    ):
+        return ""
+    # server crate 里 communication 子路由是在 real_module 内 nest("/notification", …) 挂的，
+    # 静态抽取看不到这层 nest，会把 /push-config/* 记成 /api/push-config/*（线上不存在）。
+    if crate == "server" and path.startswith("/push-config"):
+        return "/api/communication/notification" + path
     # 拼接：prefix + path（注意 path 以 / 开头）
     return prefix.rstrip("/") + path
 
@@ -189,8 +202,10 @@ def extract_from_file(filepath: str, repo_root: str) -> list[dict]:
         # 链式方法：.route("/x", get(a).post(b).put(c).delete(d))
         # ROUTE_RE 只匹配到第一个方法调用；其后紧跟的 `.<verb>(...)` 属于同一路由，
         # 必须逐个补抽，否则这些方法在 live 集合里凭空消失（openapi 侧会被判“文档多出”）。
+        full_path = compute_full_path(path, crate)
+        if not full_path:
+            continue
         for method, handler in _iter_route_methods(m, content):
-            full_path = compute_full_path(path, crate)
             rel_file = os.path.relpath(filepath, repo_root)
 
             results.append({
