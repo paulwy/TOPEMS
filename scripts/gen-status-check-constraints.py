@@ -94,6 +94,21 @@ def load_unimplemented():
         return set(json.load(fh).get('untouched', []))
 
 
+# 结果语义表：status 存的是"操作结果"，不是业务状态机。
+# 这类表不许借用同 schema 邻居的业务状态词表——audit_logs 写 success/error/not_found，
+# 借用 active/approved/... 会把合法写入挡在门外（2026-12-02 dev 对齐时
+# wms/scm/mes/srm.audit_logs 就是这么被 borrowed 坑到的）。
+RESULT_SEMANTIC_SUFFIXES = (
+    'audit_logs', 'usage_logs', 'sync_records', 'sync_record_details',
+    'sync_logs', 'import_records', 'delivery_logs',
+)
+RESULT_VOCAB = ('success', 'failed', 'error', 'pending', 'unknown', 'not_found')
+
+
+def is_result_semantic(table: str) -> bool:
+    return any(table == s or table.endswith('_' + s) for s in RESULT_SEMANTIC_SUFFIXES)
+
+
 def classify(uncovered, constraints, probed):
     vocab: dict[tuple[str, str], set[str]] = defaultdict(set)
     for c in constraints:
@@ -116,10 +131,12 @@ def classify(uncovered, constraints, probed):
             buckets['unimplemented'].append(u)
             continue
         v = vocab.get((u['schema'], u['column']), set())
-        if rows > 0 and vals and v and vals <= v:
-            buckets['ready'].append({**u, 'values': sorted(v)})
-        elif rows == 0 and v:
-            buckets['borrowed'].append({**u, 'values': sorted(v)})
+        # 结果语义表用固定结果集，不参与 borrowed 借用
+        allowed = set(RESULT_VOCAB) if is_result_semantic(u['table']) else v
+        if rows > 0 and vals and allowed and vals <= allowed:
+            buckets['ready'].append({**u, 'values': sorted(allowed)})
+        elif rows == 0 and allowed:
+            buckets['borrowed'].append({**u, 'values': sorted(allowed)})
         elif rows > 0 and vals:
             buckets['data_only'].append({**u, 'values': sorted(vals)})
         else:

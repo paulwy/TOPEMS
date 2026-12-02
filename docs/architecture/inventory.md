@@ -1,6 +1,6 @@
 # TOPEMS Module Inventory
 
-> **Auto-generated**: 2026-12-01（勿手改，重跑 `node scripts/generate-inventory.mjs`）
+> **Auto-generated**: 2026-12-02（勿手改，重跑 `node scripts/generate-inventory.mjs`）
 > **Generator**: `scripts/generate-inventory.mjs`
 > **Backend services**: 29 | **Frontend modules**: 35
 
@@ -12,10 +12,10 @@
 |------|------|
 | 后端服务（`svc/`） | 29 |
 | 前端业务模块（`module-configs/`） | 35 |
-| 前端路由 / 导航项 | 1068 / 461 |
-| 数据库迁移 active / drills / retired | 983 / 23 / 18 |
-| 后端 Rust 源文件 | 1683 |
-| docs Markdown / 一级目录 | 1233 / 24 |
+| 前端路由 / 导航项 | 1072 / 463 |
+| 数据库迁移 active / drills / retired | 994 / 23 / 18 |
+| 后端 Rust 源文件 | 1694 |
+| docs Markdown / 一级目录 | 1236 / 24 |
 
 ---
 
@@ -37,14 +37,14 @@
 | 12 | master-data | topems-master-data | 8090 | 32 |
 | 13 | mes | topems-mes | 8030 | 94 |
 | 14 | mobile | topems-mobile | 8070 | 50 |
-| 15 | monitor | topems-monitor | 8095 | 15 |
+| 15 | monitor | topems-monitor | 8095 | 16 |
 | 16 | pdm | topems-pdm | 8031 | 30 |
 | 17 | plugin-registry | topems-plugin-registry | 8096 | 18 |
 | 18 | pm | topems-pm | 8023 | 69 |
 | 19 | portal | topems-portal | 8063 | 68 |
 | 20 | qms | topems-qms | 8050 | 45 |
 | 21 | rd | topems-rd | 8053 | 45 |
-| 22 | scm | topems-scm | 8040 | 141 |
+| 22 | scm | topems-scm | 8040 | 151 |
 | 23 | search | topems-search | 8082 | 9 |
 | 24 | server | topems-server | 8099（services.yaml） | 40 |
 | 25 | srm | topems-srm | 8042 | 47 |
@@ -53,7 +53,7 @@
 | 28 | unified-core | topems-unified-core | 8000 | 159 |
 | 29 | wms | topems-wms | 8041 | 80 |
 
-**Totals**: 29 services · 983 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1683 Rust source files
+**Totals**: 29 services · 994 active migrations（全库集中，见 `database/migrations`；另有 23 个 drill、18 个 retired 于独立目录） · 1694 Rust source files
 
 ---
 
@@ -81,7 +81,7 @@
 | 18 | master | master | 28 | 13 | 1 |
 | 19 | mes | mes | 82 | 39 | 1 |
 | 20 | mobile | mobile | 28 | 12 | 1 |
-| 21 | monitor | monitor | 16 | 7 | 1 |
+| 21 | monitor | monitor | 18 | 8 | 1 |
 | 22 | notification | notification | 14 | 5 | 1 |
 | 23 | oa | oa | 12 | 5 | 1 |
 | 24 | pdm | pdm | 44 | 21 | 1 |
@@ -90,14 +90,14 @@
 | 27 | qms | qms | 49 | 19 | 1 |
 | 28 | rd | rd | 42 | 17 | 1 |
 | 29 | report | report | 20 | 9 | 1 |
-| 30 | scm | scm | 56 | 27 | 1 |
+| 30 | scm | scm | 58 | 28 | 1 |
 | 31 | srm | srm | 32 | 14 | 1 |
 | 32 | ticket | ticket | 6 | 2 | 1 |
 | 33 | tms | tms | 32 | 12 | 1 |
 | 34 | wms | wms | 62 | 26 | 1 |
 | 35 | workflow | workflow | 26 | 11 | 1 |
 
-**Totals**: 35 modules · 1068 routes · 461 navItems · 36 TS/TSX files
+**Totals**: 35 modules · 1072 routes · 463 navItems · 36 TS/TSX files
 
 ---
 

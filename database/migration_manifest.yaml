@@ -1229,6 +1229,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000900"
+    file: "database/migrations/20261202000900_status_check_value_set_corrections.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "按代码权威词表重建 7 个 status CHECK：ehs.safety_hazards、crm.crm_master_data_refs、mes.production_orders，以及 wms/scm/mes/srm.audit_logs；ehs 历史 active 归一为 reported"
+    destructive_scan: "含 UPDATE（仅 ehs.safety_hazards WHERE status='active' 归一，幂等）与 DROP CONSTRAINT IF EXISTS + ADD CONSTRAINT；无 DELETE/TRUNCATE/DROP TABLE"
+    note: "2026-12-02 新增：修 20261202000007 的 borrowed 策略语义错误。safety_hazards 原约束（active/archived/completed/draft/failed/inactive/ongoing/pending/suspected）与代码 DB_VALUES（reported/pending_approval/rectifying/pending_verification/verified/closed/rejected/resolved）完全不相交，创建默认 reported 会被拒；production_orders 缺 closed/planned 且含代码不存在的 running/scheduled/transferred；crm_master_data_refs 缺 deleted；4 张 audit_logs 被套业务状态集而实际写 success/error/not_found。生成器 scripts/gen-status-check-constraints.py 已同步修复：结果语义表（audit_logs/usage_logs/sync_records 等）固定使用 success/failed/error/pending/unknown/not_found，不再参与 borrowed。dev 已两次执行验证幂等"
   - version: "20261202000800"
     file: "database/migrations/20261202000800_crm_menu_permission_alias_reenforce.sql"
     status: applied

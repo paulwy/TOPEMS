@@ -1,6 +1,6 @@
 # 模块 ↔ 服务 ↔ API 前缀 ↔ 主表 映射（自动生成，勿手改）
 # 生成器：scripts/generate-module-service-map.mjs --write
-# 生成日期：2026-12-01
+# 生成日期：2026-12-02
 # 说明：模块→服务 由「组件实际 import 的 @/api 目录 → 客户端 → /api 前缀」推导；
 #       服务→schema 取 scripts/schema_boundary.json；表数取迁移里的 CREATE TABLE 计数。
 version: 1
@@ -12,168 +12,168 @@ services:
     service_dir: ai
     schemas: [ai, ai_service, public, shared]
     api_prefixes: [/api/ai]
-    table_count: 235
+    table_count: 236
   - name: bi
     group: analytics
     port: 8060
     service_dir: analytics
     schemas: [bi, public, iam]
     api_prefixes: [/api/bi]
-    table_count: 269
+    table_count: 270
   - name: communication
     group: extension
     port: 8084
     service_dir: communication
     schemas: [communication, public, iam]
     api_prefixes: [/api/communication/im, /api/communication/mail, /api/communication/notification]
-    table_count: 260
+    table_count: 261
   - name: crm
     group: collaboration
     port: 8029
     service_dir: crm
     schemas: [crm, public, shared]
     api_prefixes: [/api/crm]
-    table_count: 247
+    table_count: 248
   - name: ehs
     group: quality-rd
     port: 8052
     service_dir: ehs
     schemas: [public, ehs]
     api_prefixes: [/api/ehs]
-    table_count: 284
+    table_count: 285
   - name: erp
     group: erp
     port: 8010
     service_dir: erp
     schemas: [erp, public, crm, finance, hrm, master_data]
     api_prefixes: [/api/erp]
-    table_count: 510
+    table_count: 511
   - name: finance
     group: erp
     port: 8011
     service_dir: finance
     schemas: [finance, public, erp, hrm]
     api_prefixes: [/api/finance]
-    table_count: 394
+    table_count: 395
   - name: gis
     group: infrastructure
     port: 8071
     service_dir: gis
     schemas: [gis, public]
     api_prefixes: [/api/gis]
-    table_count: 244
+    table_count: 245
   - name: hrm
     group: collaboration
     port: 8020
     service_dir: hrm
     schemas: [hrm, public, shared, mobile, iam]
     api_prefixes: [/api/hrm]
-    table_count: 310
+    table_count: 311
   - name: iam
     group: core
     port: 8000
     service_dir: unified-core
     schemas: [public, hrm]
     api_prefixes: [/api/core/iam]
-    table_count: 251
+    table_count: 252
   - name: integration
     group: infrastructure
     port: 8072
     service_dir: integration
     schemas: [integration, public]
     api_prefixes: [/api/integration]
-    table_count: 237
+    table_count: 238
   - name: lims
     group: quality-rd
     port: 8051
     service_dir: lims
     schemas: [lims, public]
     api_prefixes: [/api/lims]
-    table_count: 270
+    table_count: 271
   - name: master-data
     group: master-data
     port: 8090
     service_dir: master-data
     schemas: [master_data, public, scm, srm]
     api_prefixes: [/api/master-data]
-    table_count: 397
+    table_count: 398
   - name: mes
     group: manufacturing
     port: 8030
     service_dir: mes
     schemas: [mes, public, erp]
     api_prefixes: [/api/mes]
-    table_count: 330
+    table_count: 331
   - name: mobile
     group: infrastructure
     port: 8070
     service_dir: mobile
     schemas: [mobile, public, iam]
     api_prefixes: [/api/mobile]
-    table_count: 282
+    table_count: 283
   - name: monitor
     group: infrastructure
     port: 8095
     service_dir: monitor
     schemas: [public]
     api_prefixes: [/api/monitor]
-    table_count: 224
+    table_count: 225
   - name: pdm
     group: manufacturing
     port: 8031
     service_dir: pdm
     schemas: [pdm, public]
     api_prefixes: [/api/pdm]
-    table_count: 245
+    table_count: 246
   - name: plugin-registry
     group: infrastructure
     port: 8096
     service_dir: plugin-registry
     schemas: [core, public, iam]
     api_prefixes: [/api/plugin]
-    table_count: 265
+    table_count: 266
   - name: pm
     group: collaboration
     port: 8023
     service_dir: pm
     schemas: [pm, public, shared]
     api_prefixes: [/api/pm]
-    table_count: 247
+    table_count: 248
   - name: portal
     group: analytics
     port: 8063
     service_dir: portal
     schemas: [portal, public]
     api_prefixes: [/api/portal]
-    table_count: 338
+    table_count: 339
   - name: qms
     group: quality-rd
     port: 8050
     service_dir: qms
     schemas: [qms, public]
     api_prefixes: [/api/qms]
-    table_count: 258
+    table_count: 259
   - name: rd
     group: quality-rd
     port: 8053
     service_dir: rd
     schemas: [rs, public]
     api_prefixes: [/api/rd]
-    table_count: 244
+    table_count: 245
   - name: scm
     group: supply-chain
     port: 8040
     service_dir: scm
     schemas: [scm, public, shared, master_data, wms, erp]
     api_prefixes: [/api/scm]
-    table_count: 463
+    table_count: 464
   - name: search
     group: extension
     port: 8082
     service_dir: search
     schemas: [public, iam]
     api_prefixes: [/api/search]
-    table_count: 249
+    table_count: 250
   - name: server
     group: extension
     port: 8099
@@ -187,35 +187,35 @@ services:
     service_dir: srm
     schemas: [srm, public, shared, master_data]
     api_prefixes: [/api/srm]
-    table_count: 340
+    table_count: 341
   - name: ticket
     group: extension
     port: 8086
     service_dir: ticket
     schemas: [ticket, public]
     api_prefixes: [/api/ticket]
-    table_count: 232
+    table_count: 233
   - name: tms
     group: logistics
     port: 8073
     service_dir: tms
     schemas: [tms, public, shared]
     api_prefixes: [/api/tms]
-    table_count: 232
+    table_count: 233
   - name: unified-core
     group: core
     port: 8000
     service_dir: unified-core
     schemas: [public, hrm]
     api_prefixes: [/api/core]
-    table_count: 251
+    table_count: 252
   - name: wms
     group: supply-chain
     port: 8041
     service_dir: wms
     schemas: [wms, public, shared]
     api_prefixes: [/api/wms]
-    table_count: 259
+    table_count: 260
 
 modules:
   - name: admin
@@ -226,7 +226,7 @@ modules:
     services: [crm, erp, finance, lims, monitor, rd, unified-core]
     schemas: [crm, erp, finance, hrm, lims, master_data, public, rs, shared]
     primary_tables: [crm.audit_logs, crm.customers, erp.audit_logs, erp.bank_accounts, erp.customers, erp.materials, erp.vouchers, finance.accounting_subjects, finance.expenses, finance.payables]
-    unmatched_resources: [alerts, analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, budgets, bugs, builds, business-metrics, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, expense-approvals, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
+    unmatched_resources: [analytes, approval-configs, audit-v52, aux-accounts, balance-sheet, barcodes, batch-trace, budgets, bugs, builds, business-metrics, cash-flow, collection-tasks, collections, compliance-v51, counterparty, currencies, deploys, entities, erp-plugin, expense-approvals, forecasting, hr, income-statement, instrument-data, ledger, lifecycle-stages, marketplace, master-data, master-data-refs, mdm-v49, members, method-categories, method-validations, migrations, milestones, navigation-config, parse-rules, payment-records, payments, period, periods, phases, plugins, print-config, production-orders, pt-corrective-actions, pt-evaluations, pt-plans, pt-results, pt-samples, receivables, records, rfid-tags, rules, sagas, sales-collections, slos, suppression, sync, sync-records, system, tasks, templates, test-methods, tests, thresholds, trial-balance, u8-import, uncertainty, uncertainty-components, uncertainty-projects, uncertainty-sources, voucher-generation-rules, voucher-templates]
   - name: ai
     route_prefix: /ai
     api_dirs: [ai]
@@ -405,8 +405,8 @@ modules:
     api_prefixes: [/api/monitor]
     services: [monitor]
     schemas: [public]
-    primary_tables: [public.reports]
-    unmatched_resources: [alerts, business-metrics, performance, plugins, rules, slos, suppression, templates, thresholds]
+    primary_tables: [public.alerts, public.reports]
+    unmatched_resources: [business-metrics, performance, plugins, rules, slos, suppression, templates, thresholds]
   - name: notification
     route_prefix: /notification
     api_dirs: [notification]
@@ -487,7 +487,7 @@ modules:
     services: [scm]
     schemas: [erp, master_data, public, scm, shared, wms]
     primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: srm
     route_prefix: /srm
     api_dirs: [master-data, srm]
@@ -522,8 +522,8 @@ modules:
     api_prefixes: [/api/scm, /api/wms]
     services: [scm, wms]
     schemas: [erp, master_data, public, scm, shared, wms]
-    primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records, scm.mrp_plans]
-    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
+    primary_tables: [erp.audit_logs, erp.purchase_orders, erp.suppliers, master_data.schema_registry, public.alerts, public.schema_registry, scm.audit_logs, scm.incoming_inspections, scm.incoming_notices, scm.inspection_records]
+    unmatched_resources: [allocation-batches, comparisons, delivery, delivery-appointments, discrepancies, evaluations, freeze-dispositions, inquiries, kg-v53, lineage-v52, mdm-v54, mdm-v55, mdm-v56, mdm-v57, mdm-v58, mdm-v59, mdm-v66, price-anomalies, purchase-anomalies, quality-loss, quality-v51, quotes, return-followups, smart-replenishment, sourcing, supplier-categories, supplier-eval, supplier-materials, supplier-onboarding, supplier-quality-alerts, supplier-quota]
   - name: workflow
     route_prefix: /workflow
     api_dirs: [workflow]
