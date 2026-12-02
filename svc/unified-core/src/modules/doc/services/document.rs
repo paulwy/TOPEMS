@@ -504,11 +504,59 @@ impl DocumentService {
                     "user_id": uid,
                     "user_name": name,
                     "role": role,
+                    // 前端 Collaborator 契约用 permission（view/comment/edit），
+                    // 表列叫 role。同一值双写，避免前端读 undefined。
+                    "permission": role,
                     "created_at": created_at,
                     "updated_at": updated_at,
                 })
             }),
         )
+    }
+
+    /// 协作者列表。
+    ///
+    /// 此前这个位置是 stub，永远返回空数组 —— 而同一张表的
+    /// `upsert_collaborator`（PUT）是真写。于是「加进去的协作者读不出来」，
+    /// 写和读对不上，前端只能看到空列表。
+    pub async fn list_collaborators(
+        &self,
+        tenant_id: Uuid,
+        document_id: Uuid,
+    ) -> Result<Vec<serde_json::Value>> {
+        let mut tx = self.tenant_txn(Some(tenant_id)).await?;
+        let rows: Vec<(Uuid, Uuid, Uuid, Option<String>, String, DateTime<Utc>, DateTime<Utc>)> =
+            sqlx::query_as(
+                r#"
+                SELECT c.id, c.document_id, c.user_id, c.user_name, c.role,
+                       c.created_at, c.updated_at
+                  FROM public.core_doc_document_collaborators c
+                  JOIN public.core_doc_documents d
+                    ON d.id = c.document_id AND d.deleted_at IS NULL
+                 WHERE c.document_id = $1
+                   AND c.deleted_at IS NULL
+                 ORDER BY c.created_at ASC
+                "#,
+            )
+            .bind(document_id)
+            .fetch_all(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(rows
+            .into_iter()
+            .map(|(id, doc, uid, name, role, created_at, updated_at)| {
+                serde_json::json!({
+                    "id": id,
+                    "document_id": doc,
+                    "user_id": uid,
+                    "user_name": name,
+                    "role": role,
+                    "permission": role,
+                    "created_at": created_at,
+                    "updated_at": updated_at,
+                })
+            })
+            .collect())
     }
 
     /// 新增评论（支持一层回复：parent_id 指向同文档的另一条评论）。

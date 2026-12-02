@@ -47,7 +47,7 @@ FAIL=0
 
 run_probe() {
   python3 - "$REPO" "$BASE" "$TOKEN" "$CURL_TIMEOUT" "$1" <<'PYEOF'
-import re, pathlib, sys, urllib.request, urllib.error, json
+import os, re, pathlib, sys, urllib.request, urllib.error, json
 repo, base, token, timeout, domain = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]), sys.argv[5]
 def concrete(p):
     """把 utoipa 路径模板里的 `{param}` 换成合法占位值再发请求。
@@ -125,15 +125,63 @@ def is_bad(c):
 skip = {'master-data','analytics','ai','plugin-registry','unified-core','server'}
 d = pathlib.Path(repo) / 'svc' / domain
 ps = set()
+body_shape = {}
+
+def _method_before(text, pos):
+    """utoipa 块里 method 写在 path 之前，取最近的那个。"""
+    head = text[max(0, pos - 400):pos]
+    ms = re.findall(r'\b(get|post|put|delete|patch)\s*,', head)
+    return ms[-1] if ms else ''
+
+def _shape(text, pos):
+    """判断该 path 对应的 handler 是否要求请求体。
+
+    写探针此前对每条 GET 成功的路径一律发空 body POST，并把 2xx 记成
+    WARN「空 body 可写」。实测 5 条 WARN 里没有一条是校验缺失：
+    pm 服务集成 / ticket 标签目录 / doc 协作者 / erp 抵消底稿导出的
+    handler 压根不收 body（或只收 Path），scm 协商任务生成是
+    `Option<Json<..>>`（不传 = 全量扫描）。空 body 对它们都是合法调用，
+    返 200 说明不了任何问题。
+
+    真正可疑的是「签名要求 body（Json<T> 非 Option）却接受空 body」，
+    那才是校验被绕过。分开之后 WARN 才有信噪比。
+    """
+    m = re.search(r'(?:pub(?:\([^)]*\))?\s+)?async\s+fn\s+\w+\s*\(', text[pos:])
+    if not m:
+        return 'none'
+    s = pos + m.end() - 1
+    depth = 0
+    end = min(len(text), s + 2000)
+    for i in range(s, end):
+        if text[i] == '(':
+            depth += 1
+        elif text[i] == ')':
+            depth -= 1
+            if depth == 0:
+                sig = text[s:i + 1]
+                if 'Json<' not in sig:
+                    return 'none'
+                return 'optional' if 'Option' in sig.replace(' ', '') else 'required'
+    return 'none'
+
 for f in d.rglob('*.rs'):
     try: s = f.read_text()
     except Exception: continue
-    for m in re.findall(r'path\s*=\s*"(/[^"]+)"', s):
-        ps.add(m if m.startswith('/api') else '/api' + m)
+    for m in re.finditer(r'path\s*=\s*"(/[^"]+)"', s):
+        p = m.group(1)
+        p = p if p.startswith('/api') else '/api' + p
+        ps.add(p)
+        # 同一路径常同时有 GET 与 POST 两份 utoipa 声明（如 scm 协商任务：
+        # GET 列表不收 body、POST 生成是 Option<Json<..>>）。写探针问的是
+        # POST，必须取 POST 声明对应的 handler，否则会读到 GET 的 none。
+        if _method_before(s, m.start()) == 'post':
+            body_shape[p] = _shape(s, m.end())
 bad = []
 warn = []
+nob = []
 ni = []
 nc = []
+WRITES = os.environ.get('PROBE_WRITES') == '1'
 for p in sorted(ps):
     c = probe(p)
     if not_impl(c):
@@ -142,9 +190,17 @@ for p in sorted(ps):
         nc.append((p, str(c)))
     elif is_bad(c):
         bad.append((p, str(c)))
-    if not is_bad(c) and not not_impl(c) and not not_configured(c) and isinstance(c, int) and 200 <= c < 300:
-        # 写探针：空 body POST，5xx/body500 计 FAIL（服务端错误）；
-        # 2xx 意外可写记 WARN 不拦（提示人工关注，避免误伤宽容 handler）
+    if WRITES and not is_bad(c) and not not_impl(c) and not not_configured(c) and isinstance(c, int) and 200 <= c < 300:
+        # 写探针：空 body POST。
+        # 默认不跑（PROBE_WRITES=1 才跑）——它是在**生产库**上真的发写请求，
+        # 潜在的 INSERT 会在库里留行。实测 2026-12-02 四次全量跑均未落脏数据
+        # （5 条 2xx 里 3 条是纯 stub、1 条只读导出、1 条扫不到单），但这是
+        # 运气而不是保证。
+        # 5xx/body500 → FAIL（服务端错误）。
+        # 2xx 的处理分两类：handler 签名要求 Json<T> 却接受空 body → WARN
+        # （校验被绕过，可疑）；签名不收 body 或 Option<Json<..>> → POST_NO_BODY
+        # （空 body 是合法调用，只登记不告警）。
+        shape = body_shape.get(p, 'none')
         w = probe(p, 'POST')
         if not_impl(w):
             ni.append((p, 'POST ' + str(w)))
@@ -153,16 +209,21 @@ for p in sorted(ps):
         elif is_bad(w):
             bad.append((p, 'POST ' + str(w)))
         elif isinstance(w, int) and 200 <= w < 300:
-            warn.append((p, str(w)))
+            if shape == 'required':
+                warn.append((p, str(w)))
+            else:
+                nob.append((p, str(w), shape))
 for p, c in bad:
     print(f"  {c} {p}")
 for p, c in ni:
     print(f"  NOT_IMPL {c} {p}")
 for p, c in nc:
     print(f"  NOT_CONFIGURED {c} {p}")
+for p, c, sh in nob:
+    print(f"  POST_NO_BODY {c} {p}（handler 不收必填 body：{sh}，空 body 属合法调用）")
 for p, c in warn:
-    print(f"  WARN POST {c} {p}（空 body 可写，需人工确认）")
-print(f"[{domain}] total={len(ps)} 5xx={len(bad)} not_impl={len(ni)} not_configured={len(nc)} write_warn={len(warn)}")
+    print(f"  WARN POST {c} {p}（签名要求 body 却接受空 body，需人工确认）")
+print(f"[{domain}] total={len(ps)} 5xx={len(bad)} not_impl={len(ni)} not_configured={len(nc)} write_warn={len(warn)} no_body={len(nob)}")
 PYEOF
 }
 
@@ -179,6 +240,10 @@ else
   done
 fi
 
+if [[ "${PROBE_WRITES:-}" != "1" ]]; then
+  echo "WRITE_PROBE_SKIP（未设置 PROBE_WRITES=1，跳过空 body 写探针；写探针会在生产库真发 POST，默认不开）"
+fi
+
 for d in "${targets[@]}"; do
   out="$(run_probe "$d")"
   # 明细行分四类：`<code> <path>`（5xx/超时，置 FAIL）、`NOT_IMPL`（501 刻意未实现）、
@@ -189,14 +254,16 @@ for d in "${targets[@]}"; do
   n_warn="$(echo "$out" | grep -c '^  WARN' || true)"
   n_ni="$(echo "$out" | grep -c '^  NOT_IMPL' || true)"
   n_nc="$(echo "$out" | grep -c '^  NOT_CONFIGURED' || true)"
+  n_nb="$(echo "$out" | grep -c '^  POST_NO_BODY' || true)"
   n_all="$(echo "$out" | grep -c '^  ' || true)"
-  n=$(( ${n_all:-0} - ${n_warn:-0} - ${n_ni:-0} - ${n_nc:-0} ))
+  n=$(( ${n_all:-0} - ${n_warn:-0} - ${n_ni:-0} - ${n_nc:-0} - ${n_nb:-0} ))
   if [[ "${n:-0}" -gt 0 ]]; then
-    echo "$out" | grep '^  ' | grep -v '^  WARN' | grep -v '^  NOT_IMPL' | grep -v '^  NOT_CONFIGURED' || true   # 5xx/超时明细（失败必显，便于定位修复）
+    echo "$out" | grep '^  ' | grep -v '^  WARN' | grep -v '^  NOT_IMPL' | grep -v '^  NOT_CONFIGURED' | grep -v '^  POST_NO_BODY' || true   # 5xx/超时明细（失败必显，便于定位修复）
     FAIL=1
   fi
   echo "$out" | grep '^  NOT_IMPL' || true        # 501 刻意未实现：可见但不置 FAIL
   echo "$out" | grep '^  NOT_CONFIGURED' || true  # 依赖未配置：可见但不置 FAIL
+  echo "$out" | grep '^  POST_NO_BODY' || true    # 空 body 属合法调用（handler 不收必填 body）：只登记
   echo "$out" | grep '^  WARN' || true            # 意外可写提示（不 FAIL）
   echo "$out" | grep -v '^  ' || true
 done

@@ -802,7 +802,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/collaborators",
-            axum::routing::get(list_collaborators_stub),
+            axum::routing::get(list_collaborators),
         )
         .route(
             "/documents/{document_id}/comments",
@@ -943,7 +943,7 @@ pub fn create_routes(state: &AppState) -> Router<AppState> {
         )
         .route(
             "/documents/{document_id}/collaborators",
-            axum::routing::post(add_collaborators_stub),
+            axum::routing::post(add_collaborators),
         )
         .route(
             "/documents/{document_id}/collaborators/{user_id}",
@@ -1210,28 +1210,97 @@ pub async fn doc_health() -> ApiResponse<String> {
 
 // ---------- 协作：协作者 ----------
 
-/// 待上游支持：协作者列表
+/// 协作者列表。
+///
+/// 这里原来是 stub，恒返回空数组；而同一张表的 PUT（upsert_collaborator）
+/// 是真写。结果是「加进去的协作者永远读不出来」，写读不一致。改为真实查询。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:read"])),
     get,
     path = "/api/core/doc/documents/{document_id}/collaborators",
-    tag = "Filled",
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
     responses((status = 200, description = "ok")),
 )]
-pub async fn list_collaborators_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "查询成功")
+pub async fn list_collaborators(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    let service = DocumentService::new(state.pool.clone());
+    match service.list_collaborators(tenant_id, document_id).await {
+        Ok(items) => ApiResponse::success(items, "查询成功"),
+        Err(e) => {
+            tracing::error!("查询协作者失败: {}", e);
+            ApiResponse::server_error("查询协作者失败")
+        }
+    }
 }
 
-/// 待上游支持：添加协作者
+/// 批量添加协作者。
+///
+/// 请求体与前端 `AddCollaboratorRequest` 对齐：`{ user_ids: [...], permission }`。
+/// 逐条走 upsert（表唯一键是 (document_id, user_id)，重复添加只改权限，
+/// 不产生重复行）；文档不存在时 upsert 返回 None，此处明确 404 而不是假成功。
+///
+/// 此前这里是 stub：返回 200 + 空数组「操作成功」，什么都没写。前端接上后
+/// 会表现为「提示添加成功、列表里没有」，是最难查的一类缺陷。
 #[utoipa::path(
     security(("BearerAuth" = ["doc:write"])),
     post,
     path = "/api/core/doc/documents/{document_id}/collaborators",
-    tag = "Filled",
-    responses((status = 200, description = "ok")),
+    tag = "Doc",
+    params(("document_id" = Uuid, Path, description = "文档ID")),
+    request_body = serde_json::Value,
+    responses(
+        (status = 200, description = "ok"),
+        (status = 404, description = "文档不存在"),
+    ),
 )]
-pub async fn add_collaborators_stub() -> ApiResponse<Vec<serde_json::Value>> {
-    ApiResponse::success(vec![], "操作成功")
+pub async fn add_collaborators(
+    State(state): State<AppState>,
+    Extension(claims): Extension<Claims>,
+    Path(document_id): Path<Uuid>,
+    Json(body): Json<serde_json::Value>,
+) -> ApiResponse<Vec<serde_json::Value>> {
+    let tenant_id = get_tenant_id_from_claims(&claims);
+    // 前端用 permission，历史调用方可能用 role；两者都认。
+    let role = body
+        .get("permission")
+        .or_else(|| body.get("role"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("viewer")
+        .to_string();
+    let user_ids: Vec<Uuid> = body
+        .get("user_ids")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str())
+                .filter_map(|s| Uuid::parse_str(s).ok())
+                .collect()
+        })
+        .unwrap_or_default();
+    if user_ids.is_empty() {
+        return ApiResponse::from(TopemsError::ValidationFailed("user_ids 不能为空".to_string()));
+    }
+    let service = DocumentService::new(state.pool.clone());
+    let mut added = Vec::with_capacity(user_ids.len());
+    for user_id in user_ids {
+        match service
+            .upsert_collaborator(tenant_id, document_id, user_id, None, &role)
+            .await
+        {
+            Ok(Some(value)) => added.push(value),
+            Ok(None) => return ApiResponse::not_found("文档不存在"),
+            Err(e) => {
+                tracing::error!("添加协作者失败: {}", e);
+                return ApiResponse::server_error("添加协作者失败");
+            }
+        }
+    }
+    ApiResponse::success(added, "操作成功")
 }
 
 /// 更新协作者权限（upsert：不存在的协作者会被授予该角色）。
@@ -1261,8 +1330,12 @@ pub async fn update_collaborator(
     Json(body): Json<serde_json::Value>,
 ) -> ApiResponse<serde_json::Value> {
     let tenant_id = get_tenant_id_from_claims(&claims);
+    // 前端 UpdateCollaboratorRequest 发的是 { permission }，历史调用方发 { role }。
+    // 此前只读 role：前端传 permission 时静默落到默认 viewer —— 改权限看似成功、
+    // 实际被降级，是最难察觉的一类「假成功」。
     let role = body
-        .get("role")
+        .get("permission")
+        .or_else(|| body.get("role"))
         .and_then(|v| v.as_str())
         .unwrap_or("viewer")
         .to_string();
