@@ -2,7 +2,7 @@
   "gate": "silent-fallback",
   "note": "DB 查询失败静默归零的现存存量（棘轮基线）。新增命中一律拦截；清理一条即从基线删除，不回填。",
   "generated_at": "2026-12-02",
-  "count": 678,
+  "count": 677,
   "entries": [
     {
       "fp": "0f9bb0058e52cb67",
@@ -3033,13 +3033,6 @@
       "file": "svc/scm/src/modules/purchase_requisition.rs",
       "line": 979,
       "rule": "silent-db-default",
-      "since": "2026-12-02"
-    },
-    {
-      "fp": "61c374f6f2e7ff90",
-      "file": "svc/scm/src/modules/quota_allocation.rs",
-      "line": 251,
-      "rule": "silent-db-ok-swallow",
       "since": "2026-12-02"
     },
     {
