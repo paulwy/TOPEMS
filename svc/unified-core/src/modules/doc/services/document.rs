@@ -525,9 +525,16 @@ impl DocumentService {
         document_id: Uuid,
     ) -> Result<Vec<serde_json::Value>> {
         let mut tx = self.tenant_txn(Some(tenant_id)).await?;
-        let rows: Vec<(Uuid, Uuid, Uuid, Option<String>, String, DateTime<Utc>, DateTime<Utc>)> =
-            sqlx::query_as(
-                r#"
+        let rows: Vec<(
+            Uuid,
+            Uuid,
+            Uuid,
+            Option<String>,
+            String,
+            DateTime<Utc>,
+            DateTime<Utc>,
+        )> = sqlx::query_as(
+            r#"
                 SELECT c.id, c.document_id, c.user_id, c.user_name, c.role,
                        c.created_at, c.updated_at
                   FROM public.core_doc_document_collaborators c
@@ -537,10 +544,10 @@ impl DocumentService {
                    AND c.deleted_at IS NULL
                  ORDER BY c.created_at ASC
                 "#,
-            )
-            .bind(document_id)
-            .fetch_all(&mut *tx)
-            .await?;
+        )
+        .bind(document_id)
+        .fetch_all(&mut *tx)
+        .await?;
         tx.commit().await?;
         Ok(rows
             .into_iter()

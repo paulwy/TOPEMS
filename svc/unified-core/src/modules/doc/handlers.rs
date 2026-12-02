@@ -1283,7 +1283,9 @@ pub async fn add_collaborators(
         })
         .unwrap_or_default();
     if user_ids.is_empty() {
-        return ApiResponse::from(TopemsError::ValidationFailed("user_ids 不能为空".to_string()));
+        return ApiResponse::from(TopemsError::ValidationFailed(
+            "user_ids 不能为空".to_string(),
+        ));
     }
     let service = DocumentService::new(state.pool.clone());
     let mut added = Vec::with_capacity(user_ids.len());
