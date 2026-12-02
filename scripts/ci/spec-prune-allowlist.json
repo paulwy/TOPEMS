@@ -1,5 +1,5 @@
 {
-  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。",
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。",
   "allow": [
     {
       "path": "/api/communication/notification/channels",
@@ -1302,6 +1302,10 @@
     {
       "path": "/api/erp/master-data-refs/get-popular-entries-handler",
       "reason": "注解把 handler 名当成了路径；真实路由是 /api/erp/master-data-refs/catalog/popular（master_data_refs.rs:569 挂载 get_popular_entries_handler）。2026-12-02 修正注解并验证新路径已进 spec，旧幻影路径删除。判定依据为路由注册代码一致性，未做 curl 实测"
+    },
+    {
+      "path": "/api/erp/consolidation/reports/export-report",
+      "reason": "实测 405 且 Allow=GET/HEAD/DELETE：该字面量路径被 /api/erp/consolidation/reports/{reportId} 的 GET/DELETE 吞掉，不存在独立的 export-report 端点；源码无对应 .route()。"
     }
   ]
 }

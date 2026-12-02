@@ -587,7 +587,6 @@ pub struct VehicleRequest {
         crate::modules::consolidation::elimination_flow::preview_eliminations,
         crate::modules::consolidation::reports::list_reports,
         crate::modules::consolidation::reports::get_report,
-        crate::modules::consolidation::reports::generate_report,
         crate::modules::consolidation::reports::get_report_lines,
         crate::modules::consolidation::reports::approve_report,
         crate::modules::consolidation::reports::publish_report,

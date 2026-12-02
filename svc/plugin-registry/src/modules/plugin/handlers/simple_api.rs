@@ -148,7 +148,7 @@ pub async fn get_plugin_details(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
-    path = "/api/plugins/{plugin_code}/install",
+    path = "/api/plugin/plugins/{plugin_code}/install",
     params(
 ("plugin_code" = String, Path, description = "plugin_code")
     ),
@@ -255,7 +255,7 @@ pub async fn install_plugin_simple(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
-    path = "/api/plugins/{plugin_code}/uninstall",
+    path = "/api/plugin/plugins/{plugin_code}/uninstall",
     params(
 ("plugin_code" = String, Path, description = "plugin_code")
     ),
@@ -564,7 +564,7 @@ pub async fn list_tenant_installed_plugins(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
-    path = "/api/plugins/{plugin_code}/enable",
+    path = "/api/plugin/plugins/{plugin_code}/enable",
     params(
 ("plugin_code" = String, Path, description = "plugin_code")
     ),
@@ -644,7 +644,7 @@ pub async fn enable_plugin_simple(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["plugin-registry:plugin:write"])),
-    path = "/api/plugins/{plugin_code}/disable",
+    path = "/api/plugin/plugins/{plugin_code}/disable",
     params(
 ("plugin_code" = String, Path, description = "plugin_code")
     ),

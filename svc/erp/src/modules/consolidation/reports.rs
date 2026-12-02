@@ -130,17 +130,9 @@ pub async fn get_report(
     }
 }
 
-#[utoipa::path(
-    post,
-    security(("BearerAuth" = ["erp:consolidation-report:write"])),
-    path = "/erp/consolidation/reports/generate-report",
-    tag = "ConsolidationReports",
-    operation_id = "generate_report",
-    responses(
-        (status = 200, description = "操作成功"),
-        (status = 501, description = "功能未接入"),
-    ),
-)]
+// 未接入，不进 OpenAPI：handler 保留（返回 501），但该路径被
+// /erp/consolidation/reports/{reportId} 的 GET/DELETE 抢占，POST 永远不会命中，
+// 文档声明它等于承诺一个取不到的端点。
 pub async fn generate_report(
     Extension(claims): Extension<Claims>,
     Json(_req): Json<GenerateConsolidationReportRequest>,

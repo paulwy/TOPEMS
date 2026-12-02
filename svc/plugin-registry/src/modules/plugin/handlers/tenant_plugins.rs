@@ -110,6 +110,14 @@ fn is_platform_name_conflict(err: &sqlx::Error) -> bool {
 }
 
 /// Get tenant's installed plugins
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["admin:plugin:read"])),
+    path = "/api/plugin/tenant/{tenant_id}/plugins",
+    params(("tenant_id" = String, Path, description = "租户 ID")),
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn list_tenant_plugins(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,
@@ -386,6 +394,17 @@ async fn install_plugin_inner(
 }
 
 /// Install plugin for tenant
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["admin:plugin:write"])),
+    path = "/api/plugin/tenant/{tenant_id}/plugins/{plugin_code}/install",
+    params(
+        ("tenant_id" = String, Path, description = "租户 ID"),
+        ("plugin_code" = String, Path, description = "插件编码")
+    ),
+    tag = "plugin",
+    responses((status = 200, description = "OK"))
+)]
 pub async fn install_plugin(
     State(state): State<AppState>,
     Extension(txn_arc): Extension<RlsTxnCell>,

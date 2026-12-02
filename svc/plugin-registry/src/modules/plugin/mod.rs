@@ -149,25 +149,6 @@ pub fn create_routes_with_prefix(prefix: &str) -> Router<AppState> {
             "/plugin/tenant/my/plugins/{plugin_code}/deactivate",
             post(tenant_plugins::deactivate_my_plugin),
         )
-        // 简化版安装/卸载/启停（X-Tenant-ID 头定位租户）。
-        // 此前 simple_api 里这 4 个 handler 写了 #[utoipa::path] 也进了 OpenApi，
-        // 但从未 .route() 挂载 → 文档承诺的 /api/plugins/{plugin_code}/* 一直 404。
-        .route(
-            "/plugins/{plugin_code}/install",
-            post(simple_api::install_plugin_simple),
-        )
-        .route(
-            "/plugins/{plugin_code}/uninstall",
-            post(simple_api::uninstall_plugin_simple),
-        )
-        .route(
-            "/plugins/{plugin_code}/enable",
-            post(simple_api::enable_plugin_simple),
-        )
-        .route(
-            "/plugins/{plugin_code}/disable",
-            post(simple_api::disable_plugin_simple),
-        )
         .layer(axum::middleware::from_fn(require_permission(
             "admin:plugin:write",
         )));
