@@ -32,6 +32,7 @@ pub mod evaluation_logic;
 pub mod freeze_disposition;
 pub mod freeze_review;
 pub mod inbound_receipt;
+pub mod inbound_transfer;
 pub mod incoming_inspection;
 pub mod incoming_inspection_status;
 pub mod incoming_notice_closure;
@@ -188,6 +189,7 @@ pub fn create_routes() -> Router<ApiState> {
         .merge(inquiry_award::create_routes())
         .merge(award_readiness::create_routes())
         .merge(order_approval::create_routes())
+        .merge(inbound_transfer::create_routes())
         .merge(inquiry_funnel::create_routes())
         .merge(inquiry_order::create_routes())
         .merge(purchase_requisition::create_routes())

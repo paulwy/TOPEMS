@@ -320,7 +320,7 @@ async fn failed_sync_response(
 
 /// D6：commit 成功之后发布 InboundOrderRequested；发布失败入 Redis ZSET 重试队列。
 /// 消费契约不变（at-least-once，消费侧幂等）。
-async fn emit_inbound_after_commit(
+pub(crate) async fn emit_inbound_after_commit(
     state: &ApiState,
     to_emit: Option<InboundOrderRequestedPayload>,
 ) {
