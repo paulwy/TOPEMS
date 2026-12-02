@@ -86,17 +86,6 @@
       "tms_name": "运输管理",
       "workflow_name": "流程引擎"
     },
-    "core-modules": {
-      "k0": "核心系统",
-      "k1": "用户管理",
-      "k2": "角色管理",
-      "k26": "财务管理",
-      "k27": "财务管理系统，包含账务、报表、预算等功能",
-      "k29": "科目管理",
-      "k53": "制造执行",
-      "k54": "制造执行系统，包含生产、质量、设备、仓储等功能",
-      "k58": "工作站"
-    },
     "permissions": {
       "k0": "只读",
       "k1": "写入",
@@ -399,6 +388,10 @@
       "ehs-emergency_desc": "应急管理",
       "ehs-drill_desc": "应急演练",
       "ehs-incident-report_desc": "事件上报"
+    },
+    "dict_page": {
+      "k0": "数据字典",
+      "k1": "维护环境监测类型、法规分类与预案分类，改这里业务页面的下拉立即生效"
     }
   },
   "erp": {
@@ -597,10 +590,12 @@
   "im": {
     "nav": {
       "im-dashboard": "消息概览",
+      "im-chat": "聊天",
       "im-mail": "邮件管理",
       "module_name": "即时通讯",
       "module_name_desc": "即时通讯",
       "im-dashboard_desc": "消息概览",
+      "im-chat_desc": "会话列表与消息收发",
       "im-mail_desc": "邮件管理"
     }
   },
@@ -676,19 +671,24 @@
     "lineageAnalytics": "血缘分析",
     "aiGovernance": "AI 治理",
     "commercial": {
+      "title": "商业化控制台",
       "desc": "API 商业化：产品、订阅、计量计费与 SLA"
     },
     "publicMasterData": "公共主数据",
     "disasterRecovery": {
+      "title": "灾难恢复",
       "desc": "恢复点、恢复计划、业务连续性与容灾切换"
     },
     "semanticSearch": {
+      "title": "语义库",
       "desc": "语义检索、图谱关系与标签管理"
     },
     "knowledgeGraph": {
+      "title": "知识图谱",
       "desc": "KG 资产、图谱操作、搜索与推荐"
     },
     "quality": {
+      "title": "数据质量",
       "desc": "质量检查、规则、评分与治理建议"
     },
     "closedLoop": {
@@ -696,9 +696,11 @@
       "subtitle": "变更审批、数据质量与对账处理"
     },
     "governance": {
+      "title": "治理面板",
       "desc": "成熟度、改进计划、治理工作流与数据产品化"
     },
     "versioning": {
+      "title": "版本管理",
       "desc": "版本快照、分支、审计与权限治理"
     },
     "moduleName": "主数据治理",
@@ -840,6 +842,7 @@
       "monitor-alerts": "实时告警",
       "monitor-alert-history": "告警历史",
       "monitor-rules": "告警规则",
+      "monitor-thresholds": "监控阈值",
       "monitor-metrics": "指标监控",
       "monitor-logs": "日志管理",
       "monitor-settings": "监控设置",
@@ -849,6 +852,7 @@
       "monitor-alerts_desc": "实时告警",
       "monitor-alert-history_desc": "告警历史",
       "monitor-rules_desc": "告警规则",
+      "monitor-thresholds_desc": "单指标阈值与平台全局阈值配置",
       "monitor-metrics_desc": "指标监控",
       "monitor-logs_desc": "日志管理",
       "monitor-settings_desc": "监控设置"
@@ -860,6 +864,7 @@
       "notification-list": "消息列表",
       "notification-archive": "消息归档",
       "notification-detail": "消息统计详情",
+      "notification-templates": "消息模板",
       "notification-center": "消息中心",
       "notification-statistics": "消息统计",
       "module_name": "消息中心",
@@ -1103,10 +1108,14 @@
   "scm": {
     "nav": {
       "scm-dashboard": "供应链概览",
+      "scm-purchase-anomalies": "采购异常总览",
       "scm-purchase-orders": "采购订单",
       "scm-purchase-requisition": "采购申请",
+      "scm-purchase-inquiry": "询价单",
+      "scm-supplier-quote": "供应商报价",
       "scm-purchase-items": "采购明细",
       "scm-suppliers": "供应商管理",
+      "scm-supplier-products": "供应商物料",
       "scm-supplier-admission": "供应商准入",
       "scm-supplier-evaluation": "供应商评估",
       "scm-delivery-appointment": "送货预约",
@@ -1114,10 +1123,14 @@
       "scm-mrp-suggestion": "MRP 建议",
       "scm-overview": "采购总览",
       "scm-inventory-turnover": "库存周转",
+      "scm-inventory-ledger": "库存台账",
       "scm-price-comparison": "价格对比",
       "scm-purchase-contract": "采购合同管理",
       "scm-incoming-notices": "到货通知",
       "scm-incoming-inspections": "来料检验",
+      "scm-incoming-returns": "退货管理",
+      "scm-quality-loss": "质量损失台账",
+      "scm-supplier-quality-alerts": "供应商质量预警",
       "scm-sourcing-strategy": "寻源策略",
       "scm-quota-template": "配额模板",
       "scm-purchase-threshold": "采购阈值",
@@ -1125,10 +1138,14 @@
       "module_name": "供应链",
       "module_name_desc": "供应链",
       "scm-dashboard_desc": "供应链概览",
+      "scm-purchase-anomalies_desc": "待审批、没转单、没收货、库存没进账、退货没冲销、退货未结算一屏看完",
       "scm-purchase-orders_desc": "采购订单",
       "scm-purchase-requisition_desc": "采购申请",
+      "scm-purchase-inquiry_desc": "向供应商发起物料询价，维护询价明细",
+      "scm-supplier-quote_desc": "按询价单逐行录入供应商报价",
       "scm-purchase-items_desc": "采购明细",
       "scm-suppliers_desc": "供应商管理",
+      "scm-supplier-products_desc": "维护供应商可供应物料、参考单价与交期，供 MRP 与采购申请选用",
       "scm-supplier-admission_desc": "供应商准入",
       "scm-supplier-evaluation_desc": "供应商评估",
       "scm-delivery-appointment_desc": "送货预约",
@@ -1136,10 +1153,14 @@
       "scm-mrp-suggestion_desc": "MRP 建议",
       "scm-overview_desc": "采购总览",
       "scm-inventory-turnover_desc": "库存周转",
+      "scm-inventory-ledger_desc": "库存快照、出入库流水与账实差异",
       "scm-price-comparison_desc": "价格对比",
       "scm-purchase-contract_desc": "采购合同管理",
       "scm-incoming-notices_desc": "到货通知",
       "scm-incoming-inspections_desc": "来料检验",
+      "scm-incoming-returns_desc": "不合格来料退供应商的退货单台账",
+      "scm-quality-loss_desc": "来料不合格、退货、让步、报废的损失统计与供应商建议质量分",
+      "scm-supplier-quality-alerts_desc": "建议质量分与评估单对比，分差与预警等级一目了然，可一键回写",
       "scm-sourcing-strategy_desc": "寻源策略",
       "scm-quota-template_desc": "配额模板",
       "scm-purchase-threshold_desc": "采购阈值",
@@ -1225,6 +1246,7 @@
   "wms": {
     "nav": {
       "wms-dashboard": "首页",
+      "wms-warehouses": "仓库管理",
       "wms-locations": "库位管理",
       "wms-stocktake": "库存盘点",
       "wms-batches": "批次管理",
@@ -1237,7 +1259,7 @@
       "wms-inventory-report": "库存报表",
       "wms-area": "库区管理",
       "wms-location-rule": "库位规则",
-      "wms-fifo-policy": "FIFO 策略",
+      "wms-fifo-policy": "出库批次顺序",
       "wms-inventory-cycle": "盘点周期设置",
       "wms-inventory-threshold": "库存阈值设置",
       "wms-analytics-turnover": "库存周转分析",
@@ -1250,7 +1272,6 @@
       "wms-wavepick-detail": "波次拣货详情",
       "wms-movement-detail": "移库单详情",
       "module_name": "仓储物流",
-      "wms-warehouses": "仓库管理",
       "wms-supplier-management": "供应商管理",
       "wms-inbound": "入库作业",
       "wms-outbound": "出库作业",
@@ -1278,7 +1299,7 @@
       "wms-analytics-fulfillment_desc": "订单履约与 SLA",
       "wms-area_desc": "库区管理",
       "wms-location-rule_desc": "库位规则配置",
-      "wms-fifo-policy_desc": "FIFO 策略配置",
+      "wms-fifo-policy_desc": "出库批次顺序配置",
       "wms-inventory-cycle_desc": "盘点周期设置"
     }
   },

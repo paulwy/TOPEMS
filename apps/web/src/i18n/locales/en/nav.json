@@ -86,17 +86,6 @@
       "tms_name": "TMS",
       "workflow_name": "Workflow"
     },
-    "core-modules": {
-      "k0": "System",
-      "k1": "User Management",
-      "k2": "Role Management",
-      "k26": "Finance Management",
-      "k27": "Finance Management System, Include Affairs, Report, Budget Feature",
-      "k29": "Target Management",
-      "k53": "Manufacturing Execute",
-      "k54": "Manufacturing Execute System, Include Production, Quality, Equipment, Warehousing etc Feature",
-      "k58": "Workstation"
-    },
     "permissions": {
       "k0": "Read Only",
       "k1": "Write",
@@ -399,6 +388,10 @@
       "ehs-emergency_desc": "Emergency",
       "ehs-drill_desc": "Drills",
       "ehs-incident-report_desc": "Incident Reports"
+    },
+    "dict_page": {
+      "k0": "Data Dictionary",
+      "k1": "Maintain monitoring types, regulation categories and plan categories; dropdowns update immediately"
     }
   },
   "erp": {
@@ -499,9 +492,9 @@
       "finance-tax_desc": "Tax",
       "finance-cost_desc": "Costs",
       "finance-reports_desc": "Reports",
-      "finance-account-balance-report_desc": "Query account balances by company and period",
-      "finance-balance-sheet-report_desc": "Statutory balance sheet",
-      "finance-income-statement-report_desc": "Statutory income statement",
+      "finance-account-balance-report_desc": "Query account balance by company and period",
+      "finance-balance-sheet-report_desc": "Statutory Balance Sheet",
+      "finance-income-statement-report_desc": "Statutory Income Statement",
       "finance-opening-balance_desc": "Opening Balances",
       "finance-consolidation_desc": "Consolidation",
       "finance-consolidation-reports_desc": "Consolidation Reports",
@@ -597,10 +590,12 @@
   "im": {
     "nav": {
       "im-dashboard": "IM Overview",
+      "im-chat": "Chat",
       "im-mail": "Mail",
       "module_name": "IM",
       "module_name_desc": "IM",
       "im-dashboard_desc": "IM Overview",
+      "im-chat_desc": "Rooms and messages",
       "im-mail_desc": "Mail"
     }
   },
@@ -676,19 +671,24 @@
     "lineageAnalytics": "Lineage Analytics",
     "aiGovernance": "AI Governance",
     "commercial": {
+      "title": "Commercial Console",
       "desc": "API commercialization: products, subscriptions, billing and SLA"
     },
     "publicMasterData": "Public Master Data",
     "disasterRecovery": {
+      "title": "Disaster Recovery",
       "desc": "Recovery points, plans, continuity and failover"
     },
     "semanticSearch": {
+      "title": "Semantic",
       "desc": "Semantic search, graph relations and tags"
     },
     "knowledgeGraph": {
+      "title": "Knowledge Graph",
       "desc": "KG assets, graph operations, search and recommendations"
     },
     "quality": {
+      "title": "Quality",
       "desc": "Checks, rules, scoring and governance suggestions"
     },
     "closedLoop": {
@@ -696,9 +696,11 @@
       "subtitle": "Change approvals, data quality and reconciliation"
     },
     "governance": {
+      "title": "Governance",
       "desc": "Maturity, improvement plans, workflows and data products"
     },
     "versioning": {
+      "title": "Versioning",
       "desc": "Snapshots, branches, audit and permission governance"
     },
     "moduleName": "Master Data Governance",
@@ -840,6 +842,7 @@
       "monitor-alerts": "Alerts",
       "monitor-alert-history": "Alert History",
       "monitor-rules": "Rules",
+      "monitor-thresholds": "Thresholds",
       "monitor-metrics": "Metrics",
       "monitor-logs": "Logs",
       "monitor-settings": "Settings",
@@ -849,6 +852,7 @@
       "monitor-alerts_desc": "Alerts",
       "monitor-alert-history_desc": "Alert History",
       "monitor-rules_desc": "Rules",
+      "monitor-thresholds_desc": "Metric thresholds and platform-wide thresholds",
       "monitor-metrics_desc": "Metrics",
       "monitor-logs_desc": "Logs",
       "monitor-settings_desc": "Settings"
@@ -860,6 +864,7 @@
       "notification-list": "Messages",
       "notification-archive": "Archive",
       "notification-detail": "Statistics Detail",
+      "notification-templates": "Templates",
       "notification-center": "Center",
       "notification-statistics": "Statistics",
       "module_name": "Notifications",
@@ -1103,10 +1108,14 @@
   "scm": {
     "nav": {
       "scm-dashboard": "SCM Overview",
+      "scm-purchase-anomalies": "Purchase exceptions",
       "scm-purchase-orders": "Purchase Orders",
       "scm-purchase-requisition": "Purchase Requisitions",
+      "scm-purchase-inquiry": "Purchase Inquiry",
+      "scm-supplier-quote": "Supplier Quotes",
       "scm-purchase-items": "Purchase Items",
       "scm-suppliers": "Suppliers",
+      "scm-supplier-products": "Supplier Materials",
       "scm-supplier-admission": "Supplier Admission",
       "scm-supplier-evaluation": "Supplier Evaluation",
       "scm-delivery-appointment": "Delivery Appointments",
@@ -1114,10 +1123,14 @@
       "scm-mrp-suggestion": "MRP Suggestions",
       "scm-overview": "Overview",
       "scm-inventory-turnover": "Inventory Turnover",
+      "scm-inventory-ledger": "Inventory Ledger",
       "scm-price-comparison": "Price Comparison",
       "scm-purchase-contract": "Purchase Contracts",
       "scm-incoming-notices": "Incoming Notices",
       "scm-incoming-inspections": "Incoming Inspections",
+      "scm-incoming-returns": "Returns",
+      "scm-quality-loss": "Quality loss",
+      "scm-supplier-quality-alerts": "Supplier quality alerts",
       "scm-sourcing-strategy": "Sourcing Strategy",
       "scm-quota-template": "Quota Templates",
       "scm-purchase-threshold": "Purchase Thresholds",
@@ -1125,10 +1138,14 @@
       "module_name": "SCM",
       "module_name_desc": "SCM",
       "scm-dashboard_desc": "SCM Overview",
+      "scm-purchase-anomalies_desc": "Pending approval, untransferred, unreceived, stock not posted, returns not offset, unsettled returns — one screen",
       "scm-purchase-orders_desc": "Purchase Orders",
       "scm-purchase-requisition_desc": "Purchase Requisitions",
+      "scm-purchase-inquiry_desc": "Request quotations from suppliers with item lines",
+      "scm-supplier-quote_desc": "Enter supplier quotes line by line against an inquiry",
       "scm-purchase-items_desc": "Purchase Items",
       "scm-suppliers_desc": "Suppliers",
+      "scm-supplier-products_desc": "Maintain supplier-material coverage, reference prices and lead times for MRP and requisitions",
       "scm-supplier-admission_desc": "Supplier Admission",
       "scm-supplier-evaluation_desc": "Supplier Evaluation",
       "scm-delivery-appointment_desc": "Delivery Appointments",
@@ -1136,10 +1153,14 @@
       "scm-mrp-suggestion_desc": "MRP Suggestions",
       "scm-overview_desc": "Overview",
       "scm-inventory-turnover_desc": "Inventory Turnover",
+      "scm-inventory-ledger_desc": "Stock snapshots, movements and reconciliation variance",
       "scm-price-comparison_desc": "Price Comparison",
       "scm-purchase-contract_desc": "Purchase Contracts",
       "scm-incoming-notices_desc": "Incoming Notices",
       "scm-incoming-inspections_desc": "Incoming Inspections",
+      "scm-incoming-returns_desc": "Return orders for rejected incoming materials",
+      "scm-quality-loss_desc": "Rejected, returned, concession and scrapped quantities by supplier",
+      "scm-supplier-quality-alerts_desc": "Compare suggested quality score with evaluation; sync in one click",
       "scm-sourcing-strategy_desc": "Sourcing Strategy",
       "scm-quota-template_desc": "Quota Templates",
       "scm-purchase-threshold_desc": "Purchase Thresholds",
@@ -1225,6 +1246,7 @@
   "wms": {
     "nav": {
       "wms-dashboard": "Home",
+      "wms-warehouses": "Warehouse Management",
       "wms-locations": "Location Management",
       "wms-stocktake": "Stocktake",
       "wms-batches": "Batch Management",
@@ -1237,7 +1259,7 @@
       "wms-inventory-report": "Inventory Reports",
       "wms-area": "Area Management",
       "wms-location-rule": "Location Rules",
-      "wms-fifo-policy": "FIFO Policy",
+      "wms-fifo-policy": "Outbound batch sequence",
       "wms-inventory-cycle": "Inventory Cycle",
       "wms-inventory-threshold": "Inventory Threshold",
       "wms-analytics-turnover": "Turnover Analysis",
@@ -1250,7 +1272,6 @@
       "wms-wavepick-detail": "Wave Pick Detail",
       "wms-movement-detail": "Movement Detail",
       "module_name": "Warehouse Management",
-      "wms-warehouses": "Warehouse Management",
       "wms-supplier-management": "Supplier Management",
       "wms-inbound": "Inbound Operations",
       "wms-outbound": "Outbound Operations",
@@ -1278,7 +1299,7 @@
       "wms-analytics-fulfillment_desc": "Fulfillment SLA",
       "wms-area_desc": "Area management",
       "wms-location-rule_desc": "Location rules",
-      "wms-fifo-policy_desc": "FIFO policy",
+      "wms-fifo-policy_desc": "Outbound batch sequence config",
       "wms-inventory-cycle_desc": "Cycle settings"
     }
   },
