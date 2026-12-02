@@ -1229,6 +1229,13 @@ entries:
 # RENAME，需单独窗口与豁免票据执行。
 
 pending_forward_patches:
+  - version: "20261202000910"
+    file: "database/migrations/20261202000910_qms_defect_codes_seed.sql"
+    status: to_apply
+    ledger_evidence: "待应用（2026-12-02 新增，账本待前移）"
+    effect: "为 svc/qms 的 /defect-records 两个端点补权限码字典：qms:defect:write（POST 上报）、qms:quality_task:read（GET 列表）；并授予既有质量管理角色 admin/superadmin/qms_manager"
+    destructive_scan: "仅 INSERT（core_permissions / core_role_permissions，均 WHERE NOT EXISTS 幂等）；无 UPDATE/DELETE/TRUNCATE/DROP"
+    note: "2026-12-02 新增：quality_task.rs 的 utoipa security 声明 qms:defect:write / qms:quality_task:read，而 core_permissions 两码均不存在（全库核对）。缺失导致网关按声明校验时非超管写入被挡、角色管理无从授予、OpenAPI 与字典不一致。level=1，口径对齐 qms:nonconformance:read 等同域细码。dev 已应用"
   - version: "20261202000900"
     file: "database/migrations/20261202000900_status_check_value_set_corrections.sql"
     status: to_apply
