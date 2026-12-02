@@ -962,7 +962,7 @@ pub async fn cancel_requisition(
 }
 
 /// 由采购申请生成采购订单（转单与自动转单共用）。
-enum OrderInsertError {
+pub(crate) enum OrderInsertError {
     /// 并发下已有订单（返回既有单快照）
     AlreadyExists(serde_json::Value),
     /// 申请没有明细行：转出来的订单只有表头金额，属空壳单，必须先在申请里补行
@@ -973,7 +973,7 @@ enum OrderInsertError {
 /// 把一张「已审批」的采购申请落成 draft 采购订单：
 /// 生成单号（冲突重试 8 次）→ 建订单头 → 整表复制明细 → 重算金额 →
 /// 申请状态改 converted。调用方负责事务提交。
-async fn insert_order_from_requisition(
+pub(crate) async fn insert_order_from_requisition(
     scope: &mut ScopedTxn<'_>,
     tenant_bind: Uuid,
     requisition: &PurchaseRequisition,
@@ -1882,7 +1882,7 @@ async fn next_order_no(
     Ok(format!("{prefix}{seq:03}"))
 }
 
-async fn load_requisition_order(
+pub(crate) async fn load_requisition_order(
     txn: &mut ScopedTxn<'_>,
     requisition_id: Uuid,
     tenant_id: Uuid,

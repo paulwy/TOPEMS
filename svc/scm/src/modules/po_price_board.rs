@@ -319,7 +319,7 @@ pub(crate) async fn load_rows(
 
 #[utoipa::path(
     get,
-    path = "/api/scm/purchase-orders/price-board",
+    path = "/purchase-orders/price-board",
     tag = "SCM/purchase-order",
     params(
         ("only" = Option<String>, Query, description = "risk|all，默认 all"),
@@ -736,7 +736,7 @@ async fn revise_one(
 
 #[utoipa::path(
     post,
-    path = "/api/scm/purchase-orders/price-revise",
+    path = "/purchase-orders/price-revise",
     tag = "SCM/purchase-order",
     request_body = ReviseRequest,
     responses(

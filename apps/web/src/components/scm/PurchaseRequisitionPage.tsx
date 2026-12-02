@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button } from '@mui/material';
-import { CheckCircle2, List, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, List, Send, ShoppingCart, ShieldAlert, XCircle } from 'lucide-react';
 import CrudPage from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { createCrudPageAdapter } from '@/schema-dsl/crudPageAdapter';
@@ -12,7 +12,9 @@ import type { PurchaseRequisition } from '@/api/scm';
 import PurchaseRequisitionConvertDialog from '@/components/scm/PurchaseRequisitionConvertDialog';
 import PurchaseRequisitionItemsDialog from '@/components/scm/PurchaseRequisitionItemsDialog';
 import RequisitionIntegrityDialog from '@/components/scm/RequisitionIntegrityDialog';
+import RequisitionLandingDialog from '@/components/scm/RequisitionLandingDialog';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNotificationStore } from '@/store/notificationStore';
 import i18n from '@/i18n';
@@ -35,6 +37,18 @@ export default function PurchaseRequisitionPage() {
   const [convertTarget, setConvertTarget] = useState<PurchaseRequisition | null>(null);
   const [itemsTarget, setItemsTarget] = useState<PurchaseRequisition | null>(null);
   const [integrityOpen, setIntegrityOpen] = useState(false);
+  // T146：申请落地队列 —— 草稿久放 / 审批久等 / 批了缺供应商或明细 / 可转未转
+  const [landingOpen, setLandingOpen] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const check = searchParams.get('check');
+    if (check !== 'landing') return;
+    setLandingOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('check');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   // T46：草稿提不出、审批没入口 —— 之前页面上只有「编辑」能改 status，等于绕过审批流程，
   // 这里把 提交 / 通过 / 驳回 三个真实动作接到后端状态机。
@@ -146,7 +160,15 @@ export default function PurchaseRequisitionPage() {
         apiAdapter={apiAdapter}
         customRowActions={customRowActions}
         headerContent={
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 1 }}>
+            <Button
+              size='small'
+              variant='outlined'
+              startIcon={<ClipboardCheck size={16} />}
+              onClick={() => setLandingOpen(true)}
+            >
+              {i18n.t('scm.requisition_landing.k24')}
+            </Button>
             <Button
               size='small'
               variant='outlined'
@@ -169,6 +191,14 @@ export default function PurchaseRequisitionPage() {
         totalAmount={convertTarget?.total_amount ?? null}
         onClose={() => setConvertTarget(null)}
         onConverted={() => {
+          void queryClient.invalidateQueries();
+        }}
+      />
+
+      <RequisitionLandingDialog
+        open={landingOpen}
+        onClose={() => setLandingOpen(false)}
+        onChanged={() => {
           void queryClient.invalidateQueries();
         }}
       />

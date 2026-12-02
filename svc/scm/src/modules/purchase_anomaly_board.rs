@@ -428,7 +428,7 @@ fn settlement_items(
 
 #[utoipa::path(
     get,
-    path = "/api/scm/purchase-anomalies/overview",
+    path = "/purchase-anomalies/overview",
     tag = "SCM/purchase-anomaly",
     params(
         ("days" = Option<i32>, Query, description = "统计窗口天数，默认 90"),
