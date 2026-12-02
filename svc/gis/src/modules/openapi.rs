@@ -310,7 +310,36 @@ pub struct OfflineDataDownload {
         crate::embedded::create_device_location,
         crate::embedded::update_device_location,
         crate::embedded::delete_device_location,
-    ),
+    
+        crate::modules::openapi::_doc_devices_register_post,
+        crate::modules::openapi::_doc_devices_id_history_get,
+        crate::modules::openapi::_doc_devices_id_location_post,
+        crate::modules::openapi::_doc_devices_device_code_report_post,
+        crate::modules::openapi::_doc_devices_id_tracking_get,
+        crate::modules::openapi::_doc_geodata_get,
+        crate::modules::openapi::_doc_geodata_upload_post,
+        crate::modules::openapi::_doc_geodata_id_get,
+        crate::modules::openapi::_doc_geodata_id_put,
+        crate::modules::openapi::_doc_geodata_id_delete,
+        crate::modules::openapi::_doc_geodata_id_convert_post,
+        crate::modules::openapi::_doc_geodata_id_features_get,
+        crate::modules::openapi::_doc_locations_nearby_post,
+        crate::modules::openapi::_doc_locations_route_post,
+        crate::modules::openapi::_doc_locations_search_post,
+        crate::modules::openapi::_doc_maps_id_layers_get,
+        crate::modules::openapi::_doc_maps_id_layers_post,
+        crate::modules::openapi::_doc_maps_id_layers_layer_id_delete,
+        crate::modules::openapi::_doc_spatial_buffer_post,
+        crate::modules::openapi::_doc_spatial_cluster_post,
+        crate::modules::openapi::_doc_spatial_difference_post,
+        crate::modules::openapi::_doc_spatial_distance_post,
+        crate::modules::openapi::_doc_spatial_intersect_post,
+        crate::modules::openapi::_doc_spatial_nearest_post,
+        crate::modules::openapi::_doc_spatial_union_post,
+        crate::modules::openapi::_doc_spatial_within_post,
+        crate::modules::openapi::_doc_sync_evidence_batch_post,
+        crate::modules::openapi::_doc_sync_offline_data_post,
+        crate::modules::openapi::_doc_sync_positions_batch_post,),
     components(
         schemas(
             GisLayer,
@@ -363,3 +392,467 @@ pub struct OfflineDataDownload {
     )
 )]
 pub struct GisApiDoc;
+
+/// 文档用：/devices/register（POST）
+#[utoipa::path(
+    post,
+    path = "/devices/register",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_devices_register_post() {}
+
+/// 文档用：/devices/{id}/history（GET）
+#[utoipa::path(
+    get,
+    path = "/devices/{id}/history",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_devices_id_history_get() {}
+
+/// 文档用：/devices/{id}/location（POST）
+#[utoipa::path(
+    post,
+    path = "/devices/{id}/location",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_devices_id_location_post() {}
+
+/// 文档用：/devices/{device_code}/report（POST）
+#[utoipa::path(
+    post,
+    path = "/devices/{device_code}/report",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_devices_device_code_report_post() {}
+
+/// 文档用：/devices/{id}/tracking（GET）
+#[utoipa::path(
+    get,
+    path = "/devices/{id}/tracking",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_devices_id_tracking_get() {}
+
+/// 文档用：/geodata（GET）
+#[utoipa::path(
+    get,
+    path = "/geodata",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_get() {}
+
+/// 文档用：/geodata/upload（POST）
+#[utoipa::path(
+    post,
+    path = "/geodata/upload",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_upload_post() {}
+
+/// 文档用：/geodata/{id}（GET）
+#[utoipa::path(
+    get,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_id_get() {}
+
+/// 文档用：/geodata/{id}（PUT）
+#[utoipa::path(
+    put,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_id_put() {}
+
+/// 文档用：/geodata/{id}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/geodata/{id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_id_delete() {}
+
+/// 文档用：/geodata/{id}/convert（POST）
+#[utoipa::path(
+    post,
+    path = "/geodata/{id}/convert",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_id_convert_post() {}
+
+/// 文档用：/geodata/{id}/features（GET）
+#[utoipa::path(
+    get,
+    path = "/geodata/{id}/features",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_geodata_id_features_get() {}
+
+/// 文档用：/locations/nearby（POST）
+#[utoipa::path(
+    post,
+    path = "/locations/nearby",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_locations_nearby_post() {}
+
+/// 文档用：/locations/route（POST）
+#[utoipa::path(
+    post,
+    path = "/locations/route",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_locations_route_post() {}
+
+/// 文档用：/locations/search（POST）
+#[utoipa::path(
+    post,
+    path = "/locations/search",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_locations_search_post() {}
+
+/// 文档用：/maps/{id}/layers（GET）
+#[utoipa::path(
+    get,
+    path = "/maps/{id}/layers",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_maps_id_layers_get() {}
+
+/// 文档用：/maps/{id}/layers（POST）
+#[utoipa::path(
+    post,
+    path = "/maps/{id}/layers",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_maps_id_layers_post() {}
+
+/// 文档用：/maps/{id}/layers/{layer_id}（DELETE）
+#[utoipa::path(
+    delete,
+    path = "/maps/{id}/layers/{layer_id}",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_maps_id_layers_layer_id_delete() {}
+
+/// 文档用：/spatial/buffer（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/buffer",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_buffer_post() {}
+
+/// 文档用：/spatial/cluster（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/cluster",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_cluster_post() {}
+
+/// 文档用：/spatial/difference（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/difference",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_difference_post() {}
+
+/// 文档用：/spatial/distance（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/distance",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_distance_post() {}
+
+/// 文档用：/spatial/intersect（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/intersect",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_intersect_post() {}
+
+/// 文档用：/spatial/nearest（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/nearest",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_nearest_post() {}
+
+/// 文档用：/spatial/union（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/union",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_union_post() {}
+
+/// 文档用：/spatial/within（POST）
+#[utoipa::path(
+    post,
+    path = "/spatial/within",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_spatial_within_post() {}
+
+/// 文档用：/sync/evidence/batch（POST）
+#[utoipa::path(
+    post,
+    path = "/sync/evidence/batch",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_sync_evidence_batch_post() {}
+
+/// 文档用：/sync/offline-data（POST）
+#[utoipa::path(
+    post,
+    path = "/sync/offline-data",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_sync_offline_data_post() {}
+
+/// 文档用：/sync/positions/batch（POST）
+#[utoipa::path(
+    post,
+    path = "/sync/positions/batch",
+    tag = "GIS",
+    responses(
+        (status = 200, description = "OK"),
+        (status = 400, description = "Bad request"),
+        (status = 401, description = "Unauthorized"),
+        (status = 404, description = "Not found")
+    ),
+    security(("BearerAuth" = []))
+)]
+#[allow(dead_code)]
+fn _doc_sync_positions_batch_post() {}

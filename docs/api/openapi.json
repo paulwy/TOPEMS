@@ -170341,6 +170341,812 @@
           }
         ]
       }
+    },
+    "/api/gis/devices/register": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/devices/register（POST）",
+        "operationId": "_doc_devices_register_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/devices/{device_code}/report": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/devices/{device_code}/report（POST）",
+        "operationId": "_doc_devices_device_code_report_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/devices/{id}/history": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/devices/{id}/history（GET）",
+        "operationId": "_doc_devices_id_history_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/devices/{id}/location": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/devices/{id}/location（POST）",
+        "operationId": "_doc_devices_id_location_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/devices/{id}/tracking": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/devices/{id}/tracking（GET）",
+        "operationId": "_doc_devices_id_tracking_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/geodata": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata（GET）",
+        "operationId": "_doc_geodata_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/geodata/upload": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/upload（POST）",
+        "operationId": "_doc_geodata_upload_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/geodata/{id}": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/{id}（GET）",
+        "operationId": "_doc_geodata_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/{id}（PUT）",
+        "operationId": "_doc_geodata_id_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/{id}（DELETE）",
+        "operationId": "_doc_geodata_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/geodata/{id}/convert": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/{id}/convert（POST）",
+        "operationId": "_doc_geodata_id_convert_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/geodata/{id}/features": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/geodata/{id}/features（GET）",
+        "operationId": "_doc_geodata_id_features_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/locations/nearby": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/locations/nearby（POST）",
+        "operationId": "_doc_locations_nearby_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/locations/route": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/locations/route（POST）",
+        "operationId": "_doc_locations_route_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/locations/search": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/locations/search（POST）",
+        "operationId": "_doc_locations_search_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/maps/{id}/layers": {
+      "get": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/maps/{id}/layers（GET）",
+        "operationId": "_doc_maps_id_layers_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/maps/{id}/layers（POST）",
+        "operationId": "_doc_maps_id_layers_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/maps/{id}/layers/{layer_id}": {
+      "delete": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/maps/{id}/layers/{layer_id}（DELETE）",
+        "operationId": "_doc_maps_id_layers_layer_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/buffer": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/buffer（POST）",
+        "operationId": "_doc_spatial_buffer_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/cluster": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/cluster（POST）",
+        "operationId": "_doc_spatial_cluster_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/difference": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/difference（POST）",
+        "operationId": "_doc_spatial_difference_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/distance": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/distance（POST）",
+        "operationId": "_doc_spatial_distance_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/intersect": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/intersect（POST）",
+        "operationId": "_doc_spatial_intersect_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/nearest": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/nearest（POST）",
+        "operationId": "_doc_spatial_nearest_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/union": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/union（POST）",
+        "operationId": "_doc_spatial_union_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/spatial/within": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/spatial/within（POST）",
+        "operationId": "_doc_spatial_within_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/sync/evidence/batch": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/sync/evidence/batch（POST）",
+        "operationId": "_doc_sync_evidence_batch_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/sync/offline-data": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/sync/offline-data（POST）",
+        "operationId": "_doc_sync_offline_data_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/gis/sync/positions/batch": {
+      "post": {
+        "tags": [
+          "GIS"
+        ],
+        "summary": "文档用：/sync/positions/batch（POST）",
+        "operationId": "_doc_sync_positions_batch_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
