@@ -1966,3 +1966,104 @@ spec-superset-check.mjs     → OK（未变）
 ### 29.6 留一个原则
 
 > 契约门禁里凡是「线上有没有」的判断，最终都要靠一次真实 HTTP 请求落地。静态抽取适合做**发现**（快、全），不适合做**裁决**。
+
+---
+
+## 30. mobile 域补文档收口（65 条路径，零误改）
+
+§29 的 349 条真实缺口按域排下来 mobile 最大（65 条）。这一段把 mobile 彻底做完了，并且**推翻了一个本来会导致批量误改的判断**。
+
+### 30.1 差点批量改错注解
+
+覆盖率工具报出 18 个 handler「已有 `#[utoipa::path]` 注解，但注解里的 path 不在路由表里」。第一反应是注解写错了路径——按 §28 处理 erp 那 5 条坏注解的经验，改掉就行。
+
+实测立刻否决了这个方案。拿 18 条旧注解路径直接对生产打 OPTIONS：
+
+```
+/api/mobile/scan/barcode                  405  allow: POST
+/api/mobile/approvals                     405  allow: GET,HEAD
+/api/mobile/approvals/pending             405  allow: GET,HEAD
+/api/mobile/approvals/probe               405  allow: GET,HEAD
+/api/mobile/mobile-tasks                  405  allow: GET,HEAD,POST
+/api/mobile/task                          405  allow: GET,HEAD,POST
+/api/mobile/devices/register              405  allow: POST
+/api/mobile/device/register               405  allow: POST
+/api/mobile/calendar/events               405  allow: GET,HEAD,POST
+/api/mobile/schedule/events               405  allow: GET,HEAD,POST
+/api/mobile/announcements                 405  allow: GET,HEAD
+/api/mobile/dashboard/announcements       405  allow: GET,HEAD
+/api/mobile/inventory/items/probe         405  allow: GET,HEAD
+/api/mobile/inventory/probe               405  allow: GET,HEAD,PUT,DELETE
+```
+
+**每一条都活着**。这 18 个是同一个 handler 挂了**两条路径**（新短路径 + 旧长路径并行对外），注解只写了其中一条，另一条缺文档。按「改注解」处理会直接删掉 18 条有效文档。
+
+判定规则记下来：**注解 path 与路由表不符 + 该 path 实测 405 → 是别名，补不是改；实测 404 → 才可能是坏注解**。§28 那 5 条 erp 是 404 类（`*-handler` 是假路径），这里 18 条是别名类，性质相反。
+
+### 30.2 两种补法
+
+| 情况 | 条数 | 做法 |
+| --- | --- | --- |
+| handler 完全没有注解 | 58 | 直接在函数前插 `#[utoipa::path]`，path 取真实 full_path |
+| handler 已有注解，但别名路径缺 | 19 | 原注解不动，另写一个空的影子函数承载别名 path |
+| 一个 handler 挂多条路径 | 4 | 并入上面两类（`get_task`/`update_task`/`delete_task`/`list_my_devices`） |
+
+影子函数是 utoipa 的标准用法，仓库里已有先例（`_health_check`），形如：
+
+```rust
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/approval/tasks",
+    tag = "mobile",
+    responses(
+        (status = 200, description = "OK", body = serde_json::Value),
+        (status = 400, description = "Bad request"),
+        (status = 404, description = "Not found")
+    )
+)]
+fn _alias_list_approval_tasks_get() {}
+```
+
+改动落在 10 个模块文件 + `services/openapi.rs`（58 个 handler 注册 + 19 个影子函数定义与注册）。
+
+### 30.3 增量与实测
+
+```
+spec   3794 paths / 5204 ops  →  3859 paths / 5281 ops（4,835,559 B）
+```
+
+部署前把新 spec 拷到生产机本地直连探测：
+
+```
+total 3859；ok 3859；未注册 0；方法缺失 0；未知 0；失败 0；耗时 1s
+```
+
+**3859 条全部存活**。这一点比数字本身更重要——它同时反证了 §29 里「815 条 404」确实是静态抽取的假阳性（源码有 `.route()` 但没挂载），而 spec 里原有的 3794 条没有一条是虚构的。
+
+b41 上线：构建 8m24s，二进制 328,391,552 B，备份 `bak-20261202-2140`，21:40 kickstart，health 200；线上 `/api-docs/openapi.json` 4,835,559 B / 3859 paths / 5281 ops，与仓库逐字节一致；上线后全量探测 3859 全 ok、零未注册。
+
+### 30.4 门禁
+
+```
+spec-floor-check.mjs          → OK（3859 / 5281，地板线已抬）
+check-openapi-coverage.cjs    → PASS（新出现漂移 0）
+                              → 基线 missing 1198 → 1121，extra 494，合计 1615
+spec-superset-check.mjs       → OK（无回退）
+```
+
+`missing_in_openapi` 掉了 77 条，比 mobile 的 65 条多出 12 条——是部分别名路径之前同时被记在 extra 里，补齐后两侧一起消掉。
+
+### 30.5 剩余
+
+| 域 | 待补 | 状态 |
+| --- | --- | --- |
+| mobile | 0 | ✅ 完成 |
+| core | 52 | 下一批 |
+| erp | 43 | 下一批 |
+| master-data | 29 | 下一批 |
+| gis | 27 | 下一批 |
+| mes | 18 | |
+| finance | 15 | |
+
+core 和 erp 是接着要啃的两块，共 95 条，占剩余 230 条的 41%。处理时同样先跑一轮 OPTIONS 甄别「别名 / 真缺 / 假阳性」，不要拿静态清单直接改源码——mobile 这轮的教训就是这个。
