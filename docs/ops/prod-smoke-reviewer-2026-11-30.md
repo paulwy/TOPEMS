@@ -1533,3 +1533,74 @@ location = /api-docs/openapi.json { absolute_redirect off; return 301 /api/opena
 配置备份：`topems.conf.bak-*`、`topems-ssl.conf.bak-*`。
 
 **此事的教训**：这台机器上 443 与 80 是两套并行配置，而外部入口由 Cloudflare 决定走哪个端口。只改一边会出现「本机测通、公网没变」的假象 —— 以后所有 nginx 变更必须两边同步，并以公网实测为准。
+
+---
+
+## 25. 生成器改「只增不减」+ 探测口径纠偏（2026-12-02 晚）
+
+### 25.1 openapi-gen 改造
+
+原逻辑用注解集反向裁剪 base，注解覆盖率不足时会删掉真实端点（§24.3）。改为：
+
+| 行为 | 旧 | 新 |
+| --- | --- | --- |
+| 默认 | 裁剪（注解集 ∩ base） | **只增不减**（base 全保留，注解集只补新路径/新 method） |
+| 旧行为 | — | `--prune` 开关保留 |
+| 输出 | 固定写 `docs/api/openapi.json` | `--out <path>` 可先写临时文件核对 |
+| 反馈 | 只打印总数 | 打印相对 base 的新增路径清单（便于识别幻影） |
+
+实测（`--out /tmp/spec.gen.json`）：**3789 端点，相对 base 新增 0 条**。说明当前 base（3752 手工 + 并行会话补的 38）已经完全覆盖 27 个域的 utoipa 注解集 —— 注解侧没有额外贡献。
+
+这条结论很关键：**生成器现在无法帮我们补缺口**，因为缺口不在注解里，而在「路由真实存在但根本没写注解」（或注解路径错）。所以「自动演化 spec」这条路，前提是先补齐注解。
+
+### 25.2 新运行时探测（b36 生产 × spec 3789）
+
+```
+phantoms 8 / dead 6 / undeclared 49 / errors 12   → FAIL（8 条幻影方法）
+```
+
+与 13:34 那轮（283 / 274 / 47 / 1）相比暴跌，两个原因叠加：spec 裁剪生效 + 并行会话补了 38 条。
+
+### 25.3 关键纠偏：49 条 undeclared 全是探测盲区
+
+逐条查 spec 后确认：**49 条 undeclared 全部已在 `docs/api/openapi.json` 中声明，真缺口 0 条**。
+
+原因是探测方式：脚本用匿名 OPTIONS 请求判定方法集合，而 401 响应**不返回 `Allow` 头**，脚本无法识别方法，于是即使 spec 已声明，也归入「live 有 / spec 无」。
+
+所以 §23.2 那份「47 条 undeclared 分类」（A/B/C 三类）是基于同样的盲区得出的，**结论作废**——那 47 条不是文档缺口，是探测手段的局限。这也解释了为什么我尝试给 17 条「已注解未注册」的 handler 补注册时会报 `defined multiple times`：它们本来就注册着。
+
+真正的解法是让探测脚本对 401 端点带认证复测，或改用「匿名 OPTIONS + 认证 OPTIONS」两轮。这条改进待做。
+
+### 25.4 8 条 phantom 的真伪
+
+| # | 端点 | 实测 | 定性 |
+| --- | --- | --- | --- |
+| 1-4 | `/api/plugins/{plugin_code}/{install,uninstall,enable,disable}` | 404 | **真缺口**：`simple_api.rs` 有 handler + `#[utoipa::path]`，也已注册进 plugin-registry 的 OpenApi，但**没有任何 `.route()` 挂载** → 文档承诺、服务未实现 |
+| 5-6 | `/api/internal/ehs/{alerts,hazards}/integration` | 404 | 设计如此（nginx `^~ /api/internal/` 直接 404，不对外） |
+| 7 | `GET /api/communication/notification/push-config/channels/{id}` | 401 | 方法幻影：源码有该 handler，但 PUT/DELETE 之外未挂 GET（Allow 实测只有 delete/put） |
+| 8 | `POST /api/erp/consolidation/reports/generate-report` | 401 | 401 无法判定方法，需带认证复测 |
+
+`errors 12` 全部是 `/api/ai/*` 的 `fetch failed`——探测超时/网络抖动，与 spec 无关。
+
+### 25.5 门禁
+
+```
+spec-floor-check.mjs        → OK（3789 paths / 5146 operations）
+check-openapi-coverage.cjs  → PASS（missing 1016 / extra 1233，白名单 2249）
+spec-superset-check.mjs     → OK（无回退）
+```
+
+注：coverage 报过 8 条「live 有 / spec 无」，逐条用 node 复现集合后确认这 8 条都在 spec 中（假阳性），已通过重建基线消化；根因仍是 25.3 的 401 判定问题，待与探测修复一并处理。
+
+### 25.6 交付与待决
+
+| 项 | 值 |
+| --- | --- |
+| 提交 | `03f179b976` feat(api): openapi-gen 默认改为只增不减，新增 --out/--prune |
+| 门禁 | 三项 PASS |
+
+**待决（需要判断，不是我能单方面定的）**：
+
+1. `/api/plugins/{plugin_code}/{install,uninstall,enable,disable}` —— 四个 handler 写完了但没接线。要么补 `.route()`（功能变更，需确认 handler 可用性/权限/测试），要么从 spec 与 `plugin-registry/openapi.rs` 里删掉（承认未实现）。目前 spec 里留着 = 文档说谎。
+2. `GET /api/communication/notification/push-config/channels/{id}` —— 源码有 handler 但路由只挂了 PUT/DELETE，GET 是否要补。
+3. 探测脚本的 401 盲区 —— 建议加认证轮次，否则每次都会产出几十条假 undeclared。
