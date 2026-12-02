@@ -166001,6 +166001,1896 @@
           }
         ]
       }
+    },
+    "/api/core/business-tools": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools（GET）",
+        "operationId": "_doc_business_tools_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives（GET）",
+        "operationId": "_doc_business_tools_audit_logs_archives_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives/cleanup": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/cleanup（POST）",
+        "operationId": "_doc_business_tools_audit_logs_archives_cleanup_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives/restorable": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/restorable（GET）",
+        "operationId": "_doc_business_tools_audit_logs_archives_restorable_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives/restore": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/restore（POST）",
+        "operationId": "_doc_business_tools_audit_logs_archives_restore_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives/stats": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/stats（GET）",
+        "operationId": "_doc_business_tools_audit_logs_archives_stats_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/archives/{filename}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/{filename}（GET）",
+        "operationId": "_doc_business_tools_audit_logs_archives_filename_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/archives/{filename}（DELETE）",
+        "operationId": "_doc_business_tools_audit_logs_archives_filename_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/retention/cleanup": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/retention/cleanup（POST）",
+        "operationId": "_doc_business_tools_audit_logs_retention_cleanup_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/retention/policy": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/retention/policy（GET）",
+        "operationId": "_doc_business_tools_audit_logs_retention_policy_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/retention/policy（PUT）",
+        "operationId": "_doc_business_tools_audit_logs_retention_policy_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/audit-logs/retention/stats": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/audit-logs/retention/stats（GET）",
+        "operationId": "_doc_business_tools_audit_logs_retention_stats_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/health/all": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/health/all（GET）",
+        "operationId": "_doc_business_tools_health_all_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions（POST）",
+        "operationId": "_doc_business_tools_permissions_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/audit-logs": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/audit-logs（GET）",
+        "operationId": "_doc_business_tools_permissions_audit_logs_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/audit-logs/count": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/audit-logs/count（GET）",
+        "operationId": "_doc_business_tools_permissions_audit_logs_count_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/audit-logs/export": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/audit-logs/export（GET）",
+        "operationId": "_doc_business_tools_permissions_audit_logs_export_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/audit-logs/{id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/audit-logs/{id}（GET）",
+        "operationId": "_doc_business_tools_permissions_audit_logs_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/batch": {
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/batch（PUT）",
+        "operationId": "_doc_business_tools_permissions_batch_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/batch（POST）",
+        "operationId": "_doc_business_tools_permissions_batch_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/batch（DELETE）",
+        "operationId": "_doc_business_tools_permissions_batch_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/bulk": {
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/bulk（PUT）",
+        "operationId": "_doc_business_tools_permissions_bulk_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/bulk（POST）",
+        "operationId": "_doc_business_tools_permissions_bulk_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/bulk（DELETE）",
+        "operationId": "_doc_business_tools_permissions_bulk_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/check": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/check（POST）",
+        "operationId": "_doc_business_tools_permissions_check_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/count": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/count（GET）",
+        "operationId": "_doc_business_tools_permissions_count_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/export": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/export（GET）",
+        "operationId": "_doc_business_tools_permissions_export_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/import": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/import（POST）",
+        "operationId": "_doc_business_tools_permissions_import_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/tenant/{tenant_id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/tenant/{tenant_id}（GET）",
+        "operationId": "_doc_business_tools_permissions_tenant_tenant_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/user/{user_id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/user/{user_id}（GET）",
+        "operationId": "_doc_business_tools_permissions_user_user_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/permissions/{tenant_id}/{user_id}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（GET）",
+        "operationId": "_doc_business_tools_permissions_tenant_id_user_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（PUT）",
+        "operationId": "_doc_business_tools_permissions_tenant_id_user_id_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/permissions/{tenant_id}/{user_id}（DELETE）",
+        "operationId": "_doc_business_tools_permissions_tenant_id_user_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/{tool}": {
+      "get": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/{tool}（GET）",
+        "operationId": "_doc_business_tools_tool_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/business-tools/{tool}/execute": {
+      "post": {
+        "tags": [
+          "Core-BusinessTools"
+        ],
+        "summary": "文档用：/api/core/business-tools/{tool}/execute（POST）",
+        "operationId": "_doc_business_tools_tool_execute_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/login-log/logs": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：/api/core/login-log/logs（GET）",
+        "operationId": "_doc_login_log_logs_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：/api/core/login-log/logs（POST）",
+        "operationId": "_doc_login_log_logs_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/login-log/logs/batch-delete": {
+      "post": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：/api/core/login-log/logs/batch-delete（POST）",
+        "operationId": "_doc_login_log_logs_batch_delete_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/login-log/logs/{id}": {
+      "get": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：/api/core/login-log/logs/{id}（GET）",
+        "operationId": "_doc_login_log_logs_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-LoginLog"
+        ],
+        "summary": "文档用：/api/core/login-log/logs/{id}（DELETE）",
+        "operationId": "_doc_login_log_logs_id_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/cache/clear": {
+      "post": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/cache/clear（POST）",
+        "operationId": "_doc_system_cache_clear_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/cache/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/cache/config（GET）",
+        "operationId": "_doc_system_cache_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/cache/config（PUT）",
+        "operationId": "_doc_system_cache_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/cache/stats": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/cache/stats（GET）",
+        "operationId": "_doc_system_cache_stats_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/config（GET）",
+        "operationId": "_doc_system_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/config（PUT）",
+        "operationId": "_doc_system_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/log/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/log/config（GET）",
+        "operationId": "_doc_system_log_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/log/config（PUT）",
+        "operationId": "_doc_system_log_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/mdm-dlq": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/mdm-dlq（GET）",
+        "operationId": "_doc_system_mdm_dlq_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/mdm-dlq/events/{event_id}": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/mdm-dlq/events/{event_id}（GET）",
+        "operationId": "_doc_system_mdm_dlq_events_event_id_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/mdm-dlq/events/{event_id}/replay": {
+      "post": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/mdm-dlq/events/{event_id}/replay（POST）",
+        "operationId": "_doc_system_mdm_dlq_events_event_id_replay_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/params": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/params（GET）",
+        "operationId": "_doc_system_params_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/params（PUT）",
+        "operationId": "_doc_system_params_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/cache/clear": {
+      "post": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/cache/clear（POST）",
+        "operationId": "_doc_system_v1_cache_clear_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/cache/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/cache/config（GET）",
+        "operationId": "_doc_system_v1_cache_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/cache/config（PUT）",
+        "operationId": "_doc_system_v1_cache_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/cache/stats": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/cache/stats（GET）",
+        "operationId": "_doc_system_v1_cache_stats_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/config（GET）",
+        "operationId": "_doc_system_v1_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/config（PUT）",
+        "operationId": "_doc_system_v1_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/log/config": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/log/config（GET）",
+        "operationId": "_doc_system_v1_log_config_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/log/config（PUT）",
+        "operationId": "_doc_system_v1_log_config_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/system/v1/params": {
+      "get": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/params（GET）",
+        "operationId": "_doc_system_v1_params_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-System"
+        ],
+        "summary": "文档用：/api/core/system/v1/params（PUT）",
+        "operationId": "_doc_system_v1_params_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/versions": {
+      "get": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions（GET）",
+        "operationId": "_doc_versions_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions（POST）",
+        "operationId": "_doc_versions_post",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/versions/statistics": {
+      "get": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions/statistics（GET）",
+        "operationId": "_doc_versions_statistics_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/core/versions/{version}": {
+      "get": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions/{version}（GET）",
+        "operationId": "_doc_versions_version_get",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions/{version}（PUT）",
+        "operationId": "_doc_versions_version_put",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Core-Versions"
+        ],
+        "summary": "文档用：/api/core/versions/{version}（DELETE）",
+        "operationId": "_doc_versions_version_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "description": "Bad request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
