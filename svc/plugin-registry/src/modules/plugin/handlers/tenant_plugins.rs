@@ -161,7 +161,10 @@ pub async fn list_tenant_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "installations 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -229,7 +232,10 @@ pub async fn list_my_plugins(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "installations 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -270,7 +276,10 @@ async fn install_plugin_inner(
             .bind(locale)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+                None
+            });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -310,8 +319,10 @@ async fn install_plugin_inner(
             .bind(dep_code)
             .fetch_one(&mut scope)
             .await
-            .ok()
-            .flatten();
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, dep_code = %dep_code, "查询依赖插件安装状态失败，按未安装处理，可能误报缺依赖");
+                None
+            });
 
             if !is_installed.unwrap_or(false) {
                 missing_deps.push(dep_code.clone());
@@ -502,7 +513,10 @@ async fn uninstall_plugin_inner(
         .bind(tenant_id)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -526,7 +540,10 @@ async fn uninstall_plugin_inner(
     .bind(&plugin_code)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "dependent_plugins 查询失败，按空集返回");
+        Vec::new()
+    });
 
     if !dependent_plugins.is_empty() && req.uninstall_tier != UninstallTier::Disable {
         let _ = scope.rollback().await;
@@ -550,7 +567,10 @@ async fn uninstall_plugin_inner(
             .bind(plugin.id)
             .fetch_optional(&mut scope)
             .await
-            .unwrap_or(None);
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "installation 查询失败，按不存在处理");
+                None
+            });
 
             match installation {
                 Some(_) => {
@@ -827,7 +847,10 @@ async fn activate_plugin_inner(
     .bind(&plugin_code)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "installation 查询失败，按不存在处理");
+        None
+    });
 
     match installation {
         Some(tp) => {
@@ -946,7 +969,10 @@ async fn deactivate_plugin_inner(
     .bind(&plugin_code)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "installation 查询失败，按不存在处理");
+        None
+    });
 
     match installation {
         Some(tp) => {
@@ -1099,7 +1125,10 @@ pub async fn get_available_plugins(
     .bind(search_pattern.as_deref())
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "plugins 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let mut result: Vec<PluginWithStatus> = Vec::new();
 
@@ -1111,7 +1140,10 @@ pub async fn get_available_plugins(
         .bind(plugin.id)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "tenant_plugin 查询失败，按不存在处理");
+            None
+        });
 
         result.push(PluginWithStatus {
             plugin,
@@ -1274,7 +1306,10 @@ pub async fn upload_plugin_version(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let plugin = match plugin {
         Some(p) => p,
@@ -1731,7 +1766,10 @@ pub async fn update_plugin(
     .bind(owner_tenant)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+        None
+    });
 
     match plugin {
         Some(p) => {

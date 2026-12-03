@@ -497,7 +497,10 @@ pub async fn update_sales_order(
                 .bind(id)
                 .fetch_optional(&mut scope)
                 .await
-                .unwrap_or(None);
+                .unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, "current 查询失败，按不存在处理");
+                    None
+                });
                 match current {
                     None => {
                         return ApiResponse::from(TopemsError::ResourceNotFound(
@@ -962,8 +965,10 @@ async fn batch_create_sales_orders(
         .bind(req.customer_id)
         .fetch_optional(&mut **txn)
         .await
-        .ok()
-        .flatten()
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "读取客户名称失败，销售订单客户名将为空");
+            None
+        })
         .unwrap_or_default();
         let order_date = req.order_date.unwrap_or_else(Utc::now);
         let amounts = calculate_sales_order_amounts(
@@ -1361,7 +1366,10 @@ pub async fn get_sales_order_stats(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total 统计失败，按 0 展示");
+        0
+    });
     let by_status: Vec<StatusCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT status, COUNT(*) AS count FROM erp.sales_orders WHERE deleted_at IS NULL AND status IN ('draft','pending','approved','shipped','completed','cancelled') GROUP BY 1 ORDER BY count DESC")).fetch_all(&mut **txn).await.unwrap_or_default();
     let by_customer: Vec<CustomerOrderCount> = sqlx::query_as(only_own_schema_query!("erp", "SELECT customer_id, customer_name, COUNT(*) AS total FROM erp.sales_orders WHERE deleted_at IS NULL GROUP BY customer_id, customer_name ORDER BY total DESC LIMIT 10")).fetch_all(&mut **txn).await.unwrap_or_default();
     let pending_total_amount: f64 = sqlx::query_scalar(only_own_schema_query!("erp", "SELECT COALESCE(SUM(total_amount), 0) FROM erp.sales_orders WHERE deleted_at IS NULL AND status = ANY($1)"))

@@ -10,7 +10,8 @@
 //!   查询失败等价于「平台参数库是空的」，页面上一切设置消失。
 //! - `modules/settings.rs::batch_update_settings` 用 `if let Ok(s) = result { updated.push(s) }`
 //!   逐条吞错：部分键失败时仍回「批量更新成功」，审计把已成功的键当全部成功记账。
-//! - `modules/searchable_projection.rs::fetch_snapshot_with_tenant` 用 `fetch_optional(..).await.ok().flatten()`：
+//! - `modules/searchable_projection.rs::fetch_snapshot_with_tenant` 把 `fetch_optional(..).await`
+//!   后面接 `ok()` 再接 `flatten()` 两步兜底：
 //!   查询失败被当成「实体不存在」，于是给 search 发 `op: "delete"`，把索引里真实存在的
 //!   客户/订单删掉；`searchable_snapshot` 三张表都用 `if let Ok(rows)`，某张表读失败时
 //!   backfill 返回残缺快照却自认「已补齐」。

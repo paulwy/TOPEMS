@@ -196,8 +196,24 @@ PYEOF
   printf -- '-- z\n' > "$st_root/retired_mis/mig/retired/20260101000099_z.sql"
   st_case "退役目录不误放行" "$st_root/retired_mis" 1 "missing_on_disk=1"
 
+  # 10) backfilled_legacy_versions 段登记的版本：文件/checksum 在位即应放行，不得误红
+  st_setup "$st_root/backfilled" "20260101000009"
+  python3 - "$st_root/backfilled/manifest.yaml" <<'PYEOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding='utf-8').read()
+s = s.replace("entries:", "backfilled_legacy_versions:")
+s = s.replace("disposition: applied", "status: applied")
+open(p, 'w', encoding='utf-8').write(s)
+PYEOF
+  st_case "补投遗留段放行" "$st_root/backfilled" 0 "file_mismatch=0"
+  if ! grep -q "checksum_missing=0" "$st_root/backfilled/out.txt"; then
+    echo "[Gate MANIFEST] SELFTEST FAIL：补投遗留段输出缺少「checksum_missing=0」" >&2
+    st_fail=1
+  fi
+
   if [[ "$st_fail" -ne 0 ]]; then exit 1; fi
-  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 未登记待应用 / 重复登记 / 退役归档 / 定向排除 / 退役不误放行 九态"
+  echo "[Gate MANIFEST] SELFTEST PASS：干净放行 / 缺文件 / checksum 不符或缺记录 / 未登记待应用 / 重复登记 / 退役归档 / 定向排除 / 退役不误放行 / 补投遗留段放行 十态"
   exit 0
 fi
 
@@ -231,6 +247,9 @@ if [[ -f "$MANIFEST" ]]; then
     function flush() { if (v != "") print v "\t" f "\t" sect "\t" st; v = ""; f = ""; st = "" }
     /^entries:[[:space:]]*$/            { flush(); sect = "entries"; next }
     /^pending_forward_patches:[[:space:]]*$/ { flush(); sect = "pending"; next }
+    # 历史窗口遗留、经 --apply-deferred 补投进账本的版本：与 entries 同为已应用语义，
+    # 段内 file/status 必须被解析，否则会被顶层键规则清空 sect 而误报 file_mismatch/checksum_missing。
+    /^backfilled_legacy_versions:[[:space:]]*$/ { flush(); sect = "entries"; next }
     /^[A-Za-z_]/                        { flush(); sect = ""; next }
     /^  - version: /                    { flush(); s = $0; sub(/^  - version: "?/, "", s); sub(/".*$/, "", s); v = s; next }
     /^    file: /                       { if (sect != "") { s = $0; sub(/^    file: "?/, "", s); sub(/".*$/, "", s); f = s } next }

@@ -1097,7 +1097,10 @@ pub async fn update_company_setting(
     .bind(&key)
     .fetch_optional(&mut scope)
     .await
-    .unwrap_or(None);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "old_value 查询失败，按不存在处理");
+        None
+    });
     let override_policy = if has_parent {
         "company_overridable"
     } else {

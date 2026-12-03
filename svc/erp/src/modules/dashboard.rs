@@ -128,7 +128,10 @@ pub async fn get_dashboard(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "total_inventory 统计失败，按 0 展示");
+        0
+    });
 
     let low_stock_items = sqlx::query_scalar(only_own_schema_query!(
         "erp",
@@ -136,7 +139,10 @@ pub async fn get_dashboard(
     ))
     .fetch_one(&mut **txn)
     .await
-    .unwrap_or(0);
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "low_stock_items 统计失败，按 0 展示");
+        0
+    });
 
     let total_suppliers = count_table(txn, "suppliers").await;
     let active_suppliers = count_table_with_status(txn, "suppliers", "active").await;

@@ -90,7 +90,10 @@ pub async fn get_marketplace_summary(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "categories 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let featured: Vec<Plugin> = sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL AND is_featured = true ORDER BY install_count DESC LIMIT 6"
@@ -98,7 +101,10 @@ pub async fn get_marketplace_summary(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "featured 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let new_plugins: Vec<Plugin> = sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL ORDER BY published_at DESC LIMIT 6",
@@ -106,7 +112,10 @@ pub async fn get_marketplace_summary(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "new_plugins 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let top_rated: Vec<Plugin> = sqlx::query_as(
         "SELECT id, code, CASE WHEN $1 = 'en' THEN COALESCE(name_en, name) ELSE name END AS name, description, version, plugin_type, is_free, price_cents, remote_url, entry_point, dependencies, author_name, author_url, homepage_url, screenshots, tags, category, is_published, is_featured, is_recommended, install_count, rating, rating_count, published_at, created_at, updated_at, is_installed, installed_at, is_active, activated_at, checksum FROM core.core_plugins WHERE tenant_id = '00000000-0000-0000-0000-000000000000' AND is_published = true AND deleted_at IS NULL AND rating_count > 0 ORDER BY rating DESC LIMIT 6"
@@ -114,7 +123,10 @@ pub async fn get_marketplace_summary(
     .bind(locale)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "top_rated 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -161,7 +173,10 @@ pub async fn list_categories(
     )
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "categories 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -315,7 +330,10 @@ pub async fn get_plugin(
         .bind(locale)
         .fetch_optional(&mut scope)
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "plugin 查询失败，按不存在处理");
+            None
+        });
 
     let _ = scope.commit().await;
 
@@ -359,7 +377,10 @@ pub async fn get_plugin_versions(
     .bind(plugin_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "versions 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
@@ -403,7 +424,10 @@ pub async fn get_plugin_reviews(
     .bind(plugin_id)
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::warn!(error = %e, "reviews 查询失败，按空集返回");
+        Vec::new()
+    });
 
     let _ = scope.commit().await;
 
