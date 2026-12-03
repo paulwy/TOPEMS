@@ -73,7 +73,10 @@ async fn visible_tenants(
         sqlx::query_as("SELECT DISTINCT tenant_id::text FROM pdm.pdm_materials ORDER BY 1")
             .fetch_all(&mut **txn)
             .await
-            .unwrap_or_default();
+            .unwrap_or_else(|e| {
+                tracing::error!(error = %e, "测试探针查询可见租户失败");
+                Vec::new()
+            });
     Json(json!({
         "count": tenants.len(),
         "tenants": tenants.into_iter().map(|t| t.0).collect::<Vec<_>>(),

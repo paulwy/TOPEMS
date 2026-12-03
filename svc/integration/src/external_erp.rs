@@ -1043,7 +1043,7 @@ async fn get_connection_by_id(
     scope: &mut ScopedTxn<'_>,
     connection_id: Uuid,
     tenant: Option<&str>,
-) -> Option<ErpConnection> {
+) -> Result<Option<ErpConnection>, sqlx::Error> {
     sqlx::query_as::<_, ErpConnection>(only_own_schema_query!(
         "integration",
         "SELECT id, tenant_id, name, type, api_url, api_version, app_key, app_secret, \
@@ -1054,8 +1054,6 @@ async fn get_connection_by_id(
     .bind(tenant)
     .fetch_optional(&mut *scope)
     .await
-    .ok()
-    .flatten()
 }
 
 /// 调用 ERP API（支持认证头）
@@ -1325,8 +1323,8 @@ pub async fn sync_entity(
 
     let connection = match get_connection_by_id(&mut scope, cid, claims.tenant_id.as_deref()).await
     {
-        Some(c) => c,
-        None => {
+        Ok(Some(c)) => c,
+        Ok(None) => {
             update_sync_log_status(
                 &mut scope,
                 task_id,
@@ -1338,6 +1336,21 @@ pub async fn sync_entity(
             )
             .await;
             return ApiResponse::not_found("ERP 连接不存在");
+        }
+        Err(e) => {
+            // 查询失败不能当成「连接不存在」：那会把故障写成「连接已删除」并静默放弃同步
+            tracing::error!(error = %e, "查询 ERP 连接失败");
+            update_sync_log_status(
+                &mut scope,
+                task_id,
+                ErpSyncLogStatus::Failed,
+                0,
+                0,
+                0,
+                Some("连接查询失败"),
+            )
+            .await;
+            return ApiResponse::server_error("查询 ERP 连接失败，请重试");
         }
     };
 
@@ -1555,39 +1568,32 @@ pub async fn sync_statistics(
         }
     };
 
-    // 总量统计
-    let total: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    // 总量统计（失败关闭：统计失败按 0 会显示「从未同步过」这种不存在的结论）
+    let total_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs"
     ))
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-
-    let successful: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    .await;
+    let successful_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs WHERE status = 'success'"
     ))
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-
-    let failed: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    .await;
+    let failed_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs WHERE status = 'failed'"
     ))
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-
-    let last_sync: Option<(Option<chrono::DateTime<chrono::Utc>>,)> =
-        sqlx::query_as(only_own_schema_query!(
+    .await;
+    let last_sync =
+        sqlx::query_as::<_, (Option<chrono::DateTime<chrono::Utc>>,)>(only_own_schema_query!(
             "integration",
             "SELECT MAX(completed_at) FROM integration.external_erp_sync_logs"
         ))
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await;
 
     // 按 entity 分组统计
     let by_entity_rows: Vec<(String, i64)> = sqlx::query_as(only_own_schema_query!(
@@ -1596,7 +1602,26 @@ pub async fn sync_statistics(
     ))
     .fetch_all(&mut scope)
     .await
-    .unwrap_or_default();
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, "同步日志按实体分组统计失败，分组明细留空");
+        Vec::new()
+    });
+
+    let last_sync_at = match last_sync {
+        Ok(v) => v.and_then(|x| x.0),
+        Err(e) => {
+            tracing::error!(error = %e, "查询最近同步时间失败");
+            return ApiResponse::server_error("获取同步统计失败，请重试");
+        }
+    };
+    let (total_syncs, successful, failed) = match (total_row, successful_row, failed_row) {
+        (Ok(Some(t)), Ok(Some(s)), Ok(Some(f))) => (t.0, s.0, f.0),
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+            tracing::error!(error = %e, "同步日志计数查询失败");
+            return ApiResponse::server_error("获取同步统计失败，请重试");
+        }
+        _ => return ApiResponse::server_error("获取同步统计失败，请重试"),
+    };
 
     let mut by_entity = serde_json::Map::new();
     for (entity, count) in by_entity_rows {
@@ -1605,10 +1630,10 @@ pub async fn sync_statistics(
 
     ApiResponse::success(
         SyncStatistics {
-            total_syncs: total.map(|t| t.0).unwrap_or(0),
-            successful: successful.map(|t| t.0).unwrap_or(0),
-            failed: failed.map(|t| t.0).unwrap_or(0),
-            last_sync_at: last_sync.and_then(|t| t.0),
+            total_syncs,
+            successful,
+            failed,
+            last_sync_at,
             by_entity: serde_json::Value::Object(by_entity),
         },
         "统计获取成功",
@@ -1763,11 +1788,15 @@ pub async fn sync_connection_status(
 
     // 待上游支持：此处仅回显连接当前状态，真实 ERP 连通性探测后续接入
     match get_connection_by_id(&mut scope, uuid, claims.tenant_id.as_deref()).await {
-        Some(c) => ApiResponse::success(
+        Ok(Some(c)) => ApiResponse::success(
             serde_json::json!({"status": c.status, "isactive": c.isactive, "last_sync_at": c.last_sync_at}),
             "连接状态已刷新",
         ),
-        None => ApiResponse::not_found("连接不存在"),
+        Ok(None) => ApiResponse::not_found("连接不存在"),
+        Err(e) => {
+            tracing::error!(error = %e, "查询 ERP 连接状态失败");
+            ApiResponse::server_error("查询 ERP 连接失败，请重试")
+        }
     }
 }
 
@@ -2153,45 +2182,57 @@ pub async fn connection_sync_statistics(
         }
     };
 
-    let total: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    let total_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs WHERE connection_id = $1"
     ))
     .bind(uuid)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-    let successful: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    .await;
+    let successful_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs WHERE connection_id = $1 AND status = 'success'"
     ))
     .bind(uuid)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-    let failed: Option<(i64,)> = sqlx::query_as(only_own_schema_query!(
+    .await;
+    let failed_row = sqlx::query_as::<_, (i64,)>(only_own_schema_query!(
         "integration",
         "SELECT COUNT(*) FROM integration.external_erp_sync_logs WHERE connection_id = $1 AND status = 'failed'"
     ))
     .bind(uuid)
     .fetch_optional(&mut scope)
-    .await
-    .unwrap_or(None);
-    let last_sync: Option<(Option<chrono::DateTime<chrono::Utc>>,)> =
-        sqlx::query_as(only_own_schema_query!(
+    .await;
+    let last_sync = sqlx::query_as::<_, (Option<chrono::DateTime<chrono::Utc>>,)>(
+        only_own_schema_query!(
             "integration",
             "SELECT MAX(completed_at) FROM integration.external_erp_sync_logs WHERE connection_id = $1"
-        ))
-        .bind(uuid)
+        ),
+    )
+    .bind(uuid)
         .fetch_optional(&mut scope)
-        .await
-        .unwrap_or(None);
+        .await;
+    let last_sync_at = match last_sync {
+        Ok(v) => v.and_then(|x| x.0),
+        Err(e) => {
+            tracing::error!(error = %e, "查询单连接最近同步时间失败");
+            return ApiResponse::server_error("获取同步统计失败，请重试");
+        }
+    };
+    let (total_syncs, successful, failed) = match (total_row, successful_row, failed_row) {
+        (Ok(Some(t)), Ok(Some(s)), Ok(Some(f))) => (t.0, s.0, f.0),
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+            tracing::error!(error = %e, "单连接同步日志计数查询失败");
+            return ApiResponse::server_error("获取同步统计失败，请重试");
+        }
+        _ => return ApiResponse::server_error("获取同步统计失败，请重试"),
+    };
     ApiResponse::success(
         SyncStatistics {
-            total_syncs: total.map(|t| t.0).unwrap_or(0),
-            successful: successful.map(|t| t.0).unwrap_or(0),
-            failed: failed.map(|t| t.0).unwrap_or(0),
-            last_sync_at: last_sync.and_then(|t| t.0),
+            total_syncs,
+            successful,
+            failed,
+            last_sync_at,
             by_entity: serde_json::Value::Object(serde_json::Map::new()),
         },
         "统计获取成功",

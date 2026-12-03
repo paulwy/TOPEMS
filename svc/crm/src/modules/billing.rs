@@ -238,7 +238,10 @@ pub(crate) async fn create_billing_record(
     .bind(locale)
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(None)
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, customer_id = %req.customer_id, "反查客户名称失败，账单客户名留空");
+        None
+    })
     .unwrap_or_default();
 
     let result = sqlx::query(

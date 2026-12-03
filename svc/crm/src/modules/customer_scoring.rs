@@ -246,7 +246,10 @@ pub(crate) async fn create_customer_score(
     .bind(tenant_id)
     .fetch_optional(&mut **txn)
     .await
-    .unwrap_or(None)
+    .unwrap_or_else(|e| {
+        tracing::error!(error = %e, customer_id = %req.customer_id, "查询上次评分失败");
+        None
+    })
     .flatten();
 
     let trend = calculate_trend(last_score, score);
@@ -678,9 +681,14 @@ pub async fn batch_calculate(
             .bind(customer_id)
             .bind(tenant_id)
             .fetch_optional(&mut **txn)
-            .await
-            .unwrap_or(None)
-            .flatten();
+            .await;
+            let last_score = match last_score {
+                Ok(v) => v.flatten(),
+                Err(e) => {
+                    tracing::error!(error = %e, customer_id = %customer_id, "批量算分查询上次评分失败");
+                    return ApiResponse::server_error("批量算分失败，请重试");
+                }
+            };
 
             let trend = calculate_trend(last_score, score);
 
