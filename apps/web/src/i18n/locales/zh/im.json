@@ -231,7 +231,7 @@
   "im.mail_page_components_email_list.m1": "搜索邮件主题、发件人...",
   "im.mail_page_components_email_list.m2": "加载中...",
   "im.mail_page_components_template_list.m1": "搜索模板名称、编码...",
-  "im.mail_page_components_create_template_dialog.l1": "{{变量名}}",
+  "im.mail_page_components_create_template_dialog.l1": "{{variableName}}",
   "im.mail_page_constants.l1": "待发送",
   "im.mail_page_constants.l2": "已发送",
   "im.mail_page_constants.l3": "发送失败",

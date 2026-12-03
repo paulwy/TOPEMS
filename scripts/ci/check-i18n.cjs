@@ -14,6 +14,9 @@ const P7_MODULES = ['components/templates', 'ai', 'microfrontend', 'admin', 'mob
 const CHINESE_RE = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/;
 const CJK_RE = /[\u4e00-\u9fff]/;
 const VAR_RE = /\{\{[^}]+\}\}|\{[^}]+\}|\$\{[^}]+\}|%[sd]|\{\d+\}/;
+// i18next 插值：{{name}} / {{a.b}}；其它形态（含空格、括号、运算符）在运行期只会渲染成字面量
+const PH_RE = /\{\{\s*([^{}]*?)\s*\}\}/g;
+const PH_ID_RE = /^[A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)*$/;
 
 function getArgValue(argsList, flag) {
   const eqIdx = argsList.findIndex((a) => a.startsWith(flag + '='));
@@ -540,6 +543,7 @@ function runQualityCheck(opts) {
       duplicates: { total: 0, by_ns: {}, baseline_total: null, exceeded: [] },
       baselinePath: STRUCT_BASELINE_PATH,
     },
+    placeholders: { total: 0, by_ns: {}, samples: [] },
   };
   let strictFail = false;
   if (dirErrors.length === 0) {
@@ -634,11 +638,27 @@ function runQualityCheck(opts) {
           st.divergent.by_ns[kk] = (st.divergent.by_ns[kk] || 0) + 1;
           if (st.divergent.samples.length < 10) st.divergent.samples.push({ ...d, locale: loc });
         }
+        const flatMap = loc === 'en' ? enFlat : zhFlat;
+        for (const [p, val] of flatMap) {
+          if (typeof val !== 'string' || !val.includes('{{')) continue;
+          PH_RE.lastIndex = 0;
+          let m;
+          while ((m = PH_RE.exec(val)) !== null) {
+            if (PH_ID_RE.test(m[1])) continue;
+            summary.placeholders.total++;
+            const kk = `${loc}/${ns}`;
+            summary.placeholders.by_ns[kk] = (summary.placeholders.by_ns[kk] || 0) + 1;
+            if (summary.placeholders.samples.length < 10) {
+              summary.placeholders.samples.push({ locale: loc, ns, path: p, placeholder: m[1] });
+            }
+          }
+        }
       }
     }
     const hasFake = summary.fake_en.total > 0;
     const hasMixed = summary.mixed_structure.total > 0;
     const hasDivergent = summary.structure.divergent.total > 0;
+    const hasBadPh = summary.placeholders.total > 0;
     const baseline = loadStructureBaseline();
     if (baseline && Number.isFinite(baseline.total_duplicates)) {
       summary.structure.duplicates.baseline_total = baseline.total_duplicates;
@@ -655,7 +675,7 @@ function runQualityCheck(opts) {
       }
     }
     const hasDupGrowth = summary.structure.duplicates.exceeded.length > 0;
-    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth;
+    strictFail = hasFake || hasMixed || hasDivergent || hasDupGrowth || hasBadPh;
     if (opts.updateBaseline) {
       saveStructureBaseline({
         generated_at: new Date().toISOString(),
@@ -664,7 +684,7 @@ function runQualityCheck(opts) {
       });
       summary.structure.duplicates.baseline_total = summary.structure.duplicates.total;
       summary.structure.duplicates.exceeded = [];
-      strictFail = hasFake || hasMixed || hasDivergent;
+      strictFail = hasFake || hasMixed || hasDivergent || hasBadPh;
     }
   }
   const sevenInOne = runR12SevenInOne();
@@ -791,7 +811,16 @@ function printQualityHuman(q) {
       console.log(`     · ${x.key.padEnd(26)} 当前 ${x.current} > 允许 ${x.allowed}`);
     }
   }
-  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0) {
+  console.log('');
+  console.log(`⑤ 占位符语法: ${s.placeholders.total} 处非法`);
+  if (s.placeholders.total === 0) {
+    console.log('   ✅ 全部为 {{identifier}} / {{a.b}} 形态');
+  } else {
+    for (const [ns, n] of Object.entries(s.placeholders.by_ns)) {
+      console.log(`     · ${ns.padEnd(26)} ${n}`);
+    }
+  }
+  if (s.fake_en.samples.length > 0 || s.key_mismatch.samples.length > 0 || s.mixed_structure.issues.length > 0 || s.structure.divergent.samples.length > 0 || s.placeholders.samples.length > 0) {
     console.log('');
     console.log('─'.repeat(58));
     console.log('  违规样本 (最多各 10 条)');
@@ -825,6 +854,12 @@ function printQualityHuman(q) {
       for (const x of s.structure.divergent.samples) {
         console.log(`  ${x.locale}/${x.ns}:${x.key}`);
         console.log(`    取值: ${x.values.map((v) => `"${v}"`).join('  vs  ')}`);
+      }
+    }
+    if (s.placeholders.samples.length > 0) {
+      console.log('\n【非法占位符样本】');
+      for (const x of s.placeholders.samples) {
+        console.log(`  ${x.locale}/${x.ns}:${x.path} → {{${x.placeholder}}}`);
       }
     }
   }

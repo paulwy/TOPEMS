@@ -231,7 +231,7 @@
   "im.mail_page_components_email_list.m1": "Search Email Subject, Sender...",
   "im.mail_page_components_email_list.m2": "Loading...",
   "im.mail_page_components_template_list.m1": "Search Templates Name, Code...",
-  "im.mail_page_components_create_template_dialog.l1": "{{Variable Name}}",
+  "im.mail_page_components_create_template_dialog.l1": "{{variableName}}",
   "im.mail_page_constants.l1": "Pending",
   "im.mail_page_constants.l2": "Sent",
   "im.mail_page_constants.l3": "Send Failed",
@@ -354,7 +354,7 @@
       "r2": "Templates Name *",
       "r3": "Subject Templates *",
       "m1": "e.g. workflow_approval",
-      "l1": "{{Variable Name}}"
+      "l1": "{{variableName}}"
     },
     "mail_page_components_email_list": {
       "e2": "Batch Delete",
