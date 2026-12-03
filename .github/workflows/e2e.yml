@@ -49,6 +49,10 @@ env:
   APP_ENV: e2e
   BASE_URL: http://localhost:8063
   API_BASE_URL: http://localhost:8080
+  # .env.local（含 VITE_MONOLITH=1）未入库，CI 必须显式注入，否则 vite dev
+  # 按逐服务端口代理（8000/80xx），而这些端口上只有 8080 的单体在跑。
+  VITE_MONOLITH: '1'
+  VITE_MONO_TARGET: http://localhost:8080
 
 jobs:
   e2e-smoke:

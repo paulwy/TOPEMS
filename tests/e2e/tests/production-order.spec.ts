@@ -120,6 +120,15 @@ test.describe('Production Order - API', () => {
     );
     expect(released.status).toBe('released');
 
+    // CANCEL：软删只允许 pending/cancelled（ProductionOrderStatus::delete_from），
+    // released 工单必须先取消再删，否则 DELETE 返回 404「状态不允许删除」。
+    const cancelled = await apiPut<ProductionOrder>(
+      ctx,
+      `${API_PATHS.mes.productionOrder}/${created.id}/cancel`,
+      {}
+    );
+    expect(cancelled.status).toBe('cancelled');
+
     // DELETE
     const del = await ctx.delete(
       `${API_PATHS.mes.productionOrder}/${created.id}`

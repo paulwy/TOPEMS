@@ -45,3 +45,40 @@ WHERE u.username = 'admin'
   AND r.name = 'admin'
   AND r.deleted_at IS NULL
 ON CONFLICT DO NOTHING;
+
+-- -------------------------------------------------------------
+-- 普通操作员：tests/e2e/helpers/auth.ts 的 TEST_USERS.operator
+-- 默认 operator / operator123（E2E_OPERATOR_USER/PASS 可覆盖）。
+-- tests/e2e/tests/auth.spec.ts 有「operator user can log in」用例，
+-- 基线库没有该用户会导致该用例 401 失败。
+-- 绑定 tenant_admin（非 superuser，权限足够进 dashboard）。
+-- 密码哈希为 bcrypt(operator123)。
+-- -------------------------------------------------------------
+INSERT INTO iam.users (
+    username, email, password_hash, full_name,
+    status, email_verified, is_active, is_superuser
+) VALUES (
+    'operator', 'operator@e2e.local',
+    '$2b$10$UJUGTbFuZa.6e.jD9tHFLe6o79qDgBb27R4RnjRrxvtu1KpLJd0GO',
+    'E2E Operator',
+    'active', true, true, false
+)
+ON CONFLICT (username) DO UPDATE SET
+    password_hash = EXCLUDED.password_hash,
+    status = 'active',
+    is_active = true,
+    is_superuser = false,
+    email_verified = true,
+    deleted_at = NULL,
+    failed_login_attempts = 0,
+    locked_until = NULL,
+    updated_at = now();
+
+INSERT INTO public.core_user_roles (user_id, role_id)
+SELECT u.id, r.id
+FROM iam.users u
+CROSS JOIN public.core_roles r
+WHERE u.username = 'operator'
+  AND r.name = 'tenant_admin'
+  AND r.deleted_at IS NULL
+ON CONFLICT DO NOTHING;

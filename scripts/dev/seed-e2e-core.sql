@@ -91,3 +91,24 @@ VALUES ('11111111-1111-4111-8111-111111111110',
         '00000000-0000-0000-0000-000000000001',
         'IB-SEED-001', 'purchase', 'E2E种子供应商', CURRENT_DATE)
 ON CONFLICT (id) DO NOTHING;
+
+-- 11. hrm.companies + finance.core_finance_accounts
+--    凭证创建的三道前置校验（svc/finance/src/services/finance/*）：
+--      resolve_tenant_company  → hrm.companies 必须恰好 1 行（0 行/多行都 fail-closed）
+--      check_period_open       → finance.core_finance_periods 无记录视为期间未开（放行）
+--      get_account_by_code     → 科目必须存在于 finance.core_finance_accounts
+--    基线库三张表都是空的，导致 financial-voucher.spec.ts 的凭证生命周期 422/500。
+INSERT INTO hrm.companies (id, tenant_id, name, code, organization_id, functional_currency, status)
+VALUES ('11111111-1111-4111-8111-1111111111c1',
+        '00000000-0000-0000-0000-000000000001',
+        'E2E种子公司', 'E2E-CO', '11111111-1111-4111-8111-1111111111c0', 'CNY', 'active')
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO finance.core_finance_accounts (id, tenant_id, code, name, account_type, level, currency, is_enabled, status)
+VALUES ('11111111-1111-4111-8111-1111111111c2',
+        '00000000-0000-0000-0000-000000000001',
+        '1001', '库存现金', 'asset', 1, 'CNY', true, 'active'),
+       ('11111111-1111-4111-8111-1111111111c3',
+        '00000000-0000-0000-0000-000000000001',
+        '2001', '应付账款', 'liability', 1, 'CNY', true, 'active')
+ON CONFLICT (id) DO NOTHING;

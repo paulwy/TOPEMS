@@ -50,6 +50,9 @@ env:
   # apps/web 套件实跑口径（本地已验证命令）：
   API_URL: http://localhost:8099
   BASE_URL: http://localhost:3000
+  # .env.local（VITE_MONOLITH=1）不入库，CI 显式注入，令 vite dev 代理指向 8099 单体
+  VITE_MONOLITH: '1'
+  VITE_MONO_TARGET: http://localhost:8099
 
 jobs:
   web-e2e:

@@ -4,22 +4,14 @@ import { buildApiContext, API_PATHS, apiGet, apiPost, PaginatedResponse } from '
 
 interface PurchaseOrder {
   id: string;
-  code: string;
-  supplier_id: string;
-  supplier_name?: string;
-  total_amount: number;
-  currency?: string;
-  status: 'draft' | 'pending_approval' | 'approved' | 'received' | 'closed' | 'cancelled';
-  expected_delivery_date?: string;
-  lines?: PurchaseOrderLine[];
-}
-
-interface PurchaseOrderLine {
-  id?: string;
-  material_id: string;
-  material_name?: string;
-  quantity: number;
-  unit_price: number;
+  /** 后端列 po_no，响应别名为 order_number（历史字段名 code 已废弃） */
+  order_number: string;
+  supplier_id?: string | null;
+  supplier_name?: string | null;
+  total_amount?: number | null;
+  status: string;
+  order_date?: string;
+  delivery_date?: string | null;
 }
 
 test.describe('Purchase Order - UI', () => {
@@ -88,71 +80,51 @@ test.describe('Purchase Order - API', () => {
     expect(res.page).toBe(1);
   });
 
-  test('Purchase order full lifecycle: create -> approve -> receive', async () => {
-    const code = `PO-E2E-${Date.now()}`;
+  test('Purchase order lifecycle: create -> add item -> approve -> delete', async () => {
+    const orderNumber = `PO-E2E-${Date.now()}`;
+    const apiBase = process.env.API_BASE_URL ?? 'http://localhost:8080';
 
-    // CREATE with at least one line
+    // CREATE：CreatePurchaseOrderRequest 必填 order_number + order_date（RFC3339），
+    // 明细不在创建体里，走 POST /purchase-orders/{id}/items。
     const created = await apiPost<PurchaseOrder>(ctx, API_PATHS.scm.purchaseOrder, {
-      code,
-      supplier_id: testSupplierId,
-      currency: 'CNY',
-      expected_delivery_date: new Date(Date.now() + 7 * 86400_000)
-        .toISOString()
-        .slice(0, 10),
-      lines: [
-        {
-          material_id: 'demo-material-001',
-          material_name: 'E2E Test Material',
-          quantity: 50,
-          unit_price: 12.5,
-        },
-      ],
-      status: 'draft',
+      order_number: orderNumber,
+      supplier_id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        testSupplierId
+      )
+        ? testSupplierId
+        : undefined,
+      order_date: new Date().toISOString(),
+      remarks: 'E2E lifecycle',
     });
     expect(created.id).toBeTruthy();
-    expect(created.code).toBe(code);
-    expect(created.lines?.[0]?.quantity).toBe(50);
-    expect(created.total_amount).toBeGreaterThan(0);
+    expect(created.order_number).toBe(orderNumber);
+    expect(created.status).toBe('pending');
 
-    // SUBMIT FOR APPROVAL
-    const submitted = await apiPost<PurchaseOrder>(
+    // ADD ITEM：OrderItemWriteRequest 必填 item_name + quantity>0
+    const itemRes = await ctx.post(`${apiBase}${API_PATHS.scm.purchaseOrder}/${created.id}/items`, {
+      data: { item_name: 'E2E Test Material', quantity: 50, unit_price: 12.5 },
+    });
+    expect(itemRes.ok(), `POST items -> ${itemRes.status()}`).toBeTruthy();
+
+    // APPROVE：只允许 pending -> approved（没有 /submit 端点）
+    const approved = await apiPost<PurchaseOrder>(
       ctx,
-      `${API_PATHS.scm.purchaseOrder}/${created.id}/submit`,
-      {}
+      `${API_PATHS.scm.purchaseOrder}/${created.id}/approve`,
+      { remarks: 'E2E auto-approval' }
     );
-    expect(['pending_approval', 'approved']).toContain(submitted.status);
+    expect(approved.status).toBe('approved');
 
-    // APPROVE
-    if (submitted.status === 'pending_approval') {
-      const approved = await apiPost<PurchaseOrder>(
-        ctx,
-        `${API_PATHS.scm.purchaseOrder}/${created.id}/approve`,
-        { comment: 'E2E auto-approval' }
-      );
-      expect(approved.status).toBe('approved');
-    }
-
-    // CLEANUP: cancel the order (don't pollute shared env)
-    const cancel = await ctx.post(
-      `${process.env.API_BASE_URL ?? 'http://localhost:8080'}${
-        API_PATHS.scm.purchaseOrder
-      }/${created.id}/cancel`,
-      { data: { reason: 'E2E cleanup' } }
-    );
-    expect(cancel.ok() || cancel.status() === 204).toBeTruthy();
+    // CLEANUP：DELETE 为软删，无状态守卫
+    const del = await ctx.delete(`${apiBase}${API_PATHS.scm.purchaseOrder}/${created.id}`);
+    expect(del.ok() || del.status() === 204).toBeTruthy();
   });
 
-  test('Cannot create purchase order without supplier', async () => {
+  test('Cannot create purchase order without order_number', async () => {
     const res = await ctx.post(
       `${process.env.API_BASE_URL ?? 'http://localhost:8080'}${
         API_PATHS.scm.purchaseOrder
       }`,
-      {
-        data: {
-          code: `PO-MISSING-SUPPLIER-${Date.now()}`,
-          lines: [{ material_id: 'm1', quantity: 1, unit_price: 1 }],
-        },
-      }
+      { data: { supplier_id: testSupplierId } }
     );
     expect([400, 422]).toContain(res.status());
   });
