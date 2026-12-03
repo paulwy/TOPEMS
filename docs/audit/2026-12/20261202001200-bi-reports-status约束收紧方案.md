@@ -100,6 +100,22 @@ bash scripts/migration/rebaseline-ledger.sh --source database/migrations --apply
 1. **3 值口径已核前端**：`ReportBuilderPage` 状态下拉/类型/chip 均仅 draft/published/archived，无 pending/scheduled/cancelled 入口；后端 INSERT 写 draft。当前证据支持收紧到 3 值。
 2. **枚举残留（不阻塞，列后续）**：PG 枚举 `bi.report_status` 仍含 6 标签。列实为 text，CHECK 才是写入闸门；枚举只在 UPDATE 的 `::bi.report_status::text` cast 处参与校验。若后续确认 pending/scheduled/cancelled 彻底废弃，可另起迁移 `ALTER TYPE ...` 收窄枚举标签（PostgreSQL 不支持直接删枚举值，通常需重建类型），**不在本批次范围**。
 3. **若核实发现仍有路径写 6 值之一**：则不应收紧 prod，反向把磁盘 020 文件改回 6 值并重锚账本；需先排查定时调度/报表自动发布等非 UI 写入方（本次代码勘查仅覆盖 `svc/analytics` 与前端 bi 页面）。
+
+### 4.1 非 UI 写入方穷尽复核（2026-12-03 补）
+
+在初版勘查基础上，进一步穷尽定时调度、后台 worker、其他服务与迁移种子，结论：**现有代码与前端未发现写 `pending/scheduled/cancelled` 的非 UI 业务路径**。证据：
+
+| 勘查面 | 结果 |
+|---|---|
+| `svc/analytics/.../report/report.rs` | 138/240 行两处 INSERT 均绑 `'draft'`；374/392 行 UPDATE `status = COALESCE($3::bi.report_status::text, status)`，后端**无白名单枚举校验**，status 透传前端入参 |
+| 前端 `ReportBuilderPage.tsx` | chip 配置、类型断言、下拉 MenuItem 均仅 `draft / published / archived`，无 `pending/scheduled/cancelled` 入口 |
+| `svc/analytics/.../report/scheduler.rs`（定时调度） | 只写 `analytics.report_execution_records.status` 与 `bi.report_schedules`，**不 UPDATE `bi.reports.status`** |
+| 其他服务 `svc/pm`、`svc/lims` 等 report 模块 | 操作各自业务报表表（project_report 等），不引用 `bi.reports` |
+| 迁移种子 `20261007140000` | 唯一非 3 值写值是测试 stub `'active'`（`ON CONFLICT DO NOTHING`，prod `bi.reports` 0 行），非业务路径 |
+| 独立 cron / worker / 后台任务 | 全仓未发现直连写 `bi.reports` 的调度任务 |
+
+- **结论**：现有证据支持把 prod `ck_reports_status_sc` 收紧到 3 值。残余不确定项仅剩"未来新增的自动化发布通道或外部直连 SQL"，由归属批次拍板时再确认；若届时发现 6 值写入路径，按本节第 3 条反转方案处理（磁盘 020 回 6 值并重锚账本）。
+- 注意：UPDATE 的 `$3::bi.report_status::text` 仍会先经 PG 枚举 `bi.report_status` cast；枚举残留 6 标签（见第 2 条），收紧 CHECK 后闸门在 CHECK 层，枚举收窄另议。
 4. **存量数据**：prod 0 行，无归一化需求；迁移内已加 3 值外断言兜底，万一窗口前表被写入违规值会整块回滚并报错，不会静默收窄。
 5. **生产窗口**：A 步含 `ALTER TABLE`（DDL），须在变更窗口、`apply-forward --prod` 通道执行；B 步为账本 `UPDATE`，与 A 步同窗口先后完成。`applied` 条目须按 manifest 口径补 `ledger_evidence`（生产 apply-forward 成功记录：应用条数、账本行数/max/failed、复核结论）。
 
