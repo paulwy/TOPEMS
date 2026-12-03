@@ -97,7 +97,10 @@ export const WebPushSettings: React.FC<WebPushSettingsProps> = ({ onNotify }) =>
       } else if (resp?.code === 409) {
         onNotify?.(t('notification.web_push.test_none'), 'info');
       } else {
-        onNotify?.(data?.error_detail || resp?.message || t('notification.web_push.test_fail'), 'error');
+        onNotify?.(
+          data?.error_detail || resp?.message || t('notification.web_push.test_fail'),
+          'error'
+        );
       }
     } catch (error) {
       logger.error('[web-push] 发送测试通知失败', error);
@@ -127,20 +130,36 @@ export const WebPushSettings: React.FC<WebPushSettingsProps> = ({ onNotify }) =>
         flexDirection: 'column',
         gap: 'var(--space-2)',
         padding: 'var(--space-3)',
-        border: '1px solid var(--border-subtle, #e5e7eb)',
+        border: '1px solid var(--border-subtle)',
         borderRadius: 'var(--radius-md, 8px)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 'var(--space-3)',
+        }}
+      >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--space-2)',
+              fontWeight: 600,
+            }}
+          >
             <Bell size={14} />
             {t('notification.web_push.label')}
           </div>
-          <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 4 }}>
+          <div
+            style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 'var(--space-1)' }}
+          >
             {t('notification.web_push.desc')}
           </div>
-          <div style={{ color: 'var(--text-tertiary, #6b7280)', fontSize: 12, marginTop: 4 }}>
+          <div style={{ color: 'var(--text-tertiary)', fontSize: 12, marginTop: 'var(--space-1)' }}>
             {t(statusKey[state] ?? 'notification.web_push.status_error')}
             {deviceCount > 0 ? ` · ${t('notification.web_push.devices')}: ${deviceCount}` : ''}
           </div>

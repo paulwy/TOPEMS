@@ -21,14 +21,14 @@
 | gis | `/gis` | `/api/gis` | gis | gis, public | `gis.business_locations`<br>`gis.devices`<br>`gis.factory_maps`<br>`gis.location_photos`<br>`gis.map_markers`<br>`gis.pipelines`<br>`gis.warehouse_locations`<br>`public.devices`<br>`gis.device_location_records`<br>`gis.device_locations` |
 | hrm | `/hrm` | `/api/core/iam` `/api/hrm` | hrm, iam | hrm, iam, mobile, public, shared | `hrm.audit_logs`<br>`hrm.candidates`<br>`hrm.companies`<br>`hrm.contracts`<br>`hrm.departments`<br>`hrm.employees`<br>`hrm.interviews`<br>`hrm.job_openings`<br>`hrm.payroll_items`<br>`hrm.payroll_runs` |
 | iam | `/iam` | `/api/core/iam` `/api/hrm` | hrm, iam | hrm, iam, mobile, public, shared | `hrm.audit_logs`<br>`hrm.candidates`<br>`hrm.companies`<br>`hrm.contracts`<br>`hrm.departments`<br>`hrm.employees`<br>`hrm.interviews`<br>`hrm.job_openings`<br>`hrm.payroll_items`<br>`hrm.payroll_runs` |
-| im | `/im` | `/api/communication/im` `/api/communication/mail` | communication | communication, iam, public | 接口资源 `/emails` `/messages` `/notifications` `/online-status` `/project-groups` `/rooms` 无同名表 |
+| im | `/im` | `/api/communication/im` `/api/communication/mail` | communication | communication, iam, public | `communication.notification_push_subscriptions` |
 | integration | `/integration` | `/api/integration` | integration | integration, public | `integration.conversion_rules`<br>`public.conversion_rules`<br>`integration.erp_connections`<br>`integration.erp_mappings`<br>`integration.lims_qms_sync`<br>`integration.mes_erp_sync`<br>`integration.mes_erp_sync_logs`<br>`integration.mes_qms_sync`<br>`integration.wms_scm_sync` |
 | lims | `/lims` | `/api/lims` | lims | lims, public | `lims.audit_logs`<br>`lims.instruments`<br>`lims.reagents`<br>`lims.samples`<br>`lims.instrument_calibrations`<br>`lims.maintenance_records`<br>`lims.reagent_usages` |
 | master | `/master` | `/api/core` | unified-core | hrm, public | `public.schema_registry`<br>`public.tenants` |
 | mes | `/mes` | `/api/mes` | mes | erp, mes, public | `mes.capacities`<br>`mes.demand_forecasts`<br>`mes.equipment_oee`<br>`mes.material_issues`<br>`mes.material_requirements`<br>`mes.material_returns`<br>`mes.process_flows`<br>`mes.process_routes`<br>`mes.production_lines`<br>`mes.shifts` |
-| mobile | `/mobile` | `/api/communication/mail` `/api/communication/notification` `/api/core/flow` `/api/mobile` | communication, mobile, unified-core | communication, hrm, iam, mobile, public | `mobile.devices`<br>`mobile.push_config`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users`<br>`hrm.attendance_records`<br>`hrm.performance_goals`<br>`hrm.performance_reviews` |
+| mobile | `/mobile` | `/api/communication/mail` `/api/communication/notification` `/api/core/flow` `/api/mobile` | communication, mobile, unified-core | communication, hrm, iam, mobile, public | `mobile.devices`<br>`mobile.push_config`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices`<br>`public.shortcuts`<br>`iam.users`<br>`communication.notification_push_subscriptions`<br>`hrm.attendance_records`<br>`hrm.performance_goals` |
 | monitor | `/monitor` | `/api/monitor` | monitor | public | `public.alerts`<br>`public.reports` |
-| notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | 接口资源 `/notification` `/notification-templates` `/notifications` `/push-config` 无同名表 |
+| notification | `/notification` | `/api/communication/mail` `/api/communication/notification` | communication | communication, iam, public | `communication.notification_push_subscriptions` |
 | oa | `/oa` | `/api/erp` `/api/mobile` | erp, mobile | crm, erp, finance, hrm, iam, master_data, mobile, public | `crm.audit_logs`<br>`crm.customers`<br>`erp.audit_logs`<br>`erp.bank_accounts`<br>`erp.customers`<br>`hrm.audit_logs`<br>`mobile.devices`<br>`mobile.shortcuts`<br>`public.approvals`<br>`public.devices` |
 | pdm | `/pdm` | `/api/pdm` | pdm | pdm, public | 接口资源 `/bom-compare` `/bom-items` `/bom-versions` `/change-notices` `/configurations` `/documents` 无同名表 |
 | plugin | `/plugin` | — | — | — | 接口资源 `/marketplace` `/navigation-config` `/plugins` 无同名表 |
@@ -47,36 +47,36 @@
 
 | 服务 | 组 | 端口 | 目录 | API 前缀 | schema（含 search_path/allow） | 表数（迁移声明） |
 |---|---|---|---|---|---|---|
-| ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 237 |
-| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 271 |
-| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 262 |
-| crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 249 |
-| ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 286 |
-| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 513 |
-| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 396 |
-| gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 246 |
-| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 312 |
-| iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 253 |
-| integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 239 |
-| lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 272 |
-| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 400 |
-| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 332 |
-| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 284 |
-| monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 226 |
-| pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 247 |
-| plugin-registry | infrastructure | 8096 | plugin-registry | `/api/plugin` | core, public, iam | 267 |
-| pm | collaboration | 8023 | pm | `/api/pm` | pm, public, shared | 249 |
-| portal | analytics | 8063 | portal | `/api/portal` | portal, public | 340 |
-| qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 260 |
-| rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 246 |
-| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 466 |
-| search | extension | 8082 | search | `/api/search` | public, iam | 251 |
+| ai | erp | 8013 | ai | `/api/ai` | ai, ai_service, public, shared | 238 |
+| bi | analytics | 8060 | analytics | `/api/bi` | bi, public, iam | 272 |
+| communication | extension | 8084 | communication | `/api/communication/im` `/api/communication/mail` `/api/communication/notification` | communication, public, iam | 265 |
+| crm | collaboration | 8029 | crm | `/api/crm` | crm, public, shared | 250 |
+| ehs | quality-rd | 8052 | ehs | `/api/ehs` | public, ehs | 287 |
+| erp | erp | 8010 | erp | `/api/erp` | erp, public, crm, finance, hrm, master_data | 514 |
+| finance | erp | 8011 | finance | `/api/finance` | finance, public, erp, hrm | 397 |
+| gis | infrastructure | 8071 | gis | `/api/gis` | gis, public | 247 |
+| hrm | collaboration | 8020 | hrm | `/api/hrm` | hrm, public, shared, mobile, iam | 313 |
+| iam | core | 8000 | unified-core | `/api/core/iam` | public, hrm | 254 |
+| integration | infrastructure | 8072 | integration | `/api/integration` | integration, public | 240 |
+| lims | quality-rd | 8051 | lims | `/api/lims` | lims, public | 273 |
+| master-data | master-data | 8090 | master-data | `/api/master-data` | master_data, public, scm, srm | 401 |
+| mes | manufacturing | 8030 | mes | `/api/mes` | mes, public, erp | 333 |
+| mobile | infrastructure | 8070 | mobile | `/api/mobile` | mobile, public, iam | 285 |
+| monitor | infrastructure | 8095 | monitor | `/api/monitor` | public | 227 |
+| pdm | manufacturing | 8031 | pdm | `/api/pdm` | pdm, public | 248 |
+| plugin-registry | infrastructure | 8096 | plugin-registry | `/api/plugin` | core, public, iam | 268 |
+| pm | collaboration | 8023 | pm | `/api/pm` | pm, public, shared | 250 |
+| portal | analytics | 8063 | portal | `/api/portal` | portal, public | 341 |
+| qms | quality-rd | 8050 | qms | `/api/qms` | qms, public | 261 |
+| rd | quality-rd | 8053 | rd | `/api/rd` | rs, public | 247 |
+| scm | supply-chain | 8040 | scm | `/api/scm` | scm, public, shared, master_data, wms, erp | 467 |
+| search | extension | 8082 | search | `/api/search` | public, iam | 252 |
 | server | extension | 8099 | server | — | — | 0 |
-| srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 343 |
-| ticket | extension | 8086 | ticket | `/api/ticket` | ticket, public | 234 |
-| tms | logistics | 8073 | tms | `/api/tms` | tms, public, shared | 234 |
-| unified-core | core | 8000 | unified-core | `/api/core` | public, hrm | 253 |
-| wms | supply-chain | 8041 | wms | `/api/wms` | wms, public, shared | 261 |
+| srm | supply-chain | 8042 | srm | `/api/srm` | srm, public, shared, master_data | 344 |
+| ticket | extension | 8086 | ticket | `/api/ticket` | ticket, public | 235 |
+| tms | logistics | 8073 | tms | `/api/tms` | tms, public, shared | 235 |
+| unified-core | core | 8000 | unified-core | `/api/core` | public, hrm | 254 |
+| wms | supply-chain | 8041 | wms | `/api/wms` | wms, public, shared | 262 |
 
 ## 3. 非 1:1 的地方（这就是"改一处要看三处"的来源）
 
