@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-03T12:31:38.559Z",
+  "generated_at": "2026-12-03T12:39:55.887Z",
   "total_duplicates": 0,
   "by_ns": {},
   "todo_translate_total": 363,
   "todo_translate_by_ns": {
     "en/common": 363
   },
-  "header_word_total": 228,
+  "header_word_total": 158,
   "header_word_by_ns": {
     "admin": 19,
     "ai": 1,
@@ -15,7 +15,6 @@
     "components": 9,
     "crm": 10,
     "doc": 5,
-    "ehs": 23,
     "erp": 12,
     "gis": 8,
     "lims": 3,
@@ -24,10 +23,8 @@
     "microfrontend": 7,
     "mobile": 8,
     "oa": 2,
-    "pages": 20,
     "pm": 8,
     "qms": 3,
-    "rd": 27,
     "scm": 13,
     "shared": 7,
     "srm": 14,

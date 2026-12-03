@@ -1452,9 +1452,9 @@
       },
       "stat_card": {
         "research_projects": "Project",
-        "document_count": "Title",
-        "test_cases": "Title",
-        "version_releases": "Title"
+        "document_count": "Documents",
+        "test_cases": "Test Cases",
+        "version_releases": "Version Releases"
       },
       "status_label": {
         "pending": "Pending",
@@ -1464,37 +1464,37 @@
       },
       "chart": {
         "project_status_distribution": "Project",
-        "experiment_status_distribution": "Title"
+        "experiment_status_distribution": "Experiment Status Distribution"
       },
       "quick_action": {
         "create_research_project": "Create",
-        "write_test_case": "Label",
-        "release_new_version": "Label",
-        "title": "Title"
+        "write_test_case": "Write Test Case",
+        "release_new_version": "Release New Version",
+        "title": "Quick Actions"
       },
-      "title": "Title",
+      "title": "R&D Management",
       "subtitle": "R&D projects, documents and experiments overview"
     },
     "common": {
-      "vs_last_period": "Label"
+      "vs_last_period": "vs. Last Period"
     },
     "material_list_page": {
       "error": {
         "import_failed": "Importfailed"
       },
       "notification": {
-        "import_success_title": "Title",
+        "import_success_title": "Import Successful",
         "import_success_message": "Message",
-        "import_partial_title": "Title",
+        "import_partial_title": "Partially Imported",
         "import_partial_message": "Message",
-        "import_failed_title": "Title",
+        "import_failed_title": "Import Failed",
         "import_failed_message": "Message",
         "tip_title": "Tip",
-        "apply_in_development": "Label",
+        "apply_in_development": "Feature Under Development",
         "edit_in_development": "Edit"
       },
       "row_action": {
-        "apply": "Label",
+        "apply": "Apply",
         "edit": "Edit",
         "delete": "Delete"
       },
@@ -1503,12 +1503,12 @@
         "sufficient": "Sufficient",
         "insufficient": "Insufficient"
       },
-      "title": "Title",
+      "title": "Material Management",
       "subtitle": "Subtitle",
       "breadcrumb": {
         "home": "Home",
-        "rd": "Label",
-        "material": "Label"
+        "rd": "R&D Management",
+        "material": "Materials"
       }
     },
     "project_type": {
@@ -1523,13 +1523,13 @@
       "low": "Low",
       "medium": "Medium",
       "high": "High",
-      "extreme": "Label"
+      "extreme": "Extreme"
     },
     "priority": {
-      "normal": "Label",
-      "important": "Label",
-      "urgent": "Label",
-      "strategic": "Label"
+      "normal": "Normal",
+      "important": "Important",
+      "urgent": "Urgent",
+      "strategic": "Strategic"
     },
     "project_create_page": {
       "error": {
@@ -1542,15 +1542,15 @@
         "create_success_title": "Create",
         "update_success_message": "Message",
         "create_success_message": "Create",
-        "submit_failed_title": "Title",
+        "submit_failed_title": "Submission Failed",
         "submit_failed_message": "Message"
       },
       "section": {
         "basic_title": "Basic Info",
         "basic_description": "Description",
-        "timing_title": "Title",
+        "timing_title": "Timing",
         "timing_description": "Description",
-        "risk_title": "Title",
+        "risk_title": "Risk Information",
         "risk_description": "Description"
       },
       "field": {
@@ -1569,8 +1569,8 @@
         "budget": "Budget",
         "budget_placeholder": "Budget",
         "budget_helper": "Budget",
-        "risklevel": "Label",
-        "priority": "Label"
+        "risklevel": "Risk Level",
+        "priority": "Priority"
       },
       "title_edit": "Edit",
       "title_create": "Create",

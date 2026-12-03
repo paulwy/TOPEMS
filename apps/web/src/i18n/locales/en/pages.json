@@ -213,7 +213,7 @@
       "k21": "Create New Task",
       "k22": "Task Name",
       "k23": "Report Template",
-      "k24": "Type",
+      "k24": "Schedule Type",
       "k25": "Execute Expression",
       "k26": "Status",
       "k27": "Execute Count",
@@ -232,8 +232,8 @@
       "k41": "Task Name",
       "k42": "Report Template",
       "k43": "Report Template",
-      "k44": "Type",
-      "k45": "Type",
+      "k44": "Schedule Type",
+      "k45": "Schedule Type",
       "k46": "Execute Expression",
       "k47": "Close",
       "k48": "Cancel",
@@ -699,7 +699,7 @@
       "k19": "Example Supplier",
       "k20": "Raw Material Supplier",
       "k21": "Recent Order",
-      "k22": "Item",
+      "k22": "Pending Tasks",
       "k23": "Notification",
       "po2024001_24": "Confirm Order PO-2024-001",
       "po2024002_25": "Ship Remind PO-2024-002",
@@ -1027,7 +1027,7 @@
       "k5": "item Dictionary Item",
       "k6": "Success Import",
       "k7": "Item, Failed",
-      "k8": "Item",
+      "k8": "items",
       "k9": "Search Dictionary Type...",
       "k10": "Encoding *",
       "k12": "Name *",
@@ -1105,7 +1105,7 @@
       "k31": "Confirmed",
       "k32": "Resolved",
       "k33": "Level",
-      "k34": "Title",
+      "k34": "Alert Title",
       "k35": "Content",
       "k36": "Source",
       "k37": "Time",
@@ -1444,7 +1444,7 @@
       "k1": "Delete Sample Failed:",
       "k2": "Confirm Delete Sample \"",
       "k3": "\" ??",
-      "k4": "Item",
+      "k4": "items",
       "k5": "Loading...",
       "k6": "Sample Name *",
       "k7": "Saving...",
@@ -1682,7 +1682,7 @@
       "k11": "No Service Health Count",
       "k12": "Alert List",
       "20_13": "Recent20 Alerts Record",
-      "k14": "Title",
+      "k14": "Alert Title",
       "k15": "Level",
       "k16": "Service",
       "k17": "Message",
@@ -2410,7 +2410,7 @@
       "ai_0": "AI Assistant"
     },
     "profile_info_panel": {
-      "k0": "Name",
+      "k0": "Full Name",
       "k1": "Please Enter Name",
       "k2": "Mailbox Yes Required Item",
       "k3": "Please Enter Valid of Mailbox Address",
@@ -2468,7 +2468,7 @@
       "5_6": "5 Large Standard Group",
       "k9": "Current Path",
       "5_16": "5 Large Standard Group",
-      "k17": "Item",
+      "k17": "items",
       "8_18": "8 Large Page Template"
     },
     "srm_category_page": {
@@ -2476,7 +2476,7 @@
       "k2": "Parts Supplier",
       "k17": "Classification Total Count",
       "k18": "Enabled",
-      "k19": "Supplier",
+      "k19": "Includes Suppliers",
       "k20": "Supplier Total Count",
       "k21": "Supplier Classification"
     },
@@ -3356,7 +3356,7 @@
       "k1": "Technology Department · Product Manager",
       "k2": "Go to Work",
       "k3": "Get Off Work",
-      "k5": "Item",
+      "k5": "Pending Tasks",
       "k6": "Recent Dynamic"
     },
     "mobile_inventory_page": {
@@ -3461,7 +3461,7 @@
       "k7": "Load Workbench Data Failed:",
       "k0": "Today · Work!",
       "k1": "Common Feature",
-      "k2": "Item"
+      "k2": "Pending Tasks"
     },
     "monitor_alert_history_page": {
       "k0": "Confirm Alert Failed:",
@@ -3544,7 +3544,7 @@
       "k4": "Retain Day Count",
       "k5": "Archived notifications older than this number of days will be permanently deleted",
       "k6": "Save",
-      "k7": "Title",
+      "k7": "Archived Notifications",
       "k8": "Content",
       "k9": "Type",
       "k10": "Priority",
@@ -3893,7 +3893,7 @@
       "k0": "Clearing..."
     },
     "shipment_management_page": {
-      "k1": "Item"
+      "k1": "items"
     },
     "tms_dashboard_page": {
       "k0": ", Welcome Use Transport Management System"
@@ -4314,8 +4314,8 @@
       "k7": "Department",
       "k8": "Hazard Factors",
       "k9": "Diagnosis Date",
-      "k10": "Name",
-      "k11": "Type",
+      "k10": "Occupational Disease Name",
+      "k11": "Disease Type",
       "k12": "Diagnosing Hospital",
       "k13": "Critical",
       "k14": "Status",
@@ -4433,8 +4433,8 @@
     },
     "team_management_page": {
       "k0": "Encoding",
-      "k1": "Name",
-      "k2": "Type",
+      "k1": "Team Name",
+      "k2": "Team Type",
       "k3": "Workstation",
       "k4": "Team Leader",
       "k5": "Member Count",
@@ -4545,7 +4545,7 @@
       "k3": "Enable Form Field Count Verify",
       "k4": "Text Edit",
       "k5": "Enable Text Edit",
-      "k6": "Name",
+      "k6": "E-Signature",
       "k7": "Enable Name Feature",
       "k8": "Piece Settings",
       "k9": "Allow Uploadpiece",
