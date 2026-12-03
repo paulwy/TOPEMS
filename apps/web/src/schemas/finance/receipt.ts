@@ -101,7 +101,32 @@ export const receiptSchema: EntitySchema = {
       name: 'invoice_no',
       label: i18n.t('finance.receipt.k45'),
       type: 'text',
-      showInList: false,
+      listWidth: 140,
+    },
+    {
+      name: 'receivable_id',
+      label: i18n.t('finance.receipt.k47'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 120,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        const id = row.receivable_id as string | null | undefined;
+        return id ? String(id).slice(0, 8) : '—';
+      },
+    },
+    {
+      name: 'unmatched',
+      label: i18n.t('finance.receipt.k48'),
+      type: 'text',
+      readonly: true,
+      hideInForm: true,
+      listWidth: 90,
+      renderCell: (row: Record<string, unknown>, _index: number) => {
+        if (!row.unmatched) return '—';
+        const style: React.CSSProperties = { fontWeight: 'medium' };
+        return React.createElement('span', { style }, i18n.t('finance.receipt.k48'));
+      },
     },
     {
       name: 'reference_no',
@@ -140,8 +165,10 @@ export const receiptSchema: EntitySchema = {
       'collection_no',
       'payment_method',
       'customer_name',
+      'invoice_no',
       'amount',
       'collection_date',
+      'unmatched',
       'status',
     ],
     searchFields: ['collection_no', 'customer_name'],

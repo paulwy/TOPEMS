@@ -439,8 +439,23 @@ export interface CollectionRecord {
   collection_no: string;
   customer_id?: string;
   customer_name?: string;
+  invoice_no?: string;
   amount: number;
+  currency?: string;
+  collected_amount?: number;
+  payment_method?: 'bank_transfer' | 'cash' | 'check' | 'online' | 'other';
   collection_date: string;
+  reference_no?: string;
+  remark?: string;
+  /** 挂接的应收台账 ID；null/缺省表示未挂接 */
+  receivable_id?: string | null;
+  /** 待认领：未挂接应收且未核销 */
+  unmatched?: boolean;
+  /** 后端 CollectionStatus：pending / confirmed / written_off */
+  status: 'pending' | 'confirmed' | 'written_off';
+  created_at: string;
+  updated_at?: string;
+  // 以下为旧 CRM 收款线兼容字段，finance 收款链路不消费
   invoice_ids?: string[];
   invoice_amounts?: {
     invoice_id: string;
@@ -451,8 +466,6 @@ export interface CollectionRecord {
   bank_name?: string;
   voucher_id?: string;
   voucher_no?: string;
-  status: 'recorded' | 'matched' | 'cancelled';
-  created_at: string;
   created_by?: string;
 }
 

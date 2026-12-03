@@ -105,15 +105,25 @@ export default function FinanceReceivablePayablePage() {
     return new Date(dueDate) < new Date();
   };
 
+  // 应收收讫判定按后端进度态：paid（收讫）/ written_off（已核销）视为结清
+  const rowOf = (r: unknown): Record<string, unknown> => r as Record<string, unknown>;
+  const isReceivableSettled = (r: unknown) => {
+    const s = rowOf(r).settlement_status as string | undefined;
+    return s === 'paid' || s === 'written_off';
+  };
+
   const isPaid = (status: string) => status === 'posted';
 
-  const totalReceivable = receivables.reduce((sum: number, r) => sum + (r.total_amount || 0), 0);
+  const totalReceivable = receivables.reduce(
+    (sum: number, r) => sum + ((rowOf(r).amount as number) || 0),
+    0
+  );
   const pendingReceivable = receivables
-    .filter((r) => !isPaid(r.status))
-    .reduce((sum: number, r) => sum + ((r.total_amount || 0) - (r.received_amount || 0)), 0);
+    .filter((r) => !isReceivableSettled(r))
+    .reduce((sum: number, r) => sum + ((rowOf(r).balance as number) || 0), 0);
   const overdueReceivable = receivables
-    .filter((r) => isOverdue(r.due_date) && !isPaid(r.status))
-    .reduce((sum: number, r) => sum + ((r.total_amount || 0) - (r.received_amount || 0)), 0);
+    .filter((r) => isOverdue(rowOf(r).due_date as string) && !isReceivableSettled(r))
+    .reduce((sum: number, r) => sum + ((rowOf(r).balance as number) || 0), 0);
 
   const totalPayable = payables.reduce((sum: number, p) => sum + (p.total_amount || 0), 0);
   const pendingPayable = payables

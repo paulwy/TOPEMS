@@ -51,18 +51,32 @@ export interface SalesInvoice {
 
 export interface CollectionRecord {
   id: string;
-  collection_number: string;
-  customer_id: string;
-  customer_name: string;
+  /** 后端收款单号（finance 收款链路） */
+  collection_no?: string;
+  /** 旧 CRM 线单号字段，保留兼容 */
+  collection_number?: string;
+  customer_id?: string;
+  customer_name?: string;
   invoice_id?: string;
+  invoice_no?: string;
   collection_date: string;
   amount: number;
-  payment_method: 'bank_transfer' | 'cash' | 'check' | 'other';
+  currency?: string;
+  collected_amount?: number;
+  payment_method: 'bank_transfer' | 'cash' | 'check' | 'online' | 'other';
   bank_account?: string;
+  reference_no?: string;
   remark?: string;
-  status: 'pending' | 'confirmed' | 'cancelled';
+  /** 挂接的应收台账 ID；null/缺省表示未挂接 */
+  receivable_id?: string | null;
+  /** 待认领：未挂接应收且未核销 */
+  unmatched?: boolean;
+  /** 后端 CollectionStatus：pending / confirmed / written_off */
+  status: 'pending' | 'confirmed' | 'written_off';
   confirmed_by?: string;
   confirmed_at?: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 // ============================================
