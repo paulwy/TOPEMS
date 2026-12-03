@@ -5212,7 +5212,7 @@ pub async fn write_off_collection_handler(
 #[utoipa::path(
     post,
     security(("BearerAuth" = ["finance:receivable:update"])),
-    path = "/api/finance/receivables/{id}/settle",
+    path = "/receivables/{id}/settle",
     params(("id" = String, Path, description = "应收台账ID")),
     responses(
         (status = 200, description = "成功"),
