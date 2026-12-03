@@ -1264,6 +1264,13 @@ pending_forward_patches:
     effect: "删除历史死码 iam:users_read 及其 core_role_permissions 授权。该码在权限细码化后已无端点/前端引用（svc 中仅存测试常量与 is_platform_code 字符串样例，不查表不鉴权），三端一致性门禁因此长期报 authority_missing_in_fe=1"
     destructive_scan: "2 条 DELETE（先 core_role_permissions 授权，后 core_permissions 码），均带 destructive-gate 标记块：ticket=CHG-2026-1203-IAM-USERS-READ-CLEANUP，max-rows=3/1，backup=/tmp/core_permissions_iam_users_read_20261203.dump；无 UPDATE/TRUNCATE/DROP TABLE"
     note: "2026-12-03：权限门禁 PASS 后的最后 1 个阻断项。补 FE 是错误方向（FE 权限块由迁移生成，不该为死码单开例外），故从库侧清理。迁移内 set_config('app.rls_system','on',true) 走系统通道绕过 FORCE RLS；生产和干净库应用均影响 0 行，幂等可重放"
+  - version: "20261204100000"
+    file: "database/migrations/20261204100000_bi_report_status_enum_drop.sql"
+    status: to_apply
+    ledger_evidence: "2026-12-04 隔离库 topems_mig_check2 drill 回放通过：正向 DROP TYPE 成功（枚举与自动派生 _report_status 数组一并删除，bi.reports.status text 列保留）；正向二次执行幂等 NOTICE 跳过；回滚 .rollback.sql 重建 6 值枚举、二次执行幂等；反证探针（临时加一列绑定该枚举）断言拦下、RC=3，枚举未被硬删。尚未上生产。prod 复核：bi.reports 0 行、status 列为 text、无代码写 pending/scheduled/cancelled"
+    effect: "清理悬空 bi.report_status 枚举 6 标签残留（draft/published/archived/pending/scheduled/cancelled）。020（20261203131000）已把 bi.reports.status CHECK 收紧到 3 值并 VALIDATE；status 列本就是 text、不绑定枚举，DROP TYPE 不影响列与约束。代码侧同步摘除 analytics/report.rs 的 $3::bi.report_status::text 显式 CAST，改 COALESCE($3, status)，非法值由 CHECK 约束兜底"
+    destructive_scan: "DROP TYPE bi.report_status（连同派生数组类型）；无 DROP TABLE/COLUMN、无 DELETE/UPDATE/TRUNCATE/业务行数据删除。DROP 前断言外部 normal/auto 依赖为 0（deptype='i' 数组自依赖不计入），有外部依赖则整块 RAISE 回滚、不硬删"
+    note: "2026-12-04 B3-1：PG 不支持 DROP VALUE，列既为 text 无需建新枚举换列，直接清悬空类型。隔离 drill 通过后待生产窗口应用；回滚见 database/rollback/20261204100000_bi_report_status_enum_drop.rollback.sql 重建 6 值枚举。cargo check -p topems-analytics 通过"
   - version: "20261202130000"
     file: "database/migrations/20261202130000_search_tombstones_rls_and_grants.sql"
     status: applied
