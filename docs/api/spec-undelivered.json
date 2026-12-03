@@ -1,0 +1,6 @@
+{
+  "note": "源码已写 #[utoipa::path] 注解、但生产尚未部署的端点。openapi-gen 会按本清单从 spec 中剔除，避免文档承诺不存在的接口。部署完成后删掉对应条目并重跑 `cargo run -p topems-server --bin openapi-gen` 即可回归。每条必须同时登记在 docs/api/spec-prune-allowlist.json（供 spec-superset-check 豁免「丢失」）与 docs/api/route-graph-known-gaps.json（供覆盖门禁归类 AST 侧假缺口）。",
+  "paths": [
+    "/api/core/doc/documents/{document_id}/checkout"
+  ]
+}

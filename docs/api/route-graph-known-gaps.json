@@ -204,13 +204,13 @@
       "method": "DELETE",
       "path": "/api/core/doc/documents/{p}/checkout",
       "class": "not-deployed",
-      "reason": "同上，线上实测 404"
+      "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
     },
     {
       "method": "POST",
       "path": "/api/core/doc/documents/{p}/checkout",
       "class": "not-deployed",
-      "reason": "main 分支新代码（doc 检出接口），b55 未部署，线上实测 404"
+      "reason": "undelivered: 线上 POST 返回 415（路由已匹配，content-type 校验失败）、DELETE 404；属另一工作流未完成部署，源码注解保留但 spec 按 docs/api/spec-undelivered.json 剔除"
     },
     {
       "method": "GET",

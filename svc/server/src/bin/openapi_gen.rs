@@ -653,6 +653,24 @@ fn main() {
         "dashboard",
     );
 
+    // 未交付端点：源码已有注解但线上尚未部署，默认不写入 spec。
+    // 清单 docs/api/spec-undelivered.json（与 --out 同目录），{"paths": ["/api/..."]}。
+    // 部署完成后从清单删除并重跑生成器即可回归。
+    if let Some(dir) = std::path::Path::new(&out_path).parent() {
+        let f = dir.join("spec-undelivered.json");
+        if let Ok(txt) = std::fs::read_to_string(&f) {
+            if let Ok(v) = serde_json::from_str::<Value>(&txt) {
+                if let Some(arr) = v.get("paths").and_then(|p| p.as_array()) {
+                    for p in arr.iter().filter_map(|x| x.as_str()) {
+                        if merged_paths.remove(p).is_some() {
+                            println!("  - {p}（未交付，按 spec-undelivered.json 剔除）");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     merged["paths"] = Value::Object(merged_paths);
     merged["components"] = Value::Object(merged_components);
 

@@ -1,5 +1,5 @@
 {
-  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。",
+  "note": "main 上已文档化但线上实测 404 的幻影路径。删除前必须用带 token 的 curl 复测，写清实测证据。 | 2026-12-02: 批量补 271 条（portal 退役 267 / plugins 4），全部 OPTIONS 实测 404；internal 2 条保留（设计如此，nginx 404）。 | 2026-12-02: 补 2 条 erp consolidation 字面量路径（被 {reportId} 吞并，非真实端点）。 | 2026-12-02: 补 5 条 erp master-data-refs 坏路径（handler 名当 path），已改名为真实路由。 2026-12-04: 补 1 条 erp master-data-refs 别名（handler 注解写成旧路径，线上 GET 404；同 handler 真实路径 /api/erp/master-data/matching/duplicates 200 已文档化）。 2026-12-04: 补 1 条 doc checkout（源码注解存在但未完成部署，按 docs/api/spec-undelivered.json 从 spec 剔除；线上 POST 415 / DELETE 404）。",
   "allow": [
     {
       "path": "/api/communication/notification/channels",
@@ -1337,6 +1337,9 @@
     },
     {
       "path": "/api/erp/master-data-refs/matching-find-duplicates"
+    },
+    {
+      "path": "/api/core/doc/documents/{document_id}/checkout"
     }
   ]
 }

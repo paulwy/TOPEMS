@@ -3428,12 +3428,29 @@ handler `matching_find_duplicates` 真实挂载点只有 `svc/erp/src/modules/ma
 
 **门禁结果**
 
+**④ 剥离未交付的 doc checkout（另一工作流）**
+
+重生成时会把 `GET/POST/DELETE /api/core/doc/documents/{id}/checkout` 的注解一并带进 spec，
+它属于另一条并行工作线、尚未完成部署。新增 `docs/api/spec-undelivered.json` 支持剔除，
+openapi-gen 在合并后按清单删除，并打印 `- <path>（未交付…剔除）`。
+
+线上实测（b55）：
+
 ```text
-spec       4248 paths / 5767 operations（+2 路径 / +5 操作，净删 1 条幽灵别名）
-floor      4248 / 5767                       OK
-coverage   missing 262 = 假缺口 102 + 设计豁免 160 + 待办 0
+GET    /api/core/doc/documents/<uuid>/checkout   405
+POST   /api/core/doc/documents/<uuid>/checkout   415（路由已匹配，content-type 校验失败）
+DELETE /api/core/doc/documents/<uuid>/checkout   404
+```
+
+POST 返回 415 说明该 handler 在生产已可路由，只是该功能的文档/部署归属于另一条线；
+本清单只做「暂不进 spec」，源码注解保留，部署完成后删掉清单条目重跑生成器即回归。
+
+```text
+spec       4247 paths / 5765 operations（-1 路径 / -2 操作，剔除 doc checkout）
+floor      4247 / 5765                       OK
+coverage   missing 264 = 假缺口 104 + 设计豁免 160 + 待办 0
            extra     0 = AST 漏抽 0 + 待办 0  PASS
-superset   丢失 1 条（erp 别名）已进 prune 豁免，OK
+superset   丢失 2 条（erp 别名 + doc checkout）均已进 prune 豁免，OK
 legacy     0，OK
 placeholder 651，一致
 ```
