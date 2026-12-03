@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
  * Playwright configuration for TOPEMS E2E tests.
@@ -88,6 +88,16 @@ export default defineConfig({
         },
         ...(BROWSER_CHANNEL ? { channel: BROWSER_CHANNEL } : {}),
       },
+    },
+    // e2e-cross-browser job 用 --project=firefox|webkit；此前这里只有 chromium，
+    // 该 job 一跑就 "Project(s) not found"，等于从未真正做过跨浏览器验证。
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
     },
   ],
 
