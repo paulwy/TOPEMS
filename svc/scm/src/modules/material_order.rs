@@ -237,7 +237,7 @@ async fn quick_order(
             (id, order_id, product_code, product_name, specification, unit, quantity,
              unit_price, amount, total_price, item_no, item_name, status,
              created_at, updated_at, tenant_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $3, $4, 'pending', $10, $10, $11)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::double precision, $9::numeric, $3, $4, 'pending', $10, $10, $11)
         "#
     ))
     .bind(item_id)

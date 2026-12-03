@@ -1,0 +1,17 @@
+{
+  "_doc": "已应用且被多处引用的非法迁移名冻结名单：只挡新增，不再修复历史。新增条目必须写清为什么不能改名。",
+  "frozen": [
+    {
+      "file": "database/migrations/20261127251000_search_projection_tombstones.sql",
+      "reason": "已在各环境 _sqlx_migrations 应用（version 251000），改名会触发 checksum/version 双重漂移；docs 与 rollback 均引用此名"
+    },
+    {
+      "file": "database/migrations/20261127252000_supplier_credit_rating_backfill.sql",
+      "reason": "同上（version 252000），并有同名 rollback 与供应商检索链 runbook 引用"
+    },
+    {
+      "file": "database/migrations/20261127253000_supplier_credit_rating_domain.sql",
+      "reason": "同上（version 253000），信用等级 domain/CHECK 依赖此版本号"
+    }
+  ]
+}

@@ -2434,8 +2434,8 @@ pub async fn confirm_return(
     let result = sqlx::query_as::<_, Return>(
         r#"
         UPDATE crm.returns SET
-            status = $2, resolved_at = $3,
-            completed_at = CASE WHEN $2 = 'completed' THEN $3 ELSE completed_at END,
+            status = $2::text, resolved_at = $3,
+            completed_at = CASE WHEN $2::text = 'completed' THEN $3 ELSE completed_at END,
             updated_by = $4, updated_at = $3
         WHERE id = $1 AND tenant_id = $5 AND deleted_at IS NULL
           AND status = $6

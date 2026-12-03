@@ -620,7 +620,7 @@ pub async fn sync_quality_score(
         let updated = sqlx::query(only_own_schema_query!(
             "scm",
             "UPDATE scm.supplier_evaluations \
-             SET quality_score = $3, overall_score = $4, total_score = $4, \
+             SET quality_score = $3, overall_score = ($4)::numeric, total_score = ($4)::double precision, \
                  comments = CASE WHEN comments IS NULL OR comments = '' THEN $5 \
                                  ELSE comments || '；' || $5 END, \
                  updated_at = now() \

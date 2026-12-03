@@ -290,6 +290,21 @@ if (WRITE_MANIFEST) {
   process.exit(0);
 }
 
+// ── 4b) 锚点后合入但必须保持历史顺序的迁移（冻结）────────────────────────────
+// migrations_at_anchor.json 的语义是「锚点时刻已存在的文件」，不能事后追加；
+// 但确实存在「为了空库重放顺序，版本号必须早于锚点」的补建迁移（如 qa_lab_tasks 骨架）。
+// 这类文件登记在 post-anchor-frozen.json，只 WARN 不阻断，其余新增迁移照旧必须 > 锚点。
+const frozenPath = join(BASELINE_DIR, 'post-anchor-frozen.json');
+const frozenMap = new Map();
+if (existsSync(frozenPath)) {
+  try {
+    const doc = readJson(frozenPath, 'post-anchor-frozen.json');
+    for (const e of doc?.frozen ?? []) if (e?.file) frozenMap.set(e.file, e.reason ?? '');
+  } catch {
+    warnings.push('post-anchor-frozen.json 解析失败，冻结豁免不生效');
+  }
+}
+
 const candidates = CHANGED_ONLY ? changedMigrationFiles() : migrationFiles();
 const newOnes = [];
 for (const p of candidates) {
@@ -301,7 +316,11 @@ for (const p of candidates) {
   }
   const v = Number(b.slice(0, 14));
   if (!(v > anchorNum)) {
-    violations.push(`新增迁移版本必须 > 锚点：${b}（version=${v} ≤ anchor=${anchorNum}）`);
+    if (frozenMap.has(b)) {
+      warnings.push(`FROZEN 锚点前版本：${b}（version=${v} ≤ anchor=${anchorNum}）—— ${frozenMap.get(b)}`);
+    } else {
+      violations.push(`新增迁移版本必须 > 锚点：${b}（version=${v} ≤ anchor=${anchorNum}）`);
+    }
   } else {
     newOnes.push(b);
   }

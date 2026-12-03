@@ -615,8 +615,8 @@ async fn write_one(
             r#"
             UPDATE scm.supplier_evaluations
                SET delivery_score = $2,
-                   overall_score = $3,
-                   total_score = $3,
+                   overall_score = ($3)::numeric,
+                   total_score = ($3)::double precision,
                    updated_at = now()
              WHERE id = $1::uuid
             "#
@@ -662,7 +662,7 @@ async fn write_one(
         INSERT INTO scm.supplier_evaluations
             (supplier_id, evaluation_no, evaluation_date, evaluator,
              delivery_score, overall_score, total_score, comments, status, tenant_id)
-        VALUES ($1, $2, now(), '系统自动（交付绩效）', $3, $3, $3,
+        VALUES ($1, $2, now(), '系统自动（交付绩效）', ($3)::numeric, ($3)::numeric, ($3)::double precision,
                 '交付绩效台账自动生成：交付分来自实际交货记录', 'draft', $4)
         RETURNING id::text AS id
         "#

@@ -20,10 +20,24 @@
  * Exit 0 = pass, non-zero = CI should fail.
  */
 
-import { readdirSync, statSync } from 'node:fs';
-import { join, basename, extname } from 'node:path';
+import { readdirSync, statSync, readFileSync, existsSync } from 'node:fs';
+import { join, basename, extname, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const ROOTS = ['svc', 'lib', 'database'];
+
+// --- 冻结名单 ---------------------------------------------------------------
+// 已应用到 _sqlx_migrations、且被 rollback / docs / checksums 多处引用的非法时间戳，
+// 改名成本远高于收益（会同时破坏 version 与 checksum）。名单内只 WARN，名单外照旧阻断，
+// 保证「历史冻结、新增拦截」。条目必须带 reason。
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ALLOW_FILE = resolve(HERE, 'ci/migration-name-frozen-allow.json');
+let FROZEN = new Map();
+if (existsSync(ALLOW_FILE)) {
+  const raw = JSON.parse(readFileSync(ALLOW_FILE, 'utf8'));
+  for (const e of raw.frozen ?? []) FROZEN.set(e.file.replace(/\\/g, '/'), e.reason ?? '');
+}
+const isFrozen = (p) => FROZEN.has(p.split('\\').join('/').replace(/^\.\//, ''));
 
 // --- Regex catalogue --------------------------------------------------------
 // Canonical = 14-digit monotonic timestamp + underscore + kebab/snake summary.
@@ -116,6 +130,9 @@ for (const p of all) {
       if (isSeqHackTs(mFull[1])) {
         counts.seqhack++;
         warnings.push(`HIST seq-second ts (legacy central chain): ${p}`);
+      } else if (isFrozen(p)) {
+        counts.seqhack++;
+        warnings.push(`FROZEN invalid ts "${mFull[1]}": ${p} —— ${FROZEN.get(p)}`);
       } else {
         badTs.push(`invalid 14-digit ts "${mFull[1]}": ${p}`);
       }
@@ -129,6 +146,9 @@ for (const p of all) {
       if (isSeqHackTs(mShort[1])) {
         counts.seqhack++;
         warnings.push(`HIST seq-second ts (legacy central chain): ${p}`);
+      } else if (isFrozen(p)) {
+        counts.seqhack++;
+        warnings.push(`FROZEN invalid ts "${mShort[1]}": ${p} —— ${FROZEN.get(p)}`);
       } else {
         badTs.push(`invalid 14-digit ts "${mShort[1]}": ${p}`);
       }

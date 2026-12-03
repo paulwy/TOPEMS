@@ -451,9 +451,9 @@ fi
 
 if $CHECKSUM_OK; then
   if (( CHECK_ONLY == 1 )); then
-    log_ok "Checksums verified（只读模式，未改写 $CHECKSUM_FILE）"
+    log_ok "Checksums verified（只读模式，未改写 ${CHECKSUM_FILE}）"
   else
-    log_ok "Checksums verified / updated at $CHECKSUM_FILE"
+    log_ok "Checksums verified / updated at ${CHECKSUM_FILE}"
   fi
 else
   # 写模式：文件刚按磁盘内容重写过，漂移已自行消解——列出改了什么，但不判失败。

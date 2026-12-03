@@ -290,8 +290,8 @@ pub async fn list_materials(
     let sql = format!(
         r#"
         SELECT id::text AS id, material_no, name, category,
-               CASE WHEN jsonb_typeof(hazard_class::jsonb) = 'array'
-                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class::jsonb) elem)
+               CASE WHEN jsonb_typeof(hazard_class) = 'array'
+                    THEN (SELECT string_agg(elem, ', ') FROM jsonb_array_elements_text(hazard_class) elem)
                     ELSE NULL END AS hazard_class,
                un_number, cas_no, specification, unit, description, hazards::text AS hazards,
                storage_requirements, handling_requirements, emergency_measures,
@@ -387,7 +387,7 @@ pub async fn search_materials(
         WHERE deleted_at IS NULL
           AND ($1::text IS NULL OR name ILIKE $1 OR material_no ILIKE $1
                OR COALESCE(cas_no, '') ILIKE $1 OR COALESCE(un_number, '') ILIKE $1
-               OR COALESCE(hazard_class, '') ILIKE $1)
+               OR COALESCE(hazard_class::text, '') ILIKE $1)
           AND ($2::text IS NULL OR category = $2)
           AND ($3::uuid IS NULL OR tenant_id = $3)
         ORDER BY name ASC

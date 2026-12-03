@@ -195,7 +195,7 @@ async fn add_line(
             (id, order_id, item_no, item_name, product_code, product_name,
              specification, unit, quantity, unit_price, amount, total_price,
              received_quantity, status, tenant_id, created_at, updated_at)
-        VALUES ($1, $2, $3, $4, $3, $4, $5, $6, $7, $8, $9, $9, 0, 'pending', $10::uuid, now(), now())
+        VALUES ($1, $2, $3, $4, $3, $4, $5, $6, $7, $8, $9::double precision, $9::numeric, 0, 'pending', $10::uuid, now(), now())
         "#
     ))
     .bind(item_id)

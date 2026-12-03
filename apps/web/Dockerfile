@@ -48,9 +48,9 @@ RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY . .
 
 # ---- ④ 应用构建必需的 ESM 补丁（本地由 prepare/postinstall 自动执行）----
-# patch-react-transition-group.js：修复 react-transition-group/dom-helpers 的 ESM 相对导入
+# patch-react-transition-group.cjs：修复 react-transition-group/dom-helpers 的 ESM 相对导入
 # apps/web postinstall：修复 @mui/material internal/Transition.mjs 导入 + rtk context 目录
-RUN node scripts/patch-react-transition-group.js \
+RUN node scripts/patch-react-transition-group.cjs \
     && cd apps/web && node scripts/postinstall.js && cd ..
 
 # ---- ⑤ 预构建消费 dist 的 workspace 包 ----

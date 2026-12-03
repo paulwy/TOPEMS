@@ -458,6 +458,7 @@ const MrpPlanPage: React.FC = () => {
             <span>
               <IconButton
                 size='small'
+                aria-label={t('scm.mrp_plan_page.k76')}
                 disabled={plansLoading}
                 onClick={() => void loadPlans()}
               >

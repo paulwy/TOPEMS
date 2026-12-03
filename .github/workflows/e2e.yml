@@ -84,15 +84,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
 
       - name: Cache pnpm store
         uses: actions/cache@v5
@@ -258,15 +261,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
 
       - name: Cache pnpm store
         uses: actions/cache@v5
@@ -406,15 +412,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # 顺序很重要：pnpm 必须先落地，setup-node 的 package-manager-cache 才能找到
+      # pnpm 可执行文件；反过来会直接报 "Unable to locate executable file: pnpm"。
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+          run_install: false
+
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:
           node-version: ${{ env.NODE_VERSION }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          run_install: false
 
       - name: Install dependencies (workspace)
         run: pnpm install --frozen-lockfile
