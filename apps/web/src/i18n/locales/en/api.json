@@ -1,8 +1,4 @@
 {
-  "api.index.k0": "Success",
-  "api.index.k1": "Cache Hit",
-  "api.index.k2": "Failed",
-  "api.index.k3": "Cache Miss",
   "api._mock.k0": "Interim measure: isolate inventory, tighten inspection",
   "api._mock.k1": "Verification result: measure effective, qualification rate restored",
   "api._mock.k2": "Team recognition: commend relevant personnel",

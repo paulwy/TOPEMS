@@ -2,13 +2,6 @@
   "utils.test-generator.k0": "Test cases based on decision table",
   "utils.test-generator.k1": "Test cases based on state transition",
   "utils.test-generator.k2": " * Auto-generated test file",
-  "utils.status.k0": "Pending Registration",
-  "utils.status.k1": "Pending Receipt",
-  "utils.status.k2": "Received",
-  "utils.status.k3": "Pending Confirmation",
-  "utils.status.k4": "Confirmed",
-  "utils.status.k5": "Inspecting",
-  "utils.status.k6": "Completed",
   "utils": {
     "status": {
       "k0": "Pending Registration",

@@ -1,13 +1,4 @@
 {
-  "layouts.global_actions.k0": "Toolbox",
-  "layouts.global_actions.k1": "Toolbox",
-  "layouts.mobile_layout.k0": "Log Out",
-  "layouts.user_menu.k0": "Log Out",
-  "layouts.user_menu.k1": "Confirm log out?",
-  "layouts.user_menu.k2": "Logging out will clear the local session and require re-login. Are you sure you want to log out of the current account?",
-  "layouts.user_menu.k3": "Cancel",
-  "layouts.user_menu.k4": "Confirm Log Out",
-  "layouts.userMenu.k0": "Help Center & Shortcuts",
   "layouts": {
     "global_actions": {
       "k0": "Toolbox",

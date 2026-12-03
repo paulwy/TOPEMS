@@ -1,8 +1,4 @@
 {
-  "use_performance_monitor.k0": "\n        {{v0}}: {{v1}}ms (updates: {{v2}} times)\n       ",
-  "use_performance_monitor.v0_1": "\n       Slow component render ({{v0}}):\n     ",
-  "use_performance_monitor.k2": "\n       Slow API call ({{v0}}):\n     ",
-  "use_performance_monitor.k3": "⚠️ Performance warning",
   "use_performance_monitor": {
     "k0": "\n        {{v0}}: {{v1}}ms (updates: {{v2}} times)\n       ",
     "v0_1": "\n       Slow component render ({{v0}}):\n     ",
