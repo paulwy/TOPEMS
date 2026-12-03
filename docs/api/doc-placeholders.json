@@ -1,7 +1,7 @@
 {
   "note": "`_doc_*` 文档占位声明快照（空函数 + #[utoipa::path]），只用于让路径进 OpenAPI。清单变了就要重跑本脚本 --update，否则 CI 报未登记新增/未清理删除。与 docs/api/openapi.json 的对应关系由 spec-doc-placeholder-check 守卫。",
   "updated_at": "2026-12-03",
-  "count": 650,
+  "count": 648,
   "by_crate": {
     "ai": 6,
     "analytics": 13,
@@ -22,7 +22,7 @@
     "scm": 78,
     "search": 1,
     "server": 11,
-    "unified-core": 227,
+    "unified-core": 225,
     "wms": 4
   },
   "placeholders": [
@@ -4482,20 +4482,6 @@
       "symbol": "_doc_api_core_tenant_id_metrics_get",
       "method": "GET",
       "path": "/api/core/tenant/{id}/metrics",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_flow_monitor_analysis_bottleneck_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/analysis/bottleneck",
-      "domain": "core",
-      "file": "svc/unified-core/src/modules/openapi.rs"
-    },
-    {
-      "symbol": "_doc_api_core_flow_monitor_analysis_nodes_get",
-      "method": "GET",
-      "path": "/api/core/flow/monitor/analysis/nodes",
       "domain": "core",
       "file": "svc/unified-core/src/modules/openapi.rs"
     },

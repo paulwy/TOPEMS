@@ -105,14 +105,14 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 `ai_real_module.rs` 里是 merge 到根（注释明确"不可再 nest"），线上就是
 `/api/core/ai-form/*`。纯路径规则无法区分，只能按 crate 校准。
 
-## 剩余漏抽的根因（7 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+## 剩余漏抽的根因（5 条，已登记进 `docs/api/route-graph-known-gaps.json`）
 
 | 类别 | 条数 | 根因 |
 | --- | --- | --- |
 | ~~`ast-dropped-finance-segment`~~ | ~~19~~ | 已修复（`ABS_JOIN_CRATES = ["finance"]`） |
 | ~~`ast-dropped-push-config-segment`~~ | ~~4~~ | 已修复（常量数组展开，默认开启） |
 | `ast-dropped-core-segment` | 3 | ai 的 merge 到根 + 完整前缀注册 |
-| `inline-closure-not-extracted` | 2 | handler 由内联闭包包装，路径在闭包内拼接 |
+| ~~`inline-closure-not-extracted`~~ | ~~2~~ | 非闭包问题：`/analysis/{nodes,bottleneck}` 被 `/analysis/{id}` 兜底捕获，属假 spec 路径，已删 |
 | `alias-not-extracted` | 1 | 同一 handler 的两条挂载别名 |
 | ~~`param-variant-not-extracted`~~ | ~~1~~ | 已修复（`POST /contacts/{id}` 随常量展开补回） |
 | `trailing-slash-mismatch` | 1 | 裸路径与影子函数（`openapi_gen.rs`）不一致 |

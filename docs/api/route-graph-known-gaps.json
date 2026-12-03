@@ -573,25 +573,13 @@
       "reason": "同上，线上实测 404"
     }
   ],
-  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。 2026-12-03：push-config 4 条与 POST contacts 1 条随常量数组展开修复，已移除。",
+  "missed_by_ast_note": "反向清单：spec 声明正确、线上真实存在，但 AST 抽不到或路径变形导致对不上（extra_in_openapi 的来源）。处理方式只能是修 AST 或长期登记，不能删 spec —— 每条都附线上实测码。 2026-12-03：finance 的 19 条已由 ABS_JOIN_CRATES 特例修复（AST 现在输出 /api/finance/api/core/settlement-center/...），从清单移除。 2026-12-03：push-config 4 条与 POST contacts 1 条随常量数组展开修复，已移除。 2026-12-03：monitor/analysis/{nodes,bottleneck} 2 条经确凿实测（UUID 解析报错）判定为假 spec 路径，已从 spec 与源码占位删除，清单同步移除。",
   "missed_by_ast": [
     {
       "method": "GET",
       "path": "/api/core/api/migrations/services",
       "class": "ast-dropped-core-segment",
       "reason": "AST 把 /api/core/api/migrations/... 解析成 /api/migrations/...（丢 /core 段），线上 /api/migrations/... 实测 404"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/monitor/analysis/bottleneck",
-      "class": "inline-closure-not-extracted",
-      "reason": "内联闭包挂载，AST 完全漏抽；线上 /api/core/flow/... 实测 400"
-    },
-    {
-      "method": "GET",
-      "path": "/api/core/monitor/analysis/nodes",
-      "class": "inline-closure-not-extracted",
-      "reason": "内联闭包挂载，AST 完全漏抽；线上 /api/core/flow/... 实测 400"
     },
     {
       "method": "GET",

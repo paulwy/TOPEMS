@@ -853,8 +853,6 @@ pub struct Permission {
         crate::modules::openapi::_doc_api_core_tenant_tenants_id_suspend_post,
         crate::modules::openapi::_doc_api_core_tenant_id_billing_invoices_get,
         crate::modules::openapi::_doc_api_core_tenant_id_metrics_get,
-        crate::modules::openapi::_doc_api_core_flow_monitor_analysis_bottleneck_get,
-        crate::modules::openapi::_doc_api_core_flow_monitor_analysis_nodes_get,
         crate::modules::openapi::_doc_api_core_iam_auth_forgot_password_post,
         crate::modules::openapi::_doc_api_core_iam_auth_logout_post,
         crate::modules::openapi::_doc_api_core_iam_auth_refresh_post,
@@ -3431,26 +3429,6 @@ fn _doc_api_core_tenant_id_billing_invoices_get() {}
     responses((status = 200, description = "OK"))
 )]
 fn _doc_api_core_tenant_id_metrics_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/analysis/bottleneck（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/flow/monitor/analysis/bottleneck",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_flow_monitor_analysis_bottleneck_get() {}
-
-/// 文档用：GET /api/core/flow/monitor/analysis/nodes（handler 为内联闭包或无注解，占位声明入 spec）
-#[utoipa::path(
-    get,
-    security(("BearerAuth" = ["core:read"])),
-    path = "/api/core/flow/monitor/analysis/nodes",
-    tag = "core",
-    responses((status = 200, description = "OK"))
-)]
-fn _doc_api_core_flow_monitor_analysis_nodes_get() {}
 
 /// 文档用：POST /api/core/iam/auth/forgot-password（handler 为内联闭包或无注解，占位声明入 spec）
 #[utoipa::path(

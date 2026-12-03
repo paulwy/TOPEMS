@@ -133223,7 +133223,15 @@
               "scm:purchase-requisition:write"
             ]
           }
-        ]
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        }
       }
     },
     "/api/scm/purchase-requisitions/{id}/rework/resubmit": {
@@ -156848,28 +156856,6 @@
         "x-alias-of": "/api/core/flow/tasks/{id}/reject"
       }
     },
-    "/api/core/flow/monitor/analysis/bottleneck": {
-      "get": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "summary": "GET /monitor/analysis/{workflow_id}/bottlenecks",
-        "operationId": "get_bottleneck_analysis",
-        "responses": {
-          "200": {
-            "description": "get /api/core/flow/monitor/analysis/bottleneck"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
-      }
-    },
     "/api/core/flow/monitor/analysis/departments": {
       "get": {
         "tags": [
@@ -156891,28 +156877,6 @@
           }
         ],
         "x-alias-of": "/api/core/flow/monitor/departments"
-      }
-    },
-    "/api/core/flow/monitor/analysis/nodes": {
-      "get": {
-        "tags": [
-          "Auto-Backfill"
-        ],
-        "summary": "GET /monitor/analysis/{workflow_id}/nodes",
-        "operationId": "get_node_statistics",
-        "responses": {
-          "200": {
-            "description": "get /api/core/flow/monitor/analysis/nodes"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
       }
     },
     "/api/core/flow/monitor/analysis/trend": {
@@ -172659,113 +172623,6 @@
         ]
       }
     },
-    "/api/canary/config": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_canary_config",
-        "responses": {
-          "200": {
-            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/account/{code}": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_account_balance",
-        "parameters": [
-          {
-            "name": "code",
-            "in": "path",
-            "description": "科目编码",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "指定科目余额（进程内调用）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/financial-summary": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_financial_summary",
-        "responses": {
-          "200": {
-            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/dashboard/info": {
-      "get": {
-        "tags": [
-          "dashboard"
-        ],
-        "operationId": "_doc_dashboard_info",
-        "responses": {
-          "200": {
-            "description": "进程内调用链路说明"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/modules": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_server_modules",
-        "responses": {
-          "200": {
-            "description": "已注册模块清单与健康状态"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/subscriptions": {
-      "post": {
-        "tags": [
-          "communication"
-        ],
-        "operationId": "_doc_communication_subscriptions_create",
-        "responses": {
-          "200": {
-            "description": "创建订阅"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
     "/api/core/file/attachments": {
       "get": {
         "tags": [
@@ -173712,38 +173569,6 @@
             "BearerAuth": []
           }
         ]
-      }
-    },
-    "/api/info": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_info_get",
-        "responses": {
-          "200": {
-            "description": "服务名与版本信息"
-          },
-          "500": {
-            "description": "服务内部错误"
-          }
-        }
-      }
-    },
-    "/api/server/ready": {
-      "get": {
-        "tags": [
-          "server"
-        ],
-        "operationId": "_doc_bf_api_server_ready_get",
-        "responses": {
-          "200": {
-            "description": "就绪探针（依赖连通的模块清单）"
-          },
-          "503": {
-            "description": "依赖未就绪"
-          }
-        }
       }
     },
     "/api/master-data/kg-v53/export/{id}": {
@@ -177848,6 +177673,97 @@
         ]
       }
     },
+    "/api/canary/config": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_canary_config",
+        "responses": {
+          "200": {
+            "description": "微前端灰度配置（当前返回空数组，前端期望裸数组）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/account/{code}": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_account_balance",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "description": "科目编码",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "指定科目余额（进程内调用）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/financial-summary": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_financial_summary",
+        "responses": {
+          "200": {
+            "description": "总资产看板（进程内调用 finance AccountBalanceProvider）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/dashboard/info": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "operationId": "_doc_dashboard_info",
+        "responses": {
+          "200": {
+            "description": "进程内调用链路说明"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/info": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_info_get",
+        "responses": {
+          "200": {
+            "description": "服务名与版本信息"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
     "/api/search/": {
       "get": {
         "tags": [
@@ -177858,6 +177774,54 @@
         "responses": {
           "200": {
             "description": "全局检索（尾斜杠别名）"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/modules": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_server_modules",
+        "responses": {
+          "200": {
+            "description": "已注册模块清单与健康状态"
+          },
+          "500": {
+            "description": "服务内部错误"
+          }
+        }
+      }
+    },
+    "/api/server/ready": {
+      "get": {
+        "tags": [
+          "server"
+        ],
+        "operationId": "_doc_bf_api_server_ready_get",
+        "responses": {
+          "200": {
+            "description": "就绪探针（依赖连通的模块清单）"
+          },
+          "503": {
+            "description": "依赖未就绪"
+          }
+        }
+      }
+    },
+    "/api/subscriptions": {
+      "post": {
+        "tags": [
+          "communication"
+        ],
+        "operationId": "_doc_communication_subscriptions_create",
+        "responses": {
+          "200": {
+            "description": "创建订阅"
           },
           "500": {
             "description": "服务内部错误"

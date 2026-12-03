@@ -3314,3 +3314,35 @@ portal         93/101 (92.1%)   51/101 (50.5%)  绝对
 
 清单口径提醒：`stub-routes.json` 必须按 method+path 登记。首版只按 path 判重，漏掉了
 `GET|POST /contact-groups/{id}`（spec 仅登记 PUT/DELETE），导致 2 条被判成待办。
+
+## §49 删除两条幽灵 spec 路径（2026-12-03）
+
+`/api/core/flow/monitor/analysis/nodes` 与 `/analysis/bottleneck` 长期挂在 extra 里，此前按
+「线上 400 = 存在」判为内联闭包漏抽并保留。本轮拿到确凿证据，推翻该判断。
+
+带 UUID 租户头的实测：
+
+```text
+GET /analysis/nodes        → 400 Invalid URL: Cannot parse `id` with value `nodes`: UUID parsing failed
+GET /analysis/bottleneck   → 400 Invalid URL: Cannot parse `id` with value `bottleneck`: …
+GET /analysis/zzz-random   → 400 Invalid URL: Cannot parse `id` with value `zzz-random`  ← 与上两条同源
+```
+
+任何 `/analysis/<非 UUID>` 都返回同一错误，说明这两条是被 `/monitor/analysis/{id}` **兜底捕获**，
+不是独立路由。源码 `routes/flow.rs` 也只注册 `/{id}`、`/{id}/nodes`、`/{id}/bottlenecks`、
+`/{id}/trend|users|departments`，其余三个已在 spec。
+
+处理：删除 `svc/unified-core/src/modules/openapi.rs` 的两个 `_doc_*` 占位函数及注册，重新生成 spec。
+
+```text
+spec        4248/5764 → 4246/5762（-2 paths / -2 operations）
+地板线      同步下调，note 记录本次依据
+占位清单    650 → 648
+覆盖门禁    missing 273 = 113 假缺口 + 160 设计豁免 + 0 待办
+            extra     5 = AST 漏抽 5 + 0 待办        PASS
+```
+
+勘误：`spec-floor.json` 上一条 note 曾把这两条「恢复」，理由是 OPTIONS 探测 400 —— 那次同样是被
+`{id}` 兜底捕获造成的误判，本轮已更正并附证。
+
+剩余 `missed_by_ast` 5 条：core 段 3（`/api/core/api/migrations/*`）、erp 别名 1、尾斜杠 1（`POST /api/subscriptions`）。

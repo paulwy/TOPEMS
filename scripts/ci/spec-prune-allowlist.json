@@ -1326,6 +1326,14 @@
     {
       "path": "/api/erp/master-data-refs/list-schemas-handler",
       "reason": "路径名写错：注解把 handler 名当成了 path（`.../get-relations-handler`），真实路由是 `/api/erp/master-data-refs/metadata/relations`。已修正注解与 spec，属重命名而非删除。"
+    },
+    {
+      "path": "/api/core/flow/monitor/analysis/bottleneck",
+      "reason": "被 /api/core/flow/monitor/analysis/{id} 兜底捕获：带 UUID 租户头请求返回 Invalid URL: Cannot parse id with value nodes/bottleneck，且 routes/flow.rs 无对应注册（真实路径为 /{id}/nodes、/{id}/bottlenecks，已在 spec）"
+    },
+    {
+      "path": "/api/core/flow/monitor/analysis/nodes",
+      "reason": "被 /api/core/flow/monitor/analysis/{id} 兜底捕获：带 UUID 租户头请求返回 Invalid URL: Cannot parse id with value nodes/bottleneck，且 routes/flow.rs 无对应注册（真实路径为 /{id}/nodes、/{id}/bottlenecks，已在 spec）"
     }
   ]
 }
