@@ -6,7 +6,9 @@
 
 import React from 'react';
 import type { EntitySchema } from '@/schema-dsl';
+import { normalizeListResponse } from '@/schema-dsl';
 import { accountApi } from '@/api/finance/account';
+import type { Account } from '@/types/finance';
 import i18n from '@/i18n';
 
 import { QUERY_KEYS } from '@/lib/reactQuery';
@@ -18,11 +20,11 @@ import { designTokens } from '@topems/tokens';
 async function loadParentAccounts(): Promise<{ value: string; label: string }[]> {
   try {
     const response = await accountApi.list({ page_size: 1000 });
-    if (!response.success || !response.data?.items) {
+    if (!response.success || !response.data) {
       return [];
     }
-    return response.data.items
-      .filter((a) => !a.is_detail)
+    return normalizeListResponse<Account>(response)
+      .items.filter((a) => !a.is_detail)
       .map((a) => ({
         value: a.id,
         label: `${a.code} - ${a.name}`,

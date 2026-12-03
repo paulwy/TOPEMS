@@ -4,7 +4,7 @@
 
 | 项 | 值 |
 |---|---|
-| 版本 | v1.91（巡检整改第二批：总账/成本/资产同源 accountApi.list 解包归一化；typecheck/lint/回归绿；见文末变更日志） |
+| 版本 | v1.92（巡检整改第三批：会计科目管理页 + 两处上级科目下拉 loader 同源解包归一化；typecheck/lint/回归绿；见文末变更日志） |
 | 最近更新 | 2026-12-03 |
 | 维护人 | 开发协作（随迭代更新） |
 | 关联待办 | [`TODO.md`](../../TODO.md)「系统启用与查漏补缺」块 |
@@ -582,3 +582,4 @@
 | 2026-12-03 | v1.89 | `—`（0 改动，纯线上走查） | **财务（含 ERP）生产走查**：reviewer 登录 `www.topmap.net` 黑盒巡检 9+11 财务路由、8+16 ERP 路由，只读连库核对基线。登记 A 级 3 类（凭证统计卡恒 0 与列表 2 条不符；一批列表/看板骨架不解除无终态；法定报表空白 + 409 勾稽拦截未可读呈现）、B 级 7 类（菜单 IA 缺口、i18n 键回退、关联方/制单人未回填、凭证编号/状态口径混用、收款孤立未生成应收、请求冗余、审批配置页回退存疑、reviewer 无 membership 靠默认租户兜底）、C 级 2 类（空白业务域演示种子缺口、三态未分离）、D 级 1 类（统计卡折行）。库内基线：默认租户 28 科目/24 币种/1 期间/2 凭证/4 分录/8 总账/1 收款，ERP 3 供应商/5 物料/5 库存/3 采购单；客户/销售/车辆/银行账户/公告/办公用品/会议室及应收应付/付款/发票/预算/费用空；第二租户无业务数据。科目双轨待收口（旧 `accounting_subjects` 0 行已废弃，新 `core_finance_accounts` 28 行）。报告：`docs/audit/2026-12/20261203111000-finance-erp-线上巡检缺陷报告.md`。生产只读，未写库/未做 DDL。 |
 | 2026-12-03 | v1.90 | 待提交（前端先行） | **财务含 ERP 巡检整改 · 批1/批2 确定性项落地**：① A-1 凭证/科目统计查询改 `normalizeListResponse` 归一化解包，兼容后端 `data` 为数组与 `{items}` 信封，修复统计卡恒 0；② B-3 凭证列 `maker_name` 缺省回退后端真键 `created_by`；③ A-3 报表 409 拦截带出后端 message（`ReportOutcome.conflictMessage` + `getConflictMessage`，`ChecksAlert` 增 message），利润表/资产负债表/科目余额表三页 checks 为空也展示拦截原因。typecheck 绿、eslint 受影响文件绿、i18n nav check OK(1164)；凭证/ERP 凭证/路由契约 27 例 + finance-api/Module 67 例全过。未触碰既有 svc/scm 未提交改动，未写库/未做 DDL。残留待前置：A-2/C-2 后端超时与三态竞态、B-2 i18n 命名空间组装定位、B-3 收款→应收链路、B-4 凭证契约/字典、B-5 去重、B-6 审批配置回退、B-7 membership、C-1 种子/旧表收口/菜单 IA。报告：`docs/audit/2026-12/20261203111000-finance-erp-线上巡检缺陷报告.md`；方案：`docs/audit/2026-12/20261203111000-财务ERP整改实施方案.md`。 |
 | 2026-12-03 | v1.91 | 待提交（前端第二批） | **巡检整改 · 同源解包错位收口**：总账/成本/资产三页同源 `accountApi.list`（后端 `list_accounts` 返回 `ApiResponse<Vec<Account>>`，`data` 裸数组），原前端读 `response.data.items` 恒空；改用 `normalizeListResponse` 归一化，兼容裸数组与 `{items,total}` 信封。测试全局 mock `@/schema-dsl` 补 `importOriginal` 透传，避免 `normalizeListResponse` 未导出。typecheck 绿、eslint 绿；Asset 11 + Expense 5 例、CrudPages 套件 58 例全过。未触碰既有 svc 未提交改动，未写库。残留待核实：receivablePayable/department/budget 等其他端点信封、总账 claims 租户/RLS、B-2 i18n 命名空间运行时定位。 |
+| 2026-12-03 | v1.92 | 待提交（前端第三批） | **巡检整改 · 同源解包错位再收口**：会计科目管理页 `admin/AccountManagementPage` 与两处上级科目下拉 loader（`schemas/admin/account.ts`、`schemas/finance/ledger.ts`）同源 `accountApi.list`（后端裸 `Vec<Account>`），原读 `response.data.items` 恒空；改用 `normalizeListResponse<Account>` 归一化。typecheck 绿、eslint 绿；Asset/Module 回归 13 例全过。未触碰既有 svc/database 未提交改动，未写库。 |

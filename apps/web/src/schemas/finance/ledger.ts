@@ -1,4 +1,6 @@
 import type { EntitySchema } from '@/schema-dsl';
+import { normalizeListResponse } from '@/schema-dsl';
+import type { Account } from '@/types/finance';
 import i18n from '@/i18n';
 
 export const ledgerSchema: EntitySchema = {
@@ -214,7 +216,7 @@ export const ledgerSchema: EntitySchema = {
       loader: async () => {
         const { accountApi } = await import('@/api/finance');
         const res = await accountApi.list({ page: 1, page_size: 200 });
-        const items = res.data?.items ?? [];
+        const items = res.success ? normalizeListResponse<Account>(res).items : [];
         return items.map((item) => ({
           value: item.id,
           label: `${item.code} ${item.name}`,
