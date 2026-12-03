@@ -1,6 +1,6 @@
 {
   "_comment": "OpenAPI 覆盖漂移基线白名单。missing_in_openapi / extra_in_openapi 只登记「真待办缺口」；AST 抽多的走 gaps[]、AST 抽不到的走 missed_by_ast[]（docs/api/route-graph-known-gaps.json），设计豁免在 classification.design_exemptions。新增漂移若不属任何一类 → CI 失败。",
-  "generated_at": "2026-12-03T13:31:06.142Z",
+  "generated_at": "2026-12-03T15:56:12.222Z",
   "live_routes_count": 6017,
   "openapi_paths_count": 5749,
   "gaps": {
@@ -8,15 +8,15 @@
     "extra_in_openapi": []
   },
   "classification": {
-    "raw_missing_count": 273,
-    "raw_extra_count": 5,
+    "raw_missing_count": 270,
+    "raw_extra_count": 2,
     "known_false_gaps": {
       "source": "docs/api/route-graph-known-gaps.json",
-      "count": 113
+      "count": 110
     },
     "missed_by_ast": {
       "source": "docs/api/route-graph-known-gaps.json",
-      "count": 5
+      "count": 2
     },
     "design_exemptions": [
       {

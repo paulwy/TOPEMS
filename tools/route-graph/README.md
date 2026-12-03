@@ -72,7 +72,7 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 
 - 改了规则后先 `diff` 新旧 CSV，再决定是否纳入门禁；默认模式必须与历史输出逐行一致。
 
-## 前缀口径：按 crate 校准，而非全局规则
+## 前缀口径：按 crate / 路径校准，而非全局规则
 
 早期实现里「path 以 `/api` 开头 = 全路径」是全局规则。实测发现各 crate 写法不一致，
 改用 `ABS_JOIN_CRATES`（当前只有 `finance`）：名单内的 crate 内部 `/api/...` 会与自身
@@ -105,13 +105,13 @@ CARGO_TARGET_DIR=/Users/air/TOPEMS/target cargo build --release --manifest-path 
 `ai_real_module.rs` 里是 merge 到根（注释明确"不可再 nest"），线上就是
 `/api/core/ai-form/*`。纯路径规则无法区分，只能按 crate 校准。
 
-## 剩余漏抽的根因（5 条，已登记进 `docs/api/route-graph-known-gaps.json`）
+## 剩余漏抽的根因（2 条，已登记进 `docs/api/route-graph-known-gaps.json`）
 
 | 类别 | 条数 | 根因 |
 | --- | --- | --- |
 | ~~`ast-dropped-finance-segment`~~ | ~~19~~ | 已修复（`ABS_JOIN_CRATES = ["finance"]`） |
 | ~~`ast-dropped-push-config-segment`~~ | ~~4~~ | 已修复（常量数组展开，默认开启） |
-| `ast-dropped-core-segment` | 3 | ai 的 merge 到根 + 完整前缀注册 |
+| ~~`ast-dropped-core-segment`~~ | ~~3~~ | **已修复**：`needs_prefix_join` 对 unified-core 的 `/api/migrations/*` 拼前缀 |
 | ~~`inline-closure-not-extracted`~~ | ~~2~~ | 非闭包问题：`/analysis/{nodes,bottleneck}` 被 `/analysis/{id}` 兜底捕获，属假 spec 路径，已删 |
 | `alias-not-extracted` | 1 | 同一 handler 的两条挂载别名 |
 | ~~`param-variant-not-extracted`~~ | ~~1~~ | 已修复（`POST /contacts/{id}` 随常量展开补回） |

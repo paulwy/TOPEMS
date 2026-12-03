@@ -3346,3 +3346,41 @@ spec        4248/5764 → 4246/5762（-2 paths / -2 operations）
 `{id}` 兜底捕获造成的误判，本轮已更正并附证。
 
 剩余 `missed_by_ast` 5 条：core 段 3（`/api/core/api/migrations/*`）、erp 别名 1、尾斜杠 1（`POST /api/subscriptions`）。
+
+## §50 migration 路由前缀修复（2026-12-03）
+
+`/api/core/api/migrations/services` 等 3 条长期挂在 `missed_by_ast`（AST 输出 `/api/migrations/*`）。
+
+根因：`routes/migration.rs` 用绝对路径 `/api/migrations/services`，但挂载是
+`.merge(migration_routes(state))` 到 `/api/core`（`routes/mod.rs` V514-2 注释写明「实际路径 =
+/api/core + /api/migrations/*」）。AST 的「/api 开头即绝对」规则把它当成全路径。
+
+线上验证：
+
+```text
+GET /api/core/api/migrations/services  → 400 {"message":"缺少租户上下文"}   （路由存在，被认证中间件拦）
+GET /api/migrations/services           → 404 {"message":"接口不存在，请检查路径"}
+```
+
+先试过「按 `/api/<段>` 白名单判断是否绝对」（段集合含 core/ai/bi/…），整体命中率反而从
+95.19% 降到 95.14%：把 `server` 的 `/api/dashboard/*`、`/api/server/*` 等本就正确的绝对路径
+误拼成 `/api/mobile/api/dashboard/*`。否决。
+
+最终收敛为按 crate + 路径前缀的精确规则：
+
+```rust
+fn needs_prefix_join(crate_name, path) -> bool {
+    ABS_JOIN_CRATES.contains(crate_name)                      // finance
+        || (crate_name == "unified-core" && path.starts_with("/api/migrations/"))
+}
+```
+
+diff 恰好 3 条，无其他影响。结果：
+
+```text
+覆盖门禁   missing 270 = 假缺口 110 + 设计豁免 160 + 待办 0
+           extra     2 = AST 漏抽 2 + 待办 0            PASS
+```
+
+`missed_by_ast` 5 → 2，假缺口清单同步 113 → 110（旧 `/api/migrations/*` 三条失效）。
+剩余 2 条：erp 别名（`matching-find-duplicates`）与 `POST /api/subscriptions` 尾斜杠。

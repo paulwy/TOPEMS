@@ -233,6 +233,18 @@ static LOOP_VARS: std::sync::Mutex<Vec<(String, Vec<String>)>> = std::sync::Mute
 const ABS_JOIN_CRATES: &[&str] = &["finance"];
 
 /// 常量数组展开默认开启（2026-12-03 起）；`RG_EXPAND_CONSTS=0` 可临时关闭做对比。
+/// 需要把「写成 /api/… 的绝对路径」再拼一次当前前缀的情形。
+///
+/// 通用规则（整体命中率打分）只有 finance；unified-core 的 migration 路由是第二个：
+/// `routes/migration.rs` 用 `/api/migrations/services`，但挂载方式是
+/// `.merge(migration_routes(state))` 到 `/api/core`，线上真实是
+/// `/api/core/api/migrations/services`（routes/mod.rs V514-2 注释亦如此说明）。
+/// 不能把整个 unified-core 加进来——它绝大多数路由本身就写完整 `/api/core/...`。
+fn needs_prefix_join(crate_name: &str, path: &str) -> bool {
+    ABS_JOIN_CRATES.contains(&crate_name)
+        || (crate_name == "unified-core" && path.starts_with("/api/migrations/"))
+}
+
 fn expand_consts_enabled() -> bool {
     std::env::var("RG_EXPAND_CONSTS").map(|v| v != "0").unwrap_or(true)
 }
@@ -796,8 +808,7 @@ impl<'a> Walker<'a> {
         owner: usize,
     ) {
         for r in &chain.routes {
-            let join_abs = ABS_JOIN_CRATES.contains(&crate_name);
-            let full = if (r.path == "/api" || r.path.starts_with("/api/")) && !join_abs {
+            let full = if (r.path == "/api" || r.path.starts_with("/api/")) && !needs_prefix_join(&crate_name, &r.path) {
                 // 源码里直接写全路径（`/api/portal/graphql`、`/api/core/iam/...`）
                 r.path.clone()
             } else if crate_name == "lims" && (r.path == "/lims" || r.path.starts_with("/lims/")) {
