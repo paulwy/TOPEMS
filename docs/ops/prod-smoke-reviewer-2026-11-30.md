@@ -3456,3 +3456,24 @@ placeholder 651，一致
 ```
 
 `missed_by_ast` 2 → **0**，`route-graph-known-gaps.json` 的 `gaps` 104 条（24 条带斜杠条目重建为 18 条裸路径）。
+
+**⑤ settlement-center 注解前缀：cc72d91e0c 已被 revert，清单双向清理**
+
+`cc72d91e0c` 的归一方向错在只看了 `settlement_center/routes.rs` 的内部注册，
+漏了 `finance_real_module.rs:52/133` 的 `nest("/api/finance")`。随后 main 上 `f5c588641` revert 了它，
+注解回到 `/api/finance/api/core/settlement-center/*`。本轮据此清空 `spec-legacy-paths.json`（15 → 0），
+`spec-undelivered.json` 只保留 doc checkout 1 条，spec 里 15 条回到真实路径。
+
+**⑥ 抽取器跳过 `#[cfg(test)]` 模块**
+
+rebase 后 `lib/shared-auth` 测试里的 `route("/protected", post(...))` 被扫进 AST，报出一条
+"live 有 / spec 无"。`walk_items` 增加 `#[cfg(test)]` mod 跳过（按属性 `cfg` + meta 含 `test` 判定）。
+命中率随之 100 条假缺口（104 → 100）。
+
+```text
+spec       4251 paths / 5771 operations（+4：settlement 15 条回归 + push-config 3 + receivables/{id}/settle）
+floor      4251 / 5771                       OK
+coverage   missing 257 = 假缺口 100 + 设计豁免 157 + 待办 0
+           extra     0 = AST 漏抽 0 + 待办 0  PASS
+superset / legacy（0）/ placeholder          全部 OK
+```

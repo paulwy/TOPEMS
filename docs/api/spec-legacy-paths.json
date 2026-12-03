@@ -1,23 +1,7 @@
 {
-  "note": "历史遗留路径已全部转为影子函数注解。此文件保留为空清单 + 守卫机制：以后若出现「spec 有、注解集没有」的路径，spec-legacy-check 会报红，必须补注解或显式登记。2026-12-04: 登记 finance settlement-center 15 条——源码注解（cc72d91e0c）已改成 /api/core/settlement-center/*，但线上实测该形态 404、/api/finance/api/core/settlement-center/* 才是 200。文档暂保留真实路径，新路径进 spec-undelivered；运行路由切换部署后再把 15 条从这里清掉并跟随注解。",
+  "note": "历史遗留路径已全部转为影子函数注解。此文件保留为空清单 + 守卫机制：以后若出现「spec 有、注解集没有」的路径，spec-legacy-check 会报红，必须补注解或显式登记。 | 2026-12-04: 曾登记 finance settlement-center 15 条（因 cc72d91e0c 把注解误改为 /api/core/*），作者已改回 /api/finance/api/core/*，本条清空。",
   "generated_at": "2026-12-03T06:15:00Z",
   "basis": "已清零：docs/api/openapi.json(4248) == openapi-gen 纯注解集产物(4248)",
-  "count": 15,
-  "paths": [
-    "/api/finance/api/core/settlement-center/auto-reconcile",
-    "/api/finance/api/core/settlement-center/dashboard",
-    "/api/finance/api/core/settlement-center/differences",
-    "/api/finance/api/core/settlement-center/differences/{id}/approve",
-    "/api/finance/api/core/settlement-center/differences/{id}/reject",
-    "/api/finance/api/core/settlement-center/links",
-    "/api/finance/api/core/settlement-center/links/{id}",
-    "/api/finance/api/core/settlement-center/reconciliations",
-    "/api/finance/api/core/settlement-center/reconciliations/{id}",
-    "/api/finance/api/core/settlement-center/reconciliations/{id}/approve",
-    "/api/finance/api/core/settlement-center/reconciliations/{id}/reconcile",
-    "/api/finance/api/core/settlement-center/settlements",
-    "/api/finance/api/core/settlement-center/settlements/{id}",
-    "/api/finance/api/core/settlement-center/settlements/{id}/approve",
-    "/api/finance/api/core/settlement-center/statistics"
-  ]
+  "count": 0,
+  "paths": []
 }

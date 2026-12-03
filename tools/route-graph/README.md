@@ -123,6 +123,13 @@ POST /api/subscriptions       500（路由存在，处理报错）   /api/subscr
 4 条是真缺口（external-erp 的 `company-mappings`、`mappings/{entity}` 的 GET/POST，线上 200），
 已补影子函数进 spec。
 
+## 跳过 `#[cfg(test)]` 模块
+
+`lib/shared-auth` 的权限/租户中间件在测试里会起临时 Router 断言鉴权行为
+（`route("/protected", post(...))`），这些不是线上路由。抽取器原先会一并扫进 CSV，
+表现为「live 有 `/protected` / spec 无」的假漂移。现在 `walk_items` 跳过带 `#[cfg(test)]`
+属性的 mod。
+
 ## AST 漏抽（missed_by_ast）已归零
 
 | 类别 | 条数 | 结论 |

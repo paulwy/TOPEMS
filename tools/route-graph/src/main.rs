@@ -1073,8 +1073,16 @@ fn walk_items(items: &[Item], file: &str, crate_name: &str, out: &mut Vec<FnUnit
                 collect_fn(name, file, crate_name, &f.block, out);
             }
             Item::Mod(m) => {
-                if let Some((_, inner)) = &m.content {
-                    walk_items(inner, file, crate_name, out);
+                // 跳过 #[cfg(test)] 模块：测试里的 axum Router 只是断言夹具（如 /protected），
+                // 不是线上路由，漏进来会变成"live 有 / spec 无"的假漂移。
+                let is_test = m
+                    .attrs
+                    .iter()
+                    .any(|a| a.path().is_ident("cfg") && format!("{:?}", a.meta).contains("test"));
+                if !is_test {
+                    if let Some((_, inner)) = &m.content {
+                        walk_items(inner, file, crate_name, out);
+                    }
                 }
             }
             Item::Impl(i) => {
