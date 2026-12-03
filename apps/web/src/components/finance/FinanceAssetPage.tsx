@@ -31,6 +31,7 @@ import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { RowAction } from '@/components/templates/list/types';
 import { assetSchema } from '@/schemas/finance/asset';
 import { accountApi } from '@/api/finance/account';
+import { normalizeListResponse } from '@/schema-dsl';
 import { financeApi } from '@/api/finance';
 import type { Account } from '@/types/finance';
 import { BackButton, PageContainer } from '@/components/common';
@@ -68,10 +69,10 @@ const FinanceAssetPage: React.FC = () => {
           return { data: [], total: 0 };
         }
 
-        const accounts = response.data.items || [];
+        const { items: accounts, total } = normalizeListResponse<Account>(response);
         return {
           data: accounts as unknown as Record<string, unknown>[],
-          total: response.data.total || accounts.length,
+          total: total || accounts.length,
         };
       },
       create: async (data) => {

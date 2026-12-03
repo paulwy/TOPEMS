@@ -542,6 +542,10 @@ fn _alias_mark_announcement_read_post() {}
         crate::services::openapi::_doc_bf_api_mobile_inventory_id_get,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_delete,
         crate::services::openapi::_doc_bf_api_mobile_schedule_events_id_put,
+        crate::services::openapi::_doc_api_mobile_attendance_clock_in_post,
+        crate::services::openapi::_doc_api_mobile_attendance_clock_out_post,
+        crate::services::openapi::_doc_api_mobile_attendance_overview_get,
+        crate::services::openapi::_doc_api_mobile_dashboard_stats_get,
     ),
     components(schemas(PatrolRecord, ScanRecord, MobileTask)),
     tags(
@@ -690,3 +694,43 @@ mod tests {
         });
     }
 }
+
+/// 文档用：POST /api/mobile/attendance/clock-in（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/clock-in",
+    tag = "mobile",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_mobile_attendance_clock_in_post() {}
+
+/// 文档用：POST /api/mobile/attendance/clock-out（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/clock-out",
+    tag = "mobile",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_mobile_attendance_clock_out_post() {}
+
+/// 文档用：GET /api/mobile/attendance/overview（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/attendance/overview",
+    tag = "mobile",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_mobile_attendance_overview_get() {}
+
+/// 文档用：GET /api/mobile/dashboard/stats（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["mobile:read"])),
+    path = "/api/mobile/dashboard/stats",
+    tag = "mobile",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_mobile_dashboard_stats_get() {}

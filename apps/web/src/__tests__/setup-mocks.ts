@@ -1511,11 +1511,15 @@ vi.mock('@/schema-dsl/crudPageAdapter', () => ({
   createCrudPageAdapter: (api: any) => api,
 }));
 
-vi.mock('@/schema-dsl', () => ({
-  getColumns: vi.fn(() => []),
-  getFormFields: vi.fn(() => []),
-  getFilterParams: vi.fn(() => ({})),
-}));
+vi.mock('@/schema-dsl', async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>();
+  return {
+    ...actual,
+    getColumns: vi.fn(() => []),
+    getFormFields: vi.fn(() => []),
+    getFilterParams: vi.fn(() => ({})),
+  };
+});
 
 // ─── Mock @/components/common subpath exports ──────────────────────────────
 vi.mock('@/components/common/FormBuilder', () => ({

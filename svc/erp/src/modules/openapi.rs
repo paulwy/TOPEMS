@@ -776,6 +776,20 @@ pub struct VehicleRequest {
         crate::modules::openapi::_doc_addressbook_shared_id_delete,
         crate::modules::openapi::_doc_internal_searchable_snapshot_get,
         crate::modules::openapi::_doc_master_data_matching_duplicates_get,
+        crate::modules::openapi::_doc_api_erp_db_tables_name_get,
+        crate::modules::openapi::_doc_api_erp_master_data_entities_entity_type_owner_get,
+        crate::modules::openapi::_doc_api_erp_master_data_graph_nodes_node_id_get,
+        crate::modules::openapi::_doc_api_erp_master_data_graph_nodes_node_id_multi_hop_get,
+        crate::modules::openapi::_doc_api_erp_master_data_graph_nodes_node_id_neighbors_get,
+        crate::modules::openapi::_doc_api_erp_master_data_knowledge_concepts_concept_id_get,
+        crate::modules::openapi::_doc_api_erp_master_data_ownership_matrix_entity_type_get,
+        crate::modules::openapi::_doc_api_erp_master_data_ownership_matrix_entity_type_put,
+        crate::modules::openapi::_doc_api_erp_master_data_quality_repair_workflows_id_steps_step_index_execute_post,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_health_get,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_heartbeat_post,
+        crate::modules::openapi::_doc_api_erp_production_order_list_production_orders_get,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_deregister_post,
+        crate::modules::openapi::_doc_api_erp_master_data_services_service_id_deregister_delete,
     ),
     components(
         schemas(
@@ -1024,3 +1038,143 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
+
+/// 文档用：GET /api/erp/db/tables/{name}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/db/tables/{name}",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_db_tables_name_get() {}
+
+/// 文档用：GET /api/erp/master-data/entities/{entity_type}/owner（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/entities/{entity_type}/owner",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_entities_entity_type_owner_get() {}
+
+/// 文档用：GET /api/erp/master-data/graph/nodes/{node_id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/graph/nodes/{node_id}",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_graph_nodes_node_id_get() {}
+
+/// 文档用：GET /api/erp/master-data/graph/nodes/{node_id}/multi-hop（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/graph/nodes/{node_id}/multi-hop",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_graph_nodes_node_id_multi_hop_get() {}
+
+/// 文档用：GET /api/erp/master-data/graph/nodes/{node_id}/neighbors（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/graph/nodes/{node_id}/neighbors",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_graph_nodes_node_id_neighbors_get() {}
+
+/// 文档用：GET /api/erp/master-data/knowledge/concepts/{concept_id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/knowledge/concepts/{concept_id}",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_knowledge_concepts_concept_id_get() {}
+
+/// 文档用：GET /api/erp/master-data/ownership-matrix/{entity_type}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/ownership-matrix/{entity_type}",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_ownership_matrix_entity_type_get() {}
+
+/// 文档用：PUT /api/erp/master-data/ownership-matrix/{entity_type}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/ownership-matrix/{entity_type}",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_ownership_matrix_entity_type_put() {}
+
+/// 文档用：POST /api/erp/master-data/quality/repair-workflows/{id}/steps/{step_index}/execute（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/quality/repair-workflows/{id}/steps/{step_index}/execute",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_quality_repair_workflows_id_steps_step_index_execute_post() {}
+
+/// 文档用：GET /api/erp/master-data/services/{service_id}/health（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{service_id}/health",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_health_get() {}
+
+/// 文档用：POST /api/erp/master-data/services/{service_id}/heartbeat（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{service_id}/heartbeat",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_heartbeat_post() {}
+
+/// 文档用：GET /api/erp/production-order/list-production-orders（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/production-order/list-production-orders",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_production_order_list_production_orders_get() {}
+
+/// 文档用：POST /api/erp/master-data/services/{serviceId}/deregister（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{serviceId}/deregister",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_deregister_post() {}
+
+/// 文档用：DELETE /api/erp/master-data/services/{serviceId}/deregister（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["erp:read"])),
+    path = "/api/erp/master-data/services/{serviceId}/deregister",
+    tag = "erp",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_erp_master_data_services_service_id_deregister_delete() {}

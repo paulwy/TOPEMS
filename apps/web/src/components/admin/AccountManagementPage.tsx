@@ -10,6 +10,7 @@ import CrudPage, { type CrudApiAdapter } from '@/components/templates/CrudPage';
 import type { ColumnDef } from '@/components/templates/list/types';
 import { getAccountSchema } from '@/schemas/admin';
 import { accountApi } from '@/api/finance/account';
+import { normalizeListResponse } from '@/schema-dsl';
 import type { Account, AccountBalance } from '@/types/finance';
 import { useNotificationStore } from '@/store';
 import { logger } from '@/utils/logger';
@@ -40,7 +41,7 @@ const AccountManagementPage: React.FC = () => {
         if (!response.success || !response.data) {
           return { data: [], total: 0 };
         }
-        const accounts = response.data.items || [];
+        const { items: accounts, total } = normalizeListResponse<Account>(response);
         // 尝试获取余额数据并合并
         let balances: AccountBalance[] = [];
         try {
@@ -64,7 +65,7 @@ const AccountManagementPage: React.FC = () => {
         });
         return {
           data: merged as unknown as Record<string, unknown>[],
-          total: response.data.total || accounts.length,
+          total: total || accounts.length,
         };
       },
       create: async (data) => {

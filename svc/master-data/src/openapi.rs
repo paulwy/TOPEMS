@@ -477,6 +477,40 @@ fn _detailed_health() {}
         crate::openapi::_doc_bf_api_master_data_mdm_v60_lineage_id_downstream_id2_get,
         crate::openapi::_doc_bf_api_master_data_mdm_v60_lineage_id_upstream_id2_get,
         crate::openapi::_doc_bf_api_master_data_mdm_v60_metadata_search_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_bulk_patch,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_bulk_delete_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_export_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_import_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_id_columns_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_id_columns_put,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_id_tags_delete,
+        crate::openapi::_doc_api_master_data_mdm_v66_assets_id_tags_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_tree_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_id_delete,
+        crate::openapi::_doc_api_master_data_mdm_v66_categories_id_put,
+        crate::openapi::_doc_api_master_data_mdm_v66_dashboard_orphans_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_dashboard_recent_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_dashboard_recent_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_lineage_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_lineage_column_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_lineage_refresh_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_lineage_refresh_id_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_id_delete,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_id_put,
+        crate::openapi::_doc_api_master_data_mdm_v66_maps_id_export_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_search_suggestions_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_tags_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_tags_post,
+        crate::openapi::_doc_api_master_data_mdm_v66_tags_id_get,
+        crate::openapi::_doc_api_master_data_mdm_v66_tags_id_delete,
+        crate::openapi::_doc_api_master_data_mdm_v66_tags_id_put,
     ),
     tags(
         (name = "quality_v51", description = "数据质量闭环 + 自动修复 + AI 治理 API"),
@@ -1215,3 +1249,343 @@ mod tests {
         tracing::info!("OpenAPI spec written to {:?}", out_path);
     }
 }
+
+/// 文档用：GET /api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v59/governance/entity/{entity_type}/{entity_id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v59_governance_entity_entity_type_entity_id_get() {}
+
+/// 文档用：PATCH /api/master-data/mdm-v66/assets/bulk（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    patch,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/bulk",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_bulk_patch() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/assets/bulk-delete（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/bulk-delete",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_bulk_delete_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/assets/export（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/export",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_export_get() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/assets/import（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/import",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_import_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/assets/{id}/columns（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/{id}/columns",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_id_columns_get() {}
+
+/// 文档用：PUT /api/master-data/mdm-v66/assets/{id}/columns（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/{id}/columns",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_id_columns_put() {}
+
+/// 文档用：DELETE /api/master-data/mdm-v66/assets/{id}/tags（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/{id}/tags",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_id_tags_delete() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/assets/{id}/tags（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/assets/{id}/tags",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_assets_id_tags_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/categories（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_get() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/categories（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/categories/tree（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories/tree",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_tree_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/categories/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_id_get() {}
+
+/// 文档用：DELETE /api/master-data/mdm-v66/categories/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_id_delete() {}
+
+/// 文档用：PUT /api/master-data/mdm-v66/categories/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/categories/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_categories_id_put() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/dashboard/orphans（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/dashboard/orphans",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_dashboard_orphans_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/dashboard/recent（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/dashboard/recent",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_dashboard_recent_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/dashboard/recent/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/dashboard/recent/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_dashboard_recent_id_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/lineage（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/lineage",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_lineage_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/lineage/column（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/lineage/column",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_lineage_column_get() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/lineage/refresh（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/lineage/refresh",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_lineage_refresh_post() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/lineage/refresh/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/lineage/refresh/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_lineage_refresh_id_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/maps（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_get() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/maps（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/maps/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_id_get() {}
+
+/// 文档用：DELETE /api/master-data/mdm-v66/maps/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_id_delete() {}
+
+/// 文档用：PUT /api/master-data/mdm-v66/maps/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_id_put() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/maps/{id}/export（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/maps/{id}/export",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_maps_id_export_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/search/suggestions（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/search/suggestions",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_search_suggestions_get() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/tags（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/tags",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_tags_get() {}
+
+/// 文档用：POST /api/master-data/mdm-v66/tags（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/tags",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_tags_post() {}
+
+/// 文档用：GET /api/master-data/mdm-v66/tags/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/tags/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_tags_id_get() {}
+
+/// 文档用：DELETE /api/master-data/mdm-v66/tags/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/tags/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_tags_id_delete() {}
+
+/// 文档用：PUT /api/master-data/mdm-v66/tags/{id}（handler 为内联闭包或无注解，占位声明入 spec）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["master-data:read"])),
+    path = "/api/master-data/mdm-v66/tags/{id}",
+    tag = "master-data",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_master_data_mdm_v66_tags_id_put() {}

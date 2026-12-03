@@ -311,6 +311,22 @@ fn _detailed_health() {}
         _doc_ehs_exam_records_get,
         _doc_ehs_exam_records_update,
         _doc_ehs_exam_records_delete,
+        crate::modules::openapi::_doc_api_ehs_accidents_get,
+        crate::modules::openapi::_doc_api_ehs_drills_id_delete,
+        crate::modules::openapi::_doc_api_ehs_drills_id_get,
+        crate::modules::openapi::_doc_api_ehs_drills_id_put,
+        crate::modules::openapi::_doc_api_ehs_emergency_plans_get,
+        crate::modules::openapi::_doc_api_ehs_emergency_plans_post,
+        crate::modules::openapi::_doc_api_ehs_environment_records_id_get,
+        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_delete,
+        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_get,
+        crate::modules::openapi::_doc_api_ehs_environmental_compliance_assessments_id_put,
+        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_delete,
+        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_get,
+        crate::modules::openapi::_doc_api_ehs_hazardous_materials_inventory_id_put,
+        crate::modules::openapi::_doc_api_ehs_sync_get,
+        crate::modules::openapi::_doc_api_ehs_sync_to_lims_post,
+        crate::modules::openapi::_doc_api_ehs_sync_to_qms_post,
 ),
 )]
 pub struct ApiDoc;
@@ -416,3 +432,163 @@ fn _doc_ehs_exam_records_update() {}
     responses((status = 200, description = "delete /api/ehs/occupational-health/exam-records/{id}"), (status = 500, description = "服务内部错误")),
 )]
 fn _doc_ehs_exam_records_delete() {}
+
+/// 文档用：GET /api/ehs/accidents（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/accidents",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_accidents_get() {}
+
+/// 文档用：DELETE /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_drills_id_delete() {}
+
+/// 文档用：GET /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_drills_id_get() {}
+
+/// 文档用：PUT /api/ehs/drills/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/drills/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_drills_id_put() {}
+
+/// 文档用：GET /api/ehs/emergency-plans（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/emergency-plans",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_emergency_plans_get() {}
+
+/// 文档用：POST /api/ehs/emergency-plans（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/emergency-plans",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_emergency_plans_post() {}
+
+/// 文档用：GET /api/ehs/environment/records/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environment/records/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_environment_records_id_get() {}
+
+/// 文档用：DELETE /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_environmental_compliance_assessments_id_delete() {}
+
+/// 文档用：GET /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_environmental_compliance_assessments_id_get() {}
+
+/// 文档用：PUT /api/ehs/environmental-compliance/assessments/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/environmental-compliance/assessments/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_environmental_compliance_assessments_id_put() {}
+
+/// 文档用：DELETE /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    delete,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_hazardous_materials_inventory_id_delete() {}
+
+/// 文档用：GET /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_hazardous_materials_inventory_id_get() {}
+
+/// 文档用：PUT /api/ehs/hazardous-materials/inventory/{id}（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    put,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/hazardous-materials/inventory/{id}",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_hazardous_materials_inventory_id_put() {}
+
+/// 文档用：GET /api/ehs/sync（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    get,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_sync_get() {}
+
+/// 文档用：POST /api/ehs/sync/to-lims（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync/to-lims",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_sync_to_lims_post() {}
+
+/// 文档用：POST /api/ehs/sync/to-qms（别名/兼容路径，handler 已另行声明）
+#[utoipa::path(
+    post,
+    security(("BearerAuth" = ["ehs:read"])),
+    path = "/api/ehs/sync/to-qms",
+    tag = "ehs",
+    responses((status = 200, description = "OK"))
+)]
+fn _doc_api_ehs_sync_to_qms_post() {}
