@@ -2892,11 +2892,11 @@ fn _doc_core_x_get() {}
 | 幽灵注入（往 base 塞 `GET /api/ghost/should-be-pruned`） | 重生成后该条被裁掉，仍 4248 |
 | 幽灵注入后还原 | `git status` 干净，spec 未被污染 |
 
-### 43.4 legacy 清单分布（209 条，待逐 crate 消化）
+### 43.4 legacy 清单分布（209 → 187 条，待逐 crate 消化）
 
 | 前缀 | 条数 |
 | --- | --- |
-| `/api/scm` | 95 |
+| `/api/scm` | 95 → 73（已补注册 22 条） |
 | `/api/core` | 35 |
 | `/api/master-data` | 23 |
 | `/api/bi` | 12 |
