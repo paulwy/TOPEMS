@@ -1,6 +1,30 @@
 export const BASE_URL = process.env.BASE_URL || 'http://localhost:3001';
 export const API_URL = process.env.API_URL || 'http://localhost:8000';
 
+// ── 租户头补全（2026-12-03）─────────────────────────────────────────────
+// 后端 W7 严格租户策略下，只有 JWT 没有租户标识会直接 400「缺少租户上下文」；
+// 前端统一 axios 拦截器（apps/web/src/api/client.ts）会自动注入 x-tenant-id，
+// 但 spec 里的裸 fetch 不会。这里在模块加载时给指向 API_URL 的 fetch 补上默认租户，
+// 避免 18 个数据流 spec 各自重复写同一行（也避免漏一个就整条 spec 失败）。
+export const TENANT_ID = process.env.E2E_TENANT_ID || '00000000-0000-0000-0000-000000000001';
+
+{
+  const g = globalThis as unknown as { fetch: typeof fetch; __topemsTenantFetchPatched?: boolean };
+  if (!g.__topemsTenantFetchPatched) {
+    const original = g.fetch.bind(globalThis);
+    g.fetch = ((input: any, init?: any) => {
+      const url = typeof input === 'string' ? input : input?.url ?? '';
+      if (url.startsWith(API_URL)) {
+        const headers = new Headers(init?.headers ?? (typeof input !== 'string' ? input.headers : undefined));
+        if (!headers.has('x-tenant-id')) headers.set('x-tenant-id', TENANT_ID);
+        return original(input, { ...(init ?? {}), headers });
+      }
+      return original(input, init);
+    }) as typeof fetch;
+    g.__topemsTenantFetchPatched = true;
+  }
+}
+
 export const TEST_ACCOUNTS = {
   superadmin: { username: 'admin', password: 'admin123' },
   admin: { username: 'admin_admin', password: 'admin123' },

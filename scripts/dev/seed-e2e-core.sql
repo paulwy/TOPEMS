@@ -84,8 +84,10 @@ VALUES ('11111111-1111-4111-8111-111111111109',
 ON CONFLICT (id) DO NOTHING;
 
 -- 10. wms.inbound_orders（wms-inbound.spec.ts：列表断言 order_number）
-INSERT INTO wms.inbound_orders (id, tenant_id, order_number, order_type, supplier_name)
+--    order_date 列在库里可空，但 Rust 侧 InboundOrder.order_date 是 DateTime（非 Option），
+--    留空会让整个列表 500（order_date 解码失败），所以必须显式给值。
+INSERT INTO wms.inbound_orders (id, tenant_id, order_number, order_type, supplier_name, order_date)
 VALUES ('11111111-1111-4111-8111-111111111110',
         '00000000-0000-0000-0000-000000000001',
-        'IB-SEED-001', 'purchase', 'E2E种子供应商')
+        'IB-SEED-001', 'purchase', 'E2E种子供应商', CURRENT_DATE)
 ON CONFLICT (id) DO NOTHING;
