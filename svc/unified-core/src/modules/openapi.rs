@@ -2320,7 +2320,6 @@ fn _doc_versions_version_put() {}
 #[allow(dead_code)]
 fn _doc_versions_version_delete() {}
 
-
 /// 文档用：DELETE /api/core/iam/auth/verify
 #[utoipa::path(
     delete,

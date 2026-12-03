@@ -120,7 +120,6 @@ use utoipa::OpenApi;
 )]
 pub struct ApiDoc;
 
-
 /// 文档用：DELETE /api/integration/external-erp/connections/{id}/company-mappings/{mapping_id}
 #[utoipa::path(
     delete,

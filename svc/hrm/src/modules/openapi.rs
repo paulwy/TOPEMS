@@ -310,7 +310,6 @@ fn _doc_hrm_roles_update() {}
 )]
 fn _doc_hrm_roles_delete() {}
 
-
 /// 文档用：GET /api/hrm/reports/attendance-summary/{tail}
 #[utoipa::path(
     get,
